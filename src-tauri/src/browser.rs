@@ -433,7 +433,11 @@ impl BrowserSession {
 
     /// `selected` alone does not say whether the page is on screen — a tab is
     /// frontmost *within its owner*, and the owner may have no open surface.
-    /// The board and the panel both need this to decide what to draw.
+    ///
+    /// Only answers the *registry* half: the surface flag can outlive the
+    /// window it refers to (a collapsed board keeps `board_visible`). Callers
+    /// that need "a human can actually see this" go through
+    /// [`BrowserManager::is_user_watching`], which adds that check.
     pub fn is_on_screen(&self) -> bool {
         self.selected && if self.headless { self.board_visible } else { self.panel_visible }
     }
@@ -454,6 +458,26 @@ pub const COLLECTOR_IDLE_LIMIT_MS: u64 = 10 * 60 * 1000;
 /// than holding one for another ten minutes.
 pub fn collector_is_stale(last_used_ms: u64, now_ms: u64, limit_ms: u64) -> bool {
     now_ms.saturating_sub(last_used_ms) > limit_ms
+}
+
+/// Is a human looking at this tab's page right now?
+///
+/// The publish gate asks exactly this. It is **not** "is this a collector?" —
+/// both surfaces (Chat split view, collector shown on the board) satisfy the
+/// rule "the user can watch the action they authorized", and a session with no
+/// Chat tab only ever has the board.
+///
+/// `is_on_screen()` alone would over-grant: `board_visible` stays `true` when
+/// the board is *collapsed* (the window is hidden, the page stays parked in it),
+/// so the flag must be corroborated by its host window actually being up. A
+/// minimized window shows nothing either, whatever the flag says.
+///
+/// Pure — window facts are passed in — so the policy is testable without a
+/// Tauri app, same shape as [`collector_is_stale`].
+pub fn watched(session: &BrowserSession, host_visible: bool, host_minimized: bool) -> bool {
+    // A minimized window still answers `is_visible() == true` on some
+    // platforms, and shows nothing — so visibility alone is not enough.
+    session.is_on_screen() && host_visible && !host_minimized
 }
 
 pub struct BrowserManager {
@@ -533,6 +557,37 @@ impl BrowserManager {
         sessions
             .get(browser_tab_id)
             .is_some_and(|session| session.headless)
+    }
+
+    /// Whether a human is looking at this tab's page right now.
+    ///
+    /// This — not [`is_headless`] — is what a *gated* verb (publish) must ask:
+    /// the rule is "the user can watch the action they authorized", and both
+    /// kinds of surface satisfy it. A collector shown on the board is being
+    /// watched just as much as a Chat panel is.
+    ///
+    /// The decision lives in the pure [`watched`] so it can be tested without a
+    /// Tauri app; this wrapper only supplies the two window facts.
+    ///
+    /// `false` (refuse) for an unknown tab, a hidden collector, and a collapsed
+    /// board alike.
+    pub async fn is_user_watching(&self, app: &AppHandle, browser_tab_id: &str) -> bool {
+        let Some(session) = ({
+            let sessions = self.sessions.lock().await;
+            sessions.get(browser_tab_id).cloned()
+        }) else {
+            return false;
+        };
+
+        let window = app.get_window(&session.host_label);
+        let host_visible = window
+            .as_ref()
+            .is_some_and(|w| w.is_visible().unwrap_or(false));
+        let host_minimized = window
+            .as_ref()
+            .is_some_and(|w| w.is_minimized().unwrap_or(false));
+
+        watched(&session, host_visible, host_minimized)
     }
 
     /// Mark a browser tab as used right now.
@@ -2691,6 +2746,7 @@ mod tests {
     use super::device_px;
     use super::is_degenerate_bounds;
     use super::parse_agent_url;
+    use super::watched;
     #[cfg(target_os = "windows")]
     use super::wide_null_terminated;
 
@@ -3010,6 +3066,45 @@ mod tests {
         assert!(collector_is_stale(0, LIMIT + 1, LIMIT), "past window: reap");
         // A stamp in the future (clock moved backwards) must never reap.
         assert!(!collector_is_stale(LIMIT * 2, 0, LIMIT));
+    }
+
+    /// 发布闸门问的是「有人看得见吗」，不是「这是不是采集器」。
+    ///
+    /// 四种组合都必须对，否则失败方向都是**静默**的：
+    /// - 放得太宽（板子收起还放行）→ 没人看的时候发出去，没人能核对。
+    /// - 放得太窄（采集器被接管到板上也拒）→ 没有 Chat 标签页的会话永远发不了，
+    ///   而采集器板是它唯一能有的表面。
+    #[test]
+    fn publish_gate_asks_whether_a_human_is_watching_not_whether_it_is_a_collector() {
+        let panel = test_session("chat-1", "s1", 10, true);
+        // Chat 分屏在前台，窗口好好摆着 —— 看得见。
+        assert!(watched(&panel, true, false));
+        // 分屏关着 / 窗口最小化 / 窗口不在 —— 都看不见。
+        let mut collapsed_panel = panel.clone();
+        collapsed_panel.panel_visible = false;
+        assert!(!watched(&collapsed_panel, true, false));
+        assert!(!watched(&panel, true, true), "最小化的窗口什么也看不见");
+        assert!(!watched(&panel, false, false));
+
+        // 采集器被接管到板上，板子窗口正开着 —— 和分屏一样算「有人看着」。
+        let mut collector_on_board = collector_session("s2", 20);
+        collector_on_board.board_visible = true;
+        assert!(watched(&collector_on_board, true, false));
+
+        // 板子被收起：`board_visible` 还是 true（页面还停在里面），窗口没了。
+        // 只看标志位就会继续放行一个谁也没在看的页面 —— 这是这条闸门最贵的漏。
+        assert!(
+            !watched(&collector_on_board, false, false),
+            "板子收起后 board_visible 仍为 true，必须靠窗口状态否掉"
+        );
+        assert!(!watched(&collector_on_board, true, true));
+
+        // 还藏在后台的采集器：两个标志都假。
+        assert!(!watched(&collector_session("s3", 30), true, false));
+
+        // 没被选中的标签页永远不算——「这个 session 的浏览器」是用户正看的那一页。
+        let background = test_session("chat-1", "s4", 40, false);
+        assert!(!watched(&background, true, false));
     }
 
     /// Regression guard for "every `hamuna browser` command fails with

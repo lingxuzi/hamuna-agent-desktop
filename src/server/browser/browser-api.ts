@@ -231,9 +231,13 @@ export async function handleBrowserState(payload: BrowserActionPayload): Promise
     title: data.title,
     url: data.url,
     readyState: data.readyState,
-    // `true` = this is a hidden collector, not a panel the user can see.
-    // Publishing checks it: the authorization chain has to be visible.
+    // 这个页面是采集器还是 Chat 面板。只用于措辞（告诉调用方它在哪块表面上），
+    // **不是发布闸门** —— 闸门问的是下面那个 userWatching。
     headless: data.headless === true,
+    // 现在真的有人看得见这个页面吗？聊天分屏在前台、或者采集器正被板子展示且
+    // 板子没收起，都算。发布闸门只认这一个：授权要的是「用户能看着这一步」，
+    // 两种表面都满足。
+    userWatching: data.userWatching === true,
   });
 }
 
@@ -559,22 +563,32 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
   if (state.error) return state.error;
   const stateData = payloadOf(state.response);
 
-  // Publishing is never allowed from a hidden collector.
+  // Publishing requires a human to see the page — the click, where it lands,
+  // the platform's own confirmation. That is the whole reason this verb is
+  // gated, and it also stops a scheduled session from quietly gaining a publish
+  // capability its user never granted.
   //
-  // This is not a UI nicety: the whole point of the gated publish path is that
-  // the user can watch the action they authorized — the click, the page it
-  // lands on, the platform's own confirmation. A collector is invisible by
-  // construction (no panel, or the app is in the background / minimized), so
-  // there is nothing to watch and nobody to notice a wrong post. Refusing here
-  // also stops a scheduled session from quietly gaining a publish capability
-  // its user never granted by opening a Chat.
-  if (stateData.headless === true) {
+  // The question is **not** "is this a collector?". A collector the user has
+  // taken over onto the collector board is being watched exactly as much as a
+  // Chat panel is — and for a session with no Chat tab that board is the *only*
+  // surface it can have. Gating on `headless` would make publish structurally
+  // impossible there, which is not what the rule says.
+  //
+  // So we ask the only question that matches the rule: is anyone looking?
+  // `userWatching` is computed in Rust from the surface flag *plus* the window
+  // that should be showing it — a collapsed board stays `board_visible`, and
+  // must not keep granting publish rights to a page nobody can see.
+  if (stateData.userWatching !== true) {
+    const collector = stateData.headless === true;
     return {
       success: false,
-      error: 'Publishing needs the visible browser panel — this session reached a hidden collector.',
+      error: collector
+        ? 'Publishing needs the user to be watching this page — take the collecting browser over onto the collector board first.'
+        : 'Publishing needs the visible browser panel — this Chat is in the background or its browser split is closed.',
       recoveryHint: {
-        message:
-          'Open this Chat (bring the app to the front) and publish from there, or tell the user it is time to publish and wait for them. Do not retry.',
+        message: collector
+          ? 'Take this collecting browser over onto the collector board (tray → 采集器), let the user watch and confirm, then publish. Do not retry while it is still hidden.'
+          : 'Bring this Chat and its browser split view on screen and publish from there, or tell the user it is time to publish and wait for them. Do not retry.',
       },
     };
   }

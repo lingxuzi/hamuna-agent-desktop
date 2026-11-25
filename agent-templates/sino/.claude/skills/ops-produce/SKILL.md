@@ -52,8 +52,8 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 - **`note` 为空** —— 还不知道是什么。别靠扩展名猜用途，直接问：「`2.jpg` 是干嘛的？」
   一次问完所有没描述的，别一个文件一轮。
 
-挑中的物料在 plan 里写它的 `path`（`video_clip` 的 `sourceMaterials[]`、
-`image_text` 的参考图），并把路径记进素材的 `--source-ref`，下一轮才知道这条成品用了哪批原图。
+挑中的物料在 plan 里写它的 `path`（`video_aigc` 的参考图、`image_text` 的配图参考），
+并把路径记进素材的 `--source-ref`，下一轮才知道这条成品用了哪批原图。
 
 **缺物料就停。** 要做视频但台账里没有可用实拍，报给人「缺 X」，不要拿生成画面顶替
 「真实产品实拍」——那正是用户要求「必须结合资产库里真实资产」的原因。形态是 `video_aigc`
@@ -68,11 +68,31 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 | `image_text` | 有图有文 | 封面 + 配图 + 文案 |
 | `image_only` | 只发图 | 图片 |
 | `text_only` | 纯文字 / 文章 | 长文 |
-| `video_clip` | 手里有现成素材剪成视频 | 素材剪辑 + 配音/字幕 → 成片 |
 | `video_aigc` | 按产品 AIGC 生成画面 | 生成画面序列 + 配音 → 成片 |
+| ~~`video_clip`~~ | **暂不支持** | 见下 |
+
+### `video_clip` 现在做不了 —— 停下来，不要凑
+
+`video_clip` 是「把手里现成的实拍按 editPlan 剪成片」。这条链路里**没有任何剪辑能力**：
+
+- 没有内置的 ffmpeg。项目红线是「不依赖用户系统安装的运行时」，所以不能假设机器上有。
+- 也没有剪辑类 MCP。
+
+也就是说，选了这一档，走到「剪」那一步必然断。**断了不许自己找替代**（拿图拼成视频、
+用生成画面顶替真实实拍、改成交付一批图片）—— 那等于让人以为拿到了剪辑成片，实际拿到
+别的东西，且台账上还是一档 `video_clip`。
+
+**正确动作**：停下来，一句话报给人：
+
+> 这条选的是「剪辑已有素材」，但现在没有剪辑通道，做不了。要改成「按产品生成」还是先放着？
+
+改形态是人决定的（形态是授权凭据），你不要替他改台账上的 `form`。
+
+历史台账里存着 `form: video_clip` 的旧选题，读到就按上面处理，不要当成能做。
 
 **门禁：**
 - `topic.form` 为空 → 这条先别做。报给人"先在面板上选形态"，停在这。
+- `topic.form` 是 `video_clip` → 按上一节停下报人。
 - `form` 和平台 `mediaKinds` 对不上（比如平台只收图文，人却选了 `video_aigc`）→ 直接停，报 blocker，不要做完才发现发不出去。
 - `form` 是 `image_only / image_text / video_aigc` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这。
 - **`formAspect` 没有平台默认值。** 画幅是人在面板上按这条内容定的，agent 不推断、不回退。
@@ -119,8 +139,9 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 - **`image_text`**：`title`、`body`（分段）、`hashtags`、`images[]`（每张 `{role: cover|illustration, prompt, text_on_image?, composition?}`，role=cover 恰好 1 张）、`cta`
 - **`image_only`**：`images[]`（`{prompt, text_on_image?, composition?}`，≥1）、`caption?`、`hashtags?`
 - **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`estimatedWordCount`、`cta`
-- **`video_clip`**：`sourceMaterials[]`（现成素材路径/描述）、`editPlan`（剪辑顺序 + 每段取舍）、`script?`、`subtitles?`、`bgmMood?`、`aspectRatio`、`estimatedDurationSec`
 - **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?}`，≥1）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
+
+`video_clip` 没有 schema —— 它做不了（见上），不给它写 plan。
 
 `steps` 之外的字段不要加——下游渲染和检查只认这个 schema。
 
@@ -139,13 +160,6 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 1. 结构：`copy-structure-templates.md` 选长文骨架，`copy-frameworks.md` 定论证方式。
 2. 正文：按 outline 写，章节之间要有过渡，不要 bullet 拼盘。知乎 / 公众号口径分别看 `platform-profiles.md`。
 3. 过质量闸：同上。长文额外看事实密度和段落节奏。
-
-### `video_clip`
-
-1. **画幅还没定就停**，让人选 `topic.formAspect`（这时才定）。不要猜。
-2. 先盘素材：`sourceMaterials[]` 里的东西能不能用、缺什么，报给人。
-3. 按 `editPlan` 剪，脚本 / 字幕 / BGM 按 plan 补。不要重新构思一个和 plan 无关的版本。
-4. 成片导出前过一遍 `quality-gate.md` 的视频条目（节奏、字幕可读、首帧）。
 
 ### `video_aigc`
 

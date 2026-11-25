@@ -223,11 +223,20 @@ export function TopicForm({
 
 /* ── 开工：选成品形态 ──────────────────────────────── */
 
-/** 形态选项。顺序按「做出来的东西从重到轻」排：带画面的在前，纯文字在最后。 */
+/**
+ * 形态选项。顺序按「做出来的东西从重到轻」排：带画面的在前，纯文字在最后。
+ *
+ * **`video_clip` 不在这里。** 它要求「按 editPlan 剪辑现成素材」，而整条链路里
+ * 没有任何剪辑能力：没有 ffmpeg 可依赖（本项目红线是内置运行时，不靠用户装），
+ * 也没有剪辑类 MCP。给出来的结果只有一种 —— 人选的这一档，Agent 走到剪辑那步
+ * 就断，然后自己去猜一个替代方案。**能选但做不出来，比直接说「暂不支持」更坏。**
+ *
+ * 类型 `OpsContentForm` 里仍保留 `video_clip`：历史台账里存着的旧选题要能显示，
+ * Rust 枚举也还认它。只是新开工不再提供这一档。
+ */
 const FORM_OPTIONS: readonly OpsContentForm[] = [
   'image_text',
   'image_only',
-  'video_clip',
   'video_aigc',
   'text_only',
 ];
@@ -240,7 +249,6 @@ const FORM_OPTIONS: readonly OpsContentForm[] = [
 const FORM_NEEDS_ASPECT: readonly OpsContentForm[] = [
   'image_text',
   'image_only',
-  'video_clip',
   'video_aigc',
 ];
 

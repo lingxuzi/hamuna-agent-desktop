@@ -202,8 +202,9 @@ describe('选题开工', () => {
 
     const video = screen.getByRole('radio', { name: /视频 · 按产品生成/ });
     expect(video).toHaveAttribute('aria-disabled', 'true');
-    // 两个视频形态都不支持 —— 各占一条提示。
-    expect(screen.getAllByText('小红书发不了这种形态')).toHaveLength(2);
+    // 只剩「按产品生成」这一档视频可选项（剪辑那一档已从面板撤掉），
+    // 它在这条平台上收不了 —— 一条提示。
+    expect(screen.getAllByText('小红书发不了这种形态')).toHaveLength(1);
     expect(
       screen.getByRole('radio', { name: /图文/ }),
     ).toHaveAttribute('aria-disabled', 'false');
@@ -214,6 +215,24 @@ describe('选题开工', () => {
     // 点了也不派工：这条形态在这个平台上没有发布通道。
     expect(upsertCalls()).toHaveLength(0);
     expect(onSendToAgent).not.toHaveBeenCalled();
+  });
+
+  it('剪辑已有素材那一档不再出现在面板上', async () => {
+    // 这一档要的是「按 editPlan 剪现成素材」，而整条链路里没有剪辑能力
+    // （没有内置 ffmpeg，也没有剪辑类 MCP）。能选但做不出来，比说「暂不支持」更坏：
+    // 人以为会拿到成片，Agent 走到剪辑那步只能自己编一个替代方案。
+    const user = userEvent.setup();
+    mocks.invoke.mockResolvedValue(stateWithIdeaTopic('douyin'));
+    renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: '开工' }));
+    await screen.findByRole('dialog');
+
+    expect(screen.queryByRole('radio', { name: /剪辑已有素材/ })).not.toBeInTheDocument();
+    // 其它档位都还在 —— 撤掉一档不等于把整组弄坏了。
+    for (const name of [/图文/, /纯图片/, /纯文字/, /按产品生成/]) {
+      expect(screen.getByRole('radio', { name }), String(name)).toBeInTheDocument();
+    }
   });
 
   it('写失败就不派工，对话框留着输入', async () => {

@@ -320,24 +320,37 @@ async fn resolve_owner(session_id: &str) -> Result<String, String> {
 
 /// `GET /api/browser/state` — current URL, title, and readiness.
 ///
-/// Carries `headless` because the caller has to know *what kind* of browser it
-/// reached: a collector is invisible, so a verb that needs a human to see the
-/// page (publishing) must refuse instead of acting on a window nobody is
-/// looking at.
+/// Carries two facts about *how* the caller reached this page, because gated
+/// verbs (publishing) decide on them:
+///
+/// - `headless` — a collector rather than a Chat panel. Tells the caller which
+///   surface it is on, so messages and recovery hints can name it.
+/// - `userWatching` — a human can actually see this page right now (Chat split
+///   view on screen, or the collector shown on a board that is not collapsed).
+///
+/// They are separate on purpose: the authorization rule is "the user can watch
+/// the action they authorized", and both kinds of surface satisfy it. A verb
+/// that gated on `headless` alone would refuse to publish from the board — the
+/// one surface a non-Chat session has.
 pub async fn browser_state_handler(Query(query): Query<BrowserRequest>) -> Json<serde_json::Value> {
     let (tab_id, label) = match resolve_browser(&query.session_id).await {
         Ok(found) => found,
         Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     };
-    let headless = match get_browser_manager() {
-        Some(manager) => manager.is_headless(&tab_id).await,
-        None => false,
+    let (headless, user_watching) = match (get_browser_manager(), get_app_handle()) {
+        (Some(manager), Some(app)) => (
+            manager.is_headless(&tab_id).await,
+            manager.is_user_watching(&app, &tab_id).await,
+        ),
+        // No manager yet: nothing has ever been shown, so nothing is watched.
+        _ => (false, false),
     };
 
     match run_script(&label, &browser_agent::page_state_script()).await {
         Ok(mut data) => {
             if let Some(object) = data.as_object_mut() {
                 object.insert("headless".into(), serde_json::Value::Bool(headless));
+                object.insert("userWatching".into(), serde_json::Value::Bool(user_watching));
             }
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }

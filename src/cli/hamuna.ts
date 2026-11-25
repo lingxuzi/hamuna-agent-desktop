@@ -2223,6 +2223,11 @@ function printBrowserResult(action: string, result: Record<string, unknown>, fla
     console.log(`url:   ${url || '(unknown)'}`);
     const readyState = typeof data.readyState === 'string' ? data.readyState : '';
     if (readyState) console.log(`state: ${readyState}`);
+    // 发布闸门只认这一条：现在有没有人看得见这个页面。不打印的话，
+    // Agent 只能靠「发一次失败」来试，而不是先自己判断该不该发。
+    const watching = data.userWatching === true;
+    const kind = data.headless === true ? 'collector' : 'panel';
+    console.log(`surface: ${kind} (${watching ? 'user can see it' : 'nobody is watching'})`);
     return;
   }
 

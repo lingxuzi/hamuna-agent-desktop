@@ -6,8 +6,8 @@
 >    - 第一轮：Easel 用 `web_fetch` 打公益 API（60s / xxapi），因为它跑在服务端、IP 被平台反爬。
 >      sino 跑在用户机器的内嵌浏览器里，有真实 IP 和登录态，平台自己的热榜页能直接读 ——
 >      所以 60s / xxapi 的 API 清单**没有搬**。榜源清单（哪些平台值得看）搬过来了。
->    - 第二轮：补了一条 newsnow 聚合接口，用于**没有浏览器面板的会话**（心跳 / IM /
->      后台任务），那些场景 `browser open/read` 整条用不了。它不替代交互式那套：
+>    - 第二轮：补了一条 newsnow 聚合接口，用于**无人值守的会话**（心跳 / IM / 后台任务），
+>      那些场景没有 Chat 标签页，`browser open/read` 会白等 15 秒再起一个没人看的采集器。它不替代交互式那套：
 >      人在电脑前选题，读平台原页仍然更准。
 >    **60s / xxapi 依然没搬** —— 那是每个平台一个 scraper，newsnow 一个接口就聚合了六个平台，
 >   多引一个聚合依赖换掉六个平台的解析维护，这个交换是划算的；当年那批单平台 scraper 不是。
@@ -47,7 +47,8 @@ hamuna browser read              # 当前页读成 markdown
 抖音热榜是页面内 fetch 出来的，`browser read` 能读到 —— 这条已经在
 `ops-benchmark-analysis/references/data-collection.md` 里记过一次。
 
-浏览器面板不可用 → 退回 `hamuna browser search "抖音 热榜 今天"`，不要反复重试。
+浏览器开不起来（无人值守轮次 / 采集器不适用）→ 退回 `curl` 的 newsnow 接口；
+交互式场景里读不到页面再退 `hamuna browser search "抖音 热榜 今天"`。不要反复重试。
 
 ## 热度值 ≠ 播放量（红线）
 

@@ -136,8 +136,10 @@ describe('sino 方法论文件的出处', () => {
 
   it('没有人假装「到点会自动发」', () => {
     // 没有任何东西在轮询 `scheduledAt`：没有定时器、没有订阅、面板只在 `ops:changed`
-    // 刷新。发布还必须落在一个**有浏览器面板的 Chat 会话**里（`browser_api.rs`
-    // 按 session id 找面板，找不到就报错，不回退），定时任务的 session 永远认领不到。
+    // 刷新。发布还必须发生在**有人看得见那个页面**的时刻 —— 闸门是
+    // `userWatching`（Chat 分屏在前台，或采集器被接管到板上且板子没收起），
+    // 不是「是不是采集器」。无人值守的心跳 / 定时任务跑起来时屏前没人，
+    // 除非用户把采集器板打开并接管那一页。
     //
     // 这两条任何一条被写反，Agent 就会排完期说「到点自动发」然后什么都不做 ——
     // 用户以为发出去了而停止跟进，等到几天后才发现一条都没发。这是最贵的那种错。
@@ -145,9 +147,12 @@ describe('sino 方法论文件的出处', () => {
     const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
     expect(publish).toContain('scheduledAt');
     expect(publish).toMatch(/不会自己触发/);
-    // 定时任务拿不到面板这件事必须写在文件里，否则下一个改 prompt 的人会重新
-    // 把发布派给 cron。
-    expect(publish).toMatch(/定时任务.{0,40}(不能|拿不到)/);
+    // 无人值守这件事必须写在文件里，否则下一个改 prompt 的人会重新把发布派给 cron。
+    expect(publish).toMatch(/定时任务/);
+    // 闸门的判据必须落在「有人看得见」上，不能退回「有没有面板」——
+    // 后者会让采集器板上的页面永远发不出去。
+    expect(publish).toMatch(/userWatching|有人看得见|有人看着/);
+    expect(publish).toMatch(/采集器/);
 
     const schedule = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
     expect(schedule).toMatch(/不会自己发/);
@@ -159,10 +164,11 @@ describe('sino 方法论文件的出处', () => {
     ] as const) {
       expect(body, name).not.toMatch(/(会|将|自动)在?到点自动发/);
     }
-    // 心跳第 1 步必须先探面板，再决定发不发。
+    // 心跳第 1 步必须先探「有没有人看得见」，再决定发不发。
     const heartbeat = readFileSync(join(root, 'HEARTBEAT.md'), 'utf8');
     expect(heartbeat).toMatch(/hamuna browser list/);
-    expect(heartbeat).toMatch(/没有面板.{0,20}不发布/);
+    expect(heartbeat).toMatch(/surface:/);
+    expect(heartbeat).toMatch(/没人在看|nobody is watching/);
   });
 
   it('视觉导演守住 sino 的两条硬约束 —— 不推画幅、不锁模型', () => {
@@ -398,6 +404,34 @@ describe('sino 方法论文件的出处', () => {
       'utf8',
     );
     expect(cards).toMatch(/row\.status === 'idea' \|\| row\.status === 'planned'/);
+  });
+
+  it('做不了的形态明说做不了 —— 不许留着「文档说能做、跑起来会断」', () => {
+    // `video_clip`（剪辑已有素材）要求按 editPlan 剪现成素材，而整条链路里
+    // 没有任何剪辑能力：没有内置 ffmpeg（项目红线是不依赖用户系统装的运行时），
+    // 也没有剪辑类 MCP。文档写着能做、面板给得出选项，Agent 走到「剪」那一步
+    // 必然断，然后自己编一个替代（拼图当视频 / 生成画面顶替实拍）——
+    // 人以为拿到成片，实际不是，台账上还记着一档做不到的形态。
+    //
+    // 正确形状是**明说暂不支持 + 停下报人**。这条测试钉住三处：
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/`video_clip` 现在做不了/);
+    expect(skill).toMatch(/`video_clip`.*暂不支持/);
+    expect(skill).toMatch(/不要凑|不许自己找替代/);
+    // 形态表里不能再有「能做」的那一行（只剩划掉的 + 见下）。
+    expect(skill).not.toMatch(/\| `video_clip` \| 手里有现成素材/);
+
+    const rules = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(rules).toMatch(/`video_clip`.*不可用/);
+
+    // 面板侧：选项表里真的没它了。只断言文案不够 —— 选项表才是出口。
+    const forms = readFileSync(
+      join(process.cwd(), 'src/renderer/components/ops/OpsForms.tsx'),
+      'utf8',
+    );
+    const options = forms.match(/const FORM_OPTIONS[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
+    expect(options).not.toBe('');
+    expect(options).not.toContain('video_clip');
   });
 
   it('SKILL.md 里提到的 references 都真的存在', () => {

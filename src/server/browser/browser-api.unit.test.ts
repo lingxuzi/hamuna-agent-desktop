@@ -259,10 +259,16 @@ describe('browser publish', () => {
     managementApi.mockReset();
   });
 
-  const onCreatorBackend = (changed = true) => {
+  const onCreatorBackend = (changed = true, extra: Record<string, unknown> = {}) => {
     managementApi.mockResolvedValueOnce({
       ok: true,
-      data: { title: '抖音创作者中心', url: 'https://creator.douyin.com/creator-micro/content/upload', readyState: 'complete' },
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+        ...extra,
+      },
     });
     managementApi.mockResolvedValueOnce({
       ok: true,
@@ -294,7 +300,12 @@ describe('browser publish', () => {
     // 授权是按平台给的 —— 抖音的授权不是"在哪都能发"的空白支票。
     managementApi.mockResolvedValueOnce({
       ok: true,
-      data: { title: '别的站', url: 'https://example.com/post', readyState: 'complete' },
+      data: {
+        title: '别的站',
+        url: 'https://example.com/post',
+        readyState: 'complete',
+        userWatching: true,
+      },
     });
     const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
     expect(res.success).toBe(false);
@@ -339,10 +350,10 @@ describe('browser publish', () => {
     expect((res.data as Record<string, unknown>)?.published).toBe(false);
   });
 
-  // 隐藏采集器上发布 = 一条没人看见的帖子。审批链之所以有意义，就是用户
-  // 能看着那个点击落地；把发布留在采集器里，等于给定时任务开了一个用户
-  // 从没授予过的发布权限。
-  it('采集器上拒绝发布，连点击都不发', async () => {
+  // 没人看得见的地方发布 = 一条没人看见的帖子。审批链之所以有意义，就是用户
+  // 能看着那个点击落地；在任何一块屏幕上都没露面的页面里点发布，等于给定时
+  // 任务开了一个用户从没授予过的发布权限。
+  it('没人在看就拒绝发布，连点击都不发', async () => {
     managementApi.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -350,13 +361,42 @@ describe('browser publish', () => {
         url: 'https://creator.douyin.com/creator-micro/content/upload',
         readyState: 'complete',
         headless: true,
+        userWatching: false, // 采集器还在隐藏态 / 板子收起了
       },
     });
     const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
     expect(res.success).toBe(false);
-    expect(String(res.error)).toContain('visible browser panel');
+    // 提示要指到具体的下一步，不能只说「不行」。
+    expect(String(res.error)).toContain('collector board');
     // Only the state probe — the click must never happen.
     expect(managementApi).toHaveBeenCalledTimes(1);
     expect(managementApi.mock.calls[0][0]).toBe('/api/browser/state?session_id=sess-1');
+  });
+
+  it('Chat 在前台但浏览器分屏关着 —— 同样拒绝，提示走面板', async () => {
+    // 这是最容易漏的一档：headless=false 看起来「有面板」，页面却不在屏幕上。
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        headless: false,
+        userWatching: false,
+      },
+    });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('browser panel');
+    expect(managementApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('采集器被接管到板上、用户正看着 —— 可以发布', async () => {
+    // 「不在 Chat 里就用采集器板」：板子是那条通道唯一的表面，
+    // 这个页面上发布必须合法，否则非 Chat 会话永远发不出去。
+    onCreatorBackend(true, { headless: true, userWatching: true });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(true);
+    expect((res.data as Record<string, unknown>)?.published).toBe(true);
   });
 });
