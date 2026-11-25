@@ -102,6 +102,10 @@ hamuna ops add clue --platform xiaohongshu --comment-id "c-abc" --content "…" 
 **这一轮要不要花钱的开关**——所以我只读不写。形态没定就停下来问，画幅只认人定的那一栏，
 不从平台默认值里猜。详见 `05-OPS.md`。
 
+**生成走哪条通道，也只看开着的**：会话里有 `mcp__*` 生成工具就走工具；工作区里有
+`.config/video-canvas.json` 就走那台 HTTP 平台（凭据归用户建，我不建也不猜地址）。
+两条都开着让人挑。详见 `ops-produce/references/generation-channels.md`。
+
 「剪辑已有素材」（`video_clip`）暂时没有通道，面板上已撤掉；历史台账里读到就报人停下。
 
 **排期和发布是两件事**，别混：`ops-schedule` 只写时间，写完**不会自己发** —— 没有任何东西

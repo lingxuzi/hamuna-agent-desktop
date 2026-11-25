@@ -37,7 +37,7 @@ hamuna ops update review --id review-1a2b3c4d --views 12000     # 其余五个�
 | `image_text` | 图文：正文 + 封面 + 配图 |
 | `text_only` | 纯文字：只有正文 |
 | `image_only` | 纯图片：只有图 |
-| `video_aigc` | 视频：按产品 AIGC 生成画面 + 配音 |
+| `video_aigc` | 视频：按产品 AIGC 生成画面（音轨不一定有，也不一定能合成 —— 见 ops-produce 第 6 步） |
 
 `video_clip`（剪辑已有素材）**当前不可用**：没有内置剪辑通道。面板上也不再提供这一档，
 历史台账里读到它就停下来报人，不要自己凑一个替代做法。

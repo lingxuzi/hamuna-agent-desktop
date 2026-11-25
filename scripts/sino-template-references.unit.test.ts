@@ -406,6 +406,56 @@ describe('sino 方法论文件的出处', () => {
     expect(cards).toMatch(/row\.status === 'idea' \|\| row\.status === 'planned'/);
   });
 
+  it('video-canvas 的调用契约写死在最容易错的几处', () => {
+    // 这个通道是 HTTP，没有工具描述可以现场读 —— Agent 只能照文档写 curl。
+    // 这几处一旦写松，产物就悄悄错，而且错得很像成功：
+    //
+    // (1) `input.images[]` 要的是**上传后拿到的素材 id**，不是 `ops/materials/` 的路径。
+    //     塞路径进去后端按「参考素材不存在」拒掉，而 Agent 会读成「模型不支持参考图」，
+    //     接着降级成文生视频 —— 产品就画歪了，正好违反这条流水线的初衷。
+    // (2) `Idempotency-Key` 必填，且同一个键重发返回同一个任务。用随机数当键 = 每次重试
+    //     都新建一条任务、再冻结一次积分。平台不报错，账单会说话。
+    // (3) 没有拼接能力。多个任务 = 多个文件，接不起来。写怂了 Agent 会把一堆单镜文件
+    //     当成「拼好的成片」交上去，用户以为拿到视频。
+    //
+    // 另外「默认出带音画成片」是**错的**：生成接口不单独说音轨，模型也不一定出，
+    // 而本机没有 ffmpeg、平台不对外给拼接 —— 那句承诺谁也兑现不了。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    expect(channels).toMatch(/素材 id/);
+    expect(channels).toMatch(/Idempotency-Key/);
+    expect(channels).toMatch(/同一个键重发|同一个键重复提交/);
+    expect(channels).toMatch(/没有拼接能力|没有通道能把它们接起来/);
+    // 通道靠附带脚本走，不是文档里一段段 curl：解析 JSON 要 jq，Windows 默认没有，
+    // 而红线是不依赖用户系统装的运行时。文档里留裸 curl 示例，Agent 就会照着抄。
+    expect(channels).not.toMatch(/\| *jq /);
+    expect(channels).toMatch(/video-canvas\.mjs/);
+    // 提示词走文件：多行 / 含引号的 prompt 塞 argv 会被嚼坏，而报错长得像模型拒收。
+    expect(channels).toMatch(/--prompt-file/);
+    // --key 不给会退回时间戳 = 每次重试新建任务再扣一次费。
+    expect(channels).toMatch(/--key/);
+    // 脚本必须真的存在，且能跑起来 —— 文档指向一个跑不通的脚本比没有更坏。
+    const script = join(SKILLS_ROOT, 'ops-produce/references/video-canvas.mjs');
+    expect(existsSync(script)).toBe(true);
+    expect(readFileSync(script, 'utf8')).toMatch(/Idempotency-Key/);
+    // 音轨只能按实际报，不许默认承诺。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toMatch(/默认出带音画成片/);
+    expect(skill).toMatch(/没有合成通道|合不进 mp4/);
+    expect(channels).toMatch(/没有通道能合进 mp4/);
+    // 凭据归用户建：Agent 自己造一个 baseUrl / 账号就是对着一个不存在的通道空转。
+    expect(channels).toMatch(/这个文件归用户建/);
+    // (4) 参数只认 `open: true` 的。后端对 `open: false` 的参数静默取默认值 ——
+    //     不报错、不提示，于是「我传了画幅」和「没传」在产物上完全一样，
+    //     而 Agent 会以为画面比例是自己定的。
+    expect(channels).toMatch(/open: true/);
+    // (5) `outputs[].url` 可能是相对路径 `/files/...`。直接 `fetch(url)` 在 Node 里
+    //     抛 Failed to parse URL，Agent 会误判成「产物没生成」。
+    expect(channels).toMatch(/相对路径/);
+  });
+
   it('做不了的形态明说做不了 —— 不许留着「文档说能做、跑起来会断」', () => {
     // `video_clip`（剪辑已有素材）要求按 editPlan 剪现成素材，而整条链路里
     // 没有任何剪辑能力：没有内置 ffmpeg（项目红线是不依赖用户系统装的运行时），
