@@ -138,8 +138,10 @@ hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
 hamuna ops update clue --platform xiaohongshu --comment-id "c-abc123" --status qualified
 ```
 
-- `--intent` 只能是 `price`（问价格）/ `where`（问在哪买）/ `howto`（问怎么用）/ `other`。
-  判不出就 `other` —— 猜一个具体的会把后面的统计带歪。
+- `--intent` 只能是 `price`（问价格）/ `where`（问在哪买）/ `howto`（问怎么用）/
+  `topic`（想看这个题材）/ `other`。判不出就 `other` —— 猜一个具体的会把后面的统计带歪。
+  **`topic` 不是问商品，是问我们下一次拍什么**，它是选题最强的输入：受众直接说
+  想看的内容，不用我们再猜。
 - `--status` 只能是 `new` / `qualified` / `archived`。**「值得跟进」是人的判断，我不替人标** ——
   连这条线索是不是需求我都还不知道。
 - `--content` 留原文，不要改写、不要翻译。改写过的评论没法拿去回看。

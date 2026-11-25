@@ -1525,6 +1525,7 @@
         "price": "Asking price",
         "where": "Asking where to buy",
         "howto": "Asking how to use",
+        "topic": "Wants this topic",
         "other": "Other"
       },
       "status": {

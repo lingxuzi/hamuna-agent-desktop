@@ -575,12 +575,22 @@ export const OPS_LOGIN_STATES: readonly OpsLoginState[] = ['unknown', 'success',
 /**
  * 线索的**意图**分类：观众到底在问什么。
  *
- * 只分四类：分类的用处是「这批线索里有多少人在问价」，四档已经够回答那个
- * 问题；再细分只会让写的人纠结。
+ * 不做细粒度 NLP：分类的用处是聚合（「这批线索里有多少人在问价」），
+ * 档位越多，写的人越纠结、聚合越稀碎。
+ *
+ * `topic` 不是第五种"问法"，是另一种**信号**：前四类都在问这件商品，
+ * `topic` 是在问我们「下一次拍什么」。它和 `price` 并列而不是另立集合，
+ * 因为选题时要扫的是一张表 —— 两张表就要读两次。
  */
-export type OpsClueIntent = 'price' | 'where' | 'howto' | 'other';
+export type OpsClueIntent = 'price' | 'where' | 'howto' | 'topic' | 'other';
 
-export const OPS_CLUE_INTENTS: readonly OpsClueIntent[] = ['price', 'where', 'howto', 'other'];
+export const OPS_CLUE_INTENTS: readonly OpsClueIntent[] = [
+  'price',
+  'where',
+  'howto',
+  'topic',
+  'other',
+];
 
 /** 线索状态：刚采到 → 值得跟进 → 处理完留档。 */
 export type OpsClueStatus = 'new' | 'qualified' | 'archived';

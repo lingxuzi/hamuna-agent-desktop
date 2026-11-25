@@ -56,7 +56,9 @@ hamuna ops list rule --json        # 复盘沉淀下来的规律
 
 1. **热点简报**。拿 `ops-signal` 给的候选，逐条过下面的四道硬门和七维打分。简报里已经标
    「不建议蹭」的，不要重新捞回来硬做，除非你有新的证据推翻原判断——推翻时把证据写进 `--note`。
-2. **评论区线索**。`ops list clue --status new --json` 里 `intent=topic` 的条目，是观众直接告诉你的需求。用完把线索标成 `used` 或 `archived`。
+2. **评论区线索**。`ops list clue --status new --json` 里 `intent=topic` 的条目，是观众
+   直接告诉你的需求。用完把线索标成 `qualified` 或 `archived` —— 线索状态只有
+   `new` / `qualified` / `archived` 三档，**没有 `used`**，写别的值会被 store 拒。
 3. **对标拆解**。扫对标账号最近发了什么，找能借的角度。拆法见 `ops-benchmark-analysis`。
    那边拆解时会顺手落「最近爆款清单」（`source=benchmark` 且 `sourceRefs` 是作品链接），
    直接拿来当候选 —— 那是具体的钩子、封面、开头，不是抽象规律。

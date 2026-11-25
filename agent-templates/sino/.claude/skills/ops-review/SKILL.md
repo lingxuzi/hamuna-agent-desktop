@@ -89,8 +89,9 @@ hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
 - `--comment-id` **必填**（平台侧 id，天然键的一半）。读不到 id 就**别记** —— 没有它，
   下一次采集会变成两条，「多少人问价」就被灌上假数。
 - `--asset-id` 能对上就填，对不上就不填（填错比不填更坏）。
-- `--intent` 只能是 `price` / `where` / `howto` / `other`。判不出就 `other` ——
-  猜一个具体的会把后面的统计带歪。
+- `--intent` 只能是 `price` / `where` / `howto` / `topic` / `other`。判不出就 `other` ——
+  猜一个具体的会把后面的统计带歪。`topic` 用在观众说「想看这个题材」的时候：
+  它不是在问商品，是在点下一期的题。
 - `--content` 留原文，不要改写、不要翻译。
 - **只读，不回。** 回复评论是人在做的事（见 `02-SOUL.md` 的边界）。
 - 别人作品的评论区不碰 —— 那是别人的数据。

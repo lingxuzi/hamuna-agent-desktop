@@ -1681,6 +1681,33 @@ describe('hamuna CLI operations ledger', () => {
     }
   });
 
+  it('applies --status on a list read instead of dropping it', () => {
+    // Before this, `ops list clue --status new` returned every clue: the flag
+    // was consumed by the parser and never reached any filter. A skill that
+    // trusted it would treat "all clues" as "the new ones" and re-read the
+    // same comments every round.
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      printResult('ops', 'list', {
+        success: true,
+        data: {
+          state: {
+            clues: [
+              { id: 'clue-1', status: 'new', content: '想看露营灯测评' },
+              { id: 'clue-2', status: 'archived', content: '多少钱' },
+            ],
+          },
+        },
+      }, true, { status: 'new' }, ['clue']);
+      const printed = JSON.parse(log.mock.calls.flat().join('\n')) as {
+        data: { state: { clues: Array<{ id: string }> } };
+      };
+      expect(printed.data.state.clues.map((c) => c.id)).toEqual(['clue-1']);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('marks rule freshness in the JSON a skill reads to inherit conclusions', () => {
     // 继承式回流的热路径：Agent 靠 `hamuna ops list rule --json` 拿上一轮的
     // 结论去选题。过期信号只出现在人读的界面里 = 等于没有 —— Agent 读到的是

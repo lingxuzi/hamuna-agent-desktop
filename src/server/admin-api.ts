@@ -2139,12 +2139,14 @@ is ready, what is scheduled, what worked. It lives in the current workspace;
 the operations panel in the app reads the same file.
 
 Commands:
-  list [kind]                  Show the ledger (kind: topic|asset|review|rule)
+  list [kind]                  Show the ledger
   add <kind> [fields]          Create one record
   update <kind> --id <id>      Change the fields you pass
   remove <kind> --id <id>      Delete one record
 
 Both orders work: 'hamuna ops add topic' and 'hamuna ops topic add'.
+
+Kinds: direction | topic | asset | review | rule | account | clue | benchmark | material
 
 Topic fields:
   --title <text>               Required on create
@@ -2192,8 +2194,29 @@ Rule fields:
   --evidence <text>            Why you believe it
   --evidence-bar <json>        One comparison bar: {"name":"...","val":"1.8x","pct":100} (repeatable)
 
+Clue fields (a comment under one of our own posts):
+  --platform <id>              Required on create
+  --comment-id <id>            Required on create — half the natural key
+  --asset-id <id>              Our post it sits under (omit if unknown)
+  --parent-comment-id <id>     Parent comment id, for nested replies
+  --author-uid <id>            Commenter's platform uid (not the name)
+  --author-name <text>         Commenter's display name
+  --content <text>             The comment, verbatim — do not rewrite
+  --content-file <path>        Read the comment from a local text file
+  --intent <s>                 price | where | howto | topic | other
+                               'topic' = they are asking for the next video,
+                               not asking about the product. Defaults to other.
+  --status <s>                 new | qualified | archived
+                               There is no 'used': 'qualified' means worth
+                               following up, and that call belongs to a human.
+  --note <text>                Anything else worth keeping
+
 Options:
   --workspace <path>           Target another workspace (default: this session's)
+  --status <s>                 On 'list', keep only records in that status.
+                               Works with or without a kind; with no kind it
+                               filters every section. On 'add' / 'update' it
+                               sets the status field instead.
   --json                       Machine-readable output
   --as-user                    Record this write as you, not as the Agent.
                                Needs a terminal code: mint one in the app's

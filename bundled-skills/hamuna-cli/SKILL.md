@@ -322,6 +322,8 @@ hamuna ops update benchmark --platform xiaohongshu --profile-url "https://..." -
 
 # 评论线索：按 (platform, commentId) 定位（不用 --id）
 hamuna ops list clue                               # 观众在我们自己作品下面说的话
+hamuna ops list clue --status new --json           # 还没处理的（--status 是 list 的真过滤，不是摆设）
+hamuna ops list --status new                       # 不带 kind：每个集合各自过滤
 hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
     --asset-id asset-1a2b3c4d --author-name "露营小王" \
     --content "这个折叠桌多少钱？" --intent price
@@ -362,7 +364,7 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 
 | 字段 | 取值 |
 |---|---|
-| `--intent`（线索） | `price`（问价格）/ `where`（问在哪买）/ `howto`（问怎么用）/ `other`。判不出就 `other` |
+| `--intent`（线索） | `price`（问价格）/ `where`（问在哪买）/ `howto`（问怎么用）/ `topic`（想看这个题材 —— 观众在点下一期的题）/ `other`。判不出就 `other` |
 | `--status`（线索） | `new` / `qualified` / `archived`。**「值得跟进」是人的判断**，不要自己标 `qualified` |
 | `--source`（对标） | `user`（用户给的）/ `agent`（我找的）。**`agent` 的候选要用户点头才写进台账** |
 | `--basis`（规则） | `verified`（核实过）/ `author_report`（人自己说的）/ `inference`（推出来的）/ `unresolved`（还没结论）。**判不出来就写 `unresolved`** |

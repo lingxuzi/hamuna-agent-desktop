@@ -641,8 +641,12 @@ pub struct OpsClue {
 
 /// 线索的**意图**分类：观众到底在问什么。
 ///
-/// 只分四类，不做细粒度 NLP：分类的用处是「这批线索里有多少人在问价」，
-/// 四档已经够回答那个问题；再细分只会让写的人纠结。
+/// 不做细粒度 NLP：分类的用处是聚合（「这批线索里有多少人在问价」），
+/// 档位越多，写的人越纠结、聚合越稀碎。
+///
+/// `Topic` 不是第五种"问法"，是另一种**信号**：前四类都在问这件商品，
+/// `topic` 是在问我们「下一次拍什么」。它和 `price` 并列而不是另立集合，
+/// 因为选题时要扫的是一张表 —— 两张表就要读两次，而 `intent` 已经够区分。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OpsClueIntent {
@@ -655,6 +659,10 @@ pub enum OpsClueIntent {
     Where,
     /// 问怎么用 / 怎么装 / 适不适合我。
     HowTo,
+    /// 想看这个题材 —— 观众自己点名要的内容。**不是**问商品。
+    ///
+    /// 选题的最强输入：它绕开了「我们猜受众要什么」，是受众直接说的。
+    Topic,
 }
 
 /// 线索的处理状态。
@@ -3817,7 +3825,7 @@ mod parity_tests {
 
     #[test]
     fn clue_intent_values_exist_in_ts_contract() {
-        for value in ["price", "where", "howto", "other"] {
+        for value in ["price", "where", "howto", "topic", "other"] {
             assert_ts_array_has(TS_OPS, "OPS_CLUE_INTENTS", value);
         }
     }

@@ -116,10 +116,13 @@ describe('ops 枚举', () => {
     expect(isOpsDirectionStatus('archived')).toBe(false);
   });
 
-  it('线索意图四档，判定函数只认文档里列的值', () => {
-    expect(OPS_CLUE_INTENTS).toEqual(['price', 'where', 'howto', 'other']);
+  it('线索意图五档，判定函数只认文档里列的值', () => {
+    expect(OPS_CLUE_INTENTS).toEqual(['price', 'where', 'howto', 'topic', 'other']);
     expect(isOpsClueIntent('price')).toBe(true);
     expect(isOpsClueIntent('howto')).toBe(true);
+    // 选题的最强输入：观众自己点名要的题材。它必须能被判定函数认出来，
+    // 否则 `ops list clue` 筛出来的永远是空表。
+    expect(isOpsClueIntent('topic')).toBe(true);
     expect(isOpsClueIntent('how_to')).toBe(false);
     expect(isOpsClueIntent('')).toBe(false);
     expect(isOpsClueIntent(null)).toBe(false);

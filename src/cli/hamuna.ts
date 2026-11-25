@@ -552,9 +552,14 @@ export function printResult(
       // record and has to filter the JSON itself.
       const cmd = parseOpsCommand(action, rest);
       const scoped = cmd.kind ? filterOpsStateByKind(result, cmd.kind) : result;
+      // `--status` on a list is a real filter, not decoration: it used to be
+      // dropped on the floor, so `ops list clue --status new` handed back
+      // every clue and the caller believed it had narrowed.
+      const status = typeof flags.status === 'string' ? flags.status.trim() : '';
+      const byStatus = status ? applyOpsStatusFilter(scoped, cmd.kind, status) : scoped;
       // 规则的新鲜度一起带上：Agent 靠这份 JSON 继承上一轮的结论，
       // 过期信号只出现在人读的界面里 = 等于没有。
-      console.log(JSON.stringify(markOpsRuleFreshness(scoped, new Date()), null, 2));
+      console.log(JSON.stringify(markOpsRuleFreshness(byStatus, new Date()), null, 2));
       return;
     }
     console.log(JSON.stringify(result, null, 2));
@@ -730,7 +735,14 @@ export function printResult(
       ? data.id
       : (typeof flags.id === 'string' ? flags.id : '');
     if (cmd.verb === 'list') {
-      printOpsState(state, cmd.kind);
+      // Same narrowing as the JSON branch — a human reading the list would
+      // otherwise see records the agent's JSON did not, and the two are
+      // supposed to answer the same question.
+      const status = typeof flags.status === 'string' ? flags.status.trim() : '';
+      printOpsState(
+        status ? filterOpsStateByStatus(state, cmd.kind, status) : state,
+        cmd.kind,
+      );
       return;
     }
     printOpsWriteResult(cmd.verb, cmd.kind, state, id);
@@ -3139,6 +3151,50 @@ function filterOpsStateByKind(result: Record<string, unknown>, kind: string): Re
     narrowed[entry.key] = entry.key === section.key ? (state[entry.key] ?? []) : [];
   }
   return { ...result, data: { ...data, state: narrowed } };
+}
+
+/**
+ * Narrow a ledger state (already scoped to one kind) by `--status`.
+ *
+ * WHY THIS EXISTS AT ALL
+ * Before this, `ops list clue --status new` returned every clue and the flag
+ * vanished without a word — so a skill that trusted it would treat "all
+ * clues" as "the new ones" and re-read the same comments every round.
+ *
+ * Status values are a closed enum per kind on the Rust side, so a record
+ * whose status differs is the only way the filter can miss; no value
+ * validation is needed here — `filter` on the literal string is exact.
+ */
+function filterOpsStateByStatus(
+  state: Record<string, unknown>,
+  kind: string,
+  status: string,
+): Record<string, unknown> {
+  const section = OPS_SECTIONS.find((entry) => entry.kind === kind);
+  // No kind given: `ops list --status new` across every section is a real
+  // question ("what is new anywhere"), so filter each list on its own.
+  const keys = section ? [section.key] : OPS_SECTIONS.map((entry) => entry.key);
+  const filtered: Record<string, unknown> = { ...state };
+  for (const key of keys) {
+    filtered[key] = opsRecords(state, key).filter(
+      (record) => String(record.status ?? '') === status,
+    );
+  }
+  return filtered;
+}
+
+/** Same filter, applied to the store's `{ data: { state } }` envelope. */
+function applyOpsStatusFilter(
+  result: Record<string, unknown>,
+  kind: string,
+  status: string,
+): Record<string, unknown> {
+  const data = (result.data as Record<string, unknown> | undefined) ?? {};
+  const state = (data.state as Record<string, unknown> | undefined) ?? {};
+  return {
+    ...result,
+    data: { ...data, state: filterOpsStateByStatus(state, kind, status) },
+  };
 }
 
 /**
