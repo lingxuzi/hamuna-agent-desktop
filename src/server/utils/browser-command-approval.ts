@@ -53,7 +53,7 @@
  *
  * `submit` and `publish` are intentionally absent — see the module doc.
  */
-export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'search', 'click', 'scroll', 'fill', 'upload', 'fields'] as const;
+export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'search', 'click', 'scroll', 'fill', 'upload', 'fields', 'net'] as const;
 
 /**
  * The browser actions that need the user's explicit approval.
@@ -398,6 +398,22 @@ export function isBrowserCommandAutoAllowed(command: string): boolean {
       const targetFlags = new Map(flags);
       targetFlags.delete('file');
       return rest.length === 0 && parseTargetFlags(targetFlags, false) !== null;
+    }
+
+    case 'net': {
+      // Reads a record of what the page already fetched — no new request is
+      // made on its behalf, so nothing outside the page is touched.
+      // `--match <substring>` and `--index <n>` are the only flags.
+      if (rest.length !== 0) return false;
+      for (const [key, value] of flags) {
+        if (typeof value !== 'string') return false;
+        if (key !== 'match' && key !== 'index') return false;
+        if (key === 'index') {
+          const n = Number(value.trim());
+          if (!Number.isInteger(n) || n < 0) return false;
+        }
+      }
+      return true;
     }
 
     case 'search': {

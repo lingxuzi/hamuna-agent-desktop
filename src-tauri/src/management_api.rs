@@ -228,6 +228,10 @@ pub async fn start_management_api() -> Result<u16, String> {
             post(crate::browser_api::browser_fields_handler),
         )
         .route(
+            "/api/browser/net",
+            post(crate::browser_api::browser_net_handler),
+        )
+        .route(
             "/api/browser/login",
             post(crate::browser_api::browser_login_handler),
         )

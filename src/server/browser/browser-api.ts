@@ -74,6 +74,10 @@ export interface BrowserActionPayload {
    * thing that makes an unattended collection worth anything.
    */
   workspace?: string;
+  /** Substring filter for `net` (empty = every recorded request). */
+  match?: string;
+  /** `net`: print one recorded request's body (`--index <n>`). */
+  bodyOf?: number;
 }
 
 /**
@@ -188,6 +192,8 @@ async function callBrowser(
     // A workspace is a local path — POST only, same as `file`. Rust reads it
     // only when it has to create a browser.
     ['workspace', method === 'POST' ? workspaceFor(payload) || undefined : undefined],
+    // `match` is a keyword on the Rust side, hence the quoted rename there.
+    ['match', payload.match],
   ];
 
   let target = path;
@@ -203,6 +209,9 @@ async function callBrowser(
       fields.filter(([, value]) => typeof value === 'string' && value !== ''),
     );
     if (typeof payload.index === 'number') body.index = payload.index;
+    // `net` reads its body request as `body_of` so a reused payload cannot
+    // make `image-data` and `net` mistake each other's index.
+    if (typeof payload.bodyOf === 'number') body.body_of = payload.bodyOf;
     if (typeof payload.tab === 'number') body.tab = payload.tab;
     if (typeof payload.delta === 'number') body.delta = payload.delta;
     if (payload.newTab) body.new_tab = true;
@@ -731,6 +740,31 @@ export async function handleBrowserLogin(payload: BrowserActionPayload): Promise
 }
 
 /**
+ * `hamuna browser net [--match <substring>]` — requests the page made for
+ * itself, bodies included.
+ *
+ * This is how exact platform counts are read (the UI shows `1.2w`; the JSON
+ * carries `123456`). The CLI prints the matched URLs first and the bodies only
+ * on request, because a page can easily have fetched megabytes and dumping
+ * that into the agent's context is worse than useless.
+ */
+export async function handleBrowserNet(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const { response, error } = await callBrowser('/api/browser/net', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  const entries = Array.isArray(data.entries) ? data.entries : [];
+  return ok({
+    recorded: data.recorded === true,
+    truncated: data.truncated === true,
+    total: typeof data.total === 'number' ? data.total : 0,
+    count: entries.length,
+    entries,
+    // Only ever one body — the one the caller asked for.
+    body: typeof data.body === 'string' ? data.body : null,
+  });
+}
+
+/**
  * Dispatch a `browser/<action>` admin route.
  *
  * Lives behind a dynamic import at the call site so the HTML→markdown
@@ -771,6 +805,8 @@ export async function handleBrowserAction(
       return handleBrowserUpload(payload);
     case 'fields':
       return handleBrowserFields(payload);
+    case 'net':
+      return handleBrowserNet(payload);
     case 'submit':
       return handleBrowserSubmit(payload);
     case 'publish':
@@ -778,7 +814,7 @@ export async function handleBrowserAction(
     default:
       return {
         success: false,
-        error: `Unknown browser action: ${action}. Use state | open | tabs | select | read | search | click | scroll | fill | upload | fields | submit | publish | images | image-data | login.`,
+        error: `Unknown browser action: ${action}. Use state | open | tabs | select | read | search | click | scroll | fill | upload | fields | net | submit | publish | images | image-data | login.`,
       };
   }
 }

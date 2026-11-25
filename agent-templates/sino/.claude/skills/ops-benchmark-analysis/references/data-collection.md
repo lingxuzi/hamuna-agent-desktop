@@ -3,7 +3,8 @@
 > **方法论来源**：Easel `skills/builtin/skill-competitor-analysis/references/data-collection.md`。
 > **改动**：只改了「用什么工具取数」这一层 —— 「能采到什么 / 采不到什么」的能力表、逐级降级的
 > 顺序、降级时的表述规范都照搬；工具从 `web_fetch` / `web_search` 换成本项目的 `hamuna browser`，
-> 平台表按本项目的 7 个平台重排。
+> 平台表按本项目的 7 个平台重排。精确统计值那一段换成了 `hamuna browser net`：Easel 那边假设
+> 调用方能自己发/拦请求，内嵌浏览器没有这个自由度 —— 它只能读页面**自己已经取回**的响应。
 > Easel 那边改了这里要跟着改。这行出处别删 —— 删了就没人知道它抄的是哪。
 
 ---
@@ -21,11 +22,29 @@ hamuna browser read              # 把当前页读成 markdown
 - **只读，不互动**：回评论、私信、加好友、点赞关注，一律留给用户。
 - **打不开就退一级**（见下面的降级链），别反复重试。
 
-### 统计数字：UI 上的是约数，精确值要走 XHR
+### 统计数字：UI 上的是约数，精确值在页面自己取回的那份 JSON 里
 
-- 抖音的 `digg_count / comment_count / collect_count / share_count` **只有 XHR 拦得到精确值**；
-  网页 UI 上是约数，收藏数 UI 干脆不显示精确值。要做「爆款判定」「互动结构」就得拿精确值。
-- 抖音详情页的 API 直连要签名，裸请求会被拒 —— 一律「导航 + XHR 拦截」，不要改回直连。
+- 抖音的 `digg_count / comment_count / collect_count / share_count` 网页 UI 上是约数
+  （`1.2w`、"10万+"），收藏数 UI 干脆不给精确值。要做「爆款判定」「互动结构」就得拿精确值。
+- **那些数字只存在于页面自己发出的那个 JSON 响应里**，而那个接口一般带签名、按次签，
+  **不能再请求第二次**。所以读的不是"去请求一次"，是"把页面已经取回的那一份读出来"。
+- 内嵌浏览器在页面里装了记录器，页面自己发的每一个 XHR / fetch 都记下来：
+
+```bash
+hamuna browser open https://www.douyin.com/user/<sec_uid>   # 进作者主页，等作品流出来
+hamuna browser net --match aweme/post                        # 页面自己发过的请求列表
+hamuna browser net --match aweme/post --index 2              # 打印第 2 条的响应正文
+```
+
+- **记录住在页面内存里，导航一次就全丢。** 顺序必须是：先 `open` → 等加载完（列表是懒加载，
+  必要时 `browser scroll --down 3` 触发）→ 再 `net`。反过来做只会拿到空记录。
+- `--match` 是 URL **子串**匹配（不分大小写，不是正则）。不带就是全部：第一次摸页面可以这么用，
+  之后一定带上——一页会有几十条 beacon / 埋点噪音。
+- **正文不随列表返回**，只能 `--index <n>` 一条一条取；页码是按**过滤后**的列表算的。
+- 上限是最近 **40** 条请求、每条正文最多 2 MB。超了会丢最旧的，输出里 `truncated` 会说出来。
+- 如果 `net` 说 `(this page was loaded before recording started …)`，那是「没在记」，不是
+  「没发请求」—— 重新 `browser open` 同一个 URL 让它整页重载，再 `net`。`browser read` 只读不跳转，
+  解决不了这个。
 - **拿不到精确值就别用倍数判爆款**（见 `viral-patterns.md` 第一节）—— 约数除以约数算出来的
   「3 倍」是假的。这种情况降级到「互动率排序」，并在结论里标清口径。
 
@@ -58,7 +77,9 @@ hamuna browser read              # 把当前页读成 markdown
 ## 采集顺序（逐级降级）
 
 1. **主页直取** — `hamuna browser open <主页URL>` + `hamuna browser read`，提取简介、粉丝量级、
-   近期作品标题与互动量级。
+   近期作品标题与互动量级。UI 上是约数，需要精确值（判爆款、算互动结构）时改走
+   `hamuna browser net --match <接口片段>` 读页面自己取回的 JSON —— 顺序是「先 open、等加载完、
+   再 net」，导航会把记录清空。
 2. **平台内搜索补全** — 主页读不出来时（空内容 / 登录墙 / 风控页）：
    - 抖音：搜索页 →「筛选」面板→「达人」或「对标账号」，再从结果进作者主页。
    - 其它平台：平台内搜索账号名，或 web 搜索 `{账号昵称} {平台}`、`site:<平台域名> {账号昵称}`、
@@ -73,7 +94,7 @@ hamuna browser read              # 把当前页读成 markdown
 
 | 平台 | 本项目怎么读 | 读不到就退到 |
 |------|-------------|-------------|
-| 抖音 | 作者主页 `/aweme/post/` + XHR 拦截拿精确统计 | 搜索页筛选面板「达人」/「对标账号」 |
+| 抖音 | 作者主页 `/aweme/post/` + `browser net --match aweme/post` 读页面自己取回的精确统计 | 搜索页筛选面板「达人」/「对标账号」 |
 | 小红书 | 主页 + 作品页（登录态可用） | 平台内搜索、web 搜索 `site:xiaohongshu.com` |
 | 快手 | 主页（作品流入口待核实） | 平台内搜索 + web 搜索 |
 | 视频号 | 主页（作品流入口待核实） | 平台内搜索 + web 搜索 |

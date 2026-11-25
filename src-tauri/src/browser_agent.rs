@@ -587,6 +587,65 @@ pub fn click_script(selector: &str, text: &str) -> String {
     )
 }
 
+/// The requests the page logged for itself, filtered by `match`.
+///
+/// WHY THIS EXISTS
+/// ---------------
+/// Platform UIs round their numbers (`1.2w`) and omit some entirely (Douyin's
+/// save count). The exact values live in the JSON the page fetched — there is
+/// no way to ask again, because the endpoints are signed per request. So the
+/// browser records what the page requested (`BROWSER_INIT_SCRIPT` in
+/// `browser.rs`) and this reads that record back.
+///
+/// `match` is a plain substring test, case-insensitive. It is deliberately not
+/// a regex or a JSON path: this runs inside a page the agent does not control,
+/// and a malformed pattern would throw where the agent cannot see why.
+///
+/// The result says `truncated` / `total` instead of silently returning a short
+/// list, because "I matched 40 requests" and "there were 400, I kept 40" mean
+/// very different things to whoever reads the counts out of them.
+pub fn net_log_script(match_pattern: &str, body_index: Option<usize>) -> String {
+    let pat = js_string(match_pattern);
+    // Bodies never ride along with the list. A page can log 40 responses of up
+    // to 2 MB each; returning them all in one payload is the "big JSON over
+    // IPC" failure the project already bans. The caller asks for one by index
+    // instead, which is a second cheap eval.
+    let want = match body_index {
+        Some(i) => i.to_string(),
+        None => "null".to_string(),
+    };
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  // A page that was already loading before this build of the shim landed has
+  // no log at all. Say so explicitly — an empty list would read as \"this page
+  // made no requests\", which is almost never true.
+  if (!Array.isArray(window.__hamunaNetLog)) {{
+    return {{ recorded: false, entries: [], total: 0, truncated: false, body: null }};
+  }}
+  const needle = {pat}.toLowerCase();
+  const want = {want};
+  const all = window.__hamunaNetLog;
+  const entries = [];
+  let body = null;
+  for (let i = 0; i < all.length; i++) {{
+    const e = all[i];
+    if (!e || typeof e.url !== 'string') continue;
+    if (needle && e.url.toLowerCase().indexOf(needle) === -1) continue;
+    const pos = entries.length;
+    entries.push({{ index: pos, url: e.url, status: e.status || 0, bodyBytes: e.bodyBytes || 0, at: e.at || 0 }});
+    if (want !== null && pos === want) body = e.body || '';
+  }}
+  return {{
+    recorded: true,
+    entries,
+    total: all.length,
+    truncated: window.__hamunaNetTruncated === true,
+    body
+  }};
+}})()"
+    )
+}
+
 /// Cheap fingerprint of "what the agent could act on right now".
 ///
 /// Used to answer the question the click response could not: **did anything
@@ -1647,6 +1706,55 @@ mod tests {
         let script = upload_finalize_script("input[type=file]", "");
         assert!(script.contains("Array.from(input.files).forEach"), "{script}");
         assert!(script.contains("dt.items.add(file)"), "{script}");
+    }
+
+    /// The match pattern is agent-supplied and lands in a JS string literal.
+    ///
+    /// A quote inside it must be escaped AND the literal must still close, so
+    /// the payload stays a string the page only ever compares against a URL.
+    #[test]
+    fn net_log_script_embeds_the_pattern_safely() {
+        let script = net_log_script("\"; alert(1); //", None);
+        assert!(
+            script.contains(r#"const needle = "\"; alert(1); //".toLowerCase();"#),
+            "{script}"
+        );
+    }
+
+    /// Listing and fetching a body are two different requests.
+    ///
+    /// A page keeps up to 40 response bodies, each up to 2 MB. Returning them
+    /// with the list would put megabytes through one IPC reply (the project's
+    /// big-JSON red line). `body_index` therefore decides whether the script
+    /// looks a body up at all — `null` means "never touch `e.body`".
+    #[test]
+    fn net_log_script_only_reads_a_body_when_one_is_asked_for() {
+        let list_only = net_log_script("", None);
+        assert!(list_only.contains("const want = null;"), "{list_only}");
+        // The body is still assigned only behind the index guard, so a null
+        // `want` can never match (`pos === null` is false).
+        assert!(
+            list_only.contains("if (want !== null && pos === want)"),
+            "{list_only}"
+        );
+
+        let one_body = net_log_script("aweme/post", Some(3));
+        assert!(one_body.contains("const want = 3;"), "{one_body}");
+    }
+
+    /// A page that loaded before the recorder was installed has no log at all.
+    ///
+    /// That is NOT the same as "this page fetched nothing", and the agent must
+    /// be able to tell them apart — otherwise it concludes the page has no data
+    /// and gives up instead of reloading.
+    #[test]
+    fn net_log_script_reports_a_missing_log_as_not_recorded() {
+        let script = net_log_script("", None);
+        assert!(
+            script.contains("if (!Array.isArray(window.__hamunaNetLog))"),
+            "{script}"
+        );
+        assert!(script.contains("recorded: false"), "{script}");
     }
 
     /// The begin step must open the accumulator **and** find the input.

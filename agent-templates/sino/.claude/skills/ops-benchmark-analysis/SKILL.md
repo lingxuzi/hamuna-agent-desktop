@@ -43,6 +43,9 @@ hamuna ops list direction --json   # 我们的方向 —— 差异化的对照�
 取数层见 `references/data-collection.md`。一句话：`hamuna browser open <主页URL>` → `hamuna browser read`，
 只读公开页。登录态可以用，但只读不互动。
 
+UI 上的互动数是约数，要精确值就接着 `hamuna browser net --match <接口片段>` 读页面自己取回的 JSON
+（记录在页面内存里，导航一次就没了 —— 顺序是先 open、等加载完、再 net）。
+
 抖音看**作者主页的作品流**（`/aweme/post/`）—— 严格按发布时间倒序，搜索结果页的「最新」可能隔几周。
 
 ## 拆什么
@@ -131,7 +134,7 @@ hamuna ops add rule \
   --confidence 0.6 \
   --sampledCount 12 \
   --sampledAt "2026-11-20T15:00:00+08:00" \
-  --evidence "2026-11-20 读 https://www.douyin.com/user/xxx 主页 12 篇，爆款 4 篇（来源：主页直取，XHR 精确值）" \
+  --evidence "2026-11-20 读 https://www.douyin.com/user/xxx 主页 12 篇，爆款 4 篇（来源：主页直取 + browser net 读到页面自己取回的 aweme/post 响应，精确值）" \
   --gap "只读了最近 12 篇，没覆盖 3 个月"
 ```
 

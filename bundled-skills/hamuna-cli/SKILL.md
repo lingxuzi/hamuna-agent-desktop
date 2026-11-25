@@ -630,6 +630,8 @@ hamuna browser fill --selector "#q" --value "hamuna"
 hamuna browser fill --selector "#desc" --value-file ops/assets/a.publish.txt  # 多行文本走文件
 hamuna browser upload --selector "input[type=file]" --file ./cover.png  # 选文件（≤12 MiB 直传，更大走分片，上限 256 MiB）
 hamuna browser fields                            # 列出可见表单控件 / 按钮 + 每个的可用选择器
+hamuna browser net --match aweme/post            # 页面自己发过的请求（UI 上是约数的精确值在这）
+hamuna browser net --match aweme/post --index 2  # 打印第 2 条请求的响应正文
 hamuna browser publish --platform douyin --text "发布"  # 发布（受审批闸控制，见下）
 hamuna browser submit --selector "#form"         # 提交表单（会弹审批）
 hamuna browser images                            # 列出可见图片 + 索引
@@ -652,6 +654,13 @@ hamuna browser select --tab 0                   # 把第 0 个标签页切到最
 - 一次只给一个指令：`--down` / `--up` / `--delta` / `--to top|bottom` / `--selector` / `--text`，给两个会报错，不会静默挑一个
 - 抖音、小红书这类创作者后台滚的是**内层容器**不是整页。`browser scroll` 会自己找到真正能滚的那个容器，不用你猜选择器
 - 输出的 `atBottom: true` 表示已经到底了，别再往下滚
+
+**网络记录（net）：**
+- 平台 UI 上的数字是**约数**（`1.2w`、"10万+"）。精确的点赞/评论/收藏/播放数只存在于页面自己发出的那个 JSON 里，而那个接口一般带签名，**不能再请求一次**。`browser net` 读的是页面自己已经取回的那份响应
+- 记录住在页面内存里，**导航一次就全丢**。顺序是：`browser open <作者主页>` → 等页面加载完（必要时 `scroll` 触发懒加载）→ `browser net --match aweme/post`
+- `--match` 是 URL **子串**匹配（区分大小写不敏感，不是正则）。不带就是全部——第一次摸页面可以这么用，之后一定要带，否则会有几十条 beacon / manifest 噪音
+- 正文**不随列表返回**：列表只有索引、状态、字节数和 URL。要看某一条的正文，用 `--index <n>` 单独取。这是故意的，一页 40 条正文可能几 MB
+- 上限：最近 **40** 条请求、每条正文最多 2 MB。超了会丢最旧的，输出会告诉你 `truncated`
 
 **多标签：**
 - 浏览器面板最多同时开 **3** 个标签页。索引按创建顺序排，`browser tabs` 的输出就是索引号

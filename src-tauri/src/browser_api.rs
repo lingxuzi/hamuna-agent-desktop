@@ -197,6 +197,22 @@ pub struct BrowserRequest {
     /// — the one thing that makes an unattended collection possible at all.
     #[serde(default)]
     pub workspace: String,
+    /// Substring filter for `net`. Empty means "every recorded request".
+    ///
+    /// Named `match` on the wire because that is what the agent types
+    /// (`--match aweme/post`); `match` is a Rust keyword, hence the rename.
+    #[serde(default, rename = "match")]
+    pub match_pattern: String,
+    /// Ask for one recorded request's body. `None` = list only.
+    ///
+    /// `Option`, not an `i64` with a negative sentinel: a plain `i64` would
+    /// default to 0, and 0 is a valid index — every plain `net --match x`
+    /// would silently drag the first body (up to 2 MB) across the IPC hop.
+    ///
+    /// A separate field from `index` so `net` cannot be confused with
+    /// `image-data` by a caller that reuses a payload.
+    #[serde(default)]
+    pub body_of: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -1115,6 +1131,29 @@ pub async fn browser_read_handler(Json(input): Json<BrowserRequest>) -> Json<ser
     };
 
     let script = browser_agent::document_html_script();
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
+/// `POST /api/browser/net` — the requests the page fetched for itself.
+///
+/// This is the only way to read exact platform numbers: the UI rounds them
+/// (`1.2w`), and the endpoints cannot be re-requested (signed per call). See
+/// `browser_agent::net_log_script` for the recording side and its caps.
+///
+/// Read-only and side-effect free, so it belongs in the auto-allowed set.
+pub async fn browser_net_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let body_of = input.body_of.and_then(|n| usize::try_from(n).ok());
+    let script = browser_agent::net_log_script(&input.match_pattern, body_of);
     match run_script(&label, &script).await {
         Ok(data) => {
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())

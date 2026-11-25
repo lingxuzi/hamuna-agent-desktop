@@ -1196,6 +1196,43 @@ describe('hamuna CLI browser scroll', () => {
   });
 });
 
+describe('hamuna CLI browser net surface', () => {
+  it('narrows by --match and asks for a body by --index', () => {
+    expect(buildRequestBody('browser', 'net', [], {})).toEqual({});
+    expect(buildRequestBody('browser', 'net', [], { match: 'aweme/post' })).toMatchObject({
+      match: 'aweme/post',
+    });
+    // The index travels as `bodyOf`, not `index` — `index` already means the
+    // image number for `image-data`, and reusing it would let a stale payload
+    // make the two verbs read each other's argument.
+    expect(buildRequestBody('browser', 'net', [], { match: 'aweme/post', index: '2' })).toMatchObject({
+      match: 'aweme/post',
+      bodyOf: 2,
+    });
+    expect(buildRequestBody('browser', 'net', [], { index: '2' })).toMatchObject({ bodyOf: 2 });
+    expect(buildRequestBody('browser', 'net', [], { index: '2' })).not.toHaveProperty('index');
+  });
+
+  it('rejects a --index that is not a list position', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => buildRequestBody('browser', 'net', [], { index: '-1' })).toThrow('process.exit(2)');
+      expect(() => buildRequestBody('browser', 'net', [], { index: 'abc' })).toThrow('process.exit(2)');
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('browser net --index'));
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('advertises net in the top help', () => {
+    expect(TOP_HELP).toContain('hamuna browser net --match aweme/post');
+  });
+});
+
 describe('hamuna CLI browser login surface', () => {
   it('sends no credentials for images', () => {
     expect(buildRequestBody('browser', 'images', [], {})).toEqual({});

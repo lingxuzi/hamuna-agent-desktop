@@ -27,6 +27,7 @@ const {
   handleBrowserUpload,
   handleBrowserAction,
   handleBrowserClick,
+  handleBrowserNet,
   handleBrowserPublish,
   handleBrowserScroll,
 } = await import('./browser-api');
@@ -188,6 +189,73 @@ describe('browser scroll', () => {
     const res = await handleBrowserAction('scroll', { delta: 300 });
     expect(res.success).toBe(true);
     expect(managementApi.mock.calls[0][0]).toBe('/api/browser/scroll');
+  });
+});
+
+describe('browser net', () => {
+  beforeEach(() => {
+    managementApi.mockReset();
+    managementApi.mockResolvedValue({
+      ok: true,
+      data: {
+        recorded: true,
+        truncated: false,
+        total: 9,
+        entries: [
+          { index: 0, url: 'https://www.douyin.com/aweme/post/?a=1', status: 200, bodyBytes: 51200, at: 1 },
+          { index: 1, url: 'https://www.douyin.com/aweme/post/?a=2', status: 200, bodyBytes: 51200, at: 2 },
+        ],
+        body: null,
+      },
+    });
+  });
+
+  // 列表和正文分开走是因为一页能记 40 条响应体、每条几 MB。全打包进一次
+  // IPC 就撞上「大 payload 不进 JSON」那条红线。
+  it('只带列表时不动正文', async () => {
+    const res = await handleBrowserNet({ match: 'aweme/post' });
+    expect(res.success).toBe(true);
+    const [path, method, body] = managementApi.mock.calls[0];
+    expect(path).toBe('/api/browser/net');
+    expect(method).toBe('POST');
+    expect(body.match).toBe('aweme/post');
+    expect(body).not.toHaveProperty('body_of');
+    expect(res.data).toMatchObject({ recorded: true, total: 9, count: 2 });
+    expect((res.data as Record<string, unknown>)?.body).toBeNull();
+  });
+
+  it('--index 走 body_of，不能用 index（那是 image-data 的）', async () => {
+    await handleBrowserNet({ match: 'aweme/post', bodyOf: 1 });
+    const body = managementApi.mock.calls[0][2];
+    expect(body.body_of).toBe(1);
+    expect(body).not.toHaveProperty('index');
+  });
+
+  it('把 Rust 顶层的 body 原样带回来', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { recorded: true, truncated: false, total: 1, entries: [{ index: 0, url: 'u', status: 200, bodyBytes: 3, at: 1 }], body: '{"a":1}' },
+    });
+    const res = await handleBrowserNet({ bodyOf: 0 });
+    expect((res.data as Record<string, unknown>)?.body).toBe('{"a":1}');
+  });
+
+  // 页面在记录脚本装上之前就加载完了 —— 这不是「没请求」，是「没在记」。
+  // 两者要能分开，否则 agent 会以为页面真的什么也没fetch。
+  it('区分「没在记」和「没请求」', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { recorded: false, truncated: false, total: 0, entries: [], body: null },
+    });
+    const res = await handleBrowserNet({});
+    expect((res.data as Record<string, unknown>)?.recorded).toBe(false);
+    expect((res.data as Record<string, unknown>)?.total).toBe(0);
+  });
+
+  it('dispatch 认识 net', async () => {
+    const res = await handleBrowserAction('net', { match: 'aweme/post' });
+    expect(res.success).toBe(true);
+    expect(managementApi.mock.calls[0][0]).toBe('/api/browser/net');
   });
 });
 

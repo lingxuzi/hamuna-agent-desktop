@@ -95,6 +95,103 @@ const BROWSER_INIT_SCRIPT: &str = r#"
   }
   document.addEventListener('click', handleClick, true);
   document.addEventListener('auxclick', handleClick, true);
+
+  // 3. Record what the page itself fetches.
+  //
+  // WHY: platform apps render rounded numbers (`1.2w`), and the exact counts a
+  // benchmark analysis needs (`digg_count` / `comment_count` …) only exist in
+  // the JSON the page fetched for itself. There is no way to ask for them
+  // afterwards — the endpoints are signed per request.
+  //
+  // WHY HERE, IN THE PAGE'S OWN WORLD: the record has to be readable by the
+  // next `browser net` eval, which runs in the same world. An isolated world
+  // would see a different `window`, and a proxy installed after the app's
+  // scripts ran would miss the first (the important) request.
+  //
+  // COST / LIMITS, deliberately: entries live in page memory and die with the
+  // document (that is the correct scope — a page's requests are evidence about
+  // that page, not about the site). The list is capped so an infinite feed
+  // cannot grow it without bound, and each body is capped so a video manifest
+  // cannot land in a single eval result. Neither cap is lossy for the caller:
+  // `net` reports `total` and `truncated` so the agent knows it is looking at
+  // a window, not the whole set.
+  var NET_MAX_ENTRIES = 40;
+  var NET_MAX_BODY = 2000000;
+  var netLog = [];
+  window.__hamunaNetLog = netLog;
+  // Set once an entry has been dropped. `browser net` reports it instead of
+  // comparing lengths: an exact-length check would need the cap duplicated on
+  // the reading side, and the two copies would drift.
+  window.__hamunaNetTruncated = false;
+  function netPush(url, status, body) {
+    try {
+      netLog.push({
+        url: String(url),
+        status: typeof status === 'number' ? status : 0,
+        body: typeof body === 'string'
+          ? (body.length > NET_MAX_BODY ? body.slice(0, NET_MAX_BODY) : body)
+          : '',
+        bodyBytes: typeof body === 'string' ? body.length : 0,
+        at: Date.now()
+      });
+      if (netLog.length > NET_MAX_ENTRIES) {
+        netLog.splice(0, netLog.length - NET_MAX_ENTRIES);
+        window.__hamunaNetTruncated = true;
+      }
+    } catch (e) {}
+  }
+
+  try {
+    var xhrOpen = XMLHttpRequest.prototype.open;
+    var xhrSend = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function(method, url) {
+      this.__hamunaNetUrl = url;
+      return xhrOpen.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function() {
+      var xhr = this;
+      try {
+        // One listener per XHR object, not per send(): a page that reuses the
+        // same request object would otherwise stack a listener on every call
+        // and record each completed request twice.
+        // `onloadend` is not an option — assigning it would clobber a handler
+        // the page installed itself.
+        if (!xhr.__hamunaNetHooked) {
+          xhr.__hamunaNetHooked = true;
+          xhr.addEventListener('loadend', function() {
+            var body = '';
+            // Reading a body the caller asked for as a Blob/ArrayBuffer would
+            // throw; those responses are not JSON we can use anyway.
+            try {
+              if (xhr.responseType === '' || xhr.responseType === 'text') body = xhr.responseText;
+            } catch (e) {}
+            netPush(xhr.__hamunaNetUrl, xhr.status, body);
+          });
+        }
+      } catch (e) {}
+      return xhrSend.apply(this, arguments);
+    };
+  } catch (e) {}
+
+  try {
+    var origFetch = window.fetch;
+    if (origFetch) {
+      window.fetch = function(input, init) {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        return origFetch.apply(this, arguments).then(function(res) {
+          try {
+            // `clone()` so reading the body here does not consume the copy the
+            // page is about to read — a page that gets an empty response
+            // because of us would break in a way that looks like a site bug.
+            res.clone().text().then(function(text) {
+              netPush(url, res.status, text);
+            }).catch(function() {});
+          } catch (e) {}
+          return res;
+        });
+      };
+    }
+  } catch (e) {}
 })();
 "#;
 

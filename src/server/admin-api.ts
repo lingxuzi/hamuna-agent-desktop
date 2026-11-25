@@ -1878,6 +1878,8 @@ Commands:
   login --user <name>        Fill username + password (password via stdin)
   tabs                       List the open tabs (indexed by creation order)
   select --tab <n>           Bring tab <n> to the front
+  net --match <substr>       The requests the page itself fetched, and their
+                             bodies one at a time via --index <n>
 
 Targeting:
   --selector <css>           CSS selector for the target element
@@ -1890,7 +1892,9 @@ Options:
   --url <url>                URL (for 'open'; may also be positional)
   --query <text>             Search query (for 'search'; may also be positional)
   --engine <name>            Search engine: 360 (default) | bing | baidu
-  --index <n>                Image index (for 'image-data'; from 'images')
+  --index <n>                Index (for 'image-data' from 'images'; for 'net'
+                             from --match, prints that request's body)
+  --match <substring>        URL substring filter (for 'net'; empty = all)
   --tab <n>                  Tab index (for 'select'; from 'tabs')
   --new-tab                  Open in a new tab (for 'open'); max 3 tabs
   --output <path>            Where to write the image (default

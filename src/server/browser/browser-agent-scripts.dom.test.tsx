@@ -38,9 +38,9 @@ function rawString(name: string): string {
  *
  * Rust's `format!` escaping is mechanical here: `{{` / `}}` are literal braces
  * and the only substitutions are `{INSTALL_HELPERS}` (the raw helper source)
- * and the `{sel}` / `{txt}` query arguments. Expanding exactly that, and
- * nothing else, means a script that grows a new placeholder fails loudly here
- * instead of silently running with the placeholder still in it.
+ * plus the per-script arguments. Expanding exactly those, and nothing else,
+ * means a script that grows a new placeholder fails loudly here instead of
+ * silently running with the placeholder still in it.
  */
 function formatBody(fnName: string): string {
   const fnStart = RUST_SRC.indexOf(`pub fn ${fnName}(`);
@@ -56,12 +56,20 @@ function formatBody(fnName: string): string {
 const OPEN = '\uE000';
 const CLOSE = '\uE001';
 
+/** Arguments a script can interpolate. Values are raw JS source, not quoted. */
+interface ScriptArgs {
+  sel?: string;
+  txt?: string;
+  u?: string;
+  p?: string;
+  /** `net_log_script`: the URL substring, already a JS literal. */
+  pat?: string;
+  /** `net_log_script`: the body index, already `3` or `null`. */
+  want?: string;
+}
+
 /** Expand a `format!` body into the JS string the webview actually receives. */
-function expand(
-  body: string,
-  helpers: string,
-  args: { sel?: string; txt?: string; u?: string; p?: string } = {},
-): string {
+function expand(body: string, helpers: string, args: ScriptArgs = {}): string {
   // Sentinel the escaped braces first, so the placeholder pass cannot eat
   // them — and so a `}}` inside the helper source cannot be mistaken for an
   // escaped brace on the way back.
@@ -76,6 +84,8 @@ function expand(
     .split('{txt}').join(JSON.stringify(args.txt ?? ''))
     .split('{u}').join(JSON.stringify(args.u ?? ''))
     .split('{p}').join(JSON.stringify(args.p ?? ''))
+    .split('{pat}').join(args.pat ?? '""')
+    .split('{want}').join(args.want ?? 'null')
     .split(OPEN).join('{').split(CLOSE).join('}');
   const leftover = out.match(/\{\w+\}/);
   if (leftover) throw new Error(`unexpanded format placeholder ${leftover[0]} in script`);
@@ -84,10 +94,7 @@ function expand(
 
 const HELPERS = rawString('INSTALL_HELPERS');
 
-function script(
-  fnName: string,
-  args: { sel?: string; txt?: string; u?: string; p?: string } = {},
-): string {
+function script(fnName: string, args: ScriptArgs = {}): string {
   return expand(formatBody(fnName), HELPERS, args);
 }
 
@@ -331,6 +338,91 @@ describe('page snapshot：点击前后到底变没变', () => {
       const after = run(script('page_snapshot_script'));
       expect(after.digest).not.toBe(before.digest);
     });
+  });
+});
+
+describe('net：读页面自己取回的响应', () => {
+  const win = window as unknown as Record<string, unknown>;
+
+  beforeEach(() => {
+    delete win.__hamunaNetLog;
+    delete win.__hamunaNetTruncated;
+  });
+
+  function log(entries: Array<{ url: string; status?: number; body?: string }>): void {
+    win.__hamunaNetLog = entries.map((e, i) => ({
+      url: e.url,
+      status: e.status ?? 200,
+      body: e.body ?? '',
+      bodyBytes: (e.body ?? '').length,
+      at: i,
+    }));
+  }
+
+  it('页面加载早于记录器时装了才没有日志 —— 必须和「没发请求」分开', () => {
+    // 两者都返回空列表的话，agent 会以为页面确实没有数据，直接放弃，
+    // 而不是 reload 一次再看。
+    const out = run(script('net_log_script'));
+    expect(out.recorded).toBe(false);
+    expect(out.entries).toEqual([]);
+    expect(out.total).toBe(0);
+  });
+
+  it('--match 是子串且不区分大小写', () => {
+    log([
+      { url: 'https://www.douyin.com/aweme/post/?cursor=0' },
+      { url: 'https://mon.zijieapi.com/beacon' },
+      { url: 'https://www.douyin.com/AWEME/POST/?cursor=10' },
+    ]);
+    const out = run(script('net_log_script', { pat: JSON.stringify('aweme/post') })) as {
+      entries: Array<{ url: string }>;
+      total: number;
+    };
+    expect(out.entries).toHaveLength(2);
+    // total 是记录里的总数，不是命中数 —— 「命中 2 条」和「一共只有 2 条」
+    // 是两件不同的事。
+    expect(out.total).toBe(3);
+  });
+
+  it('列表不带正文，只有点名的那一条回来', () => {
+    log([
+      { url: 'https://a/x', body: '{"n":1}' },
+      { url: 'https://a/y', body: '{"n":2}' },
+    ]);
+    const list = run(script('net_log_script')) as {
+      entries: Array<Record<string, unknown>>;
+      body: unknown;
+    };
+    expect(list.body).toBeNull();
+    expect(list.entries.every((e) => !('body' in e))).toBe(true);
+
+    const one = run(script('net_log_script', { want: '1' })) as { body: unknown };
+    expect(one.body).toBe('{"n":2}');
+  });
+
+  it('索引是按过滤后的列表算的，不是原始记录的位置', () => {
+    // agent 看到的是过滤后的 [0] / [1]，它只会照着这个号去要正文。
+    log([
+      { url: 'https://mon/beacon', body: 'noise' },
+      { url: 'https://a/wanted', body: 'answer' },
+    ]);
+    const out = run(
+      script('net_log_script', { pat: JSON.stringify('wanted'), want: '0' }),
+    ) as { body: unknown };
+    expect(out.body).toBe('answer');
+  });
+
+  it('丢了旧记录会说出来', () => {
+    log([{ url: 'https://a/x' }]);
+    win.__hamunaNetTruncated = true;
+    const out = run(script('net_log_script'));
+    expect(out.truncated).toBe(true);
+  });
+
+  it('空 match 表示全部', () => {
+    log([{ url: 'https://a/x' }, { url: 'https://a/y' }]);
+    const out = run(script('net_log_script')) as { entries: unknown[] };
+    expect(out.entries).toHaveLength(2);
   });
 });
 

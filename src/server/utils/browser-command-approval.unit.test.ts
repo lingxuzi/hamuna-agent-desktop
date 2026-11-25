@@ -86,6 +86,22 @@ describe('isBrowserCommandAutoAllowed', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser scroll --down abc')).toBe(false);
   });
 
+  it('allows net: it only reads what the page already fetched', () => {
+    expect(isBrowserCommandAutoAllowed('hamuna browser net')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser net --match aweme/post')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser net --match aweme/post --index 2')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser net --index 0 --json')).toBe(true);
+  });
+
+  it('rejects a net shape the CLI itself would reject', () => {
+    // `--index` must be a list position — the CLI exits 2 on these.
+    expect(isBrowserCommandAutoAllowed('hamuna browser net --index -1')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser net --index abc')).toBe(false);
+    // No other flag exists on net.
+    expect(isBrowserCommandAutoAllowed('hamuna browser net --body-all')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser net extra')).toBe(false);
+  });
+
   it('rejects a click or fill with no target', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser click')).toBe(false);
     expect(isBrowserCommandAutoAllowed('hamuna browser fill --value "x"')).toBe(false);

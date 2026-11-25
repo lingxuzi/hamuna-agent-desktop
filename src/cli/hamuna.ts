@@ -339,7 +339,7 @@ Usage: hamuna <command> [options]
 
 Commands:
   mcp       Manage MCP tool servers
-  browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit)
+  browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit/net)
   vision    Official image-understanding CLI tool
   tool      Manage registered CLI tools (Lab-gated; enable in Settings first)
   model     Manage model providers
@@ -393,6 +393,8 @@ Examples:
   hamuna browser fill --selector "#desc" --value-file ops/assets/a.publish.txt  # multi-line text
   hamuna browser upload --selector "input[type=file]" --file ./cover.png
   hamuna browser fields                          # discover the page's form fields
+  hamuna browser net --match aweme/post          # what the page itself fetched (exact numbers live here)
+  hamuna browser net --match aweme/post --index 2  # print that request's response body
   hamuna browser publish --platform douyin --text "发布"   # the gated publish path
   hamuna platforms                              # publish specs for every social platform
   hamuna platforms douyin                       # one platform's forms, limits and URLs
@@ -2262,6 +2264,61 @@ function printBrowserResult(action: string, result: Record<string, unknown>, fla
       console.log(`${kind}${type}${placeholder}${label}\n    ${String(field.selector ?? '')}`);
     }
     console.log(`\n${fields.length} fields. Use the selector with click / fill / upload.`);
+    return;
+  }
+
+  if (action === 'net') {
+    const entries = Array.isArray(data.entries) ? data.entries : [];
+    // `--index` prints one entry's body raw and nothing else — the same split
+    // `images` / `image-data` uses, for the same reason: a page fetches many
+    // bodies, and printing all of them would bury the one the agent came for.
+    if (typeof flags.index === 'string' || typeof flags.index === 'number') {
+      const index = Number.parseInt(String(flags.index), 10);
+      const entry = entries[index] as Record<string, unknown> | undefined;
+      if (!entry) {
+        console.error(
+          `Error: no recorded request at index ${index} (this page logged ${entries.length}).`,
+        );
+        process.exit(2);
+      }
+      // The body arrives in its own top-level field, `null` when the page held
+      // none — an empty string would read as "the response was empty", which
+      // is a different claim.
+      const body = data.body;
+      if (typeof body !== 'string') {
+        console.log('(this request has no recorded body — it was not a text response, or it was empty)');
+        return;
+      }
+      console.log(body || '(empty body)');
+      return;
+    }
+
+    if (data.recorded !== true) {
+      console.log(
+        '(this page was loaded before recording started — reopen it with `browser open <same-url>` so it loads again, then call `net` again)',
+      );
+      return;
+    }
+    if (!entries.length) {
+      console.log(
+        data.total
+          ? `(no recorded request matched; the page made ${data.total} — drop --match to see them all)`
+          : '(the page has not fetched anything yet)',
+      );
+      return;
+    }
+    for (let i = 0; i < entries.length; i++) {
+      const item = entries[i] as Record<string, unknown>;
+      const status = typeof item.status === 'number' ? item.status : 0;
+      const bytes = typeof item.bodyBytes === 'number' ? item.bodyBytes : 0;
+      console.log(`[${i}] ${status} ${bytes}b ${String(item.url ?? '')}`);
+    }
+    console.log(
+      `\n${entries.length} of ${typeof data.total === 'number' ? data.total : entries.length} recorded requests. Use --index <n> to print one body.`,
+    );
+    if (data.truncated === true) {
+      console.log('  (older requests were dropped — only the most recent 40 are kept)');
+    }
     return;
   }
 
@@ -4451,6 +4508,30 @@ export function buildRequestBody(
     }
     if (action === 'tabs') {
       return base;
+    }
+    if (action === 'net') {
+      // `--match` narrows to the requests whose URL contains the substring.
+      // Empty = everything, which is useful once ("what did this page fetch?")
+      // and useless afterwards (megabytes of beacon and manifest bodies).
+      assertStringFlag(flags.match, 'match');
+      const pattern = typeof flags.match === 'string' ? flags.match.trim() : '';
+      let bodyOf: number | undefined;
+      if (flags.index !== undefined) {
+        // `--index <n>` asks for one body. The body cannot ride along with the
+        // list (a page keeps up to 40 of them, megabytes each), so the request
+        // carries the index and the page returns just that one.
+        const index = Number.parseInt(String(flags.index), 10);
+        if (!Number.isInteger(index) || index < 0) {
+          console.error('Error: browser net --index requires a number from the list above.');
+          process.exit(2);
+        }
+        bodyOf = index;
+      }
+      return {
+        ...base,
+        ...(pattern ? { match: pattern } : {}),
+        ...(bodyOf === undefined ? {} : { bodyOf }),
+      };
     }
     if (action === 'select') {
       assertStringFlag(flags.tab, 'tab');
