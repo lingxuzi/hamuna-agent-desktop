@@ -530,4 +530,47 @@ describe('sino 方法论文件的出处', () => {
     }
     expect(missing).toEqual([]);
   });
+
+  it('「近期」窗口只有一个口径：近 30 天（不足 10 篇放宽到 90 天）', () => {
+    // 三个文件曾各写各的（近 10–20 篇 / 近 30 天 / 近 30–90 天）。爆款判据的分母是
+    // 「近期中位数」，窗口不同 → 同一篇作品一会儿爆一会儿不爆。口径只在
+    // viral-patterns.md 定义一次，别处引用。
+    const viral = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'),
+      'utf8',
+    );
+    expect(viral).toMatch(/近 30 天/);
+    expect(viral).toMatch(/不足 10 篇/);
+    // 旧的多窗口口径不许再出现
+    for (const file of referenceFiles()) {
+      const body = readFileSync(file, 'utf8');
+      expect(body, file).not.toMatch(/近 10–20 篇|近 30–90 天|近 20 篇样本/);
+    }
+  });
+
+  it('对标没有「同层」这一档 —— 分母是每个号自己的中位数', () => {
+    // 「同层对标」曾要求按规模再挑一遍号。爆款判据改成相对每个号自己的中位数后，
+    // 大号小号各自跟自己比，同层问题自动消失 —— 留着这档只会让人白找一轮。
+    for (const rel of [
+      'ops-direction/references/launch-stages.md',
+      'ops-direction/SKILL.md',
+    ]) {
+      const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
+      expect(body, rel).not.toMatch(/对标 3 个同层|拆同层对标|同层才叫同层/);
+    }
+    expect(readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8'))
+      .toMatch(/没有「同层」这一档/);
+  });
+
+  it('不许再教 Agent 回填 benchmarkEntry —— 那是编译期常量，没有写者', () => {
+    // `benchmarkEntry` 在 src/shared/socialPlatforms.ts 里是静态常量，运行时改不了。
+    // 「找到入口就回填」是一条 Agent 物理上做不到的指令；能落笔的只有 memory/topics/。
+    for (const rel of [
+      'ops-benchmark/SKILL.md',
+      'ops-benchmark-analysis/references/data-collection.md',
+    ]) {
+      const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
+      expect(body, rel).not.toMatch(/回填\s*`?hamuna platforms|回填.*benchmarkEntry/);
+    }
+  });
 });

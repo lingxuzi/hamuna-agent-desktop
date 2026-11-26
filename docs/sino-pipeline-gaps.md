@@ -45,7 +45,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 6. Publish 发布 | `ops-publish` | — | ✅ G6 |
 | 7. Review 复盘 | `ops-review` | — | ✅ |
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
-| 横切 | 线索 / 对标 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`） |
+| 横切 | 线索 / 对标 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合 |
 
 ### 未闭合（下一轮从这里开始）
 
@@ -261,9 +261,44 @@ host、去 `www.` 一次、去默认端口、去 fragment、去尾斜杠一层�
 **残留**：只服务 http 的站会被改写成 https，可能 404——支持的 7 个平台都不是。
 平台若改用新的分享参数，需补进 `is_tracking_param`，否则同一主页又会被算成两条。
 
----
+### G12 · 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾 ✅
 
-## 全局
+**当时的断点**（四个，全是「文档对着不存在的东西说话」或「两边说话打架」）：
+
+1. **「对标」有两个互斥定义**：`ops-benchmark` 说「方向相近、规模更大，2–3 个」，
+   `launch-stages.md` 的 0-500 档又说「对标 3 个同层账号」——而它自己承认
+   「sino 里没有现成的一档」，同层与否只能从 `evidence` 的散文里猜。
+2. **「近期」有三个窗口**：近 10–20 篇（`SKILL.md` / `data-collection.md`）、
+   近 30 天（`viral-patterns.md`）、近 30–90 天（`analysis-templates.md`）。
+   爆款判据的分母是「近期中位数」——窗口不同，同一篇作品一会儿爆一会儿不爆。
+3. **`benchmarkEntry` 被教成可回填**：它是 `src/shared/socialPlatforms.ts` 里的
+   编译期静态常量，全仓库 grep 无任何写者。三处「找到入口就回填」是 Agent
+   物理上做不到的指令，只有 `memory/topics/<平台>.md` 真的可写。
+4. **小红书没有精确数通道**：`benchmarks.md` 明说曝光量不公开、互动率算不了。
+   想现场探一次接口，`hamuna browser status` 报 `HAMUNA_PORT not set`（App 没跑），
+   探测没做成——诚实记录，不编结论。
+
+**决定**（用户拍板 Q1a / Q2a / Q3a）：
+
+- **Q2a：删掉「同层」概念。** 对标只留一个语义「方向相近」。同层唯一有用的地方是
+  爆款倍数的分母，而分母改成「每个号**自己**的近期中位数」后，大号小号各自跟自己比，
+  小号互动率天然偏高的问题自动消失——给台账加规模档位是在补一个不存在的问题。
+- **Q3a：「近期」= 固定近 30 天**，不足 10 篇放宽到 90 天并注明。口径只在
+  `viral-patterns.md` 定义一次，其余文件引用。
+- **Q1a：「冷启动分析」= 拿对标帮 0 档的自己定打法**，不是拆对标自己的
+  0→500 历史——那段公开页拿不到，`launch-stages.md` 的旧警告保留并改成正向表述。
+
+**落点**：`launch-stages.md`（「同层对标」节重写为「没有同层这一档」）+
+`ops-direction/SKILL.md`（表格与涨粉逻辑两处镜像）；`viral-patterns.md` 定窗口口径 +
+`ops-benchmark-analysis/SKILL.md` / `analysis-templates.md` / `data-collection.md`
+三处旧窗口替换；`ops-benchmark/SKILL.md` + `data-collection.md` 的回填指令改为
+「写进 `memory/topics/<平台>.md`，`benchmarkEntry` 是编译期常量写不回去」。
+测试钉三条：单窗口、无同层、无回填指令（`sino-template-references.unit.test.ts` 28 条全过）。
+
+**残留**：小红书精确数通道未核实（App 未运行，探测没做成）；Q1a 的「冷启动引导问法」
+本身在 `ops-benchmark` 四步里已够用，没另加流程。
+
+
 
 ### G8 · `CLAUDE.md` 目录树过期 ✅
 

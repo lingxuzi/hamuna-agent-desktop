@@ -46,7 +46,8 @@ hamuna ops list direction --json   # 方向在哪（对标必须方向相近）
      这一格有值 = 已核实，照着走，别再从 `creatorHomeUrl` 重新摸索；
      **没值**（缺 = 未核实）才从 `creatorHomeUrl` 出发，用 `hamuna browser open <URL>`
      + `hamuna browser read` 现场找入口，找到把实际路径记进 `memory/topics/<平台>.md`，
-     下次直接用。
+     下次直接用。（`benchmarkEntry` 是编译期常量，现场找到的入口**写不回去**——
+     能落笔的只有 `memory/topics/<平台>.md`，那就把路径写细。）
      抖音那一格是「搜索页 →「筛选」面板 →「对标账号」」这种形状（榜单要登录态才给看）；
      **具体地址以 `benchmarkEntry` 里写的为准** —— 抖音换壳频繁，skill 里抄的地址会过期。
    - 公开搜索：「<品类> + <人群> 攻略 小红书」「<支柱关键词> 博主」这类。
