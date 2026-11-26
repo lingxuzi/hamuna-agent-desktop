@@ -754,7 +754,8 @@ pub struct SidecarInstance {
     pub agent_dir: Option<PathBuf>,
     /// Whether the sidecar passed initial health check
     pub healthy: bool,
-    /// Whether this is a global sidecar (uses temp directory)
+    /// Whether this is the Global Sidecar (its `agent_dir` is the persistent
+    /// `~/.hamuna/global-scope`, not a per-pid temp directory).
     pub is_global: bool,
     /// When this instance was created — used by health monitor to apply startup grace period.
     /// During the grace window the monitor skips health checks, preventing false "unhealthy"
@@ -808,13 +809,10 @@ impl Drop for SidecarInstance {
         ulog_info!("[sidecar] Drop: killing process on port {}", self.port);
         let _ = kill_process(&mut self.process);
 
-        // Clean up temp directory for global sidecar
-        if self.is_global {
-            if let Some(ref dir) = self.agent_dir {
-                ulog_info!("[sidecar] Cleaning up temp directory: {:?}", dir);
-                let _ = std::fs::remove_dir_all(dir);
-            }
-        }
+        // No directory cleanup: the Global Sidecar's agent_dir is now the
+        // persistent ~/.hamuna/global-scope. Deleting it here would wipe its
+        // browser profile (and every login in it) on each App exit. The old
+        // per-pid temp directory was the only thing this branch was for.
     }
 }
 

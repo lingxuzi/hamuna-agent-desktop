@@ -51,6 +51,7 @@ signal（热点）是 topic 的输入，排在其前。
 
 | # | 缺口 | 状态 | 说明 |
 |---|---|---|---|
+| **G13** | Global Sidecar 的 `agentDir` 随 pid 变化，采集器分到假工作区的 profile | ✅ 已闭合 | 见下方条目；两个垃圾 profile 已隔离 |
 | **O1** | 整条链**从没真跑过一遍** | ⬜ 未开始 | 上面每一格都是「文档与代码对齐了」，不等于「跑起来能出片」。从选题到发布串一次，每段的产物都要真的落到台账 / 磁盘上。这是唯一能证明流水线成立的方式。 |
 | **O2** | video-canvas 通道未端到端验证 | ⬜ 未开始 | 脚本与文档已就位，但工作区里没有 `.config/video-canvas.json`，一次真实 `upload → create → poll → download` 都没跑过。凭据归用户建。 |
 
@@ -298,6 +299,38 @@ host、去 `www.` 一次、去默认端口、去 fragment、去尾斜杠一层�
 **残留**：小红书精确数通道未核实（App 未运行，探测没做成）；Q1a 的「冷启动引导问法」
 本身在 `ops-benchmark` 四步里已够用，没另加流程。
 
+### G13 · 采集器 cookie 没共享工作区 ✅
+
+**当时的断点**：我上次从外部终端跑 `hamuna browser` 探测平台数据时，采集器拿到的
+browser profile 每次 App 重启都变：日志里 12:31 的 `5bfa3f31…` 对应
+`/tmp/hamuna-global-2886962`，12:49 的 `dcc9016f…` 对应
+`/tmp/hamuna-global-3023994`，而真正的工作区 `/home/hmcz/.hamuna/projects/sino`
+是 `67e95691…`。三个 profile 各有一套 cookie，互不共享。
+
+根因不在浏览器层：`getBuiltinWorkspacePath()` 读 `getAgentState().agentDir`，
+Session Sidecar 的 `agentDir` 就是任务的工作区（`session_lifecycle.rs:711` 传
+`--agent-dir <workspace_path>`）——**所以定时任务 / IM 走的采集器本来就是对的**；坏的是
+Global Sidecar 把 `/tmp/hamuna-global-<pid>` 当工作区传给 Node，pid 一变就换 profile。
+这正是我从终端连 Global Sidecar 探测时踩到的路径。
+
+**决定**（用户拍板 Q1a / Q2改 / Q3删）：
+
+- **Q1a 无需改代码** —— 任务的 `workspacePath` 已经一路传到 profile 派生；
+  没有第二个「采集器工作区」来源需要合并。
+- **Q2改：Global Sidecar 用稳定 scope 目录**，不用 pid 临时目录。Global Sidecar
+  本来就没有「唯一工作区」，给它安一个具体工作区是错的；正确归置是让它拥有
+  `~/.hamuna/global-scope` 这个独立、跨重启稳定的 scope。
+- **Q3删：垃圾 profile 不再留在 profile 目录** —— 两个对应已消失 pid 的目录
+  隔离到 `~/.hamuna/browser-profiles-retired-2026-11-26/`，保留真实工作区那份。
+
+**落点**：`src-tauri/src/sidecar/instances.rs`（`global_scope_dir()` 纯函数 + 用
+`~/.hamuna/global-scope` 取代 pid 临时目录）+ `src-tauri/src/sidecar/types.rs`
+（`Drop` 不再删这个持久目录，否则每次退出都 wipe 掉它的浏览器登录态）+ 一条 Rust
+单测钉「scope 只由 data root 派生，不含 pid / 时间，且不等于工作区」。
+
+**残留**：改动要等 App 下次重启才生效（当前进程仍持有旧 `agentDir`）；两个隔离目录
+没有被永久 `rm`，确认无用后可手动删除。Global scope 的浏览器登录态是新的，与任何
+工作区都不共享——这是刻意的：它没有工作区，不该冒充工作区。
 
 
 ### G8 · `CLAUDE.md` 目录树过期 ✅

@@ -27,6 +27,15 @@ fn resolve_sidecar_process_role(
     }
 }
 
+/// Derive the Global Sidecar's scope directory from a data root.
+///
+/// Pure so the pid-independence contract is testable without touching the
+/// filesystem. Everything downstream (browser profile, cron fallback, config
+/// snapshots) keys on this path — it MUST NOT contain a pid or a timestamp.
+pub(super) fn global_scope_dir(data_root: &std::path::Path) -> PathBuf {
+    data_root.join("global-scope")
+}
+
 /// Decide whether the tab-scoped instance under `tab_id` is still the one we
 /// originally spawned (expected `expected_port`). Returns:
 /// - `Ok(())` — the same instance, proceed with diagnostic + remove
@@ -139,26 +148,31 @@ pub fn start_tab_sidecar<R: Runtime>(
         cmd.arg("--agent-dir").arg(dir);
         Some(dir.clone())
     } else {
-        // Global sidecar: use temp directory
-        let temp_dir = std::env::temp_dir().join(format!("hamuna-global-{}", std::process::id()));
-        ulog_info!("[sidecar] Creating temp agent directory: {:?}", temp_dir);
+        // The Global Sidecar has no owning workspace. Its agentDir must be a
+        // STABLE scope directory: everything keyed on it (browser profile,
+        // cron fallback, config snapshot) has to survive App restarts. The old
+        // /tmp/hamuna-global-<pid> changed the browser profile on every restart,
+        // silently orphaning that scope's cookies. Keep it under ~/.hamuna;
+        // SidecarInstance::drop never deletes it.
+        let scope = global_scope_dir(
+            &crate::app_dirs::hamuna_data_dir().ok_or_else(|| {
+                "[sidecar] Cannot resolve ~/.hamuna for Global Sidecar scope".to_string()
+            })?,
+        );
+        ulog_info!("[sidecar] Global scope directory: {:?}", scope);
 
-        // Create directory and fail early if unable to create
-        std::fs::create_dir_all(&temp_dir).map_err(|e| {
+        std::fs::create_dir_all(&scope).map_err(|e| {
             let err = format!(
-                "[sidecar] Failed to create temp directory {:?}: {}. \
-                 Check permissions on TEMP directory ({}). \
+                "[sidecar] Failed to create global scope directory {:?}: {}. \
                  This directory is required for Global Sidecar to store runtime data.",
-                temp_dir,
-                e,
-                std::env::temp_dir().display()
+                scope, e
             );
             ulog_error!("{}", err);
             err
         })?;
 
-        cmd.arg("--agent-dir").arg(&temp_dir);
-        Some(temp_dir)
+        cmd.arg("--agent-dir").arg(&scope);
+        Some(scope)
     };
 
     // Set working directory to script's parent directory
@@ -1095,6 +1109,19 @@ mod sidecar_process_role_invariant_tests {
     fn rejects_both_role_identity_mismatches() {
         assert!(resolve_sidecar_process_role(GLOBAL_SIDECAR_ID, true).is_err());
         assert!(resolve_sidecar_process_role("session-123", false).is_err());
+    }
+
+    #[test]
+    fn global_scope_is_stable_across_processes_and_distinct_from_workspaces() {
+        // The old /tmp/hamuna-global-<pid> changed the derived browser profile
+        // on every App restart, orphaning cookies. The scope path must depend
+        // only on the data root, never on pid or time.
+        let root = std::path::Path::new("/home/me/.hamuna");
+        let a = super::global_scope_dir(root);
+        let b = super::global_scope_dir(root);
+        assert_eq!(a, b);
+        assert_eq!(a, root.join("global-scope"));
+        assert_ne!(a, root.join("projects/sino"));
     }
 }
 
