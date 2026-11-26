@@ -45,7 +45,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 6. Publish 发布 | `ops-publish` | — | ✅ G6 |
 | 7. Review 复盘 | `ops-review` | — | ✅ |
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
-| 横切 | 线索 / 对标 | **G10** 线索缺「观众点题」档 | ✅ 已闭合（`af27417a`） |
+| 横切 | 线索 / 对标 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`） |
 
 ### 未闭合（下一轮从这里开始）
 
@@ -229,6 +229,37 @@ Agent 实际执行的只有 5 行来源列表，等于「一次评估眼前撞�
 
 同时修掉：`ops-topic` 教 Agent 把线索标成 `used`，而枚举只有 `new / qualified / archived`，
 写 `used` 会被 serde 拒；`ops list clue --status` 在 CLI 被解析后直接丢弃，返回全量。
+
+### G11 · 同一个主页换个链接形态能重复添加 ✅
+
+**当时的断点**：对标账号的天然键是 `(platform, profileUrl)`，但 `profileUrl` 只做了
+`trim()`。同一个小红书主页，人从分享面板复制一次带 `?from_tab_name=main`，Agent 记
+一次不带，面板再手打一次少个 `www.` —— 三条记录长得不一样，指向同一个号，去重完全
+失效（「我们有 3 个对标」其实是一家）。`validate_state` 也比原串，所以它同样拦不住。
+
+**落点**：`src-tauri/src/ops_store.rs` 新增唯一权威函数 `canonical_benchmark_url()`，
+写入口 `upsert_benchmark` 与读侧 `validate_state` **共用它**——两处各写一套必然分叉。
+
+归一化只做**不改变指向**的动作：scheme 升 https（七个平台全站 301 到 https）、小写
+host、去 `www.` 一次、去默认端口、去 fragment、去尾斜杠一层、去追踪参数
+（`from_tab_name` / `share_*` / `utm_*`）。**path 原样保留** —— `/user/MS4wLj` 里的大小写
+是账号 id 的一部分，改了就认错人。`id` / `user` / `sec_uid` 这类参数不碰。解析失败的串
+退回 `trim()` 原值：老台账里可能有手写的非 URL 备注，把它变成空串会让整份台账读不出来，
+那比重复一条更坏。
+
+**旧数据怎么办**：只加校验 = 用户一打开面板就是 `Duplicate benchmark`，拿新规则把
+已有数据锁死。所以读侧先 `merge_duplicate_benchmarks()` 再 `validate_state()`
+（顺序不能反），分组键就是规范形态。合并口径：留 `createdAt` 最早的一条，
+`name` / `why` / `evidence` 空的从被删的补齐（非空不覆盖），`source` 有一条是 `user`
+就是 `user`。合并过就经 `mutate_state` 的空 mutator **写回磁盘**——不把锁外快照塞回去，
+否则会抹掉读与加锁之间别人写进来的新记录；写回失败降级为只返回内存结果并打 warn。
+
+**为什么要合并而不是让人手动删**：被删记录没有任何字段引用（全仓库 grep
+`benchmarkId` 零命中），删除不会孤立任何东西；而让人面对一份读不出来的台账，
+他只会以为应用坏了。
+
+**残留**：只服务 http 的站会被改写成 https，可能 404——支持的 7 个平台都不是。
+平台若改用新的分享参数，需补进 `is_tracking_param`，否则同一主页又会被算成两条。
 
 ---
 

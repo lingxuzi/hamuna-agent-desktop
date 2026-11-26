@@ -14,7 +14,7 @@
 //! `parity_tests` 反向校对——Rust 写出一个界面读不出来的状态值是这个方向
 //! 最危险的漂移。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -935,6 +935,154 @@ fn check_platform(platform: &str) -> Result<(), String> {
     }
 }
 
+/// 对标主页链接的**规范形态**：天然键只用它比，不用原串比。
+///
+/// 为什么不能只 `trim()` 后比原串：同一个小红书主页，用户复制一次带
+/// `?from_tab_name=main`，Agent 记一次不带，面板再手打一次少个 `www.` ——
+/// 三条记录长得不一样但指向同一个号，去重就形同虚设（「我们有 3 个对标」
+/// 其实是一家）。这几个变体在真实链接里全都会出现，不是理论情形。
+///
+/// 归一化只做**不改变指向**的动作：小写 scheme/host、去掉 `www.`、去掉默认端口、
+/// 去掉 fragment、去掉尾斜杠、去掉追踪参数。**path 原样保留**（`/user/MS4wLj`
+/// 里的大小写是账号 id 的一部分，改了就认错人）。
+///
+/// 解析失败的串退回 `trim()` 原值 —— 手写的台账里可能有非 URL 的东西（老数据 /
+/// 笔记式备注），把它变成空串会让整份台账读不出来，那比重复一条更坏。
+pub fn canonical_benchmark_url(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let Ok(mut url) = tauri::Url::parse(trimmed) else {
+        return trimmed.to_string();
+    };
+    if url.scheme() != "http" && url.scheme() != "https" {
+        return trimmed.to_string();
+    }
+    // **http 一律升 https。** 这五个平台现在全站 301 到 https，同一个号不可能
+    // 一半只在 http 上；留着两种 scheme 就等于「旧链接复制一条、新链接再一条」，
+    // 去重又回到原点。这是归一化里唯一一处改了 scheme 的动作 —— 它不改指向。
+    // 残留：只服务 http 的站会被改写成 https，可能 404。支持的 7 个平台都不是。
+    let _ = url.set_scheme("https");
+    url.set_fragment(None);
+    // 平台在分享链接里塞的定位参数：去掉不影响指向，留着就会让同一个主页算两条。
+    let kept: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(key, _)| !is_tracking_param(key))
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect();
+    if kept.is_empty() {
+        url.set_query(None);
+    } else {
+        url.query_pairs_mut().clear().extend_pairs(kept);
+    }
+    // `www.` 只去一次：`www.douyin.com` 与 `douyin.com` 是同一个站
+    // （实测都 301 到 www），但 `www2.` 之类不是。
+    if let Some(bare) = url
+        .host_str()
+        .and_then(|host| host.strip_prefix("www."))
+        .filter(|bare| !bare.is_empty())
+        .map(|bare| bare.to_string())
+    {
+        let _ = url.set_host(Some(&bare));
+    }
+    // `Url::to_string()` 会把 scheme/host 小写、补默认端口、根路径补尾斜杠。
+    // 只脱一层尾斜杠 —— `trim_end_matches` 会把 `/a//` 也吃掉，改掉 path。
+    let canonical = url.to_string();
+    canonical.strip_suffix('/').unwrap_or(&canonical).to_string()
+}
+
+/// 分享链接里的定位 / 埋点参数。只列确定无意义的：`from_tab_name`（从哪个 Tab
+/// 点进来的）、`share_token` / `share_from` / `utm_*`（渠道来源）。
+/// **不碰 `id` / `user` / `sec_uid` 这类**——它们是账号身份本身。
+fn is_tracking_param(key: &str) -> bool {
+    matches!(
+        key,
+        "from_tab_name" | "share_token" | "share_from" | "share_source" | "timestamp" | "xsec_source"
+    ) || key.starts_with("utm_")
+}
+
+/// 合并台账里已经写进去的重复对标。返回是否真的合并过（调用方据此决定写回）。
+///
+/// **为什么要在读侧合并**：去重规则是这轮才有的，老台账里已经躺着重复记录。
+/// 只加校验的话，用户一打开面板就是 `Duplicate benchmark` 报错，整份台账读不出来
+/// —— 那是拿一个新规则把用户的数据锁死。
+///
+/// 合并口径（保留最早的那条，空字段从其余条补齐）：
+/// - 留 `created_at` 最早的，它代表「我们什么时候开始对标这个号」。
+/// - `name` / `why` / `evidence` 空的从被删的那些补上；**非空的不覆盖** ——
+///   后来的记录不该改写先到的那条。
+/// - `source` 只要有一条是 `user` 就是 `user`（人给过的话本身就是授权）。
+/// - 被删掉的 id 直接丢；台账里没有任何字段引用 benchmark id。
+fn merge_duplicate_benchmarks(state: &mut OpsState) -> bool {
+    if state.benchmarks.len() < 2 {
+        return false;
+    }
+    // 按规范键分组，同时记住首次出现的位置，保持台账原有顺序。
+    let mut groups: HashMap<(String, String), Vec<usize>> = HashMap::new();
+    for (index, benchmark) in state.benchmarks.iter().enumerate() {
+        groups
+            .entry((
+                benchmark.platform.clone(),
+                canonical_benchmark_url(&benchmark.profile_url),
+            ))
+            .or_default()
+            .push(index);
+    }
+    if groups.len() == state.benchmarks.len() {
+        return false;
+    }
+
+    let mut merged: Vec<OpsBenchmark> = Vec::with_capacity(groups.len());
+    let mut consumed = vec![false; state.benchmarks.len()];
+    for index in 0..state.benchmarks.len() {
+        if consumed[index] {
+            continue;
+        }
+        let key = (
+            state.benchmarks[index].platform.clone(),
+            canonical_benchmark_url(&state.benchmarks[index].profile_url),
+        );
+        let indices = groups.get(&key).cloned().unwrap_or_default();
+        // 组内按 createdAt 升序；空 createdAt 视为最晚（没有时间不等于更早）。
+        let mut ordered = indices.clone();
+        ordered.sort_by(|a, b| {
+            let left = &state.benchmarks[*a].created_at;
+            let right = &state.benchmarks[*b].created_at;
+            match (left.is_empty(), right.is_empty()) {
+                (true, true) => std::cmp::Ordering::Equal,
+                (true, false) => std::cmp::Ordering::Greater,
+                (false, true) => std::cmp::Ordering::Less,
+                (false, false) => left.cmp(right),
+            }
+        });
+        let keeper = ordered[0];
+        let mut record = state.benchmarks[keeper].clone();
+        for duplicate_index in ordered.iter().skip(1) {
+            let duplicate = &state.benchmarks[*duplicate_index];
+            if record.name.is_empty() {
+                record.name = duplicate.name.clone();
+            }
+            if record.why.is_empty() {
+                record.why = duplicate.why.clone();
+            }
+            if record.evidence.is_empty() {
+                record.evidence = duplicate.evidence.clone();
+            }
+            if duplicate.source == OpsBenchmarkSource::User {
+                record.source = OpsBenchmarkSource::User;
+            }
+        }
+        record.profile_url = canonical_benchmark_url(&record.profile_url);
+        for duplicate_index in &ordered {
+            consumed[*duplicate_index] = true;
+        }
+        merged.push(record);
+    }
+    state.benchmarks = merged;
+    true
+}
+
 /// 读回来的数据必须先过这一关。`state.json` 是人可编辑的文件，坏数据要**报错**
 /// 而不是悄悄被当成合法值继续用。
 ///
@@ -1051,13 +1199,20 @@ pub fn validate_state(state: &OpsState) -> Result<(), String> {
 
     // 对标账号的天然键是 `(platform, profile_url)`：同一个主页只能有一条，
     // 否则「我们有 3 个对标」可能其实是同一家记了三遍。
-    let mut seen_benchmarks: HashSet<(&str, &str)> = HashSet::new();
+    //
+    // 比的是**规范形态**（`canonical_benchmark_url`），不是原串 —— 否则
+    // `?from_tab_name=main` / 尾斜杠 / `www.` 这三个变体各自算一条。
+    let mut seen_benchmarks: HashSet<(String, String)> = HashSet::new();
     for benchmark in &state.benchmarks {
         check_platform(&benchmark.platform)?;
         if benchmark.profile_url.trim().is_empty() {
             return Err(format!("Benchmark {} requires a profileUrl", benchmark.id));
         }
-        if !seen_benchmarks.insert((benchmark.platform.as_str(), benchmark.profile_url.as_str())) {
+        let key = (
+            benchmark.platform.clone(),
+            canonical_benchmark_url(&benchmark.profile_url),
+        );
+        if !seen_benchmarks.insert(key) {
             return Err(format!(
                 "Duplicate benchmark for platform {} and profileUrl {}",
                 benchmark.platform, benchmark.profile_url
@@ -1107,16 +1262,44 @@ fn resolve_ops_paths(workspace_root: &Path) -> Result<OpsPaths, String> {
 ///
 /// 走 `resolve_existing_inside_workspace`（canonical 读侧）挡住 symlink 逃逸：
 /// 仓库里放一个 `ops/state.json → /etc/passwd` 的链接，读一次就把内容带出去了。
+///
+/// 读到重复的旧对标时会就地合并，**并且写回磁盘** —— 只在内存里合会让每次
+/// 打开面板都重算一遍，而面板上仍显示三条。写回走 `mutate_state` 的同一条锁
+/// 路径（不许裸写）：合并本身是一次正常的台账变更，要排队。
+///
+/// **写回失败不让读失败**：合并是修补，磁盘只读 / 锁被长期占用时读到的仍是
+/// 可用的台账，报错反而把用户挡在门外。
 pub fn read_state(workspace_root: &Path) -> Result<OpsState, String> {
     let paths = resolve_ops_paths(workspace_root)?;
-    read_state_at(&paths.state)
+    let (state, merged) = read_state_at(&paths.state)?;
+    if !merged {
+        return Ok(state);
+    }
+    // 写回走空 mutator，不把上面那份**锁外快照**塞回去 —— 快照和加锁之间
+    // 可能有人写了一条新记录，整份覆盖就是把它抹掉。`mutate_state` 自己会
+    // 在锁内重读并再合并一次，这里只需要它落盘。
+    match mutate_state(workspace_root, |_| -> Result<(), String> { Ok(()) }) {
+        Ok((written, ())) => Ok(written),
+        Err(e) => {
+            crate::ulog_warn!(
+                "[ops-store] 合并重复对标后写回失败，本次只返回内存结果: {}",
+                e
+            );
+            Ok(state)
+        }
+    }
 }
 
 /// 读已解析好的路径。锁内复用时不重复做路径解析。
-fn read_state_at(state_path: &Path) -> Result<OpsState, String> {
+///
+/// 顺序是 **parse → 合并旧重复 → validate**，不能反过来：去重校验是本轮才加的，
+/// 老台账里已有重复，先 validate 会让整份台账读不出来。
+///
+/// 返回值第二项是「是否合并过」，调用方据此决定要不要写回。
+fn read_state_at(state_path: &Path) -> Result<(OpsState, bool), String> {
     match fs::symlink_metadata(state_path) {
         Ok(_) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(OpsState::empty()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((OpsState::empty(), false)),
         Err(e) => {
             return Err(format!("[ops-store] Cannot stat ops state: {}", e));
         }
@@ -1126,10 +1309,11 @@ fn read_state_at(state_path: &Path) -> Result<OpsState, String> {
         .map_err(|e| format!("[ops-store] Cannot read ops state: {}", e))?;
     // 容忍 Windows 编辑器加的 UTF-8 BOM——否则手改过的台账解析失败，
     // 而这个文件本来就是给人手改的。
-    let state: OpsState = serde_json::from_str(strip_bom(&raw))
+    let mut state: OpsState = serde_json::from_str(strip_bom(&raw))
         .map_err(|e| format!("[ops-store] Cannot parse ops state: {}", e))?;
+    let merged = merge_duplicate_benchmarks(&mut state);
     validate_state(&state)?;
-    Ok(state)
+    Ok((state, merged))
 }
 
 // ── 写 ──────────────────────────────────────────────────────────────
@@ -1159,7 +1343,7 @@ where
             ..Default::default()
         },
         move || -> Result<(OpsState, T), FileLockError> {
-            let mut state = read_state_at(&state_path).map_err(to_io_err)?;
+            let (mut state, _merged) = read_state_at(&state_path).map_err(to_io_err)?;
             let value = mutator(&mut state).map_err(to_io_err)?;
             validate_state(&state).map_err(to_io_err)?;
             let content = serde_json::to_string_pretty(&state)
@@ -1685,11 +1869,30 @@ fn upsert_clue(
 ///
 /// `profile_url` 必填——它是对标账号的身份，没有它就分不清「同一家」和
 /// 「两个撞名的号」。
+///
+/// **落库前把它归一化**（`canonical_benchmark_url`），这样台账里只存一种形态，
+/// 面板上看得见、手也改得动。查询同样用规范形态，两个方向共用同一个函数 ——
+/// 只归一化一边的话，写进去的是规范形态、查的是原串，照样认不回来。
 fn upsert_benchmark(
     state: &mut OpsState,
     patch: serde_json::Map<String, serde_json::Value>,
 ) -> Result<String, String> {
     let id = patch_id(&patch);
+    // 补丁里带了 profileUrl 就先归一化再合并 —— 合并完再改也能对，但那时
+    // 已经拿着原串查过一遍了，等于白查。
+    let mut patch = patch;
+    if let Some(raw) = patch
+        .get("profileUrl")
+        .and_then(|value| value.as_str())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    {
+        patch.insert(
+            "profileUrl".to_string(),
+            serde_json::Value::String(canonical_benchmark_url(&raw)),
+        );
+    }
+
     let platform = patch
         .get("platform")
         .and_then(|value| value.as_str())
@@ -1698,7 +1901,6 @@ fn upsert_benchmark(
     let profile_url = patch
         .get("profileUrl")
         .and_then(|value| value.as_str())
-        .map(|value| value.trim())
         .filter(|value| !value.is_empty());
 
     let existing = match id.as_deref() {
@@ -1706,13 +1908,35 @@ fn upsert_benchmark(
             .benchmarks
             .iter()
             .find(|benchmark| benchmark.id == id),
+        // 补丁带了 platform 就两段都比；没带就只按 URL 找 —— 合并后
+        // platform 沿用的是已有记录那条，所以「同 URL 不同平台」时命中哪条
+        // 都一样（各平台一条是合法的，天然键不冲突）。
         None => profile_url.and_then(|profile_url| {
             state.benchmarks.iter().find(|benchmark| {
-                benchmark.profile_url == profile_url
-                    && platform.map(|p| benchmark.platform == p).unwrap_or(true)
+                let platform_matches = platform.map_or(true, |p| benchmark.platform == p);
+                platform_matches && canonical_benchmark_url(&benchmark.profile_url) == profile_url
             })
         }),
     };
+
+    // **按天然键合并时，空串 = 「没填」，不是「清空」。**
+    //
+    // 面板的「新增」表单把 `name` / `why` / `evidence` 一律提交（没填就是空串）。
+    // 一旦这条 URL 已经躺着一条 Agent 记过的记录，直接合并就会拿空串盖掉
+    // 「同赛道，讲解式开头」这类理由 —— 用户只是想加一条，结果悄悄抹了别人的证据。
+    //
+    // 带了 `id` 的写入是**编辑**，那时空串是「我要清掉这一栏」，照常覆盖。
+    if existing.is_some() && id.is_none() {
+        for key in ["name", "why", "evidence"] {
+            let is_blank = patch
+                .get(key)
+                .and_then(|value| value.as_str())
+                .is_some_and(|value| value.trim().is_empty());
+            if is_blank {
+                patch.remove(key);
+            }
+        }
+    }
 
     let mut benchmark: OpsBenchmark = merge_patch(existing, &patch)?;
     if benchmark.platform.trim().is_empty() {
@@ -1721,6 +1945,8 @@ fn upsert_benchmark(
     if benchmark.profile_url.trim().is_empty() {
         return Err("benchmark requires a profileUrl".to_string());
     }
+    // 老数据 / 手改过的台账里可能还是原串形态，顺手拉齐。
+    benchmark.profile_url = canonical_benchmark_url(&benchmark.profile_url);
     if benchmark.id.trim().is_empty() {
         benchmark.id = generate_id("benchmark");
     }
@@ -3302,26 +3528,226 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_benchmark_profile_url_in_state_file_is_rejected() {
-        let ws = make_test_workspace("ops-benchmark-dup");
+    /// 主页链接的规范形态：同一个号的几个常见变体必须归到一起，
+    /// 而**账号 id 本身**不许被动（那是身份，改了就认错人）。
+    fn canonical_benchmark_url_collapses_only_meaningless_differences() {
+        let expected = "https://douyin.com/user/MS4wLj";
+        for raw in [
+            "https://www.douyin.com/user/MS4wLj",
+            "https://www.douyin.com/user/MS4wLj/",
+            "https://www.douyin.com/user/MS4wLj?from_tab_name=main",
+            "https://www.douyin.com/user/MS4wLj/?from_tab_name=main#top",
+            "http://www.douyin.com/user/MS4wLj",
+            "  https://WWW.Douyin.com/user/MS4wLj  ",
+            "https://www.douyin.com:443/user/MS4wLj",
+            "https://www.douyin.com/user/MS4wLj?utm_source=share&utm_medium=copy",
+        ] {
+            assert_eq!(
+                canonical_benchmark_url(raw),
+                expected,
+                "这个变体必须归到同一个主页: {}",
+                raw
+            );
+        }
+
+        // 大小写不同的 path 是**不同的账号 id**，不能合并。
+        assert_ne!(
+            canonical_benchmark_url("https://www.douyin.com/user/MS4wLj"),
+            canonical_benchmark_url("https://www.douyin.com/user/ms4wlj")
+        );
+        // 带着身份的参数不能当追踪参数删掉。
+        assert!(canonical_benchmark_url("https://x.com/u?id=42").contains("id=42"));
+        // 解析不了的串（老台账里的手写备注）原样留着，不许变空串。
+        assert_eq!(canonical_benchmark_url("  露营老张主页  "), "露营老张主页");
+    }
+
+    /// 用户报的那个 bug：同一个主页换个链接形态就能再加一条。
+    /// 写入口归一化后，三种形态必须合并成一条记录。
+    #[test]
+    fn adding_the_same_benchmark_in_a_different_url_form_merges() {
+        let ws = make_test_workspace("ops-benchmark-merge-forms");
+        let (mut state, first) = upsert_item(
+            &ws,
+            benchmark_patch(serde_json::json!({
+                "platform": "douyin",
+                "name": "露营老王",
+                "profileUrl": "https://www.douyin.com/user/MS4wLj",
+                "why": "同赛道，讲解式开头",
+                "source": "user",
+            })),
+        )
+        .expect("first");
+
+        for variant in [
+            "https://www.douyin.com/user/MS4wLj/?from_tab_name=main",
+            "https://douyin.com/user/MS4wLj#top",
+        ] {
+            let (next, id) = upsert_item(
+                &ws,
+                benchmark_patch(serde_json::json!({
+                    "platform": "douyin",
+                    "profileUrl": variant,
+                    "evidence": format!("2026-11-26 读到 {}", variant),
+                })),
+            )
+            .expect("merge");
+            assert_eq!(id, first, "换个链接形态不该新建记录: {}", variant);
+            assert_eq!(next.benchmarks.len(), 1, "台账里只该有一条: {}", variant);
+            state = next;
+        }
+
+        assert_eq!(state.benchmarks.len(), 1);
+        let benchmark = &state.benchmarks[0];
+        assert_eq!(
+            benchmark.profile_url, "https://douyin.com/user/MS4wLj",
+            "落库的必须是规范形态"
+        );
+        assert_eq!(benchmark.name, "露营老王", "没传的字段要留着");
+        assert_eq!(benchmark.why, "同赛道，讲解式开头");
+        assert!(
+            benchmark.evidence.contains("douyin.com/user/MS4wLj"),
+            "两次写入的 evidence 都该进这一条，实际: {}",
+            benchmark.evidence
+        );
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 面板「新增」重加一个已存在的号：空着的栏位不许把已有内容盖掉，
+    /// 但**带着 id 的编辑**里空串就是「清空」，照常生效。
+    #[test]
+    fn re_adding_a_benchmark_by_url_does_not_wipe_existing_fields() {
+        let ws = make_test_workspace("ops-benchmark-radd-blank");
+        let (_, id) = upsert_item(
+            &ws,
+            benchmark_patch(serde_json::json!({
+                "platform": "douyin",
+                "name": "露营老王",
+                "profileUrl": "https://www.douyin.com/user/MS4wLj",
+                "why": "同赛道，讲解式开头",
+                "evidence": "12.8w 粉",
+            })),
+        )
+        .expect("first");
+
+        // 面板新增表单提交的形态：空栏位是空串。
+        let (state, again) = upsert_item(
+            &ws,
+            benchmark_patch(serde_json::json!({
+                "platform": "douyin",
+                "name": "",
+                "profileUrl": "https://douyin.com/user/MS4wLj/",
+                "why": "",
+                "evidence": "",
+            })),
+        )
+        .expect("re-add");
+        assert_eq!(again, id, "同一条记录");
+        let benchmark = &state.benchmarks[0];
+        assert_eq!(benchmark.name, "露营老王", "空串不该盖掉已有的名字");
+        assert_eq!(benchmark.why, "同赛道，讲解式开头", "空串不该盖掉已有的理由");
+        assert_eq!(benchmark.evidence, "12.8w 粉", "空串不该盖掉已有的证据");
+
+        // 带着 id 就是编辑：空串表示「清空这一栏」。
+        let (state, _) = upsert_item(
+            &ws,
+            benchmark_patch(serde_json::json!({
+                "id": id,
+                "evidence": "",
+            })),
+        )
+        .expect("edit");
+        assert_eq!(state.benchmarks[0].evidence, "", "编辑时清空是人的明确动作");
+        assert_eq!(state.benchmarks[0].why, "同赛道，讲解式开头", "别的栏位不动");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 不同平台用同一个 URL 是**两条合法记录** —— 天然键是两段。
+    #[test]
+    fn same_profile_url_on_two_platforms_stays_two_records() {
+        let ws = make_test_workspace("ops-benchmark-two-platforms");
+        upsert_item(
+            &ws,
+            benchmark_patch(serde_json::json!({
+                "platform": "douyin",
+                "profileUrl": "https://www.douyin.com/user/MS4wLj",
+            })),
+        )
+        .expect("douyin");
+        let (state, _) = upsert_item(
+            &ws,
+            benchmark_patch(serde_json::json!({
+                "platform": "xiaohongshu",
+                "profileUrl": "https://www.douyin.com/user/MS4wLj",
+            })),
+        )
+        .expect("xiaohongshu");
+        assert_eq!(state.benchmarks.len(), 2, "天然键是 (platform, url)，平台不同就是两条");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 老台账里已经躺着的重复：读到就合并、**并写回磁盘**，不能报错把用户挡在门外。
+    #[test]
+    fn legacy_duplicate_benchmarks_are_merged_and_written_back() {
+        let ws = make_test_workspace("ops-benchmark-legacy-dup");
         let ops_dir = ws.join("ops");
         fs::create_dir_all(&ops_dir).expect("mkdir");
         let raw = serde_json::json!({
             "version": OPS_STATE_VERSION,
             "benchmarks": [
-                { "id": "b1", "platform": "douyin", "profileUrl": "https://x/1" },
-                { "id": "b2", "platform": "douyin", "profileUrl": "https://x/1" },
+                {
+                    "id": "b-late", "platform": "douyin",
+                    "profileUrl": "https://www.douyin.com/user/MS4wLj/?from_tab_name=main",
+                    "name": "露营老王", "why": "同赛道",
+                    "createdAt": "2026-11-20T00:00:00.000Z", "source": "agent",
+                },
+                {
+                    "id": "b-early", "platform": "douyin",
+                    "profileUrl": "https://douyin.com/user/MS4wLj",
+                    "evidence": "2026-11-10 公开页读到 38.2w 粉",
+                    "createdAt": "2026-11-10T00:00:00.000Z", "source": "user",
+                },
+                {
+                    "id": "b-other", "platform": "douyin",
+                    "profileUrl": "https://www.douyin.com/user/OTHER",
+                    "name": "另一个号",
+                    "createdAt": "2026-11-01T00:00:00.000Z",
+                },
             ],
         })
         .to_string();
         fs::write(ops_dir.join("state.json"), raw).expect("write");
 
-        let err = read_state(&ws).expect_err("must reject");
-        assert!(
-            err.contains("Duplicate benchmark"),
-            "错误要说清是重复: {}",
-            err
+        let state = read_state(&ws).expect("老台账不能因为去重规则而读不出来");
+        assert_eq!(state.benchmarks.len(), 2, "重复的两条要合成一条");
+
+        let merged = state
+            .benchmarks
+            .iter()
+            .find(|b| b.profile_url.contains("MS4wLj"))
+            .expect("合并后的那条还在");
+        assert_eq!(merged.id, "b-early", "留 createdAt 最早的那条");
+        assert_eq!(merged.name, "露营老王", "空字段要从被删的那条补上");
+        assert_eq!(merged.why, "同赛道");
+        assert!(merged.evidence.contains("38.2w"));
+        assert_eq!(
+            merged.source,
+            OpsBenchmarkSource::User,
+            "只要有一条是人给的，就算人给的"
         );
+        assert_eq!(
+            merged.profile_url, "https://douyin.com/user/MS4wLj",
+            "顺手拉齐成规范形态"
+        );
+
+        // 结果必须落盘 —— 只在内存里合，面板下次打开还是三条。
+        let on_disk = fs::read_to_string(ops_dir.join("state.json")).expect("read back");
+        assert!(
+            !on_disk.contains("b-late"),
+            "被合并掉的记录要从磁盘上消失: {}",
+            on_disk
+        );
+        assert!(on_disk.contains("b-early"));
+        assert!(on_disk.contains("MS4wLj"));
         let _ = fs::remove_dir_all(&ws);
     }
 
