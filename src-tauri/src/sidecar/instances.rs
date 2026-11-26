@@ -385,7 +385,6 @@ pub fn start_tab_sidecar<R: Runtime>(
         port,
         agent_dir: effective_agent_dir,
         healthy: false,
-        is_global,
         created_at: std::time::Instant::now(),
     };
 
@@ -1044,7 +1043,6 @@ mod check_instance_not_replaced_tests {
                 port,
                 agent_dir: None,
                 healthy: false,
-                is_global: false,
                 created_at: std::time::Instant::now(),
             },
         );

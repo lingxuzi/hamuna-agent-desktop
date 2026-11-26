@@ -220,7 +220,6 @@ mod lifecycle_contract_tests {
             port: 31415,
             agent_dir: None,
             healthy: false,
-            is_global: true,
             created_at: std::time::Instant::now(),
         };
 
@@ -245,7 +244,6 @@ mod lifecycle_contract_tests {
             port: 31415,
             agent_dir: None,
             healthy: true,
-            is_global: true,
             created_at: std::time::Instant::now(),
         };
 
@@ -750,13 +748,11 @@ pub struct SidecarInstance {
     pub process: Child,
     /// Port this instance is running on
     pub port: u16,
-    /// Agent directory (None for global sidecar)
+    /// Agent directory. Always `Some` for a spawned instance: a Session Sidecar
+    /// gets its workspace, the Global Sidecar gets `~/.hamuna/global-scope`.
     pub agent_dir: Option<PathBuf>,
     /// Whether the sidecar passed initial health check
     pub healthy: bool,
-    /// Whether this is the Global Sidecar (its `agent_dir` is the persistent
-    /// `~/.hamuna/global-scope`, not a per-pid temp directory).
-    pub is_global: bool,
     /// When this instance was created — used by health monitor to apply startup grace period.
     /// During the grace window the monitor skips health checks, preventing false "unhealthy"
     /// verdicts while the sidecar is still initialising (TCP check, Bun startup, Plugin Bridge…).
