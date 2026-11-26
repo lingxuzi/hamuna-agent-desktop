@@ -90,6 +90,20 @@
 | Tool Attachment 管道 / 富媒体产物归一化 | `tech_docs/tool_attachment_pipeline.md` |
 | Claude Plugin 加载（PRD 0.2.17）/ SDK Options.plugins / 安装管线 | `tech_docs/plugin_loading.md` |
 
+### 自动运营（sino）开发：`docs/sino-pipeline-gaps.md` 是唯一路线图
+
+改 `agent-templates/sino/`、`ops-*` skill、运营面板（`OpsCards` / `OpsForms` / ops store）**之前 MUST 先读** `docs/sino-pipeline-gaps.md`，并按它的顺序推进。
+
+**为什么不能凭局部判断动手**：这条流水线是七段串行的链（intake → signal → topic → produce → schedule → publish → review）。断在中间某段时下游不报错 —— 它拿空输入照常跑完，产物「看起来是对的」。只看当前这一段判断不出该不该改，必须对着整条链清点缺口。
+
+三条硬规则：
+
+1. **只推进最靠前的未闭合段。** 上游没闭合就做下游 = 拿断的输入做决策，要做两遍。并行只允许文件里点名的组合。
+2. **每轮结束回写进度表**，并在该段条目里补「落点」（改了哪些文件、为什么这么定）。只改状态不写理由，半年后没人知道当时为什么这么定。
+3. **状态只有 `✅ 已闭合` / `🚧 进行中` / `⬜ 未开始` 三种。** 不写「基本完成」——那等于没说。
+
+改 sino 文档后 MUST 跑 `npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（它把路线图里的大部分结论钉成了断言）。
+
 ---
 
 ## 第零原则：极致体验 × 正确架构（最高判据，覆盖其余所有原则）

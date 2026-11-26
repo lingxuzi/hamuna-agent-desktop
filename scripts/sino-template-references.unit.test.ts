@@ -484,6 +484,29 @@ describe('sino 方法论文件的出处', () => {
     expect(options).not.toContain('video_clip');
   });
 
+  it('路线图在版本库里，且状态词表只有三种', () => {
+    // 这份文件曾是 `specs/prd/` 下的一份 gitignored 草稿。规则写着「自动运营开发
+    // 必须参考它」，而它不进版本库 —— 换个 clone 这条规则就指向空气，而且没有任何
+    // 东西会报错。挪到 docs/ 之后，这条测试守住两件事：
+    // (1) 它还在被追踪的位置上（被挪回 ignored 目录 / 被删，这里就红）；
+    // (2) 进度表只用三种状态词。出现「基本完成」这类就说明有人在模糊进度，
+    //     下一个人读到的「做完了没」会是错的。
+    const roadmap = join(process.cwd(), 'docs/sino-pipeline-gaps.md');
+    expect(existsSync(roadmap)).toBe(true);
+    const body = readFileSync(roadmap, 'utf8');
+    expect(body).toMatch(/✅ 已闭合/);
+    expect(body).toMatch(/⬜ 未开始/);
+    // 模糊措辞不许出现在**进度表的状态列**里。只扫表格行 —— 规则正文要能写
+    // 「不写『基本完成』这类话」，拿全文管道会把这条规则本身判成违规。
+    const statusRows = body.split('\n').filter((line) => /^\|\s*\*\*[A-Z]\d|\|\s*[0-9]\./.test(line));
+    expect(statusRows.length).toBeGreaterThan(5);
+    expect(statusRows.filter((line) => /基本完成|大部分完成|差不多了/.test(line))).toEqual([]);
+    // 根 CLAUDE.md 必须把「先读它」写成硬规则，否则这份文件只是又一份文档。
+    const claude = readFileSync(join(process.cwd(), 'CLAUDE.md'), 'utf8');
+    expect(claude).toContain('docs/sino-pipeline-gaps.md');
+    expect(claude).toMatch(/唯一路线图/);
+  });
+
   it('SKILL.md 里提到的 references 都真的存在', () => {
     // skill 正文里写着「见 references/xxx.md」，那个文件要是没了，
     // Agent 读到的是一个断掉的指针 —— 它不会报错，只会照着没有的内容往下编。
