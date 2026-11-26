@@ -328,9 +328,20 @@ Global Sidecar 把 `/tmp/hamuna-global-<pid>` 当工作区传给 Node，pid 一�
 （`Drop` 不再删这个持久目录，否则每次退出都 wipe 掉它的浏览器登录态）+ 一条 Rust
 单测钉「scope 只由 data root 派生，不含 pid / 时间，且不等于工作区」。
 
-**残留**：改动要等 App 下次重启才生效（当前进程仍持有旧 `agentDir`）；两个隔离目录
-没有被永久 `rm`，确认无用后可手动删除。Global scope 的浏览器登录态是新的，与任何
-工作区都不共享——这是刻意的：它没有工作区，不该冒充工作区。
+**运行时验证（2026-11-26，两次真实重启）**：
+
+- Global Sidecar 的 argv 从 `--agent-dir /tmp/hamuna-global-<pid>` 变成
+  `--agent-dir /home/hmcz/.hamuna/global-scope`，重启后同一路径。
+- 采集器派生的 profile key 两次都是 `17c2c6a47516daea9e21d7a5e578d237`
+  （= `sha256("/home/hmcz/.hamuna/global-scope")[:32]`），重启前 14:22 / 重启后 14:26
+  同值。修复前这两个时刻会得到两个不同 key。
+- Global Sidecar 的 cron scope 报 `/home/hmcz/.hamuna/global-scope`（`source: default`），
+  不再是 `/tmp/hamuna-global-*`。
+- sino 任务会话的 profile 仍是 `67e95691...`（= `~/.hamuna/projects/sino`，434 MB 真实登录态），
+  未被本次改动碰到 —— 任务侧本来就是对的。
+
+**残留**：两个隔离目录没有被永久 `rm`，确认无用后可手动删除。Global scope 的浏览器登录态
+是新的，与任何工作区都不共享——这是刻意的：它没有工作区，不该冒充工作区。
 
 
 ### G8 · `CLAUDE.md` 目录树过期 ✅
