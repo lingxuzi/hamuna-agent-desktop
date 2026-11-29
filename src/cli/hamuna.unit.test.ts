@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   formatCronInstantForDisplay,
   formatCronTaskScheduleForDisplay,
+  formatNetBody,
   buildRequestBody,
   buildRoute,
   buildClaimCancelBody,
@@ -1230,6 +1231,41 @@ describe('hamuna CLI browser net surface', () => {
 
   it('advertises net in the top help', () => {
     expect(TOP_HELP).toContain('hamuna browser net --match aweme/post');
+  });
+});
+
+describe('hamuna CLI net body rendering', () => {
+  const url = 'https://www.douyin.com/aweme/v1/web/aweme/post/?sec_user_id=X';
+
+  it('prints a real body raw and nothing else', () => {
+    expect(formatNetBody({ body: '{"aweme_list":[]}', status: 200, url })).toBe('{"aweme_list":[]}');
+  });
+
+  it('treats a 200-with-0-bytes as a refused request, never as "no data"', () => {
+    const out = formatNetBody({ body: '', status: 200, url, platformId: 'douyin' });
+    expect(out).toContain('empty response');
+    expect(out).toContain('refused');
+    expect(out).toContain('do not record "0 works"');
+    // Reuses the platform's real login-wall vocabulary — not a hardcoded guess.
+    expect(out).toContain('扫码登录');
+    expect(out).not.toContain('(empty body)');
+  });
+
+  it('states an error status as a rejected request', () => {
+    const out = formatNetBody({ body: '', status: 403, url });
+    expect(out).toContain('HTTP 403');
+    expect(out).toContain('rejected');
+  });
+
+  it('distinguishes "no body captured" from "empty body"', () => {
+    const out = formatNetBody({ body: null, status: 200, url });
+    expect(out).toContain('no body captured');
+    expect(out).toContain('NOT "the request returned nothing"');
+  });
+
+  it('infers the platform from the URL when none is passed', () => {
+    const out = formatNetBody({ body: '', status: 200, url });
+    expect(out).toContain('扫码登录');
   });
 });
 

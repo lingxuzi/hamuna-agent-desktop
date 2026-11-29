@@ -2411,7 +2411,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // created in *its own* workspace profile; an old CLI cannot pass it, so the
 // request is refused instead of quietly landing in the shared profile and
 // collecting a logged-out page.
-const CLI_VERSION: &str = "61";
+const CLI_VERSION: &str = "62";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2701,7 +2701,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // collector path is invisible from the outside, so the doc is the only place
 // that tells it the hidden webview exists, has only one tab, and is reclaimed
 // after ten idle minutes.
-const SYSTEM_SKILLS_VERSION: &str = "88";
+const SYSTEM_SKILLS_VERSION: &str = "89";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3418,9 +3418,13 @@ mod system_skills_tests {
         // filter on `ops list` — it used to parse and then be dropped, so
         // `ops list clue --status new` returned every clue; 88 documents that
         // plus the fifth clue intent, `topic` (the audience asking for the
-        // next video, which is not a product question).
-        assert_eq!(CLI_VERSION, "61");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "88");
+        // next video, which is not a product question). 62 makes `browser net`
+        // stop reading a refused request as "no data": a 200-with-0-bytes now
+        // says the request was rejected and points at the login wall, instead
+        // of printing `(empty body)` for the agent to record a fabricated 0;
+        // 89 documents that.
+        assert_eq!(CLI_VERSION, "62");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "89");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

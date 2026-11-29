@@ -17,6 +17,13 @@
  */
 
 import { ruleFreshness } from '../shared/ops-freshness';
+import {
+  SOCIAL_PLATFORMS,
+  getSocialPlatform,
+  getSocialPlatformPublishProfile,
+  loginCookieDomains,
+  isSocialPlatformId,
+} from '../shared/socialPlatforms';
 
 // ---------------------------------------------------------------------------
 // Port discovery
@@ -2216,6 +2223,114 @@ function printThoughtList(thoughts: Array<Record<string, unknown>>): void {
 }
 
 /**
+ * Render one recorded request's body for `browser net --index`.
+ *
+ * WHY THIS IS NOT "print the body, or print (empty body)"
+ * -------------------------------------------------------
+ * A 0-byte response is not "this page/work has no data". On a signed endpoint
+ * that requires a session, the platform returns HTTP 200 with an empty body
+ * when it refuses the request — e.g. Douyin answers `/aweme/v1/web/aweme/post/`
+ * with `{status:200, bodyBytes:0}` and the page shows 「服务异常」 when the
+ * profile's login state is not accepted. The old `(empty body)` line made that
+ * indistinguishable from "a legitimately empty response", so the agent
+ * concluded the account had no works and moved on with fabricated inputs.
+ *
+ * Every non-body outcome now names which of the three states it is:
+ *   (a) no body captured at all  → the recording is incomplete, not "no data"
+ *   (b) body captured but empty  → the request was refused; check login state
+ *   (c) body present             → print it raw (the payload the agent wants)
+ *
+ * `platform` is the publish-profile id (`--platform`, or inferred from the
+ * entry URL); when known, its real `loginWallMarkers` are quoted so the message
+ * reuses the vocabulary the publish path already checks instead of inventing a
+ * new one. Pure, so the three branches are unit-testable without a live page.
+ */
+export function formatNetBody(input: {
+  body: unknown;
+  status: number;
+  url: string;
+  platformId?: string | null;
+}): string {
+  const { body, status, url } = input;
+  const shownUrl = url || '(unknown url)';
+
+  if (typeof body !== 'string') {
+    return [
+      `(no body captured for ${shownUrl})`,
+      'The recorder kept the request but not its response — it was a streaming',
+      'or non-text response, or an older entry whose body was already dropped.',
+      'This is NOT "the request returned nothing". Re-open the page and retry.',
+    ].join('\n');
+  }
+
+  if (body.length > 0) {
+    return body;
+  }
+
+  // body === '' : recorded, zero bytes. This is the refused case — a JSON
+  // endpoint that answers 200 with nothing is rejecting the request, not
+  // reporting an empty result.
+  const wallText = loginWallHint(input.platformId ?? null, url);
+  const headline = `(empty response — HTTP ${status || 200}, 0 bytes from ${shownUrl})`;
+  const why =
+    status >= 400
+      ? 'The platform returned an error status — the request was rejected.'
+      : 'A 200 with an empty body from an endpoint that returns JSON means the '
+        + 'request was refused (typically a missing or unrecognised login '
+        + 'session) — NOT that this account has no data. Treat the count as '
+        + 'unknown; do not record "0 works".';
+  const lines = [headline, why];
+  if (wallText) lines.push(wallText);
+  return lines.join('\n');
+}
+
+/**
+ * The login-state hint for `formatNetBody`, built from the platform's existing
+ * `loginWallMarkers` rather than a hardcoded phrase. Returns '' when the
+ * platform is unknown — a generic guess would be worse than silence.
+ */
+function loginWallHint(platformId: string | null, url: string): string {
+  const id = platformId ?? platformFromHost(url);
+  if (!id || !isSocialPlatformId(id)) return '';
+  const profile = getSocialPlatformPublishProfile(id);
+  const wall = profile.loginWallMarkers.join(' / ');
+  return (
+    `If this is a login-gated endpoint: confirm the browser is signed in — ` +
+    `the page will show one of: ${wall}. Re-open with ` +
+    `\`browser open <url> --workspace <this workspace>\` so it uses the right ` +
+    `profile, log in if needed, then retry. Do not invent numbers from an empty body.`
+  );
+}
+
+/**
+ * Map a request URL to the platform whose **cookie domain** it falls under.
+ *
+ * Not the publish hosts: the agent reads numbers from data endpoints on the
+ * registrable domain (`www.douyin.com/aweme/v1/…`), which is a different host
+ * from the creator console (`creator.douyin.com`). The login-cookie domains
+ * (`douyin.com`, `xiaohongshu.com`, …) are exactly the whole-site scope, so a
+ * data-endpoint URL resolves to the right platform and reuses the same
+ * domain-match rule the login path already trusts. Returns null when nothing
+ * matches — unknown stays unknown.
+ */
+function platformFromHost(url: string): string | null {
+  if (!url) return null;
+  let host = '';
+  const m = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(url.trim());
+  if (m) {
+    const authority = m[1];
+    const at = authority.lastIndexOf('@');
+    host = (at >= 0 ? authority.slice(at + 1) : authority).split(':')[0].toLowerCase();
+  }
+  if (!host) return null;
+  for (const p of SOCIAL_PLATFORMS) {
+    const domains = loginCookieDomains(getSocialPlatform(p.id));
+    if (domains.some((d) => host === d || host.endsWith(`.${d}`))) return p.id;
+  }
+  return null;
+}
+
+/**
  * Render a `hamuna browser …` result.
  *
  * `read` prints the markdown page body raw — that IS the payload the agent
@@ -2293,15 +2408,14 @@ function printBrowserResult(action: string, result: Record<string, unknown>, fla
         );
         process.exit(2);
       }
-      // The body arrives in its own top-level field, `null` when the page held
-      // none — an empty string would read as "the response was empty", which
-      // is a different claim.
-      const body = data.body;
-      if (typeof body !== 'string') {
-        console.log('(this request has no recorded body — it was not a text response, or it was empty)');
-        return;
-      }
-      console.log(body || '(empty body)');
+      // The body arrives in its own top-level field. `null` = not captured;
+      // `''` = captured but 0 bytes (a refused request, NOT "no data"). Both
+      // are explained by `formatNetBody` — see its doc for why the old
+      // "(empty body)" line caused the agent to record fabricated zeros.
+      const status = typeof entry.status === 'number' ? entry.status : 0;
+      const url = typeof entry.url === 'string' ? entry.url : '';
+      const platformId = typeof flags.platform === 'string' ? flags.platform : null;
+      console.log(formatNetBody({ body: data.body, status, url, platformId }));
       return;
     }
 
@@ -2323,7 +2437,15 @@ function printBrowserResult(action: string, result: Record<string, unknown>, fla
       const item = entries[i] as Record<string, unknown>;
       const status = typeof item.status === 'number' ? item.status : 0;
       const bytes = typeof item.bodyBytes === 'number' ? item.bodyBytes : 0;
-      console.log(`[${i}] ${status} ${bytes}b ${String(item.url ?? '')}`);
+      // A 200 carrying 0 bytes from an endpoint that normally returns JSON is
+      // the refused-response signature (Douyin answers /aweme/post with exactly
+      // this when the login is not accepted). Flag it here so the agent doesn't
+      // read the 0 as "this account has no data" without even fetching the body.
+      // Scoped to 200: 204/205 are legitimately empty and must not be flagged.
+      const flag = status === 200 && bytes === 0
+        ? '  ⚠ empty 200 — if this is a data API the request was likely refused (check login), not "no data"'
+        : '';
+      console.log(`[${i}] ${status} ${bytes}b ${String(item.url ?? '')}${flag}`);
     }
     console.log(
       `\n${entries.length} of ${typeof data.total === 'number' ? data.total : entries.length} recorded requests. Use --index <n> to print one body.`,
