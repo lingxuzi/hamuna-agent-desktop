@@ -6,6 +6,19 @@
     "collector-board"
   ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "fs:default",
+    "fs:allow-app-read-recursive",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        {
+          "path": "$HOME/.hamuna"
+        },
+        {
+          "path": "$HOME/.hamuna/**"
+        }
+      ]
+    }
   ]
 }

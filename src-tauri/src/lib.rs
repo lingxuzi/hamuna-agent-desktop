@@ -1422,9 +1422,20 @@ pub fn run() {
                         }
                     }
                 }
-                // Clean up when window is actually destroyed
+                // Clean up when *the main window* is destroyed.
+                //
+                // WHY THE LABEL CHECK: every window fires `Destroyed`, and this
+                // handler is app-wide. Without the guard, closing any auxiliary
+                // window tears down the whole app's runtime — closing the
+                // collector board killed every sidecar while the main window was
+                // still open (measured 2026-11-29: board closed at 11:58:41,
+                // "Window destroyed, cleaning up sidecars..." immediately after,
+                // all Session + Global sidecars gone, app left alive and dead).
                 tauri::WindowEvent::Destroyed => {
                     use std::sync::atomic::Ordering::Relaxed;
+                    if window.label() != browser::MAIN_WINDOW_LABEL {
+                        return;
+                    }
                     if !cleanup_done_for_window.swap(true, Relaxed) {
                         ulog_info!("[App] Window destroyed, cleaning up sidecars...");
                         im::signal_all_agents_shutdown(&agent_state_for_window);
