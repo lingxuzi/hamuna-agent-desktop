@@ -90,6 +90,8 @@ signal（热点）是 topic 的输入，排在其前。
 
 **当时的断点**：`ops-topic` 输入表里「对标账号」一栏只写「看对手最近在做什么」，没有「取流量最好的 M 条」这个动作。
 
+**增量（2026-11-29）· 空响应 ≠ 没数据**：G1 依赖的精确互动数只能从 `browser net` 读页面自己取回的 JSON。但抖音 `/aweme/post/` 在登录态不被接受时返回 200 + 0 字节（页面显示「服务异常」），旧 `net --index` 把这种响应当 `(empty body)` 打印，agent 读成「这号没作品」→ 拿编的 0 往下做，正好是「下游拿空输入照常跑完」这个断点。修在 CLI 读侧：0 字节且 200 = 请求被拒，点名登录墙、作品数标未知，禁止记 0；平台从 URL 的 cookie 域反推（数据域名 `www.douyin.com` 与发布域 `creator.douyin.com` 不同）。落点 `src/cli/hamuna.ts::formatNetBody` + `--index`/列表输出 + `data-collection.md`。**注意：这只堵了「静默骗成 0」，没解决「为什么被拒」**——sino profile 拿真 cookie 仍被拒（设备级风控），采集通道本身仍不通，O1 跑起来会继续撞。提交 `7c2eaa65`。
+
 ---
 
 ## 阶段 2 · Signal（热点）
