@@ -867,6 +867,109 @@ describe('mcp oauth', () => {
     expect(getServerState('notion')?.discovery).toEqual(discovery);
   });
 
+  // 回归：缓存按 serverId 存，不认地址。用户改平台地址（或换构建期 .env）后，
+  // 24 小时内仍会拿旧站点的授权端点 —— 浏览器被带到旧域名，同意页 404，流程超时。
+  test('re-discovers when the cached metadata came from a different site', async () => {
+    await saveStateStore({
+      notion: {
+        discovery: {
+          sourceUrl: 'https://old.example.com',
+          authServerUrl: 'https://old.example.com',
+          authorizationEndpoint: 'https://old.example.com/authorize',
+          tokenEndpoint: 'https://old.example.com/token',
+          registrationEndpoint: 'https://old.example.com/register',
+          discoveredAt: Date.now(),
+        },
+      },
+    });
+    const seen: string[] = [];
+    globalThis.fetch = (async (url, init) => {
+      const href = String(url);
+      seen.push(`${init?.method ?? 'GET'} ${href}`);
+      if (href.endsWith('/oauth-protected-resource')) {
+        return new Response(JSON.stringify({
+          authorization_servers: ['https://new.example.com'],
+          scopes_supported: ['read', 'write'],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (href.endsWith('/oauth-authorization-server')) {
+        return new Response(JSON.stringify({
+          authorization_endpoint: 'https://new.example.com/authorize',
+          token_endpoint: 'https://new.example.com/token',
+          registration_endpoint: 'https://new.example.com/register',
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (href.endsWith('/register')) {
+        return new Response(JSON.stringify({ client_id: 'client-new' }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`unexpected fetch: ${href}`);
+    }) as typeof fetch;
+
+    const flow = await authorizeServer('notion', 'https://new.example.com');
+
+    expect(new URL(flow.authUrl).origin).toBe('https://new.example.com');
+    expect(seen.some(line => line.includes('new.example.com/.well-known/oauth-protected-resource'))).toBe(true);
+    expect(seen.some(line => line.includes('old.example.com'))).toBe(false);
+    expect(getServerState('notion')?.discovery?.sourceUrl).toBe('https://new.example.com');
+
+    await revokeAuthorization('notion');
+  });
+
+  test('reuses cached metadata when it came from the same site', async () => {
+    const discovery = {
+      sourceUrl: 'https://mcp.example.com',
+      authServerUrl: 'https://auth.example.com',
+      authorizationEndpoint: 'https://auth.example.com/authorize',
+      tokenEndpoint: 'https://auth.example.com/token',
+      discoveredAt: Date.now(),
+    };
+    await saveStateStore({ notion: { discovery } });
+    let discoveryCalls = 0;
+    globalThis.fetch = (async (url) => {
+      if (String(url).includes('.well-known')) discoveryCalls += 1;
+      return new Response('{}', { status: 500 });
+    }) as typeof fetch;
+
+    const flow = await authorizeServer('notion', 'https://mcp.example.com', {
+      clientId: 'client-id',
+      authorizationUrl: discovery.authorizationEndpoint,
+      tokenUrl: discovery.tokenEndpoint,
+    });
+
+    expect(discoveryCalls).toBe(0);
+    expect(new URL(flow.authUrl).origin).toBe('https://auth.example.com');
+
+    await revokeAuthorization('notion');
+  });
+
+  test('treats a cache without a source URL as stale', async () => {
+    // 老版本写下的缓存没有 sourceUrl：无法证明它属于当前地址，必须重新发现，
+    // 否则升级后第一次连接仍会被旧端点带到 404。
+    await saveStateStore({
+      notion: {
+        discovery: {
+          authServerUrl: 'https://old.example.com',
+          authorizationEndpoint: 'https://old.example.com/authorize',
+          tokenEndpoint: 'https://old.example.com/token',
+          discoveredAt: Date.now(),
+        },
+      },
+    });
+    let discoveryCalls = 0;
+    globalThis.fetch = (async (url) => {
+      if (String(url).includes('.well-known')) discoveryCalls += 1;
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    await expect(authorizeServer('notion', 'https://new.example.com')).rejects.toThrow(
+      'OAuth metadata not found',
+    );
+    expect(discoveryCalls).toBeGreaterThan(0);
+  });
+
   test('revoke linearizes after an in-flight authorization flow and remains the final credential state', async () => {
     const discovery = {
       authServerUrl: 'https://auth.example.com',

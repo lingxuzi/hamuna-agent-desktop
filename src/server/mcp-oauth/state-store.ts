@@ -269,10 +269,38 @@ export async function clearServerToken(serverId: string): Promise<number> {
   });
 }
 
-/** Check if discovery cache is still valid */
-export function isDiscoveryCacheValid(discovery: McpOAuthState['discovery']): boolean {
+/**
+ * Check if a cached discovery result can still be used.
+ *
+ * 除了 TTL，还必须核对它是不是**当前地址**发现的：缓存按 serverId 存，而同一个
+ * serverId 的地址会变（改平台地址 / 换构建期 `.env`）。只认 TTL 的话，换地址后
+ * 24 小时内仍会拿旧站点的授权端点，浏览器被带到旧域名 → 同意页 404 → 流程超时。
+ *
+ * 比较的是 origin 而不是完整 URL：RFC 9728 / 8414 的发现路径都挂在站点根上
+ * （`/.well-known/...`），路径部分对发现结果没有影响，拿它比只会因为尾斜杠之类
+ * 的写法差异把缓存判成过期，白白多发现一次。
+ *
+ * `expectedUrl` 省略时只做 TTL 检查（调用方不知道地址的场景）；老缓存没有
+ * `sourceUrl`，一律视为过期 —— 宁可多发现一次，也不要拿错地址去授权。
+ */
+export function isDiscoveryCacheValid(
+  discovery: McpOAuthState['discovery'],
+  expectedUrl?: string,
+): boolean {
   if (!discovery?.discoveredAt) return false;
-  return Date.now() - discovery.discoveredAt < DISCOVERY_TTL_MS;
+  if (Date.now() - discovery.discoveredAt >= DISCOVERY_TTL_MS) return false;
+  if (expectedUrl === undefined) return true;
+  if (!discovery.sourceUrl) return false;
+  return sameOrigin(discovery.sourceUrl, expectedUrl);
+}
+
+function sameOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    // 解析不了就当不同源：重新发现比拿错地址安全。
+    return false;
+  }
 }
 
 export function resetStateStoreCacheForTests(): void {

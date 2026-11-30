@@ -78,11 +78,11 @@ export async function probeOAuthRequirement(
 ): Promise<OAuthProbeResult> {
   // Check cached discovery result
   const state = getServerState(serverId);
-  if (!forceRefresh && state?.discovery && isDiscoveryCacheValid(state.discovery)) {
+  if (!forceRefresh && isDiscoveryCacheValid(state?.discovery, mcpUrl)) {
     return {
       required: true,
-      supportsDynamicRegistration: !!state.discovery.registrationEndpoint,
-      scopes: state.discovery.scopesSupported,
+      supportsDynamicRegistration: !!state!.discovery!.registrationEndpoint,
+      scopes: state!.discovery!.scopesSupported,
     };
   }
 
@@ -117,9 +117,15 @@ export async function authorizeServer(
 ): Promise<{ authUrl: string; waitForCompletion: Promise<boolean> }> {
   const state = getServerState(serverId);
 
-  // Resolve discovery (from cache or fresh)
+  // Resolve discovery (from cache or fresh). The cache is keyed by serverId only,
+  // so it must be re-validated against the URL we were actually asked to authorize —
+  // otherwise a stale entry pins every connect to whichever site was discovered first.
+  //
+  // Manual mode is exempt: the caller supplies endpoints explicitly, discovery is
+  // only a fallback for the fields it omits. Re-discovering there would fire a
+  // network request the caller never asked for.
   let discovery = state?.discovery;
-  if (!discovery || !isDiscoveryCacheValid(discovery)) {
+  if (!manualConfig?.clientId && !isDiscoveryCacheValid(discovery, mcpUrl)) {
     discovery = await discoverOAuth(mcpUrl) ?? undefined;
     if (discovery) {
       await updateServerState(serverId, { discovery });

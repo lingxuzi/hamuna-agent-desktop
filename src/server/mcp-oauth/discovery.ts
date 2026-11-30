@@ -111,6 +111,7 @@ export async function discoverOAuth(mcpUrl: string): Promise<DiscoveryCache | nu
       const fallback = await discoverAuthServerMetadata(mcpUrl);
       if (fallback) {
         return {
+          sourceUrl: mcpUrl,
           authServerUrl: mcpUrl,
           authorizationEndpoint: fallback.authorization_endpoint,
           tokenEndpoint: fallback.token_endpoint,
@@ -124,6 +125,7 @@ export async function discoverOAuth(mcpUrl: string): Promise<DiscoveryCache | nu
   }
 
   return {
+    sourceUrl: mcpUrl,
     authServerUrl: authServerUrl || mcpUrl,
     authorizationEndpoint: metadata.authorization_endpoint,
     tokenEndpoint: metadata.token_endpoint,

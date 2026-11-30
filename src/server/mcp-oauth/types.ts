@@ -20,6 +20,15 @@ export interface OAuthTokenData {
 
 /** Discovery result cache */
 export interface DiscoveryCache {
+  /**
+   * 发现时使用的地址（`discoverOAuth` 的入参）。
+   *
+   * 缓存按 serverId 存，但同一个 serverId 的地址是会变的 —— 用户改平台地址、
+   * 或 `.env` 换了构建期地址。没有这个字段就无法判断「缓存还是不是当前地址的」，
+   * 于是 24h 内一直拿旧站点的端点去授权，浏览器落到旧域名后 404。
+   * 缺省（老缓存）视为过期，逼一次重新发现。
+   */
+  sourceUrl?: string;
   authServerUrl: string;
   authorizationEndpoint: string;
   tokenEndpoint: string;
