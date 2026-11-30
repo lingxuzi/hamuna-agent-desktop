@@ -111,6 +111,46 @@ describe('OpsMediaCenter', () => {
     }
   });
 
+  // 平台地址是构建期注进包的部署事实（`.env` 被 git 忽略，用户本机改不了）。
+  // 它一旦出现在界面上，就等于把部署细节摊给终端用户看。连接必须是**一次授权**，
+  // 不是一次配置 —— 主按钮直接连，不问地址。
+  it('connects straight from the card with the built-in platform, without ever showing the URL', async () => {
+    vi.stubEnv('VITE_VIDEO_CANVAS_URL', 'https://canvas.example.com');
+    mocks.apiPostJson.mockImplementation(async (path: string) => {
+      if (path.endsWith('/status')) {
+        return { success: true, data: { connected: false, status: 'disconnected', baseUrl: null, imageModel: null, videoModel: null } };
+      }
+      if (path.endsWith('/connect')) return { success: true, data: { authUrl: 'https://canvas.example.com/authorize' } };
+      return { success: true, data: [] };
+    });
+
+    render(<OpsMediaCenter />);
+    expect(document.body.textContent).not.toContain('canvas.example.com');
+
+    await userEvent.click(await screen.findByRole('button', { name: /连接平台/ }));
+
+    await waitFor(() => {
+      const connect = mocks.apiPostJson.mock.calls.find(([p]) => String(p).endsWith('/connect'));
+      expect(connect?.[1]).toEqual({ baseUrl: 'https://canvas.example.com' });
+    });
+    // 没有弹出的填地址对话框
+    expect(screen.queryByLabelText('平台地址')).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  // 只有构建时没注入地址（本地开发 / 自建环境）才回退到填地址 —— 那时确实没有
+  // 别的办法。正式安装包永远走不到这条分支。
+  it('falls back to the URL dialog only when no platform is built in', async () => {
+    vi.stubEnv('VITE_VIDEO_CANVAS_URL', '');
+    route({ connected: false, status: 'disconnected', baseUrl: null, imageModel: null, videoModel: null });
+
+    render(<OpsMediaCenter />);
+    await userEvent.click(await screen.findByRole('button', { name: /连接平台/ }));
+
+    expect(await screen.findByLabelText('平台地址')).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   it('renders stats, running tasks and recent work over POST when connected', async () => {
     route(CONNECTED, {
       tasks: {

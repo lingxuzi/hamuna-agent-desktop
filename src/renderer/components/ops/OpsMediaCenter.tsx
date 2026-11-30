@@ -66,10 +66,15 @@ export default function OpsMediaCenter() {
     [toast],
   );
 
+  // 平台地址是构建期注进包的部署事实，用户改不了也不该看见，所以主按钮直接连，
+  // 不走「填地址」对话框。只有构建时没注入地址（本地开发 / 自建环境）才回退
+  // 到那个对话框 —— 那时确实没有别的办法。
+  const embeddedUrl = defaultVideoCanvasUrl();
+
   const handleConnect = useCallback(
     async (url: string) => {
       try {
-        await vc.connect(url);
+        await vc.connect(url.trim());
         setDialogOpen(false);
       } catch (err) {
         notifyError(err);
@@ -77,6 +82,11 @@ export default function OpsMediaCenter() {
     },
     [vc, notifyError],
   );
+
+  const startConnect = useCallback(() => {
+    if (embeddedUrl) void handleConnect(embeddedUrl);
+    else setDialogOpen(true);
+  }, [embeddedUrl, handleConnect]);
 
   const heatmap = useMemo(() => {
     if (!media.activity) return [];
@@ -122,7 +132,7 @@ export default function OpsMediaCenter() {
   const isFresh = newest > 0 && openAt - newest < FRESH_MS;
 
   // 未连接：一张引导卡。图标 + 主文案 + 主按钮（不是顶栏那颗小胶囊），
-  // 点主按钮就地开连接对话框 —— 用户在这一屏就能完成连接，不必先回顶栏。
+  // 主按钮就地完成连接 —— 用户在这一屏就能连上，不必先回顶栏。
   if (!vc.connected) {
     return (
       <section className="ops-card ops-media-intro">
@@ -135,20 +145,25 @@ export default function OpsMediaCenter() {
           <button
             type="button"
             className="ops-act solid"
-            onClick={() => setDialogOpen(true)}
-            disabled={vc.waiting}
+            onClick={startConnect}
+            disabled={vc.waiting || vc.busy === 'connect'}
           >
             <PlugZap size={14} aria-hidden="true" />
-            {vc.waiting ? t('ops.channel.waiting') : t('ops.media.connectCta')}
+            {vc.waiting || vc.busy === 'connect'
+              ? t('ops.channel.waiting')
+              : t('ops.media.connectCta')}
           </button>
         </div>
-        <VideoCanvasConnectDialog
-          isOpen={dialogOpen}
-          defaultUrl={vc.status?.baseUrl ?? defaultVideoCanvasUrl()}
-          busy={vc.busy === 'connect'}
-          onConfirm={(url) => void handleConnect(url)}
-          onCancel={() => setDialogOpen(false)}
-        />
+        {/* 只有没有内置地址时才需要这张对话框 —— 正式包里它永远不会打开。 */}
+        {dialogOpen && (
+          <VideoCanvasConnectDialog
+            isOpen={dialogOpen}
+            defaultUrl={vc.status?.baseUrl ?? ''}
+            busy={vc.busy === 'connect'}
+            onConfirm={(url) => void handleConnect(url)}
+            onCancel={() => setDialogOpen(false)}
+          />
+        )}
       </section>
     );
   }

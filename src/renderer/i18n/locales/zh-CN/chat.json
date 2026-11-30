@@ -1124,8 +1124,8 @@
       "waiting": "等待授权…",
       "connecting": "连接中…",
       "authorize": "去授权",
-      "connectTitle": "连接 video-canvas",
-      "connectHint": "填入平台地址，然后在浏览器里登录授权。",
+      "connectTitle": "连接生成平台",
+      "connectHint": "在这里填写平台地址，然后在浏览器里登录授权。",
       "baseUrl": "平台地址",
       "cancel": "取消"
     },

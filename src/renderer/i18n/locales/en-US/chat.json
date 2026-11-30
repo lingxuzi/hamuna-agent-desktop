@@ -1124,8 +1124,8 @@
       "waiting": "Waiting for authorization…",
       "connecting": "Connecting…",
       "authorize": "Authorize",
-      "connectTitle": "Connect video-canvas",
-      "connectHint": "Enter the platform URL, then sign in and authorize in your browser.",
+      "connectTitle": "Connect a generation platform",
+      "connectHint": "Enter the platform URL here, then sign in and authorize in your browser.",
       "baseUrl": "Platform URL",
       "cancel": "Cancel"
     },

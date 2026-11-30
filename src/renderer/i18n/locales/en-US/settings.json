@@ -2045,8 +2045,8 @@
       "video": "Platform default"
     },
     "connected": "Connected",
-    "connectFailed": "Connection failed — check the platform URL",
+    "connectedHint": "Used automatically when producing materials",
     "introTitle": "Connect a generation platform",
-    "introDesc": "Enter the platform URL and authorize. Once connected, this page shows your available credits, running tasks and recent work."
+    "introDesc": "Sign in and authorize in your browser. Once connected, this page shows your available credits, running tasks and recent work."
   }
 }

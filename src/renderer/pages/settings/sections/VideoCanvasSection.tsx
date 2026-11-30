@@ -25,11 +25,16 @@ export function VideoCanvasSection() {
   const toast = useToast();
   const vc = useVideoCanvas();
 
-  // null = 用户还没动过输入框，此时直接显示平台记着的地址；一旦用户编辑就固定成
-  // 他自己的内容，不再被 status 刷新覆盖（否则每 30s 轮询会把正在敲的字冲掉）。
-  // 都没值时用构建期 env 里的默认地址，免得新用户对着空框不知道填什么。
+  // 平台地址是**部署事实**，不是用户配置：它来自构建期 `.env`（该文件被 git
+  // 忽略），用户在本机改不了，也没有第二个合理的取值。所以界面上只留一个动作
+  // ——「连接并授权」，地址根本不出现在屏幕上。
+  //
+  // 只有在构建时没注入地址时（本地开发 / 自建环境）才回退成手填，因为那时确实
+  // 没有别的办法；正式安装包永远走不到这个分支。
+  const embeddedUrl = defaultVideoCanvasUrl();
+  const needsUrlInput = embeddedUrl === '';
   const [baseUrlInput, setBaseUrlInput] = useState<string | null>(null);
-  const urlValue = baseUrlInput ?? vc.status?.baseUrl ?? defaultVideoCanvasUrl();
+  const urlValue = baseUrlInput ?? vc.status?.baseUrl ?? '';
 
   // 连接发起后，等 hook 的 waiting 转 false 且已连上，提示一次成功。
   const awaitingAuth = useRef(false);
@@ -41,14 +46,16 @@ export function VideoCanvasSection() {
   }, [vc.waiting, vc.connected, toast, t]);
 
   const handleConnect = useCallback(async () => {
+    const target = needsUrlInput ? urlValue.trim() : embeddedUrl;
+    if (!target) return;
     try {
       awaitingAuth.current = true;
-      await vc.connect(urlValue.trim());
+      await vc.connect(target);
     } catch (err) {
       awaitingAuth.current = false;
       toast.error(err instanceof Error ? err.message : String(err));
     }
-  }, [vc, urlValue, toast]);
+  }, [vc, needsUrlInput, urlValue, embeddedUrl, toast]);
 
   const handleDisconnect = useCallback(async () => {
     try {
@@ -104,9 +111,11 @@ export function VideoCanvasSection() {
                 {t('videoCanvas.statusConnected')}
               </span>
             </div>
-            {vc.status?.baseUrl && (
-              <p className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">{vc.status.baseUrl}</p>
-            )}
+            {/* 这里原来回显 `vc.status.baseUrl`。已连接的人不需要知道自己连的是哪个
+                域名 —— 那是部署细节；真要排查，统一日志里有。 */}
+            <p className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">
+              {t('videoCanvas.connectedHint')}
+            </p>
           </div>
           <button
             type="button"
@@ -119,8 +128,8 @@ export function VideoCanvasSection() {
         </div>
       ) : (
         /* 未连接不是「一个状态」，是这一页的全部内容 —— 用引导卡交代要做什么、
-           为什么值得做，再把唯一的动作（填地址 + 连接）放进卡里。之前一行状态
-           加一个裸输入框，用户看不出这一步和后面额度 / 任务 / 作品的关系。 */
+           为什么值得做，然后把唯一的动作放进卡里。地址不出现：这是一次授权，
+           不是一次配置。 */
         <div className="rounded-[var(--card-radius)] border border-[var(--line)] bg-[var(--paper-elevated)] px-5 py-5">
           <div className="flex items-start gap-4">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--paper-inset)] text-[var(--ink-secondary)]">
@@ -132,20 +141,23 @@ export function VideoCanvasSection() {
                 {t('videoCanvas.introDesc')}
               </p>
               <div className="mt-4 flex items-center gap-3">
-                <input
-                  type="url"
-                  value={urlValue}
-                  onChange={(e) => setBaseUrlInput(e.target.value)}
-                  placeholder="https://canvas.example.com"
-                  aria-label={t('videoCanvas.baseUrl')}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] outline-none focus-visible:border-[var(--focus-border)]"
-                />
+                {needsUrlInput && (
+                  <input
+                    type="url"
+                    value={urlValue}
+                    onChange={(e) => setBaseUrlInput(e.target.value)}
+                    placeholder="https://canvas.example.com"
+                    aria-label={t('videoCanvas.baseUrl')}
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] outline-none focus-visible:border-[var(--focus-border)]"
+                  />
+                )}
                 <button
                   type="button"
-                  disabled={busy !== null || waiting || !urlValue.trim()}
+                  disabled={busy !== null || waiting || (needsUrlInput && !urlValue.trim())}
                   onClick={() => void handleConnect()}
-                  className="h-9 shrink-0 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--on-accent)] transition-colors hover:opacity-90 disabled:opacity-60"
+                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--on-accent)] transition-colors hover:opacity-90 disabled:opacity-60"
                 >
+                  <PlugZap size={16} aria-hidden="true" />
                   {waiting ? t('videoCanvas.waiting') : t('videoCanvas.connect')}
                 </button>
               </div>
