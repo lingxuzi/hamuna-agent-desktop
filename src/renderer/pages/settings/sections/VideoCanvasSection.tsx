@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PlugZap } from 'lucide-react';
 
 import CustomSelect, { type SelectOption } from '@/components/CustomSelect';
 import { useToast } from '@/components/Toast';
@@ -91,58 +92,67 @@ export function VideoCanvasSection() {
         <p className="mt-1 text-xs text-[var(--ink-muted)]">{t('videoCanvas.description')}</p>
       </div>
 
-      <div className="rounded-[var(--card-radius)] border border-[var(--line)] bg-[var(--paper-elevated)] px-5 py-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
+      {connected ? (
+        <div className="flex items-center gap-4 rounded-[var(--card-radius)] border border-[var(--line)] bg-[var(--paper-elevated)] px-5 py-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--paper-inset)] text-[var(--accent)]">
+            <PlugZap size={20} />
+          </div>
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span
-                className={`inline-block h-2 w-2 shrink-0 rounded-full ${
-                  connected ? 'bg-[var(--accent)]' : 'bg-[var(--line-strong)]'
-                }`}
-              />
+              <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
               <span className="truncate text-sm font-medium text-[var(--ink)]">
-                {connected ? t('videoCanvas.statusConnected') : t('videoCanvas.statusDisconnected')}
+                {t('videoCanvas.statusConnected')}
               </span>
             </div>
             {vc.status?.baseUrl && (
-              <p className="mt-1 truncate text-xs text-[var(--ink-muted)]">{vc.status.baseUrl}</p>
+              <p className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">{vc.status.baseUrl}</p>
             )}
           </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            {connected ? (
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => void handleDisconnect()}
-                className="rounded-lg border border-[var(--line)] px-3 py-1.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--paper-inset)] hover:text-[var(--ink)] disabled:opacity-60"
-              >
-                {t('videoCanvas.disconnect')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={busy !== null || waiting || !urlValue.trim()}
-                onClick={() => void handleConnect()}
-                className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-[var(--on-accent)] transition-colors hover:opacity-90 disabled:opacity-60"
-              >
-                {waiting ? t('videoCanvas.waiting') : t('videoCanvas.connect')}
-              </button>
-            )}
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void handleDisconnect()}
+            className="h-9 shrink-0 rounded-lg border border-[var(--line)] px-4 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--paper-inset)] hover:text-[var(--ink)] disabled:opacity-60"
+          >
+            {t('videoCanvas.disconnect')}
+          </button>
+        </div>
+      ) : (
+        /* 未连接不是「一个状态」，是这一页的全部内容 —— 用引导卡交代要做什么、
+           为什么值得做，再把唯一的动作（填地址 + 连接）放进卡里。之前一行状态
+           加一个裸输入框，用户看不出这一步和后面额度 / 任务 / 作品的关系。 */
+        <div className="rounded-[var(--card-radius)] border border-[var(--line)] bg-[var(--paper-elevated)] px-5 py-5">
+          <div className="flex items-start gap-4">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--paper-inset)] text-[var(--ink-secondary)]">
+              <PlugZap size={20} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-sm font-semibold text-[var(--ink)]">{t('videoCanvas.introTitle')}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
+                {t('videoCanvas.introDesc')}
+              </p>
+              <div className="mt-4 flex items-center gap-3">
+                <input
+                  type="url"
+                  value={urlValue}
+                  onChange={(e) => setBaseUrlInput(e.target.value)}
+                  placeholder="https://canvas.example.com"
+                  aria-label={t('videoCanvas.baseUrl')}
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] outline-none focus-visible:border-[var(--focus-border)]"
+                />
+                <button
+                  type="button"
+                  disabled={busy !== null || waiting || !urlValue.trim()}
+                  onClick={() => void handleConnect()}
+                  className="h-9 shrink-0 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--on-accent)] transition-colors hover:opacity-90 disabled:opacity-60"
+                >
+                  {waiting ? t('videoCanvas.waiting') : t('videoCanvas.connect')}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-
-        <div className="mt-4 flex items-center gap-3">
-          <input
-            type="url"
-            value={urlValue}
-            onChange={(e) => setBaseUrlInput(e.target.value)}
-            placeholder="https://canvas.example.com"
-            aria-label={t('videoCanvas.baseUrl')}
-            className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] outline-none focus-visible:border-[var(--focus-border)]"
-          />
-        </div>
-      </div>
+      )}
 
       {connected && (
         <div className="space-y-3">

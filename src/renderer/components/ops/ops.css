@@ -2498,13 +2498,24 @@
   color: var(--ink);
 }
 .ops-media-intro-desc {
-  max-width: 42ch;
+  /* 用 em 不用 ch：ch 是数字 0 的宽度，中文一个字约等于两个 ch，40ch 只装得下
+     20 个汉字 —— 一句 30 来字的说明被折成两行，断点落在「正在进 / 行的任务」
+     这种词中间。34em ≈ 440px，中文一句一行，英文在词边界折行。 */
+  max-width: 34em;
   font-size: 13px;
   line-height: 1.6;
   color: var(--ink-muted);
 }
 .ops-media-intro .ops-acts {
   margin-top: 10px;
+}
+/* 空态卡自己定高：面板 `.ops-pop` 是 height:auto（高度跟着内容走，空台账不该
+   撑出一大张空纸），所以「吃掉剩余高度」在这里无解 —— 没有可分配的剩余高度，
+   卡有多高面板就多高。指望祖先撑满只会得到一张贴着顶部的矮条。
+   给一个体面的固定高度、内容居中，看起来才像一张待填充的画布。 */
+.ops-media-intro {
+  min-height: 320px;
+  align-content: center;
 }
 
 .ops-media-head {

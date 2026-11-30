@@ -2029,7 +2029,6 @@
     "title": "生成通道",
     "description": "连接外部生成平台，查看可用额度并指定生图 / 生视频模型。连接后 Agent 在制作素材时可直接使用这条通道。",
     "statusConnected": "已连接",
-    "statusDisconnected": "未连接",
     "connect": "连接",
     "waiting": "等待授权…",
     "disconnect": "断开",
@@ -2046,6 +2045,8 @@
       "video": "平台默认"
     },
     "connected": "已连接",
-    "connectFailed": "连接失败，请检查平台地址"
+    "connectFailed": "连接失败，请检查平台地址",
+    "introTitle": "连接生成平台",
+    "introDesc": "填入平台地址并完成授权。连接后，这里会显示可用额度、正在进行的任务和最近的作品。"
   }
 }

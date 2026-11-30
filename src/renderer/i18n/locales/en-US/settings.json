@@ -2029,7 +2029,6 @@
     "title": "Generation channel",
     "description": "Connect an external generation platform, check available credits, and choose image / video models. Once connected, the agent can use this channel when producing materials.",
     "statusConnected": "Connected",
-    "statusDisconnected": "Not connected",
     "connect": "Connect",
     "waiting": "Waiting for authorization…",
     "disconnect": "Disconnect",
@@ -2046,6 +2045,8 @@
       "video": "Platform default"
     },
     "connected": "Connected",
-    "connectFailed": "Connection failed — check the platform URL"
+    "connectFailed": "Connection failed — check the platform URL",
+    "introTitle": "Connect a generation platform",
+    "introDesc": "Enter the platform URL and authorize. Once connected, this page shows your available credits, running tasks and recent work."
   }
 }
