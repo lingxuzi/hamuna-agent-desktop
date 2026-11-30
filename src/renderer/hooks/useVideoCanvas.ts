@@ -4,7 +4,7 @@ import { apiPostJson } from '@/api/apiFetch';
 import { openExternal } from '@/utils/openExternal';
 
 /**
- * video-canvas 通道的读取 + 连接状态机。运营面板顶栏（OpsChannelBar）和设置页
+ * video-canvas 通道的读取 + 连接状态机。运营面板的媒体中心（OpsMediaCenter）和设置页
  * （VideoCanvasSection）共用这一份 —— 两边本来各写一套 status/credits 轮询，
  * 逻辑一模一样，改一处漏一处就是「设置里连着、面板里显示断开」。
  *

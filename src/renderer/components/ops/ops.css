@@ -142,68 +142,6 @@
   flex: 1;
 }
 
-/* 生成通道：与台账同屏的独立一行。未连接显示连接入口，连上后是积分 +
-   生图/生视频模型下拉 + 断开。横向可滚动，模型下拉不换行顶掉别的控件。 */
-.ops-channel {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 18px;
-  padding: 6px 12px;
-  background: var(--paper-inset);
-  border-radius: var(--theme-radius-lg);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.ops-channel::-webkit-scrollbar {
-  display: none;
-}
-.ops-channel-item {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  line-height: 1;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-/* 模型 key 可能很长（`wan-2.5-i2v-turbo-preview` 这种），截断 + 控件 title 给全名。 */
-.ops-channel-item b {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-  color: var(--ink);
-}
-/* 状态圆点：已连接实心，未连接空心。 */
-.ops-channel-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1.5px solid var(--line-strong);
-  background: transparent;
-}
-.ops-channel-dot.is-on {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-/* 带标题的模型下拉：标题在上、控件在下，两者高度固定，满足并排等高。 */
-.ops-channel-field {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-.ops-channel-field > span {
-  flex: none;
-}
-
 .ops-ghost {
   flex: none;
   /* 图标 + 文字的按钮族：图标是 inline 元素，不加 flex 就会坐在基线上，

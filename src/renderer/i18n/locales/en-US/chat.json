@@ -1121,18 +1121,9 @@
   "ops": {
     "title": "Operations",
     "channel": {
-      "label": "Generation channel",
-      "credits": "Available",
-      "default": "Platform default",
-      "connected": "Connected",
-      "disconnected": "Not connected",
       "waiting": "Waiting for authorization…",
-      "connect": "Connect",
       "connecting": "Connecting…",
       "authorize": "Authorize",
-      "disconnect": "Disconnect",
-      "imageModel": "Image model",
-      "videoModel": "Video model",
       "connectTitle": "Connect video-canvas",
       "connectHint": "Enter the platform URL, then sign in and authorize in your browser.",
       "baseUrl": "Platform URL",

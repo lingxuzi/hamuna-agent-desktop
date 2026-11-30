@@ -1121,18 +1121,9 @@
   "ops": {
     "title": "运营",
     "channel": {
-      "label": "生成通道",
-      "credits": "可用积分",
-      "default": "平台默认",
-      "connected": "已连接",
-      "disconnected": "未连接",
       "waiting": "等待授权…",
-      "connect": "连接",
       "connecting": "连接中…",
       "authorize": "去授权",
-      "disconnect": "断开",
-      "imageModel": "生图模型",
-      "videoModel": "生视频模型",
       "connectTitle": "连接 video-canvas",
       "connectHint": "填入平台地址，然后在浏览器里登录授权。",
       "baseUrl": "平台地址",

@@ -37,7 +37,6 @@ import {
   shortDate,
 } from './opsFormat';
 import OpsHero from './OpsHero';
-import OpsChannelBar from './OpsChannelBar';
 import { OpsDistCard, OpsPoolCard } from './OpsCards';
 import { OpsFinalizeCard } from './OpsFinalizeCard';
 import { OpsDirectionCard } from './OpsDirectionCard';
@@ -453,11 +452,6 @@ export default function OpsPanel({
           <X size={14} aria-hidden="true" />
         </button>
       </header>
-
-      {/* 生成通道：一直可见（未连接也显示连接入口），与台账同屏。
-          放在顶栏下面独立一行，不挤进 ops-top —— 顶栏在窄屏下要摆域胶囊 +
-          操作按钮 + 关闭，塞进积分和模型下拉会把「选题/素材/排期」挤没。 */}
-      <OpsChannelBar />
 
       {loginPlatform ? (
         <OpsAccountLogin
