@@ -943,6 +943,59 @@ export async function handleVideoCanvasSelectModel(payload: { kind?: string; key
   }
 }
 
+// ---- 媒体中心读接口 ----
+//
+// 面板只读：这四个接口只做「问 Sidecar 平台现在什么状态」，不写任何东西。
+// 平台接口按 kind 分桶（生成历史必须指定 kind），合并与截断都在
+// `server/video-canvas.ts` 里做，这里只做参数校验与错误映射。
+
+const MEDIA_KINDS = new Set(['image', 'video', 'audio']);
+
+export async function handleVideoCanvasTasks(): Promise<AdminResponse> {
+  try {
+    const { listActiveTasks } = await import('./video-canvas');
+    return { success: true, data: await listActiveTasks() };
+  } catch (err) {
+    return { success: false, error: `video-canvas tasks failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasAssets(payload: { kinds?: unknown; limit?: unknown }): Promise<AdminResponse> {
+  const rawKinds = Array.isArray(payload.kinds) ? payload.kinds : ['image'];
+  const kinds = rawKinds.filter((k): k is 'image' | 'video' | 'audio' =>
+    typeof k === 'string' && MEDIA_KINDS.has(k),
+  );
+  if (kinds.length === 0) return { success: false, error: 'kinds 至少包含 image / video / audio 之一' };
+  const limit = typeof payload.limit === 'number' && payload.limit > 0 ? Math.min(payload.limit, 60) : 24;
+  try {
+    const { listRecentAssets } = await import('./video-canvas');
+    return { success: true, data: await listRecentAssets(kinds, limit) };
+  } catch (err) {
+    return { success: false, error: `video-canvas assets failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasStats(): Promise<AdminResponse> {
+  try {
+    const { getStats } = await import('./video-canvas');
+    return { success: true, data: await getStats() };
+  } catch (err) {
+    return { success: false, error: `video-canvas stats failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasActivity(payload: { tz?: unknown }): Promise<AdminResponse> {
+  // 只接受形状合理的 IANA 时区名（`Area/City`、`UTC`）。平台非法值会回落
+  // Asia/Shanghai，但那样的分桶与用户实际作息错位，静默错比报错更坏。
+  const tz = typeof payload.tz === 'string' && /^[A-Za-z0-9_+\-/]{1,64}$/.test(payload.tz) ? payload.tz : '';
+  try {
+    const { getActivity } = await import('./video-canvas');
+    return { success: true, data: await getActivity(tz) };
+  } catch (err) {
+    return { success: false, error: `video-canvas activity failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Official Vision CLI Tool Handlers
 // ---------------------------------------------------------------------------

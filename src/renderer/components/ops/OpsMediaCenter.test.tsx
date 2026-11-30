@@ -1,0 +1,192 @@
+/**
+ * 媒体中心的渲染回归。
+ *
+ * 钉住三件事，都是「类型不报错、真机上才看得出来」的那种：
+ *  1. Admin API 只接 POST —— 用 GET 会静默落空，界面永远空着。
+ *  2. 未连接时**不发任何读请求** —— 4 个端点各打一次 401，只会在日志里刷屏。
+ *  3. 已有数据时读失败不清空 —— 平台偶发 502 不该让用户正在看的作品列表变空。
+ */
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { i18n } from '@/i18n';
+import OpsMediaCenter from './OpsMediaCenter';
+
+const mocks = vi.hoisted(() => ({
+  apiPostJson: vi.fn(),
+  openExternal: vi.fn(),
+}));
+
+vi.mock('@/api/apiFetch', () => ({
+  apiPostJson: mocks.apiPostJson,
+  apiGetJson: vi.fn(() => {
+    throw new Error('媒体中心必须用 POST 打 Admin API');
+  }),
+}));
+vi.mock('@/utils/openExternal', () => ({ openExternal: mocks.openExternal }));
+
+const CONNECTED = {
+  connected: true,
+  status: 'connected',
+  baseUrl: 'https://canvas.example.com',
+  imageModel: null,
+  videoModel: null,
+};
+
+const STATS = {
+  total: 42,
+  success: 40,
+  failed: 2,
+  last7d: 7,
+  spentCredits: 1234,
+  canvasCount: 3,
+};
+
+const ASSETS = [
+  {
+    id: 2,
+    kind: 'image',
+    url: 'https://canvas.example.com/files/b',
+    width: 1024,
+    height: 1024,
+    durationMs: 0,
+    prompt: 'newer',
+    modelLabel: 'Flash',
+    createdAt: '2026-11-29T10:00:00Z',
+  },
+  {
+    id: 1,
+    kind: 'video',
+    url: 'https://canvas.example.com/files/a',
+    width: 1280,
+    height: 720,
+    durationMs: 8000,
+    prompt: 'older',
+    modelLabel: 'Video',
+    createdAt: '2026-11-29T09:00:00Z',
+  },
+];
+
+/** 按路径路由 mock。`overrides` 用来让某个端点失败。 */
+function route(
+  statusData: unknown,
+  overrides: { tasks?: unknown; assets?: unknown; stats?: unknown; activity?: unknown } = {},
+) {
+  mocks.apiPostJson.mockImplementation(async (path: string) => {
+    if (path.endsWith('/status')) return { success: true, data: statusData };
+    if (path.endsWith('/credits')) return { success: true, data: { available: 0 } };
+    if (path.endsWith('/models')) return { success: true, data: [] };
+    if (path.endsWith('/tasks')) return overrides.tasks ?? { success: true, data: [] };
+    if (path.endsWith('/assets')) return overrides.assets ?? { success: true, data: ASSETS };
+    if (path.endsWith('/stats')) return overrides.stats ?? { success: true, data: STATS };
+    if (path.endsWith('/activity')) {
+      return (
+        overrides.activity ?? {
+          success: true,
+          data: { tz: 'UTC', start: '2026-11-29', end: '2026-11-29', total: 2, days: [{ date: '2026-11-29', count: 2 }] },
+        }
+      );
+    }
+    return { success: true };
+  });
+}
+
+beforeEach(async () => {
+  mocks.apiPostJson.mockReset();
+  mocks.openExternal.mockReset();
+  await i18n.changeLanguage('zh-CN');
+});
+
+describe('OpsMediaCenter', () => {
+  it('tells the user to connect and issues no media reads while disconnected', async () => {
+    route({ connected: false, status: 'disconnected', baseUrl: null, imageModel: null, videoModel: null });
+    render(<OpsMediaCenter />);
+    expect(await screen.findByText(/连接生成平台后/)).toBeInTheDocument();
+
+    const paths = mocks.apiPostJson.mock.calls.map(([p]) => p as string);
+    for (const p of paths) {
+      expect(p).toMatch(/^\/api\/admin\/video-canvas\//);
+      expect(p).not.toMatch(/\/(tasks|assets|stats|activity)$/);
+    }
+  });
+
+  it('renders stats, running tasks and recent work over POST when connected', async () => {
+    route(CONNECTED, {
+      tasks: {
+        success: true,
+        data: [
+          { id: 9, taskRef: '9', kind: 'video', modelId: 'agens-video', status: 'running', progress: 45, credits: 60, createdAt: '2026-11-29T10:30:00Z' },
+        ],
+      },
+    });
+    render(<OpsMediaCenter />);
+
+    expect(await screen.findByText('1,234')).toBeInTheDocument(); // 已用积分
+    expect(screen.getByText('7')).toBeInTheDocument(); // 近 7 天
+    expect(screen.getByText('进行中 · 1')).toBeInTheDocument();
+    expect(screen.getByText('45%')).toBeInTheDocument();
+    // 两件作品都渲染（一件图一件视频）
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /newer|older/ })).toHaveLength(2));
+  });
+
+  it('uses the poster variant for video tiles and the thumb variant for images', async () => {
+    route(CONNECTED);
+    render(<OpsMediaCenter />);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /newer|older/ })).toHaveLength(2));
+
+    const srcs = Array.from(document.querySelectorAll<HTMLImageElement>('img')).map((el) => el.getAttribute('src'));
+    expect(srcs).toContain('https://canvas.example.com/files/a?v=poster');
+    expect(srcs).toContain('https://canvas.example.com/files/b?v=thumb');
+  });
+
+  it('collapses the four-stat band and heatmap into one empty card when nothing generated yet', async () => {
+    route(CONNECTED, {
+      tasks: { success: true, data: [] },
+      assets: { success: true, data: [] },
+      stats: { success: true, data: { total: 0, success: 0, failed: 0, last7d: 0, spentCredits: 0, canvasCount: 0 } },
+      activity: { success: true, data: { tz: 'UTC', start: '2026-11-29', end: '2026-11-29', total: 0, days: [] } },
+    });
+    render(<OpsMediaCenter />);
+
+    expect(await screen.findByText(/还没有生成记录/)).toBeInTheDocument();
+    // 空态不再摆一排 0 的统计格 —— 「生成统计」标题都不该出现。
+    expect(screen.queryByText('生成统计')).not.toBeInTheDocument();
+    expect(screen.queryByText('生成节奏')).not.toBeInTheDocument();
+  });
+
+  it('writes 等待中 instead of an empty dash when the platform reports no progress', async () => {
+    route(CONNECTED, {
+      tasks: {
+        success: true,
+        data: [
+          { id: 5, taskRef: '5', kind: 'video', modelId: 'agens-video', status: 'queued', progress: null, credits: 60, createdAt: '2026-11-29T10:30:00Z' },
+        ],
+      },
+    });
+    render(<OpsMediaCenter />);
+
+    expect(await screen.findByText('等待中')).toBeInTheDocument();
+    expect(screen.queryByText('—')).not.toBeInTheDocument();
+  });
+
+  it('keeps the last good numbers and shows the failure reason when a later read fails', async () => {
+    route(CONNECTED);
+    render(<OpsMediaCenter />);
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument());
+
+    // 用户点刷新时平台 502：数字必须还在，同时把原因写出来。
+    mocks.apiPostJson.mockImplementation(async (path: string) => {
+      if (path.endsWith('/status')) return { success: true, data: CONNECTED };
+      if (path.endsWith('/stats')) return { success: false, error: 'HTTP 502' };
+      if (path.endsWith('/tasks')) return { success: true, data: [] };
+      if (path.endsWith('/assets')) return { success: true, data: ASSETS };
+      if (path.endsWith('/activity')) return { success: false, error: 'HTTP 502' };
+      return { success: true, data: [] };
+    });
+    await userEvent.click(screen.getByRole('button', { name: '刷新' }));
+
+    await waitFor(() => expect(screen.getByText(/读取平台数据失败/)).toBeInTheDocument());
+    expect(screen.getByText('1,234')).toBeInTheDocument();
+  });
+});

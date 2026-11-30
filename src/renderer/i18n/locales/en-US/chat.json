@@ -1122,9 +1122,21 @@
     "title": "Operations",
     "channel": {
       "label": "Generation channel",
-      "credits": "Credits",
-      "model": "Model",
-      "default": "Platform default"
+      "credits": "Available",
+      "default": "Platform default",
+      "connected": "Connected",
+      "disconnected": "Not connected",
+      "waiting": "Waiting for authorization…",
+      "connect": "Connect",
+      "connecting": "Connecting…",
+      "authorize": "Authorize",
+      "disconnect": "Disconnect",
+      "imageModel": "Image model",
+      "videoModel": "Video model",
+      "connectTitle": "Connect video-canvas",
+      "connectHint": "Enter the platform URL, then sign in and authorize in your browser.",
+      "baseUrl": "Platform URL",
+      "cancel": "Cancel"
     },
     "close": "Close operations view",
     "domain": {
@@ -1644,6 +1656,50 @@
       "dispatch": {
         "afterMaterial": "Cold start is done — the rest is yours.\n\nDirection notes:\n{{briefs}}\n{{material}}\nWork through this in order:\n1. Read `.claude/rules/03-USER.md` first. A few entries there are only I can know — tone, words to never use, format requirements, how many posts a week, when to post — so ask me about them one by one. Once I answer, write each answer back on the matching `- **…:**` line and leave everything else alone.\n2. Following ops-direction, split the notes above into its five fields and write them back to the ledger.\n3. Following ops-benchmark, find 2–3 accounts with a similar direction but a bigger reach.\n4. Following ops-topic, propose a first round of topics.\n5. Produce the assets with ops-produce and schedule them with ops-schedule. **Do not publish** — publishing waits for my authorization.",
         "material": "Materials are in {{dir}}. Run ops-intake: register each file and say what it is."
+      }
+    },
+    "media": {
+      "title": "Media center",
+      "statsLabel": "Generation stats",
+      "total": "Total",
+      "last7d": "Last 7 days",
+      "spent": "Credits used",
+      "canvases": "Canvases",
+      "running": "In progress · {{count}}",
+      "recent": "Recent work",
+      "fresh": "Just generated",
+      "refresh": "Refresh",
+      "activity": "Output rhythm",
+      "activityMeta": "Last {{weeks}} weeks · {{count}} runs",
+      "noAssets": "Nothing generated yet.",
+      "disconnected": "Connect the generation platform to see running tasks, recent work and output stats here.",
+      "introTitle": "Connect the generation platform",
+      "connectCta": "Connect",
+      "emptyTitle": "No generation history yet",
+      "emptyDesc": "You're connected. Your first generated work will show up here automatically, along with output stats.",
+      "readFailed": "Could not read platform data: {{reason}}",
+      "progress": "{{value}}%",
+      "waiting": "Waiting",
+      "legendLow": "Less",
+      "legendHigh": "More",
+      "cellTitle": "{{date}} · {{count}} runs",
+      "preview": "Preview",
+      "openFile": "Open original",
+      "kind": {
+        "image": "Image",
+        "video": "Video",
+        "audio": "Audio",
+        "text": "Text"
+      },
+      "status": {
+        "pending": "Queued",
+        "queued": "Queued",
+        "running": "Generating",
+        "finalizing": "Finishing",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "canceled": "Canceled",
+        "expired": "Expired"
       }
     }
   }

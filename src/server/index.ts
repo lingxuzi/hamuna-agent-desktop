@@ -2131,6 +2131,10 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'video-canvas/credits') return await api.handleVideoCanvasCredits();
   if (route === 'video-canvas/models') return await api.handleVideoCanvasModels(payload as { kind?: string });
   if (route === 'video-canvas/select-model') return await api.handleVideoCanvasSelectModel(payload as { kind?: string; key?: string | null });
+  if (route === 'video-canvas/tasks') return await api.handleVideoCanvasTasks();
+  if (route === 'video-canvas/assets') return await api.handleVideoCanvasAssets(payload as { kinds?: unknown; limit?: unknown });
+  if (route === 'video-canvas/stats') return await api.handleVideoCanvasStats();
+  if (route === 'video-canvas/activity') return await api.handleVideoCanvasActivity(payload as { tz?: unknown });
 
   // Task Center — thoughts + tasks (v0.1.69)
   if (route === 'task/list') return await api.handleTaskList(payload as Parameters<typeof api.handleTaskList>[0]);

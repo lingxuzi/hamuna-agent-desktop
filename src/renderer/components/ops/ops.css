@@ -142,18 +142,25 @@
   flex: 1;
 }
 
-/* 生成通道：额度 + 当前模型，只读。未连接时组件不渲染，所以这里只描述「已连上」。 */
+/* 生成通道：与台账同屏的独立一行。未连接显示连接入口，连上后是积分 +
+   生图/生视频模型下拉 + 断开。横向可滚动，模型下拉不换行顶掉别的控件。 */
 .ops-channel {
-  flex: none;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 5px 12px;
+  margin: 0 18px;
+  padding: 6px 12px;
   background: var(--paper-inset);
-  border-radius: var(--theme-radius-full);
-  white-space: nowrap;
+  border-radius: var(--theme-radius-lg);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ops-channel::-webkit-scrollbar {
+  display: none;
 }
 .ops-channel-item {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -161,15 +168,40 @@
   font-size: var(--text-xs);
   line-height: 1;
   color: var(--ink-muted);
+  white-space: nowrap;
 }
-/* 模型 key 可能很长（`wan-2.5-i2v-turbo-preview` 这种），顶栏整体可滚动，
-   但单个 key 溢出会顶掉后面的按钮 —— 截断 + title 给全名。 */
+/* 模型 key 可能很长（`wan-2.5-i2v-turbo-preview` 这种），截断 + 控件 title 给全名。 */
 .ops-channel-item b {
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 600;
   color: var(--ink);
+}
+/* 状态圆点：已连接实心，未连接空心。 */
+.ops-channel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: transparent;
+}
+.ops-channel-dot.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+/* 带标题的模型下拉：标题在上、控件在下，两者高度固定，满足并排等高。 */
+.ops-channel-field {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.ops-channel-field > span {
+  flex: none;
 }
 
 .ops-ghost {
@@ -285,6 +317,7 @@
 .ops-body[data-ops-pane='accounts'],
 .ops-body[data-ops-pane='clues'],
 .ops-body[data-ops-pane='materials'],
+.ops-body[data-ops-pane='media'],
 .ops-body[data-ops-pane='wizard'] {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -2487,4 +2520,446 @@
 }
 .ops-wiz-foot .ops-sp {
   flex: 1;
+}
+
+/* ══ 媒体中心 ══════════════════════════════════════════
+   远端平台（video-canvas）的实时状态，与左邻右舍的「本地台账」不是一类东西：
+   那边是人维护的数据，这里是 Agent 在跑的结果。所以它不挤进四域网格，
+   而是单栏整块（`.ops-body[data-ops-pane='media']` 已是单列）。
+   视觉上沿用同一套白卡 + 发丝线，只多一个「数据带」语法。 */
+
+.ops-media {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+/* 引导 / 空态卡：一张居中的卡，图标 + 标题 + 说明 + 主按钮。
+   不用「一句灰字 + 一大片空白」—— 那看起来像加载失败，也没有下一步可点。 */
+.ops-media-intro {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 40px 24px;
+  text-align: center;
+}
+.ops-media-intro-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 4px;
+  border-radius: var(--theme-radius-full);
+  background: var(--paper-inset);
+  color: var(--ink-muted);
+}
+.ops-media-intro-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.ops-media-intro-desc {
+  max-width: 42ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+.ops-media-intro .ops-acts {
+  margin-top: 10px;
+}
+
+.ops-media-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.ops-media-head h2 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ops-media-head .ops-sp {
+  flex: 1;
+}
+
+/* 统计带：四格等宽，数字走衬线大字，与 Hero 指标同一语法。 */
+.ops-media-stats .ops-media-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.ops-media-metrics > div {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-md);
+  background: var(--paper);
+}
+.ops-media-metrics dt {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-media-metrics dd {
+  margin: 6px 0 0;
+  font-family: var(--ops-serif);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-media-error {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* 进行中：一行一条，状态色点 + 种类 + 模型 + 进度。 */
+.ops-media-tasks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ops-media-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-md);
+  background: var(--paper);
+  font-size: 12px;
+  color: var(--ink-secondary);
+  min-width: 0;
+}
+.ops-media-task .ops-sp {
+  flex: 1;
+}
+.ops-media-task-kind {
+  flex: none;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ops-media-task-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+  font-family: var(--font-code);
+}
+.ops-media-task-progress {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+/* 进度条：一条细槽 + 陶土填充，比一个孤零零的百分比更容易判断「跑到哪了」。 */
+.ops-media-bar {
+  width: 72px;
+  height: 6px;
+  border-radius: var(--theme-radius-full);
+  background: var(--paper-inset);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.ops-media-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width var(--ops-dur) var(--ops-ease);
+}
+.ops-media-task-pct {
+  min-width: 3ch;
+  text-align: right;
+}
+.ops-media-task-wait {
+  color: var(--ink-muted);
+}
+
+/* 状态色点：只用两种色相（陶土 = 正在动，冷青 = 完成），与全局色相分工一致。 */
+.ops-media-tone {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--theme-radius-full);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+.ops-media-tone::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ops-media-tone-running {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.ops-media-tone-queued {
+  color: var(--ink-secondary);
+}
+.ops-media-tone-ok {
+  color: var(--accent-cool);
+}
+.ops-media-tone-bad {
+  color: var(--error);
+  border-color: var(--error);
+}
+.ops-media-tone-muted {
+  color: var(--ink-muted);
+}
+
+/* 最近作品：方格流。每个格子固定比例，图与视频同高。 */
+.ops-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ops-media-grid > li {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.ops-media-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-md);
+  background: var(--paper-inset);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--ops-dur) var(--ops-ease),
+    transform var(--ops-dur) var(--ops-ease);
+}
+.ops-media-tile:hover {
+  border-color: var(--ink-subtle);
+  transform: translateY(-1px);
+}
+.ops-media-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ops-media-play {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.ops-media-tile-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-media-fresh {
+  flex: none;
+  font-size: 12px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* 生成节奏：真正的日历热力图。整图一个 CSS grid —— 行=7 个星期、列=周，
+   首列首行让给星期/月份标注，格子和标签天然对齐，不用手算偏移。
+   格子在 12→14px 之间挑，太小则一眼糊成一条，看不出节奏。 */
+.ops-media-heat-scroll {
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.ops-media-heat {
+  --ops-media-cell: 14px;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+}
+.ops-media-weekday {
+  font-size: 10px;
+  line-height: var(--ops-media-cell);
+  color: var(--ink-muted);
+  text-align: right;
+  padding-right: 4px;
+  white-space: nowrap;
+}
+/* 月份标签只占一个 14px 的格子，宽于格子的部分必须让它自然溢出到相邻格子，
+   否则会被 ellipsis 截成「9..」。相邻月份相隔 4 周（约 68px），不会重叠。 */
+.ops-media-month {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.ops-media-cell {
+  width: var(--ops-media-cell, 14px);
+  height: var(--ops-media-cell, 14px);
+  border-radius: 4px;
+  background: var(--paper-inset);
+  border: 1px solid transparent;
+}
+.ops-media-cell.lv-none {
+  background: transparent;
+  border-color: var(--line);
+}
+.ops-media-cell.lv-0 { background: var(--paper-inset); border-color: var(--line); }
+.ops-media-cell.lv-1 { background: color-mix(in srgb, var(--accent) 22%, var(--paper-inset)); }
+.ops-media-cell.lv-2 { background: color-mix(in srgb, var(--accent) 42%, var(--paper-inset)); }
+.ops-media-cell.lv-3 { background: color-mix(in srgb, var(--accent) 68%, var(--paper-inset)); }
+.ops-media-cell.lv-4 { background: var(--accent); }
+
+/* 右上「近 N 周 · N 次」：和标题同一行的次级元信息。 */
+.ops-media-heat-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 色阶图例：少 ▢▢▢▢▢ 多，让人知道深浅代表什么。 */
+.ops-media-heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 10px;
+}
+.ops-media-legend-label {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.ops-media-heat-legend .ops-media-cell {
+  --ops-media-cell: 12px;
+  border: none;
+}
+
+/* 预览：盖在面板内的层，不接管全屏。 */
+.ops-media-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgb(20 16 12 / 0.62);
+}
+.ops-media-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(860px, 100%);
+  max-height: 100%;
+  padding: 16px;
+  border-radius: var(--theme-radius-lg);
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  box-shadow: var(--theme-shadow-xl, 0 24px 48px rgb(28 22 18 / 0.24));
+  overflow: hidden;
+}
+.ops-media-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.ops-media-preview-head .ops-sp {
+  flex: 1;
+}
+.ops-media-preview-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ops-media-preview-media {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper-inset);
+  border-radius: var(--theme-radius-md);
+  overflow: hidden;
+}
+.ops-media-preview-media img,
+.ops-media-preview-media video {
+  display: block;
+  max-width: 100%;
+  max-height: 64vh;
+  object-fit: contain;
+}
+.ops-media-preview-meta {
+  flex: none;
+  display: grid;
+  gap: 6px;
+}
+.ops-media-prompt {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  max-height: 4.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+/* 刷新图标旋转：只在读的时候转，不做常驻动效。 */
+@keyframes ops-spin {
+  to { transform: rotate(360deg); }
+}
+.ops-spin {
+  animation: ops-spin 900ms linear infinite;
+}
+
+/* 窄屏：统计带折成两列，预览内边距收窄。 */
+@media (max-width: 760px) {
+  .ops-media-stats .ops-media-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops-media-preview {
+    padding: 12px;
+  }
 }

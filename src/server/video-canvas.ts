@@ -24,6 +24,12 @@ import {
   resolveAuthHeaders,
   revokeAuthorization,
 } from './mcp-oauth';
+import type {
+  VideoCanvasActivity,
+  VideoCanvasAsset,
+  VideoCanvasStats,
+  VideoCanvasTask,
+} from '../shared/videoCanvasMedia';
 
 /**
  * OAuth 状态库里的 serverId。
@@ -228,6 +234,176 @@ export async function listVideoCanvasModels(
     throw new Error('video-canvas 模型响应不是数组');
   }
   return data as VideoCanvasModel[];
+}
+
+// ===== 媒体中心：状态数据 =====
+//
+// 四个读接口。全部按「界面要什么」收敛字段 —— 平台原始响应里的 `version` /
+// `deadline_at` / `error_code` / `outputs` 界面用不到，透传只会让 renderer
+// 依赖平台内部字段，平台一改名就静默变空。
+
+/** 平台原始任务（只列在这里用到的字段）。 */
+interface RawTask {
+  id?: unknown;
+  task_ref?: unknown;
+  kind?: unknown;
+  model_id?: unknown;
+  status?: unknown;
+  progress?: unknown;
+  credits?: unknown;
+  created_at?: unknown;
+}
+
+/** 进行中的任务。`?status=active` 是平台唯一支持的非终态过滤。 */
+export async function listActiveTasks(): Promise<VideoCanvasTask[]> {
+  const data = await callApi('/api/v1/generation-tasks?status=active');
+  if (!Array.isArray(data)) throw new Error('video-canvas 任务响应不是数组');
+  return (data as RawTask[]).map(toTask);
+}
+
+/** 平台原始作品项。 */
+interface RawGeneratedItem {
+  asset?: {
+    id?: unknown;
+    kind?: unknown;
+    url?: unknown;
+    width?: unknown;
+    height?: unknown;
+    duration_ms?: unknown;
+  } | null;
+  prompt?: unknown;
+  model_label?: unknown;
+  created_at?: unknown;
+}
+
+interface RawGeneratedPage {
+  items?: RawGeneratedItem[];
+  next_cursor?: unknown;
+}
+
+/**
+ * 生成历史（最新在前）。
+ *
+ * 平台要求 `kind` 必填 —— 没有「全部类型」这档。`kinds` 多个时分别取再按时间
+ * 合并，这样界面能一个流里同时看到图与视频。每个 kind 各取 `limit` 条后统一
+ * 截断，保证合并后按真实时间排序而不是按请求顺序。
+ */
+export async function listRecentAssets(
+  kinds: Array<'image' | 'video' | 'audio'>,
+  limit: number,
+): Promise<VideoCanvasAsset[]> {
+  const perKind = Math.min(Math.max(limit, 1), 40);
+  const pages = await Promise.all(
+    kinds.map(async (kind) => {
+      const data = (await callApi(
+        `/api/v1/assets/generated?kind=${kind}&order=desc&limit=${perKind}`,
+      )) as RawGeneratedPage | null;
+      return Array.isArray(data?.items) ? data.items : [];
+    }),
+  );
+  return mergeRecent(pages.flat().map(toAsset), limit);
+}
+
+/**
+ * 把多个 kind 的生成历史合成一条按时间倒序的流。
+ *
+ * 抽成纯函数是因为合并规则本身有条件：平台每个 kind 各自倒序，但 `image` 的第一条
+ * 可能比 `video` 的第五条还旧 —— 直接 concat 会让界面按 kind 分块而不是按时间。
+ * 入参已映射好；`null` 是没有画面的项（纯文本生成），直接丢掉。
+ */
+export function mergeRecent(
+  items: Array<VideoCanvasAsset | null>,
+  limit: number,
+): VideoCanvasAsset[] {
+  return items
+    .filter((a): a is VideoCanvasAsset => a !== null)
+    // 时间解析失败给 `-Infinity`，排到最后。直接用 `Date.parse` 的 NaN 参与比较，
+    // 比较器返回 NaN，Array#sort 会当成「相等」保持原顺序 —— 一条坏时间戳就能
+    // 把整段流按 kind 分块，看起来像正常的列表，实际顺序是错的。
+    .sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))
+    .slice(0, limit);
+}
+
+function timeOf(iso: string): number {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? -Infinity : t;
+}
+
+/** 汇总统计。 */
+export async function getStats(): Promise<VideoCanvasStats> {
+  const data = (await callApi('/api/v1/me/stats')) as Record<string, unknown> | null;
+  return {
+    total: num(data?.total),
+    success: num(data?.success),
+    failed: num(data?.failed),
+    last7d: num(data?.last7d),
+    spentCredits: num(data?.spent_credits),
+    canvasCount: num(data?.canvas_count),
+  };
+}
+
+/**
+ * 生成热力图（近一年）。
+ *
+ * `tz` 必须传浏览器时区 —— 平台按它分桶，不传会落到 Asia/Shanghai，用户不在
+ * 那个时区时会出现「深夜的活算到前一天」。
+ */
+export async function getActivity(tz: string): Promise<VideoCanvasActivity> {
+  const query = tz ? `?tz=${encodeURIComponent(tz)}` : '';
+  const data = (await callApi(`/api/v1/me/activity${query}`)) as Record<string, unknown> | null;
+  const rawDays = Array.isArray(data?.days) ? (data.days as Record<string, unknown>[]) : [];
+  return {
+    tz: str(data?.tz),
+    start: str(data?.start),
+    end: str(data?.end),
+    total: num(data?.total),
+    days: rawDays.map((d) => ({
+      date: str(d.date),
+      count: num(d.count),
+      image: num(d.image),
+      video: num(d.video),
+      audio: num(d.audio),
+      text: num(d.text),
+    })),
+  };
+}
+
+function toTask(raw: RawTask): VideoCanvasTask {
+  return {
+    id: num(raw.id),
+    taskRef: str(raw.task_ref),
+    kind: (str(raw.kind) || 'image') as VideoCanvasTask['kind'],
+    modelId: str(raw.model_id),
+    status: (str(raw.status) || 'pending') as VideoCanvasTask['status'],
+    // 平台不给进度时是 null —— 转成 0 会让进度条显示「已开始 0%」，与「不知道」混淆。
+    progress: typeof raw.progress === 'number' ? raw.progress : null,
+    credits: num(raw.credits),
+    createdAt: str(raw.created_at),
+  };
+}
+
+function toAsset(raw: RawGeneratedItem): VideoCanvasAsset | null {
+  const a = raw.asset;
+  if (!a || typeof a.url !== 'string' || !a.url) return null;
+  return {
+    id: num(a.id),
+    kind: (str(a.kind) || 'image') as VideoCanvasAsset['kind'],
+    url: a.url,
+    width: num(a.width),
+    height: num(a.height),
+    durationMs: num(a.duration_ms),
+    prompt: str(raw.prompt),
+    modelLabel: str(raw.model_label),
+    createdAt: str(raw.created_at),
+  };
+}
+
+function num(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+
+function str(v: unknown): string {
+  return typeof v === 'string' ? v : '';
 }
 
 // ===== 内部工具 =====

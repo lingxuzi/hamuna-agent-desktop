@@ -1,82 +1,171 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { apiPostJson } from '@/api/apiFetch';
+import CustomSelect, { type SelectOption } from '@/components/CustomSelect';
+import { useToastOptional } from '@/components/Toast';
+import { useVideoCanvas } from '@/hooks/useVideoCanvas';
+import VideoCanvasConnectDialog from './VideoCanvasConnectDialog';
 
 /**
- * 运营面板顶栏的生成通道一行：额度 + 当前模型。
+ * 运营面板的生成通道面板：一直可见，用户可以在这里连接 video-canvas（OAuth）、
+ * 看积分、换当前模型、断开。
  *
- * 为什么信息放顶栏而不是开一个 pane：运营面板的 pane 是「取一份台账看细节」，
- * 而额度是一眼要看、随时会变的状态 —— 跟 `ops-pills` 同级才对得上它的用途。
- * 开成 pane 会让人每次查余额都离开当前域再回来。
+ * 为什么放面板里（而不再只是一个只读的顶栏行）：用户要「随时看得见」，还要能
+ * 直接从面板发起 OAuth —— 不必再绕去设置页。设置页仍保留完整版（地址编辑、
+ * 刷新、模型下拉），这里是与运营动作同屏的轻量版。
  *
- * 为什么只读：连接 / 换账号 / 选模型都在设置里。这里是 Agent 花的那笔钱的结果，
- * 不是配置入口 —— 放一个「断开」按钮在这里，误点的后果是整台机器的生成通道断掉。
+ * 为什么仍然只有一个凭据持有者：这里所有动作都只是调 Global Sidecar 的 admin
+ * 端点，token 从不出现在 renderer。连接就是打开 Sidecar 返回的授权 URL，回调
+ * 落在本机后 Sidecar 自己换令牌并落盘。
  *
- * 为什么没有依赖时静默消失：这个组件挂在 Chat Tab 里，而 Launcher 下的运营面板
- * 也可能被打开。没连上就什么都不显示，比显示「未连接」更有用 —— 后者会让从未用过
- * 这个功能的人以为有东西坏了。
+ * 状态分三态渲染：
+ *  - 未连接 → 显示「未连接」+ 连接按钮
+ *  - 等待回调 → 显示「等待授权…」，轮询到 connected 自动切过去
+ *  - 已连接（含 expired）→ 积分 + 生图/生视频模型下拉 + 断开
  */
-
-interface StatusPayload {
-  connected: boolean;
-  status: 'disconnected' | 'connecting' | 'connected' | 'expired';
-  baseUrl: string | null;
-  imageModel: string | null;
-  videoModel: string | null;
-}
-
-interface AdminEnvelope<T> {
-  success: boolean;
-  data?: T;
-}
-
 export default function OpsChannelBar() {
   const { t } = useTranslation('chat');
-  const [available, setAvailable] = useState<number | null>(null);
-  const [status, setStatus] = useState<StatusPayload | null>(null);
+  const toast = useToastOptional();
+  const vc = useVideoCanvas();
+  const [dialogOpen, setDialogOpen] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
+  const notifyError = useCallback(
+    (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (toast) toast.error(msg);
+    },
+    [toast],
+  );
+
+  const handleConnect = useCallback(
+    async (url: string) => {
       try {
-        const res = await apiPostJson<AdminEnvelope<StatusPayload>>('/api/admin/video-canvas/status', {});
-        if (cancelled || !res.success || !res.data) return;
-        setStatus(res.data);
-        if (!res.data.connected) return;
-        const credits = await apiPostJson<AdminEnvelope<{ available: number }>>(
-          '/api/admin/video-canvas/credits',
-          {},
-        );
-        if (cancelled || !credits.success || !credits.data) return;
-        setAvailable(credits.data.available);
-      } catch {
-        // 没连上 / Sidecar 没起 —— 这一行本来就不该出现。
+        await vc.connect(url);
+        setDialogOpen(false);
+      } catch (err) {
+        notifyError(err);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    },
+    [vc, notifyError],
+  );
 
-  // expired 也是「连过」：refresh 凭据还在，Sidecar 会续。当成未连接会让人重复
-  // 点连接、把一把还能用的 refresh token 换掉。
-  if (!status || status.status === 'disconnected' || status.status === 'connecting') return null;
+  const handleDisconnect = useCallback(async () => {
+    try {
+      await vc.disconnect();
+    } catch (err) {
+      notifyError(err);
+    }
+  }, [vc, notifyError]);
 
-  // 模型显示原始 key：Agent 在脚本里用的就是它，界面上换一个更漂亮的说法会让
-  // 人对不上「设置里选的」和「日志里用的」是不是同一个。
-  const model = status.imageModel ?? status.videoModel;
+  const handleModel = useCallback(
+    async (kind: 'image' | 'video', key: string) => {
+      try {
+        await vc.selectModel(kind, key);
+      } catch (err) {
+        notifyError(err);
+      }
+    },
+    [vc, notifyError],
+  );
+
+  // 「平台默认」是空值，不是某个 key —— 平台会换默认模型，写死一个 key 会过期。
+  //
+  // 兜底：已选的 key 若不在平台返回的列表里（平台下线了那个模型、或列表按账号
+  // 过滤），下拉会掉进 placeholder 显示「请选择」—— 而同一屏的「进行中」正在用
+  // 这个模型跑任务，两处自相矛盾。把当前值补进选项，宁可显示原始 key。
+  const toOptions = useCallback(
+    (kind: 'image' | 'video'): SelectOption[] => {
+      const list = vc.models[kind];
+      const current = kind === 'image' ? vc.status?.imageModel : vc.status?.videoModel;
+      const options: SelectOption[] = [
+        { value: '', label: t('ops.channel.default') },
+        ...list.map((m) => ({
+          value: m.key,
+          label: m.label ? `${m.label} · ${m.key}` : m.key,
+        })),
+      ];
+      if (current && !list.some((m) => m.key === current)) {
+        options.push({ value: current, label: current });
+      }
+      return options;
+    },
+    [vc.models, vc.status?.imageModel, vc.status?.videoModel, t],
+  );
+  const imageOptions = useMemo(() => toOptions('image'), [toOptions]);
+  const videoOptions = useMemo(() => toOptions('video'), [toOptions]);
+
+  const connected = vc.connected;
+  const waiting = vc.waiting;
 
   return (
     <div className="ops-channel" aria-label={t('ops.channel.label')}>
       <span className="ops-channel-item">
-        {t('ops.channel.credits')}
-        <b>{available === null ? '—' : available.toLocaleString()}</b>
+        <span
+          className={`ops-channel-dot ${connected ? 'is-on' : ''}`}
+          aria-hidden="true"
+        />
+        {connected
+          ? t('ops.channel.connected')
+          : waiting
+            ? t('ops.channel.waiting')
+            : t('ops.channel.disconnected')}
       </span>
-      <span className="ops-channel-item" title={status.baseUrl ?? undefined}>
-        {t('ops.channel.model')}
-        <b>{model ?? t('ops.channel.default')}</b>
-      </span>
+
+      {connected ? (
+        <>
+          <span className="ops-channel-item">
+            {t('ops.channel.credits')}
+            <b>{vc.credits === null ? '—' : vc.credits.toLocaleString()}</b>
+          </span>
+          <label className="ops-channel-field">
+            <span>{t('ops.channel.imageModel')}</span>
+            <CustomSelect
+              size="sm"
+              value={vc.status?.imageModel ?? ''}
+              options={imageOptions}
+              onChange={(v) => void handleModel('image', v)}
+              disabled={vc.busy !== null || vc.models.image.length === 0}
+              ariaLabel={t('ops.channel.imageModel')}
+            />
+          </label>
+          <label className="ops-channel-field">
+            <span>{t('ops.channel.videoModel')}</span>
+            <CustomSelect
+              size="sm"
+              value={vc.status?.videoModel ?? ''}
+              options={videoOptions}
+              onChange={(v) => void handleModel('video', v)}
+              disabled={vc.busy !== null || vc.models.video.length === 0}
+              ariaLabel={t('ops.channel.videoModel')}
+            />
+          </label>
+          <button
+            type="button"
+            className="ops-ghost"
+            onClick={() => void handleDisconnect()}
+            disabled={vc.busy !== null}
+          >
+            {t('ops.channel.disconnect')}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="ops-ghost"
+          onClick={() => setDialogOpen(true)}
+          disabled={waiting}
+        >
+          {waiting ? t('ops.channel.waiting') : t('ops.channel.connect')}
+        </button>
+      )}
+
+      <VideoCanvasConnectDialog
+        isOpen={dialogOpen}
+        defaultUrl={vc.status?.baseUrl ?? ''}
+        busy={vc.busy === 'connect'}
+        onConfirm={(url) => void handleConnect(url)}
+        onCancel={() => setDialogOpen(false)}
+      />
     </div>
   );
 }

@@ -1122,9 +1122,21 @@
     "title": "运营",
     "channel": {
       "label": "生成通道",
-      "credits": "积分",
-      "model": "模型",
-      "default": "平台默认"
+      "credits": "可用积分",
+      "default": "平台默认",
+      "connected": "已连接",
+      "disconnected": "未连接",
+      "waiting": "等待授权…",
+      "connect": "连接",
+      "connecting": "连接中…",
+      "authorize": "去授权",
+      "disconnect": "断开",
+      "imageModel": "生图模型",
+      "videoModel": "生视频模型",
+      "connectTitle": "连接 video-canvas",
+      "connectHint": "填入平台地址，然后在浏览器里登录授权。",
+      "baseUrl": "平台地址",
+      "cancel": "取消"
     },
     "close": "关闭运营视图",
     "domain": {
@@ -1644,6 +1656,50 @@
       "dispatch": {
         "afterMaterial": "冷启动的三件事做完了，下面交给你。\n\n方向原话：\n{{briefs}}\n{{material}}\n按这个顺序做：\n1. 先读 `.claude/rules/03-USER.md`。里面有几项只有我知道 —— 语气、绝对不用的词、格式硬要求、一周几条、什么时候发 —— 逐条问我，我答完你按文件里 `- **…：**` 的形状写回对应行，其余内容别动。\n2. 按 ops-direction 把上面的原话拆成五字段写回台账。\n3. 按 ops-benchmark 找 2–3 个方向相近、规模更大的对标账号。\n4. 按 ops-topic 出第一轮选题。\n5. 用 ops-produce 做稿，用 ops-schedule 排期。**不要发布** —— 发布等我授权。",
         "material": "物料已经投进 {{dir}}，请按 ops-intake 逐个登记并写清每个文件是什么。"
+      }
+    },
+    "media": {
+      "title": "媒体中心",
+      "statsLabel": "生成统计",
+      "total": "总生成",
+      "last7d": "近 7 天",
+      "spent": "已用积分",
+      "canvases": "画布数",
+      "running": "进行中 · {{count}}",
+      "recent": "最近作品",
+      "fresh": "刚生成",
+      "refresh": "刷新",
+      "activity": "生成节奏",
+      "activityMeta": "近 {{weeks}} 周 · {{count}} 次",
+      "noAssets": "还没有生成过作品。",
+      "disconnected": "连接生成平台后，这里会显示正在进行的任务、最近的作品和生成统计。",
+      "introTitle": "连接生成平台",
+      "connectCta": "连接平台",
+      "emptyTitle": "还没有生成记录",
+      "emptyDesc": "连接已就绪。等 Agent 生成第一个作品，这里会自动出现最近作品和产出统计。",
+      "readFailed": "读取平台数据失败：{{reason}}",
+      "progress": "{{value}}%",
+      "waiting": "等待中",
+      "legendLow": "少",
+      "legendHigh": "多",
+      "cellTitle": "{{date}} · {{count}} 次",
+      "preview": "作品预览",
+      "openFile": "打开原文件",
+      "kind": {
+        "image": "图片",
+        "video": "视频",
+        "audio": "音频",
+        "text": "文案"
+      },
+      "status": {
+        "pending": "排队中",
+        "queued": "排队中",
+        "running": "生成中",
+        "finalizing": "收尾中",
+        "succeeded": "已完成",
+        "failed": "失败",
+        "canceled": "已取消",
+        "expired": "已超时"
       }
     }
   }

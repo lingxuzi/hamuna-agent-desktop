@@ -46,6 +46,7 @@ import { OpsAccountLogin, OpsAccounts } from './OpsAccounts';
 import { OpsBenchmarks, BenchmarkForm } from './OpsBenchmarks';
 import { OpsClues } from './OpsClues';
 import { OpsMaterials } from './OpsMaterials';
+import OpsMediaCenter from './OpsMediaCenter';
 import { OpsTerminalCode } from './OpsTerminalCode';
 import OpsWizard, { OPS_WIZARD_STEPS, type OpsWizardStep } from './OpsWizard';
 import { useOpsState } from './useOpsState';
@@ -109,7 +110,7 @@ export default function OpsPanel({
   const [domain, setDomain] = useState<OpsDomainId>('topic');
   // 账号、线索、素材库不是流水线域，不塞进 `OPS_DOMAIN_IDS`：那是「选题 / 素材 / 排期 /
   // 复盘 / 方向」的流水线，这几样是工作区辅助视图。顶栏按钮切过去，胶囊行让位给「返回」。
-  const [pane, setPane] = useState<'domains' | 'accounts' | 'clues' | 'materials'>('domains');
+  const [pane, setPane] = useState<'domains' | 'accounts' | 'clues' | 'materials' | 'media'>('domains');
   /** 正在登录的平台。非空 = 面板让给浏览器。 */
   const [loginPlatform, setLoginPlatform] = useState<SocialPlatformId | null>(null);
   /**
@@ -376,38 +377,51 @@ export default function OpsPanel({
               ))}
             </div>
           )
-        ) : pane === 'domains' ? (
+        ) : pane === 'domains' || pane === 'media' ? (
           <div className="ops-pills" role="tablist" aria-label={t('ops.title')}>
             {OPS_DOMAIN_IDS.map((id) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
-                aria-selected={domain === id}
-                onClick={() => setDomain(id)}
+                aria-selected={pane === 'domains' && domain === id}
+                onClick={() => {
+                  // 从媒体中心点域胶囊要一并回到台账，否则只换了 domain，
+                  // 主体还停在媒体中心 —— 点了没反应。
+                  setPane('domains');
+                  setDomain(id);
+                }}
               >
                 {t(`ops.domain.${id}`)}
               </button>
             ))}
+            {/* 媒体中心不是流水线域：它展示远端平台的实时状态，不进
+                `deriveOpsView` 的域派生。摆在同排胶囊里，是因为用户找的是
+                「面板里的一块」，不是「另一个页面」。 */}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pane === 'media'}
+              onClick={() => setPane('media')}
+            >
+              {t('ops.media.title')}
+            </button>
           </div>
         ) : (
           <button type="button" className="ops-ghost" onClick={goBack}>
             <ChevronLeft size={14} aria-hidden="true" />
-            {pane === 'accounts'
-              ? t('ops.account.back')
-              : pane === 'clues'
-                ? t('ops.clue.back')
-                : t('ops.material.back')}
+            {pane === 'accounts' ? t('ops.account.back') : pane === 'clues' ? t('ops.clue.back') : t('ops.material.back')}
           </button>
         )}
         <span className="ops-sp" />
-        <OpsChannelBar />
         {inWizard ? (
           <button type="button" className="ops-ghost" onClick={() => onWizardStep?.(undefined)}>
             {t('ops.wizard.exit')}
           </button>
         ) : (
-          pane === 'domains' && (
+          // 媒体中心与台账同排，这三个辅助视图入口对它一样适用 ——
+          // 藏起来会逼用户先点域胶囊绕一圈才能去物料库。
+          (pane === 'domains' || pane === 'media') && (
             <>
               <button type="button" className="ops-ghost" onClick={() => setPane('clues')}>
                 {t('ops.clue.open')}
@@ -439,6 +453,11 @@ export default function OpsPanel({
           <X size={14} aria-hidden="true" />
         </button>
       </header>
+
+      {/* 生成通道：一直可见（未连接也显示连接入口），与台账同屏。
+          放在顶栏下面独立一行，不挤进 ops-top —— 顶栏在窄屏下要摆域胶囊 +
+          操作按钮 + 关闭，塞进积分和模型下拉会把「选题/素材/排期」挤没。 */}
+      <OpsChannelBar />
 
       {loginPlatform ? (
         <OpsAccountLogin
@@ -483,6 +502,12 @@ export default function OpsPanel({
               accounts={state.accounts}
               onLogin={startLogin}
             />
+          </div>
+        </div>
+      ) : pane === 'media' ? (
+        <div className="ops-body" data-ops-pane="media">
+          <div className="ops-main">
+            <OpsMediaCenter />
           </div>
         </div>
       ) : pane === 'materials' ? (
