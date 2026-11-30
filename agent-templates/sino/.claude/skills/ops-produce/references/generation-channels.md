@@ -13,7 +13,7 @@
 | 通道 | 怎么算开着 | 适合 |
 |---|---|---|
 | MCP 工具 | 工具列表里真有 `mcp__*` 生成工具 | 交互式会话，用户在场 |
-| video-canvas（HTTP） | 工作区里有 `.config/video-canvas.json` | 无人值守轮次 / 要指定画幅和生成方式 |
+| video-canvas（HTTP） | App 的 设置 → 生成通道 已连接 | 无人值守轮次 / 要指定画幅和生成方式 |
 
 两条都开着就**让用户挑**，不要自己替他选（价格和产物形状不一样）。
 两条都没开 → 这一轮做不了 `video_aigc`，走第四节。
@@ -56,27 +56,36 @@
 - **没有产品实拍**（只翻到描述性 note、或者原件根本不在）→ 停下问人。**不要用生成画面
   顶替真实产品**，那正是这条流水线要解决的问题。
 
-## 三、video-canvas 通道（`.config/video-canvas.json` 存在时才走）
+## 三、video-canvas 通道（App 的 设置 → 生成通道 已连接时才走）
 
-这是用户自己搭的生成平台，走 HTTP。**它只是通道之一，不是默认通道** —— 文件不在就整条跳过。
+这是用户自己搭的生成平台，走 HTTP。**它只是通道之一，不是默认通道** —— 没连就整条跳过。
 
-### 3.1 凭据从哪来
+### 3.1 凭据从哪来：App 管，脚本只借一个 Bearer
 
-`.config/video-canvas.json`（`.gitignore` 已把它划成凭据区，**绝不提交**）：
+**凭据不落在工作区里。** 整台机器上只有 App 的 Global Sidecar 持有 video-canvas 的
+OAuth 凭据（`~/.hamuna/mcp_oauth_state.json` 里 `serverId='video-canvas'` 那一格，mode 600），
+续期也是它一个进程在做。
 
-```json
-{
-  "baseUrl": "https://canvas.vbing.site",
-  "username": "…",
-  "password": "…"
-}
+**为什么不能放工作区自己 refresh**：平台每次 refresh 都轮换 refresh token、旧的立即撤销。
+App 和脚本各持一把、各自 refresh，就会每小时互相撤销对方刚拿到的那一把 —— 表现为
+「跑着跑着突然要求重新授权」，且看不出是谁干的。所以脚本**没有 refresh 能力**，
+每次用之前向 App 要一份**已经可用的** Bearer：
+
+```bash
+hamuna vc token --json
+# → { "success": true, "data": { "accessToken": "…", "baseUrl": "https://canvas.vbing.site" } }
 ```
 
-也接受只放令牌的形式：`{"baseUrl": "…", "token": "…", "expireAt": 1765700000}`。
-两种都写了优先用令牌，过期了再拿账号密码换。
+脚本 `video-canvas.mjs` 每个子命令内部都先跑这一步，你**不用手动取令牌**，更不要把
+token 打进日志、提示词或产物里。
 
-**这个文件归用户建，我不建。** 缺文件 = 这条通道没开，别猜地址、别猜账号。
-缺字段就在汇报里点名要哪个。
+**连接 / 断开 / 换账号，都在 App 的 设置 → 生成通道 里做**（OAuth 登录，用户在
+video-canvas 注册的账号）。Agent 不连接、不建凭据、不猜地址：
+
+- 报「video-canvas 未连接」→ 让用户去 设置 → 生成通道 → 填平台地址 → 连接。
+- 别自己造一个 `baseUrl`、别去猜账号密码 —— 那是对着一个不存在的通道空转。
+
+**不要打印 token / accessToken 的任何片段到输出。** 汇报只说布尔值（有没有拿到）和 baseUrl。
 
 ### 3.2 用附带的小脚本调用，不要手写 curl
 
@@ -88,9 +97,11 @@ VC="node .claude/skills/ops-produce/references/video-canvas.mjs"
 ```
 
 它替你做三件手写 curl 会做错的事：包 `{code,msg,data}` 的判断（`code !== 0` 即失败）、
-令牌缓存（72 小时，`401` 只重登一次）、把素材 id 当数字而不是路径（传路径直接报错并给出正确做法）。
+取 Bearer（每次向 `hamuna vc token` 要，`401` 时重取一次，不自己 refresh）、
+把素材 id 当数字而不是路径（传路径直接报错并给出正确做法）。
 
-**取令牌不用单独跑一步** —— 每个子命令内部先取，缺失或快过期才登录。
+**取令牌不用单独跑一步** —— 每个子命令内部先向 App 要。要不到就按「未连接」报人，
+让用户去 设置 → 生成通道 连。
 
 ### 3.3 上传真实物料，拿素材 id
 
@@ -121,6 +132,11 @@ $VC models                     # 默认 kind=video
 
 命中多个就选 `label` 里明确写着产品/参考图的那个；说不清就问人，**不要按价格猜**。
 
+**用哪个模型，默认听用户在 设置 → 生成通道 里选的那一个**（`hamuna vc status` 的
+`imageModel` / `videoModel`）。`models` 末尾那行「当前选择」就是它，`create` 不传
+`--model` 时用的也是它。只有当这一镜确实需要换一个模型（用户说要换，或能力对不上）
+才在 `create` 上显式写 `--model`，并在汇报里说明换成了哪个、为什么。
+
 ### 3.5 提交生成
 
 ```bash
@@ -140,7 +156,10 @@ TASK_ID=$($VC create \
 - `--image` / `--video` / `--audio` 都是**素材 id**，可重复；种类和数量按 `capabilities.refs` 收。
 - `--param k=v` 的参数名**只认 `capabilities.params` 里 `open: true` 的**。`open: false` 的
   传了会被静默丢掉、按它的 `default` 跑 —— `$VC models` 把这两类分两行打出来。
-  不要照抄别的模型的参数名。
+  不要照抄别的模型的参数名。数字参数写数字（`--param seconds=5`），脚本会转成数值 ——
+  平台的 number 参数不收字符串。
+- **模型的「生成数量」参数（`fanout`，常叫 `count`）>1 时，`--node-id` 要给同样多条**：
+  平台按节点逐个建任务、条数必须等于生成数量，少一条整单被拒。一次只生一个可以不传。
 - **提示词用 `--prompt-file`**：多行、含引号、含反引号时命令行会把它嚼坏。长提示词一律走文件。
 - 成功时打印 task id 到 stdout，逐节点结果到 stderr。**每个节点单独判** ——
   平台收下请求就回 202，`402` 积分不足 / `429` 并发满都藏在 item 的 `error` 里。

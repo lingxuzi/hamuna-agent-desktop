@@ -28,13 +28,29 @@ hamuna browser read              # 把当前页读成 markdown
   （`1.2w`、"10万+"），收藏数 UI 干脆不给精确值。要做「爆款判定」「互动结构」就得拿精确值。
 - **那些数字只存在于页面自己发出的那个 JSON 响应里**，而那个接口一般带签名、按次签，
   **不能再请求第二次**。所以读的不是"去请求一次"，是"把页面已经取回的那一份读出来"。
-- 内嵌浏览器在页面里装了记录器，页面自己发的每一个 XHR / fetch 都记下来：
+- 内嵌浏览器在页面里装了记录器，页面自己发的每一个 XHR / fetch 都记下来。
+  **但作者主页不发作品列表的 JSON** —— 实测 `--match aweme/post` 在主页永远零命中
+  （页面是服务端渲染 + DOM 懒加载，从不自己请求这个接口）。主页只能走 DOM 读：
 
 ```bash
-hamuna browser open https://www.douyin.com/user/<sec_uid>   # 进作者主页，等作品流出来
-hamuna browser net --match aweme/post                        # 页面自己发过的请求列表
-hamuna browser net --match aweme/post --index 2              # 打印第 2 条的响应正文
+hamuna browser open https://www.douyin.com/user/<sec_uid>   # 进作者主页
+hamuna browser scroll --down 10                              # 触发懒加载，一次约 +10 张卡片
+hamuna browser read                                          # 读成 markdown，作品列表在 DOM 里
 ```
+
+- **精确统计在单条作品页，不在主页。** 点开一条作品（`/video/<id>`）后，页面自己会请求
+  `aweme/v1/web/aweme/detail/`，响应里 `aweme_detail.statistics` 带精确互动数。
+  此时才用 `net`：
+
+```bash
+hamuna browser open https://www.douyin.com/video/<id>        # 单条作品页
+hamuna browser net --match 'aweme/detail'                     # 找到那条 detail 请求
+hamuna browser net --match 'aweme/detail' --index 0           # 读它的正文（statistics）
+```
+
+- **主页卡片上的数字是约数。** 要判「爆款倍数」时就用主页卡片数字做相对比较
+  （同一页的 54 张卡片口径一致，倍数有效），**不要**把它当精确播放量记进
+  `--hotness`（那是播放量口径，主页卡片通常只能读到点赞数）。要精确值才进单条作品页。
 
 - **记录住在页面内存里，导航一次就全丢。** 顺序必须是：先 `open` → 等加载完（列表是懒加载，
   必要时 `browser scroll --down 3` 触发）→ 再 `net`。反过来做只会拿到空记录。
@@ -56,7 +72,12 @@ hamuna browser net --match aweme/post --index 2              # 打印第 2 条�
 
 ### 抖音的作品流
 
-- **作者主页 `/aweme/post/`** 严格按发布时间倒序 —— 这是「对方最近的节奏」的唯一准入口。
+- 作者主页的作品流**严格按发布时间倒序** —— 这是「对方最近的节奏」的唯一准入口。
+- **主页作品列表只能读 DOM**（`browser open` + `browser scroll --down N` + `browser read`），
+  页面**不会**发 `/aweme/post/` 这个 JSON（`browser net --match aweme/post` 在主页永远零命中，
+  这是实测确认的死路径，旧版本这份文档教的就是它）。
+- 主页卡片的数字是**点赞约数**，不是播放量。判爆款倍数用它做相对比较没问题；
+  要精确播放量 / 完播数据只能进单条作品页，读 `aweme/detail` 的 `statistics`（要登录态）。
 - 搜索结果页的「最新」可能隔好几周，拿它当更新频率会算错。
 - 平台内的对标账号入口见 `hamuna platforms douyin --json` 的 `benchmarkEntry`。
 
@@ -82,10 +103,12 @@ hamuna browser net --match aweme/post --index 2              # 打印第 2 条�
 
 ## 采集顺序（逐级降级）
 
-1. **主页直取** — `hamuna browser open <主页URL>` + `hamuna browser read`，提取简介、粉丝量级、
-   近期作品标题与互动量级。UI 上是约数，需要精确值（判爆款、算互动结构）时改走
-   `hamuna browser net --match <接口片段>` 读页面自己取回的 JSON —— 顺序是「先 open、等加载完、
-   再 net」，导航会把记录清空。
+1. **主页直取** — `hamuna browser open <主页URL>` + `hamuna browser scroll --down N` +
+   `hamuna browser read`（作品列表是 DOM 懒加载，不滚动只给首屏），提取简介、粉丝量级、
+   近期作品标题与互动量级。主页卡片是点赞约数。
+   **需要精确值**（判爆款、算互动结构）时点开单条作品页（`/video/<id>`），
+   `browser net --match 'aweme/detail' --index 0` 读页面自己取回的 `statistics` ——
+   顺序是「先 open、等加载完、再 net」，导航会把记录清空。
 2. **平台内搜索补全** — 主页读不出来时（空内容 / 登录墙 / 风控页）：
    - 抖音：搜索页 →「筛选」面板→「达人」或「对标账号」，再从结果进作者主页。
    - 其它平台：平台内搜索账号名，或 web 搜索 `{账号昵称} {平台}`、`site:<平台域名> {账号昵称}`、
@@ -100,7 +123,7 @@ hamuna browser net --match aweme/post --index 2              # 打印第 2 条�
 
 | 平台 | 本项目怎么读 | 读不到就退到 |
 |------|-------------|-------------|
-| 抖音 | 作者主页 `/aweme/post/` + `browser net --match aweme/post` 读页面自己取回的精确统计 | 搜索页筛选面板「达人」/「对标账号」 |
+| 抖音 | 作者主页 DOM（`open` + `scroll` + `read`，卡片给点赞约数）；精确统计进单条作品页读 `aweme/detail` 的 `statistics` | 搜索页筛选面板「达人」/「对标账号」 |
 | 小红书 | 主页 + 作品页（登录态可用） | 平台内搜索、web 搜索 `site:xiaohongshu.com` |
 | 快手 | 主页（作品流入口待核实） | 平台内搜索 + web 搜索 |
 | 视频号 | 主页（作品流入口待核实） | 平台内搜索 + web 搜索 |

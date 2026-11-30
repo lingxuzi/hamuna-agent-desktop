@@ -445,8 +445,8 @@ describe('sino 方法论文件的出处', () => {
     expect(skill).not.toMatch(/默认出带音画成片/);
     expect(skill).toMatch(/没有合成通道|合不进 mp4/);
     expect(channels).toMatch(/没有通道能合进 mp4/);
-    // 凭据归用户建：Agent 自己造一个 baseUrl / 账号就是对着一个不存在的通道空转。
-    expect(channels).toMatch(/这个文件归用户建/);
+    // 凭据归 App 管：Agent 自己造一个 baseUrl / 账号就是对着一个不存在的通道空转。
+    expect(channels).toMatch(/凭据不落在工作区|凭据归 App 管/);
     // (4) 参数只认 `open: true` 的。后端对 `open: false` 的参数静默取默认值 ——
     //     不报错、不提示，于是「我传了画幅」和「没传」在产物上完全一样，
     //     而 Agent 会以为画面比例是自己定的。
@@ -454,6 +454,61 @@ describe('sino 方法论文件的出处', () => {
     // (5) `outputs[].url` 可能是相对路径 `/files/...`。直接 `fetch(url)` 在 Node 里
     //     抛 Failed to parse URL，Agent 会误判成「产物没生成」。
     expect(channels).toMatch(/相对路径/);
+
+    // 脚本的三处形状，错了都不报错、只是产物悄悄不对：
+    const source = readFileSync(script, 'utf8');
+    // (6) 命令行只给得出字符串，而平台的 number 参数**不接受字符串**（报「必须是整数」）。
+    //     枚举参数无所谓（选项匹配按文本和数值两种都比），但时长 / 数量这类全是数字，
+    //     不转就会被拒 —— 而报错落在「参数非法」上，看着像参数名写错。
+    expect(source).toMatch(/Number\.isFinite\(n\) \? n : raw/);
+    // (7) 同一个 flag 重复出现必须累积。以前直接覆盖：`--image 12 --image 13` 只剩 13，
+    //     平台照收，于是「多图参考」的那几张图从来没生效过，也没有任何报错。
+    expect(source).toMatch(/repeatable = new Set\(/);
+    expect(source).toMatch(/'image', 'video', 'audio', 'param', 'node-id'/);
+    // (8) Idempotency-Key 列宽 128，平台内部还会拼 `#<序号>`；默认键拼的是 model key
+    //     （可到 128）+ 时间戳，不截断就报「Idempotency-Key 过长」，跟真正原因看不出关系。
+    expect(source).toMatch(/\.slice\(0, 120\)/);
+    // 生成数量（fanout）>1 时平台要求 node_ids 条数相等；模型带 fanout 参数时
+    // `--param count=2` 不带节点会被「数量必须相等」拒掉。
+    expect(source).toMatch(/body\.node_ids = nodeIds/);
+  });
+
+  it('video-canvas 凭据归 App，脚本只借 Bearer，自己不做 refresh', () => {
+    // 上一版：文档教 Agent 从工作区 `.config/video-canvas.json` 走完整 OAuth 七步并自己
+    // refresh。这在那时是对的，但它有一个死穴 —— 平台每次 refresh 都轮换 token、旧的
+    // 立即撤销，于是 App 的 Global Sidecar 和脚本各持一把、各自 refresh，每小时互相
+    // 撤销对方刚拿到的那一把，表现为「跑着跑着突然要求重新授权」，且看不出是谁干的。
+    //
+    // 现在的契约：凭据只有 App 一个持有者（`mcp_oauth_state.json`），脚本每次向
+    // `hamuna vc token` 要一份已经可用的 Bearer，**没有 refresh 能力**。这条测试把
+    // 两件事钉死：文档必须这么教；脚本必须真的这么写，不能把 refresh 又加回来。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    // 凭据在 App，不在工作区。
+    expect(channels).not.toMatch(/\.config\/video-canvas\.json/);
+    expect(channels).toMatch(/mcp_oauth_state\.json/);
+    // 脚本取令牌的唯一入口。
+    expect(channels).toMatch(/hamuna vc token/);
+    // 连接 / 换账号在设置页，Agent 不碰。
+    expect(channels).toMatch(/设置 → 生成通道/);
+    // 不许教人自己走 OAuth 拿 refresh token。
+    expect(channels).not.toMatch(/grant_type=authorization_code/);
+    expect(channels).not.toMatch(/refresh token 会轮换/);
+    // 不打印令牌。
+    expect(channels).toMatch(/不要打印 token/);
+
+    // 脚本必须真的走 CLI 借 Bearer，且不含 refresh 逻辑。
+    const script = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/video-canvas.mjs'),
+      'utf8',
+    );
+    expect(script).toMatch(/runCli\(\['vc',\s*'token'\]\)/);
+    expect(script).not.toMatch(/grant_type: 'refresh_token'/);
+    expect(script).not.toMatch(/async function refreshOAuth/);
+    // token 从 CLI 来，不从工作区文件读。
+    expect(script).not.toMatch(/\.config\/video-canvas\.json/);
   });
 
   it('做不了的形态明说做不了 —— 不许留着「文档说能做、跑起来会断」', () => {

@@ -52,10 +52,91 @@ signal（热点）是 topic 的输入，排在其前。
 | # | 缺口 | 状态 | 说明 |
 |---|---|---|---|
 | **G13** | Global Sidecar 的 `agentDir` 随 pid 变化，采集器分到假工作区的 profile | ✅ 已闭合 | 见下方条目；两个垃圾 profile 已隔离 |
-| **O1** | 整条链**从没真跑过一遍** | ⬜ 未开始 | 上面每一格都是「文档与代码对齐了」，不等于「跑起来能出片」。从选题到发布串一次，每段的产物都要真的落到台账 / 磁盘上。这是唯一能证明流水线成立的方式。 |
-| **O2** | video-canvas 通道未端到端验证 | ⬜ 未开始 | 脚本与文档已就位，但工作区里没有 `.config/video-canvas.json`，一次真实 `upload → create → poll → download` 都没跑过。凭据归用户建。 |
+| **O1** | 整条链**从没真跑过一遍** | 🚧 进行中 | 2026-11-29 真跑通 **signal → topic 段**（热点扫 51 条 + 对标 54 条 DOM 采集 + 两支爆款视频下载拆帧 + 3 候选 → 四门 → 七维 → 自我批判 → 落库 1 条 `source=benchmark` 选题）。剩下 produce → schedule → publish → review 未跑。详见下方 O1 条目。 |
+| **O2** | video-canvas 通道未端到端验证 | 🚧 进行中 | OAuth 连接已真实接通（授权码 → 换令牌 → `models`/`credits` 200 → refresh 自愈实测）。**还差 `upload → create → poll → download`**：要等用户在面板定 `form=video_aigc` 并投真实物料。详见下方 O2 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
+
+### O1 · 整条链真跑一遍 🚧
+
+**2026-11-29 跑通了 signal → topic 这一段。** 这是第一次用真数据、真台账走完，不是文档对齐。
+
+**生成的产物（全部落地，可复核）：**
+
+| 段 | 产物 | 落点 |
+|---|---|---|
+| signal | 抖音热榜 51 条；判定**零条与食材/饮食相关** → 关联度「无」，本轮无热点可借 | 本轮会话（H5：简报不落盘） |
+| benchmark | @菌彩 主页 54 条作品卡片（`open` + `scroll --down 10`×5 + `read`，Beav 同款 DOM 法）；中位 67.5，3 倍阈 202 | `rule-c986c6f9` 的 `evidence` |
+| benchmark 视频 | 两支爆款下载 + 逐帧分析：boom1（5633 赞，反常识辩论结构）/ boom2（4681 赞，工序纪录片+专利背书结构） | `/tmp/benchv/`（临时，非台账） |
+| topic | 3 候选 → 四门 → 七维 → 自我批判 → **1 条落库** | `topic-03a0dd43`（`source=benchmark`，另两条 `dropped`：`topic-1fea4ff5` / `topic-11ba12dd`） |
+| rule | 爆款共性公式（反常识/数字钩子 + 可验证的物/技法 + 落到具体卖点） | `rule-c986c6f9`（conf 0.6，n=73，fresh） |
+
+**本轮暴露的真缺口（都已当轮处理或记进 `gap`）：**
+
+1. **`browser net --match aweme/post` 是死路径**（`data-collection.md` 旧版教的就是它）。
+   抖音主页是服务端渲染 + DOM 懒加载，页面**从不**自己请求 `/aweme/post/` JSON，`--match` 永远零命中。
+   已改写 `data-collection.md`：主页走 DOM 读；精确统计进单条作品页读 `aweme/detail` 的 `statistics`。
+2. **主页卡片数字是点赞约数，不是播放量。** 判爆款倍数用它做相对比较有效（同页口径一致），
+   但不能当 `--hotness`（口径是播放量）。`topic-03a0dd43` 的 `hotness=5632` 是点赞数，
+   因 CLI `--hotness` 无清空入口、删重建代价更大（要 bump 版本 + 重装 bin），
+   故保留并在 `note` 里写明口径，爆款判定改用相对倍数（5632/67.5≈83x）不依赖该字段。
+3. **采集器依赖 App 运行。** 17:30 用户手动退 App（`Tray Exit menu clicked`）后
+   `hamuna browser` 全断 —— 这不是 bug，是 `browser` 命令的固有前提。O1 后续段（produce/publish）
+   必须在 App 开着时跑，否则第一步就撞墙。
+
+**还没跑的段**：produce（AIGC 生成 → 撞 O2）、schedule、publish、review。
+这一段跑通只能证明「选题能从真数据里长出来」，证明不了「能出片」。
+
+**残留**：两支爆款视频在 `/tmp/benchv/`，重启即失。视频的**叙事结构结论**已进 `rule-c986c6f9`，
+但逐帧截图本身没有归进工作区 —— 以后要复用这些画面参考，得重新下。要不要把关键帧
+存进 `ops/materials/` 是下一轮的决定。
+
+---
+
+### O2 · video-canvas 通道真跑一次 🚧
+
+**2026-11-29 接通了 OAuth 连接，但还没生成过一个视频。**
+
+**已实测通过的（全部是真实请求，不是文档对齐）：**
+
+| 步骤 | 结果 |
+|---|---|
+| `.well-known/oauth-authorization-server` | 200，拿到 authorize / token / register 端点 |
+| `POST /api/v1/oauth/register`（RFC 7591） | 201，`client_id` 拿到，`token_endpoint_auth_method: none` |
+| PKCE S256 | verifier 86 / challenge 43，平台强制 S256 不收 plain |
+| `GET /api/v1/oauth/authorize` | 302 → 前端 SPA `localhost:5173/oauth/authorize`（**8080 直接访问是 404 `资源不存在`**） |
+| 用户同意 → `POST /api/v1/oauth/token` | 200，Bearer + `expires_in 3600` + `refresh_token` |
+| `GET /api/v1/models?kind=video` | 200，1 个模型 |
+| `GET /api/v1/credits` | 200，available 995328 |
+| **refresh 自愈** | 把 `token` 置坏 + `expireAt=1` → 脚本自动 refresh → cache 落盘、指纹变化（轮换生效）、复跑 exit 0 |
+
+**这轮踩到的坑（都已写进 `generation-channels.md` §3.1 并由测试钉住）：**
+
+1. **令牌端点返回扁平 JSON**，不是本站业务接口的 `{code,msg,data}` 包裹。按后者解析
+   得到 `access_token=undefined`，脚本报 `code=undefined (HTTP 200)`。
+2. **refresh token 轮换** —— 平台每次 refresh 撤销旧的、新的只在那份响应里。我第一版
+   脚本「先解析、后落盘」，解析一失败就永久烧掉一把 refresh，OAuth 连接当场失效，
+   只能让用户重新授权一次。现在脚本改成「响应一到先解析并写回，解析失败带原始 body 报人」，
+   并把「不许打印 token 片段」写进文档（只输出布尔和剩余秒数）。
+3. **同意页在另一个端口**：`GET /api/v1/oauth/authorize` 302 到 vite dev 的 5173，
+   后端 8080 直接访问返回 `{"code":10002,"msg":"资源不存在"}`。看到 404 先看 `Location`。
+4. **`redirect_uris` 完全相等匹配**（OAuth 2.1），回调必须是 `http://127.0.0.1:<port>` 或 https，
+   差一个尾斜杠都不行。
+
+**凭据落点**：`~/.hamuna/projects/sino/.config/video-canvas.json`（mode 600，
+OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`）。
+**凭据区，绝不提交。**
+
+**还没跑的**：`upload → create → poll → download`。挡在三处，都不在我这边：
+
+1. `form` 是空的 —— 只有人能写（`05-OPS.md`），`video_aigc` 才是付费开关。
+2. `ops/materials/` 不存在 —— 没有真实门店 / 产品资产可投。
+3. 模型 `agnes-video-2.5-flash` **没有 `prompt_format`**，不能在一个 prompt 里写完整分镜序列：
+   一次生成 = 一个文件，且平台不对外给拼接、本机没 ffmpeg → 多个镜头接不起来。
+
+**残留**：`video-canvas.mjs` 的 refresh 分支只在这台机器上跑过一次真自愈；跨机器 / 平台
+换成别的 OAuth 服务器（不同 TTL、不同轮换策略）时，仍需现场核一次 `.well-known`。
+文档里硬编码的默认 TTL（3600 / 30 天）来自 video-canvas 的 `config.WithDefaults`，别当成 OAuth 规范。
 
 ---
 
