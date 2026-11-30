@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, Image as ImageIcon, Play, PlugZap, RefreshCw, X } from 'lucide-react';
+import { ExternalLink, Image as ImageIcon, Play, PlugZap, RefreshCw, Wallet, X } from 'lucide-react';
 
 import type {
   VideoCanvasAsset,
@@ -26,8 +26,11 @@ import VideoCanvasConnectDialog from './VideoCanvasConnectDialog';
  * 四态，每一态都有一个明确的主动作，而不是只有「有数据」那态才可用：
  *  - 未连接 → 引导卡：图标 + 主文案 + 主按钮（就地打开连接对话框）
  *  - 已连接但还没作品 → 空态卡：说清作品会自动出现 + 刷新
- *  - 已连接有数据 → 统计带 / 进行中 / 最近作品 / 生成节奏
+ *  - 已连接有数据 → 余额卡 / 统计带 / 进行中 / 最近作品 / 生成节奏
  *  - 读失败 → 保留上一次的数字，只在下方写清失败原因（不清空）
+ *
+ * 余额卡在「有数据」与「空态」两态都出现：额度用完时什么都生成不出来，
+ * 空态恰恰更需要看见余额与充值入口。
  *
  * 缩略图走平台 `/files/<key>?v=thumb`（无需鉴权，key 不可猜）；视频取
  * `?v=poster` 当封面，点击用系统浏览器打开原片 —— 面板内不嵌视频播放器，
@@ -70,6 +73,20 @@ export default function OpsMediaCenter() {
   // 不走「填地址」对话框。只有构建时没注入地址（本地开发 / 自建环境）才回退
   // 到那个对话框 —— 那时确实没有别的办法。
   const embeddedUrl = defaultVideoCanvasUrl();
+
+  // 充值只能在平台自己那儿完成（积分商城是它的弹窗，受它自己的支付开关控制）。
+  // 所以这里只负责把用户送到平台的积分页；地址同样不显示，只当跳转目标用。
+  // ponytail: 落到 `/profile?tab=credits`，用户还要再点一次「充值积分」。
+  // 要一步到位得让平台 SPA 认一个 `?pay=1` 参数，那是另一个仓库的改动。
+  const topUpUrl = useMemo(() => {
+    const base = vc.status?.baseUrl;
+    if (!base) return null;
+    return `${base.replace(/\/+$/, '')}/profile?tab=credits`;
+  }, [vc.status?.baseUrl]);
+
+  const openTopUp = useCallback(() => {
+    if (topUpUrl) void openExternal(topUpUrl);
+  }, [topUpUrl]);
 
   const handleConnect = useCallback(
     async (url: string) => {
@@ -170,41 +187,78 @@ export default function OpsMediaCenter() {
 
   // 已连接但平台还什么都没生成：不摆一排 0 的统计格和一张空热力图占面积，
   // 只留一张说清「作品会自动出现」的空态卡 + 刷新出口。
+  // 余额卡照常出现 —— 什么都没生成，恰恰可能是额度用完了。
   const isEmpty =
     stats !== null &&
     stats.total === 0 &&
     assets.length === 0 &&
     tasks.length === 0;
 
+  // 余额是这一页唯一「可操作」的数字（其余都是历史统计），所以单独一张卡：
+  // 左边余额，右边刷新 + 充值。统计带里再塞一格会让 4 列变 5 列。
+  const balanceCard = (
+    <section className="ops-card ops-media-balance">
+      <div className="ops-media-balance-main">
+        <span className="ops-media-balance-label">{t('ops.media.credits')}</span>
+        <span className="ops-media-balance-value">
+          {vc.credits === null ? '—' : formatInteger(vc.credits, locale)}
+        </span>
+      </div>
+      <span className="ops-sp" />
+      <button
+        type="button"
+        className="ops-ghost"
+        onClick={() => void vc.refreshCredits()}
+        aria-label={t('ops.media.refreshCredits')}
+        title={t('ops.media.refreshCredits')}
+      >
+        <RefreshCw size={14} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="ops-act solid"
+        onClick={openTopUp}
+        disabled={!topUpUrl || !vc.connected}
+      >
+        <Wallet size={14} aria-hidden="true" />
+        {t('ops.media.topUp')}
+      </button>
+    </section>
+  );
+
   if (isEmpty) {
     return (
-      <section className="ops-card ops-media-intro">
-        <span className="ops-media-intro-icon" aria-hidden="true">
-          <ImageIcon size={22} />
-        </span>
-        <h2 className="ops-media-intro-title">{t('ops.media.emptyTitle')}</h2>
-        <p className="ops-media-intro-desc">{t('ops.media.emptyDesc')}</p>
-        <div className="ops-acts">
-          <button
-            type="button"
-            className="ops-act"
-            onClick={() => void media.refresh()}
-            disabled={media.loading}
-          >
-            <RefreshCw
-              size={14}
-              aria-hidden="true"
-              className={media.loading ? 'ops-spin' : ''}
-            />
-            {t('ops.media.refresh')}
-          </button>
-        </div>
-      </section>
+      <div className="ops-media">
+        <section className="ops-card ops-media-intro">
+          <span className="ops-media-intro-icon" aria-hidden="true">
+            <ImageIcon size={22} />
+          </span>
+          <h2 className="ops-media-intro-title">{t('ops.media.emptyTitle')}</h2>
+          <p className="ops-media-intro-desc">{t('ops.media.emptyDesc')}</p>
+          <div className="ops-acts">
+            <button
+              type="button"
+              className="ops-act"
+              onClick={() => void media.refresh()}
+              disabled={media.loading}
+            >
+              <RefreshCw
+                size={14}
+                aria-hidden="true"
+                className={media.loading ? 'ops-spin' : ''}
+              />
+              {t('ops.media.refresh')}
+            </button>
+          </div>
+        </section>
+        {balanceCard}
+      </div>
     );
   }
 
   return (
     <div className="ops-media">
+      {balanceCard}
       {/* 统计带：一行四个数，口径来自平台 /me/stats（排除试跑）。
           标题写「生成统计」而不是「媒体中心」—— 胶囊已经说明了这一页是什么，
           卡里再重复一遍等于白占一行。 */}

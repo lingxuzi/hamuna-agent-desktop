@@ -71,11 +71,13 @@ const ASSETS = [
 /** 按路径路由 mock。`overrides` 用来让某个端点失败。 */
 function route(
   statusData: unknown,
-  overrides: { tasks?: unknown; assets?: unknown; stats?: unknown; activity?: unknown } = {},
+  overrides: { tasks?: unknown; assets?: unknown; stats?: unknown; activity?: unknown; credits?: number } = {},
 ) {
   mocks.apiPostJson.mockImplementation(async (path: string) => {
     if (path.endsWith('/status')) return { success: true, data: statusData };
-    if (path.endsWith('/credits')) return { success: true, data: { available: 0 } };
+    if (path.endsWith('/credits')) {
+      return { success: true, data: { available: overrides.credits ?? 0 } };
+    }
     if (path.endsWith('/models')) return { success: true, data: [] };
     if (path.endsWith('/tasks')) return overrides.tasks ?? { success: true, data: [] };
     if (path.endsWith('/assets')) return overrides.assets ?? { success: true, data: ASSETS };
@@ -228,5 +230,37 @@ describe('OpsMediaCenter', () => {
 
     await waitFor(() => expect(screen.getByText(/读取平台数据失败/)).toBeInTheDocument());
     expect(screen.getByText('1,234')).toBeInTheDocument();
+  });
+
+  // 余额是决定「能不能生成」的那个数字，必须一眼可见，且能直接去充值。
+  it('shows the credit balance and opens the platform credit page for top-up', async () => {
+    route(CONNECTED, { credits: 8642 });
+    render(<OpsMediaCenter />);
+
+    expect(await screen.findByText('可用额度')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('8,642')).toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole('button', { name: /充值/ }));
+    expect(mocks.openExternal).toHaveBeenCalledWith(
+      'https://canvas.example.com/profile?tab=credits',
+    );
+    // 跳转地址是部署细节，不能出现在界面上。
+    expect(document.body.textContent).not.toContain('canvas.example.com');
+  });
+
+  // 额度用完时什么都生成不出来 —— 空态恰恰最需要看见余额和充值入口。
+  it('keeps the balance card visible in the empty state', async () => {
+    route(CONNECTED, {
+      credits: 12,
+      tasks: { success: true, data: [] },
+      assets: { success: true, data: [] },
+      stats: { success: true, data: { total: 0, success: 0, failed: 0, last7d: 0, spentCredits: 0, canvasCount: 0 } },
+    });
+    render(<OpsMediaCenter />);
+
+    expect(await screen.findByText(/还没有生成记录/)).toBeInTheDocument();
+    expect(screen.getByText('可用额度')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('12')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /充值/ })).toBeEnabled();
   });
 });

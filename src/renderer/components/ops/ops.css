@@ -2575,6 +2575,36 @@
   color: var(--ink-muted);
 }
 
+/* 余额卡：左边「可用额度 + 数字」，右边刷新 + 充值。
+   数字走衬线大字与统计格同一语法，但单独一张卡 —— 它是这一页唯一
+   可操作的数字（其余是历史统计），和 4 格统计带并列会让 4 列变 5 列。 */
+.ops-media-balance {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ops-media-balance-main {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.ops-media-balance-label {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.ops-media-balance-value {
+  font-family: var(--ops-serif);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 /* 进行中：一行一条，状态色点 + 种类 + 模型 + 进度。 */
 .ops-media-tasks {
   display: grid;
