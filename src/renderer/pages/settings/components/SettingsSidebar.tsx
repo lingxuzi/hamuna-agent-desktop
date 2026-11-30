@@ -18,6 +18,7 @@ const NAV_ITEMS: Array<{ section: SettingsSection; labelKey: string; activeSecti
   { section: 'plugins', labelKey: 'sidebar.nav.plugins' },
   { section: 'mcp', labelKey: 'sidebar.nav.tools' },
   { section: 'accounts', labelKey: 'sidebar.nav.accounts' },
+  { section: 'video-canvas', labelKey: 'sidebar.nav.videoCanvas' },
   { section: 'agent', labelKey: 'sidebar.nav.bots' },
   { section: 'desktop-pet', labelKey: 'sidebar.nav.floatingBall' },
   { section: 'usage-stats', labelKey: 'sidebar.nav.usageStats' },

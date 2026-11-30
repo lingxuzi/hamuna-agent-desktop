@@ -21,6 +21,45 @@ import {
   rejectUnsupportedSpaceDryRun,
 } from './hamuna';
 
+describe('hamuna CLI video-canvas routes', () => {
+  // connect 的 body 分支比路由先存在过一阵：`hamuna vc connect` 会静默落到 status，
+  // 打印出「已断开」，用户以为连接坏了。路由和 body 必须成对钉住。
+  it('routes every vc action the body builder knows about', () => {
+    expect(buildRoute('vc', 'status', [])).toBe('video-canvas/status');
+    expect(buildRoute('vc', 'token', [])).toBe('video-canvas/token');
+    expect(buildRoute('vc', 'credits', [])).toBe('video-canvas/credits');
+    expect(buildRoute('vc', 'models', [])).toBe('video-canvas/models');
+    expect(buildRoute('vc', 'select-model', [])).toBe('video-canvas/select-model');
+    expect(buildRoute('vc', 'connect', ['https://canvas.example.com'])).toBe('video-canvas/connect');
+    expect(buildRoute('vc', 'disconnect', [])).toBe('video-canvas/disconnect');
+    // 未知动作退回 status，不 404 —— 打错字时给一份状态比给一句「没有这个命令」有用。
+    expect(buildRoute('vc', 'bogus', [])).toBe('video-canvas/status');
+  });
+
+  it('builds the connect body from --baseUrl or the positional argument', () => {
+    expect(
+      buildRequestBody('vc', 'connect', ['https://a.example.com'], { workspacePath: '/' }),
+    ).toEqual({ baseUrl: 'https://a.example.com' });
+    expect(
+      buildRequestBody('vc', 'connect', [], { baseUrl: 'https://b.example.com', workspacePath: '/' }),
+    ).toEqual({ baseUrl: 'https://b.example.com' });
+  });
+
+  it('treats an empty --key as "back to the platform default", not an empty model', () => {
+    // `--key ''` 是文档教人回默认的写法。原样传下去，配置里会存一个空串：
+    // 读回来像是「没选」，但那个字段确实有值 —— 下一个人排查时会以为有人选过模型。
+    expect(
+      buildRequestBody('vc', 'select-model', [], { key: '', kind: 'image', workspacePath: '/' }),
+    ).toEqual({ kind: 'image', key: null });
+    expect(
+      buildRequestBody('vc', 'select-model', [], { kind: 'video', workspacePath: '/' }),
+    ).toEqual({ kind: 'video', key: null });
+    expect(
+      buildRequestBody('vc', 'select-model', [], { key: 'agnes-x', workspacePath: '/' }),
+    ).toEqual({ kind: 'video', key: 'agnes-x' });
+  });
+});
+
 describe('hamuna CLI Space issue contracts', () => {
   it('advertises the modern Space Issue entry without the stale legacy issue alias', () => {
     expect(TOP_HELP).toContain('space     Discover Cloud Goals and manage Space Issues/attachments');

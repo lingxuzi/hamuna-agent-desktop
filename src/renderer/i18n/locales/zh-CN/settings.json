@@ -14,7 +14,8 @@
       "usageStats": "使用统计",
       "general": "通用设置",
       "shortcuts": "快捷键",
-      "about": "关于&反馈"
+      "about": "关于&反馈",
+      "videoCanvas": "生成通道"
     }
   },
   "accounts": {
@@ -2023,5 +2024,28 @@
       "cronTaskDescription": "查看和管理运行中的循环任务（开发调试用）",
       "openPanel": "打开面板"
     }
+  },
+  "videoCanvas": {
+    "title": "生成通道",
+    "description": "连接外部生成平台，查看可用额度并指定生图 / 生视频模型。连接后 Agent 在制作素材时可直接使用这条通道。",
+    "statusConnected": "已连接",
+    "statusDisconnected": "未连接",
+    "connect": "连接",
+    "waiting": "等待授权…",
+    "disconnect": "断开",
+    "baseUrl": "平台地址",
+    "credits": "可用额度",
+    "creditsHint": "来自平台账户，生成会从这里扣。",
+    "refresh": "刷新",
+    "models": "模型",
+    "modelsHint": "留空使用平台默认。平台新增模型后重新打开本页即可看到。",
+    "modelImage": "生图模型",
+    "modelVideo": "生视频模型",
+    "modelDefault": {
+      "image": "平台默认",
+      "video": "平台默认"
+    },
+    "connected": "已连接",
+    "connectFailed": "连接失败，请检查平台地址"
   }
 }

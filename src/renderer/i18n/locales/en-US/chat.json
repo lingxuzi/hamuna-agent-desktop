@@ -1120,6 +1120,12 @@
   },
   "ops": {
     "title": "Operations",
+    "channel": {
+      "label": "Generation channel",
+      "credits": "Credits",
+      "model": "Model",
+      "default": "Platform default"
+    },
     "close": "Close operations view",
     "domain": {
       "topic": "Topics",

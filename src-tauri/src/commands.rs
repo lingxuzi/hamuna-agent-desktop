@@ -2411,7 +2411,13 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // created in *its own* workspace profile; an old CLI cannot pass it, so the
 // request is refused instead of quietly landing in the shared profile and
 // collecting a logged-out page.
-const CLI_VERSION: &str = "62";
+// 63: adds the `video-canvas` / `vc` command family. `vc connect` was built
+// but never routed, so every action other than `status` fell through to the
+// status branch — the user typed `vc connect`, got "disconnected" back, and
+// concluded the feature was broken. An install that keeps the old CLI has no
+// verb at all for connect / token / credits / models / select-model, and the
+// generation script has nothing to ask for a Bearer.
+const CLI_VERSION: &str = "63";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2701,7 +2707,16 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // collector path is invisible from the outside, so the doc is the only place
 // that tells it the hidden webview exists, has only one tab, and is reclaimed
 // after ten idle minutes.
-const SYSTEM_SKILLS_VERSION: &str = "89";
+// 90: hamuna-cli — document the `video-canvas` / `vc` command family. The
+// generation script used to read the workspace credential file and refresh
+// the OAuth token itself; refresh tokens rotate on every use, so the script
+// and the app's Global Sidecar revoked each other's freshly issued token
+// about once an hour, which surfaced as "suddenly demands re-authorization"
+// with no visible cause. The script now takes a Bearer from `hamuna vc token`,
+// and only the doc can tell an agent that captaining credentials is the app's
+// job, not the workspace's.
+//
+const SYSTEM_SKILLS_VERSION: &str = "90";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3423,8 +3438,8 @@ mod system_skills_tests {
         // says the request was rejected and points at the login wall, instead
         // of printing `(empty body)` for the agent to record a fabricated 0;
         // 89 documents that.
-        assert_eq!(CLI_VERSION, "62");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "89");
+        assert_eq!(CLI_VERSION, "63");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "90");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

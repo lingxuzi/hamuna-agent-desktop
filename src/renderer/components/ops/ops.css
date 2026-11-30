@@ -142,6 +142,36 @@
   flex: 1;
 }
 
+/* 生成通道：额度 + 当前模型，只读。未连接时组件不渲染，所以这里只描述「已连上」。 */
+.ops-channel {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 12px;
+  background: var(--paper-inset);
+  border-radius: var(--theme-radius-full);
+  white-space: nowrap;
+}
+.ops-channel-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: 1;
+  color: var(--ink-muted);
+}
+/* 模型 key 可能很长（`wan-2.5-i2v-turbo-preview` 这种），顶栏整体可滚动，
+   但单个 key 溢出会顶掉后面的按钮 —— 截断 + title 给全名。 */
+.ops-channel-item b {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .ops-ghost {
   flex: none;
   /* 图标 + 文字的按钮族：图标是 inline 元素，不加 flex 就会坐在基线上，

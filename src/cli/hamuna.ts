@@ -623,6 +623,52 @@ export function printResult(
     printPlatforms(result.data);
     return;
   }
+  if (group === 'video-canvas' || group === 'vc') {
+    const data = (result.data as Record<string, unknown>) ?? {};
+    if (action === 'token') {
+      // jsonMode 在上面已经整份打印过 result 了。人类模式**不打印令牌** ——
+      // 它会被完整写进终端历史和聊天记录，而这条命令存在的意义就是让脚本
+      // 用 `--json` 机械消费。
+      console.log(`baseUrl: ${String(data.baseUrl ?? '')}`);
+      console.log('token: (hidden — use --json to consume it)');
+      return;
+    }
+    if (action === 'credits') {
+      console.log(`credits: ${String(data.available ?? '—')}`);
+      return;
+    }
+    if (action === 'models') {
+      const list = Array.isArray(result.data) ? (result.data as Array<Record<string, unknown>>) : [];
+      for (const m of list) {
+        console.log(`${String(m.key ?? '')}  ${String(m.label ?? '')}`.trimEnd());
+      }
+      if (list.length === 0) console.log('(no models)');
+      return;
+    }
+    if (action === 'select-model' || action === 'model') {
+      console.log(`✓ ${String(data.kind ?? '')}: ${data.key ? String(data.key) : '(platform default)'}`);
+      return;
+    }
+    if (action === 'connect') {
+      // 授权 URL 是给人点的，不是给脚本读的 —— 人类模式原样打印，别加引号。
+      console.log(`open in browser: ${String(data.authUrl ?? '')}`);
+      console.log('waiting for callback…（回调落在本机，完成后回 `hamuna vc status` 确认）');
+      return;
+    }
+    if (action === 'disconnect' || action === 'logout') {
+      console.log('disconnected');
+      return;
+    }
+    const connected = data.connected === true;
+    console.log(`status: ${String(data.status ?? 'disconnected')}`);
+    if (data.baseUrl) console.log(`baseUrl: ${String(data.baseUrl)}`);
+    console.log(`image model: ${data.imageModel ? String(data.imageModel) : '(platform default)'}`);
+    console.log(`video model: ${data.videoModel ? String(data.videoModel) : '(platform default)'}`);
+    if (!connected) {
+      console.log('→ Connect in Settings → Generation channel, or run: hamuna vc token');
+    }
+    return;
+  }
   if (group === 'mcp' && action === 'show') {
     printMcpShow(result.data as Record<string, unknown>);
     return;
@@ -3714,6 +3760,23 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
     const oauthAction = rest[0] || 'status';
     return `mcp/oauth/${oauthAction}`;
   }
+  // video-canvas 通道：`hamuna video-canvas <status|token|credits|models|select-model|connect|disconnect>`
+  //
+  // 为什么 Agent 需要 `token`：生成脚本不再自己 refresh（会和 App 的 refresh
+  // scheduler 互相撤销对方的轮换令牌），它每次向 Sidecar 要一份已经可用的 Bearer。
+  //
+  // connect / disconnect 只有人能真正完成（浏览器里登录 + 点同意），CLI 留着是为了
+  // 人能不开 App 也把地址写进去。Agent 不要调它们。
+  if (group === 'video-canvas' || group === 'vc') {
+    const vcAction = action || 'status';
+    if (vcAction === 'token') return 'video-canvas/token';
+    if (vcAction === 'credits') return 'video-canvas/credits';
+    if (vcAction === 'models') return 'video-canvas/models';
+    if (vcAction === 'select-model' || vcAction === 'model') return 'video-canvas/select-model';
+    if (vcAction === 'connect') return 'video-canvas/connect';
+    if (vcAction === 'disconnect' || vcAction === 'logout') return 'video-canvas/disconnect';
+    return 'video-canvas/status';
+  }
   // Tool readmes: `hamuna cron readme`, `hamuna im readme`, `hamuna widget ...`,
   // `hamuna thought readme`. `thought` is included so the AI's natural
   // generalization from cron/im/widget readme doesn't 404 — the server returns
@@ -5853,6 +5916,23 @@ export function buildRequestBody(
   if (group === 'config') {
     if (action === 'get') return { key: rest[0] || flags.key };
     if (action === 'set') return { key: rest[0] || flags.key, value: tryParseJson(rest[1] ?? String(flags.value ?? '')), dryRun: flags.dryRun };
+    return {};
+  }
+
+  // video-canvas: status / token / credits 无参数；models 带 kind；select-model 带
+  // kind + key（`--key ''` 或省略即回落到平台默认）。
+  if (group === 'video-canvas' || group === 'vc') {
+    const vcAction = action || 'status';
+    if (vcAction === 'models') return { kind: flags.kind ?? 'video' };
+    if (vcAction === 'select-model' || vcAction === 'model') {
+      // `--key ''` 和省略都表示「回平台默认」：空串在这里必须收成 null ——
+      // 原样传下去，配置里会落一个空字符串，`getSelectedModel` 读出来是空、
+      // Agent 那边看着像「没选」，但配置里留着一个会被人当真的值。
+      return { kind: flags.kind ?? 'video', key: !flags.key ? null : String(flags.key) };
+    }
+    // connect 必须有 baseUrl —— 设置页填的那个站点根。缺了在 handler 里报，
+    // 不在 CLI 里猜默认端口（用户自建实例的端口是任意的）。
+    if (vcAction === 'connect') return { baseUrl: flags.baseUrl ?? rest[0] ?? '' };
     return {};
   }
 

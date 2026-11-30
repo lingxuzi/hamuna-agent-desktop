@@ -848,6 +848,18 @@ export interface AppConfig {
   miniappProviderId?: string;
   /** 与 `miniappProviderId` 配套的模型 id。留空则由 SDK 按该 provider 自选。 */
   miniappModel?: string;
+  // ===== video-canvas 通道（AIGC 生图 / 生视频）=====
+  /** 平台站点根，如 `https://canvas.example.com`。连接时用户填一次，之后
+   *  积分 / 模型 / 生成都从这里拼路径。
+   *
+   *  为什么不写死：平台自带的自建实例端口任意，且用户可能连正式环境或本地
+   *  开发环境。OAuth 的 discovery 会把权威端点记在 `mcp_oauth_state.json`，
+   *  但断开重连时仍需这个值去找端口 —— 它是用户可见的唯一入口。 */
+  videoCanvasBaseUrl?: string;
+  /** 生图模型 key（`agnes-image-2.5-flash` 等）。留空 = 用平台默认。 */
+  videoCanvasImageModel?: string;
+  /** 生视频模型 key。留空 = 用平台默认。 */
+  videoCanvasVideoModel?: string;
   defaultPermissionMode: PermissionMode;
   // Background-agent permission policy (issue #264). Controls what a
   // `run_in_background` sub-agent may do when it hits a tool the SDK can't

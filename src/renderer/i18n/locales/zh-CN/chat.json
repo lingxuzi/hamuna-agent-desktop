@@ -1120,6 +1120,12 @@
   },
   "ops": {
     "title": "运营",
+    "channel": {
+      "label": "生成通道",
+      "credits": "积分",
+      "model": "模型",
+      "default": "平台默认"
+    },
     "close": "关闭运营视图",
     "domain": {
       "topic": "选题",

@@ -2122,6 +2122,16 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'config/get') return api.handleConfigGet(payload as Parameters<typeof api.handleConfigGet>[0]);
   if (route === 'config/set') return api.handleConfigSet(payload as Parameters<typeof api.handleConfigSet>[0]);
 
+  // video-canvas — Agent 侧唯一取凭据 / 模型清单的入口。
+  // 凭据不出 Global Sidecar 之外的落盘副本，`token` 只回本机 127.0.0.1 的调用方。
+  if (route === 'video-canvas/status') return await api.handleVideoCanvasStatus();
+  if (route === 'video-canvas/token') return await api.handleVideoCanvasToken();
+  if (route === 'video-canvas/connect') return await api.handleVideoCanvasConnect(payload as { baseUrl?: string });
+  if (route === 'video-canvas/disconnect') return await api.handleVideoCanvasDisconnect();
+  if (route === 'video-canvas/credits') return await api.handleVideoCanvasCredits();
+  if (route === 'video-canvas/models') return await api.handleVideoCanvasModels(payload as { kind?: string });
+  if (route === 'video-canvas/select-model') return await api.handleVideoCanvasSelectModel(payload as { kind?: string; key?: string | null });
+
   // Task Center — thoughts + tasks (v0.1.69)
   if (route === 'task/list') return await api.handleTaskList(payload as Parameters<typeof api.handleTaskList>[0]);
   if (route === 'task/get') return await api.handleTaskGet(payload as Parameters<typeof api.handleTaskGet>[0]);

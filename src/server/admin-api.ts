@@ -816,6 +816,134 @@ export async function handleMcpOAuthRevoke(payload: { id: string }): Promise<Adm
 }
 
 // ---------------------------------------------------------------------------
+// video-canvas Handlers (CLI / Agent-facing)
+// ---------------------------------------------------------------------------
+//
+// 这一组存在的理由：Agent 的生成脚本（sino 的 video-canvas.mjs）以前自己读写
+// `.config/video-canvas.json` 并自己 refresh。refresh token 轮换后旧的一对立刻失效，
+// 于是 App 的 Global Sidecar 和脚本会每小时互相撤销一次对方刚拿到的令牌。
+// 现在凭据只有 Sidecar 一份，脚本经 `hamuna video-canvas token` 拿到的是
+// **已经可用的 Bearer**（Sidecar 会在快过期时先 refresh 再返回），脚本自己不存令牌。
+
+export async function handleVideoCanvasStatus(): Promise<AdminResponse> {
+  try {
+    const { getVideoCanvasStatus, getSelectedModel } = await import('./video-canvas');
+    const status = getVideoCanvasStatus();
+    return {
+      success: true,
+      data: {
+        ...status,
+        baseUrl: loadConfig().videoCanvasBaseUrl ?? null,
+        imageModel: await getSelectedModel('image'),
+        videoModel: await getSelectedModel('video'),
+      },
+    };
+  } catch (err) {
+    return { success: false, error: `video-canvas status failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+/**
+ * 返回一份**可用的** Bearer 与平台站点根。
+ *
+ * ⚠️ 这是唯一会把令牌值交出去的入口，且只给本机进程（Admin API 绑 127.0.0.1，
+ * 调用方是 Agent 的子进程）。它不返回 refreshToken / clientId —— 脚本没有续期
+ * 能力，也就没有和 Sidecar 抢 refresh 的可能。
+ */
+export async function handleVideoCanvasToken(): Promise<AdminResponse> {
+  try {
+    const { resolveAuthHeaders } = await import('./mcp-oauth');
+    const { VIDEO_CANVAS_SERVER_ID } = await import('./video-canvas');
+    const headers = await resolveAuthHeaders(VIDEO_CANVAS_SERVER_ID);
+    const authorization = headers.Authorization;
+    if (!authorization) {
+      return {
+        success: false,
+        error: 'video-canvas not connected. Connect it in Settings → Generation channel.',
+      };
+    }
+    const accessToken = authorization.replace(/^Bearer\s+/i, '');
+    const baseUrl = typeof loadConfig().videoCanvasBaseUrl === 'string'
+      ? loadConfig().videoCanvasBaseUrl
+      : null;
+    if (!baseUrl) {
+      return { success: false, error: 'video-canvas base URL is not configured. Reconnect in Settings.' };
+    }
+    return { success: true, data: { accessToken, baseUrl } };
+  } catch (err) {
+    return { success: false, error: `video-canvas token failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+/**
+ * 开始 OAuth 授权。
+ *
+ * 返回 `authUrl` 让调用方打开 —— 不返回 clientId / state / verifier 的任何部分。
+ * 回调落在 Sidecar 自己起的 127.0.0.1 服务器上，所以调用方没有中间步骤可做，
+ * 只有「打开」和「回头查 status」两件事。
+ */
+export async function handleVideoCanvasConnect(payload: { baseUrl?: string }): Promise<AdminResponse> {
+  const baseUrl = typeof payload.baseUrl === 'string' ? payload.baseUrl.trim() : '';
+  if (!baseUrl) return { success: false, error: 'Missing required field: baseUrl' };
+  try {
+    const { connectVideoCanvas } = await import('./video-canvas');
+    const { authUrl } = await connectVideoCanvas(baseUrl);
+    return {
+      success: true,
+      data: { authUrl },
+      hint: 'Authorization started. Open the URL, then check with `hamuna vc status`.',
+    };
+  } catch (err) {
+    return { success: false, error: `video-canvas connect failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasDisconnect(): Promise<AdminResponse> {
+  try {
+    const { disconnectVideoCanvas } = await import('./video-canvas');
+    await disconnectVideoCanvas();
+    return { success: true, hint: 'video-canvas authorization revoked.' };
+  } catch (err) {
+    return { success: false, error: `video-canvas disconnect failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasCredits(): Promise<AdminResponse> {
+  try {
+    const { getVideoCanvasCredits } = await import('./video-canvas');
+    const credits = await getVideoCanvasCredits();
+    return { success: true, data: { available: credits.available } };
+  } catch (err) {
+    return { success: false, error: `video-canvas credits failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasModels(payload: { kind?: string }): Promise<AdminResponse> {
+  const kind = payload.kind === 'image' ? 'image' : 'video';
+  try {
+    const { listVideoCanvasModels } = await import('./video-canvas');
+    const models = await listVideoCanvasModels(kind);
+    // `data` 保持裸数组：CLI 的 `models` 打印分支按数组读，改形状会静默打出
+    // 「(no models)」。kind 在请求里已经确定，不必再回显一份。
+    return { success: true, data: models };
+  } catch (err) {
+    return { success: false, error: `video-canvas models failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasSelectModel(payload: { kind?: string; key?: string | null }): Promise<AdminResponse> {
+  const kind = payload.kind === 'image' ? 'image' : payload.kind === 'video' ? 'video' : null;
+  if (!kind) return { success: false, error: "kind must be 'image' or 'video'" };
+  try {
+    const { setSelectedModel } = await import('./video-canvas');
+    await setSelectedModel(kind, payload.key ?? null);
+    return { success: true, data: { kind, key: payload.key ?? null } };
+  } catch (err) {
+    return { success: false, error: `video-canvas model select failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Official Vision CLI Tool Handlers
 // ---------------------------------------------------------------------------
 

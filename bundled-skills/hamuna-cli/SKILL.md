@@ -440,6 +440,32 @@ hamuna platforms douyin --json      # 单平台全貌：形态、发布页、作
 
 `mediaKinds` 是「平台接受 ∩ 我们传得过去」：抖音图文和视频都能投，视频走分片上传通道（8 MiB 一片，256 MiB 上限）。
 
+### 生成通道 video-canvas（video-canvas / vc）
+
+外部 AIGC 平台（生图 / 生视频）。**凭据归 App 管**，你的脚本不要去读凭据文件、更不要自己 refresh
+——本机只有一个进程持有 refresh token（Global Sidecar），两个持有者会互相撤销对方的轮换令牌。
+
+```bash
+hamuna vc status                 # 连接状态 / 平台地址 / 当前选中的生图与生视频模型
+hamuna vc token --json           # { data: { accessToken, baseUrl } } —— 给脚本取 Bearer
+hamuna vc credits                # 可用额度
+hamuna vc models --kind image    # 平台支持的生图模型（--kind video 看视频模型）
+hamuna vc select-model --kind video --key agnes-video-2.5-flash   # 换模型；--key '' 回默认
+hamuna vc connect --baseUrl https://canvas.example.com   # 打印授权 URL，人点开登录；回调落本机
+hamuna vc disconnect                                # 撤销令牌（换账号前先断）
+```
+
+**没有连接时**：`status` / `token` 都会报「未连接」，并提示去 **设置 → 生成通道** 连接。连接是人的动作
+（平台账号登录 + 点同意），你不要替用户登录。`vc connect` 只是把那串 URL 打出来，点不点、登不登由人。
+
+**换账号** = 先 `vc disconnect` 再 `vc connect`。直接 `connect` 不会撤销旧令牌，两次授权会在
+平台上留下两条 session。
+
+**`vc token` 的人类模式不打印令牌**（只打印 baseUrl），令牌只在 `--json` 里出现。脚本写成
+`TOKEN=$(hamuna vc token --json | ...)` 这种形态；**不要把它打进对话或日志**。
+
+**选模型 ≠ 生成**：这里只是记住「下次用哪个」，不花钱。真正调付费生成仍然由工作流里的生成步骤发起。
+
 ### 任务中心（task / thought）
 
 ```bash

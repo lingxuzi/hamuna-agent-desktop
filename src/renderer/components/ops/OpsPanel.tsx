@@ -37,6 +37,7 @@ import {
   shortDate,
 } from './opsFormat';
 import OpsHero from './OpsHero';
+import OpsChannelBar from './OpsChannelBar';
 import { OpsDistCard, OpsPoolCard } from './OpsCards';
 import { OpsFinalizeCard } from './OpsFinalizeCard';
 import { OpsDirectionCard } from './OpsDirectionCard';
@@ -400,6 +401,7 @@ export default function OpsPanel({
           </button>
         )}
         <span className="ops-sp" />
+        <OpsChannelBar />
         {inWizard ? (
           <button type="button" className="ops-ghost" onClick={() => onWizardStep?.(undefined)}>
             {t('ops.wizard.exit')}

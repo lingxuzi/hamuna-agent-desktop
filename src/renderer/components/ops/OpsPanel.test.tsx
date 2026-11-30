@@ -32,6 +32,13 @@ vi.mock('@/utils/tauriListen', () => ({ listenWithCleanup: mocks.listenWithClean
 
 const WORKSPACE = '/ws/sino';
 
+/** n 天前的 ISO 时刻。用相对时间，测试才不会随日历过期。 */
+function daysAgoIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString();
+}
+
 function stateWithData(): OpsState {
   return {
     ...emptyOpsState(),
@@ -78,7 +85,9 @@ function stateWithData(): OpsState {
         id: 'r1',
         assetId: 'a1',
         platform: 'xiaohongshu',
-        publishedAt: '2026-11-12T08:00:00.000Z',
+        // 相对当时（不是写死某一天）：趋势图只画最近 15 天，写死的日期过两周就
+        // 落到窗外、曲线全 0，断言 `role="img"` 挂掉——看起来像渲染坏了，其实是测试过期了。
+        publishedAt: daysAgoIso(3),
         metrics: {
           views: 12847,
           likes: 900,

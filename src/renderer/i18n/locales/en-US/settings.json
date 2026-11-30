@@ -14,7 +14,8 @@
       "usageStats": "Usage",
       "general": "General",
       "shortcuts": "Shortcuts",
-      "about": "About"
+      "about": "About",
+      "videoCanvas": "Generation"
     }
   },
   "accounts": {
@@ -2023,5 +2024,28 @@
       "cronTaskDescription": "View and manage running recurring tasks for development debugging.",
       "openPanel": "Open Panel"
     }
+  },
+  "videoCanvas": {
+    "title": "Generation channel",
+    "description": "Connect an external generation platform, check available credits, and choose image / video models. Once connected, the agent can use this channel when producing materials.",
+    "statusConnected": "Connected",
+    "statusDisconnected": "Not connected",
+    "connect": "Connect",
+    "waiting": "Waiting for authorization…",
+    "disconnect": "Disconnect",
+    "baseUrl": "Platform URL",
+    "credits": "Available credits",
+    "creditsHint": "From your platform account; generations deduct from here.",
+    "refresh": "Refresh",
+    "models": "Models",
+    "modelsHint": "Leave empty to use the platform default. Reopen this page to pick up newly added models.",
+    "modelImage": "Image model",
+    "modelVideo": "Video model",
+    "modelDefault": {
+      "image": "Platform default",
+      "video": "Platform default"
+    },
+    "connected": "Connected",
+    "connectFailed": "Connection failed — check the platform URL"
   }
 }
