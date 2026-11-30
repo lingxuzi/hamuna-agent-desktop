@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { apiPostJson } from '@/api/apiFetch';
 import { openExternal } from '@/utils/openExternal';
+import type { VideoCanvasModel } from '../../shared/videoCanvasModels';
 
 /**
  * video-canvas 通道的读取 + 连接状态机。运营面板的媒体中心（OpsMediaCenter）和设置页
@@ -27,10 +28,11 @@ export interface VideoCanvasStatus {
   videoModel: string | null;
 }
 
-export interface VideoCanvasModel {
-  key: string;
-  label?: string;
-}
+/**
+ * 模型项的形状来自 shared —— Sidecar 原样透传平台的 `hint` 与 `pricing`
+ * （积分消耗），设置页要靠它们显示「这个模型擅长什么、一次扣多少」。
+ */
+export type { VideoCanvasModel, VideoCanvasModelPricing } from '../../shared/videoCanvasModels';
 
 interface AdminEnvelope<T> {
   success: boolean;
@@ -95,7 +97,11 @@ export function useVideoCanvas(): UseVideoCanvasResult {
   const refreshCredits = useCallback(async () => {
     try {
       const res = await apiPostJson<AdminEnvelope<{ available: number }>>(CREDITS, {});
-      if (res.success && res.data) setCredits(res.data.available);
+      // 平台偶尔回 `{}`（字段缺失/改名）。把 undefined 写进 state 会让渲染侧的
+      // `toLocaleString()` 直接抛错炸掉整页 —— 拿不到数字就当这次没拿到。
+      if (res.success && Number.isFinite(res.data?.available)) {
+        setCredits(res.data!.available);
+      }
     } catch {
       // 401 / 502 都只说明现在拿不到。保留上一次的数字比清成 0 更诚实。
     }

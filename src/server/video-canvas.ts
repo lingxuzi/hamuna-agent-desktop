@@ -30,6 +30,7 @@ import type {
   VideoCanvasStats,
   VideoCanvasTask,
 } from '../shared/videoCanvasMedia';
+import type { VideoCanvasModel } from '../shared/videoCanvasModels';
 
 /**
  * OAuth 状态库里的 serverId。
@@ -205,20 +206,14 @@ export async function getVideoCanvasCredits(): Promise<VideoCanvasCredits> {
 
 export type VideoCanvasKind = 'image' | 'video';
 
-/** 模型能力（只保留 UI / Agent 要判的字段，其余原样透传）。 */
-export interface VideoCanvasModel {
-  key: string;
-  label?: string;
-  capabilities: {
-    ops?: string[];
-    prompt?: { max_length?: number };
-    prompt_format?: string;
-    /** 参考图能力：`on` + `max`（能收几张）。 */
-    refs?: { image?: { on?: boolean; max?: number } };
-    /** 参数清单；只有 `open: true` 的会被接受，`open: false` 的传了静默取默认。 */
-    params?: Record<string, { open?: boolean; default?: unknown }>;
-  };
-}
+/**
+ * 模型形状定义在 `src/shared/videoCanvasModels.ts` —— renderer 也要读 `hint` /
+ * `pricing`，契约必须两边同一份（renderer 不能 import 本目录）。
+ *
+ * 这里**原样透传**平台的模型项：`hint`（一句话说明）与 `pricing`（积分消耗）
+ * 都是用户可见信息，以前只声明 `{key, label}` 把它们丢了，设置页就只能显示模型名。
+ */
+export type { VideoCanvasModel, VideoCanvasModelPricing } from '../shared/videoCanvasModels';
 
 /**
  * 模型列表。

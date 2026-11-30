@@ -2044,6 +2044,12 @@
       "image": "Platform default",
       "video": "Platform default"
     },
+    "price": {
+      "perCall": "{{amount}} credits/run",
+      "perSecond": "{{amount}} credits/sec",
+      "token": "Billed by token",
+      "from": "from {{price}}"
+    },
     "connected": "Connected",
     "connectedHint": "Used automatically when producing materials",
     "introTitle": "Connect a generation platform",

@@ -6,6 +6,7 @@ import CustomSelect, { type SelectOption } from '@/components/CustomSelect';
 import { useToast } from '@/components/Toast';
 import { defaultVideoCanvasUrl } from '@/config/videoCanvasEndpoint';
 import { useVideoCanvas } from '@/hooks/useVideoCanvas';
+import { modelPriceParts, type ModelPriceParts } from '../../../../shared/videoCanvasModels';
 
 /**
  * video-canvas 连接 + 积分 + 模型选择（设置页完整版）。
@@ -76,16 +77,59 @@ export function VideoCanvasSection() {
     [vc, toast],
   );
 
+  /**
+   * 价格文案。
+   *
+   * 平台只给结构化定价（billing + 单价 + 规格价），单位词在三种语言里的位置
+   * 不一样，所以文案按 `billing` 拆成 i18n key，不在这里拼死字符串。
+   */
+  const formatPrice = useCallback(
+    (price: ModelPriceParts): string => {
+      if (price.billing === 'token' || price.amount === null) {
+        return t('videoCanvas.price.token');
+      }
+      const amount = price.amount.toLocaleString();
+      const unit =
+        price.billing === 'per_second'
+          ? t('videoCanvas.price.perSecond', { amount })
+          : t('videoCanvas.price.perCall', { amount });
+      // 有更便宜的规格价时说「起」，否则用户会以为所有参数组合都这个价。
+      return price.from ? t('videoCanvas.price.from', { price: unit }) : unit;
+    },
+    [t],
+  );
+
   // 「平台默认」是空值，不是某个 key —— 平台会换掉默认模型，写死一个 key 会过期。
+  //
+  // 每一行除了名字还带两样用户真正需要的：积分消耗（右侧）和一句话说明（下一行）。
+  // 下单前看不见价格，选模型就只能是猜名字。
   const toOptions = useCallback(
     (kind: 'image' | 'video'): SelectOption[] => [
       { value: '', label: t(`videoCanvas.modelDefault.${kind}`) },
-      ...vc.models[kind].map((m) => ({
-        value: m.key,
-        label: m.label ? `${m.label} · ${m.key}` : m.key,
-      })),
+      ...vc.models[kind].map((m) => {
+        const name = m.label ?? m.key;
+        const price = modelPriceParts(m.pricing);
+        const priceText = price ? formatPrice(price) : '';
+        return {
+          value: m.key,
+          // `label` 是给读屏用的纯文本 —— 屏幕上的三样（名字 / 说明 / 价格）
+          // 都要在这里，否则关闭态触发器的无障碍名会漏掉价格。
+          label: [m.label ? `${m.label} · ${m.key}` : m.key, m.hint ?? '', priceText]
+            .filter(Boolean)
+            .join(' — '),
+          // 关闭态只放名字（+ 价格，见 showSelectedSuffix）。说明留在展开列表里 ——
+          // 触发器跟着变高会破坏「并排控件等高」。
+          content: <span className="block truncate">{name}</span>,
+          description: m.hint || undefined,
+          suffix: priceText ? (
+            <span className="whitespace-nowrap text-xs tabular-nums text-[var(--ink-secondary)]">
+              {priceText}
+            </span>
+          ) : undefined,
+        };
+      }),
     ],
-    [vc.models, t],
+    [vc.models, t, formatPrice],
   );
   const imageOptions = useMemo(() => toOptions('image'), [toOptions]);
   const videoOptions = useMemo(() => toOptions('video'), [toOptions]);
@@ -201,6 +245,7 @@ export function VideoCanvasSection() {
                   onChange={(v) => void handleModelChange('image', v)}
                   disabled={busy !== null || vc.models.image.length === 0}
                   ariaLabel={t('videoCanvas.modelImage')}
+                  showSelectedSuffix
                 />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5">
@@ -212,6 +257,7 @@ export function VideoCanvasSection() {
                   onChange={(v) => void handleModelChange('video', v)}
                   disabled={busy !== null || vc.models.video.length === 0}
                   ariaLabel={t('videoCanvas.modelVideo')}
+                  showSelectedSuffix
                 />
               </label>
             </div>

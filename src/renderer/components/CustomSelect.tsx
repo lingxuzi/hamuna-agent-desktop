@@ -19,6 +19,13 @@ export interface SelectOption {
     icon?: ReactNode;
     /** Right-aligned suffix content (e.g., status badge) */
     suffix?: ReactNode;
+    /**
+     * Secondary line shown **only inside the open list**, never in the closed
+     * trigger. For option sets where the extra text matters while choosing but
+     * would make the closed control taller than its siblings (e.g. model
+     * descriptions). Keep it to one sentence — it clamps to two lines.
+     */
+    description?: string;
     /** Renders as a non-selectable section header/divider */
     isSeparator?: boolean;
 }
@@ -168,6 +175,11 @@ export default function CustomSelect({
                                 )}
                                 <span className="min-w-0">
                                     {option.content ?? <span className="block truncate">{option.label}</span>}
+                                    {option.description && (
+                                        <span className="mt-0.5 line-clamp-2 block text-xs leading-snug font-normal text-[var(--ink-muted)]">
+                                            {option.description}
+                                        </span>
+                                    )}
                                 </span>
                                 {option.value === value && (
                                     <Check data-selected-indicator className="h-3 w-3 shrink-0 text-[var(--accent)]" />
