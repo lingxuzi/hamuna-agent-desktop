@@ -5,6 +5,8 @@ interface ImportMetaEnv {
     readonly VITE_ANALYTICS_ENABLED?: string;
     readonly VITE_ANALYTICS_API_KEY?: string;
     readonly VITE_ANALYTICS_ENDPOINT?: string;
+    /** video-canvas 生成平台默认地址，预填到连接对话框（用户可改）。 */
+    readonly VITE_VIDEO_CANVAS_URL?: string;
 }
 
 interface ImportMeta {

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import CustomSelect, { type SelectOption } from '@/components/CustomSelect';
 import { useToast } from '@/components/Toast';
+import { defaultVideoCanvasUrl } from '@/config/videoCanvasEndpoint';
 import { useVideoCanvas } from '@/hooks/useVideoCanvas';
 
 /**
@@ -25,8 +26,9 @@ export function VideoCanvasSection() {
 
   // null = 用户还没动过输入框，此时直接显示平台记着的地址；一旦用户编辑就固定成
   // 他自己的内容，不再被 status 刷新覆盖（否则每 30s 轮询会把正在敲的字冲掉）。
+  // 都没值时用构建期 env 里的默认地址，免得新用户对着空框不知道填什么。
   const [baseUrlInput, setBaseUrlInput] = useState<string | null>(null);
-  const urlValue = baseUrlInput ?? vc.status?.baseUrl ?? '';
+  const urlValue = baseUrlInput ?? vc.status?.baseUrl ?? defaultVideoCanvasUrl();
 
   // 连接发起后，等 hook 的 waiting 转 false 且已连上，提示一次成功。
   const awaitingAuth = useRef(false);

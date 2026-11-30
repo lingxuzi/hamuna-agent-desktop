@@ -7,6 +7,7 @@ import type {
   VideoCanvasTaskStatus,
 } from '../../../shared/videoCanvasMedia';
 import { useToastOptional } from '@/components/Toast';
+import { defaultVideoCanvasUrl } from '@/config/videoCanvasEndpoint';
 import { useVideoCanvas } from '@/hooks/useVideoCanvas';
 import { useVideoCanvasMedia } from '@/hooks/useVideoCanvasMedia';
 import { openExternal } from '@/utils/openExternal';
@@ -143,7 +144,7 @@ export default function OpsMediaCenter() {
         </div>
         <VideoCanvasConnectDialog
           isOpen={dialogOpen}
-          defaultUrl={vc.status?.baseUrl ?? ''}
+          defaultUrl={vc.status?.baseUrl ?? defaultVideoCanvasUrl()}
           busy={vc.busy === 'connect'}
           onConfirm={(url) => void handleConnect(url)}
           onCancel={() => setDialogOpen(false)}
