@@ -29,11 +29,11 @@
   /* 相对所在内容区的宽度，不是视口：工作区侧栏开着时聊天列会更窄，
      用 vw 会溢出被祖先的 overflow:hidden 切掉。 */
   width: min(calc(100% - 20px), 1180px);
-  /* 高度由内容决定，只封顶：空台账不该撑出 820 高的空纸。
-     封顶跟着可用高度走，不写死 860 —— 写死会把方向域第三行、复盘域的建议
-     按钮推到折叠线以下。.ops-body 能滚，但用户看到的是「被切了」。 */
-  height: auto;
-  max-height: calc(100% - 12px);
+  /* 高度固定，不跟内容走：切域时内容从 299 到 888 不等，`height: auto` 会让
+     整块面板（连同下面的对话区）每次换域都跳一次高度 —— 观感是「跳到了
+     另一页」，不是「同一块面板换了内容」。固定后溢出交给 .ops-body 内部滚动。
+     高度跟着可用高度走，不写死像素：写死会在小窗口里超出容器。 */
+  height: calc(100% - 12px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -170,6 +170,14 @@
   border-color: var(--ink-subtle);
   color: var(--ink);
 }
+/* 辅助视图（线索 / 账号 / 物料库）打开时这颗按钮就是当前页 —— 跟域胶囊
+   一样用深墨实心表达选中，否则顶栏在辅助视图里一个选中项都没有，
+   看不出自己在哪。 */
+.ops-ghost[aria-pressed='true'] {
+  background: var(--ops-dark);
+  border-color: var(--ops-dark);
+  color: var(--ops-dark-text);
+}
 
 /* ── 主体：三轨 bento 网格 ──────────────────────────
    三轨 = 主区宽列 + 主区窄列 + 右栏。所有卡片都是这张网格的格子，
@@ -186,7 +194,7 @@
   gap: 12px;
   padding: 0 18px 18px;
   overflow: auto;
-  /* 行高按内容定，别把网格拉满：面板高度本来就由内容决定。 */
+  /* 行高按内容定，别把网格拉满：内容短的域要留白，不要把卡片纵向撑开。 */
   align-content: start;
 }
 
@@ -224,6 +232,11 @@
     'pool pool dist'
     'pool pool .'
     'notes notes notes';
+  /* 最后一行吃掉剩余高度，要点条贴到面板底部当页脚：四域内容长短不一，
+     页脚跟着内容浮起来的话，同一个「要点」在五个视图里停在五个高度上。
+     下界用 min-content 而不是 0 —— 0 的写法在内容超高时会被压成 0px，
+     要点卡从自己的行里溢出来直接压在列表最后一行上（排期、复盘实测）。 */
+  grid-template-rows: auto auto auto minmax(min-content, 1fr);
 }
 /* 复盘域：图表、列表、小卡三张挤在一行时，行高由列表卡决定 —— 图表卡里
    画布上下留出上百像素，平台分布卡整张都在留白。列表卡跨两行、平台分布
@@ -236,6 +249,7 @@
     'pool pool .'
     'adv adv .'
     'notes notes notes';
+  grid-template-rows: auto auto auto auto auto minmax(min-content, 1fr);
 }
 /* 方向域：「对标账号」通栏横排，独占一行。
    它原来在右栏（300px）里竖着排，列表有多高整行就有多高 —— 「账号方向」
@@ -250,14 +264,19 @@
     'bench bench bench'
     'dist dist .'
     'notes notes notes';
+  grid-template-rows: auto auto auto auto minmax(min-content, 1fr);
 }
-/* 账号 / 线索 / 资产库 / 向导是单栏全宽，不参与 bento。 */
+/* 账号 / 线索 / 资产库 / 向导是单栏全宽，不参与 bento。
+   stretch 而不是 start：面板高度固定了，这几个视图各只有一张卡，按内容定高
+   会在卡下面留出一大片空纸（媒体中心空态最明显 —— 380 高的卡坐在 830 高的
+   纸上）。撑满之后「空」留在卡里、居中，卡本身就是那张画布。 */
 .ops-body[data-ops-pane='accounts'],
 .ops-body[data-ops-pane='clues'],
 .ops-body[data-ops-pane='materials'],
 .ops-body[data-ops-pane='media'],
 .ops-body[data-ops-pane='wizard'] {
   grid-template-columns: minmax(0, 1fr);
+  align-content: stretch;
 }
 
 /* ── 卡片 ─────────────────────────────────────────── */
@@ -958,19 +977,11 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* 排期的空档：整行压暗，右列改描边字 —— 是「这里缺一条」，不是一条内容。 */
+/* 排期的空档：整行压暗 —— 是「这里缺一条」，不是一条内容。
+   右列不放东西，见 OpsCards 里空档行的注释。 */
 .ops-list .empty .t strong {
   color: var(--ink-muted);
   font-weight: 500;
-}
-.ops-list .empty .n {
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-muted);
-  border: 1px dashed var(--line);
-  border-radius: var(--theme-radius-full);
-  padding: 4px 9px;
 }
 
 /* ── 方向域：可展开行 + 待确认修订 ──────────────────
@@ -1370,6 +1381,10 @@
 }
 /* 通栏宽 1200px，标题在左、条数在右会隔着一整屏，读起来像两条不相干的信息。
    计数收回标题旁边。 */
+.ops-c-note {
+  /* 行被最后的 1fr 撑开，卡自己靠下沿贴齐面板底边。 */
+  align-self: end;
+}
 .ops-c-note .ops-card-head .ops-sp {
   flex: none;
 }
@@ -1489,13 +1504,13 @@
   }
 }
 
-/* 终端宽度：390 下「胶囊 + 导出」两件必有一件让位。让的是导出——
-   它是次要动作，且 600 这一档仍保留（那个区间不进这个断点）。 */
-/* 顶栏入口有 5 个域胶囊 + 4 个辅助视图按钮 + 终端口令 + 关闭，横向
-   约 800px。面板被侧栏挤窄时 `flex: none` + `nowrap` 会把后面几个整段
-   裁掉（`.ops` 是 overflow:hidden）—— 被裁的那几个永远点不到，比滚动更坏。
-   收进自己的横向滚动区，滚动条不显示：56px 的行高里再压一条滚动条会把
-   按钮挤变形。 */
+/* 顶栏入口：5 个域胶囊 + 3 个辅助视图 + 关闭，横向约 700px。面板被侧栏
+   挤窄时 `flex: none` + `nowrap` 会把后面几个整段裁掉（`.ops` 是
+   overflow:hidden）—— 被裁的那几个永远点不到，比滚动更坏。收进自己的
+   横向滚动区，滚动条不显示：56px 的行高里再压一条滚动条会把按钮挤变形。
+
+   关闭按钮钉在右外侧，「辅助视图 + 关闭」那一段不参与滚动 —— 滚动区在
+   `ops-sp` 之前把胶囊和按钮分成两段，关闭按钮永远可见。 */
 @container (max-width: 900px) {
   .ops-top {
     overflow-x: auto;
@@ -1503,6 +1518,26 @@
   }
   .ops-top::-webkit-scrollbar {
     display: none;
+  }
+  /* 滚动区里没有 flex 收缩的余地了，按钮别被压扁。 */
+  .ops-top > * {
+    flex: none;
+  }
+  .ops-sp {
+    display: none;
+  }
+  /* 关闭按钮钉在右边缘：整条顶栏横向滚动时，它不能跟着滚出去 ——
+     滚到右边才关得掉面板，等于没有关闭口。sticky 在横向滚动容器里
+     照样生效，右内边距收掉让按钮自带的那圈留白当它的边距。 */
+  .ops-top {
+    padding-right: 0;
+  }
+  .ops-top > button:last-child {
+    position: sticky;
+    right: 0;
+    margin-right: 14px;
+    /* 内容从底下滚过时不能透出来。 */
+    background: var(--paper-elevated);
   }
 }
 
@@ -1833,7 +1868,9 @@
   margin: 6px 0 14px;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--ink-faint);
+  /* 这是给人读的说明文字，不是禁用态。--ink-faint 在浅色纸面上只有 1.9:1，
+     读起来像坏掉了。 */
+  color: var(--ink-muted);
 }
 
 /* 账号名：就地可改。默认无边框（读起来是内容不是表单），悬停给一道细边当
@@ -1852,7 +1889,7 @@
   transition: border-color var(--ops-dur) var(--ops-ease);
 }
 .ops-acc-input::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 .ops-acc-input:hover {
   border-color: var(--line);
@@ -1903,7 +1940,7 @@
 }
 .ops-acc-time {
   font-size: 12px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 
@@ -1959,7 +1996,7 @@
 }
 .ops-takeover-hint {
   font-size: 12px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .ops-takeover-web {
@@ -1974,6 +2011,14 @@
 /* ── 线索视图 ─────────────────────────────────────────
    线索只有两个动作：标状态、删。状态胶囊放行尾（人最常点的就是它），
    删除收进悬停态（`.row-edit` 那套），不跟状态抢视线。 */
+
+.ops-clue-linked {
+  /* 前置一道发丝竖线 + 一段留白：关联作品是副行里的第二个信息组，
+     跟「谁 · 平台 · 意图」不是同一类东西。 */
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
 
 .ops-clue-status {
   flex: none;
@@ -2088,7 +2133,7 @@
 .ops-mat-note {
   margin: 6px 0 0;
   font-size: 12px;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 .ops-mat-error {
   color: var(--error);
@@ -2255,75 +2300,6 @@
   border-color: var(--error);
 }
 
-/* ── 终端口令 ─────────────────────────────────────── */
-/* 人手动跑 CLI 时用它把自己记成「人」。口令由界面铸造、只活在 GUI 进程
-   内存里（Rust: src-tauri/src/ops_user_code.rs）—— 落盘的话 Agent 直接
-   读得到，那门就形同虚设。 */
-.ops-code {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: max-content;
-  max-width: 320px;
-  padding: 14px 16px 12px;
-}
-
-.ops-code-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.ops-code-head strong {
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.ops-code-head .ops-meta {
-  font-family: var(--font-code);
-  font-size: 12px;
-  line-height: 1;
-  color: var(--ink-muted);
-  letter-spacing: 0.04em;
-}
-
-.ops-code-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* 口令本体：等宽、大写字母数字，人照着抄不会认错。 */
-.ops-code-value {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-code);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.12em;
-  color: var(--ink);
-  padding: 9px 12px;
-  background: var(--paper-inset);
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-md);
-  white-space: nowrap;
-  user-select: text;
-}
-
-.ops-code-btn {
-  flex: none;
-  font-size: 12px;
-  padding: 7px 10px;
-}
-
-.ops-code-hint {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-
 /* ── 冷启动向导 ───────────────────────────────────────
    向导是运营台的一个模式，不是另一块 UI：卡片、输入框、按钮全部复用
    运营台那套。这里只补两种新形状 —— 顶栏的步骤条，和「一组标题 + 一组
@@ -2473,13 +2449,19 @@
 }
 
 /* 引导 / 空态卡：一张居中的卡，图标 + 标题 + 说明 + 主按钮。
-   不用「一句灰字 + 一大片空白」—— 那看起来像加载失败，也没有下一步可点。 */
+   不用「一句灰字 + 一大片空白」—— 那看起来像加载失败，也没有下一步可点。
+   背景跟 Hero 同一道暖色弥散：媒体中心这一屏只有这一块内容，它得顶上
+   Hero 的位置，否则别的视图顶上是一片陶土渐变、到这里突然变成纯白纸，
+   像换了个产品。 */
 .ops-media-intro {
   display: grid;
   justify-items: center;
   gap: 8px;
   padding: 40px 24px;
   text-align: center;
+  background:
+    radial-gradient(720px 360px at 92% -42%, var(--ops-wash) 0%, transparent 70%),
+    var(--paper-elevated);
 }
 .ops-media-intro-icon {
   display: inline-flex;
@@ -2502,17 +2484,15 @@
      20 个汉字 —— 一句 30 来字的说明被折成两行，断点落在「正在进 / 行的任务」
      这种词中间。34em ≈ 440px，中文一句一行，英文在词边界折行。 */
   max-width: 34em;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--ink-muted);
 }
 .ops-media-intro .ops-acts {
   margin-top: 10px;
 }
-/* 空态卡自己定高：面板 `.ops-pop` 是 height:auto（高度跟着内容走，空台账不该
-   撑出一大张空纸），所以「吃掉剩余高度」在这里无解 —— 没有可分配的剩余高度，
-   卡有多高面板就多高。指望祖先撑满只会得到一张贴着顶部的矮条。
-   给一个体面的固定高度、内容居中，看起来才像一张待填充的画布。 */
+/* 空态卡的「画布感」由 body 的 align-content: stretch 提供（见上），这里只管
+   把内容摆到画布正中。留一个下限，免得窄视口下被压成一条。 */
 .ops-media-intro {
   min-height: 320px;
   align-content: center;
@@ -2599,7 +2579,7 @@
 .ops-media-balance-value {
   font-family: var(--ops-serif);
   font-weight: 600;
-  font-size: 24px;
+  font-size: 22px;
   line-height: 1.1;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -2795,7 +2775,7 @@
   width: max-content;
 }
 .ops-media-weekday {
-  font-size: 10px;
+  font-size: 12px;
   line-height: var(--ops-media-cell);
   color: var(--ink-muted);
   text-align: right;
@@ -2805,7 +2785,7 @@
 /* 月份标签只占一个 14px 的格子，宽于格子的部分必须让它自然溢出到相邻格子，
    否则会被 ellipsis 截成「9..」。相邻月份相隔 4 周（约 68px），不会重叠。 */
 .ops-media-month {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   color: var(--ink-muted);
   white-space: nowrap;
@@ -2844,7 +2824,7 @@
   margin-top: 10px;
 }
 .ops-media-legend-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-muted);
 }
 .ops-media-heat-legend .ops-media-cell {

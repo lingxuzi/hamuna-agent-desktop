@@ -43,7 +43,7 @@ describe('OpsPanel 资产库入口', () => {
     await i18n.changeLanguage('zh-CN');
   });
 
-  it('顶栏的「物料库」切到 materials 视图，返回按钮退回台账', async () => {
+  it('顶栏的「物料库」切到 materials 视图，再点一次退回台账', async () => {
     const user = userEvent.setup();
     render(
       <ToastProvider>
@@ -53,11 +53,16 @@ describe('OpsPanel 资产库入口', () => {
 
     await user.click(await screen.findByRole('button', { name: '物料库' }));
 
-    expect(await screen.findByText('物料库')).toBeInTheDocument();
+    // 顶栏按钮和卡片标题同名，两个都在。
+    expect((await screen.findAllByText('物料库')).length).toBeGreaterThan(1);
     expect(document.querySelector('[data-ops-pane="materials"]')).not.toBeNull();
     expect(mocks.dirExpand).toHaveBeenCalledWith({ path: 'ops/materials' });
 
-    await user.click(screen.getByRole('button', { name: /返回物料库/ }));
+    // 物料库里域胶囊不消失，但它没有选中的域 —— 再点一次「物料库」就回台账。
+    // 之前这里是一颗「返回台账」按钮：辅助视图把六个胶囊整排换掉，回「方向」
+    // 要先退到台账再点一次，两步；而且「台账」这个词在界面上别处都没出现过。
+    expect(document.querySelector('.ops-pills')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: '物料库' }));
 
     expect(document.querySelector('[data-ops-pane="domains"]')).not.toBeNull();
   });

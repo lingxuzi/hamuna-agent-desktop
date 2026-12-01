@@ -66,7 +66,6 @@ export function OpsBenchmarks({
       <div className="ops-card-head">
         <h2>{t('ops.benchmark.title')}</h2>
         <span className="ops-sp" />
-        <span className="ops-meta">{t('ops.benchmark.meta')}</span>
         {onAdd && (
           <button type="button" className="ops-act" onClick={onAdd}>
             <Plus aria-hidden="true" />

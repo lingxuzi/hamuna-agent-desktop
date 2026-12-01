@@ -87,10 +87,14 @@ export function OpsClues({ workspace, clues, assets, onDelete }: OpsCluesProps) 
                   </span>
                   <span className="t">
                     <strong>{clue.content.trim() || t('ops.clue.noContent')}</strong>
+                    {/* 副行分两段：谁 · 哪来的 · 想干什么，是这条线索的身份；
+                        关联哪条作品是另一件事，用一道分隔符分开。四段用同一个
+                        「·」串成一句时，读的人分不清「成片」是素材名还是标签。 */}
                     <small>
-                      {[author, platformLabel(t, clue.platform), t(`ops.clue.intent.${clue.intent}`), linked]
+                      {[author, platformLabel(t, clue.platform), t(`ops.clue.intent.${clue.intent}`)]
                         .filter(Boolean)
                         .join(' · ')}
+                      {linked && <span className="ops-clue-linked">{linked}</span>}
                     </small>
                   </span>
                   <button

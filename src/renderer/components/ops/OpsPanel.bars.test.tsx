@@ -179,7 +179,9 @@ describe('分布条的长度是占总数的份额', () => {
     expect(sum).toBeLessThanOrEqual(101);
   });
 
-  it('卡头写出分母：份额得有个数在旁', async () => {
+  it('卡头不再重复「共 N 条」——分母已经在条目的数值里', async () => {
+    // 卡头原来写「按条数 · 共 4 条」，是给列名再解释一遍；分母本身没丢：
+    // 每根条的 val 就是绝对值。这条钉住卡头别再长回说明文字。
     renderPanel({
       ...emptyOpsState(),
       assets: [
@@ -192,7 +194,11 @@ describe('分布条的长度是占总数的份额', () => {
 
     await openDomain('素材');
 
-    const meta = document.querySelector('.ops-c-bars .ops-meta')?.textContent ?? '';
-    expect(meta).toContain('共 4 条');
+    const head = document.querySelector('.ops-c-bars .ops-card-head');
+    expect(head?.querySelector('.ops-meta')).toBeNull();
+    const values = [...document.querySelectorAll('.ops-c-bars .ops-bars .val')].map(
+      (el) => el.textContent,
+    );
+    expect(values.reduce((sum, v) => sum + Number(v ?? 0), 0)).toBe(4);
   });
 });

@@ -102,10 +102,14 @@ describe('运营台向导模式', () => {
     await i18n.changeLanguage('zh-CN');
   });
 
-  it('普通模式的顶栏有「冷启动引导」入口', async () => {
+  it('普通模式的顶栏没有向导入口 —— 向导只在空工作区自动开', async () => {
+    // 顶栏原来有个「冷启动引导」按钮，等于给一条本来就只在空工作区
+    // 自动触发的流程再开一扇手动门：导完再点一次会回到第一步，像丢了状态。
+    // 闸门是 Chat 的 shouldAutoOpenSinoWizard，不是这个按钮。
     renderPanel();
 
-    expect(await screen.findByRole('button', { name: '冷启动引导' })).toBeInTheDocument();
+    await screen.findAllByRole('tab');
+    expect(screen.queryByRole('button', { name: '冷启动引导' })).toBeNull();
     expect(document.querySelector('.ops-steps')).toBeNull();
   });
 
@@ -132,11 +136,11 @@ describe('运营台向导模式', () => {
     expect(String(onSendToAgent.mock.calls[0]?.[0])).toContain('03-USER.md');
   });
 
-  it('顶栏的「回到台账」退出向导模式', async () => {
+  it('顶栏的「退出引导」退出向导模式', async () => {
     const user = userEvent.setup();
     const { onWizardStep } = renderPanel({ wizardStep: 'login' });
 
-    await user.click(await screen.findByRole('button', { name: '回到台账' }));
+    await user.click(await screen.findByRole('button', { name: '退出引导' }));
 
     expect(onWizardStep).toHaveBeenCalledWith(undefined);
   });

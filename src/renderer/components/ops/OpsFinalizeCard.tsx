@@ -19,8 +19,6 @@ export function OpsFinalizeCard({ view }: { view: OpsDirectionView }) {
     <section className="ops-card ops-c-bars ops-final">
       <div className="ops-card-head">
         <h2>{t('ops.finalize.title')}</h2>
-        <span className="ops-sp" />
-        <span className="ops-meta">{t('ops.finalize.meta')}</span>
       </div>
       {view.finalize.length === 0 ? (
         <p className="ops-empty">{t('ops.finalize.empty')}</p>

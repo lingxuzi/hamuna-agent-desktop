@@ -3573,13 +3573,10 @@ export async function handleOpsRead(payload: { workspace?: string }): Promise<Ad
 export async function handleOpsUpsert(payload: {
   workspace?: string;
   item: OpsUpsertPayload;
-  /** 终端口令：人手动跑 CLI 时带上，Rust 侧校验通过才把这次写记成 user。 */
-  userCode?: string;
 }): Promise<AdminResponse> {
   const resp = await managementApi('/api/ops/upsert', 'POST', {
     workspace: opsWorkspacePath(payload),
     item: payload.item,
-    ...(payload.userCode ? { userCode: payload.userCode } : {}),
   });
   return wrapMgmtResponse(resp);
 }

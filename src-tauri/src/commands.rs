@@ -2417,7 +2417,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // concluded the feature was broken. An install that keeps the old CLI has no
 // verb at all for connect / token / credits / models / select-model, and the
 // generation script has nothing to ask for a Bearer.
-const CLI_VERSION: &str = "63";
+const CLI_VERSION: &str = "64";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2716,7 +2716,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // and only the doc can tell an agent that captaining credentials is the app's
 // job, not the workspace's.
 //
-const SYSTEM_SKILLS_VERSION: &str = "90";
+const SYSTEM_SKILLS_VERSION: &str = "91";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at

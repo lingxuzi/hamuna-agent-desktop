@@ -1301,20 +1301,16 @@
     "dist": {
       "empty": "Nothing to count yet.",
       "topic": {
-        "title": "By source",
-        "meta": "By count · {{n}} items"
+        "title": "By source"
       },
       "asset": {
-        "title": "By status",
-        "meta": "By count · {{n}} items"
+        "title": "By status"
       },
       "schedule": {
-        "title": "Platform quota",
-        "meta": "This week · {{n}} items"
+        "title": "Platform quota"
       },
       "review": {
-        "title": "By platform",
-        "meta": "By views · {{n}}"
+        "title": "By platform"
       },
       "topicSource": {
         "hotspot": "Trends",
@@ -1332,7 +1328,6 @@
     },
     "finalize": {
       "title": "Readiness",
-      "meta": "By platform",
       "empty": "No platforms yet.",
       "stage": {
         "none": "No direction yet",
@@ -1359,38 +1354,32 @@
     "pool": {
       "topic": {
         "title": "Topic pool",
-        "meta": "By priority",
-        "col1": "Topic · angle",
+        "col1": "Topic",
         "col2": "Heat",
         "empty": "The topic pool is empty."
       },
       "asset": {
         "title": "In production",
-        "meta": "By idle time",
-        "col1": "Asset · blocker",
+        "col1": "Asset",
         "col2": "Progress",
         "empty": "Nothing in production."
       },
       "schedule": {
         "title": "This week",
-        "meta": "Monday to Sunday",
-        "col1": "Time · asset",
+        "col1": "Time",
         "col2": "Platform",
         "empty": "Nothing scheduled this week.",
         "gapTitle": "Open slot",
-        "gapSub": "Pick one from Assets to fill it",
-        "gapBadge": "Open"
+        "gapSub": "Pick one from Assets to fill it"
       },
       "review": {
         "title": "Top performers",
-        "meta": "By views",
         "col1": "Post",
         "col2": "Views",
         "empty": "No review data yet."
       },
       "direction": {
         "title": "Account directions",
-        "meta": "How each account runs",
         "empty": "No accounts yet. Add a topic or asset for a platform and its direction shows up here."
       }
     },
@@ -1408,14 +1397,12 @@
     },
     "chart": {
       "title": "Publishing performance",
-      "meta": "Last 15 days",
       "aria": "Views by publish date over the last 15 days, peaking at {{peak}}",
       "peak": "Peak {{value}}",
       "empty": "No data to plot yet."
     },
     "advice": {
       "title": "Suggestions",
-      "meta": "Rules from the last review",
       "empty": "No rules distilled yet. Run a review and they will appear.",
       "emptyStale": "No conclusion holds up anymore — run a review to re-verify them.",
       "staleNote": "{{n}} conclusions rest on expired evidence and no longer count.",
@@ -1460,7 +1447,6 @@
     },
     "notes": {
       "title": "Notes",
-      "meta": "{{n}} items",
       "topic": {
         "1": "Trend topics must start within 48 hours or the window closes.",
         "2": "Series posts publish at a fixed time; completion holds steadier.",
@@ -1508,7 +1494,6 @@
       "relogin": "Sign in again",
       "loginTitle": "Sign in to {{platform}}",
       "loginHint": "Finish the sign-in in the window below; you'll return automatically",
-      "back": "Back to accounts",
       "loginSuccess": "Signed in to {{platform}}",
       "loginTimeout": "Sign-in timed out after 5 minutes. Try again.",
       "saveFailed": "Could not save the account: {{message}}",
@@ -1520,9 +1505,8 @@
     },
     "clue": {
       "open": "Clues",
-      "back": "Back to clues",
       "title": "Comment clues",
-      "scopeHint": "What viewers said under our own posts",
+      "scopeHint": "Comments under our own posts",
       "summary": "{{count}} newly collected",
       "empty": "No clues yet. Publish something and read the comments once.",
       "noAuthor": "Anonymous viewer",
@@ -1545,7 +1529,6 @@
     },
     "material": {
       "open": "Materials",
-      "back": "Back to materials",
       "title": "Materials",
       "hint": "Raw files under ops/materials. Say what each one is, so the agent picks the right one",
       "loading": "Reading materials…",
@@ -1560,20 +1543,8 @@
       "noteAgent": "Agent guess",
       "noteSaved": "Note saved"
     },
-    "code": {
-      "open": "Terminal code",
-      "title": "Terminal code",
-      "expires": "Valid until {{time}}",
-      "copy": "Copy",
-      "copied": "Copied",
-      "regenerate": "New code",
-      "hint": "Add --as-user when you run an ops command in the terminal and paste this code — the write is recorded as you, not as the Agent.",
-      "failed": "Could not create a terminal code: {{reason}}",
-      "copyFailed": "Copy failed — select the code and copy it by hand"
-    },
     "benchmark": {
       "title": "Benchmarks",
-      "meta": "Accounts with a similar direction",
       "add": "Add benchmark",
       "empty": "No benchmarks yet. Once the direction is set, pick 2–3 accounts with a similar direction to measure against.",
       "noname": "(unnamed)",
@@ -1611,8 +1582,7 @@
     },
     "wizard": {
       "title": "Getting started",
-      "open": "Getting started",
-      "exit": "Back to ledger",
+      "exit": "Exit setup",
       "defer": "Not now",
       "back": "Back",
       "next": "Next",
@@ -1695,6 +1665,7 @@
         "canceled": "Canceled",
         "expired": "Expired"
       }
-    }
+    },
+    "back": "Back to direction"
   }
 }

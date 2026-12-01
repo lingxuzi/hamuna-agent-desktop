@@ -46,7 +46,6 @@ import { OpsBenchmarks, BenchmarkForm } from './OpsBenchmarks';
 import { OpsClues } from './OpsClues';
 import { OpsMaterials } from './OpsMaterials';
 import OpsMediaCenter from './OpsMediaCenter';
-import { OpsTerminalCode } from './OpsTerminalCode';
 import OpsWizard, { OPS_WIZARD_STEPS, type OpsWizardStep } from './OpsWizard';
 import { useOpsState } from './useOpsState';
 import { AssetForm, ReviewForm, TopicForm, TopicStartForm } from './OpsForms';
@@ -67,6 +66,9 @@ import './ops.css';
  * 右栏深墨主角卡。差别只在内容与口径，口径全部来自 `shared/ops-derive.ts`，
  * 这里不做计算。
  */
+/** 顶栏一层：五段流水线（台账）之外，只有三个辅助清单和一个媒体中心。 */
+type OpsPane = 'domains' | 'accounts' | 'clues' | 'materials' | 'media';
+
 export default function OpsPanel({
   workspace,
   onClose,
@@ -109,7 +111,7 @@ export default function OpsPanel({
   const [domain, setDomain] = useState<OpsDomainId>('topic');
   // 账号、线索、素材库不是流水线域，不塞进 `OPS_DOMAIN_IDS`：那是「选题 / 素材 / 排期 /
   // 复盘 / 方向」的流水线，这几样是工作区辅助视图。顶栏按钮切过去，胶囊行让位给「返回」。
-  const [pane, setPane] = useState<'domains' | 'accounts' | 'clues' | 'materials' | 'media'>('domains');
+  const [pane, setPane] = useState<OpsPane>('domains');
   /** 正在登录的平台。非空 = 面板让给浏览器。 */
   const [loginPlatform, setLoginPlatform] = useState<SocialPlatformId | null>(null);
   /**
@@ -151,6 +153,19 @@ export default function OpsPanel({
     }
     setPane('domains');
   }, [loginPlatform]);
+
+  // 顶栏的辅助视图入口。已经停在这个视图时再点一次退回台账 —— 同一颗按钮
+  // 既是「去这里」也是「离开这里」，不需要额外的返回按钮。
+  const auxEntry = (target: Exclude<OpsPane, 'domains' | 'media'>, labelKey: string) => (
+    <button
+      type="button"
+      className="ops-ghost"
+      aria-pressed={pane === target}
+      onClick={() => setPane(pane === target ? 'domains' : target)}
+    >
+      {t(labelKey)}
+    </button>
+  );
 
   const notify = useCallback(
     (message: string) => {
@@ -356,7 +371,7 @@ export default function OpsPanel({
             // 接管中：面板整个让给浏览器，只留一个「返回」出口。
             <button type="button" className="ops-ghost" onClick={goBack}>
               <ChevronLeft size={14} aria-hidden="true" />
-              {t('ops.account.back')}
+              {t('ops.back')}
             </button>
           ) : (
             <div className="ops-steps" role="tablist" aria-label={t('ops.wizard.title')}>
@@ -376,7 +391,7 @@ export default function OpsPanel({
               ))}
             </div>
           )
-        ) : pane === 'domains' || pane === 'media' ? (
+        ) : (
           <div className="ops-pills" role="tablist" aria-label={t('ops.title')}>
             {OPS_DOMAIN_IDS.map((id) => (
               <button
@@ -406,11 +421,6 @@ export default function OpsPanel({
               {t('ops.media.title')}
             </button>
           </div>
-        ) : (
-          <button type="button" className="ops-ghost" onClick={goBack}>
-            <ChevronLeft size={14} aria-hidden="true" />
-            {pane === 'accounts' ? t('ops.account.back') : pane === 'clues' ? t('ops.clue.back') : t('ops.material.back')}
-          </button>
         )}
         <span className="ops-sp" />
         {inWizard ? (
@@ -418,30 +428,16 @@ export default function OpsPanel({
             {t('ops.wizard.exit')}
           </button>
         ) : (
-          // 媒体中心与台账同排，这三个辅助视图入口对它一样适用 ——
-          // 藏起来会逼用户先点域胶囊绕一圈才能去物料库。
-          (pane === 'domains' || pane === 'media') && (
-            <>
-              <button type="button" className="ops-ghost" onClick={() => setPane('clues')}>
-                {t('ops.clue.open')}
-              </button>
-              <button type="button" className="ops-ghost" onClick={() => setPane('accounts')}>
-                {t('ops.account.open')}
-              </button>
-              <button type="button" className="ops-ghost" onClick={() => setPane('materials')}>
-                {t('ops.material.open')}
-              </button>
-              <button
-                type="button"
-                className="ops-ghost"
-                onClick={() => onWizardStep?.(OPS_WIZARD_STEPS[0])}
-              >
-                {t('ops.wizard.open')}
-              </button>
-            </>
-          )
+          // 三个辅助视图跟域胶囊平级，一直是同一排：进了辅助视图域胶囊还在，
+          // 点任意一个就回台账 —— 不需要一颗「返回台账」按钮，也不需要先退
+          // 出来再选。「台账」本身是行话，摆在顶栏没人知道它指什么。
+          // pressed 态表示当前正停在这个视图；再点一次退回台账。
+          <>
+            {auxEntry('clues', 'ops.clue.open')}
+            {auxEntry('accounts', 'ops.account.open')}
+            {auxEntry('materials', 'ops.material.open')}
+          </>
         )}
-        <OpsTerminalCode />
         <button
           type="button"
           className="ops-ghost"
@@ -941,8 +937,6 @@ function OpsChartCard({ view }: { view: OpsReviewView }) {
     <section className="ops-card ops-c-chart">
       <div className="ops-card-head">
         <h2>{t('ops.chart.title')}</h2>
-        <span className="ops-sp" />
-        <span className="ops-meta">{t('ops.chart.meta')}</span>
       </div>
       <div className="ops-plot">
         {hasData ? (
@@ -1002,8 +996,6 @@ function OpsAdviceCard({ view, onActivate }: { view: OpsReviewView; onActivate: 
     <section className="ops-card ops-c-adv">
       <div className="ops-card-head">
         <h2>{t('ops.advice.title')}</h2>
-        <span className="ops-sp" />
-        <span className="ops-meta">{t('ops.advice.meta')}</span>
       </div>
       {/* 依据过期的规则已经退出建议。静默消失更糟 —— 人会以为规则都用上了。 */}
       {view.staleRules > 0 && (
@@ -1114,9 +1106,13 @@ function DarkCard({ dark }: { dark: OpsDarkCardData }) {
     <section className="ops-next">
       <span className="top">
         <span>{parts.top}</span>
-        <span>
-          <span className="pulse" /> <span>{parts.when}</span>
-        </span>
+        {/* 没有时间可说时整段不渲染：留一个脉动圆点配「暂无」，看起来像
+            正在加载某个会出现的值。 */}
+        {parts.when && (
+          <span>
+            <span className="pulse" /> <span>{parts.when}</span>
+          </span>
+        )}
       </span>
       <div className="big">{parts.big}</div>
       <div className={`name ${expanded ? 'open' : ''}`} ref={nameRef}>
@@ -1139,7 +1135,8 @@ function darkParts(
 ): DarkParts {
   const empty: DarkParts = {
     top: t(`ops.dark.${dark.kind}.top`),
-    when: t('ops.dark.emptyWhen'),
+    // 空卡不写「暂无」：上面那个脉动圆点配一句「暂无」，像在等一个会出现的值。
+    when: '',
     big: '—',
     name: t('ops.dark.emptyName'),
     foot: '',
@@ -1147,18 +1144,22 @@ function darkParts(
 
   switch (dark.kind) {
     case 'direction': {
-      if (!dark.title) return empty;
+      // 占位行（平台有选题 / 素材但没立方向）本来就没有 title —— 那不是
+      // 「这一域没有内容」，恰恰是这一域最该先处理的一行。标题位写「还没写
+      // 方向」，跟列表里那一行同一个说法，卡片于是有内容可指。
+      // 只有连平台都没有（台账里一条方向记录都没有）才算真的空。
+      if (!dark.platform) return empty;
       return {
         top: t('ops.dark.direction.top'),
         when:
           dark.proposedAt !== null
             ? t('ops.dark.direction.pending')
             : dark.idleDays === null
-              ? t('ops.dark.emptyWhen')
+              ? ''
               : t('ops.dark.idleDays', { days: dark.idleDays }),
         // 方向域没有数字指标，「大数」位置放平台名——它是这张卡的身份。
-        big: dark.platform ? platformLabel(t, dark.platform) : '—',
-        name: dark.title,
+        big: platformLabel(t, dark.platform),
+        name: dark.title ?? t('ops.direction.noBrief'),
         foot: dark.proposedAt !== null ? t('ops.dark.direction.footPending') : '',
       };
     }
@@ -1168,7 +1169,7 @@ function darkParts(
         top: t('ops.dark.topic.top'),
         when:
           dark.idleDays === null
-            ? t('ops.dark.emptyWhen')
+            ? ''
             : t('ops.dark.idleDays', { days: dark.idleDays }),
         big: dark.hotness === null ? '—' : formatCompact(dark.hotness, locale),
         name: dark.title,
@@ -1183,7 +1184,7 @@ function darkParts(
         top: t('ops.dark.asset.top'),
         when:
           dark.idleDays === null
-            ? t('ops.dark.emptyWhen')
+            ? ''
             : t('ops.dark.idleDays', { days: dark.idleDays }),
         big: dark.progress === null ? '—' : `${dark.progress}%`,
         name: dark.title,
@@ -1230,8 +1231,6 @@ function NotesCard({ domain }: { domain: OpsDomainId }) {
     <section className="ops-card ops-c-note">
       <div className="ops-card-head">
         <h2>{t('ops.notes.title')}</h2>
-        <span className="ops-sp" />
-        <span className="ops-meta">{t('ops.notes.meta', { n: NOTES_COUNT })}</span>
       </div>
       <ul className="ops-notes">
         {Array.from({ length: NOTES_COUNT }, (_, i) => (

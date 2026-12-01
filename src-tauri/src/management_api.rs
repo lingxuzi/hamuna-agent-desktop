@@ -2806,12 +2806,6 @@ struct OpsReadRequest {
 struct OpsUpsertRequest {
     workspace: String,
     item: crate::ops_store::OpsUpsert,
-    /// 终端口令：人手动跑 CLI 时带上，服务端校验通过才记成 user。
-    ///
-    /// **不是调用方自称的** —— 口令由界面铸造、只活在 GUI 进程内存里，Agent
-    /// 拿不到。带上但无效 = 直接报错，不静默降级成 agent：人明确说了
-    /// 「记成我」，静默记成别人只会让人以为记上了。
-    user_code: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2854,27 +2848,9 @@ async fn ops_upsert_handler(Json(req): Json<OpsUpsertRequest>) -> Json<serde_jso
         Ok(root) => root,
         Err(error) => return Json(serde_json::json!({ "ok": false, "error": error })),
     };
-    // actor 由门决定：管理 API 这扇门默认记 Agent（fail-safe），只有带上
-    // **有效的**终端口令才记人。口令由界面铸造，Agent 拿不到。
-    let actor = match req
-        .user_code
-        .as_deref()
-        .map(str::trim)
-        .filter(|c| !c.is_empty())
-    {
-        Some(code) => {
-            if !crate::ops_user_code::verify(code) {
-                return Json(serde_json::json!({
-                    "ok": false,
-                    "error": "[ops-store] the terminal code is invalid or expired",
-                    "code": "OPS_USER_CODE_INVALID",
-                    "suggestion": "Generate a new terminal code in the operations panel, then retry.",
-                }));
-            }
-            crate::ops_store::OpsActor::User
-        }
-        None => crate::ops_store::OpsActor::Agent,
-    };
+    // actor 由门决定：管理 API 这扇门只记 Agent。人自己的写走 Tauri 命令
+    // （WebView 那扇门），Agent 拿不到 —— 这是唯一可靠的人 / Agent 分界。
+    let actor = crate::ops_store::OpsActor::Agent;
     let item = req.item;
     let result =
         tokio::task::spawn_blocking(move || crate::ops_store::upsert_item_by(&root, item, actor))
@@ -4213,22 +4189,19 @@ mod tests {
 
     /// 管理 API 那扇门：actor 由**门**决定，不由载荷自称。
     ///
-    /// 三条契约，少一条就漏一个洞：
-    /// - 不带口令 → 记 Agent（fail-safe：这扇门是 CLI / Agent 工具走的门）
-    /// - 带**无效**口令 → 直接报错，**不**静默降级成 Agent（人说了「记成我」，
-    ///   静默记成别人只会让人以为记上了）
-    /// - 带**有效**口令 → 记 User（人手动跑 CLI）
+    /// 这扇门是 CLI / Agent 工具走的门，**永远**记 Agent。人自己的写走 Tauri
+    /// 命令（`cmd_ops_upsert`，只有 WebView 能调），那扇门记 User。
+    ///
+    /// 载荷里塞 `userCode` 也没用 —— 请求体结构里已经没有这个字段，serde 会
+    /// 直接忽略它（不是报错）。这条测试钉住的就是这个：**载荷不能给自己升格**。
     ///
     /// 直接调 handler，不启 HTTP 服务器：`MANAGEMENT_PORT` 是 `OnceLock`，
     /// 同进程只能启一次管理 API（`management_api_registers_goal_list_and_
     /// issue_update_routes` 已经启了）。这里再启一次会把那个测试顶掉 —— 它
     /// panic 时手里还攥着 `space_cloud_mock` 的锁，锁中毒会连带十几条
     /// space_cloud 用例一起红。
-    ///
-    /// 请求体仍走 JSON 反序列化（`serde_json::from_value`），所以 camelCase 的
-    /// `userCode` → `user_code` 这层映射照样被覆盖。
     #[tokio::test]
-    async fn ops_upsert_records_the_actor_by_the_door_not_by_the_payload() {
+    async fn ops_upsert_from_the_management_api_always_records_an_agent() {
         let workspace = std::env::current_dir().expect("current workspace");
         let user_workspace =
             tempfile::tempdir_in(workspace).expect("User workspace inside project");
@@ -4247,49 +4220,40 @@ mod tests {
             "positioning": "夜间露营装备实测",
         });
 
-        // 1) 不带口令 → Agent。
-        let as_agent = upsert(serde_json::json!({
+        let plain = upsert(serde_json::json!({
             "workspace": ws,
             "item": direction,
         }))
         .await;
-        assert_eq!(as_agent.get("ok").and_then(Value::as_bool), Some(true));
+        assert_eq!(plain.get("ok").and_then(Value::as_bool), Some(true));
         assert_eq!(
-            as_agent
+            plain
                 .pointer("/state/directions/0/lastTouchedBy")
                 .and_then(Value::as_str),
             Some("agent"),
-            "管理 API 那扇门默认必须记 Agent"
+            "管理 API 那扇门必须记 Agent"
         );
 
-        // 2) 带无效口令 → 报错，不静默降级。
-        let bad_code = upsert(serde_json::json!({
+        // 载荷自称是人也无效：`userCode` 已从请求结构里删掉（serde 静默忽略），
+        // `lastTouchedBy` 由 store 在合并前就剔掉（见 ops_store::upsert_direction）。
+        let claims_user = upsert(serde_json::json!({
             "workspace": ws,
-            "item": direction,
-            "userCode": "NOT-A-REAL-CODE",
+            "userCode": "ANYTHING",
+            "item": {
+                "kind": "direction",
+                "platform": "douyin",
+                "positioning": "夜间露营装备实测",
+                "lastTouchedBy": "user",
+            },
         }))
         .await;
-        assert_eq!(bad_code.get("ok").and_then(Value::as_bool), Some(false));
+        assert_eq!(claims_user.get("ok").and_then(Value::as_bool), Some(true));
         assert_eq!(
-            bad_code.get("code").and_then(Value::as_str),
-            Some("OPS_USER_CODE_INVALID")
-        );
-
-        // 3) 带有效口令 → User。
-        let good_code = crate::ops_user_code::mint();
-        let as_user = upsert(serde_json::json!({
-            "workspace": ws,
-            "item": direction,
-            "userCode": good_code,
-        }))
-        .await;
-        assert_eq!(as_user.get("ok").and_then(Value::as_bool), Some(true));
-        assert_eq!(
-            as_user
+            claims_user
                 .pointer("/state/directions/0/lastTouchedBy")
                 .and_then(Value::as_str),
-            Some("user"),
-            "带有效终端口令的写入必须记成 User"
+            Some("agent"),
+            "载荷里的 userCode / lastTouchedBy 不能给自己升格成 user"
         );
     }
 }

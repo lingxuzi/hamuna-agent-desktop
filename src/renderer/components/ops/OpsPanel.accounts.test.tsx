@@ -126,7 +126,8 @@ describe('OpsPanel 账号视图', () => {
   it('账号视图列出每个平台与它的登录态', async () => {
     await openAccounts();
 
-    expect(await screen.findByText('账号')).toBeInTheDocument();
+    // 顶栏那个入口按钮与卡标题同名，两个都在。
+    expect((await screen.findAllByText('账号')).length).toBeGreaterThan(1);
     // 七个平台永远都在 —— 没账号不等于没这个平台。
     // 角标与平台名都是平台名（「抖音」的角标就是「抖音」），按卡里的平台名取。
     const names = Array.from(document.querySelectorAll('.ops-acc-card-name')).map(

@@ -1301,20 +1301,16 @@
     "dist": {
       "empty": "还没有可统计的数据。",
       "topic": {
-        "title": "来源分布",
-        "meta": "按条数 · 共 {{n}} 条"
+        "title": "来源分布"
       },
       "asset": {
-        "title": "状态分布",
-        "meta": "按条数 · 共 {{n}} 条"
+        "title": "状态分布"
       },
       "schedule": {
-        "title": "平台配额",
-        "meta": "本周 · 共 {{n}} 条"
+        "title": "平台配额"
       },
       "review": {
-        "title": "平台分布",
-        "meta": "按播放 · 共 {{n}}"
+        "title": "平台分布"
       },
       "topicSource": {
         "hotspot": "热点",
@@ -1332,7 +1328,6 @@
     },
     "finalize": {
       "title": "定稿进度",
-      "meta": "按平台",
       "empty": "还没有平台记录。",
       "stage": {
         "none": "还没立方向",
@@ -1359,38 +1354,32 @@
     "pool": {
       "topic": {
         "title": "选题池",
-        "meta": "按优先级",
-        "col1": "选题 · 角度",
+        "col1": "选题",
         "col2": "热度",
         "empty": "选题池是空的。"
       },
       "asset": {
         "title": "制作中",
-        "meta": "按滞留时长",
-        "col1": "素材 · 卡点",
+        "col1": "素材",
         "col2": "完成度",
         "empty": "没有在制作的素材。"
       },
       "schedule": {
         "title": "本周",
-        "meta": "本周一到周日",
-        "col1": "时间 · 素材",
+        "col1": "时间",
         "col2": "平台",
         "empty": "本周没有排期。",
         "gapTitle": "还没排",
-        "gapSub": "从「素材」里挑一条补上",
-        "gapBadge": "空缺"
+        "gapSub": "从「素材」里挑一条补上"
       },
       "review": {
         "title": "表现最好的内容",
-        "meta": "按播放",
         "col1": "内容",
         "col2": "播放",
         "empty": "还没有复盘数据。"
       },
       "direction": {
         "title": "账号方向",
-        "meta": "账号怎么运营",
         "empty": "还没有账号。先在选题或素材里给某个平台建一条，方向会在这里出现。"
       }
     },
@@ -1408,14 +1397,12 @@
     },
     "chart": {
       "title": "每日发布表现",
-      "meta": "近 15 天",
       "aria": "近 15 天按发布日聚合的播放量折线图，峰值 {{peak}}",
       "peak": "峰值 {{value}}",
       "empty": "还没有可画的数据。"
     },
     "advice": {
       "title": "给你的建议",
-      "meta": "上一轮复盘沉淀的规则",
       "empty": "还没有沉淀下来的规则，做一轮复盘就会长出来。",
       "emptyStale": "没有还站得住的结论了，跑一轮复盘重新验证。",
       "staleNote": "{{n}} 条结论的依据已过期，不再作为依据。",
@@ -1460,7 +1447,6 @@
     },
     "notes": {
       "title": "要点",
-      "meta": "{{n}} 条",
       "topic": {
         "1": "热点类选题要在 48 小时内开工，过窗口就凉。",
         "2": "系列化选题固定发布时间，完播更稳。",
@@ -1508,7 +1494,6 @@
       "relogin": "重新登录",
       "loginTitle": "登录 {{platform}}",
       "loginHint": "在下面的窗口里完成登录，成功后自动返回",
-      "back": "返回账号",
       "loginSuccess": "{{platform}} 登录成功",
       "loginTimeout": "登录超时（5 分钟），请重试",
       "saveFailed": "保存账号信息失败：{{message}}",
@@ -1520,9 +1505,8 @@
     },
     "clue": {
       "open": "线索",
-      "back": "返回线索",
       "title": "评论线索",
-      "scopeHint": "观众在我们自己作品下面说的话",
+      "scopeHint": "观众在我们自己作品下的评论",
       "summary": "{{count}} 条刚采到",
       "empty": "还没有线索。发一条内容，读一次后台评论就会长出来。",
       "noAuthor": "匿名观众",
@@ -1545,7 +1529,6 @@
     },
     "material": {
       "open": "物料库",
-      "back": "返回物料库",
       "title": "物料库",
       "hint": "工作区 ops/materials 里的原始文件；给每个文件写一句它是什么，Agent 才挑得对",
       "loading": "正在读取物料…",
@@ -1560,20 +1543,8 @@
       "noteAgent": "Agent 推测",
       "noteSaved": "描述已保存"
     },
-    "code": {
-      "open": "终端口令",
-      "title": "终端口令",
-      "expires": "{{time}} 前有效",
-      "copy": "复制",
-      "copied": "已复制",
-      "regenerate": "换一个",
-      "hint": "在终端跑 ops 命令时加上 --as-user，再把这个口令贴进去 —— 这次改动就记成你，不是 Agent。",
-      "failed": "生成终端口令失败：{{reason}}",
-      "copyFailed": "复制失败，请手动选中口令复制"
-    },
     "benchmark": {
       "title": "对标账号",
-      "meta": "方向相近的参照系",
       "add": "加对标账号",
       "empty": "还没有对标账号。方向定了，先找 2–3 个方向相近的账号当参照系。",
       "noname": "（没名字）",
@@ -1611,8 +1582,7 @@
     },
     "wizard": {
       "title": "冷启动引导",
-      "open": "冷启动引导",
-      "exit": "回到台账",
+      "exit": "退出引导",
       "defer": "以后再说",
       "back": "上一步",
       "next": "下一步",
@@ -1695,6 +1665,7 @@
         "canceled": "已取消",
         "expired": "已超时"
       }
-    }
+    },
+    "back": "返回方向"
   }
 }

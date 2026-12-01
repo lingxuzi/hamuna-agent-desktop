@@ -9,7 +9,6 @@ import type {
   OpsScheduleView,
   OpsTopicView,
 } from '../../../shared/ops-derive';
-import { distTotal } from '../../../shared/ops-derive';
 import {
   clockTime,
   formatCompact,
@@ -27,12 +26,10 @@ import {
 
 export function OpsCard({
   title,
-  meta,
   className,
   children,
 }: {
   title: string;
-  meta?: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -40,8 +37,6 @@ export function OpsCard({
     <section className={`ops-card ${className ?? ''}`}>
       <div className="ops-card-head">
         <h2>{title}</h2>
-        <span className="ops-sp" />
-        {meta && <span className="ops-meta">{meta}</span>}
       </div>
       {children}
     </section>
@@ -64,21 +59,9 @@ export function OpsDistCard({
   className?: string;
 }) {
   const { t, i18n } = useTranslation('chat');
-  // 分母写在卡头：条长是份额，光有份额是悬空的百分比 —— 「58%」的 58% 是
-  // 相对于什么，得有个数在旁。这个数也让「一根条代表 1 条还是 100 条」
-  // 有答案：份额 × 总数 = 这一项的绝对量。
-  //
-  // 没有数就不写：空态那一句「还没有可统计的数据」已经说完了，再补一句
-  // 「共 0 条」是同一件事说两遍。
-  const total = distTotal(view.dist);
   return (
     <OpsCard
       title={t(`ops.dist.${view.domain}.title`)}
-      meta={
-        total > 0
-          ? t(`ops.dist.${view.domain}.meta`, { n: formatCompact(total, i18n.language) })
-          : undefined
-      }
       className={`ops-c-bars ${className ?? ''}`}
     >
       {view.dist.length === 0 ? (
@@ -158,11 +141,7 @@ export function OpsPoolCard({
   const { t, i18n } = useTranslation('chat');
   const head = `ops.pool.${view.domain}`;
   return (
-    <OpsCard
-      title={t(`${head}.title`)}
-      meta={t(`${head}.meta`)}
-      className={`ops-c-top ${className ?? ''}`}
-    >
+    <OpsCard title={t(`${head}.title`)} className={`ops-c-top ${className ?? ''}`}>
       {view.pool.length === 0 ? (
         <p className="ops-empty">{t(`${head}.empty`)}</p>
       ) : (
@@ -259,6 +238,9 @@ function renderRows(
       return view.pool.flatMap((day) =>
         day.assets.length === 0
           ? [
+              // 空档行右侧不填东西：那一列的列头是「平台」，塞一个「空缺」
+              // 胶囊进去，读起来像某个平台叫空缺。空缺本身已经由整行压暗 +
+              // 标题「还没排」说清，第三遍重复只是噪音。
               <li key={day.date} className="empty">
                 <div className="ops-list-row">
                   <span className="date">
@@ -269,7 +251,6 @@ function renderRows(
                     <strong>{t('ops.pool.schedule.gapTitle')}</strong>
                     <small>{t('ops.pool.schedule.gapSub')}</small>
                   </span>
-                  <span className="n">{t('ops.pool.schedule.gapBadge')}</span>
                 </div>
               </li>,
             ]

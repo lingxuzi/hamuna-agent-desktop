@@ -38,8 +38,6 @@ export function OpsDirectionCard({
     <section className="ops-card ops-c-top">
       <div className="ops-card-head">
         <h2>{t('ops.pool.direction.title')}</h2>
-        <span className="ops-sp" />
-        <span className="ops-meta">{t('ops.pool.direction.meta')}</span>
       </div>
       {view.pool.length === 0 ? (
         <p className="ops-empty">{t('ops.pool.direction.empty')}</p>
