@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex as StdMutex;
 
 use crate::perf_trace::{elapsed_ms, emit_perf_trace, trace_start, PerfTrace, PerfTraceName};
+use crate::ulog_info;
 use crate::ulog_warn;
 use crate::utils::bom::strip_bom;
 use crate::utils::system_reminder::strip_leading_system_reminder;
@@ -266,8 +267,21 @@ impl SessionIndex {
         // Fast path: incremental tail-read. Only safe when:
         //   - we have a saved offset, AND
         //   - the file has only grown, AND
-        //   - we are not at byte 0 (offset 0 + grown = first index → full path)
-        if saved_offset > 0 && current_size >= saved_offset {
+        //   - we are not at byte 0 (offset 0 + grown = first index → full path), AND
+        //   - the saved offset sits on a line boundary (byte before it is `\n`).
+        //
+        // The alignment guard is load-bearing: a mid-line offset (left behind by
+        // an older writer that recorded a raw `meta.len()` / fallback `to`) makes
+        // the tail-read's first "line" a JSON *fragment*, which fails to parse
+        // and — without this guard — re-fails on every watcher tick forever,
+        // wedging all search indexing for that session (observed live:
+        // `incremental parse failed ... at offset 455062` repeating thousands of
+        // times/day). If the offset isn't aligned we fall through to a full
+        // rebuild, which resets it to an aligned position.
+        if saved_offset > 0
+            && current_size >= saved_offset
+            && offset_is_line_aligned(&jsonl_path, saved_offset)
+        {
             if current_size == saved_offset {
                 // No new bytes — title-only update (sessions.json edit). Take
                 // the cheap path: update the title doc only.
@@ -339,6 +353,36 @@ impl SessionIndex {
         Ok(indexed)
     }
 
+    /// Recover from a corrupt incremental read: drop the offset and rebuild the
+    /// whole session from scratch (the full path tolerates bad lines instead of
+    /// wedging). New offset is snapped to a line boundary so the next
+    /// incremental tick starts clean. `reason` is for the perf trace only.
+    fn heal_with_full_reindex(
+        &self,
+        session_id: &str,
+        sessions_dir: &Path,
+        reason: &'static str,
+    ) -> Result<(), String> {
+        self.drop_session_offset(session_id);
+        let indexed = self.full_reindex_session(session_id, sessions_dir)?;
+        if indexed {
+            let jsonl_path = sessions_dir.join(format!("{}.jsonl", session_id));
+            if let Ok(meta) = jsonl_path.metadata() {
+                let aligned = snap_offset_back_to_line_start(&jsonl_path, meta.len()).unwrap_or(0);
+                if aligned > 0 {
+                    self.write_session_offset(session_id, aligned);
+                }
+            }
+        }
+        ulog_info!(
+            "[search] healed session {} via full reindex (reason={}, indexed={})",
+            session_id,
+            reason,
+            indexed
+        );
+        Ok(())
+    }
+
     /// Append-only path: read JSONL bytes in `[from, to)` and add a doc per
     /// new message line. Assumes line boundaries are aligned with `from`
     /// (true because `saveSessionMessages` is append-only of complete lines
@@ -363,11 +407,8 @@ impl SessionIndex {
         let chunk = match std::str::from_utf8(&bytes) {
             Ok(s) => s,
             Err(_) => {
-                // Multi-byte split right at `from` — fall back to full rebuild.
-                self.drop_session_offset(session_id);
-                if self.full_reindex_session(session_id, sessions_dir)? {
-                    self.write_session_offset(session_id, to);
-                }
+                // Multi-byte split right at `from`/`to` — fall back to full rebuild.
+                self.heal_with_full_reindex(session_id, sessions_dir, "utf8_boundary")?;
                 emit_perf_trace(
                     PerfTrace::new(PerfTraceName::StorageIo, "search_reindex_incremental")
                         .duration_ms(elapsed_ms(trace_started))
@@ -471,6 +512,7 @@ impl SessionIndex {
         let mut next_offset = from;
         let mut cursor = 0u64;
         let mut blocked_reason: Option<&'static str> = None;
+        let mut corrupt = false;
         for segment in chunk.split_inclusive('\n') {
             let segment_len = segment.len() as u64;
             if !segment.ends_with('\n') {
@@ -488,13 +530,22 @@ impl SessionIndex {
             let msg: serde_json::Value = match serde_json::from_str(line) {
                 Ok(v) => v,
                 Err(e) => {
-                    blocked_reason = Some("json_parse_error");
+                    // A complete (newline-terminated) line that fails to parse
+                    // means the JSONL is corrupt or `from` is not on a line
+                    // boundary — NOT a benign partial flush (that path is
+                    // `partial_line` above). Advancing is unsafe and retrying
+                    // from the same offset wedges indexing forever (the old
+                    // bug: `incremental parse failed ... at offset 455062`
+                    // repeating every watcher tick, session never re-indexed).
+                    // Commit nothing; heal via a full rebuild that tolerates
+                    // bad lines and resets the offset.
                     ulog_warn!(
-                        "[search] incremental parse failed for session {} at offset {}: {}",
+                        "[search] incremental parse failed for session {} at offset {}: {} — falling back to full reindex",
                         session_id,
                         from + cursor.saturating_sub(segment_len),
                         e
                     );
+                    corrupt = true;
                     break;
                 }
             };
@@ -520,6 +571,22 @@ impl SessionIndex {
             ));
             indexed_count += 1;
             next_offset = line_end_offset;
+        }
+
+        if corrupt {
+            // Drop the uncommitted writer first — nothing staged is persisted,
+            // and `full_reindex_session` re-locks `self.writer`.
+            drop(writer);
+            self.heal_with_full_reindex(session_id, sessions_dir, "json_parse_error")?;
+            emit_perf_trace(
+                PerfTrace::new(PerfTraceName::StorageIo, "search_reindex_incremental")
+                    .duration_ms(elapsed_ms(trace_started))
+                    .session_id(Some(session_id))
+                    .size_bytes(to.saturating_sub(from))
+                    .status("ok")
+                    .detail("reason", "json_parse_error_fallback_full_reindex"),
+            );
+            return Ok(());
         }
 
         writer
@@ -846,6 +913,20 @@ fn snap_offset_back_to_line_start(path: &Path, end: u64) -> Result<u64, String> 
         // unterminated line. Treat end as line-aligned and let the next
         // incremental parse error out cleanly if it still is mid-line.
         None => Ok(end),
+    }
+}
+
+/// Whether `offset` sits immediately after a `\n` (a valid incremental read
+/// start). `offset == 0` is the file start and always counts as aligned.
+/// Read errors / short reads report `false` so the caller falls back to a full
+/// rebuild — never trust an offset we cannot prove is on a line boundary.
+fn offset_is_line_aligned(path: &Path, offset: u64) -> bool {
+    if offset == 0 {
+        return true;
+    }
+    match read_jsonl_range(path, offset - 1, offset) {
+        Ok(bytes) => bytes.first() == Some(&b'\n'),
+        Err(_) => false,
     }
 }
 
@@ -1368,6 +1449,108 @@ mod tests {
         let result = index.search("latercompleted", 10).unwrap();
         assert_eq!(result.total_count, 1);
         assert_eq!(result.hits[0].session_id, session_id);
+    }
+
+    #[test]
+    fn offset_is_line_aligned_detects_boundary() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("session.jsonl");
+        fs::write(&path, b"alpha\nbeta\n").unwrap();
+
+        assert!(offset_is_line_aligned(&path, 0)); // file start
+        assert!(offset_is_line_aligned(&path, 6)); // right after "alpha\n"
+        assert!(!offset_is_line_aligned(&path, 3)); // mid "alpha"
+        assert!(!offset_is_line_aligned(&path, 8)); // mid "beta"
+    }
+
+    // Regression: a saved offset left mid-line by an older writer used to make
+    // the incremental tail-read start on a JSON fragment → parse error → break
+    // → offset never advances → the session re-fails on every watcher tick and
+    // never indexes again (live: "incremental parse failed ... at offset
+    // 455062" repeating thousands of times/day). Now a non-aligned offset
+    // falls through to a full rebuild that re-derives aligned work + offset.
+    #[test]
+    fn reindex_recovers_from_midline_saved_offset() {
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("data");
+        let sessions_dir = data_dir.join("sessions");
+        fs::create_dir_all(&sessions_dir).unwrap();
+        let session_id = "midline-offset-session";
+        write_session_metadata(&data_dir, session_id);
+
+        let first = message_line("m1", "firstrecoverable searchable text");
+        let jsonl_path = sessions_dir.join(format!("{}.jsonl", session_id));
+        fs::write(&jsonl_path, &first).unwrap();
+
+        let index = SessionIndex::new(temp.path().join("index")).unwrap();
+        index.reindex_session(session_id, &sessions_dir).unwrap();
+        assert_eq!(index.search("firstrecoverable", 10).unwrap().total_count, 1);
+
+        // Simulate a corrupt mid-line offset (points into m1's body, not after \n).
+        index.write_session_offset(session_id, 8);
+        assert!(!offset_is_line_aligned(&jsonl_path, 8));
+
+        // New message appended after the bad offset.
+        let mut file = OpenOptions::new().append(true).open(&jsonl_path).unwrap();
+        file.write_all(message_line("m2", "secondrecovered searchable text").as_bytes())
+            .unwrap();
+        drop(file);
+
+        index.reindex_session(session_id, &sessions_dir).unwrap();
+
+        // Recovered: offset re-aligned, both old + new messages searchable.
+        let aligned = index.read_session_offset(session_id);
+        assert!(offset_is_line_aligned(&jsonl_path, aligned));
+        assert_eq!(index.search("firstrecoverable", 10).unwrap().total_count, 1);
+        assert_eq!(index.search("secondrecovered", 10).unwrap().total_count, 1);
+
+        // And a further append takes the normal incremental path (no re-wedge).
+        let mut file = OpenOptions::new().append(true).open(&jsonl_path).unwrap();
+        file.write_all(message_line("m3", "thirdafterheal searchable text").as_bytes())
+            .unwrap();
+        drop(file);
+        index.reindex_session(session_id, &sessions_dir).unwrap();
+        assert_eq!(index.search("thirdafterheal", 10).unwrap().total_count, 1);
+    }
+
+    // Regression: an aligned offset followed by a newly appended *complete but
+    // corrupt* line must not permanently block the session. Before the fix the
+    // parse error broke out and left the offset parked, re-failing forever.
+    // Now it heals via full reindex (which tolerates bad lines) and moves on.
+    #[test]
+    fn reindex_recovers_from_corrupt_complete_line() {
+        let temp = tempfile::tempdir().unwrap();
+        let data_dir = temp.path().join("data");
+        let sessions_dir = data_dir.join("sessions");
+        fs::create_dir_all(&sessions_dir).unwrap();
+        let session_id = "corrupt-line-session";
+        write_session_metadata(&data_dir, session_id);
+
+        let jsonl_path = sessions_dir.join(format!("{}.jsonl", session_id));
+        fs::write(&jsonl_path, message_line("m1", "baselineunique text")).unwrap();
+
+        let index = SessionIndex::new(temp.path().join("index")).unwrap();
+        index.reindex_session(session_id, &sessions_dir).unwrap();
+        assert_eq!(index.search("baselineunique", 10).unwrap().total_count, 1);
+
+        // Append a newline-terminated but non-JSON line, then a good line.
+        let mut file = OpenOptions::new().append(true).open(&jsonl_path).unwrap();
+        file.write_all(b"{this is not valid json}\n").unwrap();
+        file.write_all(message_line("m2", "postcorrupt searchable text").as_bytes())
+            .unwrap();
+        drop(file);
+
+        index.reindex_session(session_id, &sessions_dir).unwrap();
+
+        // Session is not wedged: the later good line is searchable.
+        assert_eq!(index.search("postcorrupt", 10).unwrap().total_count, 1);
+        // A subsequent append still indexes (proves offset advanced past the bad line).
+        let mut file = OpenOptions::new().append(true).open(&jsonl_path).unwrap();
+        file.write_all(message_line("m3", "aftercorrupt searchable text").as_bytes())
+            .unwrap();
+        drop(file);
+        index.reindex_session(session_id, &sessions_dir).unwrap();
+        assert_eq!(index.search("aftercorrupt", 10).unwrap().total_count, 1);
     }
 
     // 2026-09-19: title change contract was rewritten. Old behavior called

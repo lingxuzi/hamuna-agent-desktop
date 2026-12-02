@@ -115,13 +115,31 @@ type StatusReadResult =
   | { kind: 'cancelled' }
   | { kind: 'timeout' };
 
+/**
+ * One status read is allowed even after the owner-created grace has expired.
+ *
+ * WHY: `deadlineAt` bounds how long a turn may *wait*, not whether it may look.
+ * The observation runs at the next turn dispatch, which can be minutes or hours
+ * after the owner was created (config push at 09:39, user speaks at 09:41; or
+ * the laptop sleeps overnight and the user messages on wake). With the old
+ * `remainingMs <= 0 → timeout` short-circuit the status map was never read at
+ * all, so servers that had connected long ago were reported `degraded` — the AI
+ * then worked the whole turn believing its MCP tools were broken, which reads
+ * exactly like "the reply ignores my tools / the turn does nothing".
+ *
+ * The probe still has to be bounded (a wedged control RPC must not pin the
+ * turn), so it gets a fixed short window instead of the remaining budget.
+ */
+const EXPIRED_DEADLINE_PROBE_MS = 1_000;
+
 function readStatusesUntil(
   owner: McpPrewarmOwner,
   now: () => number,
   signal?: AbortSignal,
+  windowMs?: number,
 ): Promise<StatusReadResult> {
   if (signal?.aborted) return Promise.resolve({ kind: 'cancelled' });
-  const remainingMs = owner.deadlineAt - now();
+  const remainingMs = windowMs ?? owner.deadlineAt - now();
   if (remainingMs <= 0) return Promise.resolve({ kind: 'timeout' });
 
   return new Promise((resolve) => {
@@ -200,6 +218,10 @@ export async function awaitMcpPrewarm(params: {
     return { state: 'ready', elapsedMs: elapsedMs(owner, now) };
   }
 
+  // An expired budget has already cost the turn its grace time; it must not
+  // ALSO cost it the truth. See EXPIRED_DEADLINE_PROBE_MS.
+  let expiredProbeUsed = false;
+
   while (true) {
     if (params.signal?.aborted) {
       throw new Error('MCP pre-warm wait cancelled');
@@ -211,16 +233,25 @@ export async function awaitMcpPrewarm(params: {
         elapsedMs: elapsedMs(owner, now),
       };
     }
-    if (now() >= owner.deadlineAt) {
-      return {
-        state: 'degraded',
-        reason: 'timeout',
-        servers: lastObserved,
-        elapsedMs: elapsedMs(owner, now),
-      };
+    const budgetExpired = now() >= owner.deadlineAt;
+    if (budgetExpired) {
+      if (expiredProbeUsed) {
+        return {
+          state: 'degraded',
+          reason: 'timeout',
+          servers: lastObserved,
+          elapsedMs: elapsedMs(owner, now),
+        };
+      }
+      expiredProbeUsed = true;
     }
 
-    const read = await readStatusesUntil(owner, now, params.signal);
+    const read = await readStatusesUntil(
+      owner,
+      now,
+      params.signal,
+      budgetExpired ? EXPIRED_DEADLINE_PROBE_MS : undefined,
+    );
     if (read.kind === 'cancelled') throw new Error('MCP pre-warm wait cancelled');
     if (!sameOwner(params.getOwner(), owner)) {
       return {

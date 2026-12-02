@@ -28,7 +28,15 @@ import {
 } from '../proxy-state';
 import { isProviderReasoningEffortSupported } from '../../shared/reasoningEffort';
 
-const DEFAULT_TIMEOUT = 300_000; // 5 minutes
+// Time to first byte from upstream. Measured across 2083 real bridge requests
+// (unified logs 2026-11-02..12-02): p50=4.7s, p90=15.5s, p99=20.3s, max=55.3s,
+// zero samples above 60s. The old 300s let a genuinely-dead upstream pin the
+// turn for 5 minutes with no distinguishable UI — that is the "message sent,
+// nothing ever happens" report. 90s keeps ~1.6x headroom over the observed max
+// so no legitimate slow request is cut off, while a hung upstream fails fast
+// enough for the SDK retry path to surface a real error.
+export const DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS = 90_000;
+const DEFAULT_TIMEOUT = DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS;
 const THOUGHT_SIG_CACHE_MAX = 500; // Max cached thought_signatures to prevent unbounded growth
 
 export function shouldSendProviderReasoningEffort(

@@ -78,6 +78,23 @@ describe('MessageList footer status positioning', () => {
     expect(row.compareDocumentPosition(spacer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // Regression: `showStatus` used to gate on `isLoading` alone, which only flips
+  // when the first streaming event lands. Between "user pressed send" and
+  // "upstream returned its first byte" the turn was completely silent — the
+  // exact 5-minute black hole users reported as "message sent, no reaction,
+  // resend does nothing". `isStreaming` carries the broader turn-active signal.
+  it('shows the status row while the turn is active even before the first stream event', () => {
+    renderList({ isLoading: false, isStreaming: true, sessionState: 'running' });
+
+    expect(document.querySelector('[data-chat-status-row]')).toBeInTheDocument();
+  });
+
+  it('hides the status row when the turn is neither streaming nor loading', () => {
+    renderList({ isLoading: false, isStreaming: false, sessionState: 'idle' });
+
+    expect(document.querySelector('[data-chat-status-row]')).not.toBeInTheDocument();
+  });
+
   it('uses the same footer slot for idle system notices', () => {
     renderList({
       systemNotice: { kind: 'compact', level: 'success', message: 'Saved' },

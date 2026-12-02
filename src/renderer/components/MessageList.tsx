@@ -308,7 +308,17 @@ const MessageList = memo(function MessageList({
     );
   }, [pendingExitPlanMode, onExitPlanModeApprove, onExitPlanModeReject]);
 
-  const showStatus = isLoading || !!systemStatus;
+  // `isLoading` flips only when the FIRST streaming event lands (thinking-start /
+  // message-chunk / tool-use-start) — see TabProvider's `setIsLoading(true)` sites,
+  // all inside SSE handlers. So between "user pressed send" and "upstream returned
+  // its first byte" it stays false and this row vanished entirely, leaving the
+  // whole turn silent while the bridge waited on a hung upstream (the 5-minute
+  // "message sent, nothing ever happens" report). `isStreaming` carries the
+  // broader turn-active signal (isLoading || sessionState running/starting) the
+  // chat input already trusts, so the row appears from the moment the backend
+  // accepts the turn. System status stays independent — compacting/api_retry must
+  // surface even with no turn active.
+  const showStatus = isLoading || isStreaming || !!systemStatus;
   // (issue #174) During 'starting' the SDK subprocess is alive but hasn't
   // sent system_init — the random "苦思冥想中…" line would falsely imply the
   // model is already thinking. Surface a startup-specific hint instead.

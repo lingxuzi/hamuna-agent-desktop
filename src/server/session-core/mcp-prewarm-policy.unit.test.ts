@@ -246,4 +246,46 @@ describe('MCP soft pre-warm policy', () => {
       now: () => 100,
     })).resolves.toEqual({ state: 'ready', elapsedMs: 100 });
   });
+
+  // Regression: the expired-deadline path used to short-circuit to `timeout`
+  // WITHOUT reading the status map. The owner is created when a config push (or
+  // a pre-warm) installs the MCP map — often minutes or hours before the user
+  // actually sends a message (observed: owner 09:39:24, message 09:41:21;
+  // and a 8.7h laptop-sleep gap). Every server had long since connected, yet
+  // the turn was told they were all missing, so the AI spent the whole turn
+  // believing its tools were broken — indistinguishable from "the reply did
+  // nothing". An expired budget must cost the turn its grace time, not the truth.
+  it('still reads the status map once after the owner budget expired', async () => {
+    const current = owner({
+      startedAt: 0,
+      deadlineAt: 10_000,
+      statuses: async () => [{ name: 'fs', status: 'connected' }],
+    });
+
+    await expect(awaitMcpPrewarm({
+      owner: current,
+      getOwner: () => current,
+      now: () => 31_189_087,
+    })).resolves.toMatchObject({ state: 'ready' });
+  });
+
+  it('degrades on an expired budget only after one bounded probe', async () => {
+    const current = owner({
+      startedAt: 0,
+      deadlineAt: 10_000,
+      statuses: async () => [{ name: 'fs', status: 'pending' }],
+    });
+
+    await expect(awaitMcpPrewarm({
+      owner: current,
+      getOwner: () => current,
+      now: () => 60_000,
+      sleep: async () => undefined,
+    })).resolves.toEqual({
+      state: 'degraded',
+      reason: 'timeout',
+      servers: [{ id: 'fs', status: 'pending' }],
+      elapsedMs: 60_000,
+    });
+  });
 });

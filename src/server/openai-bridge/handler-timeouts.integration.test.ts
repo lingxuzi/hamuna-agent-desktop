@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createBridgeHandler } from './handler';
+import { createBridgeHandler, DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS } from './handler';
 import type { AnthropicRequest } from './types/anthropic';
 
 const requestBody: AnthropicRequest = {
@@ -18,6 +18,16 @@ describe('OpenAI bridge timeout ownership', () => {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server!.close(() => resolve()));
     server = undefined;
+  });
+
+  // Regression: the default was 300_000 (5 min). Measured TTFT across 2083 real
+  // bridge requests never exceeded 55.3s, so a 5-minute window only ever bought
+  // a long, silent hang when upstream died — the user-visible "message sent,
+  // nothing happens" symptom. Pin the calibrated default so a future edit can't
+  // quietly restore the hang without failing this test.
+  it('defaults the headers timeout well below the old 5-minute window', () => {
+    expect(DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS).toBe(90_000);
+    expect(DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS).toBeLessThan(300_000);
   });
 
   it('keeps a bounded timeout for response headers', async () => {
