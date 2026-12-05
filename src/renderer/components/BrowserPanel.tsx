@@ -369,6 +369,39 @@ export default function BrowserPanel({
     return () => ac.abort();
   }, [tabId, setActiveTabId]);
 
+  // ── Tab closed from Rust ──
+  //
+  // `hamuna browser close` tears down this session's tabs without going
+  // through `handleCloseTab` — Rust removes the webview and announces it
+  // here. The strip has to follow, or it keeps a row that addresses a dead
+  // webview. Promotion mirrors `close_tab`: it picks the newest remaining tab,
+  // and this list is in creation order, so `remaining.at(-1)` is the same tab
+  // Rust selects and its `browser:tab-selected` event lands on an already
+  // consistent strip.
+  useEffect(() => {
+    const ac = new AbortController();
+
+    void listenWithCleanup<string>(`browser:tab-closed:${tabId}`, (event) => {
+      const closedId = event.payload;
+      if (!closedId) return;
+      const remaining = tabsRef.current.filter((tab) => tab.id !== closedId);
+      if (remaining.length === tabsRef.current.length) return;
+      setTabs(remaining);
+      if (remaining.length === 0) {
+        // Nothing left to show — the browser panel itself goes away.
+        onClose();
+        return;
+      }
+      if (activeTabIdRef.current === closedId) {
+        const promoted = remaining[remaining.length - 1];
+        setActiveTabId(promoted.id);
+        onUrlChangeRef.current?.(promoted.url);
+      }
+    }, ac.signal);
+
+    return () => ac.abort();
+  }, [tabId, setTabs, setActiveTabId, onClose]);
+
   // ── Agent-requested extra tab ──
   //
   // The agent asks for a tab by URL; the renderer is the only side that can

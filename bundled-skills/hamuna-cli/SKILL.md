@@ -639,6 +639,9 @@ hamuna im readme                                      # 拉 IM 工具完整文�
 - 需要落到某个工作区的登录态时传 `--workspace <路径>`（不传就取当前会话的工作区；
   两者都没有时建采集器会被**拒绝**——宁可不建，也不进共享 profile 丢登录态）
 - 采集器闲置 **10 分钟**自动关闭；下次命令会重新建一个
+- **采集完自己关掉**（`hamuna browser close`）。10 分钟兜底只收得住隐藏采集器：
+  面板标签页永远不会被自动回收，采集器一旦被接管到托盘板子上也不再被回收。
+  每个遗留的 webview 都是一整个浏览器进程，还押着那个工作区的数据目录。
 - **发布不走隐藏通道**：`browser publish` 必须在有面板的会话里发，让人能看见授权链
 
 ```bash
@@ -668,7 +671,18 @@ printf %s "$PASSWORD" | hamuna browser login --user me@example.com --password-st
 hamuna browser open https://example.com --new-tab  # 在新标签页打开（当前页不变）
 hamuna browser tabs                             # 列出当前打开的标签页
 hamuna browser select --tab 0                   # 把第 0 个标签页切到最前
+hamuna browser close                            # 用完就关：关掉本会话的全部浏览器
 ```
+
+**`browser close` 的边界：**
+
+- 关的是**当前会话名下**的浏览器（面板标签页 + 隐藏采集器都算）。别的会话、别的
+  工作区的不动。
+- **必须带会话身份**（CLI 从 `HAMUNA_SESSION_ID` 自动取）。拿不到就报错，不会退化成
+  「关掉全 App 最近用过的那个浏览器」——那会把别人的页面关掉。
+- **用户正看着的采集器不动。** 采集器板正显示某一页时（用户可能正在扫码登录），
+  那一条会被保留并在输出里说明原因。面板标签页照关——它本来就是这次任务开出来的。
+- 没有浏览器在开时正常返回，不算失败。
 
 **点击：**
 - `click` 的返回里带 `changed`：`true` 页面变了，`false` 点到了但页面没反应，`null` 读不回来。**`false` 不是失败重试的信号** —— 是"先 `browser read` 看一眼，别原地再点一次"

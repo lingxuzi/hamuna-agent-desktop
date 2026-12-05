@@ -27,6 +27,7 @@ description: >-
 1. **先自己读** —— 进创作者后台的数据页（`hamuna platforms <id> --json` 里的 `analyticsUrl`；
    这个字段没核实过，就从 `creatorHomeUrl` 出发用 `hamuna browser open` 现场找入口，
    找到把路径记进 `memory/topics/<平台>.md`），`hamuna browser read` 取数字
+   **采完关掉：`hamuna browser close`。** 自动回收只覆盖隐藏采集器闲置十分钟那一种。
 2. **读不到就问** —— 请用户给截图 / 数字
 3. 把数字录进去
 

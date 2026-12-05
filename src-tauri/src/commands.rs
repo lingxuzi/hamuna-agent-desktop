@@ -2417,7 +2417,11 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // concluded the feature was broken. An install that keeps the old CLI has no
 // verb at all for connect / token / credits / models / select-model, and the
 // generation script has nothing to ask for a Bearer.
-const CLI_VERSION: &str = "64";
+// 82: `browser close`. Before it, an agent that finished a collection run had
+// no way to give the webview back — the only reaper skipped panel tabs and any
+// collector the board was showing, so the process (and the workspace's data
+// store) outlived the turn. A CLI that does not know the verb cannot free it.
+const CLI_VERSION: &str = "82";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2716,7 +2720,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // and only the doc can tell an agent that captaining credentials is the app's
 // job, not the workspace's.
 //
-const SYSTEM_SKILLS_VERSION: &str = "91";
+const SYSTEM_SKILLS_VERSION: &str = "109";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3438,8 +3442,8 @@ mod system_skills_tests {
         // says the request was rejected and points at the login wall, instead
         // of printing `(empty body)` for the agent to record a fabricated 0;
         // 89 documents that.
-        assert_eq!(CLI_VERSION, "63");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "90");
+        assert_eq!(CLI_VERSION, "82");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "109");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

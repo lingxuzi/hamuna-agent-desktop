@@ -472,6 +472,103 @@ pub async fn browser_select_handler(Json(input): Json<BrowserRequest>) -> Json<s
     )
 }
 
+/// `POST /api/browser/close` — tear down this session's browsers.
+///
+/// The missing verb on the agent's side: it could open a panel or spawn a
+/// hidden collector, but had no way to give either back. The only reaper was
+/// the ten-minute idle sweep, which never touches a panel tab and skips any
+/// collector the board is holding — so a collection run left a live
+/// WebKit/WebView2 process (and the workspace's data store) behind for as long
+/// as the Chat stayed open.
+///
+/// Strict about the session id, unlike `state` / `tabs`: the loose path falls
+/// back to "whichever browser was used last", and closing *that* would take
+/// down a browser belonging to another workspace.
+///
+/// One tab is deliberately left alone: a collector the board is currently
+/// showing. `board_visible` means the user pulled that page into the tray
+/// board and may be half-way through typing a login into it — that page is
+/// theirs, not the agent's scratch space. Everything else of this owner goes,
+/// including panel tabs (the renderer drops them from the strip on the
+/// `browser:tab-closed` event).
+///
+/// The gate is `board_visible`, not `is_user_watching`: a panel tab on screen
+/// is exactly what the caller asked to close (the agent opened that split to
+/// publish, and "done" means giving it back), while `is_user_watching` would
+/// refuse in that case and make `close` a no-op for every Chat session.
+pub async fn browser_close_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    if input.session_id.trim().is_empty() {
+        return Json(
+            serde_json::to_value(BrowserResponse::err(
+                "browser close needs a Chat session id — it must not close another workspace's browser. Pass --session <id>.",
+            ))
+            .unwrap_or_default(),
+        );
+    }
+
+    let manager = match get_browser_manager() {
+        Some(manager) => manager,
+        None => {
+            return Json(
+                serde_json::to_value(BrowserResponse::err("Browser manager not initialized"))
+                    .unwrap_or_default(),
+            )
+        }
+    };
+    let app = match get_app_handle() {
+        Some(app) => app,
+        None => {
+            return Json(
+                serde_json::to_value(BrowserResponse::err("App handle not initialized"))
+                    .unwrap_or_default(),
+            )
+        }
+    };
+    let owner = match resolve_owner(&input.session_id).await {
+        Ok(owner) => owner,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let tabs = manager.tabs_of_owner(&owner).await;
+    let mut closed: Vec<serde_json::Value> = Vec::new();
+    let mut skipped: Vec<serde_json::Value> = Vec::new();
+
+    for (tab_id, session) in tabs {
+        let url = manager.url_of(&tab_id).unwrap_or_default();
+        let surface = if session.is_headless() { "collector" } else { "panel" };
+        if session.is_headless() && session.is_board_visible() {
+            skipped.push(serde_json::json!({
+                "url": url,
+                "surface": surface,
+                "reason": "the collector board is showing this page — the user may be using it",
+            }));
+            continue;
+        }
+        if manager.close_tab(&app, &tab_id).await.is_some() {
+            closed.push(serde_json::json!({ "url": url, "surface": surface }));
+        }
+    }
+
+    ulog_info!(
+        "[browser] closed {} browser tab(s) for session {} ({} kept)",
+        closed.len(),
+        input.session_id,
+        skipped.len()
+    );
+
+    Json(
+        serde_json::to_value(BrowserResponse::ok(
+            serde_json::json!({
+                "closed": closed,
+                "count": closed.len(),
+                "skipped": skipped,
+            }),
+            false,
+        ))
+        .unwrap_or_default(),
+    )
+}
+
 /// `POST /api/browser/navigate` — open a URL in the embedded browser.
 ///
 /// When the Chat has no browser session yet, the handler asks the renderer
@@ -1786,6 +1883,24 @@ mod tests {
         assert!(!has_landed(None, true, ""));
         assert!(!has_landed(None, false, "https://example.com/new"));
         assert!(has_landed(None, true, "https://example.com/new"));
+    }
+
+    /// `close` is the one browser verb that can destroy another workspace's
+    /// state, so it must never take the "whichever browser was used last"
+    /// fallback. Pinning this at the handler boundary — not inside
+    /// `resolve_owner` — is deliberate: someone relaxing `resolve_owner` for
+    /// `state` / `tabs` must not thereby make `close` act across workspaces.
+    #[tokio::test]
+    async fn close_refuses_an_empty_session_id_before_resolving_an_owner() {
+        let input: super::BrowserRequest =
+            serde_json::from_value(serde_json::json!({})).expect("every field defaults");
+        let axum::Json(body) = super::browser_close_handler(axum::Json(input)).await;
+        assert_eq!(body["ok"], serde_json::json!(false), "empty id must be refused: {body}");
+        let error = body["error"].as_str().expect("the refusal carries a message");
+        assert!(
+            error.contains("session id"),
+            "the error has to name what is missing: {error}"
+        );
     }
 
     /// The whole point of the typed search: the query never rides in a URL.

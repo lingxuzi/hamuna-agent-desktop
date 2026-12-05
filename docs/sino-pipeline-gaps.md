@@ -55,6 +55,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **O1** | 整条链**从没真跑过一遍** | 🚧 进行中 | 2026-11-29 真跑通 **signal → topic 段**（热点扫 51 条 + 对标 54 条 DOM 采集 + 两支爆款视频下载拆帧 + 3 候选 → 四门 → 七维 → 自我批判 → 落库 1 条 `source=benchmark` 选题）。剩下 produce → schedule → publish → review 未跑。详见下方 O1 条目。 |
 | **O2** | video-canvas 通道未端到端验证 | 🚧 进行中 | OAuth 连接已真实接通（授权码 → 换令牌 → `models`/`credits` 200 → refresh 自愈实测）。**还差 `upload → create → poll → download`**：要等用户在面板定 `form=video_aigc` 并投真实物料。详见下方 O2 条目。 |
 | **R2** | 复盘缺确定性算分层：互动率 / 爆款组 / 提升倍数全靠心算，`--sampledCount` / `--confidence` 说的分母只能靠嘴说 | 🚧 进行中 | 2026-12-06 落了 `references/scoring.mjs`（去重 + 互动分 + 平台分组 + 爆款组 + 分组对比），但**还没用真实复盘数据验证** —— 台账里还没有真 review。详见下方 R2 条目。 |
+| **G20** | 采完不关浏览器：agent 侧根本没有 close 入口 | ✅ 已闭合（2026-12-05） | 三层都缺：CLI 无 `close` 动词、Sidecar 无 `close` 分支、Rust Management API 无 `/api/browser/close`。唯一的兜底是 idle reaper，而它**只收隐藏采集器**（面板永不回收、被板子接管的采集器也不回收）。详见下方 G20 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
 
@@ -420,6 +421,58 @@ host、去 `www.` 一次、去默认端口、去 fragment、去尾斜杠一层�
 
 **残留**：小红书精确数通道未核实（App 未运行，探测没做成）；Q1a 的「冷启动引导问法」
 本身在 `ops-benchmark` 四步里已够用，没另加流程。
+
+### G20 · 采完不关浏览器：agent 侧根本没有 close 入口 ✅ 已闭合（2026-12-05）
+
+**故障模式**：Sino 每一轮都要开浏览器 —— 扫热榜、读对标主页、拉数据页、抓评论。
+每一页都是一整个 WebKit / WebView2 进程，还押着这个工作区的浏览器数据目录。
+
+采完之后没有任何东西收得回来。agent 侧三层都缺这个动词：
+
+| 层 | 现状 |
+|---|---|
+| CLI | `hamuna browser` 有 open / tabs / select / read / …，没有 close |
+| Sidecar | `handleBrowserAction` 的 switch 没有 `close` 分支 |
+| Rust Management API | 18 条 `/api/browser/*` 路由，没有 close |
+
+Rust 里确实有 `cmd_browser_close_tab` / `cmd_browser_close_owner`，但它们是 Tauri command，
+只给渲染器用（关面板、面板卸载时清理），agent 拿不到 browser tab id。
+
+**唯一兜底是 idle reaper，它只覆盖三分之一的情况。** `stale_collectors` 收的是
+`headless && !board_visible` 且带时间戳的：面板标签页永远不回收（面板关了走的是
+`cmd_browser_close_owner`，面板开着就一直活）；采集器一旦被用户从托盘接管到板子上
+（`board_visible`）也不再回收。会话结束也不回收 —— `session_lifecycle.rs` 与
+`sidecar/manager.rs` 都不引用 browser。所以一次采集中途停止、或者用户接管看了一眼之后
+就把板子收起来，那个 webview 会一直活到 App 退出。
+
+**改成什么**：
+
+- Rust `browser_api.rs::browser_close_handler`（`POST /api/browser/close`）。要求非空
+  session id —— `resolve_owner` 空 id 会兜底到 `any_owner()`（全 App 最近用过的浏览器），
+  关掉那个可能就是别的工作区正在登录的页面。逐条 `BrowserManager::close_tab` 出注册表，
+  走的是与 `close_tab` command、reaper 相同的那条路，不留幽灵 tab。
+- **保留一条：`board_visible` 的采集器。** 板子正显示那一页，人可能正在扫码 / 输验证码，
+  那是人的页面。跳过的条目带原因回给调用方，否则下一次 `browser list` 看起来像没关。
+  判据用 `board_visible` 而不是 `is_user_watching`：面板分屏是 agent 这次任务开出来的，
+  「做完了」就该还回去，拿 `is_user_watching` 会让 Chat 会话里的 close 永远无效。
+- `BrowserManager::close_tab` 补 emit `browser:tab-closed:{owner}`。原来它只对 headless
+  发 `collector-board:changed`，非 headless 一个事件都不发 —— 因为以前只有渲染器自己调
+  close，strip 自己就更新了。现在 Rust 能单方面关面板 tab，不发事件 strip 就留下一个
+  指向已销毁 webview 的行。`BrowserPanel.tsx` 监听该事件：从列表移除、活动 tab 被关时
+  提升 `remaining.at(-1)`（与 `close_tab` 的提升规则一致，`tabs_of_owner` 按 createdAt 升序）、
+  最后一个被关时 `onClose()`。
+- Sidecar `handleBrowserClose` + `case 'close'` + default 文案补动词。
+- CLI `buildRoute` 默认分支已经能产出 `browser/close`，`buildRequestBody` 靠 browser 分支
+  末尾的 `return base` 兜住，实际只改 `printBrowserResult`（打 closed / kept 两段）与
+  `TOP_HELP`。
+- 文档：`hamuna-cli/SKILL.md` 的 browser 段（新增「采集完自己关掉」+ close 边界）、
+  sino `CLAUDE.md` 速查表、`05-OPS.md` 新节「采集完就把浏览器关掉」、
+  `ops-signal`（取数表第三步）、`ops-review`（取数段）。
+- 版本：`CLI_VERSION` **82** / `SYSTEM_SKILLS_VERSION` **109**（Rust 常量、Rust 断言、TS 常量）。
+
+**为什么不是「定时清理」**：加一个更勤的 reaper 是在症状上叠一层 scheduler —— 它依然猜
+不到「这一轮用完了」，只是猜得更频繁，代价是可能关掉用户刚接管的那一页。缺的是动词，
+补的是动词。
 
 ### G13 · 采集器 cookie 没共享工作区 ✅
 

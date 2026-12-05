@@ -342,7 +342,7 @@ Usage: hamuna <command> [options]
 
 Commands:
   mcp       Manage MCP tool servers
-  browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit/net)
+  browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit/net/close)
   vision    Official image-understanding CLI tool
   tool      Manage registered CLI tools (Lab-gated; enable in Settings first)
   model     Manage model providers
@@ -387,6 +387,7 @@ Examples:
   hamuna browser open https://example.com --new-tab   # open it in a new tab
   hamuna browser tabs                           # list the open tabs
   hamuna browser select --tab 0                 # bring tab 0 to the front
+  hamuna browser close                          # close this session's browsers when done
   hamuna browser read                           # current page as markdown
   hamuna browser scroll --down 3                # mouse wheel: 3 notches down
   hamuna browser scroll --delta 800             # trackpad: 800 pixels
@@ -2407,6 +2408,29 @@ function printBrowserResult(action: string, result: Record<string, unknown>, fla
     console.log(`✓ opened ${url}`);
     if (data.opened === true) {
       console.log('  (the browser panel was opened for this session)');
+    }
+    return;
+  }
+
+  if (action === 'close') {
+    const closed = Array.isArray(data.closed) ? data.closed : [];
+    const skipped = Array.isArray(data.skipped) ? data.skipped : [];
+    if (!closed.length) {
+      console.log('(no browser was open for this session)');
+    }
+    for (const item of closed) {
+      if (!item || typeof item !== 'object') continue;
+      const entry = item as Record<string, unknown>;
+      const surface = typeof entry.surface === 'string' ? entry.surface : 'browser';
+      console.log(`✓ closed ${surface} ${String(entry.url ?? '')}`);
+    }
+    // Skipping is not a failure, but the agent has to know why the tab is
+    // still there — otherwise the next `browser list` looks like close did
+    // nothing.
+    for (const item of skipped) {
+      if (!item || typeof item !== 'object') continue;
+      const entry = item as Record<string, unknown>;
+      console.log(`- kept ${String(entry.url ?? '')}: ${String(entry.reason ?? '')}`);
     }
     return;
   }

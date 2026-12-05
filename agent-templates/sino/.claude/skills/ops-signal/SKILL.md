@@ -25,7 +25,7 @@ hamuna ops list direction --json   # 每个平台的定位：判断关联度的�
 
 | 场景 | 怎么取 |
 |---|---|
-| Chat 会话（人就在旁边，浏览器分屏可开） | `hamuna browser open <热榜URL>` → `hamuna browser read` |
+| Chat 会话（人就在旁边，浏览器分屏可开） | `hamuna browser open <热榜URL>` → `hamuna browser read` → `hamuna browser close` |
 | 定时任务 / 心跳 / IM（无人值守） | `curl` 打 newsnow 聚合接口 |
 
 **为什么无人值守不用 `browser open`：** 那种会话没有 Chat 标签页，没人认领会「请开面板」的事件，

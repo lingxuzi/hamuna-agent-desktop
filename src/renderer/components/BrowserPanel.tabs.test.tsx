@@ -243,6 +243,70 @@ describe('BrowserPanel tab strip', () => {
     expect(container.querySelector(`button[aria-label="${label('newTab')}"]`)).toBeNull();
   });
 
+  // `hamuna browser close` removes the webview on the Rust side and announces
+  // it here — nothing in the renderer called `cmd_browser_close_tab`, so the
+  // strip has to learn about the closure from the event alone.
+  it('drops a tab closed from Rust and promotes the newest remaining one', async () => {
+    const { container } = render(<BrowserPanel {...panelProps()} />);
+    await flush();
+    fireEvent.click(newTabButton(container));
+    await flush();
+    expect(tabWrappers(container)).toHaveLength(2);
+
+    const closed = listeners.get('browser:tab-closed:tab-1');
+    expect(closed).toBeDefined();
+    act(() => {
+      closed!({ payload: 'bt-2' });
+    });
+    await flush();
+
+    expect(tabWrappers(container)).toHaveLength(1);
+    // The surviving tab is frontmost again — its page is what the URL bar shows.
+    expect(urlBarText(container)).toContain('https://example.com');
+    // Rust did the closing; the renderer must not issue a second close.
+    expect(invokeMock.mock.calls.filter(([cmd]) => cmd === 'cmd_browser_close_tab')).toHaveLength(0);
+  });
+
+  it('tears the panel down when Rust closes the last tab', async () => {
+    const onClose = vi.fn();
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return open ? (
+        <BrowserPanel {...panelProps({ onClose: () => { setOpen(false); onClose(); } })} />
+      ) : null;
+    }
+
+    render(<Harness />);
+    await flush();
+
+    const closed = listeners.get('browser:tab-closed:tab-1');
+    act(() => {
+      closed!({ payload: 'bt-1' });
+    });
+    await flush();
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // Rust emits `browser:tab-closed` for tabs that are not the frontmost too;
+  // an inactive tab closing must not move the selection.
+  it('keeps the frontmost tab when an inactive tab is closed from Rust', async () => {
+    const { container } = render(<BrowserPanel {...panelProps()} />);
+    await flush();
+    fireEvent.click(newTabButton(container));
+    await flush();
+    expect(urlBarText(container)).toContain(label('urlPlaceholder'));
+
+    const closed = listeners.get('browser:tab-closed:tab-1');
+    act(() => {
+      closed!({ payload: 'bt-1' });
+    });
+    await flush();
+
+    expect(tabWrappers(container)).toHaveLength(1);
+    expect(urlBarText(container)).toContain(label('urlPlaceholder'));
+  });
+
   it('creates a tab when the agent asks for one', async () => {
     const { container } = render(<BrowserPanel {...panelProps()} />);
     await flush();

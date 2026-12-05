@@ -292,6 +292,29 @@ export async function handleBrowserTabs(payload: BrowserActionPayload): Promise<
 }
 
 /**
+ * `hamuna browser close` — tear down this session's browsers.
+ *
+ * Rust refuses an empty session id here (the loose "whichever browser was used
+ * last" fallback would close another workspace's browser), so the resolved
+ * session id has to reach it. `sessionIdFor` already pulls the live engine's
+ * id or `HAMUNA_SESSION_ID`; when neither exists the error Rust returns names
+ * the `--session` flag, which is the actionable fix for a caller outside a
+ * session.
+ */
+export async function handleBrowserClose(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const { response, error } = await callBrowser('/api/browser/close', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  const closed = Array.isArray(data.closed) ? data.closed : [];
+  const skipped = Array.isArray(data.skipped) ? data.skipped : [];
+  return ok({
+    closed,
+    count: typeof data.count === 'number' ? data.count : closed.length,
+    skipped,
+  });
+}
+
+/**
  * `hamuna browser select --tab N` — bring tab N to the front.
  *
  * The selected tab is the one every later browser command drives.
@@ -785,6 +808,8 @@ export async function handleBrowserAction(
       return handleBrowserTabs(payload);
     case 'select':
       return handleBrowserSelect(payload);
+    case 'close':
+      return handleBrowserClose(payload);
     case 'read':
       return handleBrowserRead(payload);
     case 'search':
@@ -814,7 +839,7 @@ export async function handleBrowserAction(
     default:
       return {
         success: false,
-        error: `Unknown browser action: ${action}. Use state | open | tabs | select | read | search | click | scroll | fill | upload | fields | net | submit | publish | images | image-data | login.`,
+        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | search | click | scroll | fill | upload | fields | net | submit | publish | images | image-data | login.`,
       };
   }
 }

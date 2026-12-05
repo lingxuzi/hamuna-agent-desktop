@@ -757,6 +757,16 @@ impl BrowserManager {
         // row has to disappear even though no panel exists to notify.
         if was_headless {
             let _ = app.emit("collector-board:changed", ());
+        } else {
+            // A panel tab can now be closed from Rust (`browser close`, the
+            // agent tidying up after a collection run). The renderer's tab
+            // strip is the only place that lists tabs, so without this event
+            // the closed entry stays on screen and clicking it addresses a
+            // webview that no longer exists.
+            let _ = app.emit(
+                &format!("browser:tab-closed:{}", owner_tab_id),
+                browser_tab_id,
+            );
         }
         self.forget_url(browser_tab_id);
         if let Ok(mut stamps) = self.last_used.lock() {

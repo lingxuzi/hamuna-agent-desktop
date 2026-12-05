@@ -200,6 +200,10 @@ pub async fn start_management_api() -> Result<u16, String> {
             post(crate::browser_api::browser_select_handler),
         )
         .route(
+            "/api/browser/close",
+            post(crate::browser_api::browser_close_handler),
+        )
+        .route(
             "/api/browser/read",
             post(crate::browser_api::browser_read_handler),
         )
