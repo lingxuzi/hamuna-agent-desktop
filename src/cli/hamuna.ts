@@ -3374,7 +3374,12 @@ function printOpsState(state: Record<string, unknown>, onlyKind: string): void {
       } else if (section.kind === 'review') {
         const metrics = (record.metrics ?? {}) as Record<string, unknown>;
         const interactions =
-          Number(metrics.likes ?? 0) + Number(metrics.comments ?? 0) + Number(metrics.shares ?? 0);
+          // 收藏算进互动 —— 面板的 `deriveReviewView` 也是这个口径。
+          // 两边少一个字段时，人看 CLI 得到的数比面板少一块，没人知道该信哪个。
+          Number(metrics.likes ?? 0) +
+          Number(metrics.comments ?? 0) +
+          Number(metrics.shares ?? 0) +
+          Number(metrics.saves ?? 0);
         console.log(
           `  ${id}  ${String(record.publishedAt ?? '')}  ` +
           `${String(record.platform ?? '')} · views ${String(metrics.views ?? 0)} · ` +

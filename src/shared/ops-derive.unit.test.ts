@@ -434,6 +434,80 @@ describe('复盘域派生', () => {
   });
 });
 
+describe('复盘采样去重：三个时间点不是一个样本', () => {
+  // 同一条素材按 +24h / +72h / +7d 复盘三次，台账里就有三条 review
+  // （`ops add review` 只按 id 找，不按 assetId 去重）。
+  // 汇总时三条都算进去 = 把这条内容的 24 小时数据和 7 天数据叠加，
+  // 面板上的「总播放」按三倍虚高，「复盘过几条内容」也虚高。
+  const SAMPLES: OpsReview[] = [
+    review({
+      id: 'rv24',
+      assetId: 'a9',
+      platform: 'douyin',
+      publishedAt: '2026-11-10T10:00:00',
+      createdAt: '2026-11-11T10:00:00',
+      metrics: {
+        views: 1000,
+        likes: 10,
+        comments: 1,
+        shares: 0,
+        saves: 0,
+        followers: 0,
+        completionRate: 0.3,
+      },
+    }),
+    review({
+      id: 'rv72',
+      assetId: 'a9',
+      platform: 'douyin',
+      publishedAt: '2026-11-10T10:00:00',
+      createdAt: '2026-11-13T10:00:00',
+      metrics: {
+        views: 3000,
+        likes: 30,
+        comments: 3,
+        shares: 1,
+        saves: 2,
+        followers: 0,
+        completionRate: 0.4,
+      },
+    }),
+    review({
+      id: 'rv7d',
+      assetId: 'a9',
+      platform: 'douyin',
+      publishedAt: '2026-11-10T10:00:00',
+      createdAt: '2026-11-17T10:00:00',
+      metrics: {
+        views: 9000,
+        likes: 90,
+        comments: 9,
+        shares: 3,
+        saves: 6,
+        followers: 0,
+        completionRate: 0.5,
+      },
+    }),
+  ];
+
+  it('总播放只算最新那次采样，不是三次相加', () => {
+    const view = deriveReviewView(state({ reviews: SAMPLES }), NOW);
+    // 1000 + 3000 + 9000 = 13000 是错的；最新那档是 9000。
+    expect(view.metrics[0].value).toBe(9000);
+    // 互动同理：90 + 9 + 3 + 6 = 108。
+    expect(view.metrics[1].value).toBe(108);
+    // 完播率也只按最新那档算（0.5，不是三次的均值）。
+    expect(view.metrics[2].value).toBeCloseTo(0.5, 5);
+    // 排行榜里只有一条 —— 那是这一条内容，不是三条。
+    expect(view.pool.map((r) => r.reviewId)).toEqual(['rv7d']);
+  });
+
+  it('台账里三条都留着 —— 去重只发生在派生层，曲线还得看得见', () => {
+    // 面板不该替人删数据：三条采样是这条内容的表现曲线。
+    expect(state({ reviews: SAMPLES }).reviews).toHaveLength(3);
+  });
+});
+
 describe('规则的新鲜度', () => {
   it('依据过期的规则不再进建议，但要说清有几条过期了', () => {
     // 过期不等于「没有」。一条靠三个月前的数据说出来的结论，被当成今天的观察
@@ -816,9 +890,10 @@ describe('分布条审计：每一根条都是真计数', () => {
     const view = deriveReviewView(
       state({
         reviews: [
-          review({ id: 'r1', platform: 'douyin', metrics: { views: 100, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
-          review({ id: 'r2', platform: 'douyin', metrics: { views: 200, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
-          review({ id: 'r3', platform: 'douyin', metrics: { views: 300, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
+          // 三条内容，不是同一条内容的三次采样 —— assetId 不同。
+          review({ id: 'r1', assetId: 'a1', platform: 'douyin', metrics: { views: 100, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
+          review({ id: 'r2', assetId: 'a2', platform: 'douyin', metrics: { views: 200, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
+          review({ id: 'r3', assetId: 'a3', platform: 'douyin', metrics: { views: 300, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
         ],
       }),
       NOW,

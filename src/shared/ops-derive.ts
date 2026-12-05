@@ -822,8 +822,40 @@ export function deriveScheduleView(state: OpsState, now: Date): OpsScheduleView 
   };
 }
 
+/**
+ * 每条素材只留**最新的一条**复盘。
+ *
+ * 同一条素材按 +24h / +72h / +7d 复盘三次，台账里就有三条 review（`ops add review`
+ * 只按 id 找，不按 assetId 去重）。求和、去重样条数、算平台分布的时候，
+ * 三条都算进去等于把同一条内容的 24 小时数据和 7 天数据叠加 —— 面板上的
+ * 「总播放」按三倍虚高，「复盘过几条内容」也虚高。
+ *
+ * 留 `createdAt` 最晚的那条（定论档）。台账里三条都还在，曲线仍然看得见，
+ * 只是派生的汇总不再把它们当三个样本。
+ */
+export function latestReviewsByAsset(reviews: OpsReview[]): OpsReview[] {
+  const byAsset = new Map<string, OpsReview>();
+  for (const review of reviews) {
+    const key = review.assetId;
+    const prev = byAsset.get(key);
+    if (!prev || isLaterReview(review, prev)) byAsset.set(key, review);
+  }
+  return [...byAsset.values()];
+}
+
+function isLaterReview(a: OpsReview, b: OpsReview): boolean {
+  const ta = parseDate(a.createdAt)?.getTime();
+  const tb = parseDate(b.createdAt)?.getTime();
+  if (ta !== tb) return (ta ?? -Infinity) > (tb ?? -Infinity);
+  const pa = parseDate(a.publishedAt)?.getTime();
+  const pb = parseDate(b.publishedAt)?.getTime();
+  if (pa !== pb) return (pa ?? -Infinity) > (pb ?? -Infinity);
+  return false;
+}
+
 export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
-  const reviews = state.reviews;
+  // 每条素材只算最新那次采样 —— 见 `latestReviewsByAsset` 的注释。
+  const reviews = latestReviewsByAsset(state.reviews);
   const totalViews = reviews.reduce((sum, r) => sum + r.metrics.views, 0);
   const totalInteractions = reviews.reduce(
     (sum, r) => sum + r.metrics.likes + r.metrics.comments + r.metrics.shares + r.metrics.saves,

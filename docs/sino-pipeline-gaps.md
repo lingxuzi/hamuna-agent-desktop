@@ -43,7 +43,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
 | 6. Publish 发布 | `ops-publish` | — | ✅ G6 |
-| 7. Review 复盘 | `ops-review` | — | ✅ |
+| 7. Review 复盘 | `ops-review` | **R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母 | ✅ 复盘已闭合<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证） |
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
 | 横切 | 线索 / 对标 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合 |
 
@@ -54,6 +54,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **G13** | Global Sidecar 的 `agentDir` 随 pid 变化，采集器分到假工作区的 profile | ✅ 已闭合 | 见下方条目；两个垃圾 profile 已隔离 |
 | **O1** | 整条链**从没真跑过一遍** | 🚧 进行中 | 2026-11-29 真跑通 **signal → topic 段**（热点扫 51 条 + 对标 54 条 DOM 采集 + 两支爆款视频下载拆帧 + 3 候选 → 四门 → 七维 → 自我批判 → 落库 1 条 `source=benchmark` 选题）。剩下 produce → schedule → publish → review 未跑。详见下方 O1 条目。 |
 | **O2** | video-canvas 通道未端到端验证 | 🚧 进行中 | OAuth 连接已真实接通（授权码 → 换令牌 → `models`/`credits` 200 → refresh 自愈实测）。**还差 `upload → create → poll → download`**：要等用户在面板定 `form=video_aigc` 并投真实物料。详见下方 O2 条目。 |
+| **R2** | 复盘缺确定性算分层：互动率 / 爆款组 / 提升倍数全靠心算，`--sampledCount` / `--confidence` 说的分母只能靠嘴说 | 🚧 进行中 | 2026-12-06 落了 `references/scoring.mjs`（去重 + 互动分 + 平台分组 + 爆款组 + 分组对比），但**还没用真实复盘数据验证** —— 台账里还没有真 review。详见下方 R2 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
 
@@ -137,6 +138,44 @@ OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`�
 **残留**：`video-canvas.mjs` 的 refresh 分支只在这台机器上跑过一次真自愈；跨机器 / 平台
 换成别的 OAuth 服务器（不同 TTL、不同轮换策略）时，仍需现场核一次 `.well-known`。
 文档里硬编码的默认 TTL（3600 / 30 天）来自 video-canvas 的 `config.WithDefaults`，别当成 OAuth 规范。
+
+---
+
+### R2 · 复盘加确定性算分层 🚧
+
+**断点**：复盘这一步的结论（互动率、爆款组、提升倍数）全靠 Agent 心算。
+心算的数每次都不一样，没法复核，也没法验证；`--sampledCount` / `--confidence`
+要求结论带分母，而分母现在只能靠嘴说。
+
+**决定：算分落成脚本，不落成 CLI 动词。**
+算分是**纯函数**（输入台账 JSON，输出分析 JSON），不新增状态、不改 CLI surface。
+落成 CLI 动词要 bump `CLI_VERSION` / `SYSTEM_SKILLS_VERSION` 并同步
+`bundled-skills/hamuna-cli/SKILL.md`；落成脚本则随模板分发，Agent 直接
+`hamuna ops list --json | node …scoring.mjs` 就拿到可复算的数。
+
+**落点**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `agent-templates/sino/.claude/skills/ops-review/references/scoring.mjs` | NEW。确定性算分层：按 `assetId` 去重、互动分 / 互动率、按平台分组、爆款组（组内前 20%）、维度对比（`liftVsGlobal`）、样本量门 |
+| `agent-templates/sino/.claude/skills/ops-review/references/scoring-and-benchmarks.md` | NEW。方法论 + 国内基准 + 六维标尺（数值判据只住这一处） |
+| `agent-templates/sino/.claude/skills/ops-review/SKILL.md` | 「打分与分组对比」一节 + 四段式结论 + 六维归因 + `--confidence` 上限表 |
+| `scripts/sino-review-scoring.unit.test.ts` | NEW。脚本的回归测试（去重 / 爆款组 / 提升倍数 / 样本量门 / 档位混用） |
+| `scripts/sino-template-references.unit.test.ts` | 钉住「SKILL.md 与 reference 说的必须是同一件事」+ 脚本指针不断 |
+
+**顺带修的两个真 bug**（同一类缺陷：重复采样没去重 / 两端口径不同源）：
+
+1. `deriveReviewView` 把同一条素材的 3 条 review（+24h / +72h / +7d）求和 →
+   面板「总播放」按三倍虚高、「复盘过几条内容」也虚高。改成按 `assetId` 只留
+   `createdAt` 最新的一条（台账里三条都还在，曲线仍然看得见）。
+2. `hamuna ops list review` 人类可读行的 `interactions` 不含 `saves`，
+   而面板的 `totalInteractions` 含 → 同一份数据两处显示不同的数。
+
+**未完成**：
+
+- **未用真实复盘数据验证。** 台账里还没有真 review，脚本只在 fixture 上跑过。
+  等复盘取数端点复测后回来验并闭合。
+- 面板还没接这层指标（爆款组 / `liftVsGlobal`），暂时只在 CLI 与 skill 里可见。
 
 ---
 

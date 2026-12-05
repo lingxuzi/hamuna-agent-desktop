@@ -74,6 +74,7 @@ describe('sino 方法论文件的出处', () => {
       'ops-signal/references/hotlist-sources.md',
       'ops-topic/references/candidate-batch.md',
       'ops-produce/references/visual-director.md',
+      'ops-review/references/scoring-and-benchmarks.md',
     ]) {
       expect(files.some((file) => file.endsWith(expected)), expected).toBe(true);
     }
@@ -627,5 +628,62 @@ describe('sino 方法论文件的出处', () => {
       const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
       expect(body, rel).not.toMatch(/回填\s*`?hamuna platforms|回填.*benchmarkEntry/);
     }
+  });
+
+  it('复盘的判据只有一份 —— SKILL.md 与 reference 说的必须是同一件事', () => {
+    // 复盘的判据（去重 / 样本量门 / 六维 / 四段式）在两个文件里都出现：
+    // SKILL.md 讲怎么用，reference 讲为什么这么定。改了一处忘了另一处，
+    // Agent 读到哪份取决于它先读了哪个文件 —— 而两份说不一样的话，
+    // 不会有任何一处报错，只会让同一轮复盘得出两个结论。
+    //
+    // 数值判据只住在 reference 一处（公式、档位刻度），SKILL.md 指过去就行。
+    // 数值抄两遍必然漂：改了一处，另一处安静地变成旧口径。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    const reference = readFileSync(
+      join(SKILLS_ROOT, 'ops-review/references/scoring-and-benchmarks.md'),
+      'utf8',
+    );
+
+    // 去重铁律：三个时间点，不是三个样本。
+    for (const body of [skill, reference]) {
+      expect(body).toContain('三个时间点');
+      expect(body).toContain('不是三个样本');
+    }
+    // 样本量门：少于 3 条不出结论，平台组少于 5 条带警告。
+    for (const body of [skill, reference]) {
+      expect(body).toContain('少于 3 条');
+      expect(body).toContain('5 条');
+    }
+    // 六维：两个文件都要列出全部六维（SKILL.md 讲看什么，reference 讲几分算几分）。
+    for (const dim of ['Hook 力', '内容结构', '信息密度', '互动引导', '平台适配']) {
+      expect(skill, dim).toContain(dim);
+      expect(reference, dim).toContain(dim);
+    }
+    // 四段式：有效动作 / 问题 / 下周假设 / 优先级动作。
+    for (const segment of ['有效动作', '下周假设', '优先级动作']) {
+      expect(skill, segment).toContain(segment);
+      expect(reference, segment).toContain(segment);
+    }
+
+    // 数值判据只在 reference 一处。
+    const formula = '播放 × 0.1 + 赞 × 1 + 评论 × 2 + 转 × 3 + 藏 × 2';
+    expect(reference).toContain(formula);
+    expect(skill).not.toContain(formula);
+    // 六维的档位刻度同理 —— SKILL.md 只说「1-10 分」，刻度查 reference。
+    expect(reference).toContain('1-3');
+    expect(reference).toContain('9-10');
+    expect(skill).not.toContain('9-10');
+  });
+
+  it('算分脚本随模板分发，SKILL.md 指向它 —— 指针断了就退回心算', () => {
+    // 脚本是判据的落地。SKILL.md 里那条命令跑不通时，Agent 不会停下来报错，
+    // 它会照着文档里的公式自己算 —— 而心算每次都不一样。
+    const script = join(SKILLS_ROOT, 'ops-review/references/scoring.mjs');
+    expect(existsSync(script)).toBe(true);
+
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(skill).toContain('.claude/skills/ops-review/references/scoring.mjs');
+    // 命令形态也要钉住：stdin 收台账、stdout 出结果，Agent 才知道怎么接。
+    expect(skill).toMatch(/hamuna ops list --json \| node .*scoring\.mjs/);
   });
 });
