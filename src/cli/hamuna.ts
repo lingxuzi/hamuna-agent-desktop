@@ -2379,7 +2379,7 @@ function platformFromHost(url: string): string | null {
  * `read` prints the markdown page body raw — that IS the payload the agent
  * wants, and wrapping it in a label would only add noise for an LLM reader.
  */
-function printBrowserResult(action: string, result: Record<string, unknown>, flags: Record<string, unknown>): void {
+export function printBrowserResult(action: string, result: Record<string, unknown>, flags: Record<string, unknown>): void {
   const data = (result.data as Record<string, unknown>) ?? {};
 
   if (action === 'read') {
@@ -2415,7 +2415,11 @@ function printBrowserResult(action: string, result: Record<string, unknown>, fla
   if (action === 'close') {
     const closed = Array.isArray(data.closed) ? data.closed : [];
     const skipped = Array.isArray(data.skipped) ? data.skipped : [];
-    if (!closed.length) {
+    // "nothing was open" and "the one tab was kept" are different answers, and
+    // the kept list can be non-empty on its own — the only collector this
+    // session had may be the page the user took over on the board. Printing
+    // the empty state above it says the opposite of the line right below.
+    if (!closed.length && !skipped.length) {
       console.log('(no browser was open for this session)');
     }
     for (const item of closed) {

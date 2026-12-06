@@ -15,6 +15,7 @@ import {
   normalizeScheduleFlag,
   parseArgs,
   parseDispatchAtValue,
+  printBrowserResult,
   printGoalResult,
   printResult,
   readWorkspaceTextFile,
@@ -1991,5 +1992,53 @@ describe('hamuna browser fill --value-file', () => {
       error.mockRestore();
       exit.mockRestore();
     }
+  });
+});
+
+describe('hamuna browser close 的输出', () => {
+  // 「一个都没开」和「开着的那个被留下了」是两个不同的答案。唯一的采集器被用户
+  // 从托盘接管到板子上时，`closed` 为空而 `skipped` 有一条 —— 空态文案排在
+  // `- kept` 上面，等于一句话里说了两件相反的事。
+  const capture = (data: Record<string, unknown>): string[] => {
+    const lines: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    });
+    try {
+      printBrowserResult('close', { data }, {});
+    } finally {
+      log.mockRestore();
+    }
+    return lines;
+  };
+
+  it('真的没有浏览器时才说没有', () => {
+    expect(capture({ closed: [], skipped: [], count: 0 })).toEqual([
+      '(no browser was open for this session)',
+    ]);
+  });
+
+  it('只留下被接管的那一页时，不打印「没有浏览器」', () => {
+    const lines = capture({
+      closed: [],
+      skipped: [{ url: 'https://creator.douyin.com', surface: 'collector', reason: 'the collector board is showing this page' }],
+      count: 0,
+    });
+    expect(lines.join('\n')).not.toContain('no browser was open');
+    expect(lines).toEqual([
+      '- kept https://creator.douyin.com: the collector board is showing this page',
+    ]);
+  });
+
+  it('关掉的与留下的同时打印，两段各自一行', () => {
+    const lines = capture({
+      closed: [{ url: 'https://www.douyin.com/hot', surface: 'panel' }],
+      skipped: [{ url: 'https://creator.douyin.com', surface: 'collector', reason: 'board is showing this page' }],
+      count: 1,
+    });
+    expect(lines).toEqual([
+      '✓ closed panel https://www.douyin.com/hot',
+      '- kept https://creator.douyin.com: board is showing this page',
+    ]);
   });
 });
