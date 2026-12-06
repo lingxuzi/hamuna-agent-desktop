@@ -25,17 +25,74 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 
 不是每次都从 intake 开头。大多数时候是从当前台账状态进入循环中段：有到点要发的就发，有 ready 没排的就排，有选题待做的就做，有数据待复盘的就复盘。
 
+## 每一轮是一张 run
+
+`runs` 记的是**这一轮看过什么、定下什么、停在哪**。它不替代任何一段，只把「当初为什么
+这么选」固定下来。七天后再看台账，没它就只剩一串 `sourceRefs` 链接 —— 热榜几分钟一刷，
+点开已经是另一个东西。
+
+**只在真正开一轮时建 run。** 扫热点出选题（P4）、冷启动定方向（P5）是开一轮；把已排期的
+发出去、把做好的素材排上（P0–P3）是接着干已有的活，不新开。给每段操作都套一张 run，
+台账里会堆满一条选题都没有的轮次，面板第一屏全被它们占掉。
+
+**开一轮的顺序：**
+
+1. **定目标。** 一句话写清这一轮要拿到什么（「给干菌子找一条能做的角度」），不写成清单。
+2. **扫输入。** `ops-signal` 跑完，手上有榜的条目和链接，`sources` 才有东西可存。
+   **落库只记综合分最高的 5 条**（`--run-source` 最多 5 个，store 和 CLI 都会拒第 6 个）。
+   扫榜仍是全量喂给模型 —— 少喂一条就漏一条机会，别因为这里有个 5 就把预筛加回扫榜。
+3. **开 run**，把目标、采样时刻、输入快照一次写进去：
+
+```bash
+hamuna ops add run \
+  --workspace ~/.hamuna/projects/sino \
+  --platform douyin \
+  --goal-file goal.md \
+  --sampledAt "2026-12-02T21:43:18+08:00" \
+  --run-source '{"url":"https://www.douyin.com/hot/2775989","title":"为这口中国味道打call","metric":"newsnow 无热度值"}' \
+  --json
+```
+
+4. **选题带着 `--run-id` 落库**，把上一步打印的 id 传进去，这一轮才和产出接上。
+5. **收尾回写 `conclusion` / `blockedOn`**：
+
+```bash
+hamuna ops update run --id run-xxxxxxxx --conclusion-file conclusion.md --blockedOn-file blocked.md
+```
+
+这一轮停在哪个门、为什么停，不回写就没人知道 —— 面板上这一轮会停在「看过什么」，
+读的人以为你还没干完。
+
+> **`sampledAt` 填数据自己的时间，不是 `now`。** newsnow 的响应带 `updatedTime`，
+> 缓存 30 分钟；拿 `date` 填等于把这份榜说成比它实际更新的样子。
+>
+> **`sources` 存快照，不是只存链接。** `url` / `title` / `metric` 都是当时读到的原文。
+> `metric` 不解析成数字 —— 播放、点赞、算法分是三种量，解析了就得回答「是哪一种」。
+>
+> **最多 5 条，按综合分取前 5，不是先来先记。** 一轮扫榜动辄上百条，全存下来面板
+> 「看了什么」就是一堵墙，而其中绝大多数关联度是个位数，对「当初为什么这么选」没有
+> 贡献。快照的用途是**复核决策**：留那 5 条真正在候选池里的。
+>
+> **这不是「只扫 5 条」。** 采集和落库是两层：采集全量（漏一条就漏一个机会），落库取前 5。
+>
+> **run 没有阶段字段，也没有 `--stage`。** 走到哪由产出反推（`topic.runId` → 素材 →
+> 排期 → 发布 → 复盘）。写一份就是第二份真相，改挂子项时两边必然漂移。
+>
+> **`conclusion` 是方案草稿，不是 `form` 的后门。** `form` / `formAspect` 缺省仍只有人能写（开了「允许 Agent 自动定形态」才放行），
+> store 会挡住 Agent 的写入。
+
 ## 先看现场，再决定动作
 
 每次接手先拿事实，不凭印象：
 
 ```bash
 hamuna ops list --json          # 全量，一次拿齐
+hamuna ops list run --json      # 最近这几轮走到哪
 hamuna ops list asset --json    # 只看素材
 hamuna ops list topic --json    # 只看选题
 ```
 
-> **kind 必须用单数**：`direction / topic / asset / review / rule / account / clue / benchmark`。
+> **kind 必须用单数**：`direction / benchmark / run / topic / asset / review / rule / account / clue`。
 > 写复数（`assets`）不会报错 —— `ops` 的动词只有 `list / add / update / remove`，认不出的
 > 词静默兜底成「读全量」，你会拿到全部记录并误以为是单个 kind 的结果。`stats`、`get`、
 > `due` 同理，全都不存在。要看某条细节自己从 `--json` 里挑。
@@ -110,14 +167,14 @@ hamuna ops list topic --json    # 只看选题
 
 ### 6. Publish — 发布
 
-- **进**：`ready` + `scheduledAt` 到点 + 有人看得见那个页面（`hamuna browser status` 的 `surface:` 显示 `user can see it`）+ 用户明确同意本次发布。
+- **进**：`ready` + `scheduledAt` 到点 + 下面**任一**：有人看得见那个页面（`hamuna browser status` 的 `surface:` 显示 `user can see it`）且用户同意本次发布；**或** `hamuna ops settings --json` 里 `settings.autoRun` 为 `true`（本工作区已授权无人值守发布）。
 - **做**：通过 `hamuna browser publish` 发布并回读核实。
 - **出**：`published`（有回读证据）或 `unverified`（发出但核实失败）。
 - **硬门槛**：
   - 只有 `hamuna browser publish` 是合法发布动作。
-  - 没人看得见那个页面就不发布。采集器还藏着、或板子被收起，都算看不见 —— 那是「请用户接管到采集器板」，不是终点。
+  - 没人看得见那个页面就不发布（**除非**本工作区的 `autoRun` 已开）。采集器还藏着、或板子被收起，都算看不见 —— 那是「请用户接管到采集器板」，不是终点。
   - 没有回读证据不写 `published`。
-  - 心跳、定时任务、无人值守流程不能替用户点击发布。
+  - 心跳、定时任务、无人值守流程**在没开「自动运营」开关时**不能替用户点击发布；开了则视为事先授权（见「心跳 / 定时任务 / 无人值守」两档）。
   - 一轮只发当前确认的那条，不顺手批量发。
 - **Skill**：`ops-publish`
 
@@ -136,7 +193,7 @@ hamuna ops list topic --json    # 只看选题
 | 对象 | 关键状态/字段 | 谁能推进 | 说明 |
 |---|---|---|---|
 | Topic | 选题记录、状态 | 用户确认进入制作；Agent 不擅自改状态语义 | 选题是决策记录，不是成品 |
-| Asset | `draft` / `ready` / `published` / `unverified` （只有这四个） | 子 skill 按规则通过 CLI 更新 | `ready` 只表示可投放，不表示已投放 |
+| Asset | `draft` / `ready` / `published` / `unverified` / `failed` （只有这五个） | 子 skill 按规则通过 CLI 更新 | `ready` 只表示可投放，不表示已投放；`failed` 只用于制作阶段 |
 | Schedule | `scheduledAt`, `platform` | `ops-schedule` | 到点是触发提醒条件，不是发布完成 |
 | Review | `reviews` / `clues` / `rules` | `ops-review` | 规则要带采样/置信度/过期意识 |
 
@@ -162,6 +219,17 @@ hamuna ops list topic --json    # 只看选题
 
 ### 心跳 / 定时任务 / 无人值守
 
+**先查授权，再决定这一轮能走到哪。** 无人值守分两档，判据是设置页
+「自动运营」这个开关有没有开：
+
+```bash
+hamuna ops settings --json       # settings.autoRun 为 true = 这一轮可以走完整条链
+```
+
+读不到 / 没开，就按**保守档**办 —— 这是缺省，也是坏掉的 config 应有的样子。
+
+#### 保守档（开关没开）
+
 无人值守只能做**低风险巡检和提醒**，不能假装有人类在场。
 
 允许：
@@ -184,6 +252,45 @@ hamuna ops list topic --json    # 只看选题
 当前没人在看那个页面，不能代发。
 需要你把这一条亮出来（托盘 → 采集器接管，或打开 Chat 分屏）并确认后，我再走 ops-publish。
 ```
+
+#### 自动档（开关已开）
+
+用户事先授权了这一轮**不需要人确认**。可以一路做到发布，但下面每一条都照旧：
+
+- **发布仍然只走 `hamuna browser publish`。** 开关放开的是「必须有人在屏幕前」，
+  不是「换条通道」。`click` 点按钮依然是被封掉的做法。
+- **仍然只在平台创作者后台里发。** 域校验是硬闸，开关不碰它。
+- **仍然要等按钮真能接点击**（`publish-wait` 已内置）。跳过这一步会点在被禁用的
+  按钮上，从外面看和「发布失败」一模一样。
+- **仍然必须回读核实。** 读不到作品 id 就写 `unverified`，**不许因为「反正授权了」
+  就写 `published`**。这条是整套闸门里唯一防止「把失败当成功」的，任何档位都
+  不放宽。
+- **一轮只发当前这一条。** 授权不等于批量。
+
+意见有分歧时（比如这条内容你自己觉得不该发）：**按台账走，把疑问写进
+`memory/YYYY-MM-DD.md` 和汇报里**，不要自作主张扣下不发。替用户改主意需要
+人的授权，这个开关没给。
+
+#### 完整一轮怎么走
+
+开关打开时，这一轮从 `ops-signal` 一路做到 `ops-publish`，中间不停下来问。
+范围与顺序：
+
+1. **复盘结果已经在台账里了** —— 这条任务排在 `sino-daily-review`（10:00）之后，
+   直接 `hamuna ops list rule --json` 读今天刚沉淀的规则。**不要自己再跑一遍复盘**：
+   两条任务采同一批数据，`reviews` 会被灌成噪声。
+2. `ops-signal` → `ops-topic`：出候选、选一条、落 `topic`。
+   形态与画幅自己定（这需要「允许 Agent 自动定形态」也打开；被 store 拒了
+   就停下报人，不要换写法绕）。
+3. `ops-produce`：按形态出内容。付费生成前照旧看余额、照旧过分镜预览硬门。
+4. `ops-schedule`：写 `scheduledAt`。
+5. `ops-publish`：发出去、回读、按证据写 `published` / `unverified`。
+6. 收尾：`run` 的 `conclusion` / `blockedOn` 回写，汇报写进
+   `memory/YYYY-MM-DD.md`。
+
+**规则读侧的新口径**：`ops-topic` 现在同时读 `active` 和 `proposed` 的规则。
+`active` 是硬约束；`proposed` 只当灵感，**不能写进选题的 `--note` 当依据**
+（那等于替人盖章）。升 `active` 永远是人的动作，自动档也不许自己升。
 
 ## 交接格式
 
@@ -219,7 +326,8 @@ hamuna ops list topic --json    # 只看选题
 - **不要跳过子 skill 的硬规则。** 主控负责路由，不负责豁免。
 - **不要直接编辑 `ops/state.json`。** 见 `05-OPS.md`。
 - **不要把排期当发布。** `scheduledAt` 到点 ≠ 已发出。
-- **不要在无人值守场景发布。** 没人看着页面、没用户确认、没回读证据，都不行。
+- **不要在没授权的无人值守场景发布。** 判据是本工作区 `hamuna ops settings` 里的 `autoRun`；
+  没开时没人看着页面就不发。开了也要回读证据才写 `published`。
 - **不要跨段偷跑。** 选题阶段不写正文；制作阶段不改选题状态语义；复盘阶段不编数据。
 - **不要批量顺手处理高风险动作。** 发布、方向修订、规则生效这类动作逐条确认。
 - **不要用“应该已经”代替事实。** 看 CLI、看回读、看台账。

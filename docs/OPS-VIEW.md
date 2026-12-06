@@ -61,12 +61,12 @@
     "id": "t_<uuid>",
     "title": "string",
     "note": "string",              // 为什么值得做
-    "angle": "string",             // 切入角度
+    "angle": "string",             // 切入角度；必填，store 拒空（ops-produce 拿它写钩子）
     "platform": "xiaohongshu",     // 目标平台（SocialPlatformId）
     "tags": ["string"],
     "status": "idea | planned | produced | dropped",
     "source": "hotspot | benchmark | manual | reflection",
-    "sourceRefs": ["string"],      // 热点 / 对标的来源线索
+    "sourceRefs": [{ "url": "string", "kind": "work | profile | other" }],  // kind 由 store 从 URL 派生
     "createdAt": "ISO", "updatedAt": "ISO"
   }],
   "assets": [{
@@ -82,9 +82,13 @@
     "shots": [{ "no": 1, "visual": "...", "voice": "...", "seconds": 6 }],
     "platform": "douyin",
     "scheduledAt": "ISO | null",
-    "status": "draft | ready | published | unverified",
+    // store 强制：status=published 必须带非空 platformWorkId（回读到的证据）。
+    // 核实不了用 unverified，那个值的全部意义就是「提交了但没证据」。
+    // failed 只覆盖制作阶段（生成失败 / 结果未知，平台侧从未提交）。
+    // 发布阶段的失败不写 failed：按钮点不动留 ready，点了没判词写 unverified。
+    "status": "draft | ready | published | unverified | failed",
     "publishedAt": "ISO | null",
-    "platformWorkId": "string | null",   // 平台侧作品 id，回读核实后才填得出
+    "platformWorkId": "string | null",   // 平台侧作品 id，published 的证据
     "createdAt": "ISO", "updatedAt": "ISO"
   }],
   "reviews": [{
@@ -136,6 +140,10 @@ Sino 模板自带七个 skill，域即段：
 | `ops-review` | 分析已投放素材的表现，反思沉淀 | reviews + rules |
 
 热点与对标是**选题的输入源**，不是独立域：选题的 `source` 字段记 `hotspot` / `benchmark`，`sourceRefs` 留来源线索。
+
+`sourceRefs` 每条是 `{ url, kind }`。`kind` 只有 `work`（作品页）/ `profile`（账号主页）/ `other`
+（认不出的域名），**由 store 从 URL 派生，写者传什么都覆盖**。所以「拿作品链接筛爆款清单」
+看 `kind === 'work'`，不靠猜 URL 长什么样。老台账的裸字符串读出来会被重新分类，`other` 是它们的落点。
 
 **物料入库**同理是一条输入路径而不是一个域：人把物料丢进 `ops/inbox/<批次名>/`（可选放一份
 `brief.md` 写清产品、卖点、要观众做什么），入库时整批搬到 `ops/assets/imported/`。搬走本身就是

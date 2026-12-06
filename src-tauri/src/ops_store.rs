@@ -38,6 +38,16 @@ pub const OPS_DIR_RELATIVE_PATH: &str = "ops";
 /// `ops/state.json` 的结构版本。与 `src/shared/ops.ts::OPS_STATE_VERSION` 对齐。
 pub const OPS_STATE_VERSION: u32 = 1;
 
+/// 一轮最多记多少条输入快照。
+///
+/// 一轮扫榜动辄 149 条，全存下来面板上「看了什么」就成了一堵墙，而其中 140 多条
+/// 关联度是个位数 —— 它们对「当初为什么这么选」没有贡献。快照的用途是**事后复核
+/// 决策**，不是复刻整个榜。
+///
+/// 上限只管**落库**，不管采集：扫榜仍要全量喂给模型（少喂一条就漏一条机会，
+/// 2026-12-02 正是那么漏掉「中餐申遗成功」的）。别因为这里有个 5 就把预筛加回去。
+pub const OPS_RUN_MAX_SOURCES: usize = 5;
+
 /// 平台 id 白名单。注册表本身在 `src/shared/socialPlatforms.ts`，这里只做**写侧
 /// 校验**；两侧靠 `parity_tests::platform_ids_exist_in_ts_registry` 保持同步。
 pub const OPS_PLATFORM_IDS: &[&str] = &[
@@ -75,6 +85,74 @@ pub enum OpsTopicSource {
     Reflection,
 }
 
+/// 一条来源线索指向**什么东西**。
+///
+/// 只有三种，因为只有这三种判得出来。曾经想加 `hotspot`，但「这是不是热榜
+/// 条目」不是 URL 的性质 —— 同一个作品链接既可能来自热榜也可能来自对标拆解，
+/// 那是 `topic.source` 管的事。硬塞进 URL 分类只会造出一个猜出来的值。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OpsSourceRefKind {
+    /// 一条具体作品 / 文章。
+    Work,
+    /// 一个账号主页。
+    Profile,
+    /// 解析不出来，或不是这两个中的一个（热榜页、搜索页、一整段笔记）。
+    ///
+    /// **老台账里会有它**：`--ref` 曾经不校验形状，条目里混进了「URL + 日期 +
+    /// 一段中文说明」。读的时候不能报错（那会让整份台账读不出来），写新值时
+    /// 也不许再产生它。
+    #[default]
+    Other,
+}
+
+/// 选题的一条来源线索。
+///
+/// `kind` **由 store 从 `url` 派生，写者碰不到**。反序列化时无论线上传的是
+/// 裸字符串还是带 `kind` 的对象，都只取 `url` 重新分类一遍 —— 所以
+/// 「kind 和 URL 不一致」这种状态在数据里根本不可能存在，不需要校验去兜。
+///
+/// 为什么不是裸 `Vec<String>`：`ops-topic` 靠「这条 ref 是作品链接」来认
+/// 「对标爆款清单」，而两份 skill 文档对这个字段的定义互相打架（一份说填作品、
+/// 一份说填主页），字符串又看不出是哪一种，于是四类来源里那一类永远是空的。
+/// 让 store 判定种类，文档就不再需要「靠形状猜」。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsSourceRef {
+    pub url: String,
+    pub kind: OpsSourceRefKind,
+}
+
+impl OpsSourceRef {
+    pub fn classify(url: impl Into<String>) -> Self {
+        let url = url.into();
+        let kind = classify_source_url(&url);
+        OpsSourceRef { url, kind }
+    }
+}
+
+impl<'de> Deserialize<'de> for OpsSourceRef {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        /// 线上可能来两种形状：老台账 / CLI 的裸字符串，和带上 kind 的对象。
+        /// 对象的 `kind` 故意不读 —— 它是派生值，信它就会出现「URL 是主页、
+        /// kind 写着 work」这种谁也修不好的数据。
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            Legacy(String),
+            Object { url: String },
+        }
+        let url = match Raw::deserialize(deserializer)? {
+            Raw::Legacy(url) => url,
+            Raw::Object { url } => url,
+        };
+        Ok(OpsSourceRef::classify(url))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OpsAssetStatus {
@@ -85,6 +163,10 @@ pub enum OpsAssetStatus {
     /// 已提交，但**没有平台侧证据**。只有回读到作品列表里的这一条，才升为
     /// `Published`。这个值存在的意义是不让「点过提交」冒充「发出去了」。
     Unverified,
+    /// 制作/生成阶段失败或结果未知。**平台侧从未提交过**，没有对外副作用，
+    /// 所以标失败是安全的。发布阶段的失败不走这个值（见 `05-OPS.md` 阶段分流：
+    /// 发布失败保持 `Ready`，防双发）。
+    Failed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -218,14 +300,22 @@ pub struct OpsTopic {
     #[serde(default)]
     pub angle: String,
     pub platform: String,
+    /// 这条选题是哪一轮运营产出的（`runs[].id`）。`None` = 老记录或临时起意。
+    ///
+    /// **从子项反指，不在 run 里存 topic id 列表**：一个 topic 只属于一轮，
+    /// 而一轮可以产出 0..n 条。列表存两份就要在删除 / 改挂时同步两处，
+    /// 反指只存一处，改挂就是改一条记录的一个字段。
+    #[serde(default)]
+    pub run_id: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
     pub status: OpsTopicStatus,
     #[serde(default)]
     pub source: OpsTopicSource,
+    /// 来源线索。`kind` 由 store 从 URL 派生（见 [`OpsSourceRef`]）。
     #[serde(default)]
-    pub source_refs: Vec<String>,
+    pub source_refs: Vec<OpsSourceRef>,
     /// 参考内容的播放量。`None` = 没有可比的参考内容，界面显示「—」而不是 0。
     #[serde(default)]
     pub hotness: Option<u64>,
@@ -626,6 +716,20 @@ pub struct OpsClue {
     /// 评论正文原文。截断也留着原文，不要改写。
     #[serde(default)]
     pub content: String,
+    /// 这条评论在**谁的**作品下面。
+    ///
+    /// `own` = 我们自己的作品，是复盘输入；`benchmark` = 对标号的作品，
+    /// 是获客线索。两件事的寿命不同（见 `prune_stale_benchmark_clues`），
+    /// 所以必须分开存。老台账里没有这个字段，一律按 `own` 读 —— 那时
+    /// 采集只有自己作品的评论这一条路。
+    #[serde(default)]
+    pub origin: OpsClueOrigin,
+    /// 来源对标号。只有 `origin = benchmark` 时有值。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub benchmark_id: Option<String>,
+    /// 这条评论所在作品的链接。对标号的作品下面才有，用来回看原文。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_url: Option<String>,
     #[serde(default)]
     pub intent: OpsClueIntent,
     #[serde(default)]
@@ -637,6 +741,22 @@ pub struct OpsClue {
     pub created_at: String,
     #[serde(default)]
     pub updated_at: String,
+}
+
+/// 线索来自**谁的作品**。
+///
+/// 不是「评论属于哪个平台」，而是这条评论挂在谁的作品下面 —— 它决定了这条
+/// 线索是复盘材料还是获客线索，也决定了它能活多久：自己作品下的评论是长期
+/// 复盘输入，对标号下面的意向客户只值几天（评论一直在变，三天前的「多少钱」
+/// 今天再去回已经没有意义）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OpsClueOrigin {
+    /// 我们自己作品下的评论。默认档 —— 老台账没有这个字段，那时只有这一条路。
+    #[default]
+    Own,
+    /// 对标号作品下的评论：采集意向客户，进获客清单。
+    Benchmark,
 }
 
 /// 线索的**意图**分类：观众到底在问什么。
@@ -780,6 +900,106 @@ pub struct OpsMaterial {
     pub updated_at: String,
 }
 
+/// 一次运营轮次里**看见的**一条输入：热榜上的一条热点，或对标号的一篇作品。
+///
+/// 存的是**当时的快照**，不是链接：热榜 5–10 分钟一刷，对标号的作品数据天天变。
+/// 只存链接的话，下一轮点开看到的是另一个东西，而这条 run 会宣称「我当初是
+/// 看这个做的」——那是假证据。
+///
+/// `kind` 和 [`OpsSourceRef`] 一样由 store 从 `url` 派生，写者碰不到。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsRunSource {
+    pub url: String,
+    pub kind: OpsSourceRefKind,
+    /// 当时看到的标题原文。空 = 没读到标题（只拿到了链接）。
+    pub title: String,
+    /// 当时看到的那颗数字的原文，如 `"5633 赞"` / `"热度 86000"`。
+    ///
+    /// **不解析成数字**：同一个字段在不同平台是不同的量（播放 / 点赞 / 算法
+    /// 分），解析出来就必须回答「这是哪一种」，而写的人往往不知道。留着原文，
+    /// 读的人才判得出口径。
+    pub metric: String,
+    /// 这条输入来自哪条对标账号（`benchmarks[].id`）。`None` = 不是对标来的。
+    pub benchmark_id: Option<String>,
+}
+
+/// 反序列化中转：`kind` 不读，从 `url` 重算。
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawRunSource {
+    url: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    metric: String,
+    #[serde(default)]
+    benchmark_id: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for OpsRunSource {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let raw = RawRunSource::deserialize(deserializer)?;
+        Ok(OpsRunSource {
+            kind: classify_source_url(&raw.url),
+            url: raw.url,
+            title: raw.title,
+            metric: raw.metric,
+            benchmark_id: raw.benchmark_id,
+        })
+    }
+}
+
+/// 一次**运营轮次**：从「这一轮看了什么」到「这一轮做出来什么」的容器。
+///
+/// **为什么要有它**：选题、素材、复盘都是单条记录，串得起来（`asset.topicId`、
+/// `review.assetId`），但「这一轮为什么选了这条、另一条为什么毙了、当时参考的
+/// 是哪条热点和哪几篇对标作品」无处可落 —— hotspot 简报明确不落库（H5），
+/// 对标分析结论沉在 `rules` 里，选题方案在 `form` 授权之前没有落点（O1）。
+/// 结果是一周后回看台账，只能看到「有这几条内容」，还原不出当时的判断过程。
+///
+/// **不存「阶段」字段。** 这一轮走到哪一段，从它产出的选题（→ 素材 → 复盘）
+/// 派生得出来；存一份就是第二份真相，两边一旦不同步，界面显示的和实际做的
+/// 是两回事。容器只存**输入**和**当时的判断**，产出全部由子项反指（`topic.runId`）。
+///
+/// 「每个 run 走完整个流程」结构上做不到：`form` 只有人能写、发布要有人看着
+/// 页面并回读证据、对标候选要人点头 —— 三道门都会让一轮提前结束。所以一轮的
+/// 正常终态是「停在哪 + 为什么停」，不是「完成 / 未完成」。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsRun {
+    #[serde(default)]
+    pub id: String,
+    /// 这一轮针对的平台。空 = 通盘扫、还没定平台。
+    #[serde(default)]
+    pub platform: String,
+    /// 这一轮要达成什么（「给干菌子找一条能做的角度」）。一句话，不写成清单。
+    #[serde(default)]
+    pub goal: String,
+    /// 采样时刻：这批输入是**什么时候**看见的（ISO 8601）。
+    ///
+    /// 和 `createdAt` 分开：补录上一轮时这两个不是同一个值，而「输入是什么时候
+    /// 看到的」决定了它是不是已经过期（热榜半衰期 0–4 小时）。
+    #[serde(default)]
+    pub sampled_at: String,
+    /// 这一轮看见的输入，封盘快照。顺序即当时的浏览顺序。
+    #[serde(default)]
+    pub sources: Vec<OpsRunSource>,
+    /// 这一轮的结论：为什么推这条 / 为什么这一轮不推。
+    #[serde(default)]
+    pub conclusion: String,
+    /// 停在哪、为什么停（「抖音登录态失效，对标段整段空转」）。空 = 没提前停。
+    #[serde(default)]
+    pub blocked_on: String,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpsStyle {
@@ -804,6 +1024,93 @@ pub struct OpsStyle {
     pub samples: Vec<String>,
     #[serde(default)]
     pub updated_at: String,
+}
+
+/// 工作区级的运营自动化设置。**单例**，形状同 [`OpsStyle`]：固定 id
+/// `"settings"`，补丁合并，没有第二份。
+///
+/// 为什么放在台账里而不是 `~/.hamuna/config.json`：这台机器上可以有几个工作区，
+/// 各自卖不同的东西、用不同的号。「无人值守发布」授权到号、授权到内容，
+/// 不是授权到这台机器 —— 放全局等于在 A 工作区授权，B 工作区也一起放开。
+///
+/// `auto_run` 同时也是**形态授权**（见 [`OpsSettings::agent_may_set_form`]）：
+/// 无人值守那条链的第一步就是写选题形态，授权了整条流程却卡在第一步等于没授权。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsSettings {
+    #[serde(default)]
+    pub id: String,
+    /// 允许 Agent 自己定选题形态（`form` / `formAspect`）。窄授权。
+    #[serde(default)]
+    pub agent_may_set_form: bool,
+    /// 无人值守跑完整一轮，含发布。宽授权，蕴含 `agent_may_set_form`。
+    #[serde(default)]
+    pub auto_run: bool,
+    /// 每天自动复盘。默认开 —— 复盘是只读的，不开反而让闭环断掉。
+    #[serde(default = "default_true")]
+    pub auto_review: bool,
+    /// 自动采集对标号作品下的评论，找意向客户。
+    #[serde(default)]
+    pub auto_fetch_comments: bool,
+    /// 评论采集的范围。没有它「自动抓评论」就是一个没有刻度的开关。
+    #[serde(default)]
+    pub comment_scan: OpsCommentScan,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// 一轮评论采集看多少。
+///
+/// 三个刻度缺一不可：只看一个号看不出行业，只看一条作品看不出人，跑太勤
+/// 既浪费采集时间也把同一批评论反复读一遍（虽然有天然键去重）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsCommentScan {
+    /// 每个对标号看最近几条作品。
+    #[serde(default = "default_benchmark_works")]
+    pub benchmark_works: u32,
+    /// 每条作品看前多少条评论。
+    #[serde(default = "default_comments_per_work")]
+    pub comments_per_work: u32,
+    /// 每隔几小时跑一次。
+    #[serde(default = "default_interval_hours")]
+    pub interval_hours: u32,
+}
+
+impl Default for OpsCommentScan {
+    fn default() -> Self {
+        Self {
+            benchmark_works: default_benchmark_works(),
+            comments_per_work: default_comments_per_work(),
+            interval_hours: default_interval_hours(),
+        }
+    }
+}
+
+fn default_benchmark_works() -> u32 {
+    3
+}
+fn default_comments_per_work() -> u32 {
+    20
+}
+fn default_interval_hours() -> u32 {
+    24
+}
+
+/// 获客线索的保鲜期。**只对 `origin = benchmark` 且仍是 `new` 的线索生效**：
+/// 别人作品下的「多少钱」三天后再回已经没意义，而人已经判过的（`qualified`）
+/// 和留档的（`archived`）是人做出的判断，不能按时间抹掉。
+pub const BENCHMARK_CLUE_TTL_DAYS: i64 = 3;
+
+impl OpsSettings {
+    /// 形态授权：窄授权，或宽授权蕴含。
+    pub fn agent_may_set_form(&self) -> bool {
+        self.agent_may_set_form || self.auto_run
+    }
 }
 
 /// `ops/state.json` 的完整形态。
@@ -836,8 +1143,14 @@ pub struct OpsState {
     /// 和 `assets` 是两件事 —— 见 [`OpsMaterial`] 的注释。
     #[serde(default)]
     pub materials: Vec<OpsMaterial>,
+    /// 运营轮次：输入快照 + 结论。产出通过 `topic.runId` 反指。
+    #[serde(default)]
+    pub runs: Vec<OpsRun>,
     #[serde(default)]
     pub style: Option<OpsStyle>,
+    /// 工作区级的自动化设置。单例，见 [`OpsSettings`]。
+    #[serde(default)]
+    pub settings: Option<OpsSettings>,
 }
 
 impl OpsState {
@@ -855,7 +1168,9 @@ impl OpsState {
             clues: Vec::new(),
             benchmarks: Vec::new(),
             materials: Vec::new(),
+            runs: Vec::new(),
             style: None,
+            settings: None,
         }
     }
 }
@@ -874,6 +1189,8 @@ pub enum OpsItemKind {
     Clue,
     Benchmark,
     Material,
+    Run,
+    Settings,
 }
 
 impl OpsItemKind {
@@ -889,6 +1206,8 @@ impl OpsItemKind {
             OpsItemKind::Clue => "clue",
             OpsItemKind::Benchmark => "benchmark",
             OpsItemKind::Material => "material",
+            OpsItemKind::Run => "run",
+            OpsItemKind::Settings => "settings",
         }
     }
 }
@@ -1002,6 +1321,120 @@ fn is_tracking_param(key: &str) -> bool {
     ) || key.starts_with("utm_")
 }
 
+/// 写入时校一条来源线索。
+///
+/// 只要求「单个可解析的 http(s) URL」：这条规则同时挡住了「URL + 日期 + 一段
+/// 中文说明（待补）」那种整段笔记，也正是它让 [`classify_source_url`] 的分类
+/// 有意义 —— 一串混着说明文字的字符串既不是作品也不是主页。
+///
+/// 相对路径（`ops/assets/imported/...`）在这里被拒：来源线索指的是**平台上的
+/// 东西**，指回工作区内部的原料是素材的 `sourceRef` 字段，不是这里。
+fn validate_source_ref(raw: &str) -> Result<(), String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("[ops-store] sourceRefs entry cannot be empty".to_string());
+    }
+    // 先把「URL 后面跟了一段说明」挡掉。`Url::parse` 会把空格和中文当成 path
+    // 的一部分（百分号编码），`https://www.douyin.com/hot 2026-11-23 条目…`
+    // 解析成功、scheme 也对，单看 parse 结果根本分不出来 —— 但单个 URL 里
+    // 不会有空白字符，这是唯一实测管用的判据。
+    if trimmed.chars().any(char::is_whitespace) {
+        return Err(format!(
+            "[ops-store] sourceRefs entry must be a single http(s) URL, got: {} — \
+             put the note in --note instead",
+            trimmed
+        ));
+    }
+    match tauri::Url::parse(trimmed) {
+        Ok(url) if url.scheme() == "http" || url.scheme() == "https" => Ok(()),
+        _ => Err(format!(
+            "[ops-store] sourceRefs entry must be a single http(s) URL, got: {} — \
+             put the note in --note instead",
+            trimmed
+        )),
+    }
+}
+
+/// 一条来源线索指向作品还是主页。
+///
+/// **判据是 host 属于已知平台 + path 的形状**，不是「path 里有没有 `/user/`」。
+/// 只认 path 会让 `https://docs.example.com/user/guide` 这种被认成主页；只认
+/// host 又分不出同一个域下的作品页和主页。两个一起才够。
+///
+/// 认不出的（非 http(s)、非已知平台、整段笔记文字）一律 `Other` —— 分类器
+/// 只做能确定的事，猜错的代价是「爆款清单」里混进一条主页，那不是它能修的。
+pub fn classify_source_url(raw: &str) -> OpsSourceRefKind {
+    let trimmed = raw.trim();
+    // 含空白 = 不是单个 URL，多半是「URL + 说明」的老笔记。`Url::parse` 会把
+    // 后半段当 path 编码进去而不报错，所以必须显式挡。
+    if trimmed.chars().any(char::is_whitespace) {
+        return OpsSourceRefKind::Other;
+    }
+    let Ok(url) = tauri::Url::parse(trimmed) else {
+        return OpsSourceRefKind::Other;
+    };
+    if url.scheme() != "http" && url.scheme() != "https" {
+        return OpsSourceRefKind::Other;
+    }
+    let Some(host) = url.host_str().map(|h| h.strip_prefix("www.").unwrap_or(h)) else {
+        return OpsSourceRefKind::Other;
+    };
+    if !is_known_platform_host(host) {
+        return OpsSourceRefKind::Other;
+    }
+    // 平台主页的 path 特征。各平台改版会换路径，这张表是**当前实测**的形状；
+    // 认不出宁可归 `other`（对 z 类路径），也不要把作品页误标成主页（那会让
+    // 爆款清单漏掉它）。
+    //
+    // 分段按**大小写不敏感**比：`/User/xxx` 也是同一个主页，URL path 大小写
+    // 敏感所以不能靠它；但 `sec_uid` 里的大小写是账号 id 的一部分，所以只
+    // 拿分段来比、不碰后面的片段。
+    //
+    // 三个看不出「首段 + 最多两段」的平台：
+    // - 小红书主页是 `/user/profile/<id>`，三段。
+    // - B 站主页是**独立子域** `space.bilibili.com/<mid>`，path 首段是数字。
+    // - 公众号主页是 `mp.weixin.qq.com/profile?...`（查询串不进 path）。
+    // 判据是**首段**，不看总段数：作品页的首段是 `video` / `explore` / `note` /
+    // `item` / `question` 这类，没有任何平台把作品挂在 `user` / `profile` /
+    // `people` / `space` 下面。所以首段命中就是主页，几段都算。
+    let path = url.path();
+    let head = path
+        .split('/')
+        .find(|s| !s.is_empty())
+        .map(|s| s.to_ascii_lowercase());
+    let is_profile = host == "space.bilibili.com"
+        || head
+            .as_deref()
+            .is_some_and(|head| matches!(head, "user" | "profile" | "people" | "space"));
+    if is_profile {
+        OpsSourceRefKind::Profile
+    } else {
+        OpsSourceRefKind::Work
+    }
+}
+
+/// 七个平台及其常见播放域。清单本身在 `src/shared/socialPlatforms.ts`；这里
+/// 只记「指向这个站的链接算不算线索」，不重复平台规格里的任何业务字段。
+fn is_known_platform_host(host: &str) -> bool {
+    matches!(
+        host,
+        "douyin.com"
+            | "iesdouyin.com"
+            | "xiaohongshu.com"
+            | "xhslink.com"
+            | "kuaishou.com"
+            | "channels.weixin.qq.com"
+            | "bilibili.com"
+            | "b23.tv"
+            | "zhihu.com"
+            | "mp.weixin.qq.com"
+    ) || host.ends_with(".douyin.com")
+        || host.ends_with(".xiaohongshu.com")
+        || host.ends_with(".kuaishou.com")
+        || host.ends_with(".bilibili.com")
+        || host.ends_with(".zhihu.com")
+}
+
 /// 合并台账里已经写进去的重复对标。返回是否真的合并过（调用方据此决定写回）。
 ///
 /// **为什么要在读侧合并**：去重规则是这轮才有的，老台账里已经躺着重复记录。
@@ -1105,6 +1538,20 @@ pub fn validate_state(state: &OpsState) -> Result<(), String> {
     check_ids("clue", state.clues.iter().map(|c| c.id.as_str()))?;
     check_ids("benchmark", state.benchmarks.iter().map(|b| b.id.as_str()))?;
     check_ids("material", state.materials.iter().map(|m| m.id.as_str()))?;
+    check_ids("run", state.runs.iter().map(|r| r.id.as_str()))?;
+
+    // 轮次的输入是**快照**，URL 是一次性读完就再也不变的证据。形状不正的
+    // URL（带说明文字的老笔记、空串）在读的时候不报错（那会让整份台账读不
+    // 出来），但新写入的值里混进这种条目，这一轮「参考了什么」就永远指不回
+    // 去。所以只在**这一轮真的动了 sources 的那次写**里校验 —— 见
+    // `upsert_run`；这里不按整份记录校验。
+    for run in &state.runs {
+        for source in &run.sources {
+            if source.url.trim().is_empty() {
+                return Err(format!("Run {} has a source with an empty url", run.id));
+            }
+        }
+    }
 
     // 天然键是 `path`：同一路径两条记录会让上传流程按路径查到其中一条、
     // 覆盖另一条，而「查到哪条」决定了用户写的描述会不会被 Agent 的覆盖掉。
@@ -1311,9 +1758,12 @@ fn read_state_at(state_path: &Path) -> Result<(OpsState, bool), String> {
     // 而这个文件本来就是给人手改的。
     let mut state: OpsState = serde_json::from_str(strip_bom(&raw))
         .map_err(|e| format!("[ops-store] Cannot parse ops state: {}", e))?;
-    let merged = merge_duplicate_benchmarks(&mut state);
+    let mut changed = merge_duplicate_benchmarks(&mut state);
+    // 获客线索的保鲜期在**读**的时候也执行：用户只打开面板、不写任何东西时，
+    // 过期的获客线索也该消失。清掉了就标脏，让调用方走同一条写回路径。
+    changed |= prune_stale_benchmark_clues(&mut state);
     validate_state(&state)?;
-    Ok((state, merged))
+    Ok((state, changed))
 }
 
 // ── 写 ──────────────────────────────────────────────────────────────
@@ -1345,6 +1795,9 @@ where
         move || -> Result<(OpsState, T), FileLockError> {
             let (mut state, _merged) = read_state_at(&state_path).map_err(to_io_err)?;
             let value = mutator(&mut state).map_err(to_io_err)?;
+            // 获客清单的保鲜期在这里也清一遍：拆记录那次写不该背着过期线索
+            // 落盘。读路径（`read_state_at`）已经清过，这里是幂等兜底。
+            prune_stale_benchmark_clues(&mut state);
             validate_state(&state).map_err(to_io_err)?;
             let content = serde_json::to_string_pretty(&state)
                 .map_err(|e| to_io_err(format!("[ops-store] Cannot serialize ops state: {}", e)))?;
@@ -1384,18 +1837,48 @@ pub fn upsert_item_by(
     item: OpsUpsert,
     actor: OpsActor,
 ) -> Result<(OpsState, String), String> {
+    // 授权现读一次，而不是让 `upsert_topic` 自己读盘：`mutate_state` 可能在外层
+    // 持着台账文件锁，让它再去读 `config.json` 是把两条不相干的锁叠在一起。
+    let agent_form_grant = agent_may_set_form(workspace_root);
+    upsert_item_with_grant(workspace_root, item, actor, agent_form_grant)
+}
+
+/// 同 [`upsert_item_by`]，但授权由调用方给定。
+///
+/// 只有测试需要它：真实路径下授权必须从 `config.json` 现读，测试却必须
+/// deterministic —— 不能让「这台开发机碰巧开着开关」改变断言结果。
+fn upsert_item_with_grant(
+    workspace_root: &Path,
+    item: OpsUpsert,
+    actor: OpsActor,
+    agent_form_grant: bool,
+) -> Result<(OpsState, String), String> {
     let OpsUpsert { kind, fields } = item;
     mutate_state(workspace_root, |state| match kind {
         OpsItemKind::Direction => upsert_direction(state, fields, actor),
         OpsItemKind::Account => upsert_account(state, fields),
-        OpsItemKind::Topic => upsert_topic(state, fields, actor),
+        OpsItemKind::Topic => upsert_topic(state, fields, actor, agent_form_grant),
         OpsItemKind::Asset => upsert_asset(state, fields, actor),
         OpsItemKind::Review => upsert_review(state, fields),
         OpsItemKind::Rule => upsert_rule(state, fields),
         OpsItemKind::Style => upsert_style(state, fields),
-        OpsItemKind::Clue => upsert_clue(state, fields),
+        // 设置里装着授权位（`autoRun` 直接等于「允许无人值守发布」）。授权
+        // 只能由人给：Agent 能写它 = 能给自己开一条无人值守发布的通道，
+        // 同 `config.ops` 在管理 API 里被列进 `protectedKeys` 是一个道理。
+        OpsItemKind::Settings => {
+            if actor != OpsActor::User {
+                return Err(
+                    "[ops-store] only the user can change workspace settings \
+                     — the Agent cannot grant itself unattended publishing"
+                        .to_string(),
+                );
+            }
+            upsert_settings(state, fields)
+        }
+        OpsItemKind::Clue => upsert_clue(state, fields, actor),
         OpsItemKind::Benchmark => upsert_benchmark(state, fields),
         OpsItemKind::Material => upsert_material(state, fields, actor),
+        OpsItemKind::Run => upsert_run(state, fields),
     })
 }
 
@@ -1478,13 +1961,72 @@ fn resolve_created_at(existing_created_at: Option<&str>, patched: &str) -> Strin
     }
 }
 
+/// 读一次本工作区「允许 Agent 自动定形态」的授权。
+///
+/// 每次写选题时现读台账而不缓存：写选题本身就要拿文件锁、读写整份台账；多这一次
+/// 读不影响量级。反过来缓存它，用户在面板关掉开关后得等进程重启才生效 ——
+/// 一个「关了还在生效」的授权开关比慢几十微秒糟得多。
+///
+/// 判据是 [`OpsSettings::agent_may_set_form`]：`autoRun` 也算数。无人值守那条链的
+/// 第一道门就是写选题形态，只授权「跑完整流程」却不许定形态，等于授权了一条走不到
+/// 第二天的流水线。
+///
+/// **授权是工作区级的**（`ops/state.json::settings`），不是全局的。这台机器上可以
+/// 有几个工作区，各自卖不同的东西、用不同的号 —— 在 A 工作区授权「无人值守发布」，
+/// 不该让 B 工作区也一起放开。
+fn agent_may_set_form(workspace_root: &Path) -> bool {
+    // 先看本工作区的设置。0.2.x 之前的用户把授权开在全局 config 里，那份
+    // 授权不能因为升级就静默失效 —— 所以「本工作区从没写过 settings，且全局
+    // autoRun 为真」时，视为已开（见 `workspace_settings`）。
+    let global_auto_run = crate::app_dirs::hamuna_data_dir()
+        .map(|dir| crate::config_io::read_auto_run(&dir.join("config.json")))
+        .unwrap_or(false);
+    match read_state(workspace_root) {
+        Ok(state) => workspace_settings(&state, global_auto_run).agent_may_set_form(),
+        Err(_) => global_auto_run,
+    }
+}
+
+/// 读本工作区的**有效**设置：没写过就带上从全局迁移的初值。
+///
+/// 面板与定时任务接线都读这一份，而不是直接读 `state.settings` —— 后者在
+/// 老工作区里是 `None`，会让「原来开着的自动运营」看起来被关掉了。
+pub fn effective_settings(workspace_root: &Path) -> Result<OpsSettings, String> {
+    let global_auto_run = crate::app_dirs::hamuna_data_dir()
+        .map(|dir| crate::config_io::read_auto_run(&dir.join("config.json")))
+        .unwrap_or(false);
+    read_state(workspace_root).map(|state| workspace_settings(&state, global_auto_run))
+}
+
+/// 取本工作区的有效设置，并把存量全局授权迁移进来。
+///
+/// 迁移是**读的时候做**的，不是启动时做一次：工作区可能是在旧版本里建好的，
+/// 也可能用户根本还没打开过面板。只要这份台账从没写过 `settings`，就沿用
+/// 全局那一份作为初值；一旦写了（哪怕只是打开开关又关掉），之后只认工作区
+/// 自己的。这样迁移天然只发生一次，也不需要另存一个 `migratedAt` 字段去判重。
+fn workspace_settings(state: &OpsState, global_auto_run: bool) -> OpsSettings {
+    match state.settings.as_ref() {
+        Some(settings) => settings.clone(),
+        None => OpsSettings {
+            id: "settings".to_string(),
+            agent_may_set_form: false,
+            auto_run: global_auto_run,
+            auto_review: true,
+            auto_fetch_comments: false,
+            comment_scan: OpsCommentScan::default(),
+            updated_at: String::new(),
+        },
+    }
+}
+
 fn upsert_topic(
     state: &mut OpsState,
     patch: serde_json::Map<String, serde_json::Value>,
     actor: OpsActor,
+    agent_form_grant: bool,
 ) -> Result<String, String> {
     // **形态与画幅是授权凭据。** `form` 决定这一轮要不要调付费生成（图 / 视频），
-    // 所以它必须由**人**写：只有人那扇门能定这一轮花不花钱。
+    // 所以缺省只有**人**能写：只有人那扇门能定这一轮花不花钱。
     //
     // Agent 自己宣称「这题要花钱」就能给自己开一条付费通道 —— 于是「不花钱」
     // 这条红线就只剩提示词一句话撑着。这里按门拦，跟派工（`dispatch`）同一
@@ -1498,15 +2040,74 @@ fn upsert_topic(
         // 判的是「**值真的变了**」，不是「补丁里有没有这个键」：
         // 把整条选题读出来、改一个字段再写回去是常见写法，那种写回里会带着
         // 人已经定好的 `form`。值没变就不算一次授权动作；变了（哪怕是清空）
-        // 就是 —— 那一栏只能由人那扇门动。
+        // 就是。
+        //
+        // **人可以在设置页预授权**（`ops.agentMaySetForm`，形状同
+        // `socialAccounts.*.autoPublish`）：开了之后 Agent 能自己定形态，
+        // 用户不必逐条点。没开就照旧拒 —— 缺省是关，坏掉的 config 也按关算。
         let form_changed = topic.form != existing.and_then(|old| old.form);
         let aspect_changed = topic.form_aspect != existing.and_then(|old| old.form_aspect);
-        if form_changed || aspect_changed {
+        if (form_changed || aspect_changed) && !agent_form_grant {
             return Err(
                 "[ops-store] only the user can set the topic content form (form / formAspect) \
-                 — the Agent reads it, it does not write it"
+                 — enable 「允许 Agent 自动定形态」 in Settings → Ops first"
                     .to_string(),
             );
+        }
+    }
+    // 新写入的来源线索必须是单个可解析的 http(s) URL。这里只校验**这一轮真的
+    // 传了 sourceRefs 的那次写**，不校验整条记录：老台账里混着「URL + 日期 +
+    // 一段中文说明」那种条目（`--ref` 曾经不校验形状），按「整条记录」校验会
+    // 让用户一打开面板就报错、整份台账读不出来。不动 `sourceRefs` 的更新不受
+    // 影响；显式清空（传 `[]`）也不受影响。
+    if let Some(serde_json::Value::Array(values)) = patch.get("sourceRefs") {
+        for value in values {
+            match value {
+                serde_json::Value::String(url) => validate_source_ref(url)?,
+                // 对象形状（带 kind）也允许来自 CLI，但同样只信它的 url。
+                serde_json::Value::Object(map) => match map.get("url") {
+                    Some(serde_json::Value::String(url)) => validate_source_ref(url)?,
+                    _ => return Err("[ops-store] sourceRefs entries require a url".to_string()),
+                },
+                other => {
+                    return Err(format!(
+                        "[ops-store] Invalid sourceRefs entry: {}",
+                        other
+                    ));
+                }
+            }
+        }
+    }
+    // `angle` 是必填。CLI 那扇门早就在拦，但真正裁决的应该是 store ——
+    // 面板新建表单只校验 title，Agent 直接 upsert 也绕过 CLI。三扇门各拦一次
+    // 等于三份会漂移的规则；这里拦一次，谁写都一样。
+    //
+    // 新建一律要求非空；更新只在**这一轮真的传了 `angle`** 时要求。
+    // 后者与 sourceRefs 同理：老台账里有空 angle 的选题，按整条记录校验会让
+    // 面板一打开就报错。不传 angle 的 update 照常放行；显式写空串被拒。
+    let angle_touched = existing.is_none() || patch.contains_key("angle");
+    if angle_touched && topic.angle.trim().is_empty() {
+        return Err(
+            "topic.angle is required — ops-produce uses it to write the opening hook"
+                .to_string(),
+        );
+    }
+    // `runId` 必须指向**真的存在**的那一轮。之前只存不查：填一个打错的 id
+    // 一路静默通过，选题在轮次视图里永远不出现（`deriveRunView` 按 id 精确
+    // 匹配），而台账上看不出任何异常。断链的成本落在下游 —— 素材做完了、发
+    // 出去了，第一屏还是空的那一轮。
+    //
+    // 只在**这一轮真的动了 runId** 时校验，理由同 sourceRefs：老台账里可能
+    // 留着指向已删轮次的 id，按整条记录校验会让面板一打开就报错。清空
+    // （`null` / 空串）是合法的「脱钩」，不校验存在性。
+    if patch.contains_key("runId") {
+        if let Some(run_id) = topic.run_id.as_deref().map(str::trim).filter(|id| !id.is_empty()) {
+            if !state.runs.iter().any(|run| run.id == run_id) {
+                return Err(format!(
+                    "[ops-store] runId {} does not exist in this ledger — a topic that points at a missing run never shows up in the run view. Create the run first (hamuna ops add run) and pass its id, or drop --run-id for a standalone topic.",
+                    run_id
+                ));
+            }
         }
     }
     if topic.id.trim().is_empty() {
@@ -1556,6 +2157,33 @@ fn upsert_asset(
     let previous_note = existing.map(|old| old.note.clone()).unwrap_or_default();
     let previous_source = existing.and_then(|old| old.note_source);
     let mut asset: OpsAsset = merge_patch(existing, &patch)?;
+    // `published` 是**有平台侧证据**才配得上的状态。之前它只是一个可写的字符串：
+    // 谁把 `--status published` 敲进去，台账就记一条「发出去了」，而发布这一步
+    // 真正要防的恰恰是「点过提交」冒充「发出去了」。证据就是回读到的作品 id，
+    // 所以升 `published` 必须带着它；核实不了就走 `unverified`，那个值本来就是
+    // 为这种情况留的。
+    //
+    // 校验合并后的值，但放过「老台账里本来就脏」的记录：那种 record 连改个进度
+    // 都要经过这里，按整条拦会把一条历史记录彻底锁死。判的是「是不是这一轮
+    // 变成/保持 published」，不是「补丁里有没有这个键」—— 把整条读出来改一个
+    // 字段再写回去是常见写法，不该因此报错。
+    let has_work_id = asset
+        .platform_work_id
+        .as_deref()
+        .is_some_and(|id| !id.trim().is_empty());
+    if asset.status == OpsAssetStatus::Published && !has_work_id {
+        let legacy_dirty = existing.is_some_and(|old| {
+            old.status == OpsAssetStatus::Published
+                && old.platform_work_id.as_deref().map_or(true, |id| id.trim().is_empty())
+        });
+        if !legacy_dirty {
+            return Err(
+                "asset cannot be marked published without a platformWorkId read back \
+                 from the platform — use status unverified if you have not confirmed the work exists"
+                    .to_string(),
+            );
+        }
+    }
     if asset.id.trim().is_empty() {
         asset.id = generate_id("asset");
     }
@@ -1823,6 +2451,7 @@ fn upsert_account(
 fn upsert_clue(
     state: &mut OpsState,
     patch: serde_json::Map<String, serde_json::Value>,
+    actor: OpsActor,
 ) -> Result<String, String> {
     let id = patch_id(&patch);
     let platform = patch
@@ -1852,6 +2481,42 @@ fn upsert_clue(
     }
     if clue.comment_id.trim().is_empty() {
         return Err("clue requires a commentId".to_string());
+    }
+    // 获客线索必须指得出是哪个对标号的作品下的。少了它，一条线索在面板上
+    // 看不出该去回谁、三天后也无从复核；而且它与「我们自己作品下的评论」
+    // 在寿命上完全不同（见 `prune_stale_benchmark_clues`）。
+    if clue.origin == OpsClueOrigin::Benchmark
+        && clue
+            .benchmark_id
+            .as_deref()
+            .map(|value| value.trim().is_empty())
+            .unwrap_or(true)
+    {
+        return Err(
+            "a benchmark clue requires benchmarkId — it has to point at which \
+             benchmark account's work the comment came from"
+                .to_string(),
+        );
+    }
+    // **线索离开 `new` 这一步归人。** `qualified` 是「值得跟进」，`archived` 是
+    // 「处理完了」——两个都是对人的注意力下的判断。Agent 采到一条线索时连它
+    // 是不是需求都不知道；它自己标掉，面板上那条「待处理」的计数就凭空少一条，
+    // 人再也不会看到。
+    //
+    // 已经被人判过的线索（qualified）Agent 可以归档：那只是把处理完的东西收尾。
+    // 只拦「这一轮真的动了 status」的写：整条读出来改个 note 再写回去是常见
+    // 写法，那种回填里带着人已标好的状态，不该报错。
+    let leaving_new = existing.map_or(true, |old| old.status == OpsClueStatus::New);
+    if actor != OpsActor::User
+        && patch.contains_key("status")
+        && leaving_new
+        && clue.status != OpsClueStatus::New
+    {
+        return Err(
+            "only the user can take a clue out of 'new' — the Agent records clues, \
+             it does not decide which ones are worth following up or already handled"
+                .to_string(),
+        );
     }
     if clue.id.trim().is_empty() {
         clue.id = generate_id("clue");
@@ -2023,6 +2688,61 @@ fn upsert_material(
     upsert_by_id(&mut state.materials, material, |m| m.id.as_str())
 }
 
+/// 写一轮运营记录。
+///
+/// `sources` 是唯一有额外规矩的字段：每条都必须是**单个 http(s) URL**（可带
+/// `title` / `metric` / `benchmarkId`），且一轮最多 [`OPS_RUN_MAX_SOURCES`] 条。
+/// 这一轮「参考了什么」的全部价值就在于事后能点回去看；混进「URL + 一段中文说明」
+/// 这种条目就点不回去了。校验只做在**真的传了 `sources` 的这次写**上，理由同
+/// `sourceRefs`：老数据不许让整份台账读不出来。
+///
+/// `kind` 由 [`OpsRunSource`] 的反序列化从 `url` 重算，调用方传什么都会被丢弃。
+fn upsert_run(
+    state: &mut OpsState,
+    patch: serde_json::Map<String, serde_json::Value>,
+) -> Result<String, String> {
+    let id = patch_id(&patch);
+    let existing = id.as_deref().and_then(|id| state.runs.iter().find(|run| run.id == id));
+
+    if let Some(serde_json::Value::Array(values)) = patch.get("sources") {
+        if values.len() > OPS_RUN_MAX_SOURCES {
+            return Err(format!(
+                "[ops-store] run records at most {} input snapshots, got {}. Keep the highest-scoring ones: the snapshot exists to show why this round decided what it did, not to mirror the whole board.",
+                OPS_RUN_MAX_SOURCES,
+                values.len()
+            ));
+        }
+        for value in values {
+            let url = match value {
+                serde_json::Value::String(url) => url.as_str(),
+                serde_json::Value::Object(map) => match map.get("url") {
+                    Some(serde_json::Value::String(url)) => url.as_str(),
+                    _ => return Err("[ops-store] run sources entries require a url".to_string()),
+                },
+                other => return Err(format!("[ops-store] Invalid run source entry: {}", other)),
+            };
+            validate_source_ref(url)?;
+        }
+    }
+
+    let mut run: OpsRun = merge_patch(existing, &patch)?;
+    run.platform = run.platform.trim().to_string();
+    // 空 = 通盘扫、还没定平台，合法。非空就得是注册表里的 id：轮次的平台会
+    // 决定面板把它归到哪一栏，写个「抖音」进去等于建了第八个平台。
+    if !run.platform.is_empty() {
+        check_platform(&run.platform)?;
+    }
+    if run.id.trim().is_empty() {
+        run.id = generate_id("run");
+    }
+    run.created_at = resolve_created_at(
+        existing.map(|old| old.created_at.as_str()),
+        &run.created_at,
+    );
+    run.updated_at = now_iso();
+    upsert_by_id(&mut state.runs, run, |r| r.id.as_str())
+}
+
 fn upsert_style(
     state: &mut OpsState,
     patch: serde_json::Map<String, serde_json::Value>,
@@ -2036,6 +2756,46 @@ fn upsert_style(
     let id = style.id.clone();
     state.style = Some(style);
     Ok(id)
+}
+
+fn upsert_settings(
+    state: &mut OpsState,
+    patch: serde_json::Map<String, serde_json::Value>,
+) -> Result<String, String> {
+    let existing = state.settings.as_ref();
+    let mut settings: OpsSettings = merge_patch(existing, &patch)?;
+    if settings.id.trim().is_empty() {
+        settings.id = "settings".to_string();
+    }
+    settings.updated_at = now_iso();
+    let id = settings.id.clone();
+    state.settings = Some(settings);
+    Ok(id)
+}
+
+/// 删掉超过保鲜期的**对标号获客线索**。
+///
+/// 「只保留 3 天内的」指获客清单：别人作品下面的「多少钱 / 在哪买」三天后
+/// 再去回已经没有意义，留着只会把面板灌满。自己作品下的评论是复盘材料，
+/// 人已经判过的（`qualified`）和留档的（`archived`）也是人做出的判断 ——
+/// 这两类都不按时间抹。
+///
+/// 判的是 `createdAt`（**我们第一次采到它的时间**），不是评论自己发布的
+/// 时间：一条三个月前的老评论今天才被发现，它对获客的价值从今天算起。
+fn prune_stale_benchmark_clues(state: &mut OpsState) -> bool {
+    let cutoff = chrono::Utc::now() - chrono::Duration::days(BENCHMARK_CLUE_TTL_DAYS);
+    let before = state.clues.len();
+    state.clues.retain(|clue| {
+        if clue.origin != OpsClueOrigin::Benchmark || clue.status != OpsClueStatus::New {
+            return true;
+        }
+        match chrono::DateTime::parse_from_rfc3339(clue.created_at.trim()) {
+            Ok(created) => created.with_timezone(&chrono::Utc) >= cutoff,
+            // 时间读不出来就不删：宁可多留一条，也不能因为格式怪就删掉线索。
+            Err(_) => true,
+        }
+    });
+    state.clues.len() != before
 }
 
 /// 删除一条记录。找不到就报错——静默成功会让调用方以为删掉了。
@@ -2061,10 +2821,22 @@ pub fn delete_item(
                 remove_by_id(&mut state.benchmarks, id, |b| b.id.as_str())
             }
             OpsItemKind::Material => remove_by_id(&mut state.materials, id, |m| m.id.as_str()),
+            OpsItemKind::Run => remove_by_id(&mut state.runs, id, |r| r.id.as_str()),
             OpsItemKind::Style => {
                 let matched = state.style.as_ref().map(|s| s.id == id).unwrap_or(false);
                 if matched {
                     state.style = None;
+                }
+                matched
+            }
+            OpsItemKind::Settings => {
+                let matched = state
+                    .settings
+                    .as_ref()
+                    .map(|s| s.id == id)
+                    .unwrap_or(false);
+                if matched {
+                    state.settings = None;
                 }
                 matched
             }
@@ -2156,6 +2928,20 @@ pub async fn cmd_ops_upsert(workspace: String, item: OpsUpsert) -> Result<OpsUps
     Ok(OpsUpsertOutcome { state, id })
 }
 
+/// 这个工作区**生效**的设置（含存量全局授权的一次性迁移，见
+/// `workspace_settings`）。
+///
+/// 为什么不复用 `cmd_ops_read` 让前端自己判：迁移规则（「没写过 settings
+/// 就沿用全局 `autoRun`」）只有一份权威实现，在 Rust。前端再写一份缺省合并，
+/// 就会在「面板显示关着、任务却还在跑」这种地方静默分叉。
+#[tauri::command]
+pub async fn cmd_ops_settings(workspace: String) -> Result<OpsSettings, String> {
+    let root = validate_workspace_root(&workspace)?;
+    tauri::async_runtime::spawn_blocking(move || effective_settings(&root))
+        .await
+        .map_err(|e| format!("[ops-store] settings task failed: {}", e))?
+}
+
 #[tauri::command]
 pub async fn cmd_ops_delete(
     workspace: String,
@@ -2182,8 +2968,11 @@ mod tests {
             id: id.to_string(),
             title: format!("选题 {}", id),
             note: String::new(),
-            angle: String::new(),
+            // 非空：`upsert_topic` 拦新建时空 angle。单个测试要验证「老台账空
+            // angle」时自己清空。
+            angle: format!("{} 的角度", id),
             platform: "douyin".to_string(),
+            run_id: None,
             tags: Vec::new(),
             status: OpsTopicStatus::Idea,
             source: OpsTopicSource::Manual,
@@ -2951,14 +3740,18 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// 形态是**付费生成的授权凭据**，所以只有人那扇门能写。
+    /// 形态是**付费生成的授权凭据**，缺省只有人那扇门能写。
     ///
     /// Agent 自己写 `form` 就等于自己给自己开了一条花钱的通道 —— 「不花钱」
     /// 那条红线会退化成提示词里的一句话。这里按门拦，跟派工同一形状。
+    ///
+    /// **测试显式传 `agent_form_grant: false`**，不走 `agent_may_set_form()`：
+    /// 那条路读的是这台机器真实的 `~/.hamuna/config.json`，开发机上开着开关就会
+    /// 让断言随机变绿/变红。
     #[test]
     fn topic_form_cannot_be_set_by_the_agent() {
         let ws = make_test_workspace("ops-form-agent-door");
-        let err = upsert_item(
+        let err = upsert_item_with_grant(
             &ws,
             OpsUpsert {
                 kind: OpsItemKind::Topic,
@@ -2972,6 +3765,8 @@ mod tests {
                 .cloned()
                 .expect("object"),
             },
+            OpsActor::Agent,
+            false,
         )
         .expect_err("Agent 不能自己定形态");
 
@@ -2982,6 +3777,26 @@ mod tests {
             "被拒的形态不能留下痕迹：{:?}",
             state.topics
         );
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 设置页开了「允许 Agent 自动定形态」之后，Agent 那扇门就真的能写形态了 ——
+    /// 否则那个开关只是文案。
+    #[test]
+    fn topic_form_can_be_set_by_the_agent_when_granted() {
+        let ws = make_test_workspace("ops-form-agent-granted");
+        let mut item = topic("t1");
+        item.form = Some(OpsContentForm::VideoAigc);
+        item.form_aspect = Some(OpsAspect::Vertical);
+        let (_state, id) =
+            upsert_item_with_grant(&ws, topic_upsert(&item), OpsActor::Agent, true)
+                .expect("授权后 Agent 能定形态");
+        assert_eq!(id, "t1");
+
+        let state = read_state(&ws).expect("reread");
+        let topic = state.topics.first().expect("写进去了");
+        assert_eq!(topic.form, Some(OpsContentForm::VideoAigc));
+        assert_eq!(topic.form_aspect, Some(OpsAspect::Vertical));
         let _ = fs::remove_dir_all(&ws);
     }
 
@@ -3000,6 +3815,210 @@ mod tests {
         assert_eq!(state.topics[0].form, Some(OpsContentForm::VideoAigc));
         assert_eq!(state.topics[0].status, OpsTopicStatus::Produced);
         let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 设置里装着授权位，Agent 能写它就能给自己开一条无人值守发布的通道。
+    #[test]
+    fn settings_cannot_be_written_by_the_agent() {
+        let ws = make_test_workspace("ops-settings-agent-door");
+        let err = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Settings,
+                fields: serde_json::json!({ "autoRun": true })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect_err("Agent 不能自己开自动运营");
+        assert!(err.contains("only the user"), "报错要说清是人的动作：{err}");
+
+        let state = read_state(&ws).expect("reread");
+        assert!(state.settings.is_none(), "被拒的写入不能留下痕迹");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 设置是单例：反复写落在同一份上，补丁没带的字段保持原样。
+    #[test]
+    fn settings_is_a_singleton_patched_field_by_field() {
+        let ws = make_test_workspace("ops-settings-singleton");
+        upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Settings,
+                fields: serde_json::json!({ "autoRun": true })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            },
+            OpsActor::User,
+        )
+        .expect("人开自动运营");
+
+        let (state, id) = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Settings,
+                fields: serde_json::json!({ "autoFetchComments": true })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            },
+            OpsActor::User,
+        )
+        .expect("再改一个字段");
+
+        assert_eq!(id, "settings");
+        let settings = state.settings.expect("设置写进去了");
+        assert!(settings.auto_run, "没传的字段保持原样");
+        assert!(settings.auto_fetch_comments);
+        assert!(settings.auto_review, "自动复盘默认开");
+        assert_eq!(settings.comment_scan.benchmark_works, 3, "默认刻度");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// `autoRun` 蕴含形态授权，反过来不成立。
+    #[test]
+    fn auto_run_implies_the_form_grant_in_settings() {
+        let bare = OpsSettings {
+            id: "settings".into(),
+            agent_may_set_form: true,
+            auto_run: false,
+            auto_review: true,
+            auto_fetch_comments: false,
+            comment_scan: OpsCommentScan::default(),
+            updated_at: String::new(),
+        };
+        assert!(bare.agent_may_set_form());
+
+        let wide = OpsSettings {
+            agent_may_set_form: false,
+            auto_run: true,
+            ..bare
+        };
+        assert!(wide.agent_may_set_form());
+
+        let none = OpsSettings {
+            agent_may_set_form: false,
+            auto_run: false,
+            ..OpsSettings {
+                id: "settings".into(),
+                agent_may_set_form: false,
+                auto_run: false,
+                auto_review: true,
+                auto_fetch_comments: false,
+                comment_scan: OpsCommentScan::default(),
+                updated_at: String::new(),
+            }
+        };
+        assert!(!none.agent_may_set_form());
+    }
+
+    /// 获客线索只留 3 天内的：自己作品下的、人已经判过的、留档的都不动。
+    #[test]
+    fn stale_benchmark_clues_are_pruned_but_judged_ones_are_kept() {
+        let ws = make_test_workspace("ops-clue-ttl");
+        let old = (chrono::Utc::now() - chrono::Duration::days(5))
+            .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let fresh = now_iso();
+
+        let mut state = OpsState::empty();
+        state.clues = vec![
+            clue("c-old-benchmark", OpsClueOrigin::Benchmark, OpsClueStatus::New, &old),
+            clue("c-fresh-benchmark", OpsClueOrigin::Benchmark, OpsClueStatus::New, &fresh),
+            clue("c-qualified", OpsClueOrigin::Benchmark, OpsClueStatus::Qualified, &old),
+            clue("c-own", OpsClueOrigin::Own, OpsClueStatus::New, &old),
+        ];
+        assert!(prune_stale_benchmark_clues(&mut state), "应报告发生了清理");
+
+        let ids: Vec<&str> = state.clues.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            vec!["c-fresh-benchmark", "c-qualified", "c-own"],
+            "只删过期的 benchmark + new"
+        );
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 获客线索必须说清是哪个对标号的作品下的。
+    #[test]
+    fn benchmark_clue_requires_a_benchmark_id() {
+        let ws = make_test_workspace("ops-clue-benchmark-id");
+        let err = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Clue,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "commentId": "c-1",
+                    "origin": "benchmark",
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect_err("缺 benchmarkId 必须被拒");
+        assert!(err.contains("benchmarkId"), "报错要点名字段：{err}");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 老台账里没有 `origin`，读出来必须仍是「自己作品下的评论」。
+    #[test]
+    fn clues_without_origin_load_as_own_works() {
+        let ws = make_test_workspace("ops-clue-legacy-origin");
+        let raw = serde_json::json!({
+            "version": OPS_STATE_VERSION,
+            "clues": [{
+                "id": "c-legacy",
+                "platform": "douyin",
+                "commentId": "c-1",
+                "authorName": "",
+                "content": "多少钱",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+            }],
+        });
+        let paths = resolve_ops_paths(&ws).expect("paths");
+        fs::create_dir_all(&paths.dir).expect("dir");
+        fs::write(&paths.state, serde_json::to_string_pretty(&raw).expect("json")).expect("write");
+
+        let state = read_state(&ws).expect("老台账能读");
+        assert_eq!(state.clues[0].origin, OpsClueOrigin::Own);
+        // 且老线索不会被保鲜期清掉。
+        let mut state = state;
+        assert!(!prune_stale_benchmark_clues(&mut state), "老线索不该被清");
+        assert_eq!(state.clues.len(), 1);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    fn clue(
+        id: &str,
+        origin: OpsClueOrigin,
+        status: OpsClueStatus,
+        created_at: &str,
+    ) -> OpsClue {
+        OpsClue {
+            id: id.to_string(),
+            platform: "douyin".into(),
+            asset_id: None,
+            comment_id: format!("{}-comment", id),
+            parent_comment_id: None,
+            author_uid: None,
+            author_name: "观众".into(),
+            content: "多少钱".into(),
+            origin,
+            benchmark_id: None,
+            source_url: None,
+            intent: OpsClueIntent::Price,
+            status,
+            note: String::new(),
+            created_at: created_at.to_string(),
+            updated_at: created_at.to_string(),
+        }
     }
 
     #[test]
@@ -3132,6 +4151,110 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
+    fn run_upsert(fields: serde_json::Value) -> OpsUpsert {
+        OpsUpsert {
+            kind: OpsItemKind::Run,
+            fields: fields.as_object().cloned().expect("object"),
+        }
+    }
+
+    #[test]
+    fn run_sources_get_their_kind_from_the_store_not_the_writer() {
+        let ws = make_test_workspace("ops-run-source-kind");
+        // 写者自称 kind=work，但 URL 是个主页 —— store 必须重新判。
+        let (state, id) = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({
+                "goal": "这周做什么",
+                "sources": [
+                    { "url": "https://www.douyin.com/user/MS4wLjABAAAA", "kind": "work", "title": "菌彩" },
+                    { "url": "https://www.douyin.com/video/7300000000000000000", "title": "翻车" }
+                ]
+            })),
+        )
+        .expect("upsert run");
+
+        let run = state.runs.iter().find(|r| r.id == id).expect("run written");
+        assert_eq!(run.sources[0].kind, OpsSourceRefKind::Profile);
+        assert_eq!(run.sources[1].kind, OpsSourceRefKind::Work);
+        assert_eq!(run.sources[0].title, "菌彩");
+        assert_eq!(run.sources[0].metric, "");
+        assert_eq!(run.sources[0].benchmark_id, None);
+    }
+
+    #[test]
+    fn run_rejects_a_source_that_is_not_a_single_url() {
+        let ws = make_test_workspace("ops-run-source-shape");
+        let err = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({
+                "goal": "x",
+                "sources": [{ "url": "https://www.douyin.com/video/1 这条爆了" }]
+            })),
+        )
+        .expect_err("URL + 说明文字必须被拒");
+        assert!(err.contains("single http(s) URL"), "unexpected error: {}", err);
+    }
+
+    #[test]
+    fn run_caps_input_snapshots_at_five() {
+        // 一轮扫榜上百条，全落库面板就成了一堵墙，而其中绝大多数关联度是个位数。
+        // 上限 5 只约束**落库**：采集仍全量（漏一条机会比多存几条严重得多）。
+        let ws = make_test_workspace("ops-run-source-cap");
+        let make = |n: usize| -> serde_json::Value {
+            let sources: Vec<_> = (0..n)
+                .map(|i| serde_json::json!({ "url": format!("https://www.douyin.com/hot/{}", i) }))
+                .collect();
+            serde_json::json!({ "goal": "cap", "sources": sources })
+        };
+
+        upsert_item(&ws, run_upsert(make(5))).expect("exactly five is fine");
+
+        let err = upsert_item(&ws, run_upsert(make(6))).expect_err("six must be rejected");
+        assert!(err.contains("at most 5 input snapshots"), "unexpected error: {}", err);
+        // 报错必须说清下一步：留分高的，不是把榜缩水。
+        assert!(err.contains("highest-scoring"), "error should say what to keep: {}", err);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn run_platform_is_optional_but_checked_when_present() {
+        let ws = make_test_workspace("ops-run-platform");
+        // 空平台 = 通盘扫，合法。
+        upsert_item(&ws, run_upsert(serde_json::json!({ "goal": "通盘" })))
+            .expect("platformless run");
+
+        let err = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "goal": "x", "platform": "抖音" })),
+        )
+        .expect_err("中文平台名必须被拒");
+        assert!(err.contains("Unknown platform"), "unexpected error: {}", err);
+    }
+
+    #[test]
+    fn a_topic_can_point_at_the_run_that_produced_it() {
+        let ws = make_test_workspace("ops-topic-run-id");
+        let (_, run_id) = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "goal": "找角度" })),
+        )
+        .expect("run");
+
+        let patch = serde_json::json!({
+            "kind": "topic",
+            "title": "干菌子",
+            "platform": "douyin",
+            "angle": "反常识",
+            "runId": run_id,
+        });
+        let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
+        let (state, topic_id) = upsert_item(&ws, upsert).expect("topic");
+
+        let topic = state.topics.iter().find(|t| t.id == topic_id).expect("topic");
+        assert_eq!(topic.run_id.as_deref(), Some(run_id.as_str()));
+    }
+
     #[test]
     fn upsert_payload_round_trips_through_json() {
         let payload = serde_json::json!({
@@ -3151,6 +4274,249 @@ mod tests {
             upsert.fields.get("source").and_then(|v| v.as_str()),
             Some("hotspot")
         );
+    }
+
+    #[test]
+    fn source_ref_kind_is_derived_from_the_url_not_from_the_writer() {
+        // 分类器只做判定，没被写者影响。
+        assert_eq!(
+            classify_source_url("https://www.douyin.com/user/MS4wLjABAAAA"),
+            OpsSourceRefKind::Profile
+        );
+        assert_eq!(
+            classify_source_url("https://www.douyin.com/video/7686818617886887222"),
+            OpsSourceRefKind::Work
+        );
+        assert_eq!(
+            classify_source_url("https://www.xiaohongshu.com/explore/abc123"),
+            OpsSourceRefKind::Work
+        );
+        // 三个「首段 + 两段」判据会漏掉的主页形状：小红书是 `/user/profile/<id>`
+        // 三段，B 站主页在独立子域 `space.bilibili.com`，公众号文章是 `/s/…`。
+        assert_eq!(
+            classify_source_url("https://www.xiaohongshu.com/user/profile/5f0a1b2c3d"),
+            OpsSourceRefKind::Profile
+        );
+        assert_eq!(
+            classify_source_url("https://space.bilibili.com/12345678"),
+            OpsSourceRefKind::Profile
+        );
+        assert_eq!(
+            classify_source_url("https://mp.weixin.qq.com/s/AbCdEfGhIjK"),
+            OpsSourceRefKind::Work
+        );
+        // 大小写不敏感：`/User/xxx` 是同一个主页。
+        assert_eq!(
+            classify_source_url("https://www.douyin.com/User/MS4wLjABAAAA"),
+            OpsSourceRefKind::Profile
+        );
+        // 非 http(s) / 读不出 / 非已知平台 → other，不猜。
+        assert_eq!(classify_source_url("ops/assets/imported/2026-11-15"), OpsSourceRefKind::Other);
+        assert_eq!(classify_source_url("https://example.com/hot"), OpsSourceRefKind::Other);
+        assert_eq!(
+            classify_source_url("https://www.douyin.com/hot 2026-11-23 条目「…」+ 主页（待补）"),
+            OpsSourceRefKind::Other
+        );
+
+        // 写者传了错误的 kind 也没用：反序列化只取 url，重新分类。
+        let forged: OpsSourceRef = serde_json::from_value(serde_json::json!({
+            "url": "https://www.douyin.com/video/1",
+            "kind": "profile"
+        }))
+        .expect("deserialize object form");
+        assert_eq!(forged.kind, OpsSourceRefKind::Work);
+
+        // 老台账的裸字符串照旧能读出来。
+        let legacy: OpsSourceRef =
+            serde_json::from_value(serde_json::json!("https://www.douyin.com/user/abc"))
+                .expect("deserialize legacy string");
+        assert_eq!(legacy.kind, OpsSourceRefKind::Profile);
+    }
+
+    #[test]
+    fn a_new_source_ref_must_be_a_single_http_url() {
+        let ws = make_test_workspace("ops-source-ref-shape");
+        let mut t = topic("t1");
+        t.source_refs = vec![OpsSourceRef::classify(
+            "https://www.douyin.com/hot 2026-11-23 条目「冬天必解冻」+ 主页（待补）",
+        )];
+        let err = upsert_item(&ws, upsert(OpsItemKind::Topic, &t)).unwrap_err();
+        assert!(
+            err.contains("single http(s) URL"),
+            "连整段笔记都被放行了: {}",
+            err
+        );
+
+        // 单个作品链接 / 主页链接都能写入，种类由 store 判定。
+        let mut ok = topic("t2");
+        ok.source_refs = vec![
+            OpsSourceRef::classify("https://www.douyin.com/video/7686818617886887222"),
+            OpsSourceRef::classify("https://www.douyin.com/user/MS4wLjABAAAA"),
+        ];
+        upsert_item(&ws, upsert(OpsItemKind::Topic, &ok)).expect("upsert valid refs");
+        let reread = read_state(&ws).expect("read");
+        let kinds: Vec<OpsSourceRefKind> =
+            reread.topics[0].source_refs.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, vec![OpsSourceRefKind::Work, OpsSourceRefKind::Profile]);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn a_legacy_source_ref_survives_an_unrelated_update() {
+        // 老台账里那条「URL + 一段说明」不能阻塞**别的**字段的更新 ——
+        // 那是拿一个新规则把用户的数据锁死。只有真的再传 sourceRefs 才拦。
+        let ws = make_test_workspace("ops-source-ref-legacy");
+        let ops_dir = ws.join("ops");
+        fs::create_dir_all(&ops_dir).expect("mkdir");
+        fs::write(
+            ops_dir.join("state.json"),
+            r#"{
+              "version": 1,
+              "topics": [{
+                "id": "t1",
+                "title": "老选题",
+                "platform": "douyin",
+                "status": "idea",
+                "sourceRefs": ["https://www.douyin.com/hot 2026-11-23 条目「…」+ 对标账号主页（待补）"],
+                "createdAt": "2026-11-01T09:00:00",
+                "updatedAt": "2026-11-01T09:00:00"
+              }]
+            }"#,
+        )
+        .expect("write legacy state");
+
+        // 只改 status —— 老条目原样读出来，不报错。
+        let patch = serde_json::json!({ "kind": "topic", "id": "t1", "status": "planned" });
+        let item: OpsUpsert = serde_json::from_value(patch).expect("deserialize patch");
+        upsert_item_by(&ws, item, OpsActor::Agent).expect("status-only patch must not be blocked");
+        let reread = read_state(&ws).expect("read");
+        assert_eq!(reread.topics[0].status, OpsTopicStatus::Planned);
+        assert_eq!(reread.topics[0].source_refs[0].kind, OpsSourceRefKind::Other);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn a_topic_needs_an_angle_but_a_legacy_one_still_updates() {
+        // 新建：空 angle 被 store 拒，不管哪扇门写进来的。CLI 之前已经拦了，
+        // 但面板新建表格并不要求——那扇门的漏项在台账里留下了空 angle 的选题。
+        let ws = make_test_workspace("ops-topic-angle-required");
+        let no_angle = serde_json::json!({
+            "kind": "topic", "title": "选题", "platform": "douyin", "angle": "  "
+        });
+        let item: OpsUpsert = serde_json::from_value(no_angle).expect("deserialize");
+        let err = upsert_item(&ws, item).expect_err("creating without an angle must fail");
+        assert!(err.contains("angle"), "unexpected error: {}", err);
+        // 完全不传 angle 也算空——不能靠省略必填项绕过去。
+        let omitted = serde_json::json!({ "kind": "topic", "title": "选题", "platform": "douyin" });
+        let item: OpsUpsert = serde_json::from_value(omitted).expect("deserialize");
+        assert!(upsert_item(&ws, item).is_err(), "omitting angle must fail too");
+
+        // 老台账：手写一条空 angle 的选题，改别的字段必须能过。
+        let ops_dir = ws.join("ops");
+        fs::create_dir_all(&ops_dir).expect("mkdir");
+        fs::write(
+            ops_dir.join("state.json"),
+            r#"{
+              "version": 1,
+              "topics": [{
+                "id": "t1", "title": "老选题", "platform": "douyin",
+                "status": "idea",
+                "createdAt": "2026-11-01T09:00:00", "updatedAt": "2026-11-01T09:00:00"
+              }]
+            }"#,
+        )
+        .expect("write legacy state");
+        let status_only = serde_json::json!({ "kind": "topic", "id": "t1", "status": "planned" });
+        let item: OpsUpsert = serde_json::from_value(status_only).expect("deserialize");
+        let (state, _) =
+            upsert_item_by(&ws, item, OpsActor::Agent).expect("legacy record must still update");
+        assert_eq!(state.topics[0].status, OpsTopicStatus::Planned);
+        // 但显式把 angle 清空仍然是错的——那是补一次必填字段的清除。
+        let clear = serde_json::json!({ "kind": "topic", "id": "t1", "angle": "" });
+        let item: OpsUpsert = serde_json::from_value(clear).expect("deserialize");
+        assert!(upsert_item(&ws, item).is_err(), "clearing angle must fail");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn published_needs_a_platform_work_id() {
+        let ws = make_test_workspace("ops-asset-published-evidence");
+
+        // 无证据就标 published：拒。`unverified` 就是为这种"提交了但没核实"
+        // 的情况准备的，用它。
+        let claim = serde_json::json!({
+            "kind": "asset", "title": "素材", "platform": "douyin", "status": "published"
+        });
+        let item: OpsUpsert = serde_json::from_value(claim).expect("deserialize");
+        let err = upsert_item(&ws, item).expect_err("published without evidence must fail");
+        assert!(err.contains("platformWorkId"), "unexpected error: {}", err);
+
+        let unverified = serde_json::json!({
+            "kind": "asset", "title": "素材", "platform": "douyin", "status": "unverified"
+        });
+        let item: OpsUpsert = serde_json::from_value(unverified).expect("deserialize");
+        upsert_item(&ws, item).expect("unverified needs no evidence");
+
+        // 带着回读到的作品 id 才能升 published。
+        let mut a = asset("a1");
+        a.status = OpsAssetStatus::Published;
+        a.platform_work_id = Some("7462xxxxxxxx".to_string());
+        upsert_item(&ws, upsert(OpsItemKind::Asset, &a)).expect("published with evidence");
+
+        // 老台账里已经脏着（published 无 id）的那条，改进度不能被锁死。
+        let ops_dir = ws.join("ops");
+        fs::create_dir_all(&ops_dir).expect("mkdir");
+        fs::write(
+            ops_dir.join("state.json"),
+            r#"{
+              "version": 1,
+              "assets": [{
+                "id": "legacy", "title": "老素材", "platform": "douyin",
+                "status": "published",
+                "createdAt": "2026-11-01T09:00:00", "updatedAt": "2026-11-01T09:00:00"
+              }]
+            }"#,
+        )
+        .expect("write legacy state");
+        let progress = serde_json::json!({ "kind": "asset", "id": "legacy", "progress": 100 });
+        let item: OpsUpsert = serde_json::from_value(progress).expect("deserialize");
+        upsert_item(&ws, item).expect("legacy published record must still update");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn only_the_user_can_qualify_a_clue() {
+        let ws = make_test_workspace("ops-clue-qualified");
+        let add = serde_json::json!({
+            "kind": "clue", "platform": "xiaohongshu", "commentId": "c-1", "content": "多少钱？"
+        });
+        let item: OpsUpsert = serde_json::from_value(add).expect("deserialize");
+        let (_, clue_id) = upsert_item_by(&ws, item, OpsActor::Agent).expect("agent records clue");
+
+        // Agent 不能替人下「值得跟进」的判断。
+        let qualify = serde_json::json!({ "kind": "clue", "id": clue_id, "status": "qualified" });
+        let item: OpsUpsert = serde_json::from_value(qualify).expect("deserialize");
+        let err = upsert_item_by(&ws, item, OpsActor::Agent)
+            .expect_err("agent must not qualify a clue");
+        assert!(err.contains("clue"), "unexpected error: {}", err);
+
+        // 归档同样是人的判断：线索还没人看过，Agent 不该替人关掉它。
+        let archive_unseen =
+            serde_json::json!({ "kind": "clue", "id": clue_id, "status": "archived" });
+        let item: OpsUpsert = serde_json::from_value(archive_unseen).expect("deserialize");
+        assert!(
+            upsert_item_by(&ws, item, OpsActor::Agent).is_err(),
+            "agent must not archive a clue nobody has triaged"
+        );
+
+        // 人那扇门可以。归档 Agent 也能做——那只是关掉已经被人处理过的线索。
+        let qualify = serde_json::json!({ "kind": "clue", "id": clue_id, "status": "qualified" });
+        let item: OpsUpsert = serde_json::from_value(qualify).expect("deserialize");
+        upsert_item_by(&ws, item, OpsActor::User).expect("user qualifies");
+        let archive = serde_json::json!({ "kind": "clue", "id": clue_id, "status": "archived" });
+        let item: OpsUpsert = serde_json::from_value(archive).expect("deserialize");
+        upsert_item_by(&ws, item, OpsActor::Agent).expect("agent may archive");
+        let _ = fs::remove_dir_all(&ws);
     }
 
     #[test]
@@ -3273,7 +4639,8 @@ mod tests {
     #[test]
     fn missing_id_gets_a_generated_one() {
         let ws = make_test_workspace("ops-generate-id");
-        let patch = serde_json::json!({ "kind": "topic", "title": "选题", "platform": "douyin" });
+        let patch =
+            serde_json::json!({ "kind": "topic", "title": "选题", "platform": "douyin", "angle": "角度" });
         let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
         let (state, id) = upsert_item(&ws, upsert).expect("upsert");
 
@@ -4195,6 +5562,13 @@ mod parity_tests {
         }
     }
 
+    #[test]
+    fn source_ref_kind_values_exist_in_ts_contract() {
+        for value in ["work", "profile", "other"] {
+            assert_ts_array_has(TS_OPS, "OPS_SOURCE_REF_KINDS", value);
+        }
+    }
+
     /// 形态 / 画幅：拿 Rust 的全集去对账 TS 的数组，而不是抄一份字符串再对——
     /// 抄的那份会跟 Rust 一起漂移，两边都"对"但对的是不同的东西。
     #[test]
@@ -4213,7 +5587,7 @@ mod parity_tests {
 
     #[test]
     fn asset_status_values_exist_in_ts_contract() {
-        for value in ["draft", "ready", "published", "unverified"] {
+        for value in ["draft", "ready", "published", "unverified", "failed"] {
             assert_ts_array_has(TS_OPS, "OPS_ASSET_STATUSES", value);
         }
     }

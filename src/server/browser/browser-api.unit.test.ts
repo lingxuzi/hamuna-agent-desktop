@@ -23,10 +23,19 @@ vi.mock('../utils/embedded-browser-quota', () => ({
   recordEmbeddedBrowserOutcome: vi.fn(),
 }));
 
+// `ops.autoRun` 是发布闸门的唯一例外，所以这个读法必须能被测试精确控制：
+// 每个用例自己决定用户有没有授权，而不是读开发机真实的 `~/.hamuna/config.json`
+// （那会让测试结果取决于跑测试的这台机器装了什么）。
+const appConfig = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+vi.mock('../utils/admin-config', () => ({
+  loadConfig: () => appConfig.current,
+}));
+
 const {
   handleBrowserUpload,
   handleBrowserAction,
   handleBrowserClick,
+  handleBrowserEval,
   handleBrowserNet,
   handleBrowserPublish,
   handleBrowserScroll,
@@ -106,6 +115,20 @@ describe('browser upload', () => {
     expect(body.selector).toBe('input[type=file]');
     expect(body.session_id).toBe('sess-1');
     expect(res.data).toMatchObject({ uploaded: true, name: 'cover.png', size: 2048 });
+  });
+
+  it('多图上传把 files 数组原样带进 POST body', async () => {
+    // Rust 一层逐个挂文件、最后一次 change。数组过不了 callBrowser 的
+    // 字符串过滤，所以它必须显式补进 body —— 否则三张图静默变成一张。
+    const res = await handleBrowserUpload({
+      selector: 'input[type=file]',
+      files: ['/a/1.png', '/a/2.png', '/a/3.png'],
+    });
+    expect(res.success).toBe(true);
+    const body = managementApi.mock.calls[0][2] as Record<string, unknown>;
+    expect(body.files).toEqual(['/a/1.png', '/a/2.png', '/a/3.png']);
+    // 空串被 body 的字符串过滤丢掉，单文件字段不会同时出现 —— 不会两边都传。
+    expect(body.file).toBeUndefined();
   });
 
   it('dispatch 认识 upload —— CLI 的 browser/upload 路由必须落到这里', async () => {
@@ -327,7 +350,14 @@ describe('browser publish', () => {
     managementApi.mockReset();
   });
 
-  const onCreatorBackend = (changed = true, extra: Record<string, unknown> = {}) => {
+  // `autoRun` 只在 userWatching=false 的用例里需要给 —— 那时候代码会多探一次
+  // 工作区生效设置（`/api/ops/settings`）。传 undefined 表示「没人看」这件事不该发生，
+  // 不插这条 mock，调用序号也就不会错位。
+  const onCreatorBackend = (
+    changed = true,
+    extra: Record<string, unknown> = {},
+    autoRun?: Record<string, unknown> | null,
+  ) => {
     managementApi.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -338,6 +368,14 @@ describe('browser publish', () => {
         ...extra,
       },
     });
+    if (autoRun !== undefined) {
+      managementApi.mockResolvedValueOnce({ ok: true, settings: autoRun });
+    }
+    // 就绪探测。发布前必须先等到按钮真的能接点击 —— 否则那次点击会被页面忽略。
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { ready: true, waitedMs: 1200, label: '发布' },
+    });
     managementApi.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -346,6 +384,16 @@ describe('browser publish', () => {
         changed,
         urlChanged: false,
         page: { url: 'https://creator.douyin.com/creator-micro/content/upload' },
+      },
+    });
+    // 点完之后的判词：抖音的成功会跳到作品列表，所以这里给 success。
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        verdict: 'success',
+        url: 'https://creator.douyin.com/creator-micro/content/manage',
+        toasts: ['发布成功'],
+        waitedMs: 800,
       },
     });
   };
@@ -392,10 +440,15 @@ describe('browser publish', () => {
       url: 'https://creator.douyin.com/creator-micro/content/upload',
     });
     const [statePath, stateMethod] = managementApi.mock.calls[0];
-    const [clickPath, clickMethod, clickBody] = managementApi.mock.calls[1];
+    const [waitPath, waitMethod, waitBody] = managementApi.mock.calls[1];
+    const [clickPath, clickMethod, clickBody] = managementApi.mock.calls[2];
     // 范围检查只带 session：发布目标的文字不进 query string（Rust 记 URL 进日志）。
     expect(statePath).toBe('/api/browser/state?session_id=sess-1');
     expect(stateMethod).toBe('GET');
+    // 就绪探测先于点击，且和点击带同一份目标。
+    expect(waitPath).toBe('/api/browser/publish-wait');
+    expect(waitMethod).toBe('POST');
+    expect(waitBody.text).toBe('发布');
     expect(clickPath).toBe('/api/browser/click');
     expect(clickMethod).toBe('POST');
     // 平台 id 只用于判定范围，不该原样发给 Rust。
@@ -407,7 +460,131 @@ describe('browser publish', () => {
     onCreatorBackend();
     const res = await handleBrowserAction('publish', { platform: 'douyin', text: '发布' });
     expect(res.success).toBe(true);
-    expect(managementApi.mock.calls[1][0]).toBe('/api/browser/click');
+    expect(managementApi.mock.calls[2][0]).toBe('/api/browser/click');
+  });
+
+  it('按钮一直不可点 —— 不点，报「什么都没提交」并带上卡在哪', async () => {
+    // 上传没处理完时点发布是一次被页面忽略的点击，外观上和"发布失败"一模一样。
+    // 所以宁可不点：点了也只会让 agent 以为发过了。
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { ready: false, blocked: 'disabled', waitedMs: 30_000 },
+    });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('disabled');
+    expect(String(res.error)).toContain('Nothing was submitted');
+    // 一次 state + 一次就绪探测，点击绝不能发生。
+    expect(managementApi).toHaveBeenCalledTimes(2);
+    expect(managementApi.mock.calls[1][0]).toBe('/api/browser/publish-wait');
+  });
+
+  it('平台拒绝时 verdict 是 failure，绝不报 published', async () => {
+    // 抖音的失败是「一个 toast、不跳页」—— 它同样让页面变化，所以只看
+    // `changed` 会把一次被拒的发布说成发帖。判词必须由平台话术决定。
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { ready: true, waitedMs: 900 },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        tag: 'button',
+        label: '发布',
+        changed: true,
+        urlChanged: false,
+        page: { url: 'https://creator.douyin.com/creator-micro/content/upload' },
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { verdict: 'failure', toasts: ['请上传图片'], waitedMs: 700 },
+    });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(true);
+    expect(res.data).toMatchObject({
+      published: false,
+      verdict: 'failure',
+      toasts: ['请上传图片'],
+    });
+  });
+
+  it('判词探测带上平台规格的跳转证据与话术，而不是硬编码在 Rust 里', async () => {
+    onCreatorBackend();
+    await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    const [path, method, body] = managementApi.mock.calls[3];
+    expect(path).toBe('/api/browser/publish-verdict');
+    expect(method).toBe('POST');
+    expect(body.success_url).toContain('content/manage');
+    expect(body.success_phrases).toContain('成功');
+    expect(body.failure_phrases).toContain('请上传');
+  });
+
+  it('什么都没说（不跳页、无 toast）时是 unverified，不是成功', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({ ok: true, data: { ready: true, waitedMs: 600 } });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        tag: 'button',
+        label: '发布',
+        changed: true,
+        urlChanged: false,
+        page: { url: 'https://creator.douyin.com/creator-micro/content/upload' },
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { verdict: 'unverified', toasts: [], waitedMs: 20_000 },
+    });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.data).toMatchObject({ published: false, verdict: 'unverified' });
+  });
+
+  it('控件压根没出现时给出「去读页面」的下一步，而不是笼统失败', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { ready: false, blocked: 'not found', waitedMs: 30_000 },
+    });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('not found');
+    expect(String(res.recoveryHint?.message)).toContain('read the page');
   });
 
   it('点击没让页面变化时不许报 published —— 那是把死点击说成发帖', async () => {
@@ -421,7 +598,18 @@ describe('browser publish', () => {
   // 没人看得见的地方发布 = 一条没人看见的帖子。审批链之所以有意义，就是用户
   // 能看着那个点击落地；在任何一块屏幕上都没露面的页面里点发布，等于给定时
   // 任务开了一个用户从没授予过的发布权限。
-  it('没人在看就拒绝发布，连点击都不发', async () => {
+  //
+  // 授权读的是**本工作区台账**（`settings.autoRun`），不是全局 `config.ops`：
+  // 授权跟着号走，一个工作区开了不该让另一个也放开。
+  // 闸门读的是**生效设置**端点（`/api/ops/settings`，Rust 侧含一次性迁移），
+  // 不是裸台账 —— 缺省合并只有一份权威实现。
+  const opsSettings = (settings: Record<string, unknown> | null) => ({
+    ok: true,
+    settings,
+  });
+
+  it('没人在看、也没授权自动运营 → 拒绝发布，连点击都不发', async () => {
+    // 台账里 settings 为空 = 这个工作区从没开过任何开关。
     managementApi.mockResolvedValueOnce({
       ok: true,
       data: {
@@ -432,13 +620,86 @@ describe('browser publish', () => {
         userWatching: false, // 采集器还在隐藏态 / 板子收起了
       },
     });
+    managementApi.mockResolvedValueOnce(opsSettings({ autoRun: false }));
     const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
     expect(res.success).toBe(false);
     // 提示要指到具体的下一步，不能只说「不行」。
     expect(String(res.error)).toContain('collector board');
-    // Only the state probe — the click must never happen.
-    expect(managementApi).toHaveBeenCalledTimes(1);
-    expect(managementApi.mock.calls[0][0]).toBe('/api/browser/state?session_id=sess-1');
+    // state 探测 + 授权读取；点击与就绪探测都不能发生。
+    const paths = managementApi.mock.calls.map((call) => String(call[0]));
+    expect(paths).toContain('/api/browser/state?session_id=sess-1');
+    expect(paths).toContain('/api/ops/settings');
+    expect(paths.some((p) => p.startsWith('/api/browser/click'))).toBe(false);
+    expect(paths.some((p) => p.startsWith('/api/browser/publish-wait'))).toBe(false);
+  });
+
+  // `settings.autoRun` 是那道光栅唯一的例外：用户事先授权了无人值守发布。
+  // 但放开只是「不要求有人在屏幕前」，下面每一道都还在 —— 平台域校验照样拦，
+  // 就绪等待照样等，回读验证照样可能判 `unverified`。
+  it('开了自动运营 → 没人在看也能发，但仍然要等按钮就绪、回读核实', async () => {
+    onCreatorBackend(true, { headless: true, userWatching: false }, { autoRun: true });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(true);
+    expect((res.data as Record<string, unknown>)?.published).toBe(true);
+    // 就绪探测与点击都在，没有被「授权了就直接点」跳过。
+    const paths = managementApi.mock.calls.map((call) => call[0]);
+    expect(paths.some((p) => String(p).startsWith('/api/browser/publish-wait'))).toBe(true);
+    expect(paths.some((p) => String(p).startsWith('/api/browser/click'))).toBe(true);
+  });
+
+  it('开了自动运营也拦域外页面 —— 授权放的是「有没有人看」，不是「能不能在哪发」', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '别的站',
+        url: 'https://example.com/post',
+        readyState: 'complete',
+        headless: true,
+        userWatching: false,
+      },
+    });
+    managementApi.mockResolvedValueOnce(opsSettings({ autoRun: true }));
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('creator backend');
+    expect(managementApi).toHaveBeenCalledTimes(2);
+  });
+
+  it('开关的值不是字面量 true 都不放行 —— 坏掉的台账不能静默变成授权', async () => {
+    // `"true"` / `1` / `{}` 都曾出现在「用户手改台账」的现场里。
+    for (const autoRun of ['true', 1, {}, null]) {
+      managementApi.mockReset();
+      managementApi.mockResolvedValueOnce({
+        ok: true,
+        data: {
+          title: '抖音创作者中心',
+          url: 'https://creator.douyin.com/creator-micro/content/upload',
+          readyState: 'complete',
+          headless: true,
+          userWatching: false,
+        },
+      });
+      managementApi.mockResolvedValueOnce(opsSettings({ autoRun }));
+      const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+      expect(res.success, `autoRun=${JSON.stringify(autoRun)} 不该放行`).toBe(false);
+    }
+  });
+
+  it('台账读不出来 → 按未授权处理，不放行', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        headless: true,
+        userWatching: false,
+      },
+    });
+    // 读设置失败 ≠ 授权。坏掉的东西绝不能静默变成放行。
+    managementApi.mockRejectedValueOnce(new Error('sidecar down'));
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(false);
   });
 
   it('Chat 在前台但浏览器分屏关着 —— 同样拒绝，提示走面板', async () => {
@@ -453,10 +714,12 @@ describe('browser publish', () => {
         userWatching: false,
       },
     });
+    managementApi.mockResolvedValueOnce(opsSettings({ autoRun: false }));
     const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
     expect(res.success).toBe(false);
     expect(String(res.error)).toContain('browser panel');
-    expect(managementApi).toHaveBeenCalledTimes(1);
+    // state 探测 + 授权读取（台账说没开），然后就停了。
+    expect(managementApi).toHaveBeenCalledTimes(2);
   });
 
   it('采集器被接管到板上、用户正看着 —— 可以发布', async () => {
@@ -466,5 +729,42 @@ describe('browser publish', () => {
     const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
     expect(res.success).toBe(true);
     expect((res.data as Record<string, unknown>)?.published).toBe(true);
+  });
+});
+
+describe('browser eval', () => {
+  beforeEach(() => {
+    managementApi.mockReset();
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: '/home/me/sino' };
+  });
+
+  it('把表达式放进 POST body，并把页面返回值原样交出去', async () => {
+    const cards = [{ id: '7710464778167392890', lines: ['400', '斗南买花'] }];
+    managementApi.mockResolvedValue({ ok: true, data: cards, opened: false });
+
+    const res = await handleBrowserEval({ expr: '[...document.querySelectorAll("a")]' });
+
+    const [path, method, body] = managementApi.mock.calls[0];
+    expect(path).toBe('/api/browser/eval');
+    expect(method).toBe('POST');
+    expect(body.expr).toBe('[...document.querySelectorAll("a")]');
+    // 表达式不是本地路径，和 workspace 不同 —— 它可以随请求体走。
+    expect(body.workspace).toBe('/home/me/sino');
+    // 数组也要原样返回：`payloadOf` 只收对象，会把这个数组吞成 {}。
+    expect(res.success).toBe(true);
+    expect(res.data).toEqual({ result: cards });
+  });
+
+  it('标量同样原样返回', async () => {
+    managementApi.mockResolvedValue({ ok: true, data: 42, opened: false });
+    const res = await handleBrowserEval({ expr: '1+41' });
+    expect(res.data).toEqual({ result: 42 });
+  });
+
+  it('空表达式直接报错，不去碰浏览器', async () => {
+    const res = await handleBrowserEval({ expr: '   ' });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('expression');
+    expect(managementApi).not.toHaveBeenCalled();
   });
 });

@@ -48,6 +48,8 @@ export interface BrowserActionPayload {
   engine?: string;
   /** Absolute path of the file to put into a file input, for `upload`. */
   file?: string;
+  /** Absolute paths for a multi-file `upload` (Douyin 图文 takes up to 12). */
+  files?: string[];
   /** Target platform id, for `publish` (e.g. `douyin`). */
   platform?: string;
   /** Username for `login`. Never echoed back or logged. */
@@ -76,8 +78,25 @@ export interface BrowserActionPayload {
   workspace?: string;
   /** Substring filter for `net` (empty = every recorded request). */
   match?: string;
+  /** URL substring that proves a publish landed (only `publish-verdict`). */
+  successUrl?: string;
+  /** Toast phrases meaning "the publish went out" (only `publish-verdict`). */
+  successPhrases?: string[];
+  /** Toast phrases meaning "the platform refused it" (only `publish-verdict`). */
+  failurePhrases?: string[];
   /** `net`: print one recorded request's body (`--index <n>`). */
   bodyOf?: number;
+  /**
+   * `eval`: one synchronous JS expression to run in the page. Its value is
+   * returned as `data` (JSON-serialised by the transport).
+   */
+  expr?: string;
+  /** `download`: absolute https URL of the media to fetch. */
+  downloadUrl?: string;
+  /** `download`: workspace-relative destination path. */
+  output?: string;
+  /** `download`: explicit `Referer`; empty = infer from the current page. */
+  referer?: string;
 }
 
 /**
@@ -86,6 +105,32 @@ export interface BrowserActionPayload {
  * split view, and evaluating on a heavy page can take seconds.
  */
 const BROWSER_TIMEOUT_MS = 40_000;
+
+/**
+ * Transport bound for the publish readiness poll.
+ *
+ * Rust owns the 30 s readiness ceiling; this has to sit above it, or the
+ * transport gives up first and reports `transport_outcome_unknown` for a wait
+ * that simply had not finished — the agent would then not know whether the
+ * click ever happened. It does not, so the outcome is knowable; the bound just
+ * needs room to say so.
+ */
+const PUBLISH_WAIT_TIMEOUT_MS = 45_000;
+
+/**
+ * Transport bound for the post-click verdict poll (Rust ceiling: 20 s).
+ */
+const PUBLISH_VERDICT_TIMEOUT_MS = 30_000;
+
+/**
+ * Transport bound for `download`.
+ *
+ * Rust owns the real ceiling (5 min total, 15 s to connect). This sits above it
+ * so a slow-but-progressing clip is not cut off by the transport — cutting it
+ * off would surface as `transport_outcome_unknown`, and the agent would not
+ * know whether the file landed.
+ */
+const DOWNLOAD_TIMEOUT_MS = 330_000;
 
 /**
  * Which Chat session the browser action belongs to.
@@ -169,6 +214,13 @@ async function callBrowser(
   path: string,
   method: 'GET' | 'POST',
   payload: BrowserActionPayload,
+  /**
+   * Override for the transport bound. Only the publish readiness poll needs
+   * one: it deliberately spends up to its own 30 s ceiling waiting, and a
+   * 40 s transport bound would otherwise expire mid-poll and report
+   * `transport_outcome_unknown` for a publish that never happened.
+   */
+  timeoutMs?: number,
 ): Promise<{ response: Record<string, unknown>; error: AdminResponse | null }> {
   const fields: Array<[string, string | undefined]> = [
     ['session_id', sessionIdFor(payload) || undefined],
@@ -194,6 +246,14 @@ async function callBrowser(
     ['workspace', method === 'POST' ? workspaceFor(payload) || undefined : undefined],
     // `match` is a keyword on the Rust side, hence the quoted rename there.
     ['match', payload.match],
+    // A JS expression can be arbitrarily long and contain newlines — it goes
+    // in the body, never the query string.
+    ['expr', method === 'POST' ? payload.expr : undefined],
+    // `download` targets. POST only: a signed CDN URL in a query string would
+    // land in Rust's request log, and the URL is per-call anyway.
+    ['download_url', method === 'POST' ? payload.downloadUrl : undefined],
+    ['output', method === 'POST' ? payload.output : undefined],
+    ['referer', method === 'POST' ? payload.referer : undefined],
   ];
 
   let target = path;
@@ -215,6 +275,27 @@ async function callBrowser(
     if (typeof payload.tab === 'number') body.tab = payload.tab;
     if (typeof payload.delta === 'number') body.delta = payload.delta;
     if (payload.newTab) body.new_tab = true;
+    // Multi-file upload: an array does not survive the string filter above.
+    // POST only, like `file` — paths do not belong in a logged query string.
+    if (method === 'POST' && Array.isArray(payload.files) && payload.files.length) {
+      body.files = payload.files.filter((f): f is string => typeof f === 'string' && f !== '');
+    }
+    // Publish verdict evidence. Arrays for the same reason as `files`; an
+    // empty phrase list is meaningful (platform has no known wording), so the
+    // empty case is forwarded rather than dropped.
+    if (method === 'POST' && typeof payload.successUrl === 'string' && payload.successUrl) {
+      body.success_url = payload.successUrl;
+    }
+    if (method === 'POST' && Array.isArray(payload.successPhrases)) {
+      body.success_phrases = payload.successPhrases.filter(
+        (p): p is string => typeof p === 'string' && p !== '',
+      );
+    }
+    if (method === 'POST' && Array.isArray(payload.failurePhrases)) {
+      body.failure_phrases = payload.failurePhrases.filter(
+        (p): p is string => typeof p === 'string' && p !== '',
+      );
+    }
   }
 
   // managementApi never throws — transport errors come back as `ok: false`,
@@ -222,7 +303,9 @@ async function callBrowser(
   // timeout, dead webview). This is the ONLY place that health is observable;
   // argument validation happens in the handlers above and never reaches here,
   // so a model typo cannot spend the Playwright quota.
-  const resp = await managementApi(target, method, body, { timeoutMs: BROWSER_TIMEOUT_MS });
+  const resp = await managementApi(target, method, body, {
+    timeoutMs: timeoutMs ?? BROWSER_TIMEOUT_MS,
+  });
   const ok = resp.ok === true;
   recordEmbeddedBrowserOutcome(ok);
   if (!ok) {
@@ -353,6 +436,34 @@ export async function handleBrowserRead(payload: BrowserActionPayload): Promise<
     markdown: html ? htmlToMarkdown(html) : '',
     url: typeof response.url === 'string' ? response.url : '',
   });
+}
+
+/**
+ * `hamuna browser eval --expr '<js>'` — run an expression and return its value.
+ *
+ * The read verbs each answer a shape fixed in advance (markdown, tags, offsets).
+ * A page that needs a *structured* read has nothing to ask; this is that verb.
+ * The expression must be one synchronous expression — the Rust transport wraps
+ * it as `return (<expr>)`, so `await` and top-level `;` are syntax errors.
+ *
+ * `data` is whatever the expression evaluated to. `null` is a legitimate
+ * result (`document.querySelector(...)` found nothing), so the caller must
+ * not read it as "the call failed" — `success: false` already covers that.
+ */
+export async function handleBrowserEval(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const expr = typeof payload.expr === 'string' ? payload.expr.trim() : '';
+  if (!expr) {
+    return {
+      success: false,
+      error: 'An expression is required.',
+      suggestedCommand: 'hamuna browser eval --expr "document.title"',
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/eval', 'POST', { ...payload, expr });
+  if (error) return error;
+  // The page's value can be any JSON — an array of cards, a number, a string.
+  // `payloadOf` drops non-objects, so the raw `data` is passed through as-is.
+  return ok({ result: response.data ?? null });
 }
 
 /**
@@ -491,10 +602,12 @@ export async function handleBrowserFields(payload: BrowserActionPayload): Promis
 }
 
 /**
- * `hamuna browser upload --selector <css> | --text <label> --file <path>`
+ * `hamuna browser upload --selector <css> | --text <label> --file <path> [--file <path>…]`
  *
- * Puts a local file into a `<input type=file>`. This is how media gets onto a
- * publish page — the Rust side reads the bytes and inlines them as base64.
+ * Puts one or more local files into a `<input type=file>`. This is how media
+ * gets onto a publish page — the Rust side reads the bytes and inlines them as
+ * base64. With several `--file`s the Rust side appends them all, then fires a
+ * single `change` so the page sees one multi-select (Douyin 图文, up to 12).
  *
  * **The Rust side owns the path rules** (`validate_file_path`: absolute, not
  * blacklisted) and the size ceilings (`MAX_UPLOAD_BYTES`, 12 MiB for the
@@ -511,21 +624,27 @@ export async function handleBrowserUpload(payload: BrowserActionPayload): Promis
       suggestedCommand: 'hamuna browser upload --selector "input[type=file]" --file ./cover.png',
     };
   }
+  const files = (payload.files ?? []).map((f) => f.trim()).filter(Boolean);
   const file = (payload.file ?? '').trim();
-  if (!file) {
+  if (!file && files.length === 0) {
     return {
       success: false,
       error: 'A file path is required: pass --file <path>.',
       suggestedCommand: 'hamuna browser upload --selector "input[type=file]" --file ./cover.png',
     };
   }
-  const { response, error } = await callBrowser('/api/browser/upload', 'POST', { ...payload, file });
+  const { response, error } = await callBrowser('/api/browser/upload', 'POST', {
+    ...payload,
+    file,
+    files,
+  });
   if (error) return error;
   const data = payloadOf(response);
   return ok({
     uploaded: true,
     name: data.name,
     size: data.size,
+    files: data.files,
     inputCount: data.inputCount,
     selector: data.selector,
   });
@@ -566,6 +685,31 @@ export async function handleBrowserSubmit(payload: BrowserActionPayload): Promis
  * 范围检查是 `--platform` 不是装饰的原因 —— 抖音的授权是"在抖音后台发不用问"，
  * 不是"在任何地方发都不用问"。
  */
+/**
+ * 无人值守发布授权（本工作区 `ops/state.json::settings.autoRun`）。
+ *
+ * 每次发布现读台账：用户在运营面板关掉开关后必须立刻生效。读不到 / 解析
+ * 失败 / 没有工作区一律按 `false` —— 坏掉的台账绝不能静默变成放行。
+ *
+ * **授权跟着工作区走，不是跟着这台机器走。** 一个工作区就是一个账号体系：
+ * 在 A 工作区开了「无人值守发布」，不该让 B 工作区也一起放开。
+ */
+async function isOpsAutoRunEnabled(workspace: string): Promise<boolean> {
+  if (!workspace.trim()) return false;
+  try {
+    // 读**生效**设置，不是裸台账：`/api/ops/read` 里的 `settings` 在老工作区
+    // 是 `null`，缺省合并与一次性迁移只在 Rust 有一份权威实现（`effective_settings`）。
+    // 这里自己再拼一遍「settings 缺就回落全局 config.ops」，就是让闸门和面板
+    // 各说一套 —— 那种分叉的症状是「面板显示关着、任务还在发」。
+    const resp = await managementApi('/api/ops/settings', 'POST', { workspace }, { timeoutMs: 5_000 });
+    if (resp.ok !== true) return false;
+    const settings = resp.settings as { autoRun?: unknown } | undefined;
+    return settings?.autoRun === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function handleBrowserPublish(payload: BrowserActionPayload): Promise<AdminResponse> {
   const platform = (payload.platform ?? '').trim();
   if (!platform) {
@@ -610,7 +754,23 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
   // `userWatching` is computed in Rust from the surface flag *plus* the window
   // that should be showing it — a collapsed board stays `board_visible`, and
   // must not keep granting publish rights to a page nobody can see.
-  if (stateData.userWatching !== true) {
+  //
+  // 本工作区台账里的 `settings.autoRun` 是唯一的例外，而且它**不是把这道闸
+  // 删掉**：它是用户事先明说了「无人值守的那一轮也允许发」。没开时行为一个字
+  // 没变。授权是工作区级的 —— 在 A 工作区授权，不该让 B 工作区也一起放开。
+  //
+  // 开了之后仍然保留下面全部三道：平台后台域校验（只在创作者后台里发）、
+  // 就绪等待（按钮真能接点击才点）、发布后回读验证（读不到作品 id 只写
+  // `unverified`）。删掉的是「必须有人在屏幕前看着」，不是「必须确认真的
+  // 发成了」—— 后一道才是防止把失败当成功的那道。
+  //
+  // 这个开关**必须是用户写的**：写设置只有 WebView 那扇门（Tauri 命令记
+  // `User`），管理 API 那扇门记 `Agent`，store 直接拒。`ops` 也留在
+  // `handleConfigSet` 的 protectedKeys 里 —— 全局那份是迁移源，改它同样等于
+  // 自我授权。
+  const autoRunGranted =
+    stateData.userWatching !== true && (await isOpsAutoRunEnabled(workspaceFor(payload)));
+  if (stateData.userWatching !== true && !autoRunGranted) {
     const collector = stateData.headless === true;
     return {
       success: false,
@@ -639,20 +799,84 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
     };
   }
 
+  // 就绪等待：发布按钮在上传期间一直都在、一直可见，只是 disabled。这个时刻点下去
+  // 是一次**被页面忽略的点击** —— 从外面看和"发布失败"一模一样，agent 于是要么盲点
+  // 要么把一条好稿判死。所以先等它真的能接点击，再点。
+  //
+  // 判据在 Rust 侧（`__hamunaBlocked`）：可见 + 非 disabled/aria-disabled +
+  // pointer-events 不是 none + 没被遮罩盖住，且**连续两次**通过（间隔 1.5s）——
+  // 一次通过可能正好撞在页面重新禁用它的那一帧上。
+  const wait = await callBrowser(
+    '/api/browser/publish-wait',
+    'POST',
+    payload,
+    PUBLISH_WAIT_TIMEOUT_MS,
+  );
+  if (wait.error) return wait.error;
+  const waitData = payloadOf(wait.response);
+  if (waitData.ready !== true) {
+    const blocked = typeof waitData.blocked === 'string' ? waitData.blocked : 'unknown';
+    const waited = typeof waitData.waitedMs === 'number' ? Math.round(waitData.waitedMs / 1000) : 0;
+    return {
+      success: false,
+      // Nothing was clicked, so nothing was submitted. Say that explicitly —
+      // this is NOT `unverified`; the draft is still a draft.
+      error: `The publish control never became clickable after ${waited}s (${blocked}). Nothing was submitted.`,
+      recoveryHint: {
+        recoveryCommand: 'hamuna browser read',
+        message:
+          blocked === 'not found'
+            ? 'The page does not show a publish control yet — read the page to see what it is asking for (a missing field, a failed upload, a login wall).'
+            : 'The page is still processing or blocking the control — read the page and wait for the upload to finish before publishing again.',
+      },
+    };
+  }
+
   const { response, error } = await callBrowser('/api/browser/click', 'POST', payload);
   if (error) return error;
   const data = payloadOf(response);
   const page = data.page as Record<string, unknown> | undefined;
-  // `published` used to be unconditional, so a click that hit a dead overlay
-  // reported a publish. It now follows the same effect verdict as `click`:
-  // `false` here means "the click was delivered but the page did not react",
-  // which the agent must treat as "not published" and re-read the page. It is
-  // still NOT proof of publication — 台账 requires a read-back from the
-  // platform's own work list, and this flag must not be used to skip it.
+  const urlAfterClick = typeof page?.url === 'string' ? page.url : currentUrl;
+
+  // 点击之后的判词。`changed` 一个人判不出来：抖音的失败是**一个 toast、不跳页**，
+  // 它同样让页面变化，于是「被拒绝的发布」在 `changed: true` 下长得和「发出去
+  // 了」一模一样。这一步去读页面自己说的话（toast / alert）+ 有没有跳到作品列表。
+  const spec = getSocialPlatformPublishProfile(platform);
+  const verdictPhrases = spec.publishVerdict;
+  const verdictCall = await callBrowser(
+    '/api/browser/publish-verdict',
+    'POST',
+    {
+      sessionId: payload.sessionId,
+      workspace: payload.workspace,
+      successUrl: spec.workListUrl ?? '',
+      successPhrases: verdictPhrases ? [...verdictPhrases.successPhrases] : [],
+      failurePhrases: verdictPhrases ? [...verdictPhrases.failurePhrases] : [],
+    },
+    PUBLISH_VERDICT_TIMEOUT_MS,
+  );
+  const verdictData = verdictCall.error ? {} : payloadOf(verdictCall.response);
+  const verdict =
+    verdictData.verdict === 'success' || verdictData.verdict === 'failure'
+      ? verdictData.verdict
+      : 'unverified';
+
+  // 点击发出去了但没反应：既没跳转也没有任何 toast。这和「平台拒绝了」不是一回事
+  // （后者有话说），但两者都不是发布成功。
+  const clickedButSilent = verdict === 'unverified' && data.changed !== true;
+
   return ok({
-    published: data.changed === true,
+    // `published` 曾经是无条件的，于是点中遮罩也报发布。现在它是**三重证据**：
+    // 页面确实变了、平台的 toast 没说失败、而且它说了成功或者跳去了作品列表。
+    //
+    // 它仍然**不是**发布证明 —— 台账要的是回读作品列表读到作品 id。这个字段
+    // 不许用来跳过那一步。
+    published: verdict === 'success' && data.changed === true,
+    verdict,
+    clickedButSilent,
+    toasts: Array.isArray(verdictData.toasts) ? verdictData.toasts : undefined,
     platform,
-    url: typeof page?.url === 'string' ? page.url : currentUrl,
+    url: urlAfterClick,
     tag: data.tag,
     label: data.label,
     changed: data.changed ?? null,
@@ -788,6 +1012,37 @@ export async function handleBrowserNet(payload: BrowserActionPayload): Promise<A
 }
 
 /**
+ * `hamuna browser download <url> --output <rel>` — fetch one media URL into
+ * the workspace.
+ *
+ * The bytes are fetched by Rust, not by the page: `eval` can only return a
+ * serialisable value, so a video would have to cross the IPC hop as base64 JS
+ * source. Rust also owns the two gates that make it safe to run on an
+ * agent-supplied URL (https-only, private hosts refused, redirects re-checked
+ * per hop) and the workspace-scoped write. Validation here is only about
+ * giving a clear usage error before the long round trip.
+ */
+export async function handleBrowserDownload(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const url = (payload.downloadUrl ?? '').trim();
+  if (!url) {
+    return {
+      success: false,
+      error: 'A media URL is required.',
+      suggestedCommand:
+        'hamuna browser net --match aweme/detail --index 0   # then pass the video URL from that body',
+    };
+  }
+  const { response, error } = await callBrowser(
+    '/api/browser/download',
+    'POST',
+    { ...payload, downloadUrl: url },
+    DOWNLOAD_TIMEOUT_MS,
+  );
+  if (error) return error;
+  return ok(payloadOf(response));
+}
+
+/**
  * Dispatch a `browser/<action>` admin route.
  *
  * Lives behind a dynamic import at the call site so the HTML→markdown
@@ -812,6 +1067,8 @@ export async function handleBrowserAction(
       return handleBrowserClose(payload);
     case 'read':
       return handleBrowserRead(payload);
+    case 'eval':
+      return handleBrowserEval(payload);
     case 'search':
       return handleBrowserSearch(payload);
     case 'images':
@@ -832,6 +1089,8 @@ export async function handleBrowserAction(
       return handleBrowserFields(payload);
     case 'net':
       return handleBrowserNet(payload);
+    case 'download':
+      return handleBrowserDownload(payload);
     case 'submit':
       return handleBrowserSubmit(payload);
     case 'publish':
@@ -839,7 +1098,7 @@ export async function handleBrowserAction(
     default:
       return {
         success: false,
-        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | search | click | scroll | fill | upload | fields | net | submit | publish | images | image-data | login.`,
+        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | eval | search | click | scroll | fill | upload | fields | net | download | submit | publish | images | image-data | login.`,
       };
   }
 }

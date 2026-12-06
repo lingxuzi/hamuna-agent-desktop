@@ -668,6 +668,7 @@ pub fn run() {
             workspace_files::watcher::cmd_workspace_watch_stop,
             // 运营台账（ops/state.json）—— 唯一写者在 ops_store.rs
             ops_store::cmd_ops_read,
+            ops_store::cmd_ops_settings,
             ops_store::cmd_ops_upsert,
             ops_store::cmd_ops_delete,
             // Full-text search commands

@@ -102,6 +102,30 @@ pub fn read_theme_bootstrap_selection(config_path: &Path) -> ThemeBootstrapSelec
     }
 }
 
+/// 读全局 `ops.autoRun`（存量迁移用的**旧槽位**）。
+///
+/// 0.2.x 之前授权开在全局 config 里；降到工作区级之后，那份授权只作为
+/// 「本工作区还没写过 settings」时的初值读一次（见 `ops_store::workspace_settings`）。
+/// 读法是**窄的**：只读 `autoRun` 一个键，不推断 `agentMaySetForm` ——
+/// 迁移到这里的是用户真开过的那个开关，不是它蕴含出来的东西。
+///
+/// `agentMaySetForm` 在全局这份里**不再读**：形态授权现在也住在台账里
+/// （`OpsSettings::agent_may_set_form()`），`autoRun` 蕴含它这件事由
+/// `ops_store` 在那一层判断。这里再读一遍会让两个 owner 各说一套。
+pub fn read_auto_run(config_path: &Path) -> bool {
+    read_ops_flag(config_path, "autoRun")
+}
+
+/// 读 `ops.<key>` 的布尔值。读不到 / 解析失败 / 不是 bool 一律 `false`。
+fn read_ops_flag(config_path: &Path, key: &str) -> bool {
+    let config = read_config_json(config_path).unwrap_or_else(|_| serde_json::json!({}));
+    config
+        .get("ops")
+        .and_then(|ops| ops.get(key))
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false)
+}
+
 /// fsync the directory holding `path` so a fresh tmp+rename is durable across
 /// crashes. POSIX-only — Windows' `FlushFileBuffers` on a directory handle is
 /// a documented no-op (and would require `FILE_FLAG_BACKUP_SEMANTICS` just to
@@ -333,5 +357,53 @@ mod theme_tests {
 
         assert_eq!(selection.appearance_mode, "dark");
         assert_eq!(fs::read_to_string(path).expect("read config"), original);
+    }
+}
+
+#[cfg(test)]
+mod ops_grant_tests {
+    use super::read_auto_run;
+    use std::fs;
+
+    fn write_config(body: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("config.json");
+        fs::write(&path, body).expect("write config");
+        (dir, path)
+    }
+
+    /// 全局那份只承载 `autoRun` 一个键 —— 它是迁移源，不是生效授权。
+    #[test]
+    fn reads_only_the_global_auto_run_slot() {
+        let (_dir, path) = write_config(r#"{"ops":{"autoRun":true}}"#);
+        assert!(read_auto_run(&path));
+    }
+
+    /// 只开形态授权不算开了自动运营：迁移的是用户真开过的那个开关，
+    /// 不是它蕴含出来的东西。
+    #[test]
+    fn form_grant_alone_is_not_auto_run() {
+        let (_dir, path) = write_config(r#"{"ops":{"agentMaySetForm":true}}"#);
+        assert!(!read_auto_run(&path));
+    }
+
+    /// 坏掉的 config、非 bool 值、缺文件一律按「没开」办 —— 一个解析失败的
+    /// 字段绝不能静默变成「已授权无人值守发布」。
+    #[test]
+    fn anything_but_a_literal_true_is_denied() {
+        for body in [
+            r#"{"ops":{"autoRun":"true"}}"#,
+            r#"{"ops":{"autoRun":1}}"#,
+            r#"{"ops":{"autoRun":null}}"#,
+            r#"{"ops":{}}"#,
+            r#"{}"#,
+            r#"not json"#,
+        ] {
+            let (_dir, path) = write_config(body);
+            assert!(!read_auto_run(&path), "不该放行：{body}");
+        }
+
+        let dir = tempfile::tempdir().expect("temp dir");
+        assert!(!read_auto_run(&dir.path().join("missing.json")));
     }
 }

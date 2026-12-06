@@ -27,8 +27,14 @@
 /// agent command must work on a freshly loaded page.
 const INSTALL_HELPERS: &str = r#"
 (() => {
-  if (!window.__hamunaAgentHelpers) {
-    window.__hamunaAgentHelpers = true;
+  // Versioned on purpose. A plain boolean says "installed", not "installed
+  // with the helpers this build needs": a page that was already on screen
+  // when the app updated keeps its old `window`, and every helper added since
+  // would silently be undefined there — the wait probe would then throw
+  // `__hamunaBlocked is not a function` on exactly the page it has to guard.
+  // BUMP THIS when a helper is added or its contract changes.
+  if (window.__hamunaAgentHelpers !== 2) {
+    window.__hamunaAgentHelpers = 2;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -341,8 +347,30 @@ const INSTALL_HELPERS: &str = r#"
       throw new Error('No visible element matches text: ' + text + '. Candidates: ' + (cands.slice(0, 20).join(' | ') || '(none)'));
     };
 
+    // Is this control in a state that would accept a submission right now?
+    //
+    // Separate from `__hamunaVisible` on purpose: a submit button is visible
+    // through the whole upload, and only stops being disabled once the media
+    // is processed. Clicking before that lands on a dead button — the click
+    // is delivered, the page does not react, and the agent has no way to tell
+    // that from "the publish failed". Returns a reason string so a wait loop
+    // can report WHY it gave up instead of just timing out.
+    const __hamunaBlocked = (el) => {
+      if (!__hamunaVisible(el)) return 'not visible';
+      if (el.disabled === true) return 'disabled';
+      const aria = __hamunaAttr(el, 'aria-disabled');
+      if (aria === 'true' || aria === '1') return 'aria-disabled';
+      try {
+        const st = __hamunaOwnerWindow(el).getComputedStyle(el);
+        if (st.pointerEvents === 'none') return 'pointer-events: none';
+      } catch (e) { /* style unavailable — treat as unblocked */ }
+      if (!__hamunaHitTest(el)) return 'covered by another element';
+      return '';
+    };
+
     window.__hamunaLocate = (selector, text) => __hamunaLocateDetailed(selector, text).el;
     window.__hamunaLocateDetailed = __hamunaLocateDetailed;
+    window.__hamunaBlocked = __hamunaBlocked;
     window.__hamunaRoots = __hamunaRoots;
     window.__hamunaCssPathDeep = __hamunaCssPathDeep;
     window.__hamunaVisible = __hamunaVisible;
@@ -587,6 +615,84 @@ pub fn click_script(selector: &str, text: &str) -> String {
     )
 }
 
+/// Is the submit control present and actually able to accept a click?
+///
+/// WHY THIS EXISTS
+/// ---------------
+/// On Douyin the 发布 button is in the DOM from the start and stays visible
+/// through the whole upload. Only the *disabled* state changes, once the
+/// media finishes processing. Clicking before that delivers a click the page
+/// ignores — and from the outside that is indistinguishable from "publish
+/// failed", so the agent either retries blindly or marks a good draft dead.
+/// The poll loop needs a cheap, side-effect-free probe it can call repeatedly.
+///
+/// Returns `found: false` instead of throwing when nothing matches: during an
+/// upload the button can legitimately not exist yet, and a thrown error would
+/// be reported as "page broken" rather than "not ready".
+///
+/// `blocked` is the reason string from `__hamunaBlocked` (empty = ready), so
+/// the caller can say WHY it gave up instead of just timing out.
+pub fn publish_wait_script(selector: &str, text: &str) -> String {
+    let sel = js_string(selector);
+    let txt = js_string(text);
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  let hit;
+  try {{
+    hit = window.__hamunaLocateDetailed({sel}, {txt});
+  }} catch (e) {{
+    return {{ found: false, ready: false, blocked: 'not found', reason: String(e && e.message || e) }};
+  }}
+  const el = hit.el;
+  const blocked = window.__hamunaBlocked(el);
+  return {{
+    found: true,
+    ready: blocked === '',
+    blocked: blocked || undefined,
+    label: hit.label,
+    selector: window.__hamunaCssPathDeep(el) || undefined,
+    url: location.href,
+  }};
+}})()"
+    )
+}
+
+/// What the page is saying after a publish click: its URL, plus the text of
+/// anything that looks like a toast / alert.
+///
+/// WHY THIS EXISTS
+/// ---------------
+/// `click` reports whether the page changed — and a **failure** toast changes
+/// the page just as much as a success one. Douyin answers a bad publish with
+/// 请上传图片 / 不支持该格式 and no navigation; under the `changed` verdict
+/// alone that reads as a successful publish, and the asset gets marked posted
+/// while nothing left the machine. The words are platform policy, so they are
+/// judged on the caller's side; this script only hands back the evidence.
+///
+/// The selector list is deliberately generic (class contains `toast`, ARIA
+/// live regions, `role=alert/status`) rather than a per-platform constant:
+/// those are the four conventions every component library uses, and a
+/// hardcoded `.semi-toast-content-text` would rot on the next redesign.
+pub fn publish_verdict_script() -> String {
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  const sel = '[class*=toast],[class*=Toast],[role=alert],[role=status],[aria-live=assertive],[aria-live=polite]';
+  const toasts = [];
+  for (const root of window.__hamunaRoots()) {{
+    let found;
+    try {{ found = root.querySelectorAll(sel); }} catch (e) {{ continue; }}
+    for (const el of found) {{
+      if (!window.__hamunaVisible(el)) continue;
+      const t = (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ');
+      if (!t || t.length > 200) continue;
+      if (toasts.indexOf(t) === -1) toasts.push(t);
+    }}
+  }}
+  return {{ url: location.href, title: document.title || '', toasts }};
+}})()"
+    )
+}
+
 /// The requests the page logged for itself, filtered by `match`.
 ///
 /// WHY THIS EXISTS
@@ -752,13 +858,29 @@ pub fn fill_script(selector: &str, text: &str, value: &str) -> String {
 /// from `input.accept`: `accept` is frequently written as `.png,.jpg` or left
 /// empty, and copying that verbatim into `File.type` hands the site an
 /// extension where it expects a MIME type — some uploaders reject that.
+///
+/// `dispatch_change` controls whether the page is notified now. A single file
+/// sets it; a multi-file upload passes `false` for every file and runs
+/// [`upload_commit_script`] once at the end, so the uploader sees one
+/// `change` carrying the whole `FileList` — the same shape a native
+/// multi-select produces (and what Douyin's drag-upload expects). Firing
+/// `change` per file makes it re-scan and re-upload the growing list.
 pub fn upload_script(
     selector: &str,
     text: &str,
     file_name: &str,
     mime: &str,
     base64: &str,
+    dispatch_change: bool,
 ) -> String {
+    // Playwright's `set_input_files` (what Easel uses) fires BOTH `input` and
+    // `change`. Some uploaders only listen for `input`, so both go out.
+    let notify = if dispatch_change {
+        "input.dispatchEvent(new view.Event('input', { bubbles: true }));
+  input.dispatchEvent(new view.Event('change', { bubbles: true }));"
+    } else {
+        ""
+    };
     let sel = js_string(selector);
     let txt = js_string(text);
     let name = js_string(file_name);
@@ -787,13 +909,48 @@ pub fn upload_script(
   if (input.files) Array.from(input.files).forEach((f) => dt.items.add(f));
   dt.items.add(file);
   input.files = dt.files;
-  input.dispatchEvent(new view.Event('input', {{ bubbles: true }}));
-  input.dispatchEvent(new view.Event('change', {{ bubbles: true }}));
+  {notify}
 
   return {{
     selector: {sel} || {txt},
     name: file.name,
     size: file.size,
+    inputCount: window.__hamunaFileInputCount()
+  }};
+}})()"
+    )
+}
+
+/// Fire `change` on the input after a multi-file upload has attached every
+/// file with [`upload_script`] (`dispatch_change = false`).
+///
+/// This is the commit step of the multi-image path: the page's uploader reads
+/// `input.files` once, on `change`, so all files must already be in the
+/// `FileList` before this runs. Douyin 图文 wants up to 12 images in one pick;
+/// notifying per file would make the uploader re-read the growing list.
+pub fn upload_commit_script(selector: &str, text: &str) -> String {
+    let sel = js_string(selector);
+    let txt = js_string(text);
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  const el = window.__hamunaLocate({sel}, {txt});
+  const tag = el.tagName.toLowerCase();
+  const input = tag === 'input' && el.type === 'file'
+    ? el
+    : el.querySelector && el.querySelector('input[type=file]');
+  if (!input) throw new Error('Target is not a file input and contains none (tag=' + tag + ')');
+  const view = window.__hamunaOwnerWindow(input);
+  const count = input.files ? input.files.length : 0;
+  // Must match Playwright set_input_files: both events, or uploaders that
+  // listen only for input never see the selection. (No apostrophes in this
+  // comment: the single-expression guard cannot tell a comment from code.)
+  input.dispatchEvent(new view.Event('input', {{ bubbles: true }}));
+  input.dispatchEvent(new view.Event('change', {{ bubbles: true }}));
+  return {{
+    selector: {sel} || {txt},
+    name: count > 0 ? input.files[count - 1].name : '',
+    size: count > 0 ? input.files[count - 1].size : 0,
+    files: count,
     inputCount: window.__hamunaFileInputCount()
   }};
 }})()"
@@ -1442,6 +1599,7 @@ mod tests {
             "cover.png",
             "image/png",
             "a\"+alert(1)+\"",
+            true,
         );
         assert!(!script.contains("a\"+alert(1)"), "{script}");
         assert!(script.contains(r#"a\"+alert(1)+\""#), "{script}");
@@ -1529,6 +1687,7 @@ mod tests {
             "cover.png",
             "image/png",
             "iVBORw0KGgo=",
+            false,
         );
         assert!(
             script.contains("Array.from(input.files)"),
@@ -1538,6 +1697,28 @@ mod tests {
             script.contains("dt.items.add(file)"),
             "upload must add the new file:\n{script}"
         );
+    }
+
+    /// A multi-file pick must notify the page ONCE, after every file is in
+    /// the `FileList`. Firing `change` per file makes Douyin's drag-upload
+    /// re-scan the growing list and can upload earlier images twice.
+    #[test]
+    fn multi_file_upload_defers_the_single_change_to_commit() {
+        let deferred = upload_script(
+            "input[type=file]",
+            "",
+            "1.png",
+            "image/png",
+            "iVBORw0KGgo=",
+            false,
+        );
+        assert!(!deferred.contains("'change'"), "{deferred}");
+        // Appending still happens; only the notification is held back.
+        assert!(deferred.contains("dt.items.add(file)"), "{deferred}");
+
+        let commit = upload_commit_script("input[type=file]", "");
+        assert_eq!(commit.matches("'change'").count(), 1, "{commit}");
+        assert!(commit.contains("input.files.length"), "{commit}");
     }
 
     #[test]
@@ -1553,8 +1734,11 @@ mod tests {
             document_html_script(),
             fields_script(),
             click_script("button", ""),
+            publish_wait_script("button", "发布"),
+            publish_verdict_script(),
             fill_script("input", "", "hello"),
-            upload_script("input[type=file]", "", "a.png", "image/png", "iVBORw0KGgo="),
+            upload_script("input[type=file]", "", "a.png", "image/png", "iVBORw0KGgo=", true),
+            upload_commit_script("input[type=file]", ""),
             submit_script("form", ""),
             search_box_script(&["#sb_form_q"]),
             search_type_script("tauri webview", &["#sb_form_q"]),

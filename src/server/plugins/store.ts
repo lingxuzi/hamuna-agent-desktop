@@ -45,8 +45,10 @@ import {
   scanPluginComponents,
   readPluginManifestFromDir,
   isPluginRootDir,
+  isPathInside,
   PluginManifestError,
 } from './manifest';
+import { getBundledTopLevelResourcePath } from '../utils/runtime';
 
 export class PluginStoreError extends Error {
   readonly code: string;
@@ -423,6 +425,32 @@ export async function installPlugin(
 // Uninstall
 // -----------------------------------------------------------------------------
 
+/**
+ * Refuse to delete a plugin that ships inside the installer.
+ *
+ * `uninstallPlugin` ends with `rmSync(installPath)`. For a bundled plugin that
+ * path is `Resources/bundled-plugins/<name>/` — inside the app bundle. On
+ * Windows that really deletes files the installer owns (the app keeps running
+ * from memory but the next launch is broken); on macOS it breaks the code
+ * signature. The `builtin` flag is the primary signal, but it lives in a
+ * user-writable config.json, so the prefix check against the bundle root is the
+ * backstop: even with `builtin` stripped, a path under `bundled-plugins/` is
+ * never ours to delete.
+ */
+function assertNotBundledPlugin(entry: PluginEntry): void {
+  let bundled = entry.builtin === true;
+  if (!bundled) {
+    const root = getBundledTopLevelResourcePath('bundled-plugins');
+    if (root && isPathInside(entry.installPath, root)) bundled = true;
+  }
+  if (!bundled) return;
+  throw new PluginStoreError(
+    `「${entry.name}」是随安装包内置的插件，不能卸载。可以在插件面板里关闭它`,
+    'BUNDLED_PLUGIN',
+    400,
+  );
+}
+
 export interface UninstallOpts {
   purgeData?: boolean;
 }
@@ -451,9 +479,11 @@ export async function uninstallPlugin(
       }
       return cfg;
     }
+    const target = list[idx] as PluginEntry;
+    assertNotBundledPlugin(target);
     // Outer `removed` capture — annotated assignment to defeat TS's
     // overly-aggressive narrowing inside async closures.
-    removed = list[idx] as PluginEntry;
+    removed = target;
     list.splice(idx, 1);
     next.plugins = list;
     const enabled = { ...((cfg.enabledPlugins as Record<string, boolean> | undefined) ?? {}) };
@@ -737,10 +767,19 @@ export function getEnabledPluginSdkConfigs(
 
 /**
  * Resolve the default enabled-plugin IDs for a workspace path by looking up
- * the matching Agent (preferred) or Project (fallback). Returns an empty
- * array when neither has the field set — UI is the source of truth for
- * per-workspace selection. Layer 1 visibility gate is NOT applied here
- * (caller decides when to gate).
+ * the matching Agent (preferred) or Project (fallback).
+ *
+ * **`undefined` ≠ `[]`.** The two mean different things:
+ *   - field absent  → the user never made a per-workspace choice → fall back
+ *                     to every globally-visible plugin (Settings toggle on).
+ *                     Without this, a bundled plugin ships "enabled" in
+ *                     Settings but is injected into zero SDK sessions, because
+ *                     `getEnabledPluginSdkConfigs([])` filters everything out.
+ *   - explicit `[]` → the user turned them all off here; respect it.
+ *
+ * Layer 1 visibility gate IS applied to the fallback (only `enabledPlugins[id]
+ * === true` survives), but NOT to an explicit list — the caller applies it
+ * inside `getEnabledPluginSdkConfigs`.
  */
 export function getDefaultEnabledPluginIdsForWorkspace(workspacePath: string): string[] {
   if (!workspacePath) return [];
@@ -752,18 +791,28 @@ export function getDefaultEnabledPluginIdsForWorkspace(workspacePath: string): s
     // Fall back to Project entry (legacy workspaces that haven't been
     // upgraded to Agents still get plugin support via the workspace path).
     const home = getHomeDirOrNull();
-    if (!home) return [];
-    const projectsPath = resolve(home, '.hamuna', 'projects.json');
-    if (!existsSync(projectsPath)) return [];
-    const projects = JSON.parse(stripBom(readFileSync(projectsPath, 'utf-8'))) as Array<{
-      path?: string;
-      enabledPluginIds?: string[];
-    }>;
-    const project = Array.isArray(projects)
-      ? projects.find(p => workspacePathsEqual(p.path, workspacePath))
-      : null;
-    return project?.enabledPluginIds ? [...project.enabledPluginIds] : [];
+    if (home) {
+      const projectsPath = resolve(home, '.hamuna', 'projects.json');
+      if (existsSync(projectsPath)) {
+        const projects = JSON.parse(stripBom(readFileSync(projectsPath, 'utf-8'))) as Array<{
+          path?: string;
+          enabledPluginIds?: string[];
+        }>;
+        const project = Array.isArray(projects)
+          ? projects.find(p => workspacePathsEqual(p.path, workspacePath))
+          : null;
+        if (project?.enabledPluginIds) return [...project.enabledPluginIds];
+      }
+    }
+    return globallyVisiblePluginIds(cfg);
   } catch {
     return [];
   }
+}
+
+/** Every plugin whose Settings toggle is on. */
+function globallyVisiblePluginIds(cfg: AdminAppConfig): string[] {
+  const visibility = (cfg.enabledPlugins as Record<string, boolean> | undefined) ?? {};
+  const entries = (cfg.plugins as PluginEntry[] | undefined) ?? [];
+  return entries.filter(p => visibility[p.id] === true).map(p => p.id);
 }

@@ -42,8 +42,11 @@ import { transitionChannelBoundSession } from '@/pages/chatChannelSession';
 import type { OpsWizardStep } from '@/components/ops/OpsWizard';
 // 冷启动判据：这两个模块不碰 UI，也不 import 面板 —— 拉进来的是几行纯逻辑。
 import { isSinoColdStart, shouldAutoOpenSinoWizard } from '@/components/ops/sinoColdStart';
+import { syncSinoDailyReviewTask } from '@/components/ops/sinoDailyReviewClient';
+import { syncSinoAutoRunTask } from '@/components/ops/sinoAutoRunClient';
+import { syncSinoCommentScanTask } from '@/components/ops/sinoCommentScanClient';
 import { isProfileFilled, USER_PROFILE_PATH } from '@/components/ops/userProfile';
-import { readOpsState } from '@/components/ops/useOpsState';
+import { readOpsSettings, readOpsState } from '@/components/ops/useOpsState';
 import { useTabState, useTabActive } from '@/context/TabContext';
 import { useChatScrollController } from '@/hooks/useChatScrollController';
 import { useChatScrollModel } from '@/hooks/useChatScrollModel';
@@ -114,7 +117,7 @@ import {
   type RuntimeBackedProviderIdentity,
   type ProviderExecutionIntent,
 } from '../../shared/providerExecution';
-import { SINO_TEMPLATE_ID } from '../../shared/ops';
+import { SINO_TEMPLATE_ID, type OpsSettings } from '../../shared/ops';
 import type { SessionOrigin } from '../../shared/session-origin';
 import type { CapabilityInitialSelect } from '../../shared/skillsTypes';
 import {
@@ -229,6 +232,84 @@ const LazyOpsPanel = lazy(() => import('@/components/ops/OpsPanel'));
  * 于是同一个工作区的第二个 Tab 会再弹一遍。
  */
 const SINO_WIZARD_AUTO_OPENED = new Set<string>();
+
+/**
+ * 幂等：缺任务就建，建过没启动就启动。
+ *
+ * 两个触发点共用（冷启动向导走完 / sino Tab 挂载），守卫在模块级 —— Chat 每个
+ * Tab 一份，组件级守卫拦不住第二个 Tab 重复查。失败时把守卫撤掉：下一次挂载
+ * 重试，而不是这一整个 App 运行里都不再尝试。
+ */
+/**
+ * 本次运行里已按「自动复盘」开关值对齐过的工作区。
+ *
+ * 键里带开关值：用户可以关掉自动复盘，那时必须真的停 —— 在同一个开关值下
+ * 重复挂载则不必再打 IPC。
+ */
+const SINO_DAILY_REVIEW_SYNCED = new Set<string>();
+
+async function ensureSinoDailyReviewOnce(agentDir: string, settings: OpsSettings): Promise<void> {
+  const key = `${normalizeWorkspacePathIdentity(agentDir)}::${settings.autoReview}`;
+  if (SINO_DAILY_REVIEW_SYNCED.has(key)) return;
+  SINO_DAILY_REVIEW_SYNCED.add(key);
+  try {
+    await syncSinoDailyReviewTask(agentDir, settings);
+  } catch (err) {
+    SINO_DAILY_REVIEW_SYNCED.delete(key);
+    // 任务不在 = 每天该跑的复盘永远不会跑，而任务中心里「什么都没有」不像故障。
+    // 留一条错误日志，至少统一日志里查得到。
+    console.error('[Chat] Failed to sync sino-daily-review task:', err);
+  }
+}
+/**
+ * 本次运行里已经按开关状态对齐过 `sino-auto-run` 的工作区。
+ *
+ * 键里带开关值：用户来回拨开关时必须真的再同步一次，而同一个开关值下的
+ * 重复挂载不必再打 IPC。
+ */
+const SINO_AUTO_RUN_SYNCED = new Set<string>();
+
+/**
+ * 按工作区设置里的 `autoRun` 对齐任务：开 → 建并启动；关 → 停。
+ *
+ * **关掉必须真的停。** 只实现「开就建」的话，用户撤销授权之后那条任务还在
+ * 每天发布内容 —— 一个已撤销的授权继续产生对外动作，是这类开关最坏的失效
+ * 方式。失败时撤守卫让下次挂载重试。
+ *
+ * 读的是**工作区台账**里的设置（`cmd_ops_settings`），不是全局
+ * `config.ops.autoRun`：授权降到工作区级之后，全局那一份只作为「本工作区
+ * 从没写过设置」时的初值（迁移在 Rust 里做一次）。
+ */
+async function syncSinoAutoRunOnce(agentDir: string, settings: OpsSettings): Promise<void> {
+  const key = `${normalizeWorkspacePathIdentity(agentDir)}::${settings.autoRun}`;
+  if (SINO_AUTO_RUN_SYNCED.has(key)) return;
+  SINO_AUTO_RUN_SYNCED.add(key);
+  try {
+    await syncSinoAutoRunTask(agentDir, settings);
+  } catch (err) {
+    SINO_AUTO_RUN_SYNCED.delete(key);
+    console.error('[Chat] Failed to sync sino-auto-run task:', err);
+  }
+}
+
+/**
+ * 本次运行里已经按「自动抓评论」开关 + 频率对齐过的工作区。
+ *
+ * 键里带开关值和间隔：两个旋钮任一变了都要重新对齐，同一组值下重复挂载不再打 IPC。
+ */
+const SINO_COMMENT_SCAN_SYNCED = new Set<string>();
+
+async function syncSinoCommentScanOnce(agentDir: string, settings: OpsSettings): Promise<void> {
+  const key = `${normalizeWorkspacePathIdentity(agentDir)}::${settings.autoFetchComments}::${settings.commentScan.intervalHours}`;
+  if (SINO_COMMENT_SCAN_SYNCED.has(key)) return;
+  SINO_COMMENT_SCAN_SYNCED.add(key);
+  try {
+    await syncSinoCommentScanTask(agentDir, settings);
+  } catch (err) {
+    SINO_COMMENT_SCAN_SYNCED.delete(key);
+    console.error('[Chat] Failed to sync sino-comment-scan task:', err);
+  }
+}
 // Lazy load IntroductionOverlay for empty session welcome content
 const LazyIntroductionOverlay = lazy(() => import('@/components/IntroductionOverlay'));
 // Terminal chrome now uses CSS tokens that auto-switch with light/dark theme.
@@ -1005,14 +1086,48 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // 不是工作区内容 —— 工作区里的文件属于用户和 Agent，不该替 App 记 UX 状态。
   useEffect(() => {
     if (!isActive || !isSinoWorkspace || !currentProject) return;
-    if (currentProject.sinoOnboardedAt) return;
     const key = normalizeWorkspacePathIdentity(currentProject.path);
-    // 本次运行已经弹过了 → 不读盘。守卫在真正要开的时候才消费。
-    if (SINO_WIZARD_AUTO_OPENED.has(key)) return;
 
-    let cancelled = false;
+    // 自动运营 / 自动复盘按这个工作区的设置对齐。**不门控冷启动**：开关是用户
+    // 显式打开的，那本身就是「这个工作区要跑」的意图，不需要再等三件套做完。
+    //
+    // 设置读的是工作区台账（`cmd_ops_settings`，含存量迁移），不是全局
+    // `config.ops.autoRun`。两个守卫都在函数内按开关值分键，这里无条件调，
+    // 同一个开关值下的重复挂载不会重复打 IPC。
     void (async () => {
-      let coldStart: boolean | null = null;
+      try {
+        const settings = await readOpsSettings(agentDir);
+        void syncSinoAutoRunOnce(agentDir, settings);
+        void ensureSinoDailyReviewOnce(agentDir, settings);
+        void syncSinoCommentScanOnce(agentDir, settings);
+      } catch (err) {
+        // 设置读不出来 = 不知道这个工作区该不该跑。不猜，留给下次挂载重试。
+        console.error('[Chat] Failed to read ops settings:', err);
+      }
+    })();
+
+    // 面板里拨开关要立刻生效 —— 上面那段只在挂载时读一次设置。没有这条监听，
+    // 「关掉自动抓评论」要等到下次切 Tab 才停任务，中间它照常按旧频率采集。
+    // `ops:changed` 是台账唯一的刷新信号（Rust 写成功后 emit）。
+    const ac = new AbortController();
+    if (isTauriEnvironment()) {
+      void listenWithCleanup<{ workspace?: string }>('ops:changed', (event) => {
+        const changed = event.payload?.workspace;
+        if (typeof changed !== 'string' || !workspacePathsEqual(changed, agentDir)) return;
+        void (async () => {
+          try {
+            const settings = await readOpsSettings(agentDir);
+            void syncSinoAutoRunOnce(agentDir, settings);
+            void ensureSinoDailyReviewOnce(agentDir, settings);
+            void syncSinoCommentScanOnce(agentDir, settings);
+          } catch (err) {
+            console.error('[Chat] Failed to re-read ops settings:', err);
+          }
+        })();
+      }, ac.signal);
+    }
+
+    const probeColdStart = async (): Promise<boolean | null> => {
       try {
         const [state, profile] = await Promise.all([
           readOpsState(agentDir),
@@ -1022,16 +1137,53 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
             .then((preview) => preview.content)
             .catch(() => ''),
         ]);
-        coldStart = isSinoColdStart({
+        return isSinoColdStart({
           accounts: state.accounts,
           directions: state.directions,
           profileFilled: isProfileFilled(profile),
         });
       } catch {
-        // 台账读不出来 = 判不了冷启动。不猜：不弹。
-        coldStart = null;
+        // 台账读不出来 = 判不了冷启动。不猜。
+        return null;
       }
+    };
+
+    // 已引导过的工作区不会再弹向导，但每日复盘任务要照常有 —— 存量工作区
+    // （标记是上一次 App 运行写的）只靠 `handleWizardDone` 永远拿不到这条任务。
+    // 判据仍然是冷启动：点过「以后再说」的工作区三件都没做，给它建一条每天
+    // 空转的复盘任务只是另一种骚扰。
+    if (currentProject.sinoOnboardedAt) {
+      let cancelled = false;
+      void (async () => {
+        const coldStart = await probeColdStart();
+        if (cancelled || coldStart !== false) return;
+        try {
+          await ensureSinoDailyReviewOnce(agentDir, await readOpsSettings(agentDir));
+        } catch (err) {
+          console.error('[Chat] Failed to read ops settings:', err);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // 本次运行已经弹过了 → 不读盘。守卫在真正要开的时候才消费。
+    if (SINO_WIZARD_AUTO_OPENED.has(key)) return;
+
+    let cancelled = false;
+    void (async () => {
+      const coldStart = await probeColdStart();
       if (cancelled) return;
+      // 没弹向导、又不是冷启动（用户自己在运营台登录了账号 / 写了方向）
+      // —— 这个号已经在运营，复盘任务照常补齐。
+      if (coldStart === false) {
+        try {
+          await ensureSinoDailyReviewOnce(agentDir, await readOpsSettings(agentDir));
+        } catch (err) {
+          console.error('[Chat] Failed to read ops settings:', err);
+        }
+      }
       const shouldOpen = shouldAutoOpenSinoWizard({
         isActive,
         isSinoWorkspace,
@@ -1046,7 +1198,10 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     })();
     return () => {
       cancelled = true;
+      ac.abort();
     };
+    // `config.ops?.autoRun` 不再是依赖：授权已经降到工作区台账，面板拨开关走
+    // `ops:changed`（上面那条监听），全局那份只在迁移时读一次。
   }, [isActive, isSinoWorkspace, currentProject, agentDir, fileService]);
 
   const handleBrowserCreateFailed = useCallback(() => {
@@ -2364,6 +2519,12 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // PRD 0.2.17 — Claude plugin per-workspace enable state. Init from Agent
   // (preferred) or Project. Layer 1 (global visibility) is applied later
   // when computing the dropdown candidate list.
+  //
+  // The "field absent → every globally-visible plugin" default lives in ONE
+  // place, the sidecar (`getDefaultEnabledPluginIdsForWorkspace`); the submenu
+  // picks the resulting list up from the session snapshot effect below. Don't
+  // duplicate that rule here — two copies drift, and the drift is invisible
+  // (a plugin shown unchecked while the SDK is injecting it).
   const [workspaceEnabledPlugins, setWorkspaceEnabledPlugins] = useState<string[]>(
     currentAgent?.enabledPluginIds ?? currentProject?.enabledPluginIds ?? []
   );
@@ -4162,7 +4323,16 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   const handleWizardDone = useCallback(() => {
     setOpsWizardStep(undefined);
     markSinoOnboarded();
-  }, [markSinoOnboarded]);
+    // 引导走完 = 这个号开始运营了，每日复盘该挂上。幂等，重复调不会建第二条。
+    // 开关仍以台账为准：用户关掉自动复盘时，这里不会把它重新打开。
+    void (async () => {
+      try {
+        await ensureSinoDailyReviewOnce(agentDir, await readOpsSettings(agentDir));
+      } catch (err) {
+        console.error('[Chat] Failed to read ops settings:', err);
+      }
+    })();
+  }, [markSinoOnboarded, agentDir]);
 
   /**
    * 「以后再说」：记下引导标记（下次冷启动不再自动弹），关掉面板。

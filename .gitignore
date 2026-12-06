@@ -88,6 +88,11 @@ src-tauri/resources/hosted-mcps/agnes-video-25-mcp-arm64/*
 !src-tauri/resources/hosted-mcps/agnes-video-25-mcp-arm64/.gitkeep
 src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64/*
 !src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64/.gitkeep
+# lemo-opuscar 运行时（构建期由 scripts/prepare_lemo_runtime.mjs 准备）。
+# 库快照 / node_modules / chromium / python / wheelhouse 全部是打包资产，
+# 与 nodejs、python-arm64 同待遇：只在本地存在，不进版本库。
+src-tauri/resources/lemo/*
+!src-tauri/resources/lemo/.gitkeep
 
 # Test coverage
 coverage/

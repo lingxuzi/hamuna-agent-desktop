@@ -36,11 +36,11 @@ use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWN
 /// that the host engine (WebKit on macOS, WebKit2GTK on Linux) doesn't
 /// implement identically. Worth it for the "things actually load" win.
 #[cfg(target_os = "macos")]
-const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
+pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
 #[cfg(target_os = "windows")]
-const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
+pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
 #[cfg(target_os = "linux")]
-const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
+pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
 
 /// Document-start init script injected into every page in the embedded
 /// browser. Two responsibilities:
@@ -160,10 +160,20 @@ const BROWSER_INIT_SCRIPT: &str = r#"
           xhr.__hamunaNetHooked = true;
           xhr.addEventListener('loadend', function() {
             var body = '';
-            // Reading a body the caller asked for as a Blob/ArrayBuffer would
-            // throw; those responses are not JSON we can use anyway.
+            // `responseType === 'json'` is the normal setting in creator
+            // consoles, and it is exactly where `browser net` is asked to
+            // read analytics bodies. Reading only `responseText` there throws
+            // (InvalidStateError) and we would push an empty body — which the
+            // CLI then reports as "200 with 0 bytes = request refused".
+            // That is a fabricated failure mode pointing at login/risk-control
+            // when the request actually succeeded; serialize the parsed JSON
+            // instead so the caller gets the real payload.
             try {
-              if (xhr.responseType === '' || xhr.responseType === 'text') body = xhr.responseText;
+              if (xhr.responseType === '' || xhr.responseType === 'text') {
+                body = xhr.responseText;
+              } else if (xhr.responseType === 'json' && xhr.response != null) {
+                body = JSON.stringify(xhr.response);
+              }
             } catch (e) {}
             netPush(xhr.__hamunaNetUrl, xhr.status, body);
           });
@@ -297,7 +307,13 @@ fn parse_url_or_path(url: &str) -> Result<Url, String> {
 /// This is the LITERAL check only — a public hostname that resolves to a
 /// private IP still passes (DNS pinning at connect time is the fix for that
 /// and is out of scope here; the webview, not a fetch, does the connecting).
-fn is_private_agent_host(host: &str) -> bool {
+///
+/// `pub(crate)` because `browser_api::browser_download_handler` makes a real
+/// HTTP request on the agent's behalf and must apply the same gate to both the
+/// initial URL and every redirect target. One implementation, two callers: a
+/// second copy would drift, and the copy that drifts is always the one nobody
+/// re-reads.
+pub(crate) fn is_private_agent_host(host: &str) -> bool {
     let h = host
         .trim()
         .trim_start_matches('[')
@@ -2278,7 +2294,11 @@ pub async fn cmd_browser_query_visible(
 }})()"#
     );
 
-    eval_in_webview(&webview, &script, std::time::Duration::from_secs(5)).await
+    // `eval_in_webview` returns the envelope object; `as_bool()` on it is
+    // always `None`, so this reported "not logged in" on every page. It needs
+    // the unwrapped boolean.
+    eval_value(&webview, &script, std::time::Duration::from_secs(5))
+        .await
         .map(|v| v.as_bool().unwrap_or(false))
 }
 
@@ -2617,6 +2637,47 @@ fn decode_envelope(raw: &str) -> Result<serde_json::Value, String> {
     }
 }
 
+/// Turn the transport envelope (`{"ok":true,"data":…}` / `{"ok":false,"error":…}`)
+/// into the page's value, or the page's error.
+///
+/// `decode_envelope` stops at the envelope on purpose — it only unwraps the
+/// double encoding. Callers that want the *page's* value must come through
+/// here; reading `data`/`ok` fields off a value that was never unwrapped
+/// yields `null`/`false` with no error, which is how bench-find ended up
+/// reporting `NO_CANDIDATES` on a fully rendered page.
+pub fn unwrap_envelope(envelope: serde_json::Value) -> Result<serde_json::Value, String> {
+    if envelope
+        .get("ok")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
+        Ok(envelope
+            .get("data")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null))
+    } else {
+        let message = envelope
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Unknown browser error")
+            .to_string();
+        Err(message)
+    }
+}
+
+/// Evaluate JS and return the page's value (envelope already unwrapped).
+///
+/// The default entry point for anything that wants the value rather than the
+/// transport shape.
+pub async fn eval_value(
+    webview: &tauri::Webview,
+    expression: &str,
+    timeout: std::time::Duration,
+) -> Result<serde_json::Value, String> {
+    let envelope = eval_in_webview(webview, expression, timeout).await?;
+    unwrap_envelope(envelope)
+}
+
 /// Evaluate JS in a webview and await the result.
 ///
 /// The callback fires on the webview's own thread, so the value is handed to
@@ -2853,6 +2914,7 @@ mod tests {
     use super::device_px;
     use super::is_degenerate_bounds;
     use super::parse_agent_url;
+    use super::unwrap_envelope;
     use super::watched;
     #[cfg(target_os = "windows")]
     use super::wide_null_terminated;
@@ -3245,6 +3307,35 @@ mod tests {
         assert!(decode_envelope(r#""{broken"#).is_err());
     }
 
+    /// Regression guard for "bench-find 一直拿不到账号数据".
+    ///
+    /// `eval_in_webview` stops at the transport envelope on purpose. Its
+    /// callers must come through `unwrap_envelope`; forwarding the envelope
+    /// made `data.result` an object where the CLI expects the page's array,
+    /// so `usersFromEval` (which needs an array) returned `[]` and a fully
+    /// rendered Douyin search page was reported as 「没有解析到达人」.
+    #[test]
+    fn eval_envelope_is_unwrapped_into_the_page_value() {
+        let cards = serde_json::json!([{ "id": "7710464778167392890" }]);
+        let envelope = serde_json::json!({ "ok": true, "data": cards });
+        assert_eq!(unwrap_envelope(envelope).unwrap(), cards);
+
+        // `undefined` from the page arrives as `null`, and that is a real
+        // value, not a failure.
+        assert_eq!(
+            unwrap_envelope(serde_json::json!({ "ok": true })).unwrap(),
+            serde_json::Value::Null
+        );
+
+        // A throw inside the page must read as an error, not as a successful
+        // read of an object.
+        assert_eq!(
+            unwrap_envelope(serde_json::json!({ "ok": false, "error": "no such element" }))
+                .unwrap_err(),
+            "no such element"
+        );
+    }
+
     /// Regression guard for "the whole UI goes unclickable once the browser
     /// panel is open".
     ///
@@ -3422,6 +3513,34 @@ mod tests {
         assert!(
             !cascade.contains("data_directory"),
             "级联删除不许自己删 profile 目录：macOS 上那个目录根本不存在，删了等于没删"
+        );
+    }
+
+    /// The `browser net` recorder must keep reading `responseType === 'json'`
+    /// bodies.
+    ///
+    /// Creator consoles (Douyin's data center, and most others) issue their
+    /// analytics XHRs as `responseType = 'json'`. On such an XHR, reading
+    /// `responseText` throws `InvalidStateError`; the old recorder caught that
+    /// and pushed an empty body, which the CLI then reported as
+    /// "HTTP 200, 0 bytes = the request was refused — check your login".
+    /// So a *successful* request was presented as a login/risk-control
+    /// failure, and the agent was told to treat every number as unknown.
+    ///
+    /// A source assertion is the only kind available here: the recorder is a
+    /// JS string injected into the page, and no Rust test can execute it.
+    #[test]
+    fn net_recorder_reads_json_response_type() {
+        let production = include_str!("browser.rs")
+            .split_once("#[cfg(test)]\nmod tests {")
+            .map(|(prod, _)| prod)
+            .expect("test module marker moved; update this split");
+        assert!(
+            production.contains("xhr.responseType === 'json'"),
+            "the XHR recorder lost its `json` branch: analytics endpoints set \
+             responseType='json', and without this branch their bodies are \
+             recorded as empty — which `browser net` reports as a refused \
+             request, not as captured data"
         );
     }
 

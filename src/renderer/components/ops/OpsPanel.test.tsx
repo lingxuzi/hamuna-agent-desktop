@@ -129,6 +129,15 @@ function renderPanel(onSendToAgent: (text: string) => void = vi.fn()) {
 }
 
 /**
+ * 面板默认开在轮次。四域用例要先点一下域胶囊才进台账 ——
+ * 这正是这次改版的要求，不是测试噪声。
+ */
+async function openDomain(name: string): Promise<void> {
+  (await screen.findByRole('tab', { name })).click();
+  await waitFor(() => expect(document.querySelector('[data-ops-pane="domains"]')).not.toBeNull());
+}
+
+/**
  * 让深墨卡的定位行看起来被截断了。
  *
  * jsdom 不做布局，`scrollHeight` / `clientHeight` 恒为 0，所以「被截断了
@@ -172,12 +181,83 @@ describe('OpsPanel', () => {
     expect(mocks.invoke).toHaveBeenCalledWith('cmd_ops_read', { workspace: WORKSPACE });
   });
 
+  // 轮次视图：一轮的输入快照、结论、以及从选题反推的产出，必须同屏可读。
+  // 分开测两件事——空台账不该长出假轮次；有轮次时默认就摊开最新一轮的
+  // 「看了什么 / 结论 / 七段」，且阶段是从子项算的，不是 run 上存的。
+  it('opens on the latest run and lays its seven stages out on a vertical rail', async () => {
+    const state = stateWithData();
+    state.runs = [
+      {
+        id: 'run1',
+        platform: 'xiaohongshu',
+        goal: '找一条能复用的夜间场景',
+        sampledAt: daysAgoIso(2).slice(0, 10),
+        sources: [
+          {
+            url: 'https://www.xiaohongshu.com/explore/abc',
+            kind: 'work',
+            title: '出租屋灯光改造',
+            metric: '5633 赞',
+            benchmarkId: null,
+          },
+        ],
+        conclusion: '夜间场景在小红书跑得动，先做一期',
+        blockedOn: '',
+        createdAt: '2026-11-10T00:00:00.000Z',
+        updatedAt: '2026-11-10T00:00:00.000Z',
+      },
+    ];
+    // t1 → a1(已排期) → r1 复盘：这一轮应当到过「复盘」。
+    state.topics = state.topics.map((topic) => ({ ...topic, runId: 'run1' }));
+    mocks.invoke.mockResolvedValue(state);
+    renderPanel();
+
+    // 轮次是默认视图：不用点胶囊，画面上直接是那一轮的节点 + 竖轴。
+    const node = await screen.findByRole('button', { name: /找一条能复用的夜间场景/ });
+    expect(screen.queryByText(/正在读取运营台账/)).not.toBeInTheDocument();
+
+    // 节点是概览：走到哪、看了多少、产出了多少。
+    expect(node).toHaveTextContent('停在复盘');
+    // 「记下」不是「看了」：全量扫榜不落库，快照每轮最多 5 条。写「看了 N 条」
+    // 会让面板声称这一轮只扫了 5 条榜 —— 用户会据此判断 Agent 偷懒。
+    expect(node).toHaveTextContent('记下 1 条');
+    expect(node).toHaveTextContent('产出 1 条');
+
+    // 竖轴默认取最新一轮，七段（输入 + 结论 + 五段轨道）全部铺开。
+    expect(await screen.findByText('这一轮的结论')).toBeInTheDocument();
+    expect(screen.getByText('夜间场景在小红书跑得动，先做一期')).toBeInTheDocument();
+    expect(screen.getByText('5633 赞')).toBeInTheDocument();
+    for (const label of ['看了什么', '选题', '内容', '排期', '发布', '复盘']) {
+      expect(screen.getByRole('heading', { name: label })).toBeInTheDocument();
+    }
+    // 复盘那段摊的是复盘的结论原文，不是「已复盘」三个字。
+    expect(screen.getByRole('heading', { name: '复盘' })).toBeInTheDocument();
+  });
+
+  it('shows the ledger exit when no run has been recorded', async () => {
+    const user = userEvent.setup();
+    mocks.invoke.mockResolvedValue(emptyOpsState());
+    renderPanel();
+
+    // 空态是一句提示 + 一个回四域台账的出口：轮次是只读记录，没轮次时
+    // 唯一能做的事就是去写台账。
+    expect(await screen.findByText(/还没有轮次/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '看台账' }));
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-ops-pane="domains"]')).not.toBeNull();
+    });
+    expect(screen.getByRole('tab', { name: '选题' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('renders derived numbers, the trend chart and the advice card when filled', async () => {
     mocks.invoke.mockResolvedValue(stateWithData());
     renderPanel();
 
+    // 面板默认开在轮次，四域要自己点进去。
+    await openDomain('选题');
     // Hero sentence carries the topic count.
-    await waitFor(() => expect(screen.getByRole('tab', { name: '选题' })).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tab', { name: '选题' })).toHaveAttribute('aria-selected', 'true');
     // The title legitimately shows up three times: hero sentence, pool row,
     // and the dark lead card. Asserting a single node would be wrong here.
     expect(screen.getAllByText('出租屋灯光改造').length).toBeGreaterThanOrEqual(2);
@@ -196,12 +276,14 @@ describe('OpsPanel', () => {
       .mockResolvedValueOnce(emptyOpsState()) // initial read
       .mockResolvedValueOnce({ state: emptyOpsState(), id: 'topic-new' }); // upsert
     renderPanel();
+    await openDomain('选题');
 
     const add = await screen.findByRole('button', { name: '手动加选题' });
     await user.click(add);
 
     await screen.findByRole('dialog', { name: '新建选题' });
     await user.type(screen.getByLabelText('标题'), '出租屋灯光改造 · 第三期');
+    await user.type(screen.getByLabelText('切入角度'), '先拆预算再说效果');
     await user.click(screen.getByRole('button', { name: '保存' }));
 
     // The upsert must be a patch with the typed fields, no fabricated ids.
@@ -225,10 +307,12 @@ describe('OpsPanel', () => {
       .mockResolvedValueOnce(emptyOpsState()) // initial read
       .mockRejectedValueOnce(new Error('file lock busy')); // failing upsert
     renderPanel();
+    await openDomain('选题');
 
     await user.click(await screen.findByRole('button', { name: '手动加选题' }));
     await screen.findByRole('dialog', { name: '新建选题' });
     await user.type(screen.getByLabelText('标题'), '早睡挑战 3.0');
+    await user.type(screen.getByLabelText('切入角度'), '把失败的那次摊开讲');
     await user.click(screen.getByRole('button', { name: '保存' }));
 
     // Error is visible (raw reason inside the form), the dialog did NOT close,
@@ -250,6 +334,7 @@ describe('OpsPanel', () => {
       .mockResolvedValueOnce(stateWithProposed) // initial read
       .mockResolvedValueOnce({ state: stateWithProposed, id: 'rule1' }); // rule upsert
     renderPanel();
+    await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
     await screen.findByText('标题里写清数字');
@@ -266,6 +351,7 @@ describe('OpsPanel', () => {
   it('marks each rule with the kind of evidence it rests on', async () => {
     mocks.invoke.mockResolvedValue(stateWithData());
     renderPanel();
+    await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
     await screen.findByText('标题里写清数字');
@@ -279,6 +365,7 @@ describe('OpsPanel', () => {
   it('shows how many samples a rule rests on and what it is still missing', async () => {
     mocks.invoke.mockResolvedValue(stateWithData());
     renderPanel();
+    await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
     await screen.findByText('标题里写清数字');
@@ -301,6 +388,7 @@ describe('OpsPanel', () => {
       ],
     });
     renderPanel();
+    await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
     await screen.findByText('这周的结论');
@@ -314,6 +402,7 @@ describe('OpsPanel', () => {
   it('shows the audience quote that the review rests on', async () => {
     mocks.invoke.mockResolvedValue(stateWithData());
     renderPanel();
+    await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
 
@@ -346,6 +435,7 @@ describe('OpsPanel', () => {
       };
       mocks.invoke.mockResolvedValue(state);
       renderPanel();
+      await openDomain('方向');
 
       // 定位原文被三行截断时，「展开全文」必须在那儿 —— 原文只存在于这行，
       // 截断了就等于没给。
@@ -363,8 +453,112 @@ describe('OpsPanel', () => {
   it('shows no expand button when the lead text fits', async () => {
     mocks.invoke.mockResolvedValue(stateWithData());
     renderPanel();
+    await openDomain('方向');
 
     // 没得展开还摆个按钮，就是个坏掉的功能。
     expect(screen.queryByRole('button', { name: '展开全文' })).not.toBeInTheDocument();
+  });
+
+  // 竖轴上的行内编辑有三把锁：只有最新一轮、且只有它当下那一段。
+  // 三条断言各锁一个：历史轮次整块只读、已走过的段只读、当下段能写且归属不丢。
+  function runFixture(id: string, goal: string, days: number) {
+    return {
+      id,
+      platform: 'xiaohongshu' as const,
+      goal,
+      sampledAt: daysAgoIso(days).slice(0, 10),
+      sources: [],
+      conclusion: '',
+      blockedOn: '',
+      createdAt: '2026-11-10T00:00:00.000Z',
+      updatedAt: '2026-11-10T00:00:00.000Z',
+    };
+  }
+
+  it('only gives the pencil to the step the current run is actually on', async () => {
+    const state = stateWithData();
+    // t1 → a1（已排期）→ r1：这一轮走到复盘，所以只有「复盘」那段可写。
+    state.runs = [runFixture('run1', '找一条能复用的夜间场景', 2)];
+    state.topics = state.topics.map((topic) => ({ ...topic, runId: 'run1' }));
+    mocks.invoke.mockResolvedValue(state);
+    renderPanel();
+
+    // 复盘段拿到铅笔（这一行是最近一次判断，还能纠正数据）。
+    expect(await screen.findByRole('button', { name: '编辑「已复盘」' })).toBeInTheDocument();
+    // 选题已经定稿：改它等于改「当初为什么选这条」，那是下一轮的事。
+    expect(screen.queryByRole('button', { name: '编辑「出租屋灯光改造」' })).toBeNull();
+    // 已走过的段也不该冒出「再加一条」。
+    expect(screen.queryByRole('button', { name: '再加一条选题' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '再加一条素材' })).toBeNull();
+  });
+
+  it('keeps an older run entirely read-only even if it has unfinished steps', async () => {
+    const user = userEvent.setup();
+    const state = stateWithData();
+    state.runs = [
+      runFixture('run-new', '这一轮还没开始', 1),
+      runFixture('run-old', '上一轮只走到内容', 5),
+    ];
+    state.topics = state.topics.map((topic) => ({ ...topic, runId: 'run-old' }));
+    mocks.invoke.mockResolvedValue(state);
+    renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: /上一轮只走到内容/ }));
+    // 更早的轮次是历史：它的任何一段都不给编辑入口，哪怕那段没走完。
+    expect(screen.queryByRole('button', { name: /^编辑「/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^再加一条/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '补一条复盘' })).toBeNull();
+  });
+
+  it('adds a topic from the run rail with this run as its owner', async () => {
+    const user = userEvent.setup();
+    const state = stateWithData();
+    // 还没有产出选题 → reached 为 null，这一轮的活就是产出第一条选题。
+    state.runs = [runFixture('run1', '找一条能复用的夜间场景', 2)];
+    state.topics = [];
+    state.assets = [];
+    state.reviews = [];
+    mocks.invoke
+      .mockResolvedValueOnce(state)
+      .mockResolvedValueOnce({ state, id: 'topic-new' });
+    renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: '再加一条选题' }));
+    await screen.findByRole('dialog', { name: '新建选题' });
+    await user.type(screen.getByLabelText('标题'), '夜间补光第二招');
+    await user.type(screen.getByLabelText('切入角度'), '只讲一件最便宜的事');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => {
+      const upsert = mocks.invoke.mock.calls.find(([cmd]) => cmd === 'cmd_ops_upsert');
+      expect(upsert).toBeDefined();
+      const [, args] = upsert as unknown as [string, { item: Record<string, unknown> }];
+      // 不写 runId 的话这条会掉到「不属于任何轮次」，下一轮打开面板就找不到了。
+      expect(args.item.runId).toBe('run1');
+      expect(args.item.id).toBeUndefined();
+    });
+  });
+
+  it('edits the current step through the ledger form without moving the record', async () => {
+    const user = userEvent.setup();
+    const state = stateWithData();
+    state.runs = [runFixture('run1', '找一条能复用的夜间场景', 2)];
+    state.topics = state.topics.map((topic) => ({ ...topic, runId: 'run1' }));
+    mocks.invoke
+      .mockResolvedValueOnce(state)
+      .mockResolvedValueOnce({ state, id: 'r1' });
+    renderPanel();
+
+    await user.click(await screen.findByRole('button', { name: '编辑「已复盘」' }));
+    await screen.findByRole('dialog', { name: '编辑复盘数据' });
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => {
+      const upsert = mocks.invoke.mock.calls.find(([cmd]) => cmd === 'cmd_ops_upsert');
+      expect(upsert).toBeDefined();
+      const [, args] = upsert as unknown as [string, { item: Record<string, unknown> }];
+      expect(args.item.kind).toBe('review');
+      expect(args.item.id).toBe('r1');
+    });
   });
 });

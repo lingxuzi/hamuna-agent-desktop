@@ -199,9 +199,12 @@ describe('发布规格层', () => {
 
   it('抖音的限制值是平台侧的硬限制，不受传输通道影响', () => {
     const douyin = getSocialPlatformSpec('douyin');
-    expect(douyin.limits?.maxTitleLength).toBe(30);
-    expect(douyin.limits?.maxImages).toBe(12);
+    // 2026-12-04 真机走完图文发布读到的：标题框角标 `0/20`，图文页文案
+    // 「最多支持上传35张图片」「推荐jpg、jpeg、png、webp格式」。
+    expect(douyin.limits?.maxTitleLength).toBe(20);
+    expect(douyin.limits?.maxImages).toBe(35);
     expect(douyin.limits?.topicMaxCount).toBe(5);
+    expect(douyin.limits?.imageFormats).toContain('webp');
   });
 
   it('没核实的 URL 宁可缺着也不给猜的地址', () => {

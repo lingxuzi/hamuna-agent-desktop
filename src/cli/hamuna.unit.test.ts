@@ -11,8 +11,17 @@ import {
   buildRoute,
   buildClaimCancelBody,
   buildSpaceCompleteOperationKey,
+  awemeIdToSec,
+  judgeCandidate,
+  parseCount,
+  cardsFromEval,
+  usersFromEval,
+  pickTopByFollowers,
+  profileWalkDecision,
+  summarizeRecentLikes,
   TOP_HELP,
   normalizeScheduleFlag,
+  opsRunChainError,
   parseArgs,
   parseDispatchAtValue,
   printBrowserResult,
@@ -20,6 +29,7 @@ import {
   printResult,
   readWorkspaceTextFile,
   rejectUnsupportedSpaceDryRun,
+  assertOpsAttentionExclusive,
 } from './hamuna';
 
 describe('hamuna CLI video-canvas routes', () => {
@@ -1144,21 +1154,22 @@ describe('hamuna CLI browser upload', () => {
     }
   });
 
-  it('rejects an upload with more than one file', () => {
-    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
-      throw new Error(`process.exit(${code})`);
-    }) as typeof process.exit);
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      expect(() => buildRequestBody('browser', 'upload', [], {
-        selector: 'input[type=file]',
-        file: ['./a.png', './b.png'],
-      })).toThrow('process.exit(2)');
-      expect(error).toHaveBeenCalledWith(expect.stringContaining('single --file'));
-    } finally {
-      exit.mockRestore();
-      error.mockRestore();
-    }
+  it('keeps every --file when several are given, as `files`', () => {
+    // Douyin 图文 takes up to 12 images in one pick. Repeating --file selects
+    // them into ONE input; Rust appends them all and fires a single `change`.
+    // The old code rejected this outright, so a multi-image publish was
+    // impossible from the CLI even though the page layer already appended.
+    const body = buildRequestBody('browser', 'upload', [], {
+      selector: 'input[type=file]',
+      file: ['./1.png', './2.png', './3.png'],
+    });
+    expect(body).toMatchObject({ selector: 'input[type=file]' });
+    expect(body.file).toBeUndefined();
+    expect(body.files).toEqual([
+      resolve(process.cwd(), './1.png'),
+      resolve(process.cwd(), './2.png'),
+      resolve(process.cwd(), './3.png'),
+    ]);
   });
 
   it('sends a scalar tag for task list and thought list', () => {
@@ -1271,6 +1282,324 @@ describe('hamuna CLI browser net surface', () => {
 
   it('advertises net in the top help', () => {
     expect(TOP_HELP).toContain('hamuna browser net --match aweme/post');
+  });
+});
+
+describe('hamuna CLI browser bench-find', () => {
+  const DAY = 86400;
+  const NOW = 1_800_000_000;
+
+  it('routes bench-find without needing an admin route', () => {
+    expect(buildRoute('browser', 'bench-find', ['野生菌'])).toBe('browser/bench-find');
+  });
+
+  it('builds the body from the positional keyword with sane gate defaults', () => {
+    // 口径：最近 10 条点赞均值 ≥500，粉丝 ≥100 万（搜索页取粉丝 top3）。
+    expect(buildRequestBody('browser', 'bench-find', ['野生菌'], {})).toEqual({
+      keyword: '野生菌',
+      minLikes: 500,
+      minFollowers: 1_000_000,
+      sampleSize: 10,
+      topFans: 3,
+    });
+    expect(
+      buildRequestBody('browser', 'bench-find', [], {
+        keyword: '露营',
+        minLikes: '200',
+        topFans: '5',
+        workspace: '/w/sino',
+      }),
+    ).toMatchObject({ keyword: '露营', minLikes: 200, topFans: 5, workspace: '/w/sino' });
+  });
+
+  it('allows lowering a gate to 0 instead of treating it as missing', () => {
+    // 0 是合法门槛（「不看点赞」）。用 `||` 兜默认值会把它悄悄换回 500。
+    expect(buildRequestBody('browser', 'bench-find', ['x'], { minLikes: '0' })).toMatchObject({
+      minLikes: 0,
+    });
+  });
+
+  it('rejects a missing keyword and a non-numeric gate', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => buildRequestBody('browser', 'bench-find', [], {})).toThrow('process.exit(2)');
+      expect(() => buildRequestBody('browser', 'bench-find', ['x'], { minLikes: 'lots' })).toThrow(
+        'process.exit(2)',
+      );
+      // 裸 `--min-likes` 解析成 true，Number(true) === 1 —— 门槛静默降成 1 比报错更坏。
+      expect(() => buildRequestBody('browser', 'bench-find', ['x'], { minLikes: true })).toThrow(
+        'process.exit(2)',
+      );
+      // 样本 0 条算不出均值 → 每个号都会被判「未知」；必须至少 1 条。
+      expect(() => buildRequestBody('browser', 'bench-find', ['x'], { sampleSize: '0' })).toThrow(
+        'process.exit(2)',
+      );
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('averages likes over the most recent N works, ignoring older ones', () => {
+    // 调用方已按 create_time 倒序排好，这里只取前 N 条。
+    const newestFirst = [
+      { create_time: NOW - 1 * DAY, statistics: { digg_count: 600 } },
+      { create_time: NOW - 6 * DAY, statistics: { digg_count: 400 } },
+      { create_time: NOW - 8 * DAY, statistics: { digg_count: 9000 } },
+    ];
+    expect(summarizeRecentLikes(newestFirst, 2)).toEqual({
+      avgLikes: 500,
+      sampleSize: 2,
+      // 扫描数是「这个号一共给了多少条」，用来判断分页是否够。
+      worksScanned: 3,
+    });
+  });
+
+  it('reports avgLikes null rather than 0 when nothing was read', () => {
+    // null 必须穿过后续判定变成「未知」，不能被当 0 判成「点赞太低」。
+    expect(summarizeRecentLikes([], 10)).toEqual({ avgLikes: null, sampleSize: 0, worksScanned: 0 });
+  });
+
+  it('ignores a work with no digg_count instead of counting it as zero likes', () => {
+    const out = summarizeRecentLikes(
+      [
+        { create_time: NOW - DAY, statistics: { digg_count: 50 } },
+        { create_time: NOW - DAY, statistics: {} },
+      ],
+      10,
+    );
+    // 一条缺失不计入均值分母，否则会把均值往下拖。
+    expect(out.avgLikes).toBe(50);
+    // 但样本量按真正算进去的条数报 —— 少了它，读者会以为均值覆盖了 2 条。
+    expect(out.sampleSize).toBe(1);
+  });
+
+  it('picks the top-N creators by followers, unknown followers last', () => {
+    const cards = [
+      { nickname: 'C', secUid: 'c', followerCount: 100 },
+      { nickname: 'A', secUid: 'a', followerCount: 900 },
+      { nickname: 'noid', secUid: 'n', followerCount: null },
+      { nickname: 'B', secUid: 'b', followerCount: 400 },
+    ];
+    expect(pickTopByFollowers(cards, 3).map((c) => c.nickname)).toEqual(['A', 'B', 'C']);
+    expect(pickTopByFollowers(cards, 4).map((c) => c.nickname)).toEqual(['A', 'B', 'C', 'noid']);
+  });
+
+  const GATES = { minLikes: 500, minFollowers: 1_000_000, sampleSize: 10 };
+
+  it('passes a candidate only when all gates hold', () => {
+    const base = {
+      nickname: 'A',
+      secUid: 'a',
+      followerCount: 1_600_000,
+      totalFavorited: 10_000_000,
+      sampleSize: 10,
+      avgLikes: 800,
+      worksScanned: 18,
+    };
+    const ok = judgeCandidate(base, GATES);
+    expect(ok.passes).toBe(true);
+    expect(ok.profileUrl).toBe('https://www.douyin.com/user/a');
+
+    const lowLikes = judgeCandidate({ ...base, avgLikes: 20 }, GATES);
+    expect(lowLikes.passes).toBe(false);
+    expect(lowLikes.note).toContain('点赞均值 20');
+
+    const fewFollowers = judgeCandidate({ ...base, followerCount: 300_000 }, GATES);
+    expect(fewFollowers.passes).toBe(false);
+    expect(fewFollowers.note).toContain('粉丝 300000');
+
+    // 样本不足 = 「没法判」，不是「点赞低」。两者的 note 必须能区分开。
+    const thin = judgeCandidate({ ...base, sampleSize: 3 }, GATES);
+    expect(thin.passes).toBe(false);
+    expect(thin.note).toContain('只读到 3 条作品');
+  });
+
+  it('treats unknown data as failing, not as zero', () => {
+    const unknown = judgeCandidate(
+      {
+        nickname: 'A',
+        secUid: 'a',
+        followerCount: null,
+        totalFavorited: null,
+        sampleSize: 0,
+        avgLikes: null,
+        worksScanned: 0,
+      },
+      GATES,
+    );
+    expect(unknown.passes).toBe(false);
+    expect(unknown.note).toContain('粉丝数未知');
+    expect(unknown.note).toContain('点赞均值未知');
+  });
+
+  it('advertises bench-find in the top help', () => {
+    expect(TOP_HELP).toContain('hamuna browser bench-find');
+  });
+
+  it('keeps walking pages until it has enough cards for the sample', () => {
+    // 首屏只有 6 张卡，凑不满 10 条 —— 此时停下会把样本判成不足。
+    const first = { walkedToEnd: false, itemCount: 6, needed: 10 };
+    expect(profileWalkDecision({ ...first, learnedAnything: true, round: 0 })).toBe('continue');
+    // 第二页带到 11 张 → 够 10 条，后面的更旧也用不上。
+    expect(profileWalkDecision({ ...first, itemCount: 11, learnedAnything: true, round: 1 })).toBe('covered');
+  });
+
+  it('stops on the last page even when the sample is short', () => {
+    // 新号 / 低频号：全部作品只有 3 条。走完了就是全部 —— 再滚是空转，
+    // 样本不足由 judgeCandidate 报，不在这里硬凑。
+    expect(
+      profileWalkDecision({ walkedToEnd: true, itemCount: 3, needed: 10, learnedAnything: true, round: 2 }),
+    ).toBe('covered');
+  });
+
+  it('gives up after two rounds that learn nothing', () => {
+    // 登录墙 / 没有滚动容器：滚了也不出新卡。第一轮给页面一次机会，之后放弃。
+    const stuck = { walkedToEnd: false, itemCount: 0, needed: 10 };
+    expect(profileWalkDecision({ ...stuck, learnedAnything: true, round: 0 })).toBe('continue');
+    expect(profileWalkDecision({ ...stuck, learnedAnything: false, round: 1 })).toBe('continue');
+    expect(profileWalkDecision({ ...stuck, learnedAnything: false, round: 2 })).toBe('stalled');
+  });
+});
+
+// 主页数据全部来自渲染后的 DOM（`browser eval` 的结构化结果）。这一段钉住
+// 「卡内文字行 → 结构化卡」的口径：读错的方向是「少算 / 把置顶当年内更新」，
+// 静默且不可复现。
+
+describe('hamuna CLI DOM 作品卡', () => {
+  // eval 拿回的原始形状：每个 /video/<id> 链接一条，lines 是卡内文字行。
+  const RAW = [
+    {
+      id: '7457853876172016953',
+      lines: ['置顶', '3114', '牛街庄的烧烤'],
+    },
+    {
+      id: '7710464778167392890',
+      lines: ['400', '斗南买花'],
+    },
+    {
+      id: '7673484728423221690',
+      lines: ['共创', '532', '拆快递#开箱'],
+    },
+  ];
+
+  it('reads id, likes and title from the card text lines', () => {
+    const cards = cardsFromEval(RAW);
+    expect(cards.map((c) => c.awemeId)).toEqual([
+      '7457853876172016953',
+      '7710464778167392890',
+      '7673484728423221690',
+    ]);
+    expect(cards.map((c) => c.likes)).toEqual([3114, 400, 532]);
+    expect(cards.map((c) => c.title)).toEqual(['牛街庄的烧烤', '斗南买花', '拆快递#开箱']);
+  });
+
+  it('marks pinned cards so a year-old pin never counts as recent', () => {
+    const cards = cardsFromEval(RAW);
+    expect(cards[0]!.pinned).toBe(true);
+    expect(cards[1]!.pinned).toBe(false);
+    // 共创卡不是置顶 —— 漏判会让共创新品被排除，把活跃号判死。
+    expect(cards[2]!.pinned).toBe(false);
+  });
+
+  it('does not read 置顶 inside a title as the pin marker', () => {
+    const [card] = cardsFromEval([{ id: '7710464778167392890', lines: ['置顶帖复盘', '88'] }]);
+    expect(card!.pinned).toBe(false);
+    expect(card!.title).toBe('置顶帖复盘');
+  });
+
+  it('treats a non-array or garbage payload as "nothing read"', () => {
+    // 登录墙 / 空主页 / 未渲染完：空结果必须区别于「有卡但解析失败」。
+    expect(cardsFromEval(null)).toEqual([]);
+    expect(cardsFromEval({})).toEqual([]);
+    expect(cardsFromEval([{ id: 'abc', lines: [] }])).toEqual([]);
+  });
+
+  it('drops a card with no lines rather than inventing a like count', () => {
+    const [card] = cardsFromEval([{ id: '7710464778167392890', lines: [] }]);
+    expect(card!.likes).toBeNull();
+  });
+
+  it('parses platform number text, including the rounded 万 form', () => {
+    expect(parseCount('3114')).toBe(3114);
+    expect(parseCount('5.3万')).toBe(53000);
+    expect(parseCount('1.2w')).toBe(12000);
+    // 繁体「萬」在看港澳台/海外账号主页时会出现，同一个量级。
+    expect(parseCount('2.5萬')).toBe(25000);
+    expect(parseCount('1.2亿')).toBe(120000000);
+    // 解析不出来是「没读到」，不是 0 —— 0 会把点赞均值往下拖。
+    expect(parseCount('置顶')).toBeNull();
+    expect(parseCount('视频标题')).toBeNull();
+    // K / M 不是中文平台的显示形式。当没读到，别瞎乘 —— 乘错就是假数据，
+    // 而 `null` 会被均值跳过。
+    expect(parseCount('1.2K')).toBeNull();
+    expect(parseCount('3M')).toBeNull();
+  });
+
+  it('derives the publish time from the aweme snowflake', () => {
+    // 校验值来自真实响应：这条作品 `create_time` = 1763712000 附近的同秒。
+    const sec = awemeIdToSec('7710464778167392890');
+    expect(sec).not.toBeNull();
+    expect(new Date(sec! * 1000).getUTCFullYear()).toBe(2026);
+    expect(awemeIdToSec('123')).toBeNull();
+    expect(awemeIdToSec('not-a-number')).toBeNull();
+  });
+
+  it('feeds parsed cards into the gate math, skipping 置顶', () => {
+    // 置顶帖（3114 赞）必须先剔掉：它混进均值会把一个普通号抬成「有热度」，
+    // 而它的时间是多久以前的并不影响均值 —— 只看点赞数，所以静默失真。
+    const items = cardsFromEval(RAW)
+      .filter((card) => !card.pinned)
+      .map((card) => ({
+        create_time: awemeIdToSec(card.awemeId) ?? 0,
+        statistics: card.likes === null ? {} : { digg_count: card.likes },
+      }))
+      .sort((a, b) => b.create_time - a.create_time);
+    expect(summarizeRecentLikes(items, 10)).toEqual({
+      avgLikes: 466,
+      sampleSize: 2,
+      worksScanned: 2,
+    });
+  });
+});
+
+describe('hamuna CLI DOM 搜索达人卡', () => {
+  // 真实搜索结果页的卡内文字：统计行把抖音号和获赞数连在一起，昵称单独一行。
+  const RAW = [
+    {
+      secUid: 'MS4wLjABAAAAdZIZXTMudi1CZufPA6-QEhfgMqsiCXpdM2rlKqdYGkfaRa2HsYeBBpaXLOK0yM7T',
+      lines: ['野生菌', '关注', '抖音号: Kacajun78.1万获赞5.3万粉丝'],
+    },
+    {
+      secUid: 'MS4wLjABAAAAT61GAZ21aaxvZbv-SaK-_pamlxcf8opO29HjrcIuIYU3OQOccXutORYosdsTFVPI',
+      lines: ['小刚野生菌严选店', '抖音号: shunlongxian629.7万获赞163.7万粉丝'],
+    },
+  ];
+
+  it('reads nickname and followers from the rendered card', () => {
+    const users = usersFromEval(RAW);
+    expect(users.map((u) => u.nickname)).toEqual(['野生菌', '小刚野生菌严选店']);
+    expect(users.map((u) => u.followerCount)).toEqual([53000, 1637000]);
+    expect(users[0]!.secUid.startsWith('MS4w')).toBe(true);
+  });
+
+  it('does not count the 关注 button as a nickname', () => {
+    const [user] = usersFromEval([{ ...RAW[0], lines: ['关注', '野生菌', '1万获赞5.3万粉丝'] }]);
+    expect(user!.nickname).toBe('野生菌');
+  });
+
+  it('returns no users for an unrendered or blocked page', () => {
+    expect(usersFromEval(null)).toEqual([]);
+    expect(usersFromEval([{ secUid: 'nope', lines: ['关注'] }])).toEqual([]);
+  });
+
+  it('does not let the douyin id inflate the likes number', () => {
+    // `抖音号: Kacajun78` + `1万获赞` 粘一起时，获赞数不可信；粉丝数才是干净的。
+    const [user] = usersFromEval(RAW);
+    expect(user!.followerCount).toBe(53000);
   });
 });
 
@@ -1422,6 +1751,7 @@ describe('hamuna CLI operations ledger', () => {
     const body = buildRequestBody('ops', 'add', ['topic'], {
       title: '一条选题',
       platform: 'douyin',
+      angle: '专业解读：这一点没人说清',
       tag: ['热点', '对比'],
       ref: 'https://example.com/hot',
     }) as { item: Record<string, unknown> };
@@ -1430,6 +1760,7 @@ describe('hamuna CLI operations ledger', () => {
       kind: 'topic',
       title: '一条选题',
       platform: 'douyin',
+      angle: '专业解读：这一点没人说清',
       tags: ['热点', '对比'],
       sourceRefs: ['https://example.com/hot'],
     });
@@ -1659,6 +1990,38 @@ describe('hamuna CLI operations ledger', () => {
     }
   });
 
+  it('locates a material by its path so the note can be written without a list first', () => {
+    // 面板的「一键分析」把待描述的图片路径交给 Agent，Agent 照着写
+    // `ops update material --path … --note …`。天然键没登记 material 时，这条
+    // 命令会在 CLI 被拒「requires --id」—— 而 Rust 侧一直是按 path 找的，
+    // 断点只在这一层。skill 文档也这么教，两边不能各说各的。
+    const body = buildRequestBody('ops', 'update', ['material'], {
+      path: 'ops/materials/1.jpg',
+      note: '折叠桌正面',
+    }) as { item: Record<string, unknown> };
+
+    expect(body.item).toEqual({
+      kind: 'material',
+      path: 'ops/materials/1.jpg',
+      note: '折叠桌正面',
+    });
+  });
+
+  it('still requires an id for a material update that names no path', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => buildRequestBody('ops', 'update', ['material'], { note: '折叠桌正面' }))
+        .toThrow('process.exit(2)');
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('--path'));
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
+  });
+
   it('collects the repeatable ledger flags', () => {
     const { flags } = parseArgs([
       'ops', 'add', 'asset', '--tag', 'a', 'b', '--shot', '{"no":1}', '--shot', '{"no":2}',
@@ -1833,6 +2196,41 @@ describe('hamuna CLI operations ledger', () => {
     expect(body.item).not.toHaveProperty('noteSource');
   });
 
+  it('refuses a topic whose --angle is blank, not just missing', () => {
+    // 数据里有三条空 angle 的选题：CLI 只查「flag 出现过」，`--angle ""` 就过了，
+    // 而 ops-produce 靠这句话定开头钩子 —— 空串让它重新猜一遍。
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      // 走真实解析路径：`--angle ""` 得到的是空串，不是 boolean true，
+      // 否则「必填」在这里就落空了。
+      const parsed = parseArgs([
+        'ops', 'add', 'topic', '--title', '露营桌对比', '--platform', 'douyin', '--angle', '',
+      ]);
+      expect(parsed.flags.angle).toBe('');
+      expect(() => buildRequestBody('ops', 'add', ['topic'], parsed.flags)).toThrow('process.exit(2)');
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('--angle'));
+
+      // update 同样拦：否则一次 update 就能把必填清回去。
+      expect(() => buildRequestBody('ops', 'update', ['topic'], { id: 'topic-1', angle: '' })).toThrow(
+        'process.exit(2)',
+      );
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('still allows clearing a non-required field with an empty value', () => {
+    // 必填的空值拦截不能波及其它字段 —— 空串是补丁语义里显式清空的手段。
+    const body = buildRequestBody('ops', 'update', ['topic'], { id: 'topic-1', note: '' }) as {
+      item: Record<string, unknown>;
+    };
+    expect(body.item).toMatchObject({ id: 'topic-1', note: '' });
+  });
+
   it('prints the ledger and the written record id', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
@@ -1852,6 +2250,201 @@ describe('hamuna CLI operations ledger', () => {
       expect(written).toContain('hamuna ops update topic --id topic-9');
     } finally {
       log.mockRestore();
+    }
+  });
+
+  it('a topic points at the run that produced it', () => {
+    // 反指是唯一的挂载方向：run 里不存 topic id 列表，所以 `--run-id` 必须
+    // 真的走到载荷里，否则这一轮就是永远空的容器。
+    const body = buildRequestBody('ops', 'add', ['topic'], {
+      title: '一条选题',
+      platform: 'douyin',
+      angle: '专业解读：这一点没人说清',
+      runId: 'run-1a2b3c4d',
+    }) as { item: Record<string, unknown> };
+
+    expect(body.item.runId).toBe('run-1a2b3c4d');
+  });
+
+  it('refuses a new topic with no run and names the runs that do exist', () => {
+    // 这是「发布没有轮次」那条断链的入口。三个产出选题的 skill 示例以前都不传
+    // `--run-id`，于是台账里长出一批不属于任何一轮的选题 —— 面板轮次视图里永远
+    // 看不到，台账本身却毫无异常。挡在写的那一刻，比事后在面板上发现便宜得多。
+    const state = { runs: [{ id: 'run-aaa' }, { id: 'run-bbb' }] };
+    const error = opsRunChainError('topic', { title: '一条选题' }, true, state);
+
+    expect(error).toContain('--run-id');
+    // 报错要自带下一步：列出已有的 run id，否则调用方还得再 list 一遍。
+    expect(error).toContain('run-aaa');
+    expect(error).toContain('run-bbb');
+    expect(error).toContain('hamuna ops add run');
+  });
+
+  it('refuses a runId that points at no run in the ledger', () => {
+    const state = { runs: [{ id: 'run-aaa' }] };
+    const error = opsRunChainError('topic', { runId: 'run-typo' }, true, state);
+
+    expect(error).toContain('run-typo');
+    expect(error).toContain('run-aaa');
+    expect(opsRunChainError('topic', { runId: 'run-aaa' }, true, state)).toBeNull();
+  });
+
+  it('leaves updates that do not touch runId alone', () => {
+    // 补丁语义：改个标题不该被轮次校验拦住，老台账里的独立选题也要能继续改。
+    const state = { runs: [] };
+    expect(opsRunChainError('topic', { title: '改标题' }, false, state)).toBeNull();
+    // 显式传空串是合法脱钩（store 同口径），不是「忘了填」。
+    expect(opsRunChainError('topic', { runId: '' }, false, state)).toBeNull();
+    // 但 update 里新挂一个不存在的 run 同样要拒。
+    expect(opsRunChainError('topic', { runId: 'run-typo' }, false, state)).not.toBeNull();
+  });
+
+  it('does not gate any other kind on a run', () => {
+    const state = { runs: [] };
+    expect(opsRunChainError('asset', { title: '一条素材' }, true, state)).toBeNull();
+    expect(opsRunChainError('run', {}, true, state)).toBeNull();
+  });
+
+  it('builds a run with input snapshots as JSON objects', () => {
+    const body = buildRequestBody('ops', 'add', ['run'], {
+      platform: 'douyin',
+      goal: '给干菌子找一条能做的角度',
+      sampledAt: '2026-12-02T10:00:00+08:00',
+      runSource: [
+        JSON.stringify({ url: 'https://www.douyin.com/video/1', title: '菌子火锅翻车', metric: '5633 赞' }),
+        JSON.stringify({ url: 'https://www.douyin.com/user/abc', title: '菌彩', benchmarkId: 'benchmark-1' }),
+      ],
+      conclusion: '这一轮推反常识那条',
+      blockedOn: '抖音登录态失效',
+    }) as { item: Record<string, unknown> };
+
+    expect(body.item.kind).toBe('run');
+    expect(body.item.goal).toBe('给干菌子找一条能做的角度');
+    expect(body.item.blockedOn).toBe('抖音登录态失效');
+    expect(body.item.sources).toEqual([
+      { url: 'https://www.douyin.com/video/1', title: '菌子火锅翻车', metric: '5633 赞' },
+      { url: 'https://www.douyin.com/user/abc', title: '菌彩', benchmarkId: 'benchmark-1' },
+    ]);
+  });
+
+  it('a run source without a url never reaches the store', () => {
+    // 一条输入的全部价值是事后能点回去。缺 url 的条目在 CLI 这扇门就挡掉，
+    // 不然 Rust 侧的校验错误会在一整轮之后才以一个看不懂的包体错误冒出来。
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('EXIT');
+    }) as never);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() =>
+        buildRequestBody('ops', 'add', ['run'], {
+          goal: 'x',
+          runSource: [JSON.stringify({ title: '只有标题' })],
+        }),
+      ).toThrow('EXIT');
+      expect(err.mock.calls.flat().join('\n')).toContain('needs a "url"');
+    } finally {
+      exit.mockRestore();
+      err.mockRestore();
+    }
+  });
+
+  it('a run records at most five input snapshots', () => {
+    // 落库上限，不是采集上限：扫榜仍全量喂模型。这条拦在 CLI 是为了让报错
+    // 落在能看懂的位置，而不是等整轮跑完 Rust 把包体拒回来。
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('EXIT');
+    }) as never);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const six = Array.from({ length: 6 }, (_, i) =>
+      JSON.stringify({ url: `https://www.douyin.com/hot/${i}` }),
+    );
+    try {
+      expect(() =>
+        buildRequestBody('ops', 'add', ['run'], { goal: 'x', runSource: six }),
+      ).toThrow('EXIT');
+      const message = err.mock.calls.flat().join('\n');
+      expect(message).toContain('at most 5');
+      expect(message).toContain('top-scoring');
+      // 恰好 5 条要能过 —— 上限不能把合法的一轮也拦下来。
+      err.mockClear();
+      const body = buildRequestBody('ops', 'add', ['run'], {
+        goal: 'x',
+        runSource: six.slice(0, 5),
+      }) as { item: Record<string, unknown> };
+      expect((body.item.sources as unknown[]).length).toBe(5);
+    } finally {
+      exit.mockRestore();
+      err.mockRestore();
+    }
+  });
+
+  it('a run needs no platform — a sweep across all platforms is legal', () => {
+    const body = buildRequestBody('ops', 'add', ['run'], {
+      goal: '这周该做什么',
+      sampledAt: '2026-12-02T10:00:00+08:00',
+    }) as { item: Record<string, unknown> };
+
+    expect(body.item.kind).toBe('run');
+    expect(body.item.platform).toBeUndefined();
+  });
+});
+
+describe('hamuna ops list --attention', () => {
+  it('读侧派生，请求体里不上送任何多余字段', () => {
+    // `--attention` 不建集合、不改查询：它只是让 CLI 在拿到全量台账之后
+    // 多挂一个派生列表。一旦这个 flag 顺着 body 传到 store，store 会开始
+    // 认一个它根本不认识的筛选条件，而「筛没筛」在结果里看不出来。
+    expect(buildRequestBody('ops', 'list', [], { attention: true })).toEqual({});
+    expect(buildRequestBody('ops', 'list', [], { attention: true, workspace: '/tmp/ws' }))
+      .toEqual({ workspace: '/tmp/ws' });
+  });
+
+  it('与 kind 互斥：同时给就退 2，而不是静默忽略', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() =>
+        assertOpsAttentionExclusive({ attention: true }, { verb: 'list', kind: 'asset', rest: [] } as never),
+      ).toThrow('process.exit(2)');
+      expect(error.mock.calls.flat().join(' ')).toContain('--attention');
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('与 --status 互斥：同时给就退 2', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() =>
+        assertOpsAttentionExclusive(
+          { attention: true, status: 'failed' },
+          { verb: 'list', kind: '', rest: [] } as never,
+        ),
+      ).toThrow('process.exit(2)');
+      expect(error.mock.calls.flat().join(' ')).toContain('--status');
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('没带 --attention 时什么都不做 —— 普通 list 不能被误拦', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    try {
+      expect(() =>
+        assertOpsAttentionExclusive({ status: 'failed' }, { verb: 'list', kind: 'asset', rest: [] } as never),
+      ).not.toThrow();
+      expect(exit).not.toHaveBeenCalled();
+    } finally {
+      exit.mockRestore();
     }
   });
 });
@@ -1942,6 +2535,72 @@ describe('hamuna browser publish', () => {
 
   it('帮助里写得出这个命令', () => {
     expect(TOP_HELP).toContain('hamuna browser publish --platform douyin');
+  });
+});
+
+describe('hamuna browser publish 的三档判词', () => {
+  // 拒绝 toast 和成功 toast 一样会让页面变化，所以「平台拒绝」「已接受」「什么都没说」
+  // 必须在输出层就分开 —— 合成一句「点了」会让 agent 把拒绝记成已发布。
+  const capture = (data: Record<string, unknown>): string => {
+    const lines: string[] = [];
+    const log = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    });
+    try {
+      printBrowserResult('publish', { data }, {});
+    } finally {
+      log.mockRestore();
+    }
+    return lines.join('\n');
+  };
+
+  it('平台拒绝：说 refused，带 toast 原文，并叫人别原样再点', () => {
+    const out = capture({
+      platform: 'douyin', label: '发布', verdict: 'failure', published: false,
+      toasts: ['请上传图片'],
+    });
+    expect(out).toContain('✗ douyin refused the publish — 请上传图片');
+    expect(out).toContain('do not retry the same click');
+    expect(out).not.toContain('✓');
+  });
+
+  it('已接受：说 accepted，并要求回读作品列表', () => {
+    const out = capture({
+      platform: 'douyin', label: '发布', verdict: 'success', published: true,
+      toasts: ['发布成功'],
+    });
+    expect(out).toContain('✓ publish accepted on douyin: 发布 — 发布成功');
+    expect(out).toContain('read it back on the work list page');
+  });
+
+  it('页面变了但没说话：是问号，叫人先去回读', () => {
+    const out = capture({
+      platform: 'douyin', label: '发布', verdict: 'unverified', published: false, changed: true,
+    });
+    expect(out).toContain('? publish clicked on douyin, but nothing confirmed it');
+    expect(out).toContain('Read the work list page');
+    expect(out).not.toContain('✓');
+  });
+
+  it('点了页面没变：明说没变化，叫人先读页面（控件可能还锁着）', () => {
+    const out = capture({
+      platform: 'douyin', label: '发布', verdict: 'unverified', published: false, changed: false,
+    });
+    expect(out).toContain('✗ the click on douyin did not change the page');
+    expect(out).toContain('Nothing was submitted');
+  });
+
+  it('页面状态读不回来（changed=null）与「没变化」分开说', () => {
+    const out = capture({ platform: 'douyin', label: '发布', verdict: 'unverified', changed: null });
+    expect(out).toContain('could not be read');
+    expect(out).toContain('browser status');
+    expect(out).not.toContain('did not change the page');
+  });
+
+  it('旧的响应（没有 verdict 字段）按 unverified 处理，绝不落到 accepted', () => {
+    const out = capture({ platform: 'douyin', label: '发布', published: true, changed: true });
+    expect(out).toContain('? publish clicked on douyin, but nothing confirmed it');
+    expect(out).not.toContain('✓ publish accepted');
   });
 });
 

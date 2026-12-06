@@ -13,9 +13,14 @@ import { describe, expect, it } from 'vitest';
 // 只能盯「有出处行 + 出处指向一个已登记的上游」：**「源文件还在不在」这一半在这儿断不了** ——
 // Easel / Beav 都不在本仓库里，本地 CI 看不见它们。源文件的存在性靠人同步时确认。
 //
-// 上游目前有两个：Easel（运营方法论的大头）和 Beav（内容制作 / 蹭热点：封面与分镜导演、
-// 候选批产与排序）。**新增第三个上游时，要么在这里登记，要么别搬** —— 出处行写了个
-// 没人认识的名字，半年后同样不知道跟谁同步。
+// 上游目前有三个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
+// 候选批产与排序）、MatrixMedia（各平台创作者后台的取数端点 —— 本地参考仓库
+// `~/Projects/referer/MatrixMedia`）。**新增上游时，要么在这里登记，要么别搬** ——
+// 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
+//
+// MatrixMedia 是**本地参考仓库**，不在本仓库里也不在 CI 上 —— 和 Easel / Beav 一样，
+// 「源文件还在不在」这一半断不了。「端点是否仍然有效」只能靠
+// `ops-review/references/platform-metrics.md` 的「核实一次」现场验。
 
 const SKILLS_ROOT = join(process.cwd(), 'agent-templates/sino/.claude/skills');
 
@@ -57,11 +62,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia/);
     }
   });
 
@@ -70,10 +75,13 @@ describe('sino 方法论文件的出处', () => {
     const files = referenceFiles();
     for (const expected of [
       'ops-benchmark-analysis/references/viral-patterns.md',
+      'ops-benchmark-analysis/references/work-deconstruction.md',
+      'ops-benchmark/references/account-health.md',
       'ops-signal/references/hot-riding.md',
       'ops-signal/references/hotlist-sources.md',
       'ops-topic/references/candidate-batch.md',
       'ops-produce/references/visual-director.md',
+      'ops-review/references/platform-metrics.md',
       'ops-review/references/scoring-and-benchmarks.md',
     ]) {
       expect(files.some((file) => file.endsWith(expected)), expected).toBe(true);
@@ -196,6 +204,30 @@ describe('sino 方法论文件的出处', () => {
     expect(body).toMatch(/15 秒/);
   });
 
+  it('爆款卡片必须同时写「可借」和「不可借」—— 只写可借等于教人照搬', () => {
+    // Beav 的「形式迁移理解」要求写清「原作者主体不能带走」。一条清单只写「可借」，
+    // 读的人会以为整套都能照搬，结果抄了他的题材、抄不动他的粉丝盘子。
+    // 这两行任何一行被删，卡片就退化成「抄这个」的许可。
+    const body = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/work-deconstruction.md'),
+      'utf8',
+    );
+    expect(body).toContain('可借：');
+    expect(body).toContain('不可借：');
+  });
+
+  it('账号体检只写「疑似」，且不新开规则、不进台账', () => {
+    // 平台不通知限流，公开页只能推断。写成事实就是在替平台下判决；
+    // 记进台账则会让一轮观察伪装成一条长期结论（还会触发 30 天保鲜期）。
+    const body = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark/references/account-health.md'),
+      'utf8',
+    );
+    expect(body).toMatch(/只能说「疑似」|只写「疑似」/);
+    expect(body).toMatch(/不要新开一条 `ops add rule`/);
+    expect(body).toMatch(/不进台账/);
+  });
+
   it('候选批产的排序不把榜位冒充播放量', () => {
     // Beav 的综合分是「热度 60% + 关联度 40%」，它的热度来自有热度数值的数据源。
     // sino 的热榜只给标题和榜位，--hotness 的口径是参考内容的播放量。
@@ -205,7 +237,10 @@ describe('sino 方法论文件的出处', () => {
       'utf8',
     );
     expect(body).toMatch(/不许填进 `--hotness`/);
-    expect(body).toMatch(/别人作品的评论区/);
+    // 需求信号只有一个来源：观众在我们自己作品下面说的话。对标号作品的评论区
+    // 只用来找意向客户（`origin: benchmark`，存 3 天），不能拿它当题材需求 ——
+    // 那是别人的受众在别人的选题下说的话。
+    expect(body).toMatch(/需求信号只从观众在自己作品下面说的话里出/);
   });
 
   it('不存在的东西不许被写成「有」—— 定时任务与 CLI flag 两处', () => {
@@ -277,6 +312,64 @@ describe('sino 方法论文件的出处', () => {
     for (const ghost of ['system', 'clue', 'evolution']) {
       expect(sourceLine, ghost).not.toMatch(new RegExp(`\`${ghost}\``));
     }
+  });
+
+  it('关联度是打分维度，不是门 —— 门版会把跨赛道大热点在打分前扔掉', () => {
+    // 2026-12-02 实战：扫六榜 249 条，「中餐申遗成功」（抖音 #36 / 头条 #3）是唯一真机会，
+    // 被旧的四档门当成「中餐宏观、关联度低」毙掉 —— 毙的理由是「标题读起来不像饮食」，
+    // 不是任何一条真判据。门把判断力压成二值，人只好拿无关线索去填。
+    // 现在：关联度 0–10 打分 + 综合分 0.6×热度 + 0.4×关联度，只有合规还有否决权。
+    const riding = readFileSync(join(SKILLS_ROOT, 'ops-signal/references/hot-riding.md'), 'utf8');
+    expect(riding).toMatch(/关联度 = 排序维度，不是门/);
+    expect(riding).toMatch(/0\.6 × 热度分 \+ 0\.4 × 关联度分/);
+    // 四档门（高 / 中 / 低 / 无）不许作为「判据表」回来 —— 它只允许出现在复盘那段历史里。
+    expect(riding).not.toMatch(/^\| 关联度 \| 判据 \|/m);
+    // SKILL.md 的硬门表也必须同步：关联度不许再占一行。
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toMatch(/三道硬门/);
+    expect(topic).not.toMatch(/四道硬门/);
+    expect(topic).toMatch(/关联度不是门，是排序维度/);
+  });
+
+  it('同事件多条先并成一条再算分 —— 不合并会让一个事件占两个名额、各自被稀释', () => {
+    // 2026-12-02 实测：抖音 #5「让世界见识到中餐的厉害」与 #37「祝贺中餐申遗成功」是同一件事。
+    // 不合并时两条各算各的，其中一条掉到第 5 名 —— 事件本身反而排不上去。
+    const riding = readFileSync(join(SKILLS_ROOT, 'ops-signal/references/hot-riding.md'), 'utf8');
+    expect(riding).toMatch(/先把同一件事的多条并成一条，再算分/);
+    expect(riding).toMatch(/合并后取\*\*它出现的最佳榜位\*\*/);
+    // 2026-12-02 第二轮：热度分引入 hot_value，但**只在同榜内**归一。四张榜的量纲不同
+    // （抖音 #1/#49 = 1.6 倍、头条 = 134 倍），跨榜放同一个分母等于让抖音每条白拿高分。
+    // 这两条断言钉的是「量级分不许跨榜」这个不变量，不是某句措辞。
+    expect(riding).toMatch(/只在同榜内算/);
+    expect(riding).toMatch(/拿热度分说「头条那条更热」仍然是错的/);
+  });
+
+  it('全量喂给模型，不许关键词预筛 —— 预筛掉的那条往往才是唯一机会', () => {
+    // 2026-12-02 翻车：先按「标题读起来像不像饮食」筛一遍，把抖音 #36 的「中餐申遗成功」
+    // 筛掉了，而它是那一轮唯一能出具体选题的。全量喂进去正是让这一步不可能出错。
+    const src = readFileSync(join(SKILLS_ROOT, 'ops-signal/references/hotlist-sources.md'), 'utf8');
+    expect(src).toMatch(/全量喂给模型/);
+    expect(src).toMatch(/不要用关键词先筛再读/);
+    // 算法归代码、判断归模型 —— 让模型自己算热度分，它会把中游位次说成 S 级。
+    expect(src).toMatch(/热度分由代码按榜位算/);
+    expect(src).toMatch(/同事件合并|mergedFrom/);
+    // S KILL.md 也要带上，只写在 references 里扫榜时可能根本翻不到。
+    const signal = readFileSync(join(SKILLS_ROOT, 'ops-signal/SKILL.md'), 'utf8');
+    expect(signal).toMatch(/全量喂给模型/);
+    expect(signal).toMatch(/热度分由代码算，模型只打关联度/);
+  });
+
+  it('模型输出必须两层：seen 全看见，candidates 才挑要做的', () => {
+    // 实测（2026-12-02，149 条）：只给一个 candidates 列表时，模型把体育娱乐零关联题直接丢了
+    // （前 10 漏 6 条）—— 那是筛子；同时给每个候选都编了 angle，包括关联度 1 分的体育新闻 ——
+    // 那是凑数。两个毛病同源：没分开「看见」和「要做」。拆成两层后校验 0 error。
+    const src = readFileSync(join(SKILLS_ROOT, 'ops-signal/references/hotlist-sources.md'), 'utf8');
+    expect(src).toMatch(/"seen":/);
+    expect(src).toMatch(/"candidates":/);
+    expect(src).toMatch(/`seen` \*\*一条都不能漏\*\*/);
+    expect(src).toMatch(/只能从 `seen` 里挑 `relevanceScore ≥ 4`/);
+    // 零关联的短理由必须被接受 —— 逼它凑字数会凑出编造的理由。
+    expect(src).toMatch(/「体育话题，零关联」这种六个字的判断 —— \*\*这是合格的\*\*/);
   });
 
   it('72 小时不挂在硬门上 —— 它是分类规则，不是第二个可行性门', () => {
@@ -376,8 +469,62 @@ describe('sino 方法论文件的出处', () => {
     expect(channels).toMatch(/参考图必须真的传进去/);
     // 不许自己降级形态：用户以为拿到视频、实际拿到图文，比直接失败更坏。
     expect(channels).toMatch(/降级只能由人决定/);
-    // gemini-image 的 edit_image 收不了本地参考图，写错了会让 Agent 拿它做产品图。
-    expect(channels).toMatch(/不能\*\*当参考图通道/);
+    // 素材 id 与路径不能混：传路径进去，后端按「素材不存在」拒，报错长得像
+    // 「模型不支持参考图」，接着就会被误判成「只能文生视频」。
+    expect(channels).toMatch(/路径和 id 不能混/);
+  });
+
+  it('生成通道按商业性定，MCP 兜底整条删掉', () => {
+    // 曾经有三条路并存：媒体中心（默认）、MCP 工具（媒体中心没连时兜底）、lemo（按题材）。
+    // 前两条的后果是静默的：计费口径分裂（MCP 的费用跑到面板看不见的地方）、产物落点
+    // 不同（`$VC download --out ops/assets/` 那条规则不成立）。
+    //
+    // 现在只剩两条通道，判据是**内容是不是商业内容**，不是「哪条顺手」：
+    // lemo 的风格与指南是 CC-BY-NC-4.0，商业内容用它就是侵权；反过来媒体中心按张按秒
+    // 扣积分，做纯知识内容既贵又画不像。这条测试钉住这个判据和它的两条硬约束。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    // (1) 兜底整条删掉 —— 任何一处「回落到 MCP」都会把计费口径重新劈开。
+    expect(channels).not.toMatch(/回落到 MCP/);
+    expect(channels).not.toMatch(/mcp__multimedia-creator__/);
+    expect(channels).not.toMatch(/agnes25_/);
+    // (2) 判据落在商业性上，且说清为什么不是偏好问题（侵权 + 成本）。
+    expect(channels).toMatch(/先判形态，视频再判商业性/);
+    expect(channels).toMatch(/这条内容是不是商业内容/);
+    expect(channels).toMatch(/商业内容用 lemo 就是侵权/);
+    // (3) 未连接时停下报人，不换通道。
+    expect(channels).toMatch(/媒体中心没连就停，不要换通道/);
+    // (4) 两条通道各自的硬约束：商业只走媒体中心、非商业只走 lemo，互为禁区。
+    expect(channels).toMatch(/商业视频只能走媒体中心/);
+    expect(channels).toMatch(/非商业视频只能走 lemo/);
+    // (5) form 与商业性冲突时停下报人，不许自己改形态、也不许硬按 form 走。
+    expect(channels).toMatch(/停下报人/);
+    expect(channels).toMatch(/不要硬按 `form` 走/);
+    // (6) 出图要显式 `--kind image`：不给就是 video，报的是「模型不存在」，
+    //     看着像模型被下架了，Agent 会去换模型而不是改 kind。
+    expect(channels).toMatch(/--kind image/);
+    expect(channels).toMatch(/不给就是 `video`/);
+    // (7) 图片和视频的模型列表 / 参数名不通用 —— 照抄会静默取默认值。
+    expect(channels).toMatch(/图片和视频各看各的/);
+
+    // skill 正文也得收口，否则 Agent 只看 SKILL.md 就分叉了。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toMatch(/MCP\s*\n?\s*生成工具/);
+    expect(skill).toMatch(/`video_aigc` 是商业内容的通道/);
+
+    // 项目 CLAUDE.md 里同一句话也要收口，不然主 prompt 每轮教一次旧规则。
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).not.toMatch(/回落到会话里的 `mcp__\*` 生成工具/);
+    expect(claude).toMatch(/通道先看形态，视频再按商业性分/);
+    // lemo 只出视频 —— 少了这条，Agent 会拿「非商业」当理由把图文也塞给 lemo。
+    expect(claude).toMatch(/lemo 只出视频/);
+
+    // 生图也扣积分 —— 旧口径「图文一分钱不花在生成上」会让 Agent 不看余额就开做。
+    const rules = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(rules).not.toMatch(/一分钱不花在生成上/);
+    expect(rules).toMatch(/封面和配图照样计费/);
   });
 
   it('制作的两处收尾有人写 —— 素材 id 有出处、选题能走到 produced', () => {
@@ -416,11 +563,14 @@ describe('sino 方法论文件的出处', () => {
     //     接着降级成文生视频 —— 产品就画歪了，正好违反这条流水线的初衷。
     // (2) `Idempotency-Key` 必填，且同一个键重发返回同一个任务。用随机数当键 = 每次重试
     //     都新建一条任务、再冻结一次积分。平台不报错，账单会说话。
-    // (3) 没有拼接能力。多个任务 = 多个文件，接不起来。写怂了 Agent 会把一堆单镜文件
-    //     当成「拼好的成片」交上去，用户以为拿到视频。
+    // (3) 拼接走 `hamuna media concat`（随包 ffmpeg）。文档必须点名这个动词 ——
+    //     只写「拆成多个任务」不写怎么接起来，Agent 会把一堆单镜文件当成「拼好的
+    //     成片」交上去；反过来，继续写「没有拼接能力」会让它在拿到 N 个文件后就停下，
+    //     差一步出成片。
     //
     // 另外「默认出带音画成片」是**错的**：生成接口不单独说音轨，模型也不一定出，
-    // 而本机没有 ffmpeg、平台不对外给拼接 —— 那句承诺谁也兑现不了。
+    // 而 `media concat` 只接片段自带的音轨，没有把外部音轨混进 mp4 的动词 ——
+    // 那句承诺谁也兑现不了。
     const channels = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
@@ -428,7 +578,11 @@ describe('sino 方法论文件的出处', () => {
     expect(channels).toMatch(/素材 id/);
     expect(channels).toMatch(/Idempotency-Key/);
     expect(channels).toMatch(/同一个键重发|同一个键重复提交/);
-    expect(channels).toMatch(/没有拼接能力|没有通道能把它们接起来/);
+    // 拼接动词要写明，且把「会拒」的两条（宽高比 / 音轨全有全无）一起写出来 ——
+    // 只给命令不给约束，Agent 拼一次被拒后才回头重生成，那批积分白烧。
+    expect(channels).toMatch(/hamuna media concat/);
+    expect(channels).toMatch(/宽高比必须一致/);
+    expect(channels).toMatch(/音轨必须全有或全无/);
     // 通道靠附带脚本走，不是文档里一段段 curl：解析 JSON 要 jq，Windows 默认没有，
     // 而红线是不依赖用户系统装的运行时。文档里留裸 curl 示例，Agent 就会照着抄。
     expect(channels).not.toMatch(/\| *jq /);
@@ -441,10 +595,11 @@ describe('sino 方法论文件的出处', () => {
     const script = join(SKILLS_ROOT, 'ops-produce/references/video-canvas.mjs');
     expect(existsSync(script)).toBe(true);
     expect(readFileSync(script, 'utf8')).toMatch(/Idempotency-Key/);
-    // 音轨只能按实际报，不许默认承诺。
+    // 音轨只能按实际报，不许默认承诺。`media concat` 只让每段自带的音轨跟着拼，
+    // 文档必须说清「没有混音动词」，否则 Agent 会以为拼完就能补一条 TTS 口播进去。
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(skill).not.toMatch(/默认出带音画成片/);
-    expect(skill).toMatch(/没有合成通道|合不进 mp4/);
+    expect(skill).toMatch(/没有.*混进 mp4|合不进 mp4/);
     expect(channels).toMatch(/没有通道能合进 mp4/);
     // 凭据归 App 管：Agent 自己造一个 baseUrl / 账号就是对着一个不存在的通道空转。
     expect(channels).toMatch(/凭据不落在工作区|凭据归 App 管/);
@@ -512,32 +667,167 @@ describe('sino 方法论文件的出处', () => {
     expect(script).not.toMatch(/\.config\/video-canvas\.json/);
   });
 
-  it('做不了的形态明说做不了 —— 不许留着「文档说能做、跑起来会断」', () => {
-    // `video_clip`（剪辑已有素材）要求按 editPlan 剪现成素材，而整条链路里
-    // 没有任何剪辑能力：没有内置 ffmpeg（项目红线是不依赖用户系统装的运行时），
-    // 也没有剪辑类 MCP。文档写着能做、面板给得出选项，Agent 走到「剪」那一步
-    // 必然断，然后自己编一个替代（拼图当视频 / 生成画面顶替实拍）——
-    // 人以为拿到成片，实际不是，台账上还记着一档做不到的形态。
+  it('video_clip 有真通道 —— 走 lemo，不再写「做不了」', () => {
+    // 这一档曾经被硬关掉：整条链路里没有任何剪辑能力，文档写着能做、面板给得出
+    // 选项，Agent 走到「剪」那一步必然断，然后自己编一个替代。关掉是对的。
     //
-    // 正确形状是**明说暂不支持 + 停下报人**。这条测试钉住三处：
+    // 现在随包带了 lemo-opuscar。它收两种活：有真实档案素材就剪档案（Edit &
+    // Documentary 那 8 个风格），没有就纯代码渲染（其余 14 个分类）—— 后者很关键，
+    // 早先的写法把这一档钉死在「必须有档案素材」，于是「科普：为什么天是蓝的」
+    // 这类选题在台账里无家可归（video_aigc 是商业通道不能走）。
+    //
+    // 这条测试钉住三处一致：skill 写了怎么做、rules 认这一档、面板给得出选项。
+    // 任何一处退回去（比如把面板选项删了、或文档又写「暂不支持」），这里就红。
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
-    expect(skill).toMatch(/`video_clip` 现在做不了/);
-    expect(skill).toMatch(/`video_clip`.*暂不支持/);
-    expect(skill).toMatch(/不要凑|不许自己找替代/);
-    // 形态表里不能再有「能做」的那一行（只剩划掉的 + 见下）。
-    expect(skill).not.toMatch(/\| `video_clip` \| 手里有现成素材/);
+    expect(skill).not.toMatch(/`video_clip` 现在做不了/);
+    expect(skill).not.toMatch(/`video_clip`.*暂不支持/);
+    expect(skill).toMatch(/`video_clip` 走 lemo/);
+    expect(skill).toMatch(/Edit & Documentary/);
+    // 两种活都要写出来：有档案剪档案，没有就纯代码渲染。
+    expect(skill).toMatch(/\| `video_clip` \| 非商业视频/);
+    expect(skill).toMatch(/纯代码渲染/);
+    // plan schema 里要有它 —— 没有 schema 就等于「不给它写 plan」。
+    // materialRef 必须可选：纯代码渲染的片子没有档案素材可填。
+    expect(skill).toMatch(/\*\*`video_clip`\*\*：`style`/);
+    expect(skill).toMatch(/materialRef\?/);
+    // 不许自己换档：缺素材报人，不改成 video_aigc。
+    expect(skill).toMatch(/不要自己改成 `video_aigc`|不要拿生成画面顶替/);
 
     const rules = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
-    expect(rules).toMatch(/`video_clip`.*不可用/);
+    expect(rules).not.toMatch(/`video_clip`.*不可用/);
+    expect(rules).toMatch(/`video_clip` \| 视频：非商业内容/);
 
-    // 面板侧：选项表里真的没它了。只断言文案不够 —— 选项表才是出口。
+    // 面板侧：选项表是真正的出口，只断言文案不够。
     const forms = readFileSync(
       join(process.cwd(), 'src/renderer/components/ops/OpsForms.tsx'),
       'utf8',
     );
     const options = forms.match(/const FORM_OPTIONS[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
     expect(options).not.toBe('');
-    expect(options).not.toContain('video_clip');
+    expect(options).toContain('video_clip');
+    // 视频档要问画幅 —— lemo 的 --size 就是从这里映射的。
+    const aspectForms = forms.match(/const FORM_NEEDS_ASPECT[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
+    expect(aspectForms).toContain('video_clip');
+  });
+
+  it('通道路由表按商业性分流，画幅只从 formAspect 映射', () => {
+    // 判据是**内容是不是商业内容**，不是「哪条工具顺手」。曾经按「讲清楚一件事」
+    // 这类题材分流，而 `form` 又另说一套，两套判据打架时 Agent 会拿 `video_aigc`
+    // 走 lemo，产出一支风格完全不同、而且对商业内容来说**侵权**的片子。
+    //
+    // 现在的契约：`form` 和商业性必须对得上（`video_aigc`↔商业、`video_clip`↔非商业），
+    // 对不上就停下报人 —— 既不许自己改形态，也不许硬按 `form` 走。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    expect(channels).toMatch(/## 〇、先判形态，视频再判商业性/);
+    // 路由表里五个 form 都在。
+    expect(channels).toMatch(/`image_text` \/ `image_only`/);
+    expect(channels).toMatch(/`text_only`/);
+    expect(channels).toMatch(/`video_aigc`/);
+    expect(channels).toMatch(/`video_clip`/);
+    // form 与商业性的映射写死，冲突时的动作写死。
+    expect(channels).toMatch(/`video_aigc` \| \*\*媒体中心视频/);
+    expect(channels).toMatch(/`video_clip` \| \*\*lemo/);
+    // 画幅映射三档齐全，且明说只认 formAspect。
+    expect(channels).toMatch(/`9:16` \| `1080x1920`/);
+    expect(channels).toMatch(/`1:1` \| `1080x1080`/);
+    expect(channels).toMatch(/`16:9` \| `1920x1080`/);
+    expect(channels).toMatch(/画幅只从 `topic\.formAspect` 映射/);
+    // NC 限制必须如实写成「没有机械约束」，不许写「已强制」。
+    expect(channels).toMatch(/CC-BY-NC-4\.0/);
+    expect(channels).toMatch(/没有机械约束/);
+    expect(channels).not.toMatch(/已强制/);
+    // ✦ 风格要 Codex 出图，本 App 不保证装 —— 文档得说用不了。
+    expect(channels).toMatch(/needs.*image-generation|✦/);
+  });
+
+  it('封面文字本地合成：底图无字 + cover-text.mjs 叠字', () => {
+    // 图片模型写中文几乎必然出错（错字、缺笔画、糊成一团），而且一次付费生成改不了。
+    // 所以文字不进模型：底图 prompt 明确禁止文字，文字由本机 sharp 叠。
+    //
+    // 这条契约有两个失败形状，都静默：
+    // (a) 底图 prompt 没写「不要出现任何文字」→ 模型画了字，又叠一层字，封面作废。
+    // (b) 脚本不存在 / 手写 SVG 而不复用 → 三个画幅各调一套 px，换画幅就崩。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    expect(channels).toMatch(/### 3\.8 封面文字：本地合成，不进模型/);
+    expect(channels).toMatch(/画面中不要出现任何文字、字母、数字、水印、logo/);
+    expect(channels).toMatch(/cover-text\.mjs/);
+    // 底图留着，换文案重叠不花第二次积分 —— 这是本地合成的收益，没写就没人这么做。
+    expect(channels).toMatch(/cover-base\.png/);
+
+    // 视觉导演那一节要给同一套做法，不然两个文件各说一套。
+    const director = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'),
+      'utf8',
+    );
+    expect(director).toMatch(/模型只出底图，文字本地合成/);
+    expect(director).toMatch(/cover-text\.mjs/);
+
+    // 脚本必须真的在，且不写死 px（按短边比例算才对得上三个画幅）。
+    const scriptPath = join(SKILLS_ROOT, 'ops-produce/references/cover-text.mjs');
+    expect(existsSync(scriptPath)).toBe(true);
+    const script = readFileSync(scriptPath, 'utf8');
+    expect(script).toMatch(/shortSide \* 0\.065/);
+    // 描边跟字色同色、只是把字形撑粗 —— 这正是 `isLightColor` 在判的东西。
+    expect(script).toMatch(/isLightColor/);
+  });
+
+  it('图文走 huashu-design 排版出图，不出「正常 AI 图」', () => {
+    // 需求原话：「图文不要出正常图，有设计感的多图拼接+文字」。
+    //
+    // 交付物是有版式的多图卡片，不是几张 AI 生成的漂亮照片。写反了会静默变成
+    // 「每张图扣一次积分、做出一堆一眼 AI 的东西」，而台账上看起来是正常产物。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    // 通道表里 image_text / image_only 这一行必须指向 huashu-design，不是媒体中心。
+    expect(channels).toMatch(/`image_text` \/ `image_only` \| \*\*huashu-design HTML 排版/);
+    expect(channels).toMatch(/### 3\.9 图文：huashu-design 排版出图/);
+    // 渲染器落点，且是随包 skill 里的那个 —— 写别的路径等于指空气。
+    expect(channels).toMatch(/\$HOME\/\.hamuna\/skills\/huashu-design/);
+    expect(channels).toMatch(/scripts\/xhs_render\.mjs/);
+    // 画布必须由 formAspect 定，三档都要出现（huashu 默认 1242×1660 是 3:4，
+    // 和小红书以外的画幅都对不上，写死就会出一批比例错的图）。
+    for (const dim of ['1080px × 1920px', '1080px × 1080px', '1920px × 1080px']) {
+      expect(channels, dim).toContain(dim);
+    }
+    // 三条 AI 生图限制：只在必要时 / 必须带参考图 / 画面里不能有字。
+    expect(channels).toMatch(/只在必要时/);
+    expect(channels).toMatch(/必须带参考图/);
+    expect(channels).toMatch(/画面里不能有字/);
+    // 缺真实素材要停，不能拿生成图顶替 —— 这条和 §二 是同一条红线。
+    expect(channels).toMatch(/不要拿生成图顶替/);
+    // 需要真实视频时必须给拍摄方法，而不是硬做图文。
+    expect(channels).toMatch(/给出拍摄方法/);
+    // 跑不了的 py 脚本要点名，否则 Agent 会照着 SKILL.md 去调 polish.py 然后卡住。
+    expect(channels).toMatch(/polish\.py shot/);
+  });
+
+  it('xhs_render.mjs 的画布由 HTML 决定，长卷才用 --width', () => {
+    // 上一版把 1242×1660 写死在脚本里（照搬 Python 版）。ops 的画幅是三档，
+    // 写死 3:4 就只能出 3:4 —— 而画幅是人定的授权，不是脚本的默认值。
+    const scriptPath = join(
+      process.cwd(),
+      'bundled-skills/huashu-design/scripts/xhs_render.mjs',
+    );
+    expect(existsSync(scriptPath)).toBe(true);
+    const script = readFileSync(scriptPath, 'utf8');
+    // 单张不再有写死的 W / H 常量。
+    expect(script).not.toMatch(/^const W = 1242;/m);
+    expect(script).not.toMatch(/^const H = 1660;/m);
+    // 字号底线按画布宽等比换算，不是写死 42。
+    expect(script).toMatch(/BASE_W/);
+    // 长卷分页宽可覆盖。
+    expect(script).toMatch(/--width/);
+    // 它必须能从 lemo 运行时找到 playwright-core —— 那是「零新增依赖」的全部依据。
+    expect(script).toMatch(/LEMO_OPUSCAR_HOME/);
+    expect(script).toMatch(/playwright-core/);
   });
 
   it('路线图在版本库里，且状态词表只有三种', () => {
@@ -563,71 +853,84 @@ describe('sino 方法论文件的出处', () => {
     expect(claude).toMatch(/唯一路线图/);
   });
 
-  it('SKILL.md 里提到的 references 都真的存在', () => {
-    // skill 正文里写着「见 references/xxx.md」，那个文件要是没了，
-    // Agent 读到的是一个断掉的指针 —— 它不会报错，只会照着没有的内容往下编。
+  it('run 存采样快照，不存阶段 —— 阶段从子项反推', () => {
+    // 两件事必须一起钉：少一件，这个实体就会慢慢长回「状态机 + 简报库」。
     //
-    // 路径按**相对这个文件的真实位置**解析，不假定同 skill：合规关抽出去之后，
-    // `ops-publish` 的 SKILL.md 会用 `../ops-produce/references/…` 指别人的文件。
-    const missing: string[] = [];
-    for (const skill of readdirSync(SKILLS_ROOT, { withFileTypes: true })) {
-      if (!skill.isDirectory()) continue;
-      const skillMd = join(SKILLS_ROOT, skill.name, 'SKILL.md');
-      let body: string;
-      try {
-        body = readFileSync(skillMd, 'utf8');
-      } catch {
-        continue; // 这个 skill 没有 SKILL.md
-      }
-      for (const match of body.matchAll(/(?:\.\.?\/)*(?:[\w-]+\/)?references\/[\w.-]+\.md/g)) {
-        const target = resolve(dirname(skillMd), match[0]);
-        if (!existsSync(target)) missing.push(`${skill.name}: ${match[0]}`);
-      }
-    }
-    expect(missing).toEqual([]);
+    // (1) **不存 stage。** 阶段是 `topic.runId` 反指算出来的派生值。存了就是第二份
+    //     真相：删一条选题 / 把选题改挂到另一轮，run 上那个字段不会跟着变。
+    // (2) **快照不是简报库（与 H5 的调和）。** H5 说热点简报不落盘 —— 热榜几分钟
+    //     一刷，存下来的简报下一轮看起来和今天一样。run 的 sources 存在的理由是
+    //     「证明我当时看到的是这个」，所以它带 `sampledAt` 且不参与跨轮复用；
+    //     要是有人把它当简报缓存，H5 那个故障会原样回来。
+    const ops = readFileSync(join(process.cwd(), 'src/shared/ops.ts'), 'utf8');
+    const runBody = ops.slice(ops.indexOf('export interface OpsRun {'));
+    const runInterface = runBody.slice(0, runBody.indexOf('\n}'));
+
+    expect(runInterface).toMatch(/sampledAt/);
+    expect(runInterface).toMatch(/sources:\s*OpsRunSource\[\]/);
+    expect(runInterface).not.toMatch(/\bstage\b|\bstatus\b/);
+    // 产出靠反指：run 里不许出现 topic id 列表。
+    expect(runInterface).not.toMatch(/topicIds|topics:/);
+
+    const derive = readFileSync(join(process.cwd(), 'src/shared/ops-derive.ts'), 'utf8');
+    expect(derive).toMatch(/export function deriveRunView/);
+    expect(derive).toMatch(/topic\.runId !== run\.id/);
+
+    // 路线图里这条结论必须有落点，否则半年后又得从头推一遍。
+    const roadmap = readFileSync(join(process.cwd(), 'docs/sino-pipeline-gaps.md'), 'utf8');
+    expect(roadmap).toMatch(/G16/);
+    expect(roadmap).toMatch(/不存 `stage` 字段/);
   });
 
-  it('「近期」窗口只有一个口径：近 30 天（不足 10 篇放宽到 90 天）', () => {
-    // 三个文件曾各写各的（近 10–20 篇 / 近 30 天 / 近 30–90 天）。爆款判据的分母是
-    // 「近期中位数」，窗口不同 → 同一篇作品一会儿爆一会儿不爆。口径只在
-    // viral-patterns.md 定义一次，别处引用。
-    const viral = readFileSync(
-      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'),
-      'utf8',
-    );
-    expect(viral).toMatch(/近 30 天/);
-    expect(viral).toMatch(/不足 10 篇/);
-    // 旧的多窗口口径不许再出现
-    for (const file of referenceFiles()) {
-      const body = readFileSync(file, 'utf8');
-      expect(body, file).not.toMatch(/近 10–20 篇|近 30–90 天|近 20 篇样本/);
-    }
+  it('发布必须选 BGM 和话题 —— 缺一个就是静音 / 无标签发出去了', () => {
+    // 用户原话（2026-12-04）：「抖音发布图文可以添加背景音乐，发布时要选择一个合适的音乐、话题」。
+    // 这两件事的共同点：**发出去之后补不了**（改稿 = 删稿重发），所以必须在发布动作里，
+    // 不能只在合规关里当「风险判断」。BGM 尤其容易漏 —— 抖音图文不选音乐就是静音发出。
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toMatch(/背景音乐/);
+    // 必须点名「平台自带曲库」并禁掉外部下载：外部音乐是版权高危 + 平台单独限流。
+    expect(publish).toMatch(/平台自带曲库/);
+    expect(publish).toMatch(/不要下载外部音乐/);
+    // 选完要回读确认 —— 没确认就点发布等于静音发出去，而且查不出来。
+    expect(publish).toMatch(/没确认选上[\s\S]{0,40}静音/);
+    // 话题写进简介正文，个数按平台上限。
+    expect(publish).toMatch(/topicMaxCount/);
+    // 完整性关必须把 BGM 列进去，否则前面写了也只是一段散文。
+    expect(publish).toMatch(/一、完整性[\s\S]{0,160}背景音乐/);
   });
 
-  it('对标没有「同层」这一档 —— 分母是每个号自己的中位数', () => {
-    // 「同层对标」曾要求按规模再挑一遍号。爆款判据改成相对每个号自己的中位数后，
-    // 大号小号各自跟自己比，同层问题自动消失 —— 留着这档只会让人白找一轮。
-    for (const rel of [
-      'ops-direction/references/launch-stages.md',
-      'ops-direction/SKILL.md',
-    ]) {
-      const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
-      expect(body, rel).not.toMatch(/对标 3 个同层|拆同层对标|同层才叫同层/);
-    }
-    expect(readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8'))
-      .toMatch(/没有「同层」这一档/);
-  });
+  it('复盘有定时任务，且范围是最近三个 run —— 单条数据得不出规律', () => {
+    // 用户原话：「添加一个每日定时的复盘任务，每个复盘任务都要复盘最近的三个 run 发布的内容
+    // 并沉淀反思内容到知识库供下次选题时参考」。
+    //
+    // 三个断言对应三件容易丢的事：
+    // (1) 任务名固定 —— 不固定就没法判重，同名建两条会一天跑两遍。
+    // (2) 复盘时间从 publishedAt 推，不另存字段 —— 存了就是第二份真相。
+    // (3) 沉淀只落 rules + memory/topics，不建第三个「知识库」集合。
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toMatch(/sino-daily-review/);
+    expect(review).toMatch(/hamuna cron add/);
+    expect(review).toMatch(/cron add[\s\S]{0,200}按名字去重|同名建两条/);
+    // 时间点从 publishedAt 推。
+    expect(review).toMatch(/publishedAt/);
+    expect(review).toMatch(/\+24h/);
+    expect(review).toMatch(/\+72h/);
+    expect(review).toMatch(/\+7d/);
+    // 横看三个 run。
+    expect(review).toMatch(/最近三个/);
+    // 不建第三处沉淀。
+    expect(review).toMatch(/不要新建一个「知识库」集合/);
+    expect(review).toMatch(/rules/);
+    expect(review).toMatch(/memory\/topics/);
 
-  it('不许再教 Agent 回填 benchmarkEntry —— 那是编译期常量，没有写者', () => {
-    // `benchmarkEntry` 在 src/shared/socialPlatforms.ts 里是静态常量，运行时改不了。
-    // 「找到入口就回填」是一条 Agent 物理上做不到的指令；能落笔的只有 memory/topics/。
-    for (const rel of [
-      'ops-benchmark/SKILL.md',
-      'ops-benchmark-analysis/references/data-collection.md',
-    ]) {
-      const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
-      expect(body, rel).not.toMatch(/回填\s*`?hamuna platforms|回填.*benchmarkEntry/);
-    }
+    // 心跳里不许做复盘 —— 会和每日任务撞车，同一批数据被采两遍。
+    const heartbeat = readFileSync(join(process.cwd(), 'agent-templates/sino/HEARTBEAT.md'), 'utf8');
+    expect(heartbeat).toMatch(/不要在这里做复盘/);
+
+    // 路线图里留证据。
+    const roadmap = readFileSync(join(process.cwd(), 'docs/sino-pipeline-gaps.md'), 'utf8');
+    expect(roadmap).toMatch(/G18/);
+    expect(roadmap).toMatch(/为什么没给 run 加 `reviewAt`/);
   });
 
   it('复盘的判据只有一份 —— SKILL.md 与 reference 说的必须是同一件事', () => {
@@ -685,5 +988,214 @@ describe('sino 方法论文件的出处', () => {
     expect(skill).toContain('.claude/skills/ops-review/references/scoring.mjs');
     // 命令形态也要钉住：stdin 收台账、stdout 出结果，Agent 才知道怎么接。
     expect(skill).toMatch(/hamuna ops list --json \| node .*scoring\.mjs/);
+  });
+
+  it('SKILL.md 里提到的 references 都真的存在', () => {
+    // skill 正文里写着「见 references/xxx.md」，那个文件要是没了，
+    // Agent 读到的是一个断掉的指针 —— 它不会报错，只会照着没有的内容往下编。
+    //
+    // 路径按**相对这个文件的真实位置**解析，不假定同 skill：合规关抽出去之后，
+    // `ops-publish` 的 SKILL.md 会用 `../ops-produce/references/…` 指别人的文件。
+    const missing: string[] = [];
+    for (const skill of readdirSync(SKILLS_ROOT, { withFileTypes: true })) {
+      if (!skill.isDirectory()) continue;
+      const skillMd = join(SKILLS_ROOT, skill.name, 'SKILL.md');
+      let body: string;
+      try {
+        body = readFileSync(skillMd, 'utf8');
+      } catch {
+        continue; // 这个 skill 没有 SKILL.md
+      }
+      for (const match of body.matchAll(/(?:\.\.?\/)*(?:[\w-]+\/)?references\/[\w.-]+\.md/g)) {
+        const target = resolve(dirname(skillMd), match[0]);
+        if (!existsSync(target)) missing.push(`${skill.name}: ${match[0]}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('「近期」窗口只有一个口径：近 30 天（不足 10 篇放宽到 90 天）', () => {
+    // 三个文件曾各写各的（近 10–20 篇 / 近 30 天 / 近 30–90 天）。爆款判据的分母是
+    // 「近期中位数」，窗口不同 → 同一篇作品一会儿爆一会儿不爆。口径只在
+    // viral-patterns.md 定义一次，别处引用。
+    const viral = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'),
+      'utf8',
+    );
+    expect(viral).toMatch(/近 30 天/);
+    expect(viral).toMatch(/不足 10 篇/);
+    // 旧的多窗口口径不许再出现
+    for (const file of referenceFiles()) {
+      const body = readFileSync(file, 'utf8');
+      expect(body, file).not.toMatch(/近 10–20 篇|近 30–90 天|近 20 篇样本/);
+    }
+  });
+
+  it('对标没有「同层」这一档 —— 分母是每个号自己的中位数', () => {
+    // 「同层对标」曾要求按规模再挑一遍号。爆款判据改成相对每个号自己的中位数后，
+    // 大号小号各自跟自己比，同层问题自动消失 —— 留着这档只会让人白找一轮。
+    // 2026-12-02 起对标准入改成三条可量的线（粉丝 top3 / 近 7 天 ≥5 条 / 点赞均值 ≥100），
+    // 也**不是**按规模档位筛；「同层」这个说法仍然不许回来。
+    for (const rel of [
+      'ops-direction/references/launch-stages.md',
+      'ops-direction/SKILL.md',
+    ]) {
+      const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
+      expect(body, rel).not.toMatch(/对标 3 个同层|拆同层对标|同层才叫同层/);
+    }
+  });
+
+  it('对标准入只有三条线，且热度只认点赞', () => {
+    // 需求原话（2026-12-03 改）：「最近十条平均播放 > 500，粉丝 > 100 万」。
+    // 抖音实测 statistics.play_count 恒为 0，播放量读不到 —— 门槛落成「最近 10 条
+    // 点赞均值 ≥500」。这是准入判据，和拆解用的 30 天窗口（viral-patterns.md）
+    // 是两件事，别合成一个。
+    const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    expect(bench).toContain('hamuna browser bench-find');
+    expect(bench).toMatch(/粉丝排名/);
+    expect(bench).toMatch(/前 3/);
+    expect(bench).toMatch(/≥100 万/);
+    expect(bench).toMatch(/≥500/);
+    // 样本不足和点赞不达标必须分开报 —— 合成一个「没通过」就分不清「没法判」和「判了不行」。
+    expect(bench).toMatch(/样本不足/);
+    // 红线：点赞均值不许被当成播放量说。文档里只允许出现「禁止这样写」的那句，
+    // 不允许出现 `播放量均值` 这种把两者合并的字段名。
+    expect(bench).toMatch(/不许把点赞均值写成播放量/);
+    expect(bench).not.toMatch(/播放量均值|点赞均值就是播放量/);
+    expect(bench).toMatch(/play_count/);
+
+    const launch = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+    expect(launch).toMatch(/粉丝排名/);
+    expect(launch).toMatch(/≥100 万/);
+    expect(launch).toMatch(/最近 10 条点赞均值/);
+    expect(launch).toMatch(/点赞是唯一可算的热度量/);
+  });
+
+  it('不许再教 Agent 回填 benchmarkEntry —— 那是编译期常量，没有写者', () => {
+    // `benchmarkEntry` 在 src/shared/socialPlatforms.ts 里是静态常量，运行时改不了。
+    // 「找到入口就回填」是一条 Agent 物理上做不到的指令；能落笔的只有 memory/topics/。
+    for (const rel of [
+      'ops-benchmark/SKILL.md',
+      'ops-benchmark-analysis/references/data-collection.md',
+    ]) {
+      const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
+      expect(body, rel).not.toMatch(/回填\s*`?hamuna platforms|回填.*benchmarkEntry/);
+    }
+  });
+
+  it('「自动运营」开关是发布闸门的唯一例外，且每一份文件都必须指向同一个判据', () => {
+    // `config.ops.autoRun` 打开后，无人值守也允许发布。这条授权一旦只写在一处，
+    // 另外几处仍然写着「没人看着不能发」，Agent 读到哪一份取决于它读文件的顺序 ——
+    // 于是同一个开关有时生效、有时不生效。授权必须由**同一个判据**
+    // （`hamuna ops settings` 的 `autoRun`）在每一份文件里表达。
+    const root = join(process.cwd(), 'agent-templates/sino');
+    const files = [
+      'CLAUDE.md',
+      'HEARTBEAT.md',
+      '.claude/rules/05-OPS.md',
+      '.claude/skills/ops-pipeline/SKILL.md',
+      '.claude/skills/ops-publish/SKILL.md',
+    ];
+    for (const rel of files) {
+      const body = readFileSync(join(root, rel), 'utf8');
+      // 授权降到工作区级后，字段全名是 `settings.autoRun`；写法可以不统一，
+      // 但这条例外必须在每一份里出现，否则 Agent 读到哪份取决于 glob 顺序。
+      expect(body, `${rel} 必须写明 autoRun 这条例外`).toMatch(/autoRun|自动运营/);
+    }
+    // 判据只有一条命令；写出别名（比如 `config get ops.automation`）会让人去查一个
+    // 不存在的键，而那一次查询失败会被读成「没开」。
+    //
+    // 这条命令必须是 `ops settings`，不是 `config get ops.autoRun`：授权已经降到
+    // 工作区级（`ops/state.json::settings`），全局那份只剩一次性迁移的来源。
+    // 读全局会在「本工作区已关、全局还开着」时答成「可以发」—— 那正是授权被
+    // 绕过去的那种失败。
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).toContain('hamuna ops settings');
+    expect(pipeline).not.toContain('hamuna config get ops.autoRun');
+    // 例外不等于取消回读核实 —— 这条是唯一防止「把失败当成功」的闸，任何档位都不放宽。
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toMatch(/回读核实/);
+  });
+
+  it('自动运营蕴含形态授权 —— 否则那条链第一步就断', () => {
+    // 无人值守从选题开始，而选题的 `form` 缺省只有人能写。只授权「跑完整流程」
+    // 却不许定形态 = 授权了一条第二天就走不下去的流水线，而且断得很安静
+    // （任务每天照常触发，每天停在同一个地方）。
+    // store 侧的判据在 `ops_store::OpsSettings::agent_may_set_form`，
+    // 这里盯的是**文档不许把两个开关说成正交**。
+    const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(ops).toMatch(/autoRun/);
+    expect(ops).toMatch(/蕴含|同样放行/);
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toMatch(/autoRun/);
+    expect(produce).toMatch(/蕴含|也放行/);
+  });
+
+  it('规则读侧放开到 proposed，但升级仍然只归人', () => {
+    // 无人值守时没有人来升 `active`。只读 `active` ⇒ 复盘沉淀在自动轮次里永远进不了
+    // 选题（沉淀白做）；让 Agent 自己升 ⇒ 替人盖章，面板上「已验证」变假的。
+    // 所以只放宽**读**侧。
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toMatch(/proposed/);
+    expect(topic).toMatch(/只当灵感|不算已验证|不能写进.*依据/);
+
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toMatch(/proposed/);
+    // 写侧不动：「升级是人的动作」这句必须在。
+    expect(review).toMatch(/升级是人的动作|不许自己升/);
+    // 自动档也不许自己升 active。
+    expect(review).not.toMatch(/自动.*升.*active[^。]*允许/);
+  });
+
+  it('七维只做体检，排序归综合分 —— 两套口径不许再各说各的', () => {
+    // 曾经 SKILL.md 写「过门 → 打分排序」，而七维「不设总分阈值」，等于宣布了
+    // 一个不存在的排序器；真正能排序的只有综合分（candidate-batch.md 第五节）。
+    // Agent 照着读时，两边给出不同的第一名，谁也不报错。
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toMatch(/七维是体检，不是排序器/);
+    // 顺序句里「排序」必须紧跟综合分，不许再是裸的「打分排序」。
+    expect(topic).not.toMatch(/剩下的打分排序/);
+
+    const batch = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
+      'utf8',
+    );
+    expect(batch).toMatch(/排序只用综合分，七维不参与/);
+    // 顺序句也要同口径 —— 只改 SKILL.md 那句，reference 里还留着「剩下的打分排序」，
+    // 就是同一份文档里两个顺序。
+    expect(batch).not.toMatch(/剩下的打分排序/);
+    // 排序表的列：`短板` 在，`七维` 作为一列不在。上一版那列「七维 68」
+    // 放在排序表里，读起来像它在参与排名。
+    expect(batch).toMatch(/\| 短板 \|/);
+    expect(batch).not.toMatch(/\| 七维 \|/);
+    // 并列时不编 tiebreak —— 编出来的理由和真判据分不开。
+    expect(batch).toMatch(/综合分并列时不硬排/);
+  });
+
+  it('覆盖检查的对象是「读过哪些源」，不是「候选里有几类」', () => {
+    // 候选上限 3 条，五个源各出一条在算术上不可能。把「覆盖五类」当产出要求，
+    // 只会用凑数占掉那 3 个名额，把真正好的那条挤掉。
+    const batch = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
+      'utf8',
+    );
+    expect(batch).toMatch(/检查的是\*\*读过哪几个源\*\*/);
+    expect(batch).toMatch(/在算术上就不可能/);
+
+    // SKILL.md 那侧的覆盖检查同样要改口径，否则两处又分叉。
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toMatch(/检查的对象是「读过哪几个源」/);
+    expect(topic).toMatch(/用 `--run-source`/);
+  });
+
+  it('Beav 的五个方法与 SKILL.md 的五类不是一一映射', () => {
+    // 两张清单都自称「五个来源」，但 SKILL.md 有「对标拆解」「时令」，reference 有
+    // 「知识延伸」「撞题」。不写明边界，Agent 按哪份执行取决于它先读了哪个文件。
+    const batch = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
+      'utf8',
+    );
+    expect(batch).toMatch(/不是 `SKILL\.md`「五类候选」那份清单的翻译/);
+    expect(batch).toMatch(/`collision`（撞题）是跨源操作/);
   });
 });

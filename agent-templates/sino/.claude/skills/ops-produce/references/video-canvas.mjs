@@ -332,6 +332,6 @@ if (cmd === 'login') {
 
 } else {
   die(`unknown command: ${cmd ?? '(none)'}
-usage: video-canvas.mjs login | models [--kind video] | upload <path> |
-       create [--model <key>] … | poll <taskId> [--wait] | download <taskId> --out <dir>`);
+usage: video-canvas.mjs login | models [--kind video|image] | upload <path> |
+       create [--kind video|image] [--model <key>] … | poll <taskId> [--wait] | download <taskId> --out <dir>`);
 }

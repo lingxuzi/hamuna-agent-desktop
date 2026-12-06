@@ -247,6 +247,27 @@ try {
         $depOk = $false
     }
 
+    # ffmpeg / ffprobe —— 视频拼接（`hamuna media concat`）的运行时依赖。
+    #
+    # **硬失败，不是 `$depOk = $false`**：这里上面那段 `if (-not $depOk) { throw }`
+    # 已经过去了，再置 $depOk 是死代码。而 tauri.conf.json 的 externalBin 是全局
+    # 列表，缺文件 Tauri 打包直接失败 —— 报的是一句看不出指的什么的
+    # externalBin missing，而不是「ffmpeg 没下下来」。所以在这里就 throw。
+    Write-Host "  准备 ffmpeg / ffprobe..." -ForegroundColor Cyan
+    try {
+        & "$ProjectDir\scripts\download_ffmpeg.ps1" -Target x86_64-pc-windows-msvc
+        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne $null) { throw "download_ffmpeg.ps1 exit $LASTEXITCODE" }
+        foreach ($name in @("ffmpeg", "ffprobe")) {
+            $p = "src-tauri\binaries\$name-x86_64-pc-windows-msvc.exe"
+            if (-not (Test-Path $p)) { throw "$name binary not written" }
+        }
+        Write-Host "  ffmpeg OK" -ForegroundColor Green
+    } catch {
+        Write-Host "  ffmpeg 准备失败: $_" -ForegroundColor Red
+        Write-Host "    检查网络连通性: curl -I https://github.com/BtbN/FFmpeg-Builds/releases/latest" -ForegroundColor Yellow
+        throw
+    }
+
     # Python 3.12 official installer + uvx —— 内置 MCP (`uvx ddg-search` 等)
     # 在 Windows 上需要 Python 解释器 + uvx runtime。Python 不再以 embeddable
     # 形式打 bundle,改在 NSIS Section PythonInstall 里静默跑官方 .exe 装到

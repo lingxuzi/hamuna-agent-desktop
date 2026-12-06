@@ -11,7 +11,7 @@
  */
 
 import { execFile } from 'node:child_process';
-import { lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { cp as fsCp } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import {
@@ -82,6 +82,7 @@ const SKILL_INSTALL_LOOPBACK_TIMEOUT_MS = 330_000;
 import { existsSync, writeFileSync, unlinkSync } from 'fs';
 import { ensureDirSync } from './utils/fs-utils';
 import { resolve } from 'path';
+import { basename, dirname, isAbsolute, relative, sep, win32 } from 'path';
 import { setMcpServers, setAgents, getMcpServers, getAgentState, getSidecarPort, forceReloadActiveSession } from './agent-session';
 import { loadEnabledAgents } from './agents/agent-loader';
 import { getHomeDirOrNull } from './utils/platform';
@@ -1010,6 +1011,13 @@ export async function handleVisionAnalyze(payload: {
   image?: unknown;
   prompt?: unknown;
   promptFile?: unknown;
+  /**
+   * `true`（默认）= 只在会话启用了图片理解时才放行。
+   *
+   * 运营面板传 `false`：那是用户点自己界面上的按钮，不经过会话的 Agent 工具
+   * 开关。要求他去对话区给 Agent 开个工具、才能让面板认图，拦的是人不是能力。
+   */
+  requireSessionEnablement?: unknown;
 }): Promise<AdminResponse> {
   const rawImages = Array.isArray(payload.images)
     ? payload.images
@@ -1026,6 +1034,7 @@ export async function handleVisionAnalyze(payload: {
       images,
       prompt,
       promptFile,
+      requireSessionEnablement: payload.requireSessionEnablement !== false,
     });
     trackServer('official_tool_vision_analyze', {
       tool_id: IMAGE_UNDERSTANDING_TOOL_ID,
@@ -1903,15 +1912,22 @@ export async function handleConfigSet(payload: { key: string; value: unknown; dr
 
   // Protect structural/sensitive keys that have dedicated commands
   //
-  // `socialAccounts` is in this list for a specific reason: it carries the
-  // per-platform "post unattended" grant (`autoPublish`). If the CLI could
-  // write it, an agent could grant itself permission to publish without
-  // asking — the grant has to stay a decision the user makes in Settings.
-  const protectedKeys = ['providerApiKeys', 'providerVerifyStatus', 'agents', 'mcpServers', 'mcpEnabledServers', 'mcpServerEnv', 'mcpServerArgs', 'imBotConfigs', 'cliToolEnv', 'socialAccounts'];
+  // `socialAccounts` and `ops` are in this list for the same reason: both carry
+  // standing grants for unattended, outward-facing actions —
+  // `socialAccounts.*.autoPublish` (post per platform) and `ops.autoRun`
+  // (run the whole pipeline, publishing included, with nobody watching) and
+  // `ops.agentMaySetForm` (spend credits on a form the agent picked). If the
+  // CLI could write them, an agent could grant itself permission to publish
+  // without asking, and the gate `handleBrowserPublish` checks would be
+  // decorative. These have to stay decisions the user makes in Settings.
+  const protectedKeys = ['providerApiKeys', 'providerVerifyStatus', 'agents', 'mcpServers', 'mcpEnabledServers', 'mcpServerEnv', 'mcpServerArgs', 'imBotConfigs', 'cliToolEnv', 'socialAccounts', 'ops'];
   const rootKey = key.split('.')[0];
   if (protectedKeys.includes(rootKey)) {
     if (rootKey === 'socialAccounts') {
       return { success: false, error: `Cannot set '${key}' via config set. Social account settings (including unattended publishing) are only changed from Settings → Social Accounts.` };
+    }
+    if (rootKey === 'ops') {
+      return { success: false, error: `Cannot set '${key}' via config set. Automation grants (including unattended publishing and auto form selection) are only changed from Settings → Automation.` };
     }
     return { success: false, error: `Cannot set '${key}' via config set. Use dedicated commands (e.g., 'hamuna mcp', 'hamuna agent', 'hamuna model set-key').` };
   }
@@ -2051,6 +2067,9 @@ Commands:
   status                     Show the current page (title / url / readyState)
   open <url>                 Navigate to a URL (opens the browser panel if needed)
   read                       Read the current page as markdown
+  eval --expr <js>           Run one JS expression in the page, print its value
+                             (--stdin reads the expression from stdin; the
+                             expression must be a single synchronous expression)
   click                      Click an element (--selector or --text)
   fill                       Set an input's value (--selector or --text + --value)
   submit                     Submit a form (--selector or --text)
@@ -2059,8 +2078,18 @@ Commands:
   login --user <name>        Fill username + password (password via stdin)
   tabs                       List the open tabs (indexed by creation order)
   select --tab <n>           Bring tab <n> to the front
+  scroll                     One instruction per call: --down <n> / --up <n>
+                             (wheel notches), --delta <px> (trackpad), --to
+                             top|bottom, or --selector <css> to bring into view
+  upload --selector <css>    Pick a file for an <input type=file> (--file)
+  fields                     List the visible form controls and buttons, each
+                             with a selector that click / fill / upload accept
   net --match <substr>       The requests the page itself fetched, and their
                              bodies one at a time via --index <n>
+  bench-find <keyword>       对标账号候选：搜达人 → 粉丝 top3 → 逐个开主页
+                             → 算「最近 10 条作品点赞均值」。只读，不写台账；
+                             读的是渲染后的 DOM（带工作区登录态），不直连平台
+                             API，所以不会被接口限流
 
 Targeting:
   --selector <css>           CSS selector for the target element
@@ -2076,12 +2105,18 @@ Options:
   --index <n>                Index (for 'image-data' from 'images'; for 'net'
                              from --match, prints that request's body)
   --match <substring>        URL substring filter (for 'net'; empty = all)
+  --expr <js>                JS expression (for 'eval')
+  --stdin                    Read the expression from stdin (for 'eval')
   --tab <n>                  Tab index (for 'select'; from 'tabs')
   --new-tab                  Open in a new tab (for 'open'); max 3 tabs
   --output <path>            Where to write the image (default
                              hamuna_files/temp/captcha-<ts>.png)
   --password-stdin           Read the password from stdin (for 'login')
   --session <id>             Target a specific Chat session's browser
+  --top-fans <n>             bench-find: 取粉丝前几名（默认 3）
+  --min-followers <n>        bench-find: 粉丝数门槛（默认 1000000）
+  --min-likes <n>            bench-find: 最近 N 条点赞均值门槛（默认 500）
+  --sample-size <n>          bench-find: 算均值的作品条数（默认 10）
   --json                     Machine-readable output
 
 Notes:
@@ -2327,18 +2362,38 @@ Commands:
 
 Both orders work: 'hamuna ops add topic' and 'hamuna ops topic add'.
 
-Kinds: direction | topic | asset | review | rule | account | clue | benchmark | material
+Kinds: direction | topic | asset | review | rule | account | clue | benchmark | material | run
+
+Direction fields (one per platform; 'update direction --platform <id>' locates
+the record, --id not needed):
+  --platform <id>              Required on create
+  --brief <text>               The user's own words, verbatim (--brief-file)
+  --positioning <text>         How the account is positioned
+  --audience <text>            Who it speaks to
+  --pillar <text>              A content pillar (repeatable)
+  --goal <text>                The target for this platform
+  --cadence <text>             Posting rhythm
+  --status <s>                 draft | active
+  --proposal-file <path>       A revision awaiting human approval: a JSON
+                               object with only the fields you mean to change,
+                               plus 'rationale'. Never copy the whole record.
+  --accept-proposal            Apply the stored revision (human's decision)
+  --reject-proposal            Discard the stored revision (human's decision)
 
 Topic fields:
   --title <text>               Required on create
   --platform <id>              Required on create (douyin, xiaohongshu, ...)
   --note <text>                Why it is worth making
-  --angle <text>               The angle to take
+  --angle <text>               The angle to take (required; ops-produce reads it)
   --status <s>                 idea | planned | produced | dropped
   --source <s>                 hotspot | benchmark | manual | reflection
   --hotness <n>                Views of the reference content
   --tag <text>                 Tag (repeatable)
   --ref <text>                 Source reference (repeatable)
+  --run-id <id>                The run that produced this topic (omit if
+                               nobody opened one). The run's stage is derived
+                               from its topics, so this link is the only place
+                               the connection is stored.
 
 Asset fields:
   --title <text>               Required on create
@@ -2350,7 +2405,13 @@ Asset fields:
   --cta <text>                 What you want viewers to do
   --source-ref <path>          Where the raw material lives in the workspace
   --cover <path>               Cover image path in the workspace
-  --status <s>                 draft | ready | published | unverified
+  --status <s>                 draft | ready | published | unverified | failed
+                               'published' requires --platform-work-id:
+                               it is the evidence you read the work back.
+                               Use 'unverified' when you have none.
+                               'failed' means production/generation failed (never
+                               submitted); publishing failures stay 'ready' or
+                               become 'unverified' so a retry cannot double post.
   --scheduled-at <iso>         When it goes out
   --published-at <iso>         When it actually went out
   --platform-work-id <id>      Platform-side work id (only after readback)
@@ -2372,8 +2433,42 @@ Rule fields:
   --source <s>                 reflection | manual | dialog | benchmark
   --status <s>                 proposed | active
   --confidence <0-1>           How sure you are
+  --basis <s>                  verified | author_report | inference | unresolved.
+                               What the claim rests on — a 0.9 inference is
+                               still an inference. Write 'unresolved' when
+                               you cannot tell.
+  --sampled-count <n>          How many samples the claim rests on. The
+                               denominator of --confidence; without it the
+                               number is self-referential.
+  --sampled-at <iso>           When those samples were taken. This is the
+                               freshness start point — a rule without it
+                               never expires.
+  --gap <text>                 What the claim still lacks (repeatable).
   --evidence <text>            Why you believe it
   --evidence-bar <json>        One comparison bar: {"name":"...","val":"1.8x","pct":100} (repeatable)
+
+Account fields (one per platform; addressed by --platform, no --id):
+  --platform <id>              Required on create
+  --display-name <text>        The account name. Login state is NOT writable
+                               from here: the browser cookie is the authority.
+
+Benchmark fields (a reference account; natural key is platform + profileUrl):
+  --platform <id>              Required on create
+  --profile-url <url>          Required on create — half the natural key
+  --name <text>                Display name
+  --why <text>                 Why this account is a reference (--why-file)
+  --evidence <text>            The numbers you saw, with the date
+                               (--evidence-file)
+  --source <s>                 user | agent. 'agent' candidates wait for the
+                               human to approve before they are written.
+
+Material fields (a raw file a human dropped in; natural key is path):
+  --path <path>                Required on create — workspace-relative
+  --note <text>                What this file is (--note-file). Empty means
+                               "not known yet" — never guess one.
+  --brief <text>               The brief text, verbatim (--brief-file)
+  File name and noteSource are not fields: the store derives the name from
+  the path and records the writer as user (panel) or agent (CLI).
 
 Clue fields (a comment under one of our own posts):
   --platform <id>              Required on create
@@ -2388,9 +2483,42 @@ Clue fields (a comment under one of our own posts):
                                'topic' = they are asking for the next video,
                                not asking about the product. Defaults to other.
   --status <s>                 new | qualified | archived
-                               There is no 'used': 'qualified' means worth
-                               following up, and that call belongs to a human.
+                               There is no 'used'. Leaving 'new' belongs to
+                               a human: 'qualified' means worth following up,
+                               'archived' means already handled.
   --note <text>                Anything else worth keeping
+
+Run fields (one operating round — what it looked at, what it decided):
+  --platform <id>              Platform this round targeted. Omit for a
+                               cross-platform sweep; there is no default.
+  --goal <text>                One sentence: what this round set out to do
+  --goalFile <path>            Read the goal from a local text file instead
+  --sampledAt <iso>            When the inputs were actually seen. Separate
+                               from createdAt: back-filling an old round makes
+                               the two differ, and only this one says whether
+                               the inputs are already stale.
+  --run-source <json>          One input snapshot: {"url":"https://...",
+                               "title":"...","metric":"5633 赞","benchmarkId":"..."}
+                               (repeatable, AT MOST 5 per run). Keep the
+                               highest-scoring inputs: the snapshot exists to
+                               show why this round decided what it did, not to
+                               mirror every row that was scanned. 'metric' is
+                               the number as printed on the page — do not
+                               convert it to a number: the same field means
+                               likes on one platform and an algorithmic score
+                               on another. The store derives 'kind' from the
+                               url; whatever you pass is overwritten.
+  --conclusion <text>          What this round concluded, and why
+  --conclusionFile <path>      Read the conclusion from a local text file
+  --blockedOn <text>           Where it stopped and why (empty = did not stop)
+  --blockedOnFile <path>       Read it from a local text file
+
+  A run is a container, not a state machine: it has no status field. How far it
+  got is derived from the topics that point at it via --run-id (topic → asset →
+  scheduledAt → published/unverified → review). Storing a stage would be a
+  second source of truth that drifts as soon as a topic is re-mounted or
+  deleted. Its 'sources' are evidence of what was on the page at sampledAt —
+  not a brief cache to reuse next round; trend lists refresh every few minutes.
 
 Options:
   --workspace <path>           Target another workspace (default: this session's)
@@ -2420,8 +2548,9 @@ Rules:
 Examples:
   hamuna ops list
   hamuna ops list topic
-  hamuna ops add topic --title "选题标题" --platform douyin --tag 热点 --source hotspot
+  hamuna ops add topic --title "选题标题" --platform douyin --angle "专业解读：这一点没人说清" --tag 热点 --source hotspot
   hamuna ops update topic --id topic-1a2b3c4d --status produced
+  hamuna ops add run --goal "Find a reusable night scene" --sampledAt 2026-12-02T09:10:00+08:00 --run-source '{"url":"https://...","metric":"5633 赞"}'
   hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300`,
 
   plugin: `hamuna plugin — Manage OpenClaw channel plugins (IM adapters from npm)
@@ -3570,6 +3699,21 @@ export async function handleOpsRead(payload: { workspace?: string }): Promise<Ad
   return wrapMgmtResponse(resp);
 }
 
+/**
+ * 本工作区的**生效**设置（含从全局 `config.ops` 的一次性迁移）。
+ *
+ * 单独一个读法，不是 `ops/read` 里那个 `settings`：老工作区后者是 `null`，
+ * 而「这轮能不能无人值守」的判据必须是迁移后的值。缺省合并只有 Rust 的
+ * `effective_settings` 一份实现，任何调用方（面板 / 发布闸门 / Agent）
+ * 都读这里，不自己拼回落规则。
+ */
+export async function handleOpsSettings(payload: { workspace?: string }): Promise<AdminResponse> {
+  const resp = await managementApi('/api/ops/settings', 'POST', {
+    workspace: opsWorkspacePath(payload),
+  });
+  return wrapMgmtResponse(resp);
+}
+
 export async function handleOpsUpsert(payload: {
   workspace?: string;
   item: OpsUpsertPayload;
@@ -3592,6 +3736,76 @@ export async function handleOpsDelete(payload: {
     id: payload.id,
   });
   return wrapMgmtResponse(resp);
+}
+
+// ---------------------------------------------------------------------------
+// 视频拼接（ops-produce 的 video_aigc 收尾）
+//
+// 分镜是分开生成的 N 个文件，成片必须把它们接起来。媒体中心不给拼接，
+// 所以这一步在本机做，用随 App 打包的 ffmpeg（`tauri.conf.json::externalBin`，
+// 落点已由 `system_binary::augmented_path()` 注入 Sidecar 的 PATH）。
+//
+// 为什么不在 sino 的 skill 里直接调 ffmpeg：skill 跑在会话的 bash 里，它的 PATH
+// 由 `buildClaudeSessionEnv()` 拼，和 Sidecar 自己 spawn 子进程走的是两条路。
+// 拼接要读工作区路径校验、要写产物、要把错误翻成人话 —— 这些放在 Sidecar 里
+// 只做一次，CLI 和 skill 都调同一个端点。
+// ---------------------------------------------------------------------------
+
+export async function handleMediaConcat(payload: {
+  workspace?: string;
+  /** 工作区相对路径或绝对路径，按播放顺序。 */
+  segments?: unknown;
+  /** 输出路径（工作区相对或绝对）。 */
+  output?: unknown;
+}): Promise<AdminResponse> {
+  const rawSegments = Array.isArray(payload.segments) ? payload.segments : [];
+  const segments = rawSegments
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const output = typeof payload.output === 'string' ? payload.output.trim() : '';
+  if (segments.length < 2) {
+    return { success: false, error: '拼接至少需要 2 个片段（--segment 可重复传）' };
+  }
+  if (!output) {
+    return { success: false, error: '缺输出路径（--out）' };
+  }
+
+  const { concatVideos, resolveWorkspaceMediaPath, VideoConcatError } = await import('./utils/videoConcat');
+  try {
+    const workspacePath = opsWorkspacePath(payload);
+    // 输入必须已存在且在区内；输出可以还不存在（要写），所以单独解析：
+    // 拿它的父目录做 realpath，再拼回文件名，避免「写一个不存在的文件」时
+    // 路径校验直接 404。
+    const workspaceReal = realpathSync(workspacePath);
+    const inputPaths = segments.map((s) => resolveWorkspaceMediaPath(s, workspaceReal));
+
+    const outputCandidate = isAbsolute(output) || win32.isAbsolute(output)
+      ? output
+      : resolve(workspaceReal, output);
+    const outputDir = dirname(outputCandidate);
+    const outputDirReal = realpathSync(outputDir);
+    const relOut = relative(workspaceReal, outputDirReal);
+    if (relOut.startsWith('..') || isAbsolute(relOut)) {
+      return { success: false, error: `输出必须落在当前工作区内: ${output}` };
+    }
+    const outputReal = join(outputDirReal, basename(outputCandidate));
+
+    const result = await concatVideos({ segments: inputPaths, output: outputReal });
+    // 对外只回工作区相对路径 —— 和 ops 台账里存的路径口径一致。
+    return {
+      success: true,
+      data: {
+        ...result,
+        output: relative(workspaceReal, result.output).split(sep).join('/'),
+      },
+    };
+  } catch (error) {
+    if (error instanceof VideoConcatError) {
+      return { success: false, error: error.message, data: { status: error.status } };
+    }
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 function currentGoalContext(): { sessionId?: string; workspacePath: string; error?: string } {

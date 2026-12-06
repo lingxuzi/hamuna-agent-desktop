@@ -1,14 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import type { OpsAsset, OpsDirection, OpsReview, OpsRule, OpsState, OpsTopic } from './ops';
 import {
+  assetSlot,
   deriveAssetView,
   deriveDirectionView,
   deriveOpsView,
   deriveReviewView,
+  deriveRunView,
+  deriveRunViewList,
   deriveScheduleView,
   deriveTopicView,
   distTotal,
 } from './ops-derive';
+import type { OpsRun } from './ops';
 
 /** 2026-11-13 周五 10:00（本地）。所有时间用本地分量构造，测试不依赖机器时区。 */
 const NOW = new Date(2026, 10, 13, 10, 0, 0);
@@ -73,6 +77,20 @@ function review(patch: Partial<OpsReview> & Pick<OpsReview, 'id'>): OpsReview {
   };
 }
 
+function run(patch: Partial<OpsRun> & Pick<OpsRun, 'id'>): OpsRun {
+  return {
+    platform: '',
+    goal: '',
+    sampledAt: '2026-11-13T09:00:00',
+    sources: [],
+    conclusion: '',
+    blockedOn: '',
+    createdAt: '2026-11-13T09:00:00',
+    updatedAt: '2026-11-13T09:00:00',
+    ...patch,
+  };
+}
+
 function rule(patch: Partial<OpsRule> & Pick<OpsRule, 'id'>): OpsRule {
   return {
     name: patch.id,
@@ -99,7 +117,9 @@ function state(patch: Partial<OpsState> = {}): OpsState {
     clues: [],
     benchmarks: [],
     materials: [],
+    runs: [],
     style: null,
+    settings: null,
     ...patch,
   };
 }
@@ -358,6 +378,56 @@ describe('素材域派生', () => {
   });
 });
 
+describe('失败素材（failed）的派生口径', () => {
+  // 单独一份 fixture：FULL 的断言是既有契约，不让新状态改动它。
+  // 三种结局各一条：做砸了（failed）、正在做（draft）、已交付（ready）。
+  const WITH_FAILED = state({
+    assets: [
+      asset({
+        id: 'f1',
+        title: '生成失败的素材',
+        status: 'failed',
+        progress: 60,
+        updatedAt: '2026-11-13T09:00:00',
+      }),
+      asset({ id: 'd1', title: '还在做', status: 'draft', updatedAt: '2026-11-13T08:00:00' }),
+      asset({
+        id: 'r1',
+        title: '做好了',
+        status: 'ready',
+        progress: 100,
+        updatedAt: '2026-11-13T07:00:00',
+      }),
+    ],
+  });
+  const view = deriveAssetView(WITH_FAILED, NOW);
+
+  it('归到 failed 档，不会被兜底成草稿', () => {
+    expect(assetSlot(WITH_FAILED.assets[0])).toBe('failed');
+  });
+
+  it('不算「本周完成」—— 做砸了不是业绩', () => {
+    // 只有 r1 算完成；d1 是草稿、f1 是失败，都不算。
+    expect(view.metrics[2].value).toBe(1);
+  });
+
+  it('不进「制作中」池子 —— 等的是人决定，不是进度条', () => {
+    expect(view.pool.map((row) => row.id)).toEqual(['d1', 'r1']);
+  });
+
+  it('状态分布里占自己一档，不混进草稿', () => {
+    expect(view.dist.map((d) => [d.key, d.value])).toEqual([
+      ['draft', 1],
+      ['failed', 1],
+      ['pending', 1],
+    ]);
+  });
+
+  it('制作中计数只数草稿', () => {
+    expect(view.metrics[0].value).toBe(1);
+  });
+});
+
 describe('排期域派生', () => {
   const view = deriveScheduleView(FULL, NOW);
 
@@ -500,6 +570,23 @@ describe('复盘采样去重：三个时间点不是一个样本', () => {
     expect(view.metrics[2].value).toBeCloseTo(0.5, 5);
     // 排行榜里只有一条 —— 那是这一条内容，不是三条。
     expect(view.pool.map((r) => r.reviewId)).toEqual(['rv7d']);
+  });
+
+  it('轮次视图挂最新那次复盘，不是台账里的第一条', () => {
+    // `find` 拿到的是台账里的第一条 = 24 小时档。轮次面板上挂一条两小时前的
+    // 成绩当「这一轮的成绩」，人看到的和现在的数对不上。
+    const R1 = run({ id: 'r1' });
+    const view = deriveRunView(
+      state({
+        runs: [R1],
+        topics: [topic({ id: 't1', runId: 'r1' })],
+        assets: [asset({ id: 'a9', topicId: 't1', status: 'published' })],
+        reviews: SAMPLES,
+      }),
+      R1,
+      NOW,
+    );
+    expect(view.outputs[0].reviewId).toBe('rv7d');
   });
 
   it('台账里三条都留着 —— 去重只发生在派生层，曲线还得看得见', () => {
@@ -1082,5 +1169,83 @@ describe('空数据不炸', () => {
   it('选题全都没有热度时主角卡仍然是某一条，但热度是 null', () => {
     const view = deriveTopicView(state({ topics: [topic({ id: 't9' })] }), NOW);
     expect(view.dark).toMatchObject({ kind: 'topic', topicId: 't9', hotness: null });
+  });
+});
+
+describe('运营轮次（run）', () => {
+  const R1 = run({ id: 'r1' });
+
+  it('一条选题都没产时 reached 是 null —— 不是 topic', () => {
+    // 这一轮只看了没做。写 `topic` 会让人以为产出了一条选题草稿。
+    const view = deriveRunView(state({ runs: [R1] }), R1, NOW);
+    expect(view.reached).toBeNull();
+    expect(view.outputs).toEqual([]);
+  });
+
+  it('走到最远的子项决定整轮走到哪，不看最近的', () => {
+    // t1 只停在选题，t2 已经复盘过 —— 这一轮到过 review。
+    const s = state({
+      runs: [R1],
+      topics: [topic({ id: 't1', runId: 'r1' }), topic({ id: 't2', runId: 'r1' })],
+      assets: [
+        asset({ id: 'a2', topicId: 't2', status: 'published', scheduledAt: '2026-11-10T10:00:00' }),
+      ],
+      reviews: [review({ id: 'rev2', assetId: 'a2' })],
+    });
+    const view = deriveRunView(s, R1, NOW);
+    expect(view.reached).toBe('review');
+    expect(view.outputs.map((o) => o.topicId)).toEqual(['t1', 't2']);
+    expect(view.outputs[0].assetId).toBeNull();
+    expect(view.outputs[1].reviewId).toBe('rev2');
+  });
+
+  it('排期不等于发布：有 scheduledAt 但 status 还是 ready 时停在 schedule', () => {
+    const s = state({
+      runs: [R1],
+      topics: [topic({ id: 't1', runId: 'r1' })],
+      assets: [asset({ id: 'a1', topicId: 't1', status: 'ready', scheduledAt: '2026-11-20T10:00:00' })],
+    });
+    expect(deriveRunView(s, R1, NOW).reached).toBe('schedule');
+  });
+
+  it('unverified 也算到过 publish —— 它比 ready 更远一步', () => {
+    // 提交过但没回读证据。退回 ready 会诱使重发，而它的实际进度在 ready 之后。
+    const s = state({
+      runs: [R1],
+      topics: [topic({ id: 't1', runId: 'r1' })],
+      assets: [asset({ id: 'a1', topicId: 't1', status: 'unverified' })],
+    });
+    expect(deriveRunView(s, R1, NOW).reached).toBe('publish');
+  });
+
+  it('别的轮次的选题不算进这一轮', () => {
+    const s = state({
+      runs: [R1],
+      topics: [topic({ id: 't1', runId: 'r2' }), topic({ id: 't2' })],
+      assets: [asset({ id: 'a1', topicId: 't2', status: 'published' })],
+    });
+    const view = deriveRunView(s, R1, NOW);
+    expect(view.outputs).toEqual([]);
+    expect(view.reached).toBeNull();
+  });
+
+  it('列表按采样时刻倒序，没记采样时刻的排最后', () => {
+    const s = state({
+      runs: [
+        run({ id: 'old', sampledAt: '2026-11-01T10:00:00' }),
+        run({ id: 'unknown', sampledAt: '' }),
+        run({ id: 'new', sampledAt: '2026-11-12T10:00:00' }),
+      ],
+    });
+    expect(deriveRunViewList(s, NOW).map((v) => v.run.id)).toEqual(['new', 'old', 'unknown']);
+  });
+
+  it('sampledDaysAgo 从采样时刻算，不是从创建时刻', () => {
+    const view = deriveRunView(
+      state({ runs: [run({ id: 'r1', sampledAt: '2026-11-11T10:00:00' })] }),
+      run({ id: 'r1', sampledAt: '2026-11-11T10:00:00' }),
+      NOW,
+    );
+    expect(view.sampledDaysAgo).toBe(2);
   });
 });

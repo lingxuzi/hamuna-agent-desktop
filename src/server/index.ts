@@ -1,6 +1,7 @@
 import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, unlinkSync, writeFileSync , rmSync, renameSync } from 'fs';
 import { copyFile as copyFileAsync, readdir as readdirAsync, rm, stat } from 'fs/promises';
 import { spawn as subprocessSpawn } from './utils/subprocess';
+import { isEntrypoint } from './utils/entrypoint';
 import { fileResponse, sniffMime } from './utils/file-response';
 import { lookupExternalAttachment } from './runtimes/tool-attachments';
 import { getToolAttachmentRoot, validateExternalReadPathNode } from './utils/path-safety';
@@ -103,6 +104,8 @@ import {
   getPluginDetail,
   PluginStoreError,
 } from './plugins/store';
+import { seedBundledPlugins } from './plugins/bundled-seed';
+import { ensureLemoRuntime } from './lemo/runtime';
 import { handleQrCodeAssetRoute } from './routes/qr-code-asset';
 
 type SpaceSkillExportPackage = {
@@ -1661,9 +1664,11 @@ export function seedBundledSkills(): void {
 
 /**
  * Ensure the ~/.hamuna/plugins/ directory tree exists for Claude Plugin
- * support (PRD 0.2.17). Unlike skills, plugins are never seeded by the app —
+ * support (PRD 0.2.17). User-installed plugins are never seeded by the app —
  * the user installs them via UI/CLI, and the directories below merely have
- * to exist so first-install doesn't have to MkDir-A-Path twice.
+ * to exist so first-install doesn't have to MkDir-A-Path twice. The one
+ * exception is `seedBundledPlugins()`, which registers plugins that ship
+ * inside the installer (they live in the bundle, not under this root).
  *
  *   ~/.hamuna/plugins/                  plugin install root
  *   ~/.hamuna/plugins/data/             ${CLAUDE_PLUGIN_DATA} parent
@@ -2065,6 +2070,7 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
 
   // 运营台账（ops/state.json）。唯一写者在 Rust 侧 ops_store，这里只转发。
   if (route === 'ops/read') return await api.handleOpsRead(payload as Parameters<typeof api.handleOpsRead>[0]);
+  if (route === 'ops/settings') return await api.handleOpsSettings(payload as Parameters<typeof api.handleOpsSettings>[0]);
   if (route === 'ops/upsert') return await api.handleOpsUpsert(payload as Parameters<typeof api.handleOpsUpsert>[0]);
   if (route === 'ops/delete') return await api.handleOpsDelete(payload as Parameters<typeof api.handleOpsDelete>[0]);
 
@@ -2135,6 +2141,10 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'video-canvas/assets') return await api.handleVideoCanvasAssets(payload as { kinds?: unknown; limit?: unknown });
   if (route === 'video-canvas/stats') return await api.handleVideoCanvasStats();
   if (route === 'video-canvas/activity') return await api.handleVideoCanvasActivity(payload as { tz?: unknown });
+
+  // 视频拼接 —— 分镜生成是 N 个独立文件，成片要接起来。媒体中心不给拼接，
+  // 这一步在本机用随包 ffmpeg 做（`media/concat`，见 admin-api handleMediaConcat）。
+  if (route === 'media/concat') return await api.handleMediaConcat(payload as { workspace?: string; segments?: unknown; output?: unknown });
 
   // Task Center — thoughts + tasks (v0.1.69)
   if (route === 'task/list') return await api.handleTaskList(payload as Parameters<typeof api.handleTaskList>[0]);
@@ -10263,6 +10273,26 @@ description: >
       }
 
       ensurePluginsDirs();
+      // Register the plugins that ship inside the installer (lemo-opuscar).
+      // Must run after ensurePluginsDirs (the data dir must exist) and before
+      // initializeAgent — the SDK reads Options.plugins at session start, so a
+      // row written after that point wouldn't be visible until the next boot.
+      seedBundledPlugins();
+      // Build ~/.hamuna/lemo (copy library, link node_modules, make the venv)
+      // in the background. It is a one-time 20–30s job; awaiting it here would
+      // push the ready signal that far out on first launch, and the SDK only
+      // needs the env vars (which are resolved per session) when a film is
+      // actually rendered. If a film is asked for before it finishes, the
+      // skill tells the user to retry — never a silent fallback to AIGC.
+      void ensureLemoRuntime().then((s) => {
+        if (s.ok) {
+          console.log(`[lemo] 运行时就绪（${s.reused ? '复用' : '新建'}）：${s.library}`);
+        } else {
+          console.warn(`[lemo] 运行时准备失败 [${s.stage}]：${s.error}`);
+        }
+      }).catch((err) => {
+        console.warn('[lemo] 运行时准备异常:', err);
+      });
       emitDeferredPhaseDone('skill-seed');
 
       currentInitPhase = 'socks-bridge';
@@ -10374,7 +10404,19 @@ description: >
   }
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+// ── Entrypoint guard ───────────────────────────────────────────────────────
+// This module is BOTH the sidecar entrypoint AND a library: tests import
+// `seedBundledSkills` from here, and anything reusing an export would do the
+// same. Unguarded `main()` turns every such import into a full sidecar boot
+// that dies with `Missing required argument: --agent-dir` → `exit(1)`.
+//
+// Observed damage: `vitest run -- src/server/index.unit.test.ts` was spawning
+// one short-lived Node process per run (beacon `main() entered, argv=2 args`,
+// never reaching `args parsed`), leaving orphaned sidecars and a crash loop in
+// the unified log. Tests passed, so nothing surfaced it.
+if (isEntrypoint(import.meta?.url, process.argv[1])) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
+}

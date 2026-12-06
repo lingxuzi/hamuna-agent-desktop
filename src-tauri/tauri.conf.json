@@ -1,13 +1,13 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "HamunaAgent",
-  "version": "1.0.31",
+  "version": "1.0.33",
   "identifier": "com.hamuna.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5179",
-    "beforeDevCommand": "node scripts/ensure_cuse_stub.mjs && npm run build:server && npm run build:bridge && npm run dev:web",
-    "beforeBuildCommand": "node scripts/ensure_cuse_stub.mjs && npm run build:web && npm run build:server && npm run build:bridge && npm run build:cli"
+    "beforeDevCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && node scripts/prepare_lemo_runtime.mjs && npm run build:server && npm run build:bridge && npm run dev:web",
+    "beforeBuildCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && node scripts/prepare_lemo_runtime.mjs && npm run build:web && npm run build:server && npm run build:bridge && npm run build:cli"
   },
   "app": {
     "macOSPrivateApi": true,
@@ -53,14 +53,17 @@
       "../src-tauri/resources/python-x64": "python-x64",
       "../src-tauri/resources/hosted-mcps/agnes-video-25-mcp-arm64": "hosted-mcps/agnes-video-25-mcp-arm64",
       "../src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64": "hosted-mcps/agnes-video-25-mcp-x64",
+      "../src-tauri/resources/lemo": "lemo",
       "../src/shared": "shared",
       "../bundled-skills": "bundled-skills",
+      "../bundled-plugins": "bundled-plugins",
       "../bundled-agents": "bundled-agents",
       "../bundled-prompts": "bundled-prompts",
       "../bundled-miniapps": "bundled-miniapps",
       "../extended_buildin_mcp": "extended_buildin_mcp",
       "../hosted_mcps/agnes-video-25": "hosted_mcps/agnes-video-25",
       "../src-tauri/resources/cli": "cli",
+      "../src-tauri/resources/FFMPEG-LICENSE.txt": "FFMPEG-LICENSE.txt",
       "../src-tauri/resources/cuse-latest.json": "cuse-latest.json",
       "../src-tauri/resources/assets/feedback_qr_code.png": "assets/feedback_qr_code.png",
       "../agent-templates/mino": "mino",
@@ -69,7 +72,9 @@
       "infoplist/zh-Hans.lproj/InfoPlist.strings": "zh-Hans.lproj/InfoPlist.strings"
     },
     "externalBin": [
-      "binaries/cuse"
+      "binaries/cuse",
+      "binaries/ffmpeg",
+      "binaries/ffprobe"
     ],
     "macOS": {
       "minimumSystemVersion": "14.0",

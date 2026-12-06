@@ -15,12 +15,14 @@ import type {
   OpsActor,
   OpsAspect,
   OpsAsset,
+  OpsAssetStatus,
   OpsContentForm,
   OpsDirectionProposal,
   OpsDirectionStatus,
   OpsDomainId,
   OpsReview,
   OpsRule,
+  OpsRun,
   OpsState,
   OpsTopic,
   OpsTopicSource,
@@ -492,13 +494,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * 状态；`unverified` 是存储状态（`OpsAssetStatus`），单独成一档是因为它和
  * `published` 之间差的不是流程位置，而是「有没有平台侧证据」——混在一起显示
  * 会让「提交了」看起来像「发出去了」。
+ *
+ * `failed` 是制作阶段失败（平台侧从未提交）。它排在 `draft` 之后而不是末尾：
+ * 流程上它和草稿同属「还没准备好发」，只是原因是「做不成」而非「还没做」。
  */
-export type OpsAssetSlot = 'draft' | 'pending' | 'scheduled' | 'unverified' | 'published';
+export type OpsAssetSlot =
+  | 'draft'
+  | 'failed'
+  | 'pending'
+  | 'scheduled'
+  | 'unverified'
+  | 'published';
 
 const TOPIC_SOURCE_ORDER: readonly OpsTopicSource[] = ['hotspot', 'benchmark', 'reflection', 'manual'];
 
 const ASSET_SLOT_ORDER: readonly OpsAssetSlot[] = [
   'draft',
+  'failed',
   'pending',
   'scheduled',
   'unverified',
@@ -636,6 +648,8 @@ function sumEntries<T>(items: T[], keyOf: (item: T) => string, valueOf: (item: T
 export function assetSlot(asset: OpsAsset): OpsAssetSlot {
   if (asset.status === 'published') return 'published';
   if (asset.status === 'unverified') return 'unverified';
+  // 必须排在兜底之前：否则失败件被当成草稿，混进「制作中」池。
+  if (asset.status === 'failed') return 'failed';
   if (asset.status === 'ready') return asset.scheduledAt ? 'scheduled' : 'pending';
   return 'draft';
 }
@@ -703,17 +717,22 @@ export function deriveAssetView(state: OpsState, now: Date): OpsAssetView {
     return updated !== null && updated.getTime() < todayStart.getTime();
   }).length;
 
+  // 白名单：只有真正推进到「可发 / 已发」才算完成。`draft` 没做完，`failed`
+  // 做失败了 —— 两者都不算业绩，黑名单写法会把 `failed` 漏成「本周完成」。
+  const doneStatuses: readonly OpsAsset['status'][] = ['ready', 'published', 'unverified'];
   const doneThisWeek = state.assets.filter((a) => {
-    if (a.status === 'draft') return false;
+    if (!doneStatuses.includes(a.status)) return false;
     const updated = parseDate(a.updatedAt);
     return isInWeek(updated, weekStart, weekEnd);
   }).length;
 
   // 制作中的池子只放「还在做」的。`unverified` 不是在做——内容已经提交出去了，
   // 差的是核实，混进来会让「卡在 100% 好几天」看起来像制作停滞。
-  // ponytail: 未核实的素材目前只在状态分布条上可见；需要一个专门的角落时再加。
+  // `failed` 也不是在做——做砸了，等的是人决定，不是等进度条。
+  // ponytail: 未核实 / 失败素材目前只在状态分布条与「待你处理」聚合视图可见；
+  // 需要一个专门的角落时再加。
   const notPublished = state.assets.filter(
-    (a) => a.status !== 'published' && a.status !== 'unverified',
+    (a) => a.status !== 'published' && a.status !== 'unverified' && a.status !== 'failed',
   );
   const pool: OpsAssetRow[] = [...notPublished]
     .sort((a, b) => {
@@ -954,6 +973,129 @@ export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
       leadPct,
     },
   };
+}
+
+/* ── 运营轮次 ───────────────────────────────────────────────────── */
+
+/**
+ * 一轮走到了哪一段。
+ *
+ * **派生不存字段**：run 只存输入和结论，产出是 `topic.runId` 指回来的。存一份
+ * `stage` 就有两份真相，而这两份必然会漂——比如人把素材删了，run 里还写着
+ * 「已发布」。
+ *
+ * 顺序即流水线的实际推进顺序，`review` 之后不再有下一段。
+ */
+export const OPS_RUN_STEPS = [
+  'topic',
+  'asset',
+  'schedule',
+  'publish',
+  'review',
+] as const;
+
+export type OpsRunStep = (typeof OPS_RUN_STEPS)[number];
+
+export interface OpsRunOutputRow {
+  topicId: string;
+  topicTitle: string;
+  topicStatus: OpsTopicStatus;
+  /** 这条选题的素材（`asset.topicId` 反指）。`null` = 还没做。 */
+  assetId: string | null;
+  assetTitle: string | null;
+  assetStatus: OpsAssetStatus | null;
+  platform: SocialPlatformId | null;
+  scheduledAt: string | null;
+  /** 复盘 id。`null` = 还没复盘。 */
+  reviewId: string | null;
+}
+
+export interface OpsRunView {
+  run: OpsRun;
+  /** 走到的最远一步。`null` = 一条选题都没产（这一轮纯看没做）。 */
+  reached: OpsRunStep | null;
+  /** 这一轮产出的选题，按台账顺序。 */
+  outputs: OpsRunOutputRow[];
+  /**
+   * 落库的输入快照条数（每轮上限 5 条）。**不是扫了多少条** —— 全量扫榜不落库，
+   * 这里只数留下来的那几条。文案写「记下 N 条」，别写成「看了 N 条」。
+   */
+  sourceCount: number;
+  /** 采样时刻距今天数。`null` = 没记（老记录）。 */
+  sampledDaysAgo: number | null;
+}
+
+/**
+ * 从台账反推一轮走到哪。
+ *
+ * 一条选题都没有 = `null`，不是 `topic`：这一轮只看了没做，写 `topic` 会让人
+ * 以为产出了一条选题草稿。素材 / 排期 / 发布 / 复盘逐级看**最远的那条**——
+ * 一轮里有一条发出去过，这一轮就到过 `publish`，不管其它几条停在哪。
+ */
+export function deriveRunView(state: OpsState, run: OpsRun, now: Date): OpsRunView {
+  const outputs: OpsRunOutputRow[] = [];
+  let reached: OpsRunStep | null = null;
+
+  // 一条素材复盘过多次时取最新那次 —— `find` 拿到的是台账里的第一条，
+  // 也就是 24 小时档，那不是这条素材现在的成绩。
+  const latestReviews = latestReviewsByAsset(state.reviews);
+
+  const bump = (step: OpsRunStep) => {
+    if (reached === null || OPS_RUN_STEPS.indexOf(step) > OPS_RUN_STEPS.indexOf(reached)) {
+      reached = step;
+    }
+  };
+
+  for (const topic of state.topics) {
+    if (topic.runId !== run.id) continue;
+    const asset = state.assets.find((a) => a.topicId === topic.id) ?? null;
+    const review = asset ? (latestReviews.find((r) => r.assetId === asset.id) ?? null) : null;
+    outputs.push({
+      topicId: topic.id,
+      topicTitle: topic.title,
+      topicStatus: topic.status,
+      assetId: asset?.id ?? null,
+      assetTitle: asset?.title ?? null,
+      assetStatus: asset?.status ?? null,
+      platform: asset?.platform ?? null,
+      scheduledAt: asset?.scheduledAt ?? null,
+      reviewId: review?.id ?? null,
+    });
+
+    bump('topic');
+    if (!asset) continue;
+    bump('asset');
+    if (asset.scheduledAt) bump('schedule');
+    // 排期在 `scheduledAt`，发布在 `status`：定过时间不等于发过。`unverified`
+    // 也算到过 publish —— 它是「提交过但没有回读证据」，比 `ready` 更远一步。
+    if (asset.status === 'published' || asset.status === 'unverified') bump('publish');
+    if (review) bump('review');
+  }
+
+  return {
+    run,
+    reached,
+    outputs,
+    sourceCount: run.sources.length,
+    sampledDaysAgo: run.sampledAt ? idleDays(run.sampledAt, now) : null,
+  };
+}
+
+/** 全部轮次，最新的在前。没有采样时刻的排最后。 */
+export function deriveRunViewList(state: OpsState, now: Date): OpsRunView[] {
+  return [...state.runs]
+    .map((run) => deriveRunView(state, run, now))
+    .sort((a, b) => {
+      // **只用 `sampledAt`。** 回落 `createdAt` 会让「没记采样时刻」的老记录
+      // 按建档时间排到最前，看起来比昨天那一轮还新 —— 而它的输入可能是三周
+      // 前看到的。没采样时刻就是不可排序，统一压到底。
+      const at = a.run.sampledAt;
+      const bt = b.run.sampledAt;
+      if (!at && !bt) return 0;
+      if (!at) return 1;
+      if (!bt) return -1;
+      return bt.localeCompare(at);
+    });
 }
 
 /** 按域取视图。 */

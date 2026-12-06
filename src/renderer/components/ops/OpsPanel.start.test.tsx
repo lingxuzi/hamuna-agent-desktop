@@ -61,6 +61,12 @@ function renderPanel(onSendToAgent: (text: string) => void = vi.fn()) {
   );
 }
 
+/** 面板默认开在轮次；「开工」在选题域，先把台账点开。 */
+async function openTopicDomain(): Promise<void> {
+  (await screen.findByRole('tab', { name: '选题' })).click();
+  await waitFor(() => expect(document.querySelector('[data-ops-pane="domains"]')).not.toBeNull());
+}
+
 /** 取出这次写台账的载荷。 */
 function upsertCalls(): { workspace: string; item: Record<string, unknown> }[] {
   return mocks.invoke.mock.calls
@@ -87,6 +93,7 @@ describe('选题开工', () => {
         : Promise.resolve(base),
     );
     renderPanel(onSendToAgent);
+    await openTopicDomain();
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
@@ -157,6 +164,7 @@ describe('选题开工', () => {
       ],
     });
     renderPanel(onSendToAgent);
+    await openTopicDomain();
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
@@ -175,6 +183,7 @@ describe('选题开工', () => {
     const user = userEvent.setup();
     mocks.invoke.mockResolvedValue(stateWithIdeaTopic());
     renderPanel();
+    await openTopicDomain();
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
@@ -196,15 +205,15 @@ describe('选题开工', () => {
     // 小红书只收图文。选视频等于做一批发不出去的素材。
     mocks.invoke.mockResolvedValue(stateWithIdeaTopic('xiaohongshu'));
     renderPanel(onSendToAgent);
+    await openTopicDomain();
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
 
     const video = screen.getByRole('radio', { name: /视频 · 按产品生成/ });
     expect(video).toHaveAttribute('aria-disabled', 'true');
-    // 只剩「按产品生成」这一档视频可选项（剪辑那一档已从面板撤掉），
-    // 它在这条平台上收不了 —— 一条提示。
-    expect(screen.getAllByText('小红书发不了这种形态')).toHaveLength(1);
+    // 两档视频（按产品生成 / 剪真实素材）小红书都收不了 —— 各一条提示。
+    expect(screen.getAllByText('小红书发不了这种形态')).toHaveLength(2);
     expect(
       screen.getByRole('radio', { name: /图文/ }),
     ).toHaveAttribute('aria-disabled', 'false');
@@ -217,22 +226,28 @@ describe('选题开工', () => {
     expect(onSendToAgent).not.toHaveBeenCalled();
   });
 
-  it('剪辑已有素材那一档不再出现在面板上', async () => {
-    // 这一档要的是「按 editPlan 剪现成素材」，而整条链路里没有剪辑能力
-    // （没有内置 ffmpeg，也没有剪辑类 MCP）。能选但做不出来，比说「暂不支持」更坏：
-    // 人以为会拿到成片，Agent 走到剪辑那步只能自己编一个替代方案。
+  it('剪辑已有素材那一档在面板上可选，且要问画幅', async () => {
+    // 这一档以前被撤掉，因为整条链路没有剪辑能力。现在有 lemo 的
+    // Edit & Documentary 风格接它，所以必须能选到 —— 少一档就是让
+    // 「用档案影像剪一支」的选题做不了。
     const user = userEvent.setup();
     mocks.invoke.mockResolvedValue(stateWithIdeaTopic('douyin'));
     renderPanel();
+    await openTopicDomain();
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
 
-    expect(screen.queryByRole('radio', { name: /剪辑已有素材/ })).not.toBeInTheDocument();
-    // 其它档位都还在 —— 撤掉一档不等于把整组弄坏了。
+    const clip = screen.getByRole('radio', { name: /剪真实素材/ });
+    expect(clip).toHaveAttribute('aria-disabled', 'false');
+    // 其余四档也都在。
     for (const name of [/图文/, /纯图片/, /纯文字/, /按产品生成/]) {
       expect(screen.getByRole('radio', { name }), String(name)).toBeInTheDocument();
     }
+
+    await user.click(clip);
+    // 视频类一律只认 formAspect，这一档也要出画幅选择。
+    expect(screen.getByRole('radiogroup', { name: '画幅' })).toBeInTheDocument();
   });
 
   it('写失败就不派工，对话框留着输入', async () => {
@@ -242,6 +257,7 @@ describe('选题开工', () => {
       new Error('file lock busy'),
     );
     renderPanel(onSendToAgent);
+    await openTopicDomain();
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');

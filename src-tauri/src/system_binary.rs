@@ -136,6 +136,13 @@ fn append_app_local_runtime_dirs(parts: &mut Vec<String>) {
         return;
     };
 
+    // `tauri.conf.json::externalBin` 的落点就是可执行文件同目录：
+    // macOS 是 `App.app/Contents/MacOS/`，Windows 是安装目录，Linux 是 exe 同级。
+    // 开发模式下是 `src-tauri/target/debug/`（与 `cuse` 并列）。
+    // 不把这一条放进 PATH，随包二进制（ffmpeg / cuse）对 Sidecar 及其子进程
+    // 就是不可见的 —— 表现为「明明打包了却 ENOENT」。
+    push_path_part(parts, exe_dir.to_path_buf());
+
     #[cfg(target_os = "macos")]
     {
         if let Some(contents_dir) = exe_dir.parent() {

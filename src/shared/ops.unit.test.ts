@@ -10,6 +10,7 @@ import {
   OPS_RULE_BASES,
   OPS_RULE_SOURCES,
   OPS_RULE_STATUSES,
+  OPS_SOURCE_REF_KINDS,
   OPS_STATE_VERSION,
   OPS_TOPIC_SOURCES,
   OPS_TOPIC_STATUSES,
@@ -51,6 +52,12 @@ describe('ops 枚举', () => {
     expect(isOpsAssetStatus('pending')).toBe(false);
   });
 
+  it('failed 是制作阶段的终止态，属存储状态', () => {
+    // 它不是「排期 / 位置」那类派生值，而是素材真实的结局：做砸了。
+    // 发布阶段的失败不走这里（发布失败保持 ready / 写 unverified），见 05-OPS.md。
+    expect(isOpsAssetStatus('failed')).toBe(true);
+  });
+
   it('规则状态与来源分别判定', () => {
     expect(isOpsRuleStatus('proposed')).toBe(true);
     expect(isOpsRuleStatus('active')).toBe(true);
@@ -65,6 +72,12 @@ describe('ops 枚举', () => {
     expect(OPS_TOPIC_SOURCES).toEqual(['hotspot', 'benchmark', 'manual', 'reflection']);
     expect(isOpsTopicSource('hotspot')).toBe(true);
     expect(isOpsTopicSource('trend')).toBe(false);
+  });
+
+  it('来源线索的 kind 三档，由 store 派生', () => {
+    // kind 是派生值：Rust 侧反序列化只取 url 重新分类，写者传错也会被覆盖。
+    // 这里钉住集合本身，Rust parity 测试钉住两侧一致。
+    expect(OPS_SOURCE_REF_KINDS).toEqual(['work', 'profile', 'other']);
   });
 
   it('枚举清单与判定函数互相自洽', () => {

@@ -208,8 +208,20 @@ pub async fn start_management_api() -> Result<u16, String> {
             post(crate::browser_api::browser_read_handler),
         )
         .route(
+            "/api/browser/eval",
+            post(crate::browser_api::browser_eval_handler),
+        )
+        .route(
             "/api/browser/click",
             post(crate::browser_api::browser_click_handler),
+        )
+        .route(
+            "/api/browser/publish-wait",
+            post(crate::browser_api::browser_publish_wait_handler),
+        )
+        .route(
+            "/api/browser/publish-verdict",
+            post(crate::browser_api::browser_publish_verdict_handler),
         )
         .route(
             "/api/browser/scroll",
@@ -234,6 +246,13 @@ pub async fn start_management_api() -> Result<u16, String> {
         .route(
             "/api/browser/net",
             post(crate::browser_api::browser_net_handler),
+        )
+        // Fetches a URL the page itself served and writes it into the
+        // workspace. Separate from `net` because bytes cannot cross the eval
+        // transport (see the handler doc).
+        .route(
+            "/api/browser/download",
+            post(crate::browser_api::browser_download_handler),
         )
         .route(
             "/api/browser/login",
@@ -306,6 +325,10 @@ pub async fn start_management_api() -> Result<u16, String> {
         // 运营台账（ops/state.json）—— 唯一写者在 `ops_store.rs`，这里只把
         // HTTP 请求翻译成 store 调用。CLI（`hamuna ops`）走的就是这条。
         .route("/api/ops/read", post(ops_read_handler))
+        // 「生效设置」：含一次性存量迁移（本工作区没写过 settings 时沿用全局
+        // `autoRun`）。迁移规则只有这一份实现 —— 想让别的进程读「这轮能不能
+        // 无人值守发布」就走这里，别自己再拼一遍缺省合并。
+        .route("/api/ops/settings", post(ops_settings_handler))
         .route("/api/ops/upsert", post(ops_upsert_handler))
         .route("/api/ops/delete", post(ops_delete_handler))
         // Session Event watch registration (PRD 0.2.37)
@@ -2843,6 +2866,29 @@ async fn ops_read_handler(Json(req): Json<OpsReadRequest>) -> Json<serde_json::V
         Err(error) => Json(serde_json::json!({
             "ok": false,
             "error": format!("[ops-store] read task failed: {}", error),
+        })),
+    }
+}
+
+/// 本工作区的**生效**设置（含存量迁移）。
+///
+/// 只读、不含写能力：写设置必须走 WebView 那扇门（`cmd_ops_upsert` 记 `User`），
+/// 否则 Agent 就能给自己开无人值守发布。这里只把 Rust 那份迁移规则交出去，
+/// 避免 Node / renderer 各写一份缺省合并、在「面板显示关着、任务还在跑」这种
+/// 地方静默分叉。
+async fn ops_settings_handler(Json(req): Json<OpsReadRequest>) -> Json<serde_json::Value> {
+    let root = match ops_workspace_root(&req.workspace) {
+        Ok(root) => root,
+        Err(error) => return Json(serde_json::json!({ "ok": false, "error": error })),
+    };
+    let result = tokio::task::spawn_blocking(move || crate::ops_store::effective_settings(&root))
+        .await;
+    match result {
+        Ok(Ok(settings)) => Json(serde_json::json!({ "ok": true, "settings": settings })),
+        Ok(Err(error)) => Json(serde_json::json!({ "ok": false, "error": error })),
+        Err(error) => Json(serde_json::json!({
+            "ok": false,
+            "error": format!("[ops-store] settings task failed: {}", error),
         })),
     }
 }

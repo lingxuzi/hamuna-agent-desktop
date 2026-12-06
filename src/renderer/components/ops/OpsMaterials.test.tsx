@@ -8,6 +8,8 @@
 //  4. **逐文件失败要露出来** —— 全被拒的一批看起来和成功一模一样。
 //  5. **Agent 推测的描述带标记** —— 和人写的不分，下一轮 Agent 会把自己的猜测
 //     当事实用来写脚本。
+//  6. **一键分析面板自己调模型、逐张来** —— 不经 Agent、不批量塞多图；只挑
+//     没描述的、模型读得了的格式。
 
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   readFileAsBlobUrl: vi.fn(),
   dialogOpen: vi.fn(),
   upsert: vi.fn(),
+  apiPost: vi.fn(),
 }));
 
 // 稳定的对象字面量：组件把 fileService 放进 useCallback 依赖，每次渲染返回
@@ -40,6 +43,11 @@ vi.mock('./opsWrite', () => ({
   opsErrorMessage: (err: unknown) => String(err),
 }));
 vi.mock('@/components/Toast', () => ({ useToastOptional: () => null }));
+// Tab 作用域的 sidecar：一键分析直接调 /api/admin/vision/analyze，不经 Agent。
+vi.mock('@/context/TabContext', async () => {
+  const actual = await vi.importActual<typeof import('@/context/TabContext')>('@/context/TabContext');
+  return { ...actual, useTabApiOptional: () => ({ apiPost: mocks.apiPost }) };
+});
 
 const WORKSPACE = '/ws/sino';
 
@@ -68,6 +76,7 @@ describe('OpsMaterials', () => {
     mocks.dialogOpen.mockReset();
     mocks.upsert.mockReset();
     mocks.upsert.mockResolvedValue({ state: {}, id: 'x' });
+    mocks.apiPost.mockReset();
     mocks.readFileAsBlobUrl.mockRejectedValue(new Error('not an image'));
     await i18n.changeLanguage('zh-CN');
   });
@@ -183,5 +192,102 @@ describe('OpsMaterials', () => {
         note: '旧文件',
       }),
     );
+  });
+
+  it('一键分析逐张调视觉模型，只挑没描述的、模型读得了的图片', async () => {
+    mocks.dirExpand.mockResolvedValue({
+      children: [
+        node('a.jpg', 'file'),
+        node('b.jpg', 'file'),
+        node('c.mp4', 'file'),
+        node('d.svg', 'file'),
+      ],
+      loaded: true,
+    });
+    mocks.apiPost.mockResolvedValue({ success: true, data: { text: '折叠桌正面，木纹桌面' } });
+
+    render(
+      <OpsMaterials
+        workspace={WORKSPACE}
+        materials={[material('ops/materials/b.jpg', '折叠桌侧面')]}
+      />,
+    );
+
+    await screen.findByText('a.jpg');
+    await userEvent.click(screen.getByRole('button', { name: /一键分析/ }));
+
+    // 每张图一次请求，请求体里只有它自己 —— 多图塞一批会让模型写跨图概括。
+    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalledTimes(1));
+    expect(mocks.apiPost).toHaveBeenCalledWith('/api/admin/vision/analyze', {
+      images: ['ops/materials/a.jpg'],
+      prompt: expect.stringContaining('这张图'),
+      requireSessionEnablement: false,
+    });
+    // b.jpg 已有人写过 → 不重写；c.mp4 模型读不了；d.svg 不在白名单格式里，
+    // 塞进去只会换来一次 400。
+    for (const call of mocks.apiPost.mock.calls) {
+      const body = call[1] as { images: string[] };
+      expect(body.images.join(',')).not.toMatch(/b\.jpg|c\.mp4|d\.svg/);
+    }
+  });
+
+  it('分析结果取第一行写回台账，超长截到 200 字', async () => {
+    mocks.dirExpand.mockResolvedValue({ children: [node('a.jpg', 'file')], loaded: true });
+    // 第一行就超上限：输入框 maxLength 是 200，台账同宽，写进去会被截成半句话。
+    mocks.apiPost.mockResolvedValue({ success: true, data: { text: '甲'.repeat(260) } });
+
+    render(<OpsMaterials workspace={WORKSPACE} materials={[]} />);
+
+    await screen.findByText('a.jpg');
+    await userEvent.click(screen.getByRole('button', { name: /一键分析/ }));
+
+    await waitFor(() => expect(mocks.upsert).toHaveBeenCalled());
+    const [, payload] = mocks.upsert.mock.calls[0] as [string, { note: string }];
+    expect(payload.note).toHaveLength(200);
+  });
+
+  it('分析结果只取第一行，多出来的段落丢掉', async () => {
+    mocks.dirExpand.mockResolvedValue({ children: [node('a.jpg', 'file')], loaded: true });
+    mocks.apiPost.mockResolvedValue({ success: true, data: { text: '折叠桌正面\n第二行不该进来' } });
+
+    render(<OpsMaterials workspace={WORKSPACE} materials={[]} />);
+
+    await screen.findByText('a.jpg');
+    await userEvent.click(screen.getByRole('button', { name: /一键分析/ }));
+
+    await waitFor(() =>
+      expect(mocks.upsert).toHaveBeenCalledWith(WORKSPACE, {
+        kind: 'material',
+        path: 'ops/materials/a.jpg',
+        note: '折叠桌正面',
+      }),
+    );
+  });
+
+  it('分析失败要说出来，不静默吞掉', async () => {
+    mocks.dirExpand.mockResolvedValue({ children: [node('a.jpg', 'file')], loaded: true });
+    mocks.apiPost.mockResolvedValue({ success: false, error: 'model rejected the image' });
+
+    render(<OpsMaterials workspace={WORKSPACE} materials={[]} />);
+
+    await screen.findByText('a.jpg');
+    await userEvent.click(screen.getByRole('button', { name: /一键分析/ }));
+
+    await screen.findByText(/model rejected the image/);
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  it('没有待分析的图片时，一键分析是禁用的', async () => {
+    mocks.dirExpand.mockResolvedValue({ children: [node('a.jpg', 'file')], loaded: true });
+
+    render(
+      <OpsMaterials
+        workspace={WORKSPACE}
+        materials={[material('ops/materials/a.jpg', '已经写过了')]}
+      />,
+    );
+
+    await screen.findByText('a.jpg');
+    expect(screen.getByRole('button', { name: /一键分析/ })).toBeDisabled();
   });
 });

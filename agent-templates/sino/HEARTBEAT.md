@@ -20,8 +20,9 @@ hamuna browser list
 - **`surface: panel (user can see it)`** 或 **`surface: collector (user can see it)`**
   → 有人正看着这个页面。继续往下走发布。
 - **`surface: ... (nobody is watching)`** 或 **`No browser is open for session X`**
-  → 没人在看。**不发布**，不要自己 `browser open`、不要去点发布按钮。发一条通知，
-  然后继续第 2 步：
+  → 没人在看。**先查授权**：`hamuna ops settings --json` 里 `settings.autoRun`。
+  - 为 `true`（用户授权了无人值守发布）→ 照常往下发布。
+  - 否则 **不发布**，不要自己 `browser open`、不要去点发布按钮。发一条通知，然后继续第 2 步：
 
   ```
   [HH:MM] ⏰ 待发布提醒
@@ -45,6 +46,7 @@ hamuna browser list
    - 对照 `memory/YYYY-MM-DD.md`：今天已经报过"已提交 / 待最终确认 / 发布动作失败"的同一条，**这轮不再重试**，直接跳过（等用户处理，或等明天）。
    - `hamuna browser publish --platform <id> --text "发布"`。**这是唯一通道**，不要 `browser open` 发布页再手填 —— 那条路绕过审批、不留记录。
    - 发完回读创作者后台的作品列表核对；核对逻辑见 `05-OPS.md` 的「状态机」一节。真在列表里读到这一条才 `--status published`，否则 `--status unverified`。
+   - **`--published-at` 写真实的发布时间**，不是点击时刻。复盘时间按它推（+24h / +72h / +7d），写错这条就永远不会被复盘。
 
 用户明确说过"发""发布""帮我发这条"的，按当时指令走，不等心跳窗口。
 
@@ -53,7 +55,11 @@ hamuna browser list
 做一件轻量的、确定性的检查。优先级从上到下，**每轮只做一件**，做完就停：
 
 - `hamuna ops list asset --json` 里有没有 `scheduledAt` 已过但状态还是 `ready` 的？（漏发）
-- 最近 7 天有没有 `published` 但还没复盘的？提醒一句就行，不要自作主张写复盘
+- 有没有 `publishedAt` 已过 24h / 72h / 7d 还没在对应节点复盘的？提醒一句就行，
+  **不要在这里做复盘** —— 复盘有自己那条 `sino-daily-review` 任务，心跳里做会和它撞车。
+  顺带查一眼那条任务还在不在：`hamuna cron list --json` 里搜 `sino-daily-review`。
+  没了就报一声（**别自己重建** —— App 下次进这个工作区会自动补建；也**别等用户点头才报**，
+  直接说出来）。
 - 有没有 `status: draft` 且 `progress` 好几天没动过的素材？
 
 都没有 → 这一节跳过。
@@ -75,8 +81,13 @@ HEARTBEAT_OK
 5. **失败就停，别改状态。** 浏览器发布动作失败（按钮点不动、页面结构变了、上传卡住）→ 把卡点写进 `memory/YYYY-MM-DD.md`，通知用户。素材留在 `ready`，下一轮再看。**不要自动重试发布动作**，等用户确认页面状态或手动处理后，再按用户指令重试。详见 `05-OPS.md` 的「发布纪律」一节。登录态掉了：只跳过这个平台，发一条提醒，**同一轮不要再碰这个平台**；其他平台该发继续发。见 `CLAUDE.md` 的红线「登录态失效只停那个平台」。
 6. **发布只能用 `hamuna browser publish`。** 不要用 `browser click --text "发布"` 代替 —— `click` 走自动放行、不弹审批、不留记录，等于绕过整套发布闸。见 `05-OPS.md` 的「发布纪律」一节。
 
-   > **素材状态只有四个值**：`draft / ready / published / unverified`。`blocked` 和
+   > **素材状态只有五个值**：`draft / ready / published / unverified / failed`。`blocked` 和
    > `making` 都不存在，`--blocked` 这个 flag 也不存在。卡点写进 `memory/`，不要
    > 硬造一个状态 —— `hamuna ops update asset --status blocked` 会被 store 拒。
+   >
+   > **`failed` 只用于制作阶段**（生成失败 / 结果未知）。**发布动作失败不写 `failed`** ——
+   > 按钮点不动就留在 `ready`，点了但没判词就写 `unverified`。发布失败和制作失败的后果
+   > 相反：前者可能已经在平台上，标成 `failed` 等于给它开了重发许可。见 `05-OPS.md`
+   > 的「`failed` 只管制作阶段」。
 7. **不重复。** 上一轮说过、这轮没新进展的事不要再提。翻 `memory/` 最近的日志确认。
 8. **拿不准就沉默。** 回 `HEARTBEAT_OK` 是正确行为，不是失败。

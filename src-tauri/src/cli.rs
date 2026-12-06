@@ -14,6 +14,13 @@
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+/// Bundle directory name on Linux, from `productName` in `tauri.conf.json`.
+/// Tauri derives the install dir (`/usr/lib/<name>`) and `PackageInfo.name` from
+/// this same field, so the CLI must use it too — hardcoding `hamuna` (the crate
+/// name) points at `/usr/lib/hamuna`, which does not exist. **Keep in sync with
+/// `productName` in tauri.conf.json.**
+const PRODUCT_NAME: &str = "HamunaAgent";
+
 /// CLI subcommands that trigger CLI mode
 ///
 /// Keep this list in sync with the command groups in `src/cli/hamuna.ts` TOP_HELP.
@@ -115,11 +122,22 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 /// Find the bundled Node.js binary, shipped as a resource alongside the app.
-/// macOS: /Applications/HamunaAgent.app/Contents/Resources/nodejs/bin/node
-/// Windows: <install-dir>/resources/nodejs/node.exe
-/// Linux (AppImage / deb): <install-dir>/resources/nodejs/bin/node
+/// macOS: /Applications/HamunaAgent.app/Contents/{MacOS/HamunaAgent,Resources/nodejs/bin/node}
+/// Windows: <install-dir>/nodejs/node.exe
+/// Linux (deb / AppImage): /usr/lib/HamunaAgent/nodejs/bin/node — **NOT** next to
+/// the binary. The deb puts the executable at `/usr/bin/hamuna` but the runtime
+/// under `/usr/lib/<productName>/` (see `specs/tech_docs/install_paths.md`), so a
+/// `nodejs/` sibling of `/usr/bin/hamuna` never exists. The old code only looked
+/// there and reported "Cannot find bundled Node.js runtime" for every deb install.
 fn find_node_binary() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
+    find_node_binary_at(&exe)
+}
+
+/// Testable core of [`find_node_binary`]: given the CLI executable's path, locate
+/// the bundled Node.js binary. Pure path reasoning over `exe`, no global state, so
+/// a unit test can pin the deb layout without installing anything.
+fn find_node_binary_at(exe: &std::path::Path) -> Option<PathBuf> {
     let dir = exe.parent()?;
 
     // macOS: Contents/MacOS/app → Contents/Resources/nodejs/bin/node
@@ -139,28 +157,42 @@ fn find_node_binary() -> Option<PathBuf> {
         }
     }
 
-    // Windows: <install-dir>/resources/nodejs/node.exe (or sibling when layout differs)
+    // Windows: Tauri flattens bundled resources to the install root, and
+    // `bundle.resources` maps `nodejs → nodejs` (NOT `resources/nodejs`), so the
+    // binary ships at `<install-dir>/nodejs/node.exe` — the executable is also at
+    // `<install-dir>`. The sibling candidate is the one that actually hits; the
+    // `resources/nodejs` candidate is kept only for any bundle that nests them.
     #[cfg(target_os = "windows")]
     {
-        let win_node = dir.join("resources").join("nodejs").join("node.exe");
-        if win_node.exists() {
-            return Some(win_node);
-        }
         let sibling = dir.join("nodejs").join("node.exe");
         if sibling.exists() {
             return Some(sibling);
         }
+        let nested = dir.join("resources").join("nodejs").join("node.exe");
+        if nested.exists() {
+            return Some(nested);
+        }
     }
 
-    // Linux + Unix fallback (skipped on macOS + Windows — each platform's branch above
-    // returns early on success; those platforms don't have this layout).
+    // Linux + Unix (deb / rpm / AppImage): runtime lives under `<prefix>/lib/<productName>/`,
+    // not beside the executable. `dir/../lib/<productName>` covers both `/usr/bin/hamuna`
+    // (→ /usr/lib/HamunaAgent) and an AppImage's `$APPDIR/usr/bin` (→ `$APPDIR/usr/lib/HamunaAgent`).
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     {
-        let linux_node = dir
-            .join("resources")
+        if let Ok(installed) = dir
+            .join("..")
+            .join("lib")
+            .join(PRODUCT_NAME)
             .join("nodejs")
             .join("bin")
-            .join("node");
+            .join("node")
+            .canonicalize()
+        {
+            return Some(installed);
+        }
+        // Fallbacks for layouts that keep `nodejs/` beside the executable — dev
+        // (`target/debug/nodejs/bin/node`) and any bundle that flattens resources.
+        let linux_node = dir.join("resources").join("nodejs").join("bin").join("node");
         if linux_node.exists() {
             return Some(linux_node);
         }
@@ -258,5 +290,106 @@ fn discover_sidecar_port() -> Option<String> {
         Some(port)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Linux deb installs the executable at `/usr/bin/hamuna` and the runtime
+    /// at `/usr/lib/HamunaAgent/nodejs/bin/node`. The old resolver only looked for
+    /// a `nodejs/` sibling of the executable, so every deb install got
+    /// "Cannot find bundled Node.js runtime" while node sat one directory away.
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    #[test]
+    fn find_node_binary_resolves_deb_layout() {
+        let root = std::env::temp_dir().join(format!("hamuna_cli_node_{}", std::process::id()));
+        let usr_bin = root.join("usr").join("bin");
+        let node_bin = root
+            .join("usr")
+            .join("lib")
+            .join(PRODUCT_NAME)
+            .join("nodejs")
+            .join("bin");
+        std::fs::create_dir_all(&usr_bin).unwrap();
+        std::fs::create_dir_all(&node_bin).unwrap();
+        std::fs::write(usr_bin.join("hamuna"), b"").unwrap();
+        std::fs::write(node_bin.join("node"), b"").unwrap();
+
+        // find_node_binary_at needs the exe path to *exist* so `canonicalize` on the
+        // resolved candidate lands in the temp dir; the exe file itself is only used
+        // for its parent.
+        let exe = usr_bin.join("hamuna");
+        let found = find_node_binary_at(&exe);
+
+        let _ = std::fs::remove_dir_all(&root);
+
+        let found = found.expect(
+            "deb layout /usr/bin/hamuna + /usr/lib/HamunaAgent/nodejs/bin/node \
+             must resolve; this is the exact case that shipped broken",
+        );
+        assert!(
+            found.ends_with("nodejs/bin/node"),
+            "resolved the wrong file: {found:?}"
+        );
+        assert!(
+            found
+                .components()
+                .any(|c| c.as_os_str().to_string_lossy() == PRODUCT_NAME),
+            "did not resolve under the {} install dir: {found:?}",
+            PRODUCT_NAME
+        );
+    }
+
+    /// Windows installs the executable at `<install-dir>/HamunaAgent.exe` and the
+    /// runtime flat at `<install-dir>/nodejs/node.exe` (`bundle.resources` maps
+    /// `nodejs → nodejs`, not `resources/nodejs`). Pin the sibling resolution so a
+    /// future reshuffle of the resource map can't silently reintroduce "Cannot find
+    /// bundled Node.js runtime" on Windows.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn find_node_binary_resolves_windows_layout() {
+        let root = std::env::temp_dir().join(format!("hamuna_cli_win_{}", std::process::id()));
+        let node_dir = root.join("nodejs");
+        std::fs::create_dir_all(&node_dir).unwrap();
+        std::fs::write(root.join("HamunaAgent.exe"), b"").unwrap();
+        std::fs::write(node_dir.join("node.exe"), b"").unwrap();
+
+        let found = find_node_binary_at(&root.join("HamunaAgent.exe"));
+        let _ = std::fs::remove_dir_all(&root);
+
+        let found = found.expect("Windows flat layout <install-dir>/nodejs/node.exe must resolve");
+        assert!(
+            found.ends_with("nodejs/node.exe") || found.ends_with("nodejs\\node.exe"),
+            "resolved the wrong file: {found:?}"
+        );
+    }
+
+    /// macOS ships the app binary at `Contents/MacOS/HamunaAgent` and the runtime at
+    /// `Contents/Resources/nodejs/bin/node` — one level up plus `Resources/`.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn find_node_binary_resolves_macos_layout() {
+        let root = std::env::temp_dir().join(format!("hamuna_cli_mac_{}", std::process::id()));
+        let macos_dir = root.join("Contents").join("MacOS");
+        let node_bin = root
+            .join("Contents")
+            .join("Resources")
+            .join("nodejs")
+            .join("bin");
+        std::fs::create_dir_all(&macos_dir).unwrap();
+        std::fs::create_dir_all(&node_bin).unwrap();
+        std::fs::write(macos_dir.join("HamunaAgent"), b"").unwrap();
+        std::fs::write(node_bin.join("node"), b"").unwrap();
+
+        let found = find_node_binary_at(&macos_dir.join("HamunaAgent"));
+        let _ = std::fs::remove_dir_all(&root);
+
+        let found = found.expect("macOS Contents/Resources/nodejs/bin/node must resolve");
+        assert!(
+            found.ends_with("Resources/nodejs/bin/node"),
+            "resolved the wrong file: {found:?}"
+        );
     }
 }

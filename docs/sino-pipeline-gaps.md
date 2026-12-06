@@ -37,15 +37,16 @@ signal（热点）是 topic 的输入，排在其前。
 | 阶段 | skill | 缺口 | 状态 |
 |---|---|---|---|
 | 0. Intake 物料入库 | `ops-intake` | — | ✅ 已闭合（`4052ab47`） |
-| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目 | ✅ 已闭合 |
-| 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径 | ✅ 已闭合（不建任务 / 不落盘） |
-| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判 | ✅ 已闭合 |
-| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`） |
+| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`） |
+| 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
+| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判 | ✅ 已闭合（四门 → 三硬门 随 H7 同步） |
+| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，随包 lemo + §〇 路由表，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
-| 6. Publish 发布 | `ops-publish` | — | ✅ G6 |
-| 7. Review 复盘 | `ops-review` | **R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母 | ✅ 复盘已闭合<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证） |
+| 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验） |
+| 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算 | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证） |
+| 横切 · 无人值守 | 设置页 + `ops-pipeline` | **G19** 无人值守时整条链走不到发布；沉淀进不了选题；开关可被自我授权、关掉后不停<br>**G19c** 授权是全局的、面板无处可拨、评论采集没有入口<br>**G19d** 拨了开关不生效，要等下次切 Tab | ✅ 已闭合（2026-12-05，见 G19）<br>✅ 已闭合（2026-12-05，见 G19「修正」）<br>✅ 已闭合（2026-12-05，见 G19「拨开关即时生效」） |
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
-| 横切 | 线索 / 对标 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合 |
+| 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
 
@@ -53,11 +54,103 @@ signal（热点）是 topic 的输入，排在其前。
 |---|---|---|---|
 | **G13** | Global Sidecar 的 `agentDir` 随 pid 变化，采集器分到假工作区的 profile | ✅ 已闭合 | 见下方条目；两个垃圾 profile 已隔离 |
 | **O1** | 整条链**从没真跑过一遍** | 🚧 进行中 | 2026-11-29 真跑通 **signal → topic 段**（热点扫 51 条 + 对标 54 条 DOM 采集 + 两支爆款视频下载拆帧 + 3 候选 → 四门 → 七维 → 自我批判 → 落库 1 条 `source=benchmark` 选题）。剩下 produce → schedule → publish → review 未跑。详见下方 O1 条目。 |
-| **O2** | video-canvas 通道未端到端验证 | 🚧 进行中 | OAuth 连接已真实接通（授权码 → 换令牌 → `models`/`credits` 200 → refresh 自愈实测）。**还差 `upload → create → poll → download`**：要等用户在面板定 `form=video_aigc` 并投真实物料。详见下方 O2 条目。 |
-| **R2** | 复盘缺确定性算分层：互动率 / 爆款组 / 提升倍数全靠心算，`--sampledCount` / `--confidence` 说的分母只能靠嘴说 | 🚧 进行中 | 2026-12-06 落了 `references/scoring.mjs`（去重 + 互动分 + 平台分组 + 爆款组 + 分组对比），但**还没用真实复盘数据验证** —— 台账里还没有真 review。详见下方 R2 条目。 |
+| **O2** | video-canvas 通道未端到端验证 | 🚧 进行中 | `upload → create → poll → download` **2026-12-05 已用 `video-canvas.mjs` 本体跑通**（asset 1095 → task 1003 → 产物 1096，5 积分，134 秒）；顺带推翻「agnes 恒为默片」——产物带 aac 立体声。**剩下唯一阻塞**是人没定 `form=video_aigc`，那条正式路径未验。多镜：两模型都无 `prompt_format`，拼接已由 `hamuna media concat` 补齐。详见下方 O2 条目。 |
+| **R1** | 复盘的取数路径是「读页面文字」，数字是约数；各平台端点清单没落到文档 | 🚧 进行中 | 端点路径已从参考实现抄进 `ops-review/references/platform-metrics.md`，`analyticsUrl` 已填进 5 个平台规格（抖音 / 小红书 / 快手 / 视频号 / B 站）；**本机 webview 未复测**（App 未运行）。详见下方 R1 条目。 |
+| **R2** | 复盘的互动率 / 爆款组 / 提升倍数全靠 Agent 心算，结论没有分母 | 🚧 进行中 | 确定性算分层已落成 `ops-review/references/scoring.mjs`（去重 / 分组 / 爆款组 / 样本量门），方法论在 `references/scoring-and-benchmarks.md`；**未用真实复盘数据验证**，面板也没接这层指标。详见下方 R2 条目。 |
 | **G20** | 采完不关浏览器：agent 侧根本没有 close 入口 | ✅ 已闭合（2026-12-05） | 三层都缺：CLI 无 `close` 动词、Sidecar 无 `close` 分支、Rust Management API 无 `/api/browser/close`。唯一的兜底是 idle reaper，而它**只收隐藏采集器**（面板永不回收、被板子接管的采集器也不回收）。详见下方 G20 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
+
+### H7 · 关联度从硬门降为打分维度 ✅ 已闭合（2026-12-02）
+
+**故障模式**：四道硬门的第一道是「关联度：高 / 中 过，低 / 无 毙」。这条门在打分之前就把
+候选删掉了，于是「这一轮有没有值得做的题」退化成一个二值判断，而这个判断没有判据 ——
+判的人只好拿「标题读起来像不像我这个赛道」去填。
+
+**实测代价（2026-12-02 扫榜）**：六榜 249 条，「中餐申遗成功」在抖音第 36、头条第 3，
+是唯一一条能出具体选题的（申遗的落点是「怎么做着吃」这门知识，正好接菌子怎么煮）。
+按旧门它被标成「中餐宏观、关联度低」毙掉 —— 毙的理由和真正该问的问题无关。
+
+**改成什么**（来源 Beav `docs/features/hotspots.md`，用户本轮的明确要求）：
+
+- 关联度打 0–10 分，不再分四档、不再是否有否决权。
+- 综合分 = `0.6 × 热度分 + 0.4 × 关联度分`。热度分：跨平台上榜 = 10；单榜 =
+  `0.6 × 榜位分（10 × (1 - 榜位/榜长)） + 0.4 × 榜内量级分（10 × hot_value / 该榜最大 hot_value）`；
+  无榜位（时令 / 线索 / 历史）= 5 并标「热度未测」。取数通道 `xxapi → 60s → newsnow` 降级。
+- 硬门从四道降到三道：**差异化 / 可行性 / 合规**。风险表（政治 / 灾难 / 未定性）并进合规门，
+  成为热点阶段唯一还带否决权的一节。
+- 关联度低不是「毙」，是「排后面」。整批分都低就明说这一轮全网没有好机会，让人自己判。
+
+**落点**：`agent-templates/sino/.claude/skills/ops-signal/references/hot-riding.md` 第三节
+（判据表换成打分表 + 综合分公式 + 翻车复盘）；`ops-signal/SKILL.md`（判断四项、简报表加综合分列、
+去掉「关联度为门」的话术）；`ops-topic/SKILL.md`（四道硬门 → 三道硬门，保留一段解释为什么关联度不是门）；
+`ops-topic/references/candidate-batch.md` 第五、六节（排序公式 + 口径唯一来源指向 hot-riding）；
+`scripts/sino-template-references.unit.test.ts` 新增断言，钉住「0.6/0.4 公式在、四档门判据表不许回来」。
+
+**为什么不是别的改法**：(a) 保留四档门、只在门内加综合分排序 —— 低 / 无仍在打分前被扔，跨赛道
+热点还是进不来，等于没改；(b) 回到 Easel 只改 sino 一处 —— 会把两份互相矛盾的关联度定义留在
+仓库里，下一轮 Agent 读到哪份看运气。这次两边一起改，出处在 `hot-riding.md` 文件头的改动记录里。
+
+**实战验证（同日，三榜 149 条实拉）**：公式给出的第一名正确（中餐申遗），但暴露出两个缺口，
+当场补进 `hot-riding.md` 第三节：
+
+- **同事件多条没合并规则**。抖音 #5「让世界见识到中餐的厉害」和 #37「祝贺中餐申遗成功」是同一件事，
+  公式把它们当两条独立候选，结果这个事件占了两个名额，其中一条掉到第 5（综合分 4.67）。
+  补：**先并成一条、取它出现的最佳榜位，再算分**。
+- **榜位比例抹掉绝对量级**。头条 #3 的 `hot_value` 4352 万、抖音 #5 只有 920 万，差 4.7 倍；
+  归一到 0–10 后两者只差 0.4 分。补一句边界：**榜位分只用于排序，不能用来断言「谁更热」** ——
+  两张榜量纲不同，归一只保证「同榜内前后可比」。
+
+落点加了 `hot-riding.md` 两句 + `scripts/sino-template-references.unit.test.ts` 一条断言
+（钉住「先合并再算分」「榜位不跨榜断言量级」），测试 31/31。
+
+**全量喂给模型（同日，最终形态）**：方向上试过两版，第二版推翻了第一版。
+
+- 第一版：从 `direction` 派生 6–10 个方向词，先按关键词挑出「看着沾边」的几条再读。
+  当场被否 —— **关键词预筛就是那道刚拆掉的门的另一种形态**。2026-12-02 翻车正是这么翻的：
+  「中餐申遗成功」（抖音 #36）标题读起来像宏观新闻，被筛掉，而它是那一轮唯一能出具体选题的。
+- 第二版（采纳）：**一百多条全量喂给模型，一次出 JSON**。三榜 149 条连链接不到 30KB，
+  没有压体积的必要；先筛一遍就丢一遍信息，而漏掉的那条往往才是唯一的机会。
+
+分工是这一版的要点：
+
+- **算分归代码，判断归模型。** 热度分按合并后的最佳榜位由代码算；模型只给 `relevanceScore`
+  和 `relevanceWhy`。让模型自己算热度分，它会把中游位次说成 S 级。
+- **算一遍综合分和它对一遍**，差 0.1 以上说明模型在编分，以代码为准。
+- **`relevanceWhy` 写不出具体内容的一律退回** —— 写「比较相关」等于没打分。
+- **兜底仍在**：跨平台同时上榜的、任一榜前 10 的，必须在输出里出现，没出现就重问一次。
+
+落点：`hotlist-sources.md`「全量喂给模型，一次出 JSON」一节（输入 schema / 输出 schema /
+四条校验 / 兜底两类）；`ops-signal/SKILL.md`「一次扫多少」改成同一条（只写在 references 里
+扫榜时可能根本没翻到）；`scripts/sino-template-references.unit.test.ts` 钉住
+「全量喂、不许预筛、热度分归代码、合并要有 mergedFrom」。测试 32/32。
+
+**实跑校验（同日，149 条真数据）**：把三榜全量喂进去，按 schema 出 JSON，再用代码复核。
+第一次输出就暴露了设计缺陷 —— **单层 `candidates` 分不开「看见」和「要做」**：
+
+- 模型把体育 / 娱乐类零关联题直接不输出，30 条前 10 只覆盖 24 条 —— 它自己变成了筛子，
+  重演了同一个错。
+- 同时它给每一条都编了 `angle`，包括关联度 1 分的体育新闻 —— 那是凑数，会占掉「一次最多 3 条」
+  的名额，把真正好的挤掉。
+
+改成两层后校验 0 error：
+
+```json
+{ "seen":       [ { "ref": "douyin#1", "relevanceScore": 1, "relevanceWhy": "体育，无关" } ],
+  "candidates": [ { "ref": "douyin#5", "mergedFrom": [...], "angle": "…", "stage": "…" } ] }
+```
+
+`seen` 覆盖全部 149 条（校验器查 100%），`candidates` 只能从 `seen` 里挑 `relevanceScore ≥ 4`
+且有真角度的（校验器查不许有 ≤3 的）。**零关联的短理由（「体育，无关」）是合格输出** ——
+逼它给无关条目凑字数，只会凑出编造的理由。
+
+实跑结果：149 条 → 26 条候选 → 11 条 ≥4 分。第一名「中餐申遗成功」综合分 9.2（跨三榜合并
+抖音 #5 / #37 与头条 #3），第二名 7.42 —— 差距明显，排序站得住。
+
+落点补：`hotlist-sources.md` 输出 schema 改两层 + 校验四条重写；`scripts/sino-template-references.unit.test.ts`
+加断言钉住「seen / candidates 两层、零关联短理由合格」。测试 33/33。
+
+---
 
 ### O1 · 整条链真跑一遍 🚧
 
@@ -85,6 +178,29 @@ signal（热点）是 topic 的输入，排在其前。
 3. **采集器依赖 App 运行。** 17:30 用户手动退 App（`Tray Exit menu clicked`）后
    `hamuna browser` 全断 —— 这不是 bug，是 `browser` 命令的固有前提。O1 后续段（produce/publish）
    必须在 App 开着时跑，否则第一步就撞墙。
+
+**2026-12-02 第二次跑，signal → topic 走通；benchmark 撞登录态整段停。**
+
+| 段 | 结果 | 落点 |
+|---|---|---|
+| signal | newsnow 抖音 30 + 微博 30（13:03 / 12:59）；**零条**与云南 / 菌子 / 火锅 / 食材相关 | 会话内（简报不落盘，H5） |
+| benchmark | **跑不动**：抖音登录态失效。菌彩主页 1058 作品，作品网格返回「服务异常，重新刷新拉取数据」，页头「未登录」 | 无产物 |
+| topic | 走「对标规律 + 12 月时令」，避开已有 7 条 idea 题材；1 条落库 | `topic-fbe161f4`（source=manual） |
+| 选题方案 | 标题 / 封面大字 / 8 镜分镜 / 合规结论 / 3 条待核实 | `memory/topics/dry-mushroom.md`（草稿，非 plan.json） |
+
+**这一轮暴露的两个新 gap：**
+
+1. **对标段唯一硬依赖是抖音登录态，而它失效时没有任何降级路径。** 主页公开可看，但作品网格
+   是两个互相独立的失败面：未登录时页头显示「未登录」、网格显示「服务异常」。`data-collection.md`
+   只写了「不要记 0 条作品」，没写「失效时这一轮该给用户什么」。实际结果是对标段整段空转，
+   选题只能退回用 3 条 active 规则（sampledAt 11-23 / 11-29，仍在 30 天有效期内）——
+   **这不是按设计走，是碰巧规则还没过期**。规则一旦 stale，对标失效就会让选题既无新数据也无旧规律。
+   落点：`memory/2026-12-02.md`；规则本身的降级策略待定（见下方「未闭合」）。
+2. **「选题方案」在 produce 门禁之前没有落盘位置。** `ops-produce` 规定 plan 写
+   `ops/assets/<assetId>.plan.json`，而 assetId 只能从面板「开工」拿；`form` / `formAspect` 又只能人写。
+   所以人没点「开工」时，方案只能以文字草稿存在记忆里（本轮 `memory/topics/dry-mushroom.md`），
+   台账上不留痕。这是当前设计的有意选择（形态=授权凭据，不能由 Agent 开后门），但代价是
+   「人定形态之前的工作」不可检索、不可复核。是否要一个 `ops/proposals/` 之类的草稿区，留待决定。
 
 **还没跑的段**：produce（AIGC 生成 → 撞 O2）、schedule、publish、review。
 这一段跑通只能证明「选题能从真数据里长出来」，证明不了「能出片」。
@@ -129,12 +245,152 @@ signal（热点）是 topic 的输入，排在其前。
 OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`）。
 **凭据区，绝不提交。**
 
+**2026-12-03 · 通道从「二选一」收敛为「媒体中心默认」**（只改文档，未跑真实生成）：
+
+- 生图原来没有明确的通道归属：`generation-channels.md` 把 MCP 工具和 video-canvas 并列，
+  谁开着让用户挑，而出图那一档的示例全是 MCP 工具 —— 结果图文素材的封面 / 配图默认走
+  MCP，同一批内容一半积分在媒体中心、一半在别处，面板上只看得见前一半。
+- 现在**图片和视频都默认走媒体中心**（设置 → 生成通道 连着就走），MCP 工具降为兜底，
+  且换道必须汇报原因。文档落点：`generation-channels.md` §一 / §二 / §3.4 / §3.5、
+  `ops-produce/SKILL.md` 第 2 步与 `video_aigc` 第 4 步、sino `CLAUDE.md`。
+- **`05-OPS.md` 的「`image_text` / `text_only` 一分钱不花在生成上」是错的，已改。**
+  生图同样扣积分，那句话会让 Agent 觉得图文不用看余额。现在口径是「形态是发布形状的
+  授权，不是花不花钱的开关」，plan 确认前先 `hamuna vc credits`。
+- `video-canvas.mjs` 本来就支持 `--kind image`（`create` / `models`），缺的是文档没说。
+  现在 §3.4 明确「图片和视频各看各的模型列表」，§3.5 给出 `--kind image` 的调用形状。
+- **已被 G5d（2026-12-04）取代**：MCP 兜底整条删掉了，不再有「降为兜底 / 换道要汇报」
+  这回事。这一条只留作当时的判断记录。
+
 **还没跑的**：`upload → create → poll → download`。挡在三处，都不在我这边：
 
-1. `form` 是空的 —— 只有人能写（`05-OPS.md`），`video_aigc` 才是付费开关。
-2. `ops/materials/` 不存在 —— 没有真实门店 / 产品资产可投。
-3. 模型 `agnes-video-2.5-flash` **没有 `prompt_format`**，不能在一个 prompt 里写完整分镜序列：
-   一次生成 = 一个文件，且平台不对外给拼接、本机没 ffmpeg → 多个镜头接不起来。
+1. `form` 是空的 —— 只有人能写（`05-OPS.md`），`video_aigc` 是对外形状的授权。
+2. ~~`ops/materials/` 不存在~~ —— **已不成立**，现有 49 条真实门店 / 产品物料。
+3. ~~模型 `agnes-video-2.5-flash` **没有 `prompt_format`**，不能在一个 prompt 里写完整分镜序列：
+   一次生成 = 一个文件，且平台不对外给拼接、用户机器上没 ffmpeg → 多个镜头接不起来。~~
+   **2026-12-04 已解决**：平台仍不给拼接，但 App 现在随包带 ffmpeg / ffprobe
+   （Tauri `externalBin`），`hamuna media concat` 在本机把 N 个分镜接成成片，零积分。
+   见下方「2026-12-04 · 拼接通道补齐」。
+
+**2026-12-04 实测追加（只走了不花钱的部分，仍停在 `form` 门）：**
+
+| 项 | 实测结果 |
+|---|---|
+| `vc status` / `credits` | connected，`https://drama.ai.hamuna.club`，9,998,581 积分 |
+| `$VC upload` | **通了**，真实物料上传拿到数字 id `1039`（`upload` 这一步从此不再是未知） |
+| 视频模型 | 2 个：`agnes-video-2.5-flash`（t2v/omni，5–12s，720P，`generate_audio` 不可开）、`doubao-seedance-2-5-260628`（t2v/i2v/omni，5–10s，720P/1080P/4K，音频可开） |
+| `prompt_format` | **两个模型都没有这个字段** —— 多镜一次成片在当前通道上不存在，不是换模型就有 |
+| 图片模型 | `agnes-image-2.5-flash`，ops=`t2i/i2i`，`refs.image: on max 4`，**能收参考图**（O2 之前标「未核实」的这一项已核实） |
+| 计费 | `per_second`。agnes 1 积分/秒；seedance 2 起，开音频 3、1080P 4、音频+1080P 5、4K 8 |
+| 素材覆盖拼图 | 用 App 内置 sharp 本地拼成四格联系表，**零积分**（`/tmp/video-preview/contact-sheet.png`） |
+
+**因此改了四处文档**（都是「照着写会撞墙」的矛盾）：
+
+1. `generation-channels.md` §3.6 补「两个模型都没有 `prompt_format`」与单镜时长实值；
+   原文档暗示「换成 seedance / h3 写法」就有多镜 —— 本平台**没有** h3，seedance 也没有该字段。
+2. `generation-channels.md` 新增 §3.6b 计费档位，并点明默认模型恒为默片。
+3. `visual-director.md` §六 区分「素材覆盖拼图（本地零成本）」与「生成构图拼图」，
+   前者优先；字段名从 `shots` 改正为 plan schema 里的 `scenes`。
+4. `SKILL.md` 的 `video_aigc` 第 3/4/6 步同步，并明确 `bgmMood` 不是生成参数。
+
+**仍未闭合的**：只剩 `create → poll → download`，等人在面板设 `form=video_aigc`。
+多镜不再是缺口 —— 见下一节。
+
+**2026-12-04 补充：`create → poll → download` 已端到端实测通过**（绕开 `form` 门，直接用
+sidecar 的 `POST /api/admin/video-canvas/token` 取 Bearer，按 `video-canvas.mjs` 的请求形状打平台）：
+
+| 能力 | 模型 | 结果 | 产物 | 耗时 |
+|---|---|---|---|---|
+| 生图 | `agnes-image-2.5-flash` | succeeded，8 积分 | `asset_id 1077`，PNG 1472×2624 | ~12s |
+| 生视频 | `agnes-video-2.5-flash` | succeeded，5s 时长 | `asset_id 1078`，MP4 720×1280 / 5184ms | 150s |
+
+这证明通道本身是通的，`form` 门是**唯一**剩下的阻塞点（它是授权凭据，只能人写）。
+实测里踩到两处形状坑，`video-canvas.mjs` 已经是对的，文档照它写就不会错：
+
+- 创建任务的字段是 **`model_id`**，不是 `model`；传 `model` 返回 `code=10001 模型为必填字段`，
+  看着像「模型不存在」。
+- 响应是 `data.items[]`（每项 `{node_id, task, error}`），不是裸 task；**每个节点单独判**，
+  失败藏在 item 的 `error` 里，HTTP 状态码仍是 200/202。
+
+### 2026-12-05 · O2 收尾实测：`upload → create → poll → download` 全链路真跑
+
+上一节证明的是「用 sidecar 取 token、按脚本形状手打平台」。这一节是**走 `video-canvas.mjs`
+本体**跑一遍完整流程，用来验证脚本而不是验证平台。真实物料、真实积分（5 点）。
+
+| 步骤 | 结果 |
+|---|---|
+| `upload` 真实门店外景图 | asset id `1095` |
+| `create` agnes + `--image 1095` + 9:16 + 5s + 720P | task `1003`，credits 5，pending |
+| `poll 1003 --wait` | succeeded，100%，output `asset_id 1096`，5184ms，720×1280，约 134 秒 |
+| `download` | `/tmp/vc-e2e/shot-01.mp4`，1,375,696 字节 |
+
+**这轮推翻了文档里的一条错误结论：`agnes-video-2.5-flash` 不是默片。**
+
+`generation-channels.md` §3.6b / §3.7 原来写着「`generate_audio` 是 `open: false` →
+这个模型根本没有音轨这一档 → 永远出默片」。实测产物是 h264 + **aac 32kHz 立体声 127kb/s**，
+`volumedetect` RMS -15.2 dB / peak -1.9 dB，`astats` 的 Flat factor 是 0（数字静音会顶满），
+Zero crossings 0.021 —— 是真实音频内容，不是静音占位。
+
+错在把「开关不可控」读成了「没有这一档」。`open: false` 在 `params` 里的含义是**这个参数
+传了会被静默丢弃**（§3.5），不是产物没有该属性。agnes 的音轨随画面一起生成，没有单独计费档。
+要**决定**声音有无、或要 1080P / 4K，才需要换 seedance。
+
+**落点**：`generation-channels.md` §3.6b 计费表 + §3.7 音轨节、`ops-produce/SKILL.md`
+`video_aigc` 第 6 步、以及 §3.6 拼接节里「默片统一走 agnes」那句（agnes 自带音轨，
+「都走 agnes」天然满足「音轨全有」）。
+
+**模型能力刷新**：agnes `refs.image` 实际是 **max 5**（上一节记的是 4，已过期）；
+`generate_audio` 仍 `open:false`，`count` 仍 `open:false` options [1]；无 `prompt_format` 的结论不变。
+
+**仍未闭合**：`form` 门（`config.ops` 是 `null`）。这轮是绕开面板直接打通道，不是走
+`ops-produce` 的正式路径；等人在面板上设 `form=video_aigc` 才算那条路验过。
+
+### 2026-12-04 · 拼接通道补齐（`hamuna media concat`）
+
+**当时的断点**：两个视频模型都没有 `prompt_format`，一个 prompt 只能出一个镜头。
+平台不对外提供拼接，而项目红线禁止依赖用户系统装的运行时（「用户没装 → 功能不可用」），
+于是分镜永远是 N 个独立文件，流水线在「出成片」前一步断掉，而 Agent 会把那批文件
+当成交付物报上去 —— 台账看起来走完了，用户拿到的是碎片。
+
+**决定**：照 Beav 的做法，把 ffmpeg / ffprobe 作为 Tauri `externalBin` 随包分发，
+拼接在本机做。Easel 的方案被否：它 `shutil.which("ffmpeg")` 拿不到就 exit 3，
+还要 Remotion + Chrome Headless + Python 3.11 + Whisper large-v3（3.09GB）+ CUDA。
+
+**为什么不是纯 JS**：2026-12-04 实测，mediabunny 只能做 `-c copy` 等价物，
+把 1080x1920 的段塞进 720x1280 容器**不报错**，播放时画面错乱。而 agnes 只出 720P、
+seedance 出 720P/1080P/4K，混分辨率是常态，必须重编码统一。
+
+**落点**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `scripts/download_ffmpeg.{sh,ps1}` | 新增。两来源（macOS: martin-riedl；Windows 双架构 + Linux: BtbN），每个都校验 SHA-256。gyan.dev 试过又否掉 —— 单连接 11KB/s，119MB 要三小时 |
+| `scripts/ensure_ffmpeg.mjs` | 新增。读 `TAURI_ENV_TARGET_TRIPLE`，串进 `beforeDevCommand` / `beforeBuildCommand`，下完再验一次（`HAMUNA_SKIP_FFMPEG_DOWNLOAD` 会让下载脚本空转 exit 0） |
+| `src-tauri/tauri.conf.json` | `externalBin` 加 `binaries/ffmpeg` / `binaries/ffprobe` |
+| `build_{macos,windows,linux}.sh` | 三个构建入口都在 tauri build 前调下载脚本（macOS 那处必须在 `[6/7]` 重签之前） |
+| `src/server/utils/videoConcat.ts` + `admin-api.ts` `media/concat` 路由 | 拼接实现：每段 `scale/pad/setsar/fps` 归一 + `aresample=async=1:first_pts=0` 对齐 AAC 预延迟，再 `concat=n=N:v=1:a=1` 全量重编码 |
+| `src/cli/hamuna.ts` | 新增 `media concat --segment … --out …`，`CLI_VERSION` 78 → 79 |
+| `bundled-skills/hamuna-cli/SKILL.md` | 新增拼接一节，`SYSTEM_SKILLS_VERSION` 104 → 105 |
+| `generation-channels.md` §3.6 / §3.7、`ops-produce/SKILL.md` | 删掉「没有拼接能力 / 没有通道能把它们接起来」，改成给出命令 + 两条会拒的约束 |
+| `scripts/sino-template-references.unit.test.ts` | 断言从「必须说没有拼接能力」翻转为「必须点名 `hamuna media concat` + 宽高比 / 音轨两条约束」 |
+
+**两条会拒的约束**（写进文档，也钉进了 `videoConcat.unit.test.ts` 的 8 条测试）：
+宽高比必须一致（混拼等于裁掉画面内容）；音轨必须全有或全无（混拼会让音画在无声段错位）。
+
+**仍然没有的**：把**外部**音轨（TTS 口播 / BGM 文件）混进 mp4 的动词。`media concat`
+只让每段自带的音轨跟着拼。文档已改成「没有混音通道」，不再说「没有拼接通道」。
+
+**验证**：Linux x64 真实下载 + 真实拼接通过 —— 720x1280/2s 与 1080x1920/3s 两段
+接成 5s / 720x1280 / h264 / 带音轨，分辨率被归一化到第一段。
+
+**残留**：Windows / macOS 分支只验到「下载脚本逻辑正确」+ 真实 HTTP 探测
+（2026-12-04：BtbN 归档可达、`checksums.sha256` 里能找到对应哈希；macOS 的
+martin-riedl `redirect/latest` 能解析到版本化 URL，`.sha256` 旁挂），没有在真机上
+跑过 `tauri build`。Windows 那次真实下载因网络降到 ~170KB/s、跑到 30MB 时中断，
+未拿到完整归档 —— 断的是网络，不是脚本逻辑。
+
+**许可证已落定**：`src-tauri/resources/FFMPEG-LICENSE.txt`（GPLv3 全文，已提交），
+在 `tauri.conf.json::bundle.resources` 声明。之前担心的「macOS 的 martin-riedl 包内
+没有 LICENSE」不再需要发行前手工补 —— 许可文件与二进制解耦，三个平台共用同一份。
 
 **残留**：`video-canvas.mjs` 的 refresh 分支只在这台机器上跑过一次真自愈；跨机器 / 平台
 换成别的 OAuth 服务器（不同 TTL、不同轮换策略）时，仍需现场核一次 `.well-known`。
@@ -142,41 +398,101 @@ OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`�
 
 ---
 
-### R2 · 复盘加确定性算分层 🚧
+### R1 · 复盘取数：从「读页面文字」换成「读页面自己取回的 JSON」 🚧
 
-**断点**：复盘这一步的结论（互动率、爆款组、提升倍数）全靠 Agent 心算。
-心算的数每次都不一样，没法复核，也没法验证；`--sampledCount` / `--confidence`
-要求结论带分母，而分母现在只能靠嘴说。
+**当时的断点**：`ops-review/SKILL.md`「数据从哪来」只写「进数据页 → `browser read` 取数字」。
+两个硬问题：① 页面上的数字是**约数**（`1.2w`、`10万+`），抖音看板干脆不给收藏数；
+② `browser read` 是整页 HTML → markdown，没有按 selector 取结构化字段的能力，
+平台一改版就得重新认版式。`socialPlatforms.ts` 的 `analyticsUrl` 有类型声明、**没有任何平台填过**，
+所以 skill 只能写「这个字段没核实过，现场找入口」，最后落到「读不到就问用户要」。
 
-**决定：算分落成脚本，不落成 CLI 动词。**
-算分是**纯函数**（输入台账 JSON，输出分析 JSON），不新增状态、不改 CLI surface。
-落成 CLI 动词要 bump `CLI_VERSION` / `SYSTEM_SKILLS_VERSION` 并同步
-`bundled-skills/hamuna-cli/SKILL.md`；落成脚本则随模板分发，Agent 直接
-`hamuna ops list --json | node …scoring.mjs` 就拿到可复算的数。
+**决定**：取数走 `browser net` —— 页面自己会请求数据接口，`net` 读页面已取回的响应。
+不是「替页面再请求一次」（端点带签名，第二遍必然失败）。
 
 **落点**：
 
-| 文件 | 改了什么 |
-|---|---|
-| `agent-templates/sino/.claude/skills/ops-review/references/scoring.mjs` | NEW。确定性算分层：按 `assetId` 去重、互动分 / 互动率、按平台分组、爆款组（组内前 20%）、维度对比（`liftVsGlobal`）、样本量门 |
-| `agent-templates/sino/.claude/skills/ops-review/references/scoring-and-benchmarks.md` | NEW。方法论 + 国内基准 + 六维标尺（数值判据只住这一处） |
-| `agent-templates/sino/.claude/skills/ops-review/SKILL.md` | 「打分与分组对比」一节 + 四段式结论 + 六维归因 + `--confidence` 上限表 |
-| `scripts/sino-review-scoring.unit.test.ts` | NEW。脚本的回归测试（去重 / 爆款组 / 提升倍数 / 样本量门 / 档位混用） |
-| `scripts/sino-template-references.unit.test.ts` | 钉住「SKILL.md 与 reference 说的必须是同一件事」+ 脚本指针不断 |
+- 新增 `ops-review/references/platform-metrics.md` —— 7 个平台的端点 + 字段映射 +
+  已知限制 + 「读之前必须确认的三件事」+「核实一次」的流程。
+  出处标 MatrixMedia（本地参考仓库 `~/Projects/referer/MatrixMedia` 的
+  `dataStats/adapters.js` + `docs/data-stats-design.md` §11，那边在 Chromium 里实测过）。
+- `src/shared/socialPlatforms.ts`：抖音 / 小红书 / 快手 / 视频号 / B 站填了 `analyticsUrl`
+  （知乎 / 公众号没有可读的作品级数据页，`platform-metrics.md` 里也没有它们；
+  头条 / 百家号端点只写在那份 reference 里 —— 注册表没有这两个平台 id）；
+  `analyticsUrl` 的注释改成「入口，不是取数方式」。
+- `ops-review/SKILL.md` 数据来源一节改成 `open` + `net`，指向新 reference。
+- `scripts/sino-template-references.unit.test.ts`：上游清单登记 MatrixMedia，新 reference 进网。
 
-**顺带修的两个真 bug**（同一类缺陷：重复采样没去重 / 两端口径不同源）：
+**顺带修的一个真 bug**：`src-tauri/src/browser.rs` 的 XHR 记录器只读
+`responseType === ''|'text'` 的 `responseText`。创作者后台普遍用 `responseType='json'`，
+那里读 `responseText` 会抛 `InvalidStateError` 被 catch 吞掉 → 记录变成 0 字节 →
+CLI 报「200 with 0 bytes = 请求被拒」，**把一个成功的请求说成登录/风控失败**。
+这正是 `data-collection.md` 教 agent「不许记 0」的那个症状，但根因在这里。
+已补 `json` 分支（`JSON.stringify(xhr.response)`）。
 
-1. `deriveReviewView` 把同一条素材的 3 条 review（+24h / +72h / +7d）求和 →
-   面板「总播放」按三倍虚高、「复盘过几条内容」也虚高。改成按 `assetId` 只留
-   `createdAt` 最新的一条（台账里三条都还在，曲线仍然看得见）。
-2. `hamuna ops list review` 人类可读行的 `interactions` 不含 `saves`，
-   而面板的 `totalInteractions` 含 → 同一份数据两处显示不同的数。
+**未完成的（这就是它还 🚧 的原因）**：
 
-**未完成**：
+1. **端点一条都没在本机 webview 复测过。** App 没在运行，`hamuna` 报
+   `Cannot find bundled Node.js runtime`，实测做不了。文档里每条都标了「未实测（2026-12-01）」，
+   用之前必须按「核实一次」跑一遍，通过后改成「实测 <日期>」。
+2. **分页只有「点下一页」这一种驱动方式。** 抖音 / 快手的游标分页要靠页面自己发请求，
+   我们没法在页面里发 fetch —— 拉全量作品列表要滚动/翻页并逐页 `net --index`，
+   N 页 = N 次读。是否值得，等实测出一次真实耗时再定。
+3. **`responseType='blob'` / service worker 发出的请求仍然抓不到正文。**
+   若某平台正文一直 `bodyBytes=0` 而页面数字正常，先怀疑这两条。
 
-- **未用真实复盘数据验证。** 台账里还没有真 review，脚本只在 fixture 上跑过。
-  等复盘取数端点复测后回来验并闭合。
-- 面板还没接这层指标（爆款组 / `liftVsGlobal`），暂时只在 CLI 与 skill 里可见。
+**为什么没有走「加 `browser eval` 动词」这条路**：那能一次性解决页面内 fetch / 读 cookie /
+复用页面签名函数，但同时开了一个「页面里跑任意 JS」的新权限面，需要和 `submit` / `publish`
+同级的审批设计。复盘的取数需求用 `net` 已经能满足 —— 先不在不知道卡在哪的时候扩权限面。
+真正的判断依据来自第 1 条实测。
+
+---
+
+### R2 · 复盘加确定性算分层 🚧
+
+**当时的断点**：`ops-review` 只有「录数据 + 提炼规律」两步，中间没有算分。
+「互动率」「爆款组」「提升倍数」这类数全靠 Agent 心算，而 `--sampledCount` / `--confidence`
+要求结论带分母 —— 分母现在只能靠嘴说。同一个台账、同一批数据，两次复盘能得出两个百分比，
+而且都不报错。
+
+**决定**：算分落成脚本（`references/scoring.mjs`），不落成 CLI 动词。
+CLI 动词要付 `CLI_VERSION` / `SYSTEM_SKILLS_VERSION` / `bundled-skills/hamuna-cli/SKILL.md`
+一圈版本仪式，而算分只读不写台账 —— 它要的是「同一份台账永远给出同一个答案」，
+这件事脚本自己就做到了。纯文档更不行：文档里的公式 Agent 会自己算，算一次一个样。
+
+**落点**：
+
+- 新增 `ops-review/references/scoring.mjs` —— 按 `assetId` 去重 → 取最近三个发过东西的 run
+  → 按平台分组 → 算互动分 / 两个互动率口径 → 圈组内前 20% 爆款组 → 形态 / 发布时段 / 轮次
+  三维分组对比（`liftVsGlobal`）→ 样本量门 → 采样档位混用告警。stdin 收台账，stdout 出 JSON。
+- 新增 `ops-review/references/scoring-and-benchmarks.md` —— 算分公式、去重铁律、样本量门、
+  跨平台不可比、国内平台基准、Easel 六维内容标尺、Beav 四段式复盘结构。
+  出处标 Easel（`social_stats.py` / `aggregate.py` / `benchmarks.md` / `postmortem-dimensions.md`）
+  ＋ Beav（`quality.rs` / `weekly-retro`）。
+- `ops-review/SKILL.md`：「每天做什么」三步 → 四步（插入算分）；新增「打分与分组对比」
+  （数字从脚本来，不许心算）与「六维归因」；「提炼规律」改成 Beav 四段式；
+  `--confidence` 上限表按样本量给；「不要做」加「不心算」。
+- `scripts/sino-review-scoring.unit.test.ts`（新）—— spawn 真脚本跑夹具，钉住去重、
+  爆款组、`liftVsGlobal`、分母为 0 给 `null`、样本量门、档位告警。
+- `scripts/sino-template-references.unit.test.ts` —— 新 reference 进网；
+  新断言「复盘的判据只有一份」（SKILL.md 与 reference 说的必须是同一件事）
+  ＋「算分脚本随模板分发，SKILL.md 指向它」。
+
+**顺带修的两个真 bug**（同一个成因：重复采样未去重 / 口径不同源）：
+
+1. `src/shared/ops-derive.ts::deriveReviewView` 把同素材的三条 review **求和** ——
+   面板「总播放」按三倍虚高，「复盘过几条内容」也虚高。`deriveRunView` 用 `find` 取
+   **第一条** review（24h 档）当这一轮的成绩。现在两边都按 `assetId` 取 `createdAt` 最晚的一条
+   （`latestReviewsByAsset`）。台账里三条都留着 —— 去重只发生在派生层，曲线还得看得见。
+2. `src/cli/hamuna.ts` 人类可读的 review 行 `interactions` **不含 `saves`**，
+   而 `deriveReviewView::totalInteractions` 含 —— 同一个「互动」在两处是两个数。
+
+**未完成的（这就是它还 🚧 的原因）**：
+
+1. **没在真实复盘数据上验过。** 脚本跑得动 ≠ 结论可信：权重（播放 0.1 / 赞 1 / 评 2 / 转 3 / 藏 2）
+   和爆款组比例（前 20%）都是搬来的，没在 sino 自己的数据上对过账。等 R1 产出真 review 后
+   回来验并闭合。
+2. **面板还没接这层指标。** 面板目前只有总量与排行榜，算分层的结果还没进 UI。
+   什么时候搬，取决于 R1 先产出多少真实 review —— 样本不够时面板上的提升倍数只是噪音。
 
 ---
 
@@ -211,6 +527,8 @@ OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`�
 
 **当时的断点**：`ops-topic` 输入表里「对标账号」一栏只写「看对手最近在做什么」，没有「取流量最好的 M 条」这个动作。
 
+**落点（2026-12-02 补）· 判据从「猜 URL」变成结构化 `kind`**：G1 的消费端一直写「`sourceRefs` 是作品链接的那几条」，但 `sourceRefs` 当时是裸字符串数组，没有东西能区分「作品」和「主页」—— 两份 skill 对同一字段给出相反定义（`ops-topic:162` 说对标填作品、`ops-benchmark-analysis:174` 说必须填主页），agent 只能按各自读到的那份做，台账里就同时混进了主页和「URL + 日期 + 说明」的整段笔记。修法不是再加一条「请填作品链接」的劝告，而是让 URL 自己带类别：`sourceRefs` 改成 `[{url, kind}]`，`kind` ∈ `work` / `profile` / `other` **由 Rust store 从 host + path 派生，写者传什么都覆盖**。于是「kind 和 URL 不一致」这个状态在结构上不存在，不需要校验去兜。老台账的裸字符串读时重新分类，`other` 是它们的落点；写侧只校验**这一次真的传了 `sourceRefs` 的那次写**，避免拿新规则把老台账锁死。落点 `src-tauri/src/ops_store.rs`（`OpsSourceRefKind` / `classify_source_url` / `validate_source_ref`）、`src/shared/ops.ts`、两份 SKILL.md、`bundled-skills/hamuna-cli/SKILL.md`、`docs/OPS-VIEW.md`，parity 测试钉住两侧枚举。
+
 **增量（2026-11-29）· 空响应 ≠ 没数据**：G1 依赖的精确互动数只能从 `browser net` 读页面自己取回的 JSON。但抖音 `/aweme/post/` 在登录态不被接受时返回 200 + 0 字节（页面显示「服务异常」），旧 `net --index` 把这种响应当 `(empty body)` 打印，agent 读成「这号没作品」→ 拿编的 0 往下做，正好是「下游拿空输入照常跑完」这个断点。修在 CLI 读侧：0 字节且 200 = 请求被拒，点名登录墙、作品数标未知，禁止记 0；平台从 URL 的 cookie 域反推（数据域名 `www.douyin.com` 与发布域 `creator.douyin.com` 不同）。落点 `src/cli/hamuna.ts::formatNetBody` + `--index`/列表输出 + `data-collection.md`。**注意：这只堵了「静默骗成 0」，没解决「为什么被拒」**——sino profile 拿真 cookie 仍被拒（设备级风控），采集通道本身仍不通，O1 跑起来会继续撞。提交 `7c2eaa65`。
 
 ---
@@ -224,7 +542,8 @@ OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`�
 「建」它等于新造一套模板带任务的机制，为一个可以不要的能力加一整个概念。
 
 改法：把「定时任务」的措辞全部撤掉。`hotlist-sources.md` 明写「没有热点定时任务」；
-`ops-signal/SKILL.md` 明写「没有定时任务替你扫」。无人值守轮次真要扫时走 `curl` + newsnow 通道。
+`ops-signal/SKILL.md` 明写「没有定时任务替你扫」。无人值守轮次真要扫时走 `curl` 打 xxapi
+（降级到 60s / newsnow，见 H8）。
 
 **当时的断点**：`ops-topic/SKILL.md:40` 写「等定时任务产出的简报」，而全仓库 grep `sino-hotspot-topic` 零命中。
 Agent 会一直等一个不会来的东西，或者每轮重扫。
@@ -237,6 +556,41 @@ Agent 会一直等一个不会来的东西，或者每轮重扫。
 看起来和今天的榜一模一样，拿它选题会产出一条过期选题且没人看得出。
 
 下一轮没有简报 = 重扫一遍，代价是一次 `browser open` + `browser read`。
+
+### H8 · 取数只写了 newsnow，`hot_value` 从没真正进过公式 ✅ 已闭合（2026-12-02）
+
+**故障模式**：`ops-signal/SKILL.md` 的「两条取数通道」表里，无人值守那一行只写 newsnow。
+60s / xxapi 写在 `references/hotlist-sources.md`，扫榜时未必翻到 —— 于是 Agent 按 skill 走
+只会拿 newsnow，而 newsnow **不给热度值**，只有 `title` / `url` / `id`。热度分公式里
+写着的「量级」这一项因此从来没被算过：每一轮都退化回纯榜位，`hot_value` 一次也没进过任何判断。
+
+这不是依赖多少的取舍。没有量级就没有排序，没有排序就没有取舍 —— 2026-12-02 那次把
+「中餐申遗成功」筛掉，表面上是关键词预筛（见 H7），底层是**根本不知道自己错过了多大的量级**。
+
+**改法（用户本轮要求：xxapi 首选 + 热度值进公式）**：
+
+1. 通道顺序改为 `xxapi → 60s → newsnow`。对照 Easel 源码 `easel/trends/builtin.py:15`，
+   它每平台就是 `xxapi 优先 → 60s 兜底`，sino 上一轮写反了。同日实测 60s 三个端点全部
+   `429 / error code 1027`（IP 限流），xxapi 四个全 200 —— 顺序不是拍脑袋。
+2. 热度分公式从纯榜位改为 `0.6 × 榜位分 + 0.4 × 榜内量级分`。
+   - 榜位分 = `10 × (1 - 榜位/榜长)`，跨榜可比（榜首恒 9.8，榜尾恒 0）。
+   - 榜内量级分 = `10 × hot_value / 该榜最大 hot_value`，**只在同一张榜内归一**。
+
+**为什么量级分不跨榜**（这一步试错过）：四张榜的 `hot_value` 头尾比差异巨大 —— 抖音 1.6 倍、
+微博 13.8 倍、百度 2.5 倍、头条 134 倍。放同一个分母归一会让抖音每一条白拿高分
+（抖音 #49 得 6.3 分，高于头条 #25 的 4.9 分，而两者绝对量级根本不可比）。
+初版还试过 `√(hot_value / max)`，实测发现 √ 是**抬高**低值而非压低，且掩盖了榜单分布差异，
+已改成线性归一。
+
+**落点**：`hot-riding.md` 第三节（公式 + 四榜分布表 + 跨榜不可比的实测论证）；
+`hotlist-sources.md`「怎么读」（xxapi 端点字段映射表、`bilibilihot` 不能当榜源的实测、
+B站 / 头条官方接口、降级顺序）；`ops-signal/SKILL.md`（通道表补热度值、降级链、
+`hot_value` 中文量级串先归一）。
+
+**测试契约同步**：`scripts/sino-template-references.unit.test.ts` 原先钉的
+「只用来排序，不用来断言『谁更热』」是旧公式的措辞，已换成钉**不变量**
+（`只在同榜内算` + `拿热度分说「头条那条更热」仍然是错的`）—— 约束没放松，钉的是
+「量级分不许跨榜」，不是某一句具体的话。35/35 通过。
 
 ---
 
@@ -274,6 +628,12 @@ Agent 实际执行的只有 5 行来源列表，等于「一次评估眼前撞�
 顺带修掉三处「文档对着不存在的东西说话」：`--source` 曾写成
 `system | clue | evolution`（Rust 枚举只有四个值，写别的会被拒）；
 `--competitor` 在命令示例里但 `OPS_FIELDS.topic` 没有，写了被静默丢弃。
+
+**落点（2026-12-02 补）**：上面那次只改了文档，CLI 从没真拦过 —— 台账里就是有三条
+`angle` 为空的选题（`topic-72ae87fd` / `dffe2aa7` / `bead7901`）。`buildOpsItem` 原先
+只判「flag 出现过」，`--angle ""` 照样过。现在 `OPS_FIELDS.topic.angle` 带
+`required: true`，且必填字段多判一层「内容不能空白」（update 也拦，否则一次 update
+就能把必填清回去；未传仍算「不改」）。回归测试在 `src/cli/hamuna.unit.test.ts`。
 
 ### G2 · 三条候选里自我批判选一条 ✅
 
@@ -335,15 +695,512 @@ Agent 实际执行的只有 5 行来源列表，等于「一次评估眼前撞�
   `capabilities.params` 只认 `open: true` 的（`open: false` 静默取默认值）；
   `outputs[].url` 可能是相对路径 `/files/...`，直接 `fetch` 会抛 `Failed to parse URL`。
 
+### G5c · 第二条出片通道：lemo 代码渲染 ✅（2026-12-04）
+
+**断点**：媒体中心只会「生成看起来像实拍的画面」。知识讲解 / 数据 / 科普 / 风格化概念片
+没有一条能走的路，`video_clip` 因此被硬关掉（文档写「暂不支持」，面板撤掉选项）——
+关掉是对的，但等于承认这一类选题做不了。
+
+**落点**：随包 `lemomo-ai/lemo-opuscar`（headless Chrome 逐帧渲染 + ffmpeg 编码，99 个风格包）。
+
+| 层 | 落点 |
+|---|---|
+| 插件适配层 | `bundled-plugins/lemo-opuscar/`（进 Git） |
+| 运行时暂存 | `src-tauri/resources/lemo/`（gitignore，构建期由 `scripts/prepare_lemo_runtime.mjs` 准备） |
+| 用户目录 | `~/.hamuna/lemo/`（sidecar 启动时后台建，可写；包内那份只读，见 `docs/bundled-lemo.md`） |
+| 插件注册 | `src/server/plugins/bundled-seed.ts`（照 `mcp-bundled-seed.ts` 的 merge 契约） |
+| 运行时定位 | `src/server/lemo/runtime.ts` + `agent-session.ts` 注入 `LEMO_OPUSCAR_HOME` / `PLAYWRIGHT_CHROME` |
+| 路由 | `ops-produce/references/generation-channels.md` §〇 |
+| `video_clip` | `ops-produce/SKILL.md` + `05-OPS.md` + `OpsForms.tsx` 重新打开 |
+
+**路由靠 ops-produce 显式表，不靠收窄插件 description。** 判断顺序写死：
+① 画面里有没有必须保持原样的真实产品实拍 → 有就走媒体中心（lemo 画不出真实产品）；
+② 没有、且是「讲清楚一件事」→ lemo；③ 用真实档案影像剪一支 → lemo 的 Edit & Documentary。
+用户裁决过：插件保持全局默认启用、上游 description 原样，争用靠这张表消解。
+
+**画幅不新增推断**：`formAspect` → `--size`（`9:16`→`1080x1920` / `1:1`→`1080x1080` /
+`16:9`→`1920x1080`）。lemo 的 `takeSize()` 原生收任意偶数宽高，不需要转码。
+
+**NC 限制如实写明没有机械约束**：lemo 的风格与指南是 CC-BY-NC-4.0，台账没有商业字段，
+判断依据只有 `note` / `brief`，拿不准问人。文档里**不许**写成「已强制」。
+
+**已验证（2026-12-04，Linux x64）**：
+
+- 构建期 `prepare_lemo_runtime.mjs` 跑通并幂等（第二遍 0.2s）；产物 `library 63M / chromium 214M
+  / python 334M / wheels 65M`。
+- `ensureLemoRuntime()` 首次建 9.9s（拷贝 20MB 库 + 建 venv 装 9 个 wheel），第二遍 0.00s 复用。
+- 从 `~/.hamuna/lemo/library` 端到端出片：`1080x1920` 与 `1920x1080` 各一支 3s h264，`ffprobe`
+  确认宽高正确 —— 横竖屏不需要转码。
+- 插件 seed：临时 HOME 下首次写入 `lemo-opuscar@bundled` + `enabledPlugins=true`，第二遍无写入。
+- 卸载守卫：`uninstallPlugin('lemo-opuscar@bundled')` 抛 `BUNDLED_PLUGIN`，目录不变；
+  单测 `src/server/plugins/store.uninstall-guard.unit.test.ts` 三条（`builtin` 标记 / 剥掉标记后按
+  路径兜底 / 普通插件照常能卸）。
+- **全局启用 ≠ 会话启用**（本轮补的第二个洞）：`getDefaultEnabledPluginIdsForWorkspace` 原来对
+  「Agent 没选过」返回 `[]`，而 `getEnabledPluginSdkConfigs([])` 把一切都过滤掉 —— 结果是
+  设置页显示「已启用」，SDK 会话里一个插件都没注入。改成 `undefined`（没选过）回落到全局可见
+  列表，显式 `[]`（用户全关了）仍然尊重。单测见 `workspace-path-identity.unit.test.ts`。
+
+**语音档补全（2026-12-04 第二轮）**：首轮只装 `requirements.txt` 核心档，`tts.py` /
+`tts_zh.py` / `asr_check.py` 三个 import 全失败 —— `video_clip` 只能出默片，旁白和字幕时间
+都拿不到。补的是三件事：
+
+1. `prepare_lemo_runtime.mjs` 同时装 `requirements.txt` + `requirements-voice.txt`，并且
+   **必须带上 `requirements-music.txt`**：`core/audio/pluck.py` 顶层就
+   `from numba import njit`，缺配乐档等于「能出画面但配不出乐」。pip 的 `--platform` 改成
+   **每个 triple 一族 tag 的列表**：语音档的 `onnxruntime` / `ctranslate2` / `av` 只发
+   `manylinux_2_27`+ / `macosx_13_0`+，单个旧 tag 会 `ResolutionImpossible`；而多族 tag 混写
+   会在 macOS 目录里落下 `win_amd64` 的 wheel。macOS 用 `macosx_14_0_*` 对齐
+   `tauri.conf.json::minimumSystemVersion`。
+2. Kokoro 模型（`voice.tar`，337MB，不是 pip 包）从 `tools/assets.json` 的 `packs.voice`
+   取 SHA-256 下载，只留 `kokoro-v1.0.onnx` + `voices-v1.0.bin` 两个文件。
+3. `runtime.ts` 三档一起装；模型不进用户目录拷贝，和 `node_modules` 一样 symlink 到包内
+   只读副本（Windows 退化为硬链接）。幂等戳加 `voiceTier` + `requirements` 字段 —— 首轮那种
+   只有核心档的 `~/.hamuna/lemo`，以及依赖档清单改过之后的老暂存目录，都会被判不通过、
+   自动重建一次。
+
+**验证（Linux x64）**：离线 wheelhouse 49 个 / 238M，`--no-index` 建 venv 后
+`kokoro_onnx` / `edge_tts` / `faster_whisper` 三个 import 全通；`tts.py` 中文与英文各出一组
+wav，`asr_check.py` 对英文逐词全过、对中文相似度 ≥0.875（模型听错同音字，属预期，
+用 `asr` 字段声明）；`ensureLemoRuntime` 加语音档后首次 16.1s、第二遍 0.0s 复用；
+从核心档旧 stamp 升级会重建。
+
+**剩余风险（不假装解决）**：`asr_check.py` 的 Whisper 模型仍是唯一需要联网的一环
+（`small` ≈480MB，首次运行从 HuggingFace 下；国内设 `HF_ENDPOINT=https://hf-mirror.com`，
+或 `--model <本地目录>`）。不随包的理由：它是唯一一个**只用一次、且能离线替代**的资产，
+塞进包里等于每平台再加 480MB；SKILL.md 已写明失败时的两条绕法。
+mino / IM / 定时任务的会话里，用户说「做个视频」时 lemo 的 skill 仍会与别的技能竞争；
+上游 description 很长，会给所有会话加 prompt 税。
+Windows 上 `mux.sh` 要 `sh`，真机未验，不通时退化为「lemo 通道不可用」而非错误产物。
+macOS 公证未验（本机是 Linux），`build_macos.sh` 已扩展重签 `chromium/` + `python/`。
+**Linux 上带旁白的成片也出不来**：`mux.sh` 硬校验 ffmpeg ≥7，而随包那份被 append 在
+`/usr/bin` 之后，解析到系统的 6.1。无声片不受影响。详见 G19 残留 #3。
+
+### G5d · 通道从「MCP 兜底」收敛为「各形态一条专属通道」 ✅（2026-12-04）
+
+**当时的断点**：`generation-channels.md` §一 把 MCP 工具（`mcp__multimedia-creator__` 的
+`agnes25_*`）写成媒体中心的兜底 —— 媒体中心没连就回落到它。这条兜底本身有三个问题：
+
+1. **计费口径分裂**：媒体中心按张 / 按秒扣积分，面板上看得见；MCP 工具费用跑到别处，
+   同一批内容一半账单在这里一半在那里。
+2. **产物落点不同**：MCP 工具写它自己的输出目录，和 `$VC download --out ops/assets/...`
+   不是一条路，§五 的「产物落盘」对它不成立。
+3. **它和 lemo 抢 `video_aigc`**：§〇 原来写「知识讲解 / 数据 / 科普 / 风格化概念片走 lemo」，
+   而 `form` 是人定的授权凭据（`05-OPS.md`），不是按题材挑工具。两套判据并存 → Agent 可能
+   拿着 `video_aigc` 去走 lemo，产出一支风格完全不同的片子。
+
+**决定**：通道与 `form` 一一绑定，没有第二条候选。
+
+| `form` | 通道 |
+|---|---|
+| `image_text` / `image_only` | 媒体中心 `--kind image` |
+| `video_aigc` | 媒体中心视频，**唯一** |
+| `video_clip` | lemo，**唯一** |
+
+未连接 / 库不在时**停下报人**，不换通道、不降级。
+
+**落点**：`generation-channels.md` §〇（重写为形态→通道表）、§一（删 MCP 兜底整节）、
+§二（删 MCP 参考图段）、§四（失败路径改成「报人并停」）；`ops-produce/SKILL.md`
+`video_aigc` 段删掉「走 lemo 更对」整段；sino `CLAUDE.md` 两段合并为一条。
+
+**保留的**：`edge-tts` 仍是唯一的配音来源（`generation-channels.md` §3.7 提到「没有混音
+通道」），但它不在生成通道里，不受这条收敛影响。**注意**：原文 §一 的 MCP 三档表把
+`edge-tts` 和 `gemini-image` 一起列在兜底里，删表时两者一并消失；`edge-tts` 的用法
+本文件本来就没教（只说「合不进 mp4」），不需要补。
+
+### G5e · 形态可以交给 Agent 定；封面文字改本地合成 ✅（2026-12-04）
+
+**断点一：形态卡在一道人手上。**
+
+`form` / `formAspect` 是付费授权凭据，store 只让人那扇门写。这在「用户每次都盯着」时是对的，
+但用户的实际要求是「让 Agent 自己判断填写，不要人参与」—— 于是每一轮都卡在
+「先在面板上选形态」，`ops-produce` 根本进不去。
+
+**决定**：加一个全局设置项 `ops.agentMaySetForm`（设置 → 发布授权 → 运营），
+形状和 `socialAccounts.*.autoPublish` 一模一样：缺省关，开了这台机器上所有工作区都算。
+
+- 为什么放**全局**而不是台账：它的含义是「这台机器允不允许 Agent 自己花钱定形态」，
+  和工作区无关。放台账里，用户在 A 工作区授权过，B 工作区又得再来一遍。
+- 为什么和 `form` 的「授权凭据」定位不冲突：授权凭据的意思是**谁在授权**，不是
+  「永远只有人」。开关就是人给出的常驻授权，比每条点一次更接近真实意愿。
+- 为什么不开时不换个写法绕：Rust 侧 gate 在 `upsert_topic` 里，报错里写明「only the user
+  can set…」。绕过它（先建无 `form` 的选题再 update）等于把授权作废。
+
+**断点二：封面文字交给图片模型写。**
+
+图片模型画中文几乎必然错字、缺笔画、糊成一团，而且是一次性付费生成 —— 错了只能重花一次。
+`visual-director.md` 原来只写「用 SVG 叠字」，没有脚本，每轮手写一套 px，换画幅就崩。
+
+**决定**：底图**不含任何字**（prompt 硬要求），文字由本机 sharp 叠。
+
+- 新脚本 `ops-produce/references/cover-text.mjs`：字号按短边 6.5% 算，三个画幅同一份命令；
+  描边颜色按字色相对亮度**反向**取（白字配亮描边、黑字配暗描边）。6.5% 是实测值，4.5%
+  在手机缩略图上要凝神才认。
+- `cover-base.png` 留着：换文案重叠不花第二次积分。
+- `generation-channels.md` §3.8 是完整命令，`visual-director.md` §五 指过去，不重复写。
+
+**断点三：通道判据还是「形态决定」，但形态现在可以由 Agent 定。**
+
+Agent 能自己定形态之后，「形态决定通道」退化成同义反复 —— 它想用 lemo 就定个 `video_clip`。
+所以判据换成**内容是不是商业内容**：商业视频只走媒体中心（lemo 是 CC-BY-NC-4.0，
+商业内容用它就是侵权），非商业视频只走 lemo（媒体中心按秒扣积分，做纯讲解既贵又画不像）。
+图片另说：`image_text` / `image_only` 只有媒体中心一条，与商业性无关 —— lemo 只出视频。
+`form` 和题材对不上 → 停下报人，既不许自己改形态，也不许硬按 `form` 走。
+
+**落点**：`src-tauri/src/ops_store.rs`（`upsert_topic` 加 `agent_form_grant` 参数、新增
+`agent_may_set_form()` 与 `upsert_item_with_grant`，两个测试分别钉住有 / 无授权）；
+`src-tauri/src/config_io.rs`（`read_agent_may_set_form`）；`src/shared/config-types.ts`
+（`AppConfig.ops`）；`PublishAuthorizationSection.tsx`（第三个开关，抽 `GrantRow` 复用）；
+两个 locale 的 `settings.json`；`generation-channels.md` §〇 + §3.8；`visual-director.md` §五；
+`ops-produce/SKILL.md`（形态门禁 + `video_aigc` 通道理由 + 封面合成）；
+`agent-templates/sino/CLAUDE.md`；`.claude/rules/05-OPS.md`；
+`scripts/sino-template-references.unit.test.ts`（新增商业性轴与封面合成的断言）。
+
+**没解决的**：商业性只能从 `topic.note` / `direction.brief` 判，台账里没有这个字段，
+**没有机械约束**，拿不准只能问人。
+
+### G5f · 图文没有设计系统，出的还是「一张 AI 图」 ✅（2026-12-04）
+
+**断点一：`image_text` 指向媒体中心生图，出的不是图文。**
+
+G5d 把通道收敛成「形态 → 通道」，表里 `image_text` / `image_only` 一行写的是媒体中心
+`--kind image`。那个动词出的是**一张生成画面**，文字得靠 prompt 让模型写 —— 中文必然糊。
+用户要的是「漂亮的多图拼接 + 文字显示在图上」，那是排版产物，不是绘画产物。
+
+**决定**：图文不出「正常 AI 图」。交付物是**有设计感的多图卡片**，文字和版式是主体，
+画面是配料。设计权威 = `huashu-design`（MIT，随包进 `bundled-skills/`）。
+
+- 排版（网格、字阶、色彩、留白）走 huashu 的小红书模块，**不花积分**。
+- 真实画面（产品图、门店、实拍）从 `ops/materials/` 取；纯氛围 / 纹理 / 图解本来就用
+  CSS + SVG 画，不进模型。
+- **AI 生图只在缺一张必须有的真实画面时补，且必须带参考图**；生成的画面里不许有字。
+
+**断点二：huashu 的 Python 渲染器在这个 App 里跑不了。**
+
+`xhs_render.py` / `polish.py` / `design_lint.py` 都要 Python 版 playwright，随包 lemo venv
+里没有。但 App **已经随包带了** playwright-core + chromium（`agent-session.ts` 无条件注入
+`PLAYWRIGHT_CHROME` / `LEMO_OPUSCAR_HOME`），所以移植一个 Node 版渲染器，零新增依赖。
+
+**决定**：新增 `bundled-skills/huashu-design/scripts/xhs_render.mjs`，是 `xhs_render.py`
+的移植。保留它全部硬检查（字号底线 / 字出页面 / 长卷跨缝 / 字压字），✗ 即 exit 1。
+
+**断点三：画布写死 3:4，和 ops 的三档画幅对不上。**
+
+huashu 小红书规范是 1242×1660（≈3:4），ops 是 `9:16` / `1:1` / `16:9`。写死 3:4 意味着
+每个模板都要同步维护两份尺寸，或者出图永远是错的画幅。
+
+**决定**：**画布由 HTML 决定**，渲染器不写死。`.xhs-page` 写成 1080×1920 就出 9:16，
+写成 1242×1660 就出 3:4。单张按自身 `getBoundingClientRect()` 截图；只有长卷
+（`.xhs-strip`，横向 1242×N 排的）推不出页宽，才用 `--width`（默认 1242）。
+
+字号底线按 1242 宽定义（正文 42px / 标签 32px），**按实际画布宽等比换算** —— 否则
+1080 宽的画布会拿 1242 的尺子放过偏小的字。
+
+画幅映射（写进 `generation-channels.md` §3.9，仍然只认 `topic.formAspect`）：
+
+| `formAspect` | 画布 | 换算后的底线（正文 / 标签） |
+|---|---|---|
+| `9:16` | 1080×1920 | 36 / 28 |
+| `1:1` | 1080×1080 | 36 / 28 |
+| `16:9` | 1920×1080 | 58 / 44 |
+
+**断点四：形态分配没有输入，Agent 只能猜视频占比。**
+
+「除了视频，其余都做图文」这条规则成立的前提是**知道一周有几条视频**，而 cadence
+那一格只写了「一周几条」，没写其中视频几条。Agent 遇到这个空格只能自己补一个
+「合理的」比例 —— 用户没说，那就是编的。
+
+**决定**：冷启动追问「一周几条视频」，写进 `direction.cadence`。**没填按零条视频算，全做图文**；
+用户说「都行」也按零条算，并在汇报里说一句。视频内部再按商业性分通道（G5d 的判据不变）。
+
+**落点**：
+
+- `bundled-skills/huashu-design/`（新增，随包 skill，含 `xhs_render.mjs` 移植）
+- `src/shared/systemSkills.ts` + `src-tauri/src/commands.rs`：`SYSTEM_SKILLS_VERSION` 105 → 106。
+  **必须两边逐字相等**，只 bump 一边 = 所有 managed workflow 的派发被整批拒掉；Rust 侧注释写明了
+  「106 为什么是 106」（新 skill 不 bump 就不会 seed 到已安装的机器）。
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：§〇 表
+  `image_text` / `image_only` 一行改向 huashu；新增 §3.9（要什么→走哪、画布映射、出图命令、
+  素材来源四条、AI 生图三条限制、设计纪律、huashu 里跑不了的脚本清单）。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：图文段从 3 步改 7 步，
+  开头点明「交付物是有设计感的多图卡片，不是「正常 AI 图」」。
+- `agent-templates/sino/.claude/rules/03-USER.md` §6：cadence 加「其中视频几条」一格。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md` 第 4 步、
+  `references/pillar-and-cadence.md`：冷启动必须问视频占比，没填按零条算。
+- `scripts/sino-template-references.unit.test.ts`：加两个用例钉住通道文案与画布不写死
+  （断言 `xhs_render.mjs` 里不再有 `const W = 1242` / `const H = 1660`）。
+
+**没解决的**：
+
+- **三方向门在无人值守会话里跑不动。** huashu 要求先出三个设计方向给人选，定时任务 / IM
+  里没人选，只能按「弱 runtime 降级」走单方向 + assumption 清单。这条是文档约定，没有机械约束。
+- **huashu 自己的 `SKILL.md` 没裁剪。** 它仍写 `$HD` 相对路径和 `polish.py` / `design_lint.py`
+  等在本 App 里跑不了的脚本。sino 侧 §3.9 已声明哪些能用哪些不能用，但直接读 huashu SKILL.md
+  的会话会被误导。
+- **`xhs_render.mjs` 的硬检查是 JS 内联的**，和 Python 版是两份实现，上游改规则时不会自动同步。
+
+### G23 · 出站敏感信息没有闸门 ✅（2026-12-06）
+
+**当时的断点**：合规关只查「这条内容会不会被平台处理」——违禁词、极限词、医疗功效。
+没有任何一处查「这条内容会不会把我们自己的东西泄出去」。文案是模型写的，而模型读过
+system prompt、工作区路径、环境变量名；它把这些写进标题或正文时，发布就是一次收不回来
+的外泄，两道人工读的闸却只关心读者会不会举报。
+
+**为什么不是「在 prompt 里叮嘱别泄露」**：模型漏一次就失效一次，代价不可逆（平台已发出，
+可能已被抓取）。规则得是机械的、能重跑的、有退出码的。
+
+**为什么规则按本项目重写而不是搬 Easel**：Easel 那份拦的是小红书的内部域名和它自己的内网
+地址，和我们的秘密集合几乎不相交。真正会从 sino 漏出去的是 `sk-ant-` / `sk-proj-` 开头的
+key、`ANTHROPIC_*` / `HAMUNA_*` 这类环境变量名、`~/.hamuna/...` 这条本机路径、
+`127.0.0.1:<port>` 与 `api.anthropic.com`。
+
+**落点**：
+
+- 新脚本 `ops-produce/references/content-guard.mjs`，纯 Node stdlib，三种入参
+  （`--text` / `--file` / 位置参数 / stdin）。BLOCK 命中退 7，WARN 只打印退 0；命中值打码，
+  报告里不回显原文。
+- BLOCK 五类：api-key / env-name / internal-path / internal-host / proxy-ip。WARN 一类：
+  AI 措辞（「由 AI 生成」「Claude」「大模型」「system prompt」）。WARN 误伤代价低，宁可宽。
+- **搬进 Easel 那条踩坑注释**：私网 IP 的三段前缀必须分开写段数，共享 `{2,3}` 会让
+  `macOS 10.15.7`、semver `10.3.2` 命中 BLOCK，把一条正常文案硬拦下来。
+- 挂两处、共用一份规则：`ops-produce/SKILL.md` 的合规关（plan 确认前，花钱之前）、
+  `ops-publish/SKILL.md` §二（发布前，查画面里实际渲染的字）。`compliance-gate.md`
+  顶部只留一句指向，不写第二套规则。
+- 测试 `scripts/sino-content-guard.unit.test.ts` 用 `execFile` 跑真脚本而不是抄一份逻辑，
+  钉住 BLOCK 退出码、WARN 不拦、`10.15.7` / `10.3.2` 零命中、打码后不回显原文。
+
+### G24 · 制作失败没有落点：未知态只能重试或假装成功 ✅（2026-12-06）
+
+**当时的断点**：素材状态机只有 `draft → ready → published / unverified`。制作阶段失败时
+Agent 只有两个选：留在 `draft`（面板显示还在做，下一轮会再提交一遍，重复扣费），或者写
+`ready`（把一条没有成品的素材放进发布池）。这一档缺失还顺带污染三处统计 —— `assetSlot()`
+的兜底 `return 'draft'` 把失败件记成草稿，`doneThisWeek` 只排除 `draft` 于是失败件被算作
+「本周完成」，`notPublished` 把失败件算进「制作中」。
+
+**为什么发布失败不写 `failed`**：发布已经在平台边界上。写 `failed` 等于把一条「可能已经
+发出去了」的素材挪回「可以再发一次」，正好绕过 `unverified` 那道防双发闸。按钮点不动留在
+`ready`，点了但没有判词写 `unverified`。这条分流不是新规则 —— `05-OPS.md` 和
+`HEARTBEAT.md` 早就在描述它，缺的只是一个能承接制作失败的状态值。
+
+**落点**：
+
+- `src/shared/ops.ts` 的 `OpsAssetStatus` 加 `'failed'`；Rust `ops_store.rs` 枚举加
+  `Failed`（`serde(rename_all = "lowercase")` 自动得到 `"failed"`），parity 测试列表同步。
+- `ops-derive.ts`：`OpsAssetSlot` 加 `'failed'` 并排在 `draft` 之后（失败件是「做不成」，
+  不是「还没做」）；`assetSlot()` 在兜底之前判 `failed`；`doneThisWeek` 改成白名单，
+  只有 `ready` / `published` / `unverified` 算完成；`notPublished` 排除 `failed`；
+  `drafts` / `producing` 仍只数 `draft`。
+- i18n 中英两份补 `ops.dist.assetStatus.failed`。这条是动态模板 key
+  （`t(\`ops.dist.assetStatus.${key}\`)`），`resourceParity` 的字面量扫描抓不到，漏了会
+  直接渲染出原始 key。
+- `ops-produce/SKILL.md` 新增「生成结果未知」节：poll 超时 / 网络断 / 回调没回来一律写
+  `failed`，`note` 留原始错误，**不许自动重新提交**（重复扣费），重试要人点头；人要重试时
+  先把状态显式改回 `draft`。同节写明边界：这一节只管生成任务，`browser publish` 的失败
+  按发布纪律走。
+- `05-OPS.md` 状态机加 `draft → failed`，「素材状态只有四个值」改成五个，并在同一处写清
+  两个阶段的失败为什么不能共用一档。
+
 ---
 
 ## 阶段 5–7 · Schedule / Publish / Review ✅
 
 **G6 · 生成后直接发布**：`ops-publish` + `unverified` / `published` 回读核实已完备。
 
+### G6b · 多图发布从「只能传一张」放开到一次多选 ✅（2026-12-03）
+
+**当时的断点**：抖音图文最多 12 张，但 CLI 的 `browser upload` 在
+`src/cli/hamuna.ts::buildRequestBody` 里有一行 `if (files.length > 1) { …exit(2) }`，
+多图直接拒。诡异的是页面层早就支持追加 —— `browser_agent::upload_script` 和
+`upload_finalize_script` 都会把 `input.files` 里的旧文件搬进新 `DataTransfer`，
+Rust 测试的注释甚至写着「A multi-image publish (Douyin 图文 up to 12)」。
+**唯一挡住的是 CLI 那道闸**，所以这个能力一直锁死在单张上。
+
+**为什么不是「多跑几次 --file」**：Easel 的抖音发布用 Playwright
+`fi.set_input_files(paths)` 一次把整个列表交给页面，页面只收到**一个** `FileList`
+和**一次** `change`。我们的旧做法每传一个文件就 fire 一次 `change`，会让
+`drag-upload` 组件反复重扫正在变长的列表，可能把前面的图重复上传。
+
+**落点**：
+- `src/cli/hamuna.ts` 删掉 `files.length > 1` 的拒绝；重复 `--file`（或位置参数）
+  收成数组，单个仍发标量 `file`（保持最常见形状），多个发 `files`。
+- `src/server/browser/browser-api.ts` `BrowserActionPayload` 加 `files?: string[]`；
+  数组过不了 `callBrowser` 的字符串过滤，必须显式补进 POST body（POST only，路径不进日志）。
+- `src-tauri/src/browser_api.rs` 加 `BrowserRequest.files: Vec<String>`，
+  非空即走 `upload_many`：逐个 `validate_file_path` + 单张 12 MiB 上限（多图只走内联，
+  视频不能混进来），每个文件以 `dispatch_change=false` 追加，最后
+  `browser_agent::upload_commit_script` 只 fire 一次 `change`。
+- 测试：CLI 那条 `rejects an upload with more than one file` 改成断言 `files` 数组；
+  server 加「files 原样进 body」；Rust 加 `multi_file_upload_defers_the_single_change_to_commit`。
+- 文档：`ops-publish/SKILL.md` §4 写明「重复 `--file` = 一次多选、必须传完、先切『发布图文』标签页」，
+  `bundled-skills/hamuna-cli/SKILL.md` 同步；`CLI_VERSION` 75→76、`SYSTEM_SKILLS_VERSION` 101→102。
+
+**未闭合**：真实抖音发布页上的一次多选还没跑过（需要登录态 + 有人看着那个页面），
+`publish-gates.md` 的「张数按 `limits.maxImages`」仍要在真页面上核一次。
+
+### G6c · 发布判词：拒绝和成功长得一样 ✅ 代码 / ⬜ 真页未验（2026-12-03）
+
+**当时的断点**：`handleBrowserPublish` 的结论是 `published: changed === true`。抖音拒绝
+一条发布的方式是**弹一个 toast、不跳页** —— 页面照样变了，`changed` 照样是 `true`。
+于是「请上传图片」「不支持该格式」这类拒绝被报成**已发布**，而下游 `ops-review` 拿到的
+是一条永远不会出现在作品列表里的素材。这不是「偶尔误报」，是**每一条被拒的发布都误报**。
+
+**Easel 的做法**（真机跑抖音的那份实现）：①点之前先等按钮真的能接点击（可见 + 非 disabled
++ 没被遮罩盖住，连续两次通过，1.5s 间隔）；②点之后读平台的判词 —— URL 跳到
+`content/manage` 或 toast 含「成功」= 成功；toast 含失败/错误/不能/不支持/请先/请选择/请上传
+= 失败；③超时什么都没说 = `unverified`，**不升级成成功**。
+
+**为什么话术表不写在 Rust 里**：平台话术是平台策略，抖音换一句文案就要改 Rust 重新编译。
+表放 `src/shared/socialPlatforms.ts::SocialPlatformSpec.publishVerdict`，Rust 只负责
+「等、点、把页面上的 toast 和 URL 原样取回来」，判词由 caller 传进去的短语表决定。
+
+**为什么 readiness 要等两次**：发布按钮在上传期间**一直可见**，只是 disabled；素材处理完
+才解除。点一次 disabled 的按钮，页面什么都不做，和「点了但失败」无法区分。第二次确认
+（1.5s 后）挡掉的是「刚好在这一帧解除、下一帧又被重新锁上」的抖动。
+
+**落点**：
+- `src-tauri/src/browser_agent.rs`：`publish_wait_script`（复用 `__hamunaLocateDetailed` +
+  `__hamunaBlocked`，返回 `blocked` 原因而不是裸超时）、`publish_verdict_script`
+  （**通用** toast 选择器 `[class*=toast] / [role=alert] / [aria-live]`，不写死
+  `.semi-toast-content-text` 这种隔天就变的类名）。`INSTALL_HELPERS` 的注入守卫从布尔
+  改成版本号 `2` —— 旧布尔让「更新前就在屏幕上的页面」永远拿不到新 helper，
+  而它恰是必须被守卫的那个页面。
+- `src-tauri/src/browser_api.rs`：`browser_publish_wait_handler`（`ready_passes >= 2`，
+  30s 上限）、`browser_publish_verdict_handler`（先看 URL，再看成功短语，再看失败短语）；
+  `BrowserRequest` 加 `success_url` / `success_phrases` / `failure_phrases`（caller 传入）。
+  所有轮询都在 Rust 侧，不是每次轮询走一次 HTTP。
+- `src/server/browser/browser-api.ts`：传输超时 45s / 30s，**必须高于** Rust 侧上限，
+  否则 Rust 还在等、传输层先报 `transport_outcome_unknown`。返回从 `published` 布尔
+  扩成 `verdict: success | failure | unverified` + `toasts`。
+- `src/cli/hamuna.ts`：发布输出四档（`✓ accepted` / `✗ refused — <toast>` /
+  `✗ 点了但页面没变` / `? 变了但没判词`），另加「页面读不回来」单独一档。
+  **只认 `verdict`，不认 `published`**：旧响应没有 verdict 时按 unverified 走，
+  否则 `changed` 那条老 bug 会从 CLI 这个侧门回来。
+- 测试：Rust 单表达式守卫 + dom 脚本 6 例（disabled / aria-disabled / 被遮罩 / 可点 /
+  没找到 / 旧 helper 重装）；`browser-api.unit.test.ts` 加 5 例（等不到不点、控件没出现
+  给下一步、拒绝不报 published、判词带上平台规格、什么都没说是 unverified）。
+- 文档：`bundled-skills/hamuna-cli/SKILL.md` 发布节改成三档；`ops-publish/SKILL.md` §7 同步；
+  `CLI_VERSION` 76→77、`SYSTEM_SKILLS_VERSION` 102→103。
+
+**未闭合**：真实抖音发布页还没跑过。两件事必须在真页面上核一次 ——
+① 拒绝 toast 的 DOM 是否落在通用选择器里（`semi` 系列的 toast 是否带 `toast` 类名或
+ARIA live）；② 成功跳转的实际 URL 是否包含 `content/manage`。任何一条不成立，
+判词会稳定落到 `unverified`（不会误报成功，但也没给出结论），届时只需调
+`socialPlatforms.ts` 的短语表或 `publish_verdict_script` 的选择器。
+
+### G26 · 发布互斥锁 + 平台侧查重 🚧 进行中（2026-12-06，代码闭合、真页未验）
+
+**当时的断点**：台账的 `state.json.lock` 只在写盘那一瞬间持有，跨不过「打开浏览器 → 上传
+→ 点发布 → 回读」这十几分钟。两个会话（心跳 + 用户手动触发）同时发同一条素材时，两次都
+过得了那道锁，然后在平台上真的发出两条。
+
+**为什么是租约而不是进程锁**：麦田那份 `publish-lock.mjs` 是长驻 worker 里的模块，靠
+`pidAlive(pid)` 判持有者死活。sino 每次 `hamuna` / `node` 调用都是新进程，`acquire` 的 pid
+在 `release` 之前早就退出了 —— pid 探测在这里恒为「已死」，照搬会让锁一拿到就被别人判成
+stale。所以只认 `until`：持有者失联 TTL（3 分钟）之后才算放弃。TTL 是「失联多久算放弃」，
+不是总时长上限，慢了就 renew。
+
+**为什么 owner 必须由调用方带着**：每次调用都是新进程，owner 只能由调用方自己传。没有它，
+「A 过期 → B 接管 → A 迟到一步 renew」会变成 A 把 B 的租约往后延，两边都以为自己持着锁 ——
+那正好是这把锁要防的双发。
+
+**为什么一个 asset 一个锁文件**：单文件里的 JSON 数组要 read-modify-write，而 `acquire`
+就是并发场景：两个进程同时读到「没有锁」再各自写回，必有一个被吞。每个 asset 一个文件，
+创建本身原子。
+
+**落点**：
+
+- 新脚本 `ops-publish/references/publish-lock.mjs`，三个一次性命令
+  `acquire` / `renew` / `release --asset-id <id>`；锁文件 `ops/publish.lease/<assetId>.lock`，
+  内容 `{ assetId, owner, acquiredAt, until }`。退出码 0 成功 / 6 锁被占或租约过期 /
+  2 用法错误，stdout 只有 JSON，人读的提示走 stderr。
+- **原子创建**：不用 `open(path, 'wx')` 再 write —— 并发时输的一方会在两步之间读到零字节，
+  把一次正常争抢误判成「锁文件坏了」。改成写临时文件再 `link(tmp, path)`：`link` 在目标
+  存在时同样报 EEXIST，但目标出现的那一刻内容已经完整。
+- 过期接管输出 `reclaimedFrom`；`renew` 的 owner 不符报 `reclaimed`、已过期报 `expired`，
+  都退 6，并明说「先去后台回读这次发布到底发生了没有」；`release` 幂等，且不删别人的锁。
+- `ops-publish/SKILL.md`：§7 之前 acquire，点击前 / 点击后 / 回读前各 renew 一次，§8 写完
+  台账 release，失败路径也 release（finally 语义）。
+- **平台侧查重**（fail-closed）：发布前按「标题前 12 字」在作品列表里找。找到且时间对得上
+  → 不再发，直接走第 8 步置 `published`；找到旧的 → 记下 id 正常发；**列表读不到 → 停住，
+  保持 `ready`，原因写进 `--note` 并报人**。读不到不等于没有。
+- 发布证据用 `publish` 已返回的 `url` / `toasts` / `verdict` 三元组写进 `--note`；定时偏差
+  > 1 分钟告警写进 `--note`。不给 `browser` 加 screenshot 动词 —— 不新增一个只为取证存在
+  的动作。
+- 测试 `scripts/sino-publish-lock.unit.test.ts` 用临时目录 spawn 真脚本：重复 acquire 报出
+  持有者、另一个 assetId 不受影响、过期接管带 `reclaimedFrom`、release 后可重领、
+  **并发 acquire 只有一个成功**（这是整个文件存在的理由）。
+
+**未闭合**：真实抖音发布页上没跑过双会话争抢，也没用真后台作品列表验过查重。两件事都要
+登录态 + 有人看着那个页面才能做。
+
+### G25 · 生命周期分型：被丢弃的时序没人消费 🚧 进行中（2026-12-06）
+
+**当时的断点**：`scoring.mjs` 与 `ops-derive.ts` 都是「每个 asset 只留最新一条 review」，
+同一素材的 +24h / +72h / +7d 三档采样，前两档直接丢掉。于是「这条是速爆还是长尾」只能
+看最新一条的播放数心算，而累计值本身不含时序信息 —— 两条都是 12 万播放的素材，一条
+24 小时就到位、一条爬了七天，靠累计值分不开。
+
+**为什么不给 `OpsReview` 加 `sampleBucket` 字段**：那标的是「第几档」，而分型要的是
+「相邻两档之间的增量」。增量由 `ageHours` 排序直接得出，多一个字段就多一处要和真实采样
+对账的地方。采集迟到只让 `ageHours` 变大，不会错档。
+
+**为什么阈值不能照抄 Easel**：Easel 的 `_classify` 吃的是日粒度增量 `inc_by_day`，sino 只有
+档位粒度。拿累计值套增量公式，结论必错。所以口径改成基于区间增量：`insufficient`
+（采样 < 2 档）/ `burst`（峰值在第一段、末段日增量 < 峰值 20%）/ `long-tail`
+（末段日增量 ≥ 峰值 50%）/ `steady`（介于两者）。
+
+**落点**：
+
+- `ops-review/references/scoring.mjs` 新增并列输出 `lifecycle[]`：吃全部 review，按
+  `assetId` 分组、按 `ageHours` 升序，输出 `samples` / `increments` / `peakIncrementPerDay` /
+  `halfLifeHours` / `type`。三档以下 `halfLifeHours` 给 `null` —— 两点之间插值出来的半衰期
+  是编的。
+- 负增量（掉播放 / 平台修正数据）夹到 0 再算 `perDay`，原始 `deltaViews` 保留负值给人看；
+  不夹的话「掉量」会被算成 burst 的反例。
+- 每档补一个**派生**的 `bucket`（`< 30` → `first` / `< 96` → `supplement` / 其余 `final`，
+  边界故意留宽，采集迟到不该把同一档劈成两档），只进脚本输出、不进台账 —— 派生值不落存储
+  是 `ops-freshness.ts` 已有的先例。
+- `ops-review/SKILL.md` 新增「生命周期分型」节：脚本给 `type`，Agent 只解释不判类；速爆和
+  长尾不能用同一套排序，而现有排序系统性地偏速爆。
+- 测试 `scripts/sino-review-scoring.unit.test.ts` 只加新 describe，现有 `groups` / `dedupe`
+  的断言一条不改 —— 钉住「并列新增没动老口径」。
+
+**未闭合**：分型阈值没在真实复盘数据上对过账（与 R2 是同一件事：等 R1 产出真 review 后
+回来一起验）。
+
 ---
 
 ## 横切
+
+### G14 · 必填与证据约束只落在一扇门 ✅（2026-12-02）
+
+三条约束原来各自只活在一个地方，另外两扇门照样能写进去：
+
+1. **`topic.angle` 必填**只在 CLI 的字段表里（`hamuna.ts` `required: true`），
+   面板新建表只校验 `title`，Agent 直接调管理 API 更没人管。真台账里 7/13 条
+   空 angle，而 `ops-produce` 靠这句话定开头钩子 —— 空着只能重新猜。
+2. **`asset.status = published`** 谁都能写。`unverified` 这一档存在的全部意义
+   就是「提交了但没核实」，可 `published` 本身没校验过任何平台证据，
+   回填一个字符串就能冒充发成功。
+3. 见 G10b（线索状态）。
+
+**落点**：三条约束全部归置到唯一写者 `ops_store.rs` —— `upsert_topic` /
+`upsert_asset` / `upsert_clue`，各扇门共享同一个判据。均只在「这一轮真的动了
+这个字段」时校验，不按整条记录校验：老台账里有历史脏数据，按整条拦会让用户
+一打开面板就读不出台账（sourceRefs 那次踩过同一个坑）。面板 `TopicForm` 的
+`canSubmit` 同步要求 angle 非空，是让人在点之前看到缺什么，不是第二份规则。
+
+### G10b · 线索状态谁来说「值得跟进」✅（2026-12-02）
+
+G10 修掉了「Agent 写 `used` 被拒」，但留下一个更隐蔽的矛盾：`05-OPS.md` 一边在示例里
+教 `--status qualified`，一边在下一条纪律里写「值得跟进是人的判断，我不替人标」；
+`ops-topic` 也教「用完把线索标成 `qualified`」。三处说法两两冲突，而 store 不拦，
+三类文档里挑一句照着做都能写进去。
+
+**落点**：判据统一成「线索离开 `new` 归人」。`upsert_clue` 收到 `actor != User` 且
+`status` 离开 `new` 就拒；已被人判过的线索（`qualified` → `archived`）Agent 仍可归档，
+那是收尾不是下判断。`05-OPS.md` 与 `ops-topic` 同步改成「用进了哪条选题写进选题
+`--note`」，删掉教 Agent 标状态的示例。产品依据：面板那条「待处理 N 条」的计数就是
+`status == new`，Agent 自己归档等于让人永远看不到这条线索。
 
 ### G10 · 线索缺「观众点题」这一档 ✅（`af27417a`）
 
@@ -407,20 +1264,619 @@ host、去 `www.` 一次、去默认端口、去 fragment、去尾斜杠一层�
 - **Q2a：删掉「同层」概念。** 对标只留一个语义「方向相近」。同层唯一有用的地方是
   爆款倍数的分母，而分母改成「每个号**自己**的近期中位数」后，大号小号各自跟自己比，
   小号互动率天然偏高的问题自动消失——给台账加规模档位是在补一个不存在的问题。
+  **2026-12-02 补新口径**：「方向相近」落成三条可量的线——粉丝 top3 / 近 7 天发布 ≥5 条 /
+  近 7 天点赞均值 ≥100。七天的准入窗口与拆解用的 30 天（`viral-patterns.md`）是两个窗口：
+  前者筛人，后者拆人。热度只认点赞，抖音 `statistics.play_count` 实测恒为 0，
+  任何文档与 CLI 输出都不许把点赞均值写成播放量。
+  **2026-12-03 取代**：上面那条「近 7 天发布 ≥5 条」被下了。它量的是发布节奏，
+  不是受众规模 —— 一个天天更新但无人问津的号能过，一个周更但条条过万的号会被判死。
+  现行判据是 **粉丝 ≥100 万 + 最近 10 条作品点赞均值 ≥500**，「三条线」里第一条（粉丝
+  top3）仍是排序不是门槛。样本数是新的计量单位，`--min-posts` / `--window-days` 两个
+  flag 一并删除，换成 `--sample-size`。（拆解窗口 30 天不受影响，那是另一回事。）
 - **Q3a：「近期」= 固定近 30 天**，不足 10 篇放宽到 90 天并注明。口径只在
   `viral-patterns.md` 定义一次，其余文件引用。
 - **Q1a：「冷启动分析」= 拿对标帮 0 档的自己定打法**，不是拆对标自己的
   0→500 历史——那段公开页拿不到，`launch-stages.md` 的旧警告保留并改成正向表述。
 
-**落点**：`launch-stages.md`（「同层对标」节重写为「没有同层这一档」）+
+**落点**（2026-12-02 追加）：`ops-benchmark/SKILL.md` 冷启动第 3 步改成
+`hamuna browser bench-find`，附三门槛表与「点赞 ≠ 播放量」「null ≠ 0」两条；
+`launch-stages.md` 的「没有同层这一档」节改写成「对标的门槛：方向相近 + 三条可量的线」，
+解释「同层」与「规模档位」是同一件事的被弃方案，不是新增一档；`viral-patterns.md`
+补一段说明 7 天准入窗口与 30 天拆解窗口的分工。原落点如下：
+
+`launch-stages.md`（「同层对标」节重写为「没有同层这一档」）+
 `ops-direction/SKILL.md`（表格与涨粉逻辑两处镜像）；`viral-patterns.md` 定窗口口径 +
 `ops-benchmark-analysis/SKILL.md` / `analysis-templates.md` / `data-collection.md`
 三处旧窗口替换；`ops-benchmark/SKILL.md` + `data-collection.md` 的回填指令改为
 「写进 `memory/topics/<平台>.md`，`benchmarkEntry` 是编译期常量写不回去」。
 测试钉三条：单窗口、无同层、无回填指令（`sino-template-references.unit.test.ts` 28 条全过）。
+2026-12-02 追加第四条：三门槛 + 点赞不写成播放量（34 条全过）。
+
+**落点（2026-12-03 改口径）**：`src/cli/hamuna.ts`（`BenchCandidate` 删 `recentPosts` /
+`windowCovered`，加 `sampleSize` / `passesSample`；`summarizeWorks(窗口)` 换
+`summarizeRecentLikes(样本数)`；`judgeCandidate` 三态分开报「粉丝不够 / 样本不足 /
+点赞不够」；`profileWalkDecision` 停条件从「跨过日期下界」换成「攒够 N 条」）+
+`src/cli/hamuna.unit.test.ts` + `bundled-skills/hamuna-cli/SKILL.md` +
+`src/server/admin-api.ts`（三个 flag 的默认值与说明）+ `ops-benchmark/SKILL.md` +
+`launch-stages.md` 三线表 + `viral-patterns.md` 准入判据。`CLI_VERSION` 72→73、
+`SYSTEM_SKILLS_VERSION` 99→100。
 
 **残留**：小红书精确数通道未核实（App 未运行，探测没做成）；Q1a 的「冷启动引导问法」
 本身在 `ops-benchmark` 四步里已够用，没另加流程。
+
+### G15 · 「去哪找对标号」只有散文，没有可复现的执行路径 ✅ 已闭合（2026-12-02）
+
+**当时的断点**：`ops-benchmark` 的冷启动四步里，第 2 步说「从 `benchmarkEntry` 或
+`creatorHomeUrl` 出发，用 `browser open` + `browser read` 现场找入口」，第 3 步说
+「读主页看品类、人群、更新频率」。三件事都靠 Agent 现场即兴：
+
+1. **数据抓不到是常态，不是异常。** `browser net` 只保留最近 40 条请求
+   （`browser.rs::NET_MAX_ENTRIES`），抖音主页的心跳（`mcs.zijieapi` / `mon.zijieapi` /
+   `mssdk.bytedance` / `imapi.douyin`）每秒刷几条。手工 `open` 完再 `net`，
+   `aweme/post` 早被挤出窗口——实测两个主页一个立刻命中、一个四次尝试全空，
+   而空的那次**看起来像「这个号没有作品」**。
+2. **热度口径会被写成假的。** 文档要求「看流量最好的内容」，而抖音
+   `statistics.play_count` 实测**恒为 0**。Agent 找不到播放量，就会拿点赞当播放量写，
+   或者拿热榜热度值填 `--hotness`——两条红线都踩过。
+3. **判断标准散在各处**：「粉丝 top3 / 一周 ≥5 条 / 热度均值」这三个条件在
+   `SKILL.md`、`launch-stages.md`、`viral-patterns.md` 三处各有各的写法，
+   换个 Agent 重读一遍就得出不同结论。
+
+**决定**：把整条发现流程沉成 CLI 命令 `hamuna browser bench-find <keyword>`。
+
+- 命令内部做「搜达人 → 粉丝 topN → 逐个导航 + **立刻轮询** `browser/net` 取体 →
+  算窗口内发布数与点赞均值」，输出候选表 + `--json`。
+- `null` 表示未知，不表示 0：抓不到作品流时工具报「未知」并判不通过，
+  不让「没读到」变成「没发过」——这正是断点 1 里最危险的形态。
+- 门槛只有一处定义：`--min-likes`（默认 500）/ `--min-followers`（默认 1000000）/
+  `--sample-size`（默认 10）/ `--top-fans`（默认 3）。skill 只引用，不重述数字。
+  （原先是 `--min-likes 100` / `--min-posts 5` / `--window-days 7`，2026-12-03 换掉。）
+- **只读、不落库**。候选照旧要人点头才 `ops add benchmark --source agent`。
+
+**落点**：`src/cli/hamuna.ts`（`summarizeWorks` / `pickCandidatesFromSearch` /
+`judgeCandidate` / `openAndCapture` / `runBenchFind`，新增 `bench-find` 的
+buildRoute / buildRequestBody / main 分发）、`src/cli/hamuna.unit.test.ts`
+（11 条纯函数与路由断言）、`bundled-skills/hamuna-cli/SKILL.md`
+（新增 `bench-find` 一节 + `CLI_VERSION` 67→68）、`src/server/admin-api.ts`
+（`HELP_TEXTS.browser` 补动词与四个 flag）、`ops-benchmark/SKILL.md`
+（冷启动第 3 步改成命令 + 三门槛表）、`launch-stages.md`（三线表）、
+`viral-patterns.md`（7 天准入 vs 30 天拆解）。`SYSTEM_SKILLS_VERSION` 94→95
+（Rust + TS 两侧同步）。
+
+**补丁（2026-12-03，`CLI_VERSION` 70→71）**：首版把「抓不到」当成纯粹的运气问题，
+实际有两处会**静默少算**，方向都是把合格号判死：
+
+1. **取「最后一条」= 可能拿到上一个主页的 body。** `browser net` 是页面级累积日志，
+   SPA 切主页时旧请求还在。修法：请求 URL 里的 `sec_user_id` 与 body 里的
+   `author.sec_uid` 双重认领，任一不符就跳过。
+2. **只读首屏 = 低频号覆盖不到窗口。** `aweme/post` 一页 18–21 条。实测一个号首屏 21 条
+   最旧落在去年，而 7 天窗口内 4 条作品里有 2 条在第二页 —— 不翻页会把「4 条」读成
+   「2 条」。修法：滚动继续取，直到 `has_more=0` 或已载入作品最旧一条早于窗口下界
+   （`profileWalkStop` 纯函数，单测钉住）。
+
+同时确认：**`bench-find` 没有调抖音 API，也不会被限流。** 它读的是页面自己发的请求
+（`BROWSER_INIT_SCRIPT` 在页面世界挂钩 XHR/fetch），零额外出站。当时测下来纯 DOM 更差：
+实测同一主页 DOM 累积 8 次滚动仍漏 2 条 7 天内的作品，且卡片点赞是约数（`22.5万`）。
+**（2026-12-03 后被推翻，见 `commands.rs` 条目 64。）** 后来发现 `aweme/post` 在限流下会返
+`200` 空体 / `status_code=0` 的伪成功，而 40 条环形缓冲又会被心跳挤掉 —— 那条「DOM 更差」
+的实测里，被漏掉的作品其实是因为窗口下界停得太早；改成「滚动到攒够 N 条卡片」之后，
+DOM 读全了，而 `net` 那条路仍会静默返回空。**`bench-find` 现在走 DOM**。
+
+**残留**：命令只覆盖抖音（小红书 / 快手等的达人榜没有等价接口，仍走 `browser read`）。
+`aweme/post` 是否触发按号而异，实测有一个主页四次都没触发——命令会如实报「未知」，
+该条仍无定论（怀疑登录墙或该号的页面渲染路径），下一轮若要全平台覆盖，先查这一条。
+
+### G16 · 一条链每天的「看过什么 → 定下什么」没有实体承载 ✅ 已闭合（2026-12-02）
+
+**当时的断点**：台账有选题、素材、复盘，但没有「这一轮运营」这个概念。于是：
+
+1. **输入是丢的。** 那一轮为什么推这条，只活在 Agent 当轮的上下文里。第二天再看，
+   `sourceRefs` 只剩一串链接 —— 点开是另一个东西（热榜几分钟一刷），没人能复核。
+2. **「方案」无处可落。** 选题在 `form` 授权之前没有落盘位置（O1 已记）。方案写在
+   聊天里，跨轮就没了；写进 `form` 是把付费授权凭据当草稿纸。
+3. **「这一轮走到哪」无法回答。** 只能自己把选题 / 素材 / 复盘三条线对着时间轴拼，
+   每次拼法还不一样。
+
+**决定**：新增 `runs` 集合，run 是**容器**，不是状态机。
+
+- **输入快照而不是链接。** `sources[]` 每条存 `url / title / metric / benchmarkId`，
+  一次 `sampledAt` 封盘。`metric` 存**原文**（`"5633 赞"` / `"热度 86000"`），不解析成
+  数字 —— 同一个字段在不同平台是不同的量，解析成数字就得回答「是哪种」，而写的人
+  往往不知道，这正是 G15 断点 2 的形态（把点赞写成播放）。
+- **`kind` 由 store 派生，不信写者。** 与 `OpsSourceRef` 同一范式。
+- **不存 `stage` 字段。** 走到哪从子项反推（`deriveRunView`）：`topic.runId` 反指 →
+  素材 → `scheduledAt` → `published/unverified` → 复盘，取最远那条。存 stage 就是
+  第二份真相，改挂 / 删子项时必然漂移。
+- **反指而非列表。** `OpsTopic.runId` 单指；run 里不存 `topicIds[]` —— 一轮可产 0..n 条，
+  列表存两份就要在删除 / 改挂时同步两处。
+- **`blockedOn` 而不是「完成 / 未完成」。** 三道门（`form` / `formAspect` 人工写、发布要
+  人看见页面并回读、对标候选要人点头）决定「每轮走完全流程」结构上不可能。记「停在哪、
+  为什么停」，面板显示「停在 X 段 + 原因」。
+- **`conclusion` 是 O1 的落点，但不是 `form` 的后门。** 方案是草稿，`form` 仍是人类
+  专属的付费授权凭据；store 继续拒绝 Agent 写 `form`。
+
+**与 H5 的调和**：H5 说「热点简报不落盘」（热榜半衰期 5–10 分钟，存下来的简报下一轮
+看起来和今天一样）。run 的 `sources` **不是简报库**，是采样时刻的证据快照：它存在的
+理由恰恰是「证明我当时看到的是这个」，而不是「给下一轮复用」。所以它带 `sampledAt`，
+且不参与任何跨轮推荐。
+
+**每轮上限 5 条（2026-12-02 追加）**：一轮扫榜动辄 149 条，全存下来面板「看了什么」
+就是一堵墙，而其中 140 多条关联度是个位数 —— 对「当初为什么这么选」没有贡献。
+上限落在**落库**这一层，不落在采集：扫榜仍全量喂给模型，少喂一条就漏一条机会。
+
+- 上限值与报错话术在 store（`OPS_RUN_MAX_SOURCES`）和 CLI 两处对称，谁先到都报同一句
+  「keep the highest-scoring ones」—— 报错要说清下一步，不是只说超了。
+- **面板文案从「看了 N 条」改成「记下 N 条」。** 原措辞会让用户以为这一轮只扫了 5 条榜，
+  据此判断 Agent 偷懒；`deriveRunView.sourceCount` 的注释同步说明它数的是快照不是采集量。
+
+**落点**：`src-tauri/src/ops_store.rs`（`OpsRun` / `OpsRunSource` + 自定义 Deserialize
+派生 `kind`、`OpsTopic.run_id`、`OpsItemKind::Run`、`upsert_run`、`validate_state` 的
+source url 校验、4 条测试）、`src/shared/ops.ts`（类型 + `emptyOpsState`）、
+`src/shared/ops-derive.ts`（`OPS_RUN_STEPS` / `deriveRunView` / `deriveRunViewList`，
+7 条测试）、`src/cli/hamuna.ts`（`OPS_KINDS` / `OPS_SECTIONS` / `OPS_FIELDS.run` /
+`topic.runId` / list 渲染 branch / sources url 校验 + 4 条测试）、
+`src/renderer/components/ops/OpsRuns.tsx`（只读轮次视图）、`OpsPanel.tsx`、`ops.css`、
+`chat.json` 双语、`OpsPanel.test.tsx` + `OpsPanel.start.test.tsx`（共 19 条）。
+
+**面板形态（2026-12-02 定稿）**：轮次是面板的**默认第一屏**，四域降成顶栏的台账入口。
+理由是打开运营面板的人第一个问题是「最近这一轮做了什么」，不是「给我四张可写的表」；
+可写能力一条没少，只是不再占首屏。
+
+- 轮次之间走**横轴**：一排等高卡片，卡上是日期 / 平台 / 目标 / 五段进度条 / 记下几条
+  产出几条。轴上只放概览，因为七段细节同时横排会把每段压成两三列宽的字。
+- 选中的一轮在下方走**竖轴**：看了什么 → 这一轮的结论 → 选题 → 内容 → 排期 → 发布 →
+  复盘。已到达的段冷青实心点，未到达的空心并只留一行灰字（七段里常有四五段没走到，
+  每段都吃满空白会把真正有内容的那几段推到屏幕外）。
+- 空态 = 一句「还没有轮次」+ 一个「看台账」出口：轮次是只读记录，没轮次时人唯一能做的
+  事就是去写台账。
+
+**行内编辑（2026-12-02 定稿）**：**只有当下这一轮、且只有它当下那一段可写**，其余全部
+只读。三把锁叠起来：
+
+- **锁定轮次**：只有最新一轮（`deriveRunViewList` 的 `[0]`，按 `sampledAt` 降序）是
+  「当下任务」。更早的轮次是历史，整块只读 —— 哪怕它某段没走完。
+- **锁定段**：当下这一轮里，只有 `reached` 指向的那段可写。走到「内容」= 选题已定稿、
+  内容还能改。`reached === null`（还没产选题）时把 `topic` 当当下段，因为那一轮的活
+  就是产出第一条选题。
+- **当下段给一个陶土小圆点**（`.ops-run-now`）：铅笔只在这一段出现，不标出来人会以为
+  编辑功能坏了。
+
+为什么锁历史：run 记的是「当初为什么这么选」。事后改它、或改它当时定下的选题角度，
+复盘时就分不清是判断错了还是后来手滑改错了。要纠正历史判断就开下一轮。
+
+- 铅笔挂在**行**上而不是段标题上：一轮常产出多条选题，段级铅笔点下去不知道改哪条。
+- 加号只从**已经存在的那一层**长出来，且那一层还没有记录：选题←run、素材←还没素材的
+  选题、复盘←已发布且还没复盘的素材。理由：`deriveRunView` 按 `topicId` 取第一条素材、
+  按 `assetId` 取第一份复盘 —— 给已有记录的层再加一条，新记录在轮次里永远看不见，人会
+  以为保存失败。
+- 排期 / 发布没有自己的记录（排期是 `asset.scheduledAt`、发布是 `asset.status`），铅笔
+  指向素材表单；不给铅笔才是死路，看到日期写错却改不了。
+- 编辑走**台账那套现成表单**（`runEditToForm` 把 id 翻成整条记录再 `setForm`），没有
+  第二条写入路径。新建时把归属一起写进去：`topic.runId` / `asset.topicId` /
+  `review.assetId`。
+
+**胶囊口径（2026-12-02 定稿）**：五颗域胶囊（方向 / 选题 / 素材 / 排期 / 复盘）全部保留。
+竖轴回答「这一轮做了什么」，胶囊回答「这类东西整体什么样」（复盘趋势图与规律卡、素材池
+按停滞天数排、选题池按平台分组）—— 两件事，删掉任何一边都会缺一块。
+
+**残留（两条）**：
+
+1. **CLI `ops list run` 不打印阶段**：单条记录手上没有子项，自己算一遍就会和面板
+   算出两个答案。
+2. **`ops-pipeline` skill 原本没有「开 run」这一步 —— 已补，2026-12-02。** 改之前
+   11 个 `ops-*` skill 全文零命中 `ops add run` / `runId`：Agent 严格按 skill 走，
+   会一路产出选题和素材，却**永远不建 run**，于是 G16 的 `sources` / `conclusion` /
+   `blockedOn` 三个字段在真实台账里恒为空，面板第一屏的「最近这一轮做了什么」只能
+   靠人手工补。落点：`agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`
+   新增 `## 每一轮是一张 run`（开轮顺序 + 四条例外说明），并在「先看现场」的
+   `ops list` 清单里加 `run`、kind 单数警告补 `run`。
+
+   为什么放在 P0–P6 路由表**之前**：路由表回答「接着干哪段」，run 回答「这一轮是
+   谁」。放进表里会和 P4（选题）缠在一起，读的人以为每推一段就要开一张 run ——
+   而那正是「台账堆满零选题轮次」的来源。所以写成独立一节，先说清**哪些动作算开一轮**
+   （P4 扫热点出选题、P5 冷启动）、哪些不算（P0–P3 是接着干已有的活）。
+
+3. **`agent-templates/sino/CLAUDE.md` 仍不提 run。** 它的「工作区结构」把 `ops/`
+   列成 `state.json / materials / assets`，「四段怎么串」表也只落到 `topics` /
+   `assets` / `reviews`。CLAUDE.md 每次会话自动加载，skill 要等 Agent 决定读才读到，
+   所以只装了 skill 的 Agent 在第一次打开面板前仍不知道有 `runs`。补法是把 run 写进
+   那张表（它是「看过什么」的容器，不是第五段），是否需要同步由人定。
+   → **已补，2026-12-03**：「四段怎么串」上方加 run 容器段（含「选题必须挂 `--run-id`」），
+   「每个会话开始」第 1 步改成先 `ops list run --json` 看上一轮停在哪，
+   CLI 速查表下加一条说明 `topic --run-id` 实际必填。
+
+### G17 · 轮次是可选字段，于是真实台账里一条选题都没挂上去 ✅ 已闭合（2026-12-03）
+
+**当时的断点**：G16 建了 `runs`，`ops-pipeline` 也写了「选题带着 `--run-id` 落库」。
+但 `--run-id` 在 CLI 里只是**可选字段**，store 只存不查，于是三个产出选题的调用点
+（`ops-topic` / `ops-benchmark-analysis` / `hot-riding` 的示例命令）**一个都没传**。
+台账照常工作，选题照常落库，面板轮次视图永远是空的 —— 用户报的「Sino 整个发布没有创建轮次」
+就是这个形状。发布本身确实没有自己的记录（G16 残留 1：发布是 `asset.status`），它靠
+`run ← topic.runId ← asset.topicId ← asset.status` 反指链出现在轮次里；链在选题那一环就断了。
+
+**决定**（用户拍板 A + 会话先查状态）：
+
+- **`--run-id` 变成必填，且必须指向真的存在的 run。** 三扇门各拦一次但只写一份口径：
+  CLI 在写之前读一次台账校验（`opsRunChainError`），store 在 `upsert_topic` 里再校验一次
+  （面板 / 其它写者绕过 CLI 时兜底）。两边都只校验**这一次真的动了 runId** 的写，
+  老台账里 `runId` 为空的独立选题仍能改其它字段，`--run-id ""` 在 update 里仍是合法脱钩。
+- **报错自带下一步。** 缺 `runId` 时直接列出最近 5 个 run id 和 `ops add run` 的命令；
+  否则调用方还得再 `ops list run` 一次，那一遍往返就是它下次跳过校验的理由。
+- **不为了校验付往返。** CLI 只在「新建选题」或「update 动了 runId」时多读一次台账，
+  改标题之类的补丁不受影响。
+- **发布段只做链校验，不硬拦。** `ops-publish` 新增「开工前先读」里的三段反指链检查；
+  任何一环断掉发布照做（素材到点了，拦住只会让内容烂在台账里），但要在交接里说清断在
+  哪一环，并在发布后 `ops update topic --id … --run-id …` 把选题挂回去。手动导入的素材
+  本来就没有 `topicId`，那是合法的。
+- **会话入口先看轮次。** `agent-templates/sino/CLAUDE.md`「每个会话开始」第 1 步改成
+  `hamuna ops list run --json`：上一轮停在哪决定了这一轮是接着做还是另开，不先看就容易
+  把上一轮已经毙掉的角度再推一遍。
+
+**为什么不选「发布也建一张 run」**：`ops-pipeline` 明写 P0–P3（把已排期的发出去、把做好的
+素材排上）是接着干已有的活，不新开轮。给每段操作都套一张 run，台账里会堆满一条选题都没有
+的轮次，面板第一屏全被它们占掉。
+
+**落点**：`src-tauri/src/ops_store.rs`（`upsert_topic` 的 runId 存在性校验，只在
+`patch.contains_key("runId")` 时生效）、`src/cli/hamuna.ts`（`opsRunChainError` 纯函数 +
+`main()` 在 `ops/upsert` 前的条件预检）、`src/cli/hamuna.unit.test.ts`（4 条）、
+`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（示例加 `--run-id` + 说明）、
+`ops-benchmark-analysis/SKILL.md`、`ops-signal/references/hot-riding.md`、
+`ops-publish/SKILL.md`（反指链检查）、`agent-templates/sino/CLAUDE.md`。
+
+**残留**：面板 Hero 的「新建选题」仍不传 `runId`（`OpsPanel.tsx` 的 `onNewTopic`），
+落下的是一条不属于任何一轮的选题。store 的校验只在 `patch.contains_key("runId")` 时触发，
+所以面板这条路径**不会报错**，而是静默产出轮次视图里看不见的选题 —— 和这次要修的是同一个
+形状，只是换了一扇门。从轮次竖轴点「再加一条选题」（`OpsRuns.tsx` → `runEditToForm`）
+是带着 `runId` 的，那条路径没问题。
+
+要不要让面板也强制选轮次，取决于「人能不能手动起一条不属于任何一轮的选题」这个产品问题
+（`OpsTopic.run_id` 的注释写的是「`None` = 老记录或临时起意」）。**未处理，留给下一轮定。**
+
+### G18 · 发布缺两个必做动作（图文 BGM、话题），复盘没有定时器，也没有横看三个 run 的入口 ✅ 已闭合（2026-12-04；任务创建改由 App 承担，2026-12-05）
+
+**当时的断点**：用户原话两条 ——「抖音发布图文可以添加背景音乐，发布时要选择一个合适的音乐、
+话题」「每一个 run 都要在发布之后要定好何时复盘（添加一个每日定时的复盘任务，每个复盘任务
+都要复盘最近的三个 run 发布的内容并沉淀反思内容到知识库供下次选题时参考）」。清点下来是
+三个独立的洞：
+
+1. **`ops-publish` 只写了话题「写进简介」，完全没提背景音乐。** 抖音的发布图文页有音乐入口，
+   不选就是静音图文 —— 完播和停留都吃亏，而且**事后补不了**（改稿 = 删稿重发）。
+   `compliance-gate.md` 里虽有「版权音乐」节，那是**风险判断**，不是**发布动作**。
+2. **复盘没有任何定时器。** `ops-review` 写的是「投放几天后」，没有具体时间点，也没有
+   谁来触发。`HEARTBEAT.md` 里甚至写着「不要自作主张写复盘」—— 于是复盘只能靠人想起来。
+3. **复盘的范围是一条素材，不是一轮。** 单条数据的绝对数得不出规律；要横看最近几轮才看得出
+   「同题材这轮比上轮好」「同一轮里这条明显好」。而 `runs` 建了之后，复盘段从来没引用过它。
+
+**决定**：
+
+- **BGM 写进 `ops-publish` 第 5 步，作为发布必做动作。** 只说「从平台自带曲库挑、节奏匹配
+  不挑最火、选中后回读确认」—— 不写具体选择器，因为页面结构会变，`browser fields` 才是
+  唯一可靠的。硬红线：**不下载外部音乐上传**（版权 + 平台对非曲库音频单独限流）。
+  选不到合适的宁可不加，在交接里说一句，不要拿不搭的凑。
+- **话题明确「写进简介正文的 `#`」，个数按 `limits.topicMaxCount`。** 之前只在一处散文里
+  带过，容易被当成独立输入框去找。
+- **复盘时间从 `publishedAt` 推，不新增字段**（用户拍板）。+24h 首复 / +72h 补数 / +7d 定论。
+  理由是 `run` 和发布之间没有直接关系（`run ← topic ← asset.publishedAt`），一轮发两条、
+  相隔几天，一个 run 一个时间点说不清；而 `asset` 加字段要多一处写入门、面板多一栏。
+  代价是 `publishedAt` 必须写对 —— 所以 `ops-publish` 和 `HEARTBEAT.md` 都加了一句
+  「写真实发布时间，不是点击时刻」。
+- **每日定时复盘由 App 自动建**（2026-12-05 修订，原决定是「Agent 首次跑复盘时自建」）：
+  `sino-daily-review` 由渲染层在「这个工作区进入运营状态」时幂等创建并启动。**提示词只指路
+  不抄正文**（指向 SKILL.md 的「每天做什么」），否则模板升级时 cron 里那份副本不会跟着改。
+  cron 任务不在模板文件里，模板拷过去不会带任务 —— 这就是为什么要建，而不是写死在模板里。
+  **为什么改掉「Agent 自建」**：那条路径和 `HEARTBEAT.md` 的「别自己重建，等用户点头」互锁
+  —— Agent 等一次「第一次跑复盘」，心跳又不许建，结果谁都不动，实测这条任务从来没被建出来过
+  （就是下面残留 #2）。写者只能有一个，而判「这是不是 sino 工作区」只有渲染层做得到。
+- **沉淀只落两处，不建第三处「知识库」**（用户拍板）：可执行的一句话规律 → `rules`
+  （自带 freshness / 30 天过期 / 面板可见 / 选题时会读）；跨轮的判断 → `memory/topics/`。
+  再加一个集合，同一句结论会有三个版本，下一轮读到哪份取决于运气。
+- **复盘范围 = 最近三个「有已发布素材」的 run。** 顺着 `run ← topic.runId ← asset.topicId`
+  挑。一条都没发出去的 run 不是复盘对象（那是 `blockedOn` 的事，归 `ops-pipeline`）。
+
+**为什么没给 run 加 `reviewAt`**：一轮常产出多条选题、分几天发，一个时间点说不清；
+而且「何时复盘」是发布的结果，不是这一轮的输入，挂在 `run` 上会把两件事混成一个字段。
+
+**落点**：
+
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md`：第 5 步加「话题」「背景音乐」
+  两节；第 6 步完整性关加上 BGM；第 8 步补 `--published-at` 口径；新增第 9 步「定复盘时间」。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：新增「每天定时跑一次」
+  （cron 建法 + 去重）、「每天做什么」（三步）、「什么时候复盘」（24/72/168h 表）、
+  「横看最近三个 run」（含反指链走法和两处沉淀的取舍表）。
+- `agent-templates/sino/CLAUDE.md`：闭环那段加「发布不是终点 / 每日复盘任务 / 只落两处」；
+  「每个会话开始」第 5 步改成按 24h / 72h / 7d 判断该不该复盘。
+- `agent-templates/sino/HEARTBEAT.md`：巡检项改成按节点判、**心跳里不做复盘**（会和
+  `sino-daily-review` 撞车）、顺带查任务还在不在；发布项补 `--published-at` 口径。
+
+**残留**：
+
+1. ~~**音乐入口的选择器没实测。**~~ **已闭合 2026-12-04**（真机走完图文发布）。顺带测出
+   三个此前是猜的值，全部已在 `src/shared/socialPlatforms.ts` 改正：
+
+   | 项 | 旧值（错） | 实测 |
+   |---|---|---|
+   | `maxTitleLength` | 30 | **20**（标题框角标 `0/20`） |
+   | `maxImages` | 12 | **35**（「最多支持上传35张图片」） |
+   | `imageFormats` | 无 webp | 含 **webp** |
+
+   还有一条结构性发现：**标题和正文是两个框**（`input[placeholder="添加作品标题"]` +
+   `[contenteditable]`），不是原先写的「同一个描述框」。描述框是富文本，`browser fill`
+   对它无效，必须 `execCommand('insertText')`。
+
+   以及话题：**纯文本 `#xxx` 不构成话题实体**。编辑器里只是普通 span，平台不认；
+   真话题是 `<div data-mention>`，只能点推荐标签或 `#添加话题` 按钮产生。
+
+   全部细节落在 `memory/topics/douyin.md`（工作区，不随模板同步 —— `memory` 在
+   `userOwned` 里），`ops-publish` 第 4 / 5 步已按实测改写。
+2. ~~**`sino-daily-review` 的首次创建没人验证过。**~~ **2026-12-05 已改路径并闭合创建环节**：
+   创建从「cron session 里跑 `hamuna cron add`」换成「渲染层幂等 ensure」（见上面「决定」节的
+   修订说明）。落点：
+
+   | 文件 | 改了什么 |
+   |---|---|
+   | `src/renderer/components/ops/sinoDailyReview.ts` | 纯函数：按 `name` 判重、构造 `CronTaskConfig`、`shouldStartExistingTask`。**`tz` 显式给** —— Rust 在 `tz: None` 时退回 UTC，不写 tz 这条任务会在北京时间 18:00 跑。 |
+   | `src/renderer/components/ops/sinoDailyReviewClient.ts` | `ensureSinoDailyReviewTask`：查 → 缺就建 → 建了就 `startCronTask`（`cmd_create_cron_task` 只写 store，不启动调度）。 |
+   | `src/renderer/pages/Chat.tsx` | 两个触发点共用同一个幂等入口：① 挂载 effect，已引导过的工作区判一次冷启动，非冷启动才补建（点过「以后再说」的空工作区不建，否则是另一种骚扰）；② `handleWizardDone`。模块级 `SINO_DAILY_REVIEW_ENSURED` 防重复 IPC，失败时撤掉守卫让下次挂载重试。 |
+   | `agent-templates/sino/.claude/skills/ops-review/SKILL.md` | 「第一次跑复盘时建」→「App 建，你只核对；不在就报用户，用户点头才手补」。保留 `hamuna cron add` 段（用户点头后的兜底）与「同名建两条」警告。 |
+   | `agent-templates/sino/HEARTBEAT.md` | 「等用户点头」→「直接报，别自己重建」。 |
+   | `agent-templates/sino/CLAUDE.md` | 「第一次跑复盘时建」→「App 自动建，Agent 只核对」。 |
+
+   **仍然欠的**：cron session 跑起来之后「→ 隐藏采集器 → `browser net` 读数据页」那条执行链
+   仍未实测（复盘是只读操作，不需要人看着）。创建环节与执行环节是两件事，前者现在闭了。
+3. **「最近三个 run」的挑法依赖 `topic.runId` 全部有值。** G17 之前建的选题没有 `runId`，
+   那些 run 在复盘视图里会漏掉。老台账要么补齐，要么接受这段历史数据不进复盘。
+4. **发布后的作品列表回读没验。** `workListUrl` 打开后能读到「作品 (6)」的分组头，
+   但具体条目列表要等异步渲染；本次 `browser eval` 连续超时，`browser read` 只拿到
+   脚本注释。**没验证「怎么从列表里读回作品 id」** —— 而那正是 `published` 状态
+   （必须带 `--platform-work-id`）的唯一证据来源。下次用 `browser read` + 等待，
+   不要用 `eval`。
+5. **本次只走到「填完文案 + 选好 BGM」，没点发布。** 用户没有授权发这条测试内容，
+   所以「发布按钮 → toast 判定 → 作品列表回读」整条链仍未实测。`publishVerdict` 的
+   词表来自 Easel，不是本机跑出来的。
+
+### G19 · 「自动运营」开关：无人值守跑完整一轮 ✅ 已闭合（2026-12-05）
+
+**当时的断点**（用户原话：「再加一个自动运营开关，打开后自动 cron 跑完整 pipeline，
+不需要人确认」）。表面上只是「缺个开关」，清点下来是四个互相独立的洞 —— 前三个任一
+没堵，那个开关打开也只是从「不发」变成「假装发了」：
+
+1. **`handleBrowserPublish` 的 `userWatching` 硬闸。** cron 会话没有 Chat 标签页 →
+   浏览器落在隐藏采集器 → `is_user_watching` 恒 false → 硬失败。这才是「不需要人确认」
+   的真障碍，不是 SDK 的工具审批弹窗（那个已经有 `autoPublish` 管）。
+2. **自动档的沉淀进不了选题。** `ops-review` 新规则一律 `proposed` 等用户升 `active`；
+   `ops-topic` 只读 `active` → 无人值守时复盘每天在跑，结论永远不参与选题。和 G18 修掉的
+   「等一次首次复盘」是同一种死锁：自动流程里有一环只能由人推进，那一环就是断点。
+3. **开关能被 Agent 自己打开。** `ops` 不在 `handleConfigSet` 的 `protectedKeys` 里 →
+   `hamuna config set ops.autoRun true` 一句话就给自己授予了自动发布权，闸门等于装饰。
+4. **关掉开关不表示停止。** 只做「打开就建任务」的话，用户撤销授权后那条 cron 还在每天
+   跑、每天发。「已经撤销的授权继续执行」是这类开关最坏的失效方式。
+
+**决定**：
+
+- **授权族两格，一个写者。** `config.ops` 从单格扩成 `{ agentMaySetForm, autoRun }`。
+  `autoRun` = 用户事先授权「无人值守也允许发布」，缺省 `false`；UI 上两格共用
+  `PublishAuthorizationSection` 的同一个 `writeOpsGrant`，走 `atomicModifyConfig`
+  （根级浅合并会抹掉整份 `ops`）。**不加「工作区级」开关** —— 授权是机器级的，
+  和 `socialAccounts.*.autoPublish` 同一形状，纵向切一份会让「这个任务为什么能发」说不清。
+- **放行的只是「有没有人看」，不是其余三道。** `isOpsAutoRunEnabled()` 每次发布现读
+  `config.json`（关掉必须立刻生效；读不到一律按 false），只解掉 `userWatching`；
+  平台域校验、按钮就绪等待、发布后回读核实一律保留，读不到作品 id 仍只能 `unverified`。
+- **`ops` 进 `protectedKeys`。** 与 `socialAccounts` 同一条理由：携带无人值守的对外授权，
+  CLI 能写就等于 Agent 能自我授权。报错文案指回设置页。
+- **规则读侧放开到 `proposed`，写侧不动。** `ops-topic` 同时读 `active` 与 `proposed`，
+  后者只当灵感、不进依据；`ops-review` 升级仍只归人 —— 自动档也不许自己升，那等于替人
+  盖章，面板上「已验证」会变成假的。
+- **时序：复盘 10:00 → 自动运营 10:30。** pipeline 不吃当天没沉淀完的规则（用户纠正，
+  原先是反的）。所以 `sino-auto-run` 的 prompt 指向 `ops-pipeline` 的「无人值守完整一轮」
+  一节，那一节明说不包含 review 段 —— 重复采集会把 `reviews` 灌成噪声。
+- **开关双向同步任务，不是只建不停。** `syncSinoAutoRunTask(workspacePath, enabled)`：
+  开 → 幂等 ensure（已有则不重复建）；关 → `stopWorkspaceTaskByName`（`status: 'auto-run disabled'`）。
+  判据写死一条命令 `hamuna config get ops.autoRun`，文档里每处例外都指向它，不做二次推断。
+- **两条 cron 任务共用骨架。** `sinoCronTasks.ts`（spec 类型 / `findTaskByName` /
+  `resolveCronTimezone` / `buildTaskConfig` / `shouldStartExistingTask`）+
+  `sinoTaskEnsure.ts`（`ensureWorkspaceTask` / `stopWorkspaceTaskByName`）。原来两条任务
+  会重复 90% 的代码 —— 加第三条时必然漂移。`permissionMode` 故意不传（空串是哨兵，
+  执行时走 `resolveCronPermissionMode`）；`tz` 显式给（Rust 缺省 UTC，见 G18 残留 #2）。
+
+**落点**：
+
+- `src/shared/config-types.ts`：`ops` 类型扩到 `{ agentMaySetForm?, autoRun? }`，注释写明
+  打开后放行哪道闸、保留哪几道。
+- `src/server/browser/browser-api.ts`：`isOpsAutoRunEnabled()` + `autoRunGranted` 分支；
+  只解 `userWatching`，后面三道不动。
+- `src/server/admin-api.ts`：`ops` 进 `protectedKeys` + 专门拒绝文案（指回设置页）。
+- `src/renderer/pages/settings/sections/PublishAuthorizationSection.tsx`：第二行
+  「自动运营」开关，与形态授权共用 `writeOpsGrant`。
+- `src/renderer/components/ops/sinoCronTasks.ts`（新）、`sinoTaskEnsure.ts`（新）、
+  `sinoAutoRunClient.ts`（新）、`sinoDailyReview.ts`（重写为两个 spec +
+  `SINO_AUTO_RUN_*`）、`sinoDailyReviewClient.ts`（缩成一行委托）。
+- `src/renderer/pages/Chat.tsx`：挂载 effect 里 `syncSinoAutoRunOnce(agentDir, autoRun)`，
+  键带开关值，改开关即重跑。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`：心跳 / 定时任务段重写成
+  保守档 / 自动档两档 + 「无人值守完整一轮」六步。
+- 同步：`ops-publish/SKILL.md`、`ops-topic/SKILL.md`、`ops-review/SKILL.md`、
+  `05-OPS.md`、`HEARTBEAT.md`、`sino/CLAUDE.md`（每处「必须有人看着」都指向
+  `ops.autoRun` 这唯一例外）。
+- `scripts/sino-template-references.unit.test.ts`：+2 断言（五份文件都指向
+  `ops.autoRun` 且判据唯一；`proposed` 读侧放开但升级只归人）。
+- `src/server/browser/browser-api.unit.test.ts`：+3 用例（autoRun 放行但仍等就绪 / 回读；
+  放行后域外页面照样拒；开关值非字面量 `true` 一律不放行）。
+- `src/renderer/components/ops/sinoCronTasks.test.ts`（新）+ `sinoDailyReview.test.ts`
+  （重写，含 10:00 < 10:30 时序断言）。
+
+**残留**：
+
+1. **开关三条动作真机未验（阻塞在「谁来拨开关」）。** 需要验的三条：开 → `sino-auto-run`
+   建出并 running（`30 10 * * *` / Asia/Shanghai）；关 → 任务被停；开 + `userWatching:false`
+   → `browser publish` 放行到域校验。
+
+   **已验证的那一半（2026-12-05）**：`autoRun: false` 时闸门正确拒绝 —— 无 Chat 标签页的会话
+   里 `hamuna browser status` 报 `surface: collector (nobody is watching)`，
+   `hamuna browser publish --platform douyin` 直接回
+   `Publishing needs the user to be watching this page…`。这证明「隐藏采集器 → userWatching=false
+   → 闸门拒绝」在真机上成立，而不是只在 mock 里成立。sino 工作区当前只有 `sino-daily-review`
+   一条任务，没有 `sino-auto-run`，与 `ops` 为 `null` 一致。
+
+   **为什么另一半没验**：打开 `ops.autoRun` 的唯一合法入口是设置页「运营」组那个开关。
+   绕过它的两条路都被正确拦下了 —— 直接 `withConfigLock` 写盘、以及
+   `hamuna config set ops.autoRun true`，拦截理由一致：那等于 Agent 自我授权无人值守发布到
+   用户真实账号。**这不是待办，是设计生效**：验证这件事本身必须由人提供授权。
+2. **`autoRun` 与 `agentMaySetForm` 的耦合 ✅ 已拆（2026-12-05）。** 不是拆成两个独立开关，
+   而是在读侧把 `autoRun` 也算进形态授权：`config_io.rs::read_agent_may_set_form_effective()`
+   返回 `agentMaySetForm || autoRun`，`ops_store.rs::agent_may_set_form()` 只调这一个函数。
+   所以「只开 `autoRun`」不会再让 produce 段卡在写不进 `form`；反过来只开
+   `agentMaySetForm` 不会放开发布。两个开关的语义因此是包含关系，不是并列关系。
+   单测：`config_io.rs` 的 `read_agent_may_set_form_effective` 四个用例（两个开关各自单独为真、
+   都假、非 bool 值）。
+3. **`video_clip`（lemo）运行时 ✅ 已接线并实测（2026-12-05）**，但**音频混流那一步有一处
+   真实断点**，见下。
+
+   **已实测可用**：`~/.hamuna/lemo/library` + `venv` 就位（`kokoro-onnx` / `edge-tts` /
+   `faster_whisper` / `numba` 全部可 import）；`core/render/still.mjs` 出 1080×1920 单帧；
+   `video.mjs` 出 `1080x1920` 与 `1920x1080` 两支 h264 成片（3 秒 / 72 帧）；
+   离线 `core/tts/tts.py` 中文旁白出 24kHz wav。SDK 子进程的两个变量
+   （`LEMO_OPUSCAR_HOME` / `PLAYWRIGHT_CHROME`）由 `agent-session.ts:5965-5980` 注入，
+   不依赖 `PATH` 上的 python。
+
+   **断点：`core/render/mux.sh` 拿不到随包的 ffmpeg 7。** 实测在 sidecar 真实 PATH 下
+   `ffmpeg` 解析到 `/usr/bin/ffmpeg`（6.1.1），`mux.sh` 直接拒：
+   `needs ffmpeg 7 or newer, found 6.1.1-3ubuntu5`。原因不是没打包 ——
+   `system_binary.rs::append_app_local_runtime_dirs()` 确实把 app-local 目录推进了 sidecar 的
+   PATH（`/proc/<sidecar>/environ` 实测在第 36 位），但它是 **append**：`augmented_path()`
+   以集成的那条 PATH 为底，把它接在 `/usr/bin`（第 24 位）后面。`agent-session.ts`
+   没有再动这个相对顺序（`pathIncludes` 命中已存在的项就跳过，所以 `/usr/bin` 不会被提到前面，
+   随包目录也不会）。
+   影响面仅限需要 ≥7 的 `mux.sh`：`video.mjs` 只调 `-c:v libx264`，6.1 也能出片
+   （1080x1920 与 1920x1080 都已实测）。
+
+   **修法必须在 owner 上改。** PATH 优先级的唯一 owner 是 `augmented_path()`（Rust），
+   `agent-session.ts` 只是再补一遍 GUI 启动会缺的目录。现在的构造顺序是
+   `用户原 PATH → app-local runtime → /opt/homebrew、/usr/local、/usr/bin 等兜底`，
+   问题在第一步：GUI 进程的「用户原 PATH」本身就是系统 PATH，Linux 与 macOS 都含
+   `/usr/bin`，所以随包 ffmpeg 永远排在系统那份之后。目标顺序是
+   `用户原 PATH → ~/.hamuna/bin 与 npm-global/bin → app-local runtime → 系统兜底`。
+   **不能直接前插 exe 目录了事** —— 实测 `/home/hmcz/.cargo/shared-target/debug/` 里就有
+   382MB 的 `hamuna` App 二进制，前插会把 CLI 换掉；prod 安装目录同理。
+
+   这条改动横跨所有子进程（node / git / python / npm 的解析顺序都会变），属于架构层
+   变更，未获授权前不动。
+
+   **现状的直接影响**：`video.mjs` 出无声成片可用；带旁白的成片（TTS → `mux.sh`）
+   会停在版本检查。也就是说 `video_clip` 目前只能交付无声片。验证时我是手工
+   `PATH=<随包目录>:$PATH sh core/render/mux.sh …` 绕过去的（出片成功，实测
+   `-14.0 LUFS / LRA 20.0 / Peak -13.3 dBFS`），但**sino 里的 Agent 拿不到那个目录路径** ——
+   没有任何 CLI 或环境变量把它暴露出来。所以这条不能当成「已有临时办法」记，
+   它是真断点。`generation-channels.md` 里「报这句就把随包的排到前面」对 Agent 是
+   不可执行的指令，修 PATH 之后应当改掉这句。
+
+#### G19 修正（2026-12-05）：授权降到工作区级 + 设置胶囊 + 自动抓评论
+
+阶段 4 收尾后回头看 G19，发现三条当时的决定站不住。**这一节覆盖上文 G19「决定」里的
+第一条与第三条，其余（只解 `userWatching`、`ops` 进 `protectedKeys`、`proposed` 读侧放开、
+时序 10:00→10:30、双向同步任务）不变。**
+
+**为什么推翻「授权是机器级的」。** 原论证说「纵向切一份会让『这个任务为什么能发』说不清」。
+实际相反：这台机器上可以有两个工作区各自卖不同的东西、用不同的号；全局一份 `autoRun`
+等于在 A 号上授权无人值守发布，B 号跟着一起放开。那不是「说得清」，那是**授权对象错了**——
+无人值守发布授权到号、授权到内容，不是授权到这台机器。所以设置整体搬进
+`ops/state.json::settings`（`OpsSettings` 单例，形状同 `OpsStyle`）。
+
+**存量迁移只做一次，且只有一个写者。** `cmd_ops_settings`（Rust `ops_store.rs`）是「生效设置」
+唯一权威：本工作区从未写过 `settings` 且全局 `config.ops.autoRun === true` → 视为开，写回台账。
+renderer 不重写第二份迁移规则——两处各写一份必然漂移，面板显示与发布闸门会对不上。
+`config.ops` 的类型保留，注释改成「只作存量迁移来源」。
+
+**闸门读的是生效设置端点，不是裸台账。** 读侧 `isOpsAutoRunEnabled(workspace)` 最初写成
+`/api/ops/read` + 「`settings` 缺失就回落全局 `config.ops`」——这等于在 TS 里把 Rust
+`workspace_settings()` 的迁移规则**再实现一遍**。两处必然会漂：Rust 改了缺省值 / 加了新字段，
+TS 那份不动，症状是「面板显示关着、任务还在发」。所以加了只读端点
+`/api/ops/settings`（handler 直接调 `ops_store::effective_settings`），Node 只读它，
+读不到一律 false。这个端点**不含写能力**：写设置仍只走 WebView 那扇门（记 `User`）。
+
+**面板上终于有地方拨开关了。** 原 G19 的开关落在设置页「运营」组，但用户要的是运营 panel
+里的一个设置胶囊。新增 `OpsSettingsPane.tsx`：自动运营 / 自动复盘 / 自动抓评论三个开关 +
+评论采集三个旋钮（每个对标号看最近几条作品、每条作品看前多少条评论、每隔几小时跑一次）。
+
+**评论采集是从零加的一条新链，不是开关已有能力。** 它有三个必须分开的概念：
+
+- **自己作品下的评论 → 复盘材料**（`origin: own`，缺省）。它们是「观众对我做的东西怎么说」，
+  喂 `ops-review`。
+- **对标号作品下的评论 → 获客线索**（`origin: benchmark`，必须带 `benchmarkId`）。
+  它们是「谁在看同类内容、且在问能不能买」，进 `clues` 让 Agent 排序，**永不互动**
+  （不点赞、不关注、不发私信、不回别人的评论）。`upsert_clue` 对 `origin=benchmark`
+  缺 `benchmarkId` 直接拒。
+- **需求信号只从自己作品的评论里出。** `candidate-batch.md` 的 `comment_demand_insight`
+  改名 `clue_demand` —— 拿别人受众在别人选题下说的话当自己的题材需求，是错的输入源。
+
+**获客线索按采集时间只留 3 天。** `ops_store.rs::prune_stale_benchmark_clues`（挂载在
+`read` 与 `upsert`）：只清 `status === 'new'` 且 `origin === 'benchmark'` 的；`qualified`
+（人已经认领去跟进）、`archived`、以及所有 `origin = own` 的不动。用 `createdAt` 而不是
+平台发布时间——平台时间可能是三年前的爆款，采集进来就是「刚发现的」。
+
+**拨开关即时生效。** 原先三段同步只在 Chat 挂载时读一次设置，用户在面板上关掉「自动抓评论」
+要等下次切 Tab 才停任务，中间它照常按旧频率采集。Chat 监听 `ops:changed`（台账唯一刷新信号，
+Rust 写成功后 emit），比对 `workspacePathsEqual`，重读设置后重跑三条同步。守卫键含开关值，
+值没变不重复跑；`config.ops?.autoRun` 从依赖里去掉（全局那份只作迁移来源）。
+
+**Agent 侧判据跟着换：`hamuna ops settings`，不再 `config get ops.autoRun`。**
+授权降到工作区级后，全局那份只剩迁移语义，Agent 读它会在「本工作区已关、全局还开着」时
+答成「可以发」—— 那正好是授权被绕过去的那种失败。所以：
+
+- `ops-pipeline` / `ops-publish` / `HEARTBEAT.md` / `ops-produce` 里所有「先查授权」的写法
+  统一换成 `hamuna ops settings --json` 看 `settings.autoRun`；`ops-produce` 的设置页指路也
+  改成「运营面板的设置胶囊」，形态授权读 `settings.agentMaySetForm`（`autoRun` 蕴含它）。
+- CLI 加一个只读命令 `hamuna ops settings`（`buildRoute` → `ops/settings`，经
+  `src/server/index.ts` 路由到 `admin-api.ts::handleOpsSettings` → `/api/ops/settings`）。
+  不提供写入口：写设置仍只走 WebView 那扇门（记 `User`），否则 Agent 能给自己授权。
+- 测试把旧写法钉死：`scripts/sino-template-references.unit.test.ts` 断言 `ops-pipeline/SKILL.md`
+  **必须含** `hamuna ops settings` 且**不含** `hamuna config get ops.autoRun`；`HEARTBEAT.md` /
+  `ops-produce` 的断言从 `/ops\.autoRun/` 放宽到 `/autoRun/`（正确写法是 `settings.autoRun`）。
+
+**落点**：
+
+- `src/shared/ops.ts`：`OpsSettings` / `OpsCommentScan` / `OpsClueOrigin`；`OpsClue` 加
+  `origin` / `benchmarkId` / `sourceUrl`；`OpsState.settings`。
+- `src-tauri/src/ops_store.rs`：`workspace_settings()` + 一次性迁移；`prune_stale_benchmark_clues`
+  （3 天 TTL，两个挂载点）；`upsert_clue` 的 `origin=benchmark ⇒ benchmarkId` 校验；`ops:changed`。
+- `src-tauri/src/ops_store.rs`：`cmd_ops_settings`（生效设置唯一权威，renderer 经 `lib.rs` 注册）。
+- `src-tauri/src/management_api.rs`：`/api/ops/settings`（`ops_settings_handler` → `effective_settings`），
+  给 Node 侧闸门用的只读入口；`Cargo` 无新依赖。
+- `src-tauri/src/config_io.rs`：删掉 `read_agent_may_set_form` / `read_agent_may_set_form_effective`
+  （全局槽位不再承载形态授权，只剩 `read_auto_run` 供迁移），`ops_grant_tests` 重写三例。
+- `src/server/browser/browser-api.ts`：`isOpsAutoRunEnabled()` 读 `/api/ops/settings`，
+  删掉 `loadConfig` 与「settings 缺失回落全局」的 TS 版迁移。
+- `src/renderer/components/ops/OpsSettingsPane.tsx`（新）+ 运营 panel 的设置胶囊。第一行是
+  「允许 Agent 自动定形态」——它在设置页被删掉后需要一个新的入口；`autoRun` 开着时该格
+  `locked`（显示为开且不可拨），因为 `autoRun` 蕴含它。
+- `src/renderer/pages/settings/sections/PublishAuthorizationSection.tsx`：**删掉**「自动运营」与
+  「自动定形态」两格（连同 8 个 i18n key）。发布闸门改成先读台账后，这两格会「看起来开着、
+  实际不生效」；两个入口两个写者必然漂移，删掉重复的那一个，只留 `socialAccounts.*.autoPublish`。
+- `src/renderer/components/ops/sinoDailyReview.ts`：新增 `SINO_COMMENT_SCAN_SPEC`（`0 11 * * *`）
+  与 `commentScanSchedule(intervalHours)`；`sinoCommentScanClient.ts`（新）开/停/改排期。
+- `src/renderer/pages/Chat.tsx`：`ops:changed` 监听 + 三段同步键含开关值。
+- 文档：`ops-review/SKILL.md`（新「自动抓评论」一节 + `--intent` 五档 + 3 天 TTL）、
+  `05-OPS.md`、`sino/CLAUDE.md`、`ops-topic/references/candidate-batch.md`、
+  `bundled-skills/hamuna-cli/SKILL.md`（新命令 `hamuna ops settings` + 「读工作区级授权、
+  不读全局槽位」段）、`ops-pipeline` / `ops-publish` / `ops-produce` / `HEARTBEAT.md`
+  （判据从 `config get ops.autoRun` 换成 `hamuna ops settings`）。
+- CLI：`src/cli/hamuna.ts` 的 `buildRoute` / `buildRequestBody` / `printResult` 三处加
+  `ops settings` 分支 + `printOpsSettings()`；`src/server/admin-api.ts::handleOpsSettings`
+  转发 `/api/ops/settings`；`src/server/index.ts` 注册 `ops/settings` 路由。只读，无写入口。
+- 版本：`CLI_VERSION` **81** / `SYSTEM_SKILLS_VERSION` **108**（Rust 常量、Rust 断言、
+  TS 常量三处拉齐）。81 的理由是旧 CLI 只会读全局槽位，对「本工作区已关」的判据会说反。
+- 测试：`browser-api.unit.test.ts` 五个 publish 用例改成「state + `/api/ops/settings`」两次探测，
+  新增「设置读不出来 → 按未授权处理，不放行」；`scripts/sino-template-references.unit.test.ts` 加
+  「需求信号只从自己作品评论里出」断言 + 「`ops-pipeline` 必须走 `hamuna ops settings`、
+  不许再写 `hamuna config get ops.autoRun`」双向断言；Rust `prune_stale_benchmark_clues` 四用例
+  + 迁移用例 + `settings_cannot_be_written_by_the_agent`。
+
+**残留**：
+
+1. **3 天 TTL 无法区分「同一个意向客户第二次来问」。** 天然键是 `platform + commentId`，
+   同一个人的新评论是新 id，会重新进来 —— 这是对的；但他旧的那条被清掉后，台账里就没有
+   「这人问过一次」的历史。要保留联系人历史得另建实体，不在本轮范围。
+2. **NC / 商业化边界仍是文档级。** 获客线索来自对标号公开评论，能读到、不能互动；这条靠
+   skill 文档约束，没有机械门。
 
 ### G20 · 采完不关浏览器：agent 侧根本没有 close 入口 ✅ 已闭合（2026-12-05）
 
@@ -473,6 +1929,107 @@ Rust 里确实有 `cmd_browser_close_tab` / `cmd_browser_close_owner`，但它�
 **为什么不是「定时清理」**：加一个更勤的 reaper 是在症状上叠一层 scheduler —— 它依然猜
 不到「这一轮用完了」，只是猜得更频繁，代价是可能关掉用户刚接管的那一页。缺的是动词，
 补的是动词。
+
+### G21 · 单条爆款拆不透，也没有跨账号横向对比 ✅ 已闭合（2026-12-06）
+
+**故障模式（两个，同一段 pipeline）**
+
+1. **单条深拆停在第三层。** `work-deconstruction.md` 把拆解分五层，第四层「结构」只能
+   「半做」（靠文案分段 + 时长反推），第五层「配乐 / 镜头 / 字幕」默认不做 ——
+   因为都要**原片**。而原片拿不到：`hamuna browser` 有 `net` 能读出详情 JSON 里的
+   CDN 地址，但**字节过不了 eval 通道**（一条同步表达式 + JSON 返回，二进制进去就是乱码）。
+   O1 那次是手工 `curl` 到 `/tmp/benchv/`，重启即失、没进工作区、也没进台账。
+   于是「这条 15 秒塞 8 个镜头，靠快剪踩点爆的」这种结论，仅凭文案和封面根本读不出来。
+
+2. **只有「单账号纵向规律」，没有「多账号横向对比」。** `analysis-templates.md` 里的
+   竞争矩阵只是一段散文，从没有被执行过：哪些号同赛道、各自靠什么爆、我方在哪一格空着 ——
+   这些从未落到一张可复算的表上，Agent 每次选号都凭印象。
+
+**改成什么**
+
+- **Rust 新增 `browser download`**（`browser_api.rs::browser_download_handler`，
+  `POST /api/browser/download`）。这条路径承载不了 eval 的约束，所以：
+  - 严格 https-only（`parse_download_url`）+ 拒私网 / link-local（复用 `is_private_agent_host`，
+    本轮提为 `pub(crate)`）；**重定向每一跳重新校验 scheme 与 host** ——
+    否则一个公开 host 302 到 `127.0.0.1` 就能把本机 admin API 当跳板。
+  - 走 `proxy_config::build_client_with_proxy`（外部 HTTP，不是 localhost），
+    `#[allow(clippy::disallowed_methods)]` 只在这一处。
+  - `text/html` 响应直接失败（登录墙 / 反爬伪装成 `.mp4`），声明或流式累计 > 256 MiB 中止。
+  - 写入走 `write_workspace_file_no_follow`（O_NOFOLLOW 逐段 + 原子 rename），
+    路径是**工作区相对路径**，Agent 只定文件名、不定目录树。
+  - `Referer` 缺省取当前页 origin（CDN 防盗链认 origin），所以必须先停在目标页。
+- **Sidecar / CLI 三层补齐**：`handleBrowserDownload`（传输超时 330s > Rust 5min 上限，
+  避免 `transport_outcome_unknown`）、CLI `download` 动词 + 输出 + `TOP_HELP`。
+- **不进自动放行名单。** `download` 与 `image-data` 同类但更重：新发起外部请求 + 写工作区
+  持久化，所以让它弹审批（`browser-command-approval.ts` 补注释 + 单测钉住）。
+- **`work-deconstruction.md` 回填**：§1 裁剪 #1 不再写「没有下载动词」，改为「有 download、
+  但抽帧还没有动词」；§6 给出两步取原片命令；§7 边界改为「抓到 `hamuna_files/temp/`、
+  读完立刻删、不进 `ops/assets/`」。
+- **`account-health.md`（G22）与横向矩阵同批落盘**，见下方 G22。
+- 版本：`CLI_VERSION` **83** / `SYSTEM_SKILLS_VERSION` **110**（Rust 常量 + 断言 + TS 常量）。
+
+**未验证**：`download` 的真抖音 CDN 实测未做（需要 App 在跑 + 登录态）；抽帧仍无动词，
+原片层的「看过原片」结论现阶段只能靠人手工 ffmpeg。
+
+**落点**：`src-tauri/src/browser_api.rs`、`src-tauri/src/browser.rs`、
+`src-tauri/src/management_api.rs`、`src/server/browser/browser-api.ts`、`src/cli/hamuna.ts`、
+`src/server/utils/browser-command-approval.ts`（+ unit test）、`bundled-skills/hamuna-cli/SKILL.md`、
+`agent-templates/sino/CLAUDE.md`、`ops-benchmark-analysis/references/work-deconstruction.md`。
+
+### G22 · 收录对标号前不体检，收进来一个已经掉量的号当参照系 ✅ 已闭合（2026-12-06）
+
+**故障模式**：`ops-benchmark` 的准入门只看「粉丝 top / 最近 10 条点赞均值」，
+一个号可能粉丝还在、但最近明显掉量（疑似限流 / 降权 / 停更 / 批量搬运）。
+把它收进来当参照系，会拿一个**已经在退潮的样本**去定我们的方向 —— 而且这种错不会报错，
+它只是让我们越做越像那个正在下滑的号。
+
+**改成什么**：新增 `ops-benchmark/references/account-health.md`，从 Easel
+`skill-account-diagnosis` 搬「限流 / 降权信号自检」的**一半**：
+
+- 七条信号里只有四条能在**公开页**观察到，其余三条要创作者后台数据 → 明写「做不到」。
+- **结论只能说「疑似」**，推断与事实分开写（「近 10 条均赞 620」是事实，「疑似掉量」是判断）。
+- **不进台账、不新开 `ops add rule`**：体检结论是一次观察，不是可聚合的长期结论
+  （记进去会伪装成规则、还会触发 30 天保鲜期）。只有当它**改变了一个决定**（不收这个号 /
+  暂时不用它的数据）时才写进对应的 `--gap` / `--evidence`。
+
+**落点**：`ops-benchmark/references/account-health.md`、`ops-benchmark/SKILL.md` 准入段、
+`scripts/sino-template-references.unit.test.ts`（出处 + 「疑似」/「不进台账」断言）。
+
+### G27 · 「待你处理」聚合视图 🚧 进行中（2026-12-06）
+
+**当时的断点**：「现在有什么卡在人那儿」这份事实已经在台账里，却散在七个字段：
+`direction.proposal`、`rule.status = proposed`、`topic.status = idea`、`clue` 的 `new` 加
+商业意图、`asset.status = failed` / `unverified`、`run.blockedOn`。Agent 回答「今天要处理
+什么」只能整本台账读一遍再自己筛，每轮筛法还不一样，漏掉一类就少报一件事。
+
+**为什么不是新建 ReviewDocket 集合**：五处待审语义已经挂在实体字段上，再建第五个队列等于
+同一个事实两处记录，迟早分叉。G19 也已经用全局 `autoRun` 开关取代逐条审批 —— 人不在屏前
+时，批了 docket，`userWatching` 闸照样拦。Beav 那套 19 字段 docket 服务于多人协作 / 指派 /
+过期，sino 单人 + 工作区级，这些字段没有消费方。
+
+**落点**：
+
+- 新文件 `src/shared/ops-attention.ts`：`collectAttention(state)` 是纯函数、零依赖
+  （只 import 台账类型），与 `ops-freshness.ts` 同一范式 —— CLI 与 renderer 两侧都要能用。
+  每条 item 带 `kind` / `id` / `title` / `reason` / `evidence` / `source`，`source` 指向派生
+  自哪个字段，排查时不用猜。
+- 同一实体最多出一条：`asset` 的 `failed` 判据排在 `unverified` 之前（两者互斥，实现顺序
+  也被测试钉住）。
+- CLI：`ops list --attention` 只打印聚合列表、跳过全量台账；`--json` 时在
+  `markOpsRuleFreshness` 之后挂 `data.attention` —— Agent 读的是这份 JSON，派生值只出现在
+  人读界面等于没有。
+- `--attention` 与 kind / `--status` 互斥，同时给报错退 2。静默忽略会让
+  `ops list asset --attention --status failed` 看起来像「全部待处理只有这几条」。
+- `--attention` 必须登记进 `parseArgs` 的 presence-only flag 列表，否则下一个 token 被吃掉
+  当它的值。
+- 不新增 `ops list attention` 这个 kind：kind 是台账分区，attention 是跨分区视图，混进去
+  会让 `OPS_KINDS` 与 Rust `OpsItemKind` 失去一一对应。
+- 面板本轮不动。分布条已经能看到 `failed` / `unverified` 两档，等面板真需要时直接 import
+  `collectAttention`。
+- 测试 `src/shared/ops-attention.unit.test.ts`：七条判据各一正一反、空台账返回 `[]`、
+  混排时顺序稳定。
+
+**未闭合**：CLI 侧接好了，但真实工作区台账上没跑过一次（需要本机有一个 ops workspace）。
 
 ### G13 · 采集器 cookie 没共享工作区 ✅
 
@@ -537,7 +2094,9 @@ Global Sidecar 把 `/tmp/hamuna-global-<pid>` 当工作区传给 Node，pid 一�
 
 `scripts/sino-template-references.unit.test.ts` 把上面大部分结论钉成了断言：
 references 必须有出处行、断开指针必须为零、合规关只能有一份、
-`video_clip` 不许被写成能做、video-canvas 的四处静默失败点不许被写松。
+`video_clip` 有真通道（lemo 剪辑纪实）且三处一致（skill / rules / 面板选项）、
+通道路由表按选题性质分流且画幅只从 `formAspect` 映射、
+video-canvas 的四处静默失败点不许被写松。
 
 **改 sino 文档后 MUST 跑**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`
 

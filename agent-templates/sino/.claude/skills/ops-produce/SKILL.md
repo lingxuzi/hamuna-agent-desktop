@@ -2,8 +2,8 @@
 name: ops-produce
 description: >-
   素材制作。把一条选题变成可以直接投放的成品：按人选的形态出正文 / 脚本、封面、配图、
-  视频（按产品 AIGC 生成画面；剪辑已有素材这一档暂不支持），边做边更新台账里的 progress，
-  完成时置 ready。
+  视频（真实产品实拍走媒体中心 AIGC 生成；知识讲解 / 数据 / 风格化概念片走 lemo 代码渲染；
+  用真实档案影像剪一支走 lemo 的剪辑纪实风格），边做边更新台账里的 progress，完成时置 ready。
   当用户说「把这条做出来」「写个稿子」「配张封面」「继续做那条」时用这个 skill。
 ---
 
@@ -59,9 +59,23 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 「真实产品实拍」——那正是用户要求「必须结合资产库里真实资产」的原因。形态是 `video_aigc`
 时可以生成画面，但产品本体仍应取自真实物料。
 
-## 形态由人定，不要猜
+## 形态：缺省由人定，开了授权就自己定
 
-发布目标形态（`form`）是人基于 `topic.platform` 在运营面板里挑的。**它记在选题上（`topic.form` / `topic.formAspect`），不在素材上** —— 素材是从选题派生的，形态跟着选题走：
+发布目标形态（`form`）记在选题上（`topic.form` / `topic.formAspect`），不在素材上 ——
+素材是从选题派生的，形态跟着选题走：
+
+**缺省只有人能写这一栏。** 运营面板的设置胶囊里开了「允许 Agent 自动定形态」（本工作区 `ops/state.json::settings.agentMaySetForm`）
+之后，我才能自己写；store 会拒没授权的写入，报错里说得很清楚。**报错就停下问人，不要
+换个写法绕**（比如先建一个不带 `form` 的选题再 update —— 那是最显眼的绕过）。
+没开授权、`form` 又空着 → 停下问人「先在面板上选形态」。
+
+**「自动运营」（`settings.autoRun`）也放行这一栏** —— 无人值守从选题开始，
+写不进 `form` 就一步都走不了，所以那个开关蕴含形态授权。这里不用判是哪个开关，
+被拒就是都没开。
+
+就算有授权，**判不准还是问人**：形态决定这一轮花不花钱（`video_aigc` 要调付费视频），
+自己定错了是花掉用户的钱做一条不对的东西。有授权只意味着「不用每条都停下来」，
+不意味着「不用想」。
 
 | `form` | 是什么 | 产物形状 |
 |---|---|---|
@@ -69,34 +83,40 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 | `image_only` | 只发图 | 图片 |
 | `text_only` | 纯文字 / 文章 | 长文 |
 | `video_aigc` | 按产品 AIGC 生成画面 | 生成画面 → 视频文件（音轨见第 6 步，不一定有） |
-| ~~`video_clip`~~ | **暂不支持** | 见下 |
+| `video_clip` | 非商业视频：有档案素材就剪档案，没有就纯代码渲染 | lemo 一次出成片 |
 
-### `video_clip` 现在做不了 —— 停下来，不要凑
+### `video_clip` 走 lemo
 
-`video_clip` 是「把手里现成的实拍按 editPlan 剪成片」。这条链路里**没有任何剪辑能力**：
+这一档收两种非商业视频，**区别在手里有没有真实档案素材**，不在题材：
 
-- 没有内置的 ffmpeg。项目红线是「不依赖用户系统安装的运行时」，所以不能假设机器上有。
-- 也没有剪辑类 MCP。
+| 手里的东西 | 走哪批风格 | 例子 |
+|---|---|---|
+| 档案影像 / 老照片 / 文档 | `Edit & Documentary`（剪辑纪实）那 8 个 | 品牌史、事件还原、实物考证 |
+| 什么都没有，要把一件事讲清楚 | 其余 14 个分类任意挑 | 科普、原理、数据、方法论 |
 
-也就是说，选了这一档，走到「剪」那一步必然断。**断了不许自己找替代**（拿图拼成视频、
-用生成画面顶替真实实拍、改成交付一批图片）—— 那等于让人以为拿到了剪辑成片，实际拿到
-别的东西，且台账上还是一档 `video_clip`。
+不是「把用户已有的成片剪短」—— 那不在这一档。
 
-**正确动作**：停下来，一句话报给人：
+做法：
 
-> 这条选的是「剪辑已有素材」，但现在没有剪辑通道，做不了。要改成「按产品生成」还是先放着？
+1. 先看 `ops/materials/`（`--note` 是判据）。有可用档案素材就按素材拍片；没有就照选题
+   写纯代码渲染的 plan，**不要拿生成画面顶替真实产品**（那是 `video_aigc` 的活，且要钱）。
+2. 按 `references/generation-channels.md` §0.3 的选题→风格表挑一个贴题的，把文件夹名
+   写进 plan 的 `style`。有档案素材时从剪辑纪实里挑，它们 `demo/tools/` 有 `footage.py`
+   这类登记脚本可以拷进项目用。
+3. 从该风格的 `STYLE.md` 拿画幅、时长、节奏、素材要求。
+4. 按 `references/generation-channels.md` §0.1 跑 lemo 出片，`--size` 只从 `formAspect` 映射。
 
-改形态是人决定的（形态是授权凭据），你不要替他改台账上的 `form`。
+**不许自己找替代**：拿图拼成视频、用生成画面顶替真实档案、改成交付一批图片 —— 那等于
+让人以为拿到了 lemo 的片子。台账上这一档要么按 lemo 真做出来，要么报人停下。
 
-历史台账里存着 `form: video_clip` 的旧选题，读到就按上面处理，不要当成能做。
+改形态要授权：没开「允许 Agent 自动定形态」时只有人能改（形态是付费授权凭据），
+开了也不要拿它当「随便改」的许可 —— 前面那条规矩照旧：判不准就问人。
 
 **门禁：**
-- `topic.form` 为空 → 这条先别做。报给人"先在面板上选形态"，停在这。
-- `topic.form` 是 `video_clip` → 按上一节停下报人。
-- `form` 和平台 `mediaKinds` 对不上（比如平台只收图文，人却选了 `video_aigc`）→ 直接停，报 blocker，不要做完才发现发不出去。
-- `form` 是 `image_only / image_text / video_aigc` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这。
+- `topic.form` 为空、且没开「允许 Agent 自动定形态」→ 这条先别做。报给人"先在面板上选形态"，停在这。开了授权就自己按题材定，写进 `--form` / `--form-aspect`。
+- `form` 和平台 `mediaKinds` 对不上（比如平台只收图文，人却选了 `video_aigc`）→ 直接停，报 blocker，不要做完才发现发不出去。**这时不许自己改 `form` 去凑平台** —— 那是替人做取舍。
+- `form` 是 `image_only / image_text / video_aigc / video_clip` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这（有授权时同样自己定，同上）。
 - **`formAspect` 没有平台默认值。** 画幅是人在面板上按这条内容定的，agent 不推断、不回退。
-- 视频类形态**不在这一步定画幅** —— 画幅在选素材 / 规划阶段定，等到那一步再由人定。
 
 ## 先规划，再动手
 
@@ -117,11 +137,19 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 
 | 时机 | 查什么 |
 |---|---|
-| **plan 确认前**（文字已经写出来，还没生成 / 剪辑） | 标题、正文、旁白、字幕、画面描述、封面大字里的违规表述 |
-| **发布前**（成品在手，`ready` 之前） | 上面这些已经查过，这里补**画面本身**：首帧、封面实际渲染的字、素材实际用了哪一批 |
+| **plan 确认前**（文字已经写出来，还没生成 / 剪辑） | 标题、正文、旁白、字幕、画面描述、封面大字里的违规表述；再用 `content-guard.mjs` 扫一遍内部设置泄露 |
+| **发布前**（成品在手，`ready` 之前） | 上面这些已经查过，这里补**画面本身**：首帧、封面实际渲染的字、素材实际用了哪一批；`content-guard.mjs` 再扫一遍 |
 
-**为什么第一次必须在花钱之前**：`video_aigc` 按分镜收钱。脚本先审、过了再生成，
-和先生成、发布前再审，差一整条视频的钱 —— 而且改脚本是改文字，改视频是重做。
+**两道闸并行跑，不是二选一。** 人读的那套查「会不会被平台处理」；`content-guard.mjs`
+查「有没有把 API key / 本地路径 / 内网 IP 写进稿子」。后者是机器判据，退出码 7 就是不许发：
+
+```bash
+node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<id>.plan.json
+```
+
+**为什么第一次必须在花钱之前**：媒体中心按张、按秒、按分镜各自扣积分 —— 图片和视频一样计费。
+文字先审、过了再生成，和先生成、发布前再审，差的是整套图的积分（视频差一整条）；
+而且改文字便宜，改图和重跑视频都是钱。
 
 **不过就自己改，不要报给人然后停下。** 改完重跑整关（改 A 处常带出 B 处的新问题），
 最多 3 轮；3 轮还不过才停，报人时带上「哪条规则没过、试过哪几种改法、还剩哪一句」。
@@ -140,8 +168,7 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 - **`image_only`**：`images[]`（`{prompt, text_on_image?, composition?}`，≥1）、`caption?`、`hashtags?`
 - **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`estimatedWordCount`、`cta`
 - **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?}`，≥1）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
-
-`video_clip` 没有 schema —— 它做不了（见上），不给它写 plan。
+- **`video_clip`**：`style`（lemo 风格文件夹名）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有档案素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
 
 `steps` 之外的字段不要加——下游渲染和检查只认这个 schema。
 
@@ -151,9 +178,24 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 
 ### `image_text` / `image_only`
 
+**交付物是有设计感的多图卡片，不是「正常 AI 图」。** 文字和版式是主体，画面是配料。
+
 1. 文案：`copy-frameworks.md` 选框架 → `copy-structure-templates.md` 搭结构 → `hook-title-formulas.md` 拟标题/钩子 → `hashtag-strategy.md` 配话题。平台口径看 `platform-profiles.md`。
-2. 配图：按 `visual-director.md` 出图，按 `generation-channels.md` 挑工具（有产品图就用带参考图的编辑类工具，别纯文生图）。画幅**只用 `topic.formAspect`**，不要自己挑。小红书封面文字密度和缩略图可读性优先（见 `platform-profiles.md`）。
-3. 过质量闸：`ai-flavor-gate.md` + `quality-gate.md`。命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，改完再往下。
+2. **先定一组图怎么排**：几张、每张讲什么、哪张是封面、字放哪。画幅**只用 `topic.formAspect`**（9:16 → 1080×1920，1:1 → 1080×1080，16:9 → 1920×1080），不要自己挑。
+3. **排版走 `huashu-design`**（随包 system skill，`~/.hamuna/skills/huashu-design`）：
+   读它的 `references/modules/xiaohongshu.md`，按设计三方向门先出三个方向给人选，
+   选定后写成 `.xhs-page` 的 HTML。**这一步不花积分。**
+4. **画面从哪来**：`ops/materials/` 里的真实产品 / 场景原件优先（看不到就用 `$VC` 上传拿素材 id
+   当参考图）；纯氛围 / 纹理 / 图解本来就用 CSS + SVG 自己画。**AI 生图只在缺一张必须有的
+   真实画面时补，且必须带参考图**；画面里不许有字。
+5. **出图**：`node "$HOME/.hamuna/skills/huashu-design/scripts/xhs_render.mjs" <cards.html> --out ops/assets/<id>/export --jpg`。
+   它查字号底线 / 出页面 / 长卷跨缝 / 字压字，**✗ 必须改完重跑**。再逐张看原尺寸，
+   查不出版式塌掉。
+6. **缺真实素材就停**：要不来产品图就报人「缺 X」，不要拿生成图顶替。
+   **需要真实视频展示的，图文做不了，停下报人并给出拍摄方法**（拍什么、多长、什么画幅）。
+7. 过质量闸：`ai-flavor-gate.md` + `quality-gate.md`。命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，改完再往下。
+
+完整规则、画布换算表、能用 / 不能用的 huashu 脚本清单见 `generation-channels.md` §3.9。
 
 ### `text_only`
 
@@ -163,18 +205,53 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 
 ### `video_aigc`
 
+**`video_aigc` 是商业内容的通道，只有媒体中心一条路。** 没有「换成 lemo 更划算」这条路：
+lemo 的风格与指南是 CC-BY-NC-4.0，商业内容用它就是侵权；产物形态也不同。
+形态本身是人定的（缺省）或我按授权定的，但**通道由题材的商业性决定**，不由「哪条顺手」
+决定 —— 判据和完整对照表在 `generation-channels.md` §〇。
+
+照下面做：
+
 1. **画幅还没定就停**。
 2. 脚本先行：按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场）。
-3. **预览硬门**：先拼联系表**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。单镜控制在 **15 秒**内。
-4. **确认后按 `references/generation-channels.md` 调生成**：先看这个会话里真的有哪条通道
-   （MCP 工具 / video-canvas），两条都开着让人挑。产物要吸收 `ops/materials/` 里的真实产品图
-   （当参考图传进去，不是在 prompt 里描写）。**有产品实拍就必须用实拍当参照**，
-   不许拿生成画面顶替真实产品。
+3. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
+   有真实物料时优先拼**素材覆盖拼图**（本地 sharp 拼，零积分，`visual-director.md` §六有代码），
+   它能先暴露「某镜没有实拍」这类硬缺口。
+   单镜时长要同时过两关：叙事需要（默认 1–3 秒，未获同意不超 5 秒）和**模型的
+   `params.duration.max`**（2026-12-04 实测：agnes 12 秒 / seedance 10 秒）。
+   「15 秒」只是上限，不是模型能生成的长度。
+4. **确认后按 `references/generation-channels.md` §三 调生成**：媒体中心（App 的
+   设置 → 生成通道）。没连就停下报人，**不换通道**。产物要吸收 `ops/materials/` 里的
+   真实产品图（先上传换成素材 id，再当参考图传进去，不是在 prompt 里描写）。
+   **有产品实拍就必须用实拍当参照**，不许拿生成画面顶替真实产品。
+   **先核对当前模型有没有多镜能力**：`capabilities` 里没有 `prompt_format` 就是单镜 ——
+   拆成多个任务得到 N 个独立文件，最后要用 `hamuna media concat` 接成成片
+   （见 `generation-channels.md` §3.6）。2026-12-04 实测两个视频模型**都没有** `prompt_format`。
+   **拆分时守住两条**，否则拼接会直接拒：所有镜头的宽高比一致；音轨要么全有（都走
+   seedance + `generate_audio=true`），要么全无（都走 agnes）。
 5. 生成完过 QA（首帧钩子、节奏、字幕可读、AI 味硬伤）。主体变形就加死锚点重跑，
    每张重跑前问一句。工具缺 / 余额不足 → 报人，**不要自己降级形态**。
-6. **音轨按实际有没有报。** 生成接口不单独说音轨，模型也不一定出。拿不准就按默片交，
-   不要写「带音画成片」——而且这块**没有合成通道**（平台不对外给拼接，本机也没 ffmpeg），
-   TTS 出的音轨合不进 mp4。缺音轨就报人，别假装已经合成了。
+6. **音轨按实际有没有报，用 `ffprobe` 查，别按模型名猜。** 2026-12-05 实测默认模型
+   `agnes-video-2.5-flash` 的产物**自带音轨**（aac 立体声，RMS -15.2 dB，不是静音占位）：
+   `generate_audio: open: false` 说的是这个开关改不了，不是没有音轨。
+   `hamuna media concat` 只让每段**自带的**音轨跟着拼，**没有**任何动词能把外部音轨（TTS 口播 / BGM 文件）混进 mp4，要自己配口播就报人「模型没出音轨，且没有混音通道」，别假装已经合成了。
+   要**明确控制**声音有无或要 1080P / 4K，换 `doubao-seedance-2-5-260628` 并显式传
+   `generate_audio=true`，单价 2→3 积分/秒。
+   plan 里的 `bgmMood` 只是给**发布时**挑平台曲库曲子用的意图，不是生成参数。
+
+### `video_clip`
+
+1. **先看手里有没有档案素材**。读 `ops/materials/`，按 `note` 挑。有就走档案剪辑；
+   没有就走纯代码渲染，`materialRef` 留空 —— 不要为了「看起来像剪辑」硬塞无关素材。
+2. **选风格**：按 `generation-channels.md` §0.3 的选题→风格表挑，写进 plan 的 `style`。
+   用户没指定就给两三个选。
+3. **写 plan**：`scenes[]` 每项写 `durationSec` + `onScreenText` / `narration`；有档案素材
+   再加 `materialRef`（原件路径）。`aspectRatio` 由人定，照 `topic.formAspect`。
+4. **过合规关**：同上，文字部分先审。
+5. **出片**：按 `references/generation-channels.md` §0.1 跑 lemo。`--size` 从 `formAspect`
+   映射，`$LIB/styles/README.md` 里的 ✦ 风格（要 Codex 出图）用不了，换一个。
+6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。lemo 不花积分，
+   但 `mux.sh` 要 `sh`，Windows 上跑不了就报「lemo 通道不可用」，**不要退化成媒体中心**。
 
 ## 产物放哪
 
@@ -194,10 +271,35 @@ hamuna ops update asset <id> --progress 10
 hamuna ops update asset <id> --progress 60
 ```
 
-`progress` 是 0–100 的整数，**只升不降**。卡住了**不要改状态**——素材状态只有
-`draft / ready / published / unverified` 四个，没有 `making` / `blocked`；`--blocked`
-这个 flag 也不存在，传了会被拒。卡点写进 `memory/YYYY-MM-DD.md` 并在汇报里说清楚，
-素材留在 `draft`，`progress` 停在那不动。
+`progress` 是 0–100 的整数，**只升不降**。卡住了**不要乱改状态**——素材状态只有
+`draft / ready / published / unverified / failed` 五个，没有 `making` / `blocked`；
+`--blocked` 这个 flag 也不存在，传了会被拒。
+
+### 生成结果未知就写 `failed`，别原地重试
+
+下面这几种，都算「这次制作已经结束了，结果是失败或者不知道」：
+
+- `$VC poll` 超时，`status` 一直是 `queued` / `running`
+- 网络断在提交之后、`status` 回来之前
+- 脚本退出码非 0，但 stderr 里没有明确的 `error_message`
+- 产物下不下来（`download` 报错、文件 0 字节）
+
+**这些情况一律写 `failed`**，把原始错误写进 `--note`：
+
+```bash
+hamuna ops update asset <id> --status failed \
+  --note "vc poll 超时 30min，task $TASK_ID 停在 running；无产物"
+```
+
+**不许自动重新提交。** 生成按次扣积分，结果未知时重提等于赌一次双扣。等人看过
+`--note` 再说；人决定重试，先把状态显式改回 `draft` 再走一遍。
+
+这条边界只管**生成任务**。`browser publish` 的失败按发布纪律走 —— 按钮点不动留在
+`ready`、点了没判词写 `unverified`，**都不写 `failed`**。发布失败可能已经在平台上，
+标成 `failed` 等于给双发开了口子。见 `05-OPS.md` 的「`failed` 只管制作阶段」。
+
+卡住但又没到失败（还在等模型、等审核）就只推 `progress`、不动状态，卡点写进
+`memory/YYYY-MM-DD.md` 并在汇报里说清楚。
 
 做完：
 

@@ -14,6 +14,8 @@ import type {
   OpsContentForm,
   OpsDomainId,
   OpsReview,
+  OpsSettings,
+  OpsState,
   OpsTopic,
 } from '../../../shared/ops';
 import { OPS_DOMAIN_IDS } from '../../../shared/ops';
@@ -45,9 +47,11 @@ import { OpsAccountLogin, OpsAccounts } from './OpsAccounts';
 import { OpsBenchmarks, BenchmarkForm } from './OpsBenchmarks';
 import { OpsClues } from './OpsClues';
 import { OpsMaterials } from './OpsMaterials';
+import { OpsRuns, type OpsRunsEditTarget } from './OpsRuns';
 import OpsMediaCenter from './OpsMediaCenter';
+import { OpsSettingsPane } from './OpsSettingsPane';
 import OpsWizard, { OPS_WIZARD_STEPS, type OpsWizardStep } from './OpsWizard';
-import { useOpsState } from './useOpsState';
+import { readOpsSettings, useOpsState } from './useOpsState';
 import { AssetForm, ReviewForm, TopicForm, TopicStartForm } from './OpsForms';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
@@ -66,8 +70,9 @@ import './ops.css';
  * 右栏深墨主角卡。差别只在内容与口径，口径全部来自 `shared/ops-derive.ts`，
  * 这里不做计算。
  */
-/** 顶栏一层：五段流水线（台账）之外，只有三个辅助清单和一个媒体中心。 */
-type OpsPane = 'domains' | 'accounts' | 'clues' | 'materials' | 'media';
+/** 顶栏一层：五段流水线（台账）之外，只有四个辅助视图、一个媒体中心和一个设置。 */
+type OpsPane = 'domains' | 'accounts' | 'clues' | 'materials' | 'runs' | 'media' | 'settings';
+
 
 export default function OpsPanel({
   workspace,
@@ -111,7 +116,9 @@ export default function OpsPanel({
   const [domain, setDomain] = useState<OpsDomainId>('topic');
   // 账号、线索、素材库不是流水线域，不塞进 `OPS_DOMAIN_IDS`：那是「选题 / 素材 / 排期 /
   // 复盘 / 方向」的流水线，这几样是工作区辅助视图。顶栏按钮切过去，胶囊行让位给「返回」。
-  const [pane, setPane] = useState<OpsPane>('domains');
+  // **默认落在轮次。** 人打开运营面板问的第一个问题是「最近这一轮做了什么」，
+  // 不是「给我四张可写的表」。四域没有消失，只是降成顶栏的台账入口。
+  const [pane, setPane] = useState<OpsPane>('runs');
   /** 正在登录的平台。非空 = 面板让给浏览器。 */
   const [loginPlatform, setLoginPlatform] = useState<SocialPlatformId | null>(null);
   /**
@@ -137,6 +144,28 @@ export default function OpsPanel({
   } | null>(null);
   const { state, loading, error, reload } = useOpsState(workspace);
   const toast = useToastOptional();
+
+  /**
+   * 设置视图要的是**生效值**（含存量迁移），不是 `state.settings`（可能是
+   * `null`）。按 `state` 重新拉一次：`null` 与「全关」是两件事，只有 Rust 的
+   * `workspace_settings` 分得清。每次台账变化都重读，读写共用同一条刷新信号。
+   */
+  const [settings, setSettings] = useState<OpsSettings | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (pane !== 'settings') return;
+    void (async () => {
+      try {
+        const next = await readOpsSettings(workspace);
+        if (!cancelled) setSettings(next);
+      } catch {
+        // 读失败就保持上一份；写入会经 toast 报错，这里不再重复打扰。
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pane, workspace, state]);
 
   /** 向导模式：顶栏换成步骤条，主体交给 OpsWizard。 */
   const inWizard = wizardStep !== undefined && onWizardStep !== undefined;
@@ -258,6 +287,10 @@ export default function OpsPanel({
   // `now` 只在数据或域变化时重算：每次 render 都 new Date() 会让派生结果不稳，
   // 且 useMemo 依赖里塞 Date 等于每帧失效。
   const view = useMemo(() => deriveOpsView(state, domain, new Date()), [state, domain]);
+  // 轮次视图的「现在」。和 view 同一个理由：台账变了才重算，否则每次 render
+  // 都换一个新 Date，下游的派生 memo 会每帧失效。
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖 `state` 就是"台账变了才重算"，函数体刻意不读它
+  const runsNow = useMemo(() => new Date(), [state]);
 
   /** 建议卡「写进规则」：proposed → active，原地完成，不弹窗。 */
   const activateRule = useCallback(
@@ -393,6 +426,22 @@ export default function OpsPanel({
           )
         ) : (
           <div className="ops-pills" role="tablist" aria-label={t('ops.title')}>
+            {/* 轮次排第一：打开面板的默认视图，也是「最近干了什么」的入口。
+                四域胶囊退到它后面 —— 还在同一排，但不再是首屏主角。 */}
+            <button
+              type="button"
+              role="tab"
+              className="ops-pill-lead"
+              aria-selected={pane === 'runs'}
+              onClick={() => setPane('runs')}
+            >
+              {t('ops.run.open')}
+            </button>
+            {/* 五颗域胶囊都留着，**但不再只是「记账入口」**。
+                选题 / 素材 / 复盘的日常读、改已经搬进轮次竖轴（每行一支铅笔）；
+                这五颗的价值在于各自的**全量视图**：复盘的趋势图与规律卡、素材池
+                按停滞天数排、选题池按平台分组。竖轴是「这一轮做了什么」，胶囊是
+                「这类东西整体什么样」—— 两件事，删掉任何一边都会缺一块。 */}
             {OPS_DOMAIN_IDS.map((id) => (
               <button
                 key={id}
@@ -419,6 +468,16 @@ export default function OpsPanel({
               onClick={() => setPane('media')}
             >
               {t('ops.media.title')}
+            </button>
+            {/* 设置也是「面板里的一块」：它是这个工作区要不要自动跑的总闸，
+                和上面几条辅助视图同排、同一种交互（再点一次退回台账）。 */}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pane === 'settings'}
+              onClick={() => setPane('settings')}
+            >
+              {t('ops.settings.open')}
             </button>
           </div>
         )}
@@ -504,6 +563,37 @@ export default function OpsPanel({
         <div className="ops-body" data-ops-pane="materials">
           <div className="ops-main">
             <OpsMaterials workspace={workspace} materials={state.materials} />
+          </div>
+        </div>
+      ) : pane === 'settings' ? (
+        <div className="ops-body" data-ops-pane="settings">
+          <div className="ops-main">
+            {settings ? (
+              <OpsSettingsPane
+                workspace={workspace}
+                settings={settings}
+                inherited={state.settings === null}
+              />
+            ) : (
+              <p className="ops-status">{t('ops.status.loading')}</p>
+            )}
+          </div>
+        </div>
+      ) : pane === 'runs' ? (
+        <div className="ops-body" data-ops-pane="runs">
+          <div className="ops-main">
+            <OpsRuns
+              state={state}
+              now={runsNow}
+              onOpenLedger={() => setPane('domains')}
+              // 竖轴上的行内编辑：把「改哪一条记录」翻译成台账那套表单。
+              // 表单本身不区分「从轮次进来的」还是「从台账进来的」—— 写的是
+              // 同一条记录、同一条 `opsUpsert`，没有第二条写入路径。
+              onEdit={(target) => {
+                const request = runEditToForm(target, state);
+                if (request) setForm(request);
+              }}
+            />
           </div>
         </div>
       ) : pane === 'clues' ? (
@@ -658,16 +748,50 @@ export default function OpsPanel({
 /* ── 表单调度：一个 state 槽位挂三域对话框 ─────────── */
 
 type FormRequest =
-  | { kind: 'topic:new' }
+  | { kind: 'topic:new'; runId?: string }
   | { kind: 'topic:edit'; topic: OpsTopic }
   | { kind: 'topic:start'; topic: OpsTopic }
-  | { kind: 'asset:new' }
+  | { kind: 'asset:new'; topicId?: string }
   | { kind: 'asset:edit'; asset: OpsAsset }
-  | { kind: 'review:new' }
+  | { kind: 'review:new'; assetId?: string }
   | { kind: 'review:edit'; review: OpsReview }
   | { kind: 'benchmark:new' }
   | { kind: 'benchmark:edit'; benchmark: OpsBenchmark }
   | { kind: 'direction:brief'; platform: SocialPlatformId; brief: string };
+
+/**
+ * 轮次竖轴上点的那一下，落到哪张表单。
+ *
+ * 竖轴给的是 **id**（它只有 id），表单要的是**整条记录**（编辑态要回填）。
+ * 转换放在这里而不是 `OpsRuns` 里：那边不该知道表单长什么样，否则轮次视图就
+ * 跟写入层绑死了，以后换表单要改两个文件。
+ *
+ * 找不到 = 台账刚被别的 writer 改过、这条已经没了。此时**静默不开表单**，
+ * 而不是开一个空白的新建表单 —— 人点的是「编辑这条」，弹出一个新建框会让他
+ * 以为自己刚才点错了。
+ */
+function runEditToForm(target: OpsRunsEditTarget, state: OpsState): FormRequest | null {
+  switch (target.kind) {
+    case 'topic:new':
+      return { kind: 'topic:new', runId: target.run.id };
+    case 'topic:edit': {
+      const topic = state.topics.find((item) => item.id === target.topicId);
+      return topic ? { kind: 'topic:edit', topic } : null;
+    }
+    case 'asset:new':
+      return { kind: 'asset:new', topicId: target.topicId };
+    case 'asset:edit': {
+      const asset = state.assets.find((item) => item.id === target.assetId);
+      return asset ? { kind: 'asset:edit', asset } : null;
+    }
+    case 'review:new':
+      return { kind: 'review:new', assetId: target.assetId };
+    case 'review:edit': {
+      const review = state.reviews.find((item) => item.id === target.reviewId);
+      return review ? { kind: 'review:edit', review } : null;
+    }
+  }
+}
 
 function FormHost({
   workspace,
@@ -692,6 +816,7 @@ function FormHost({
         <TopicForm
           workspace={workspace}
           initial={request.kind === 'topic:edit' ? request.topic : undefined}
+          runId={request.kind === 'topic:new' ? request.runId : undefined}
           onClose={onClose}
           onDone={onDone}
         />
@@ -713,6 +838,7 @@ function FormHost({
           workspace={workspace}
           initial={request.kind === 'asset:edit' ? request.asset : undefined}
           topics={state.topics.filter((tp) => tp.status !== 'dropped')}
+          defaultTopicId={request.kind === 'asset:new' ? request.topicId : undefined}
           onClose={onClose}
           onDone={onDone}
         />
@@ -724,6 +850,7 @@ function FormHost({
           workspace={workspace}
           initial={request.kind === 'review:edit' ? request.review : undefined}
           assets={state.assets}
+          defaultAssetId={request.kind === 'review:new' ? request.assetId : undefined}
           onClose={onClose}
           onDone={onDone}
         />

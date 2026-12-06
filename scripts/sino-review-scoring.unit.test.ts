@@ -193,6 +193,14 @@ type Scored = {
     reviewsDropped: number;
     itemsScored: number;
   };
+  lifecycle: Array<{
+    assetId: string;
+    samples: Array<{ ageHours: number; bucket: string; views: number; engagementScore: number }>;
+    increments: Array<{ fromHours: number; toHours: number; deltaViews: number; perDay: number }>;
+    peakIncrementPerDay: number | null;
+    halfLifeHours: number | null;
+    type: 'burst' | 'steady' | 'long-tail' | 'insufficient';
+  }>;
   groups: Array<{
     platform: string;
     n: number;
@@ -382,5 +390,211 @@ describe('复盘算分层', () => {
 
   it('输入不是 JSON 就直接失败，不吐半截结果', () => {
     expect(() => execFileSync(process.execPath, [SCRIPT], { input: 'not json' })).toThrow();
+  });
+});
+
+/* ── 生命周期分型 ────────────────────────────────────────────────────
+ *
+ * `groups` 走的是「同素材只留最新一档」的口径，时序在去重时被丢掉。只取一条的口径下，
+ * 速爆和长尾长得一模一样 —— 区别只能从相邻档位的累计值之差看出来。所以 lifecycle
+ * 吃全部 review，与 groups 并列输出，互不影响。
+ *
+ * 夹具按 +24h / +72h / +7d 三档构造，正好对上 `ops-review` 的复盘节奏。
+ */
+
+const PUB = '2026-11-20T10:00:00+08:00';
+
+function lifecycleFixture(samples: Array<{ assetId: string; views: number[] }>) {
+  const assets: Array<Record<string, unknown>> = [];
+  const reviews: Array<Record<string, unknown>> = [];
+  // 三档的 createdAt：+24h / +72h / +7d
+  const createdAt = [
+    '2026-11-21T10:00:00+08:00',
+    '2026-11-23T10:00:00+08:00',
+    '2026-11-27T10:00:00+08:00',
+  ];
+  for (const s of samples) {
+    assets.push(asset(s.assetId, 't5', 'douyin', 'published', PUB));
+    s.views.forEach((views, i) => {
+      reviews.push(
+        review({
+          id: `rv-${s.assetId}-${i}`,
+          assetId: s.assetId,
+          platform: 'douyin',
+          publishedAt: PUB,
+          createdAt: createdAt[i],
+          metrics: { views },
+        }),
+      );
+    });
+  }
+  return scored({ runs: RUNS, topics: TOPICS, assets, reviews });
+}
+
+function lifecycleOf(out: Scored, assetId: string) {
+  return out.lifecycle.find((l) => l.assetId === assetId);
+}
+
+describe('生命周期分型', () => {
+  it('相邻两档累计值之差就是区间增量，日增量按区间长度折算', () => {
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000, 1600, 2200] }]);
+    const lc = lifecycleOf(out, 'c1');
+    expect(lc?.samples.map((s) => s.ageHours)).toEqual([24, 72, 168]);
+    // 24→72h：涨 600，跨 48h = 2 天 → 300/天
+    // 72→168h：涨 600，跨 96h = 4 天 → 150/天
+    expect(lc?.increments).toEqual([
+      { fromHours: 24, toHours: 72, deltaViews: 600, perDay: 300 },
+      { fromHours: 72, toHours: 168, deltaViews: 600, perDay: 150 },
+    ]);
+    expect(lc?.peakIncrementPerDay).toBe(300);
+  });
+
+  it('档位是派生的，边界留宽 —— 采集迟到几小时不会把同一档劈成两档', () => {
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000, 1600, 2200] }]);
+    expect(lifecycleOf(out, 'c1')?.samples.map((s) => s.bucket)).toEqual([
+      'first',
+      'supplement',
+      'final',
+    ]);
+  });
+
+  it('峰值在第一段、末段掉到 20% 以下是速爆', () => {
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000, 1100, 1120] }]);
+    // 第一段 100/2天 = 50/天；第二段 20/4天 = 5/天 → 5 < 50×0.2=10
+    const lc = lifecycleOf(out, 'c1');
+    expect(lc?.increments.map((i) => i.perDay)).toEqual([50, 5]);
+    expect(lc?.type).toBe('burst');
+  });
+
+  it('末段日增量还在峰值一半以上是长尾', () => {
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000, 1600, 2800] }]);
+    // 第一段 300/天；第二段 1200/4 = 300/天 → 300 >= 150
+    expect(lifecycleOf(out, 'c1')?.type).toBe('long-tail');
+  });
+
+  it('介于两者之间是 steady，不是被硬塞进 burst 或 long-tail', () => {
+    // 第一段 300/天；第二段 400/4 = 100/天 → 100 在 [60, 150) 之间
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000, 1600, 2000] }]);
+    expect(lifecycleOf(out, 'c1')?.type).toBe('steady');
+  });
+
+  it('只有一档算不出增量 → insufficient，峰值和半衰期都是 null', () => {
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000] }]);
+    const lc = lifecycleOf(out, 'c1');
+    expect(lc?.type).toBe('insufficient');
+    expect(lc?.increments).toEqual([]);
+    expect(lc?.peakIncrementPerDay).toBeNull();
+    expect(lc?.halfLifeHours).toBeNull();
+  });
+
+  it('累计值持平不会被判成 burst —— 零增长的比值没有意义', () => {
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000, 1000, 1000] }]);
+    const lc = lifecycleOf(out, 'c1');
+    // 0 < 0×0.2 恒为 false，不特判就会漏到 long-tail（0 >= 0 恒为 true）
+    expect(lc?.type).toBe('steady');
+    expect(lc?.peakIncrementPerDay).toBe(0);
+    expect(lc?.halfLifeHours).toBeNull();
+  });
+
+  it('掉量时 deltaViews 保留负值（真实信息），perDay 夹到 0（不让它当反例）', () => {
+    const out = lifecycleFixture([{ assetId: 'c1', views: [1000, 900, 1200] }]);
+    const lc = lifecycleOf(out, 'c1');
+    expect(lc?.increments[0].deltaViews).toBe(-100);
+    expect(lc?.increments[0].perDay).toBe(0);
+    // 第二段 300/4 = 75/天。峰值 75 在最后一段 → 满足 long-tail 的末段条件
+    expect(lc?.type).toBe('long-tail');
+  });
+
+  it('三档以上才给半衰期 —— 两段之间插出来的半衰期是编的', () => {
+    const two = lifecycleFixture([{ assetId: 'c1', views: [1000, 1600] }]);
+    expect(lifecycleOf(two, 'c1')?.halfLifeHours).toBeNull();
+
+    const four = scored({
+      runs: RUNS,
+      topics: TOPICS,
+      assets: [asset('c1', 't5', 'douyin', 'published', PUB)],
+      reviews: [
+        '2026-11-21T10:00:00+08:00',
+        '2026-11-23T10:00:00+08:00',
+        '2026-11-27T10:00:00+08:00',
+        '2026-12-04T10:00:00+08:00',
+      ].map((createdAt, i) =>
+        review({
+          id: `rv4-${i}`,
+          assetId: 'c1',
+          platform: 'douyin',
+          publishedAt: PUB,
+          createdAt,
+          metrics: { views: [1000, 2000, 2300, 2400][i] },
+        }),
+      ),
+    });
+    expect(typeof lifecycleOf(four, 'c1')?.halfLifeHours).toBe('number');
+  });
+
+  it('同一档位重复采样只留一条 —— 否则会多出零时长的区间', () => {
+    const out = scored({
+      runs: RUNS,
+      topics: TOPICS,
+      assets: [asset('c1', 't5', 'douyin', 'published', PUB)],
+      reviews: [
+        review({ id: 'x1', assetId: 'c1', platform: 'douyin', publishedAt: PUB, createdAt: '2026-11-21T10:00:00+08:00', metrics: { views: 1000 } }),
+        review({ id: 'x2', assetId: 'c1', platform: 'douyin', publishedAt: PUB, createdAt: '2026-11-21T12:00:00+08:00', metrics: { views: 1100 } }),
+      ],
+    });
+    const lc = lifecycleOf(out, 'c1');
+    expect(lc?.samples).toHaveLength(2);
+    expect(lc?.increments.every((i) => i.toHours > i.fromHours)).toBe(true);
+  });
+
+  it('不受「最近三个 run」限制 —— 老作品的长尾只能从旧 run 里看出来', () => {
+    // r1 是最老的 run：前面压了 r5/r4/r3 三个发过东西的 run，`groups` 会把 r1 切掉，
+    // lifecycle 必须还看得到它。
+    const old = '2026-11-01T10:00:00+08:00';
+    const out = scored({
+      runs: RUNS,
+      topics: TOPICS,
+      assets: [
+        ...ASSETS,
+        asset('old1', 't1', 'douyin', 'published', old),
+      ],
+      reviews: [
+        ...REVIEWS,
+        ...['2026-11-02T10:00:00+08:00', '2026-11-04T10:00:00+08:00', '2026-11-08T10:00:00+08:00'].map(
+          (createdAt, i) =>
+            review({
+              id: `old-${i}`,
+              assetId: 'old1',
+              platform: 'douyin',
+              publishedAt: old,
+              createdAt,
+              metrics: { views: [100, 200, 500][i] },
+            }),
+        ),
+      ],
+    });
+    expect(out.scope.runs).not.toContain('r1');
+    expect(out.groups.flatMap((g) => g.items.map((i) => i.assetId))).not.toContain('old1');
+    expect(lifecycleOf(out, 'old1')?.samples).toHaveLength(3);
+  });
+});
+
+describe('生命周期是并列新增，不改动已有口径', () => {
+  it('groups 与去重输出与加 lifecycle 之前逐字节一致', () => {
+    // 这三项是 lifecycle 加进来之前就有的口径，任何一项漂移都说明改动越界了。
+    const out = scored();
+    expect(out.scope).toEqual({
+      runs: ['r5', 'r4', 'r3'],
+      assets: 6,
+      reviewsTotal: REVIEWS.length,
+      reviewsKept: REVIEWS.length - 2,
+      reviewsDropped: 2,
+      itemsScored: 6,
+    });
+    expect(out.groups.map((g) => [g.platform, g.n])).toEqual([
+      ['douyin', 5],
+      ['xiaohongshu', 1],
+    ]);
+    expect(out.groups.find((g) => g.platform === 'douyin')?.topGroup.assetIds).toEqual(['a4']);
   });
 });

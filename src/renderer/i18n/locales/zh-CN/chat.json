@@ -1228,8 +1228,8 @@
           "desc": "只有配图，不写正文"
         },
         "video_clip": {
-          "title": "视频 · 剪辑已有素材",
-          "desc": "把已有素材剪成分镜，配音成片"
+          "title": "视频 · 剪真实素材",
+          "desc": "用档案影像按选定风格剪成片"
         },
         "video_aigc": {
           "title": "视频 · 按产品生成",
@@ -1320,6 +1320,7 @@
       },
       "assetStatus": {
         "draft": "草稿",
+        "failed": "制作失败",
         "pending": "待排期",
         "scheduled": "已排期",
         "unverified": "待核实",
@@ -1503,15 +1504,58 @@
       "reloginConfirm": "退出并重新登录",
       "reloginFailed": "清除登录状态失败：{{message}}"
     },
+    "run": {
+      "open": "轮次",
+      "title": "运营轮次",
+      "scopeHint": "每一轮看过的热点与对标，以及这一轮产出了什么",
+      "summary": "{{count}} 轮",
+      "empty": "还没有轮次。Agent 每采一轮热点、挑一批选题，这里就会多一条。",
+      "allPlatforms": "全平台",
+      "noGoal": "（没写这一轮要做什么）",
+      "reached": "停在{{stage}}",
+      "inputs": "记下 {{count}} 条",
+      "outputs": "产出 {{count}} 条",
+      "blocked": "卡住",
+      "blockedOn": "卡在哪",
+      "conclusion": "这一轮的结论",
+      "inputsTitle": "看了什么",
+      "noInputs": "这一轮没记下输入。",
+      "scheduledAt": "排在 {{at}}",
+      "reviewed": "已复盘",
+      "track": "这一轮走到哪",
+      "step": {
+        "none": "未开始",
+        "topic": "选题",
+        "asset": "内容",
+        "schedule": "排期",
+        "publish": "发布",
+        "review": "复盘"
+      },
+      "backToLedger": "看台账",
+      "axisLabel": "最近几轮",
+      "publishedAt": "已发 {{platform}}",
+      "noConclusion": "这一轮没写结论。",
+      "notReached": "还没走到这一段。",
+      "editRow": "编辑「{{title}}」",
+      "add": {
+        "topic": "再加一条选题",
+        "asset": "再加一条素材",
+        "review": "补一条复盘"
+      }
+    },
     "clue": {
       "open": "线索",
       "title": "评论线索",
       "scopeHint": "观众在我们自己作品下的评论",
-      "summary": "{{count}} 条刚采到",
+      "summary": "{{count}} 条刚采到 · {{leads}} 条获客（3 天内）",
       "empty": "还没有线索。发一条内容，读一次后台评论就会长出来。",
       "noAuthor": "匿名观众",
       "noContent": "（没有正文）",
       "asset": "关联：{{name}}",
+      "origin": {
+        "own": "自己作品",
+        "benchmark": "对标号获客"
+      },
       "delete": "删掉这条线索",
       "statusNext": "标为{{status}}",
       "intent": {
@@ -1541,7 +1585,12 @@
       "notePh": "这是什么？例如：折叠桌正面产品图",
       "noteLabel": "描述 {{name}}",
       "noteAgent": "Agent 推测",
-      "noteSaved": "描述已保存"
+      "noteSaved": "描述已保存",
+      "analyze": "一键分析",
+      "analyzing": "分析中 {{done}}/{{total}}",
+      "analyzeDone": "描述已补齐",
+      "analyzeFailed": "{{count}} 张没分析成功（{{reason}}）",
+      "analyzePrompt": "用一句话说清这张图里具体是什么：产品哪个部位、什么角度、有没有包装、有没有文字或价格标签。只输出这一句话，不要复述指令、不要分段、不要加引号；看不清就说看不清。"
     },
     "benchmark": {
       "title": "对标账号",
@@ -1665,6 +1714,28 @@
         "canceled": "已取消",
         "expired": "已超时"
       }
+    },
+    "settings": {
+      "open": "设置",
+      "title": "自动化设置",
+      "scope": "仅本工作区",
+      "scopeHint": "这里只定这个工作区跑不跑、跑多勤。授权到号、授权到内容，不授权到这台机器。",
+      "agentMaySetForm": "自动定形态",
+      "agentMaySetFormHint": "制定选题时由 Agent 自己选形态和画幅，不用停在面板上等你选。形态决定这一轮要不要花积分生成，所以默认关闭。",
+      "agentMaySetFormImplied": "已随「自动运营」一起打开：选题要能自己定形态，那条流程才走得下去。",
+      "autoRun": "自动运营",
+      "autoRunHint": "无人值守跑完整一轮，含发布。开着时 Agent 可以自己定形态、自己发。",
+      "autoReview": "自动复盘",
+      "autoReviewHint": "每天读一次数据、沉淀规律。复盘只读不改，关掉之后规则不会自己长出来。",
+      "autoFetchComments": "自动抓评论",
+      "autoFetchCommentsHint": "读对标号作品下的公开评论，找有购买意向的人。只看不互动：不点赞、不关注、不发私信。",
+      "scan": {
+        "title": "评论采集范围",
+        "benchmarkWorks": "每个号看几条作品",
+        "commentsPerWork": "每条看多少评论",
+        "intervalHours": "每隔几小时跑一次"
+      },
+      "inherited": "这一份还是全局默认。改动任意一项后，就以本工作区自己的设置为准。"
     },
     "back": "返回方向"
   }

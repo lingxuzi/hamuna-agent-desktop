@@ -40,13 +40,18 @@ hamuna ops list direction --json   # 我们的方向 —— 差异化的对照�
 
 ## 怎么读一个对标账号
 
-取数层见 `references/data-collection.md`。一句话：`hamuna browser open <主页URL>` → `hamuna browser read`，
+取数层见 `references/data-collection.md`。抖音直接跑
+`hamuna browser bench-find --platform douyin --profile-url <主页URL> --json`：它读的是渲染后的
+DOM（带工作区登录态），不直连平台接口，所以不会被限流；发布日期从作品 id 推，置顶自动剔除。
+
+别的平台或手写探测：`hamuna browser open <主页URL>` → `scroll` → `browser eval` 结构化读，
 只读公开页。登录态可以用，但只读不互动。
 
-UI 上的互动数是约数，要精确值就接着 `hamuna browser net --match <接口片段>` 读页面自己取回的 JSON
-（记录在页面内存里，导航一次就没了 —— 顺序是先 open、等加载完、再 net）。
+UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browser net --match <接口片段> --index 0`
+读页面自己取回的 JSON（记录在页面内存里，导航一次就没了 —— 顺序是先 open、等加载完、再 net）。
 
-抖音看**作者主页的作品流**（`/aweme/post/`）—— 严格按发布时间倒序，搜索结果页的「最新」可能隔几周。
+抖音的作品流**严格按发布时间倒序**，这是「最近的节奏」的准入口；搜索结果页的「最新」可能隔几周。
+列表顶部的「置顶」帖可能是一年前的，剔除后才算得出真实的近期发帖频率。
 
 ## 拆什么
 
@@ -58,6 +63,17 @@ UI 上的互动数是约数，要精确值就接着 `hamuna browser net --match 
 
 判据在 `references/viral-patterns.md`，填表在 `references/analysis-templates.md`，
 量化对照在 `references/benchmarks.md`（多快算快、哪些数在公开页上算得出来）。
+
+- **账号整体的规律** → `viral-patterns.md`（爆款判据、更新节奏、涨粉引擎）。
+- **单条爆款为什么爆** → `references/work-deconstruction.md`（五层拆法、能借什么、拆到哪停）。
+- **多个对标横向比** → `analysis-templates.md` 的「竞争矩阵」一节。
+
+**两个号要不要横向比：拆完第二个再比。** 只有一个号时矩阵没有列可比，填出来是一张
+自说自话的表。拆到第二个号、且两个号都能拿到篇均互动数时才填；拿不到就写「量级不可比，
+只做定性对比」。矩阵的「我方」一列读 `reviews` 和 `ops-direction` 的方向记录，
+**不要留空** —— 空着就变成「竞品分析」，而选题要的是「我们跟他们差在哪」。
+
+横向比的结论**不落台账**，它是一轮拆解的看法，直接说给用户；能变成选题的落 `ops topic`。
 
 | 主线问题 | 靠什么回答 |
 |---|---|
@@ -104,9 +120,14 @@ UI 上的互动数是约数，要精确值就接着 `hamuna browser net --match 
 - 每条落一条 `topic`，`--source benchmark`，**`--ref` 用这条作品的链接**（不是主页）。
   这是和下面「写 topic」那节的分工：那一节写的是「他这一类选题」，`--ref` 是主页；
   这里写的是「他这一条作品」，`--ref` 是作品页。
-- `--note` 写**可借的具体物**：「开头 3 秒直接上失败镜头」「封面大字报：三件只带两件」。
-  写「这条很火」等于没写。
+- `--note` 按 **`references/work-deconstruction.md` 第五节**的卡片写：
+  倍数 / 选题 / 开头钩子 / 封面 / 结构 / **可借** / **不可借**。
+  写「这条很火」等于没写；写「不可借」是因为只写可借，读的人会以为整套都能照搬 ——
+  抄了他的题材、抄不动他的粉丝盘子，还可能踩搬运。
+- **拆到「能直接改写成一句 `--angle`」就停。** 拆三层还找不到这样一句，这条不进清单
+  （`work-deconstruction.md` 第三节）。
 - `--hotness` 填这条的播放量（读得到才填，读不到不传）。热榜热度值不填。
+  抖音播放量恒为 0，所以抖音清单几乎不填 —— 倍数用互动数算、写进 `--note`。
 
 爆款清单跟着拆解一起过期：`--sampledAt` 写这一轮读的时刻，30 天后当历史看。
 **一条 3 天前爆的作品今天还是那条作品** —— 清单里的条目本身不会变性质，变的是
@@ -165,13 +186,26 @@ hamuna ops add rule \
 hamuna ops add topic \
   --title "两款露营椅对比：哪把能塞进后备箱" \
   --platform douyin \
+  --run-id run-xxxxxxxx \
   --source benchmark \
-  --ref "https://www.douyin.com/user/xxx" \
+  --angle "实测视角：两把椅子收起来只差 2 厘米，后备箱放不放得下差在这一处" \
+  --ref "https://www.douyin.com/video/xxxxxxxx" \
   --note "对标@露营老张 的爆款选题类型，他的对比类篇均互动是其它类型的 3 倍"
 ```
 
-`--ref` 必须是**主页链接**，`--note` 说清是哪个对标的什么给了启发 ——
-「参考了对标账号」等于没说，下一轮没人知道该去看谁。
+`--run-id` 指向拆对标这一轮的 run。拆对标本身就是「开一轮」的一种（P4 / P5 都算），
+所以这一轮应该在 `ops-pipeline` 里已经建好；没建就先建，再回来落选题。
+
+`--ref` 只放**一个 http(s) 链接**，说明文字写进 `--note`，不要拼成「URL + 一段话」。
+store 会按域名和路径自动判 `kind`：
+
+- 填**作品页**（`.../video/...`、`.../explore/...`）→ `kind=work`，这是「他这一条作品」。
+- 填**主页**（`.../user/...`、`.../profile/...`）→ `kind=profile`，这是「他这一类选题」。
+
+两条路都对，区别是这一条选题到底指「某一条爆款」还是「某个账号的选题类型」。
+落爆款清单时必须用作品页，否则下游按 `kind=work` 筛爆款时这一条会被漏掉。
+
+`--note` 说清是哪个对标的什么给了启发 ——「参考了对标账号」等于没说，下一轮没人知道该去看谁。
 
 ### 交出起号方案
 

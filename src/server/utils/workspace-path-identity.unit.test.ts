@@ -111,6 +111,39 @@ describe('Windows workspace path identity for server config helpers', () => {
       .toEqual(['workspace-plugin']);
   });
 
+  it('falls back to globally-visible plugins when the Agent never chose', () => {
+    // Absent field ≠ explicit `[]`. Without this fallback a bundled plugin
+    // ships "enabled" in Settings yet is injected into zero SDK sessions:
+    // getEnabledPluginSdkConfigs([]) filters everything out.
+    writeJson(join(scratch, '.hamuna', 'config.json'), {
+      agents: [{ id: 'agent-1', name: 'Agent', enabled: true, workspacePath: 'C:\\Users\\Me\\Project' }],
+      plugins: [
+        { id: 'lemo-opuscar@bundled', name: 'lemo-opuscar', source: 'local', installPath: '/x' },
+        { id: 'other@local', name: 'other', source: 'local', installPath: '/y' },
+      ],
+      enabledPlugins: { 'lemo-opuscar@bundled': true, 'other@local': false },
+    });
+
+    expect(getDefaultEnabledPluginIdsForWorkspace('c:/users/me/project/'))
+      .toEqual(['lemo-opuscar@bundled']);
+  });
+
+  it('respects an explicit empty list — the user turned them all off', () => {
+    writeJson(join(scratch, '.hamuna', 'config.json'), {
+      agents: [{
+        id: 'agent-1',
+        name: 'Agent',
+        enabled: true,
+        workspacePath: 'C:\\Users\\Me\\Project',
+        enabledPluginIds: [],
+      }],
+      plugins: [{ id: 'lemo-opuscar@bundled', name: 'lemo', source: 'local', installPath: '/x' }],
+      enabledPlugins: { 'lemo-opuscar@bundled': true },
+    });
+
+    expect(getDefaultEnabledPluginIdsForWorkspace('c:/users/me/project/')).toEqual([]);
+  });
+
   it('commits workspace plugin defaults to both Agent and Project under one intent', async () => {
     writeJson(join(scratch, '.hamuna', 'config.json'), {
       agents: [{

@@ -17,12 +17,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { File, Film, Folder, Image as ImageIcon, Music, RefreshCw, Upload } from 'lucide-react';
+import { File, Film, Folder, Image as ImageIcon, Music, RefreshCw, Sparkles, Upload } from 'lucide-react';
 
 import type { DirectoryTreeNode } from '../../../shared/dir-types';
 import type { OpsMaterial } from '../../../shared/ops';
 import { OPS_MATERIALS_RELATIVE_DIR } from '../../../shared/ops';
 import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
+import { useTabApiOptional } from '@/context/TabContext';
 import { useToastOptional } from '@/components/Toast';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 
@@ -40,6 +41,19 @@ function extOf(name: string): string {
 
 function isImage(node: DirectoryTreeNode): boolean {
   return node.type === 'file' && IMAGE_EXTS.includes(extOf(node.name));
+}
+
+/**
+ * 能交给多模态模型看的格式 —— 比 `IMAGE_EXTS` 窄。
+ *
+ * 缩略图能显示 svg / bmp / avif，但 sidecar 的 `ALLOWED_IMAGE_MIME_TYPES` 只收
+ * png / jpeg / gif / webp，且会核文件头。按 `isImage` 选图会让这几类全变成
+ * 一次 400「Unsupported image type」的失败，用户看到的是一排红字。
+ */
+const VISION_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
+
+function isAnalyzableImage(node: DirectoryTreeNode): boolean {
+  return node.type === 'file' && VISION_EXTS.includes(extOf(node.name));
 }
 
 function nodeIcon(node: DirectoryTreeNode) {
@@ -92,6 +106,10 @@ export function OpsMaterials({
   const { t } = useTranslation('chat');
   const fileService = useWorkspaceFileService(workspace);
   const toast = useToastOptional();
+  // Tab 作用域的 sidecar（`/api/admin/vision/analyze` 走本 Tab 的模型配置）。
+  // 面板只在 Chat 里挂；不在 Tab 内时按钮禁用，而不是去发一个会落到 Global
+  // Sidecar 的请求（那条路会静默用错模型）。
+  const tabApi = useTabApiOptional();
 
   const [rows, setRows] = useState<Row[]>([]);
   const [truncated, setTruncated] = useState(false);
@@ -221,6 +239,72 @@ export function OpsMaterials({
   }, [fileService, load, t, uploading, workspace]);
 
   /**
+   * 一键分析：面板直接调多模态模型读图，逐张写回描述。
+   *
+   * 四条取舍：
+   * - **只挑没描述的**。已经有人写过的描述不重写 —— 用户那句「折叠桌正面」
+   *   是唯一的事实来源，覆盖面就跟重写一遍一样，但会把它冲掉。
+   * - **只挑图片**。视频 / 音频模型读不了，塞进去只会换来一段编造。
+   * - **一张一张来**。多图塞进一次请求，模型会写「四张图都是产品图」这种
+   *   跨图概括，而每条描述只属于一个文件。逐张调用还让进度能一格一格往前走。
+   * - **写回走面板那扇门**（`cmd_ops_upsert`，记 `noteSource: user`）。这是
+   *   用户自己点的按钮，描述进台账后跟他手打的一句话同级；他随时能在输入框里
+   *   改掉。文件仍然可以人工复核。
+   */
+  const pendingImages = useMemo(
+    () =>
+      rows
+        .filter(({ node }) => isAnalyzableImage(node) && !(byPath.get(node.path)?.note ?? '').trim())
+        .map(({ node }) => node.path),
+    [rows, byPath],
+  );
+
+  const [analyzing, setAnalyzing] = useState<{ done: number; total: number } | null>(null);
+
+  const handleAnalyze = useCallback(async () => {
+    if (!tabApi || analyzing || pendingImages.length === 0) return;
+    setError(null);
+    setAnalyzing({ done: 0, total: pendingImages.length });
+    const failures: string[] = [];
+    try {
+      for (let i = 0; i < pendingImages.length; i++) {
+        const path = pendingImages[i];
+        try {
+          const data = await tabApi.apiPost<{
+            success: boolean;
+            data?: { text?: string };
+            error?: string;
+          }>('/api/admin/vision/analyze', {
+            images: [path],
+            prompt: t('ops.material.analyzePrompt'),
+            // 面板是用户点的按钮，不经过会话的 Agent 工具开关。
+            requireSessionEnablement: false,
+          });
+          if (!data.success) throw new Error(data.error ?? 'analysis failed');
+          const note = (data.data?.text ?? '').trim().split('\n')[0]?.trim() ?? '';
+          // 输入框上限 200 字，台账同宽：超出会被截成半句话。
+          if (note) await opsUpsert(workspace, { kind: 'material', path, note: note.slice(0, 200) });
+        } catch (err) {
+          failures.push(`${path}: ${opsErrorMessage(err)}`);
+        }
+        setAnalyzing({ done: i + 1, total: pendingImages.length });
+      }
+      // 台账刷新由 Rust `ops:changed` 事件驱动（useOpsState 重读权威快照），
+      // 这里不自己维护一份描述状态 —— 两套真相就是「保存后数字对不上」。
+      if (failures.length === 0) toast?.success(t('ops.material.analyzeDone'));
+    } finally {
+      setAnalyzing(null);
+    }
+    if (failures.length > 0) {
+      setError(
+        failures.length === 1
+          ? failures[0]
+          : t('ops.material.analyzeFailed', { count: failures.length, reason: failures[0] }),
+      );
+    }
+  }, [analyzing, pendingImages, t, tabApi, toast, workspace]);
+
+  /**
    * 描述保存。输入框是**非受控**的：`key` 里带着台账里的现值，Agent 改过之后
    * 重渲染自然换成新值，不需要本地草稿与本地的「已保存」状态。
    *
@@ -245,7 +329,7 @@ export function OpsMaterials({
       <div className="ops-card-head">
         <h2>{t('ops.material.title')}</h2>
         <span className="ops-sp" />
-        {/* 两个按钮并排：`.ops-ghost` 内边距比 `.ops-act` 小 2px，直接并排会
+        {/* 三个按钮并排：`.ops-ghost` 内边距比 `.ops-act` 小 2px，直接并排会
            一高一矮。包一层 stretch，高度由高的那个决定，窄屏改 36px 时也跟得上。 */}
         <div className="ops-mat-actions">
           <button
@@ -257,6 +341,18 @@ export function OpsMaterials({
             title={t('ops.material.refresh')}
           >
             <RefreshCw size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="ops-ghost"
+            onClick={() => void handleAnalyze()}
+            disabled={loading || uploading || !tabApi || analyzing !== null || pendingImages.length === 0}
+            title={t('ops.material.analyze')}
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            {analyzing
+              ? t('ops.material.analyzing', { done: analyzing.done, total: analyzing.total })
+              : t('ops.material.analyze')}
           </button>
           <button
             type="button"

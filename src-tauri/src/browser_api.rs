@@ -15,15 +15,35 @@ use axum::{extract::Query, Json};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
-use crate::browser::{eval_in_webview, get_browser_manager};
+use crate::browser::{eval_value, get_browser_manager, BROWSER_USER_AGENT};
 use crate::browser_agent;
 use crate::browser_throttle;
 use crate::logger::get_app_handle;
+use crate::workspace_files::path_safety::{validate_workspace_root, write_workspace_file_no_follow};
 use crate::{ulog_info, ulog_warn};
 
 /// Bound on a single page evaluation. A page that never settles (infinite
 /// loader) must not hang the agent's turn forever.
 const EVAL_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Ceiling for one `download`, in bytes.
+///
+/// 256 MiB, the same number `MAX_VIDEO_UPLOAD_BYTES` uses: the verb's reason to
+/// exist is pulling a short video off a platform CDN, and anything larger is a
+/// mis-aimed URL (an HLS manifest fan-out, a full-season archive) rather than a
+/// clip. Buffered in memory before the atomic write — a 256 MiB spike is
+/// acceptable on a desktop, and streaming to a temp file would need a
+/// streaming variant of `write_workspace_file_no_follow` for one caller.
+const MAX_DOWNLOAD_BYTES: usize = 256 * 1024 * 1024;
+
+/// Connect / total bounds for `download`.
+///
+/// The totals mirror the parameters the `douyin-trend-videos` skill settled on
+/// for the same CDNs (`--connect-timeout 15 --max-time 300`): a platform CDN
+/// that has not started talking in 15 s is not going to, and a single short
+/// clip that takes more than 5 minutes is stuck, not slow.
+const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const DOWNLOAD_TOTAL_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Longest edge, in pixels, that `image-data` will encode. A captcha is tens
 /// of pixels; the cap exists so a full-page hero banner cannot push a huge
@@ -86,6 +106,35 @@ const CLICK_SETTLE: Duration = Duration::from_millis(600);
 /// the new one loads, so the "after" snapshot is retried once here rather
 /// than being reported as `unknown` on a click that plainly worked.
 const CLICK_NAV_RETRY: Duration = Duration::from_millis(1200);
+
+/// How long a publish waits for its submit control to become clickable.
+///
+/// The Douyin 发布 button exists from page load and only leaves the disabled
+/// state once the media finishes processing — 10 s for three photos, minutes
+/// for a large video. This bounds that wait so a wedged upload reports "not
+/// ready, here is why" instead of parking the agent's turn.
+const PUBLISH_READY_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Gap between the two readiness confirmations.
+///
+/// One pass can catch a button in the instant before the page re-disables it
+/// (a re-render, a second file still being processed). Requiring a second
+/// pass after this delay is what makes "ready" mean "stably ready".
+const PUBLISH_READY_CONFIRM: Duration = Duration::from_millis(1500);
+
+/// Poll interval while waiting for readiness.
+const PUBLISH_READY_POLL: Duration = Duration::from_millis(400);
+
+/// How long the page is given to say something after a publish click.
+///
+/// Douyin navigates to its work list within a second or two on success; a
+/// failure toast lands about as fast. Twenty seconds covers a slow network
+/// without turning "no answer" into a long stall — and no answer is itself a
+/// legitimate result (`unverified`), not something more waiting would fix.
+const PUBLISH_VERDICT_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Poll interval while waiting for the publish verdict.
+const PUBLISH_VERDICT_POLL: Duration = Duration::from_millis(600);
 
 /// Ceiling on an uploaded file's raw size, **for the single-shot inline path**.
 ///
@@ -167,6 +216,13 @@ pub struct BrowserRequest {
     /// browser and every caller is the agent's own process.
     #[serde(default)]
     pub file: String,
+    /// Absolute paths for a multi-file `upload` (Douyin 图文 takes up to 12).
+    ///
+    /// When non-empty this wins over `file`. Every path goes through the same
+    /// `validate_file_path` as the single-file path — a multi-file request
+    /// must not become a way around the per-path rules.
+    #[serde(default)]
+    pub files: Vec<String>,
     /// Username for `login`. Never logged; see `browser_agent::login_script`.
     #[serde(default)]
     pub username: String,
@@ -213,6 +269,60 @@ pub struct BrowserRequest {
     /// `image-data` by a caller that reuses a payload.
     #[serde(default)]
     pub body_of: Option<i64>,
+    /// URL substring that proves a publish landed (the platform work list).
+    ///
+    /// Only `publish-verdict` reads it. Empty = "no navigation counts as
+    /// evidence", which is the honest default for a platform whose post-publish
+    /// URL is not known.
+    #[serde(default)]
+    pub success_url: String,
+    /// Phrases in a toast that mean "this publish went out".
+    ///
+    /// Platform policy, so the caller supplies them: `成功` on Douyin, a
+    /// different word elsewhere. Kept separate from `failure_phrases` because
+    /// a single combined list cannot say which verdict a match means.
+    #[serde(default)]
+    pub success_phrases: Vec<String>,
+    /// Phrases in a toast that mean "the platform refused this publish".
+    ///
+    /// These are the ones that matter: a refusal toast changes the page just
+    /// like a success toast does, so without them `changed: true` reports a
+    /// rejected publish as a posted one.
+    #[serde(default)]
+    pub failure_phrases: Vec<String>,
+    /// JavaScript expression for `eval`.
+    ///
+    /// Must be one synchronous expression (the transport wraps it as
+    /// `return (<script>)`). Use an IIFE for anything with local state.
+    /// Named `expr` on the wire because `script` already means "the built-in
+    /// script for this verb" everywhere else in this module.
+    #[serde(default, rename = "expr")]
+    pub script: String,
+    /// Absolute https URL to fetch for `download`.
+    ///
+    /// Named `download_url` rather than `url`: `url` already means "navigate
+    /// the page here", and a payload copied from `open` must not silently turn
+    /// into a download of whatever the user was looking at.
+    #[serde(default)]
+    pub download_url: String,
+    /// Workspace-relative destination for `download`, e.g.
+    /// `hamuna_files/temp/benchv/clip.mp4`.
+    ///
+    /// Relative on purpose: it goes through `write_workspace_file_no_follow`,
+    /// which rejects absolute paths, `..` escapes and symlinked leaves. The
+    /// agent names the file; it does not choose the directory tree.
+    #[serde(default)]
+    pub output: String,
+    /// `Referer` header for `download`. Empty = infer it.
+    ///
+    /// The inference is "the origin of the page this browser is currently on",
+    /// which is right for the thing this verb exists for: a CDN that only
+    /// serves media when the request looks like it came from the platform's own
+    /// page. It falls back to the download URL's own origin. An explicit value
+    /// is the escape hatch for a CDN whose referer allow-list names a
+    /// different host than the page is on.
+    #[serde(default)]
+    pub referer: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -1236,6 +1346,222 @@ pub async fn browser_read_handler(Json(input): Json<BrowserRequest>) -> Json<ser
     }
 }
 
+/// `POST /api/browser/publish-wait` — poll until the submit control can be
+/// clicked, and report what it is waiting on.
+///
+/// WHY THE POLL LIVES HERE AND NOT IN THE SIDECAR
+/// ----------------------------------------------
+/// Every wait in this module is Rust-side for the same reason: one eval is
+/// one round trip, and a loop of them across the Management API would pay a
+/// full HTTP hop per iteration. More importantly, the readiness rule itself
+/// ("visible AND not disabled/aria-disabled/covered, confirmed twice") belongs
+/// next to `__hamunaBlocked`, which is the only thing that can evaluate it.
+///
+/// The caller gets a verdict, not a boolean: `ready: false` with a `blocked`
+/// reason and the elapsed time is what lets a publish flow say "the page
+/// never finished processing the video" instead of a bare timeout.
+pub async fn browser_publish_wait_handler(
+    Json(input): Json<BrowserRequest>,
+) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let script = browser_agent::publish_wait_script(&input.selector, &input.text);
+    let deadline = tokio::time::Instant::now() + PUBLISH_READY_TIMEOUT;
+    let started = tokio::time::Instant::now();
+    let mut last_blocked = String::from("not polled yet");
+    let mut last_label = String::new();
+    let mut ready_passes = 0u32;
+
+    loop {
+        match run_script(&label, &script).await {
+            Ok(data) => {
+                let ready = data.get("ready").and_then(|v| v.as_bool()) == Some(true);
+                if ready {
+                    ready_passes += 1;
+                    if let Some(l) = data.get("label").and_then(|v| v.as_str()) {
+                        last_label = l.to_string();
+                    }
+                    if ready_passes >= 2 {
+                        return Json(
+                            serde_json::to_value(BrowserResponse::ok(
+                                serde_json::json!({
+                                    "ready": true,
+                                    "waitedMs": started.elapsed().as_millis() as u64,
+                                    "label": last_label,
+                                    "url": data.get("url").cloned().unwrap_or(serde_json::Value::Null),
+                                }),
+                                false,
+                            ))
+                            .unwrap_or_default(),
+                        );
+                    }
+                } else {
+                    ready_passes = 0;
+                    if let Some(b) = data.get("blocked").and_then(|v| v.as_str()) {
+                        last_blocked = b.to_string();
+                    }
+                    if let Some(l) = data.get("label").and_then(|v| v.as_str()) {
+                        last_label = l.to_string();
+                    }
+                }
+            }
+            Err(e) => {
+                // A page mid-navigation answers evals with an error. That is
+                // not fatal — the control may exist on the new document.
+                ready_passes = 0;
+                last_blocked = e;
+            }
+        }
+
+        if tokio::time::Instant::now() >= deadline {
+            return Json(
+                serde_json::to_value(BrowserResponse::ok(
+                    serde_json::json!({
+                        "ready": false,
+                        "blocked": last_blocked,
+                        "label": last_label,
+                        "waitedMs": started.elapsed().as_millis() as u64,
+                    }),
+                    false,
+                ))
+                .unwrap_or_default(),
+            );
+        }
+
+        let sleep = if ready_passes > 0 {
+            PUBLISH_READY_CONFIRM
+        } else {
+            PUBLISH_READY_POLL
+        };
+        tokio::time::sleep(sleep).await;
+    }
+}
+
+/// Decide a publish verdict from the three kinds of evidence.
+///
+/// The ORDER is the safety rule, not an accident:
+///   1. Navigation to the work list is the only evidence a stale element
+///      cannot fake, so it wins outright.
+///   2. A refusal phrase outranks a success phrase. The success list is a
+///      loose substring match — 抖音's 「成功」 also matches 「上传成功」, which
+///      a refused publish still shows while it says 「请上传图片」. When both
+///      match, the refusal is the more specific claim; reading it as success
+///      is precisely the bug this whole path exists to kill.
+///   3. Only then does a success phrase decide.
+fn publish_verdict(navigated: bool, failed: bool, succeeded: bool) -> &'static str {
+    if navigated {
+        "success"
+    } else if failed {
+        "failure"
+    } else if succeeded {
+        "success"
+    } else {
+        "unverified"
+    }
+}
+
+/// `POST /api/browser/publish-verdict` — read what the page says after a
+/// publish click.
+///
+/// Polls `publish_verdict_script` until the page's own words decide it: a
+/// failure phrase, a success phrase, or a move to the work-list URL. The
+/// caller passes those phrases because they are platform policy, not browser
+/// mechanics; this handler only owns the waiting and the evidence.
+///
+/// Returns `verdict: "success" | "failure" | "unverified"`. `unverified` is a
+/// real answer, not a fallback: a platform that neither navigates nor toasts
+/// leaves no evidence, and inventing one would be worse than admitting it.
+pub async fn browser_publish_verdict_handler(
+    Json(input): Json<BrowserRequest>,
+) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let script = browser_agent::publish_verdict_script();
+    let deadline = tokio::time::Instant::now() + PUBLISH_VERDICT_TIMEOUT;
+    let started = tokio::time::Instant::now();
+    let mut last_url = String::new();
+    let mut last_toasts: Vec<String> = Vec::new();
+
+    loop {
+        if let Ok(data) = run_script(&label, &script).await {
+            let url = data
+                .get("url")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            let toasts: Vec<String> = data
+                .get("toasts")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|t| t.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+
+            // The URL is checked before the phrases: a navigation to the work
+            // list is the strongest evidence there is, and it can land while a
+            // stale success toast from an earlier action is still on screen.
+            let navigated = !input.success_url.is_empty() && url.contains(&input.success_url);
+            let joined = toasts.join(" | ");
+            let failed = !input.failure_phrases.is_empty()
+                && input
+                    .failure_phrases
+                    .iter()
+                    .any(|p| !p.is_empty() && joined.contains(p));
+            let succeeded = !input.success_phrases.is_empty()
+                && input
+                    .success_phrases
+                    .iter()
+                    .any(|p| !p.is_empty() && joined.contains(p));
+
+            if navigated || succeeded || failed {
+                let verdict = publish_verdict(navigated, failed, succeeded);
+                return Json(
+                    serde_json::to_value(BrowserResponse::ok(
+                        serde_json::json!({
+                            "verdict": verdict,
+                            "url": url,
+                            "toasts": toasts,
+                            "waitedMs": started.elapsed().as_millis() as u64,
+                        }),
+                        false,
+                    ))
+                    .unwrap_or_default(),
+                );
+            }
+            if !url.is_empty() {
+                last_url = url;
+            }
+            if !toasts.is_empty() {
+                last_toasts = toasts;
+            }
+        }
+
+        if tokio::time::Instant::now() >= deadline {
+            return Json(
+                serde_json::to_value(BrowserResponse::ok(
+                    serde_json::json!({
+                        "verdict": "unverified",
+                        "url": last_url,
+                        "toasts": last_toasts,
+                        "waitedMs": started.elapsed().as_millis() as u64,
+                    }),
+                    false,
+                ))
+                .unwrap_or_default(),
+            );
+        }
+        tokio::time::sleep(PUBLISH_VERDICT_POLL).await;
+    }
+}
+
 /// `POST /api/browser/net` — the requests the page fetched for itself.
 ///
 /// This is the only way to read exact platform numbers: the UI rounds them
@@ -1257,6 +1583,274 @@ pub async fn browser_net_handler(Json(input): Json<BrowserRequest>) -> Json<serd
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     }
+}
+
+/// `POST /api/browser/download` — fetch one URL and write it into the workspace.
+///
+/// WHY THIS IS NOT `eval`
+/// ----------------------
+/// A page's own `fetch` cannot produce the bytes: `eval` is a single
+/// synchronous expression whose return value is serialised into a JS string,
+/// so a video would have to become base64 inside the page and then cross the
+/// IPC hop as source text. The transfer that actually works is a real HTTP
+/// request from the Rust side, which is what this handler does.
+///
+/// WHY STRICT RESOLUTION
+/// ---------------------
+/// The URL comes from page content the agent just read — the shape where a
+/// prompt injection would try to make it fetch something else. `strict` keeps
+/// the verb from acting on a browser owned by another workspace, and the URL
+/// is then gated twice: scheme must be https, host must not be private
+/// (`browser::is_private_agent_host`, the same check `open` uses), and the
+/// same gate runs again on every redirect hop. Without the per-hop check a
+/// public host could 302 into `127.0.0.1` and hand the agent this app's own
+/// admin API.
+///
+/// The file lands through `write_workspace_file_no_follow`: workspace-scoped,
+/// no symlinked parents, atomic rename. Bytes are bounded at
+/// `MAX_DOWNLOAD_BYTES` while streaming, so a mis-aimed URL cannot fill memory
+/// before anyone notices.
+pub async fn browser_download_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let fail = |e: String| Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default());
+
+    let (tab_id, _label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return fail(e),
+    };
+
+    let manager = match get_browser_manager() {
+        Some(m) => m,
+        None => return fail("Browser manager not initialized".to_string()),
+    };
+
+    // The workspace the browser belongs to wins over the request's own
+    // `workspace`: the file is being pulled with *that* workspace's login, so
+    // it belongs in that workspace. Falling back to the request value only
+    // covers a browser created before workspaces were recorded.
+    let session_workspace = manager
+        .collector_by_id(&tab_id)
+        .await
+        .and_then(|s| s.workspace().map(str::to_string));
+    let workspace = session_workspace
+        .or_else(|| Some(input.workspace.trim().to_string()).filter(|w| !w.is_empty()));
+    let Some(workspace) = workspace else {
+        return fail(
+            "This browser has no workspace recorded, so there is nowhere to save the file. Pass --workspace <path>."
+                .to_string(),
+        );
+    };
+    let workspace_root = match validate_workspace_root(&workspace) {
+        Ok(root) => root,
+        Err(e) => return fail(e),
+    };
+
+    let target_url = match parse_download_url(&input.download_url) {
+        Ok(url) => url,
+        Err(e) => return fail(e),
+    };
+
+    let referer = if input.referer.trim().is_empty() {
+        download_referer(manager.url_of(&tab_id).as_deref(), &target_url)
+    } else {
+        input.referer.trim().to_string()
+    };
+
+    let relative = if input.output.trim().is_empty() {
+        default_download_relative(&target_url)
+    } else {
+        input.output.trim().to_string()
+    };
+
+    // External host: the user's proxy is wanted here, and `reqwest::Client::builder`
+    // is banned repo-wide by clippy for exactly this reason (the allow below).
+    #[allow(clippy::disallowed_methods)]
+    let builder = reqwest::Client::builder()
+        .connect_timeout(DOWNLOAD_CONNECT_TIMEOUT)
+        .timeout(DOWNLOAD_TOTAL_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.error("too many redirects");
+            }
+            let url = attempt.url();
+            if url.scheme() != "https" {
+                return attempt.error("redirect left https");
+            }
+            if crate::browser::is_private_agent_host(url.host_str().unwrap_or("")) {
+                return attempt.error("redirect target is a private address");
+            }
+            attempt.follow()
+        }))
+        .user_agent(BROWSER_USER_AGENT);
+    let client = match crate::proxy_config::build_client_with_proxy(builder) {
+        Ok(client) => client,
+        Err(e) => return fail(e),
+    };
+
+    let mut request = client.get(target_url.clone());
+    if !referer.is_empty() {
+        request = request.header(reqwest::header::REFERER, &referer);
+    }
+    let response = match request.send().await {
+        Ok(resp) => resp,
+        Err(e) => return fail(format!("Download failed: {e}")),
+    };
+    if !response.status().is_success() {
+        return fail(format!(
+            "Download failed: {target_url} returned HTTP {}",
+            response.status().as_u16()
+        ));
+    }
+    // A CDN serves media or nothing. `text/html` on a success status is the
+    // platform's anti-bot / login-wall page, and saving it as `.mp4` would
+    // hand the agent a file that exists, has a plausible size, and is wrong.
+    if let Some(ctype) = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+    {
+        if ctype.trim_start().to_ascii_lowercase().starts_with("text/html") {
+            return fail(format!(
+                "Download failed: {target_url} returned an HTML page instead of a file (anti-bot or login wall). Re-read the page's own request with `hamuna browser net` and use the URL from there."
+            ));
+        }
+    }
+    if let Some(declared) = response.content_length() {
+        if declared > MAX_DOWNLOAD_BYTES as u64 {
+            return fail(format!(
+                "Refusing to download {declared} bytes (limit {} MiB). This URL is probably not a single clip.",
+                MAX_DOWNLOAD_BYTES / (1024 * 1024)
+            ));
+        }
+    }
+
+    use futures_util::StreamExt;
+    let mut bytes: Vec<u8> = Vec::with_capacity(
+        response
+            .content_length()
+            .unwrap_or(0)
+            .min(MAX_DOWNLOAD_BYTES as u64) as usize,
+    );
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = match chunk {
+            Ok(chunk) => chunk,
+            Err(e) => return fail(format!("Download interrupted: {e}")),
+        };
+        if bytes.len().saturating_add(chunk.len()) > MAX_DOWNLOAD_BYTES {
+            return fail(format!(
+                "Download exceeded {} MiB and was aborted.",
+                MAX_DOWNLOAD_BYTES / (1024 * 1024)
+            ));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+
+    let written = match write_workspace_file_no_follow(&workspace_root, &relative, &bytes) {
+        Ok(path) => path,
+        Err(e) => return fail(e),
+    };
+
+    ulog_info!(
+        "[browser] download {} bytes → {} (workspace {})",
+        bytes.len(),
+        relative,
+        workspace
+    );
+
+    Json(
+        serde_json::to_value(BrowserResponse::ok(
+            serde_json::json!({
+                "relativePath": relative,
+                "fullPath": written.to_string_lossy(),
+                "sizeBytes": bytes.len(),
+                "url": target_url.as_str(),
+                "referer": referer,
+            }),
+            false,
+        ))
+        .unwrap_or_default(),
+    )
+}
+
+/// Validate a `download` target: https only, non-empty host, not private.
+///
+/// Deliberately **not** `parse_agent_url` — that one also accepts `http`, and a
+/// plain-http download is a downgrade the browser's own navigation does not
+/// have to make here (a CDN that only speaks http would serve a page over http
+/// too, which `open` already refuses).
+fn parse_download_url(raw: &str) -> Result<reqwest::Url, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(
+            "A download URL is required: pass the media URL read from `hamuna browser net`."
+                .to_string(),
+        );
+    }
+    let url = trimmed
+        .parse::<reqwest::Url>()
+        .map_err(|e| format!("Invalid download URL: {e}"))?;
+    if url.scheme() != "https" {
+        return Err(format!(
+            "Only https URLs can be downloaded (got '{}')",
+            url.scheme()
+        ));
+    }
+    if url.host_str().unwrap_or("").is_empty() || crate::browser::is_private_agent_host(url.host_str().unwrap_or("")) {
+        return Err("The agent cannot download from private or loopback addresses".to_string());
+    }
+    Ok(url)
+}
+
+/// The `Referer` a download carries when the caller did not name one.
+///
+/// The page the browser is on is the honest answer: the CDN allow-lists the
+/// platform's own pages, and the agent reached the media URL by reading that
+/// page's network log. Falls back to the download URL's own origin when the
+/// browser has no recorded URL (a fresh collector, or one that never
+/// navigated). Empty means the caller gets no Referer at all, which is better
+/// than inventing one.
+fn download_referer(page_url: Option<&str>, target: &reqwest::Url) -> String {
+    let from_page = page_url
+        .and_then(|u| u.parse::<reqwest::Url>().ok())
+        .filter(|u| matches!(u.scheme(), "https" | "http"))
+        .map(|u| format!("{}://{}/", u.scheme(), u.host_str().unwrap_or("")))
+        .filter(|r| !r.ends_with("//"));
+    match from_page {
+        Some(r) => r,
+        None => match target.host_str() {
+            Some(host) if !host.is_empty() => format!("https://{host}/"),
+            _ => String::new(),
+        },
+    }
+}
+
+/// Destination when the caller did not name one.
+///
+/// `hamuna_files/temp/` is the gitignored scratch area the captcha save already
+/// uses; a timestamped name keeps two downloads of the same clip from
+/// overwriting each other. The extension comes from the URL path, which for a
+/// platform CDN is the real one (`.../video.mp4?...`).
+fn default_download_relative(target: &reqwest::Url) -> String {
+    let last = target
+        .path_segments()
+        .and_then(|segments| segments.last())
+        .unwrap_or("")
+        .to_string();
+    let mut name = String::with_capacity(last.len());
+    for ch in last.chars() {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '_') {
+            name.push(ch);
+        } else {
+            name.push('_');
+        }
+    }
+    let name = name.trim_matches('.');
+    let name = if name.is_empty() { "download" } else { name };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    format!("hamuna_files/temp/{stamp}-{name}")
 }
 
 /// `POST /api/browser/click` — click an element, and report whether it worked.
@@ -1360,6 +1954,81 @@ fn attach_click_effect(
     obj.insert("fromUrl".into(), field(before, "url"));
 }
 
+/// `POST /api/browser/eval` — run a JS expression in the page and return its value.
+///
+/// WHY THIS EXISTS
+/// ---------------
+/// Every other verb returns a shape this module decided in advance
+/// (`markdown`, `{tag,label}`, `{offset,moved}`). A page that needs a
+/// *structured* read — "give me every work card as `{id, likes}`, plus the
+/// publish time derived from the id" — has no verb: the agent would have to
+/// regex the markdown and hope the layout holds. `eval` closes that gap the
+/// same way `agent-browser eval` does: one expression in, its JSON-serialised
+/// value out.
+///
+/// Safety envelope, all inherited from `eval_in_webview`: the expression is
+/// embedded as `return (<expr>)`, so it must be a single synchronous
+/// expression — no `await`, no top-level `;`. A rejected expression comes back
+/// as `{ok:false, error}` instead of a dead call.
+///
+/// The script is NOT `INSTALL_HELPERS`-prefixed: helpers exist for locating
+/// and acting on elements, and a read-only query has no use for them. Paying
+/// their install cost on every `eval` would be waste, and a caller that wants
+/// them can just write the query.
+pub async fn browser_eval_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    // Strict: an eval can do anything a page can, including navigation. It must
+    // not run in another workspace's browser.
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    if input.script.trim().is_empty() {
+        return Json(
+            serde_json::to_value(BrowserResponse::err(
+                "An expression is required (--expr <js>, or `--stdin` to read it from stdin).",
+            ))
+            .unwrap_or_default(),
+        );
+    }
+
+    // A generous bound: a query that walks a long list is legitimately slower
+    // than a snapshot, but a wedged page still must not hang the turn.
+    const EVAL_SCRIPT_TIMEOUT: Duration = Duration::from_secs(30);
+    let app = match get_app_handle() {
+        Some(app) => app,
+        None => {
+            return Json(
+                serde_json::to_value(BrowserResponse::err("App handle not initialized"))
+                    .unwrap_or_default(),
+            )
+        }
+    };
+    let webview = match app.get_webview(&label) {
+        Some(w) => w,
+        None => {
+            return Json(
+                serde_json::to_value(BrowserResponse::err(format!(
+                    "Browser webview '{label}' is no longer alive"
+                )))
+                .unwrap_or_default(),
+            )
+        }
+    };
+
+    // Must go through `eval_value`, not `eval_in_webview`: the latter hands
+    // back the transport envelope (`{ok, data}`), and forwarding that made
+    // `data.result` an object where callers expect the page's array —
+    // bench-find answered `NO_CANDIDATES` on a fully rendered page. A page
+    // throw (`ok:false`) looked like a successful read of an object too.
+    match eval_value(&webview, &input.script, EVAL_SCRIPT_TIMEOUT).await {
+        Ok(value) => {
+            Json(serde_json::to_value(BrowserResponse::ok(value, false)).unwrap_or_default())
+        }
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
 /// `POST /api/browser/scroll` — move the viewport of the current page.
 ///
 /// Scrolling is not a page-content read but it is not a no-op either: it moves
@@ -1439,6 +2108,21 @@ pub async fn browser_upload_handler(Json(input): Json<BrowserRequest>) -> Json<s
         Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     };
 
+    // Multi-file upload (Douyin 图文 takes up to 12 images in one pick).
+    // `files` wins over `file`. Each file rides its own eval, so the 50 MB
+    // management-API body limit stays irrelevant, and the page is told once
+    // at the end — one `change` carrying the whole `FileList`, the same shape
+    // a native multi-select produces.
+    let multi: Vec<String> = input
+        .files
+        .iter()
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .collect();
+    if !multi.is_empty() {
+        return upload_many(&label, &input.selector, &input.text, &multi).await;
+    }
+
     let raw = input.file.trim();
     if raw.is_empty() {
         return Json(
@@ -1487,8 +2171,14 @@ pub async fn browser_upload_handler(Json(input): Json<BrowserRequest>) -> Json<s
     if bytes.len() <= MAX_UPLOAD_BYTES {
         use base64::Engine;
         let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        let script =
-            browser_agent::upload_script(&input.selector, &input.text, &file_name, mime, &b64);
+        let script = browser_agent::upload_script(
+            &input.selector,
+            &input.text,
+            &file_name,
+            mime,
+            &b64,
+            true,
+        );
         return match run_script(&label, &script).await {
             Ok(data) => {
                 Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
@@ -1498,6 +2188,86 @@ pub async fn browser_upload_handler(Json(input): Json<BrowserRequest>) -> Json<s
     }
 
     match upload_chunked(&label, &input.selector, &input.text, &file_name, mime, &bytes).await {
+        Ok(data) => Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default()),
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
+/// Attach several local files to **one** file input, then notify the page once.
+///
+/// Douyin 图文 publishes 1–12 images through a single native multi-select: the
+/// site reads `input.files` on `change` and uploads whatever the list holds.
+/// So every file is appended first (with `change` suppressed), and a single
+/// [`browser_agent::upload_commit_script`] fires the one `change` at the end.
+///
+/// Firing `change` per file is not just wasteful — the uploader re-scans the
+/// growing list each time and can upload earlier images twice.
+///
+/// Every file is still size-checked on its own: a multi-file request must not
+/// become a way around the 12 MiB inline ceiling.
+async fn upload_many(
+    label: &str,
+    selector: &str,
+    text: &str,
+    paths: &[String],
+) -> Json<serde_json::Value> {
+    use base64::Engine;
+
+    for (i, raw) in paths.iter().enumerate() {
+        let path = match crate::commands::validate_file_path(raw) {
+            Ok(p) => p,
+            Err(e) => {
+                return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default())
+            }
+        };
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(e) => {
+                return Json(
+                    serde_json::to_value(BrowserResponse::err(format!(
+                        "Could not read {}: {e}",
+                        path.display()
+                    )))
+                    .unwrap_or_default(),
+                )
+            }
+        };
+        if bytes.len() > MAX_UPLOAD_BYTES {
+            return Json(
+                serde_json::to_value(BrowserResponse::err(format!(
+                    "{} is {} MiB; multi-file upload is for stills (≤ {} MiB each). \
+                     Video is one file per publish — pass a single --file.",
+                    path.display(),
+                    bytes.len() / (1024 * 1024),
+                    MAX_UPLOAD_BYTES / (1024 * 1024)
+                )))
+                .unwrap_or_default(),
+            );
+        }
+        let file_name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| format!("upload-{}.bin", i + 1));
+        let mime = crate::attachment_protocol::mime_from_ext(&path);
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
+        // Suppress `change` on every file but the last; the commit script
+        // below fires it once, after the whole list is in place.
+        let script = browser_agent::upload_script(selector, text, &file_name, mime, &b64, false);
+        if let Err(e) = run_script(label, &script).await {
+            return Json(
+                serde_json::to_value(BrowserResponse::err(format!(
+                    "File {}/{} ({}): {e}",
+                    i + 1,
+                    paths.len(),
+                    file_name
+                )))
+                .unwrap_or_default(),
+            );
+        }
+    }
+
+    let commit = browser_agent::upload_commit_script(selector, text);
+    match run_script(label, &commit).await {
         Ok(data) => Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default()),
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     }
@@ -1663,33 +2433,14 @@ pub async fn browser_login_handler(Json(input): Json<BrowserRequest>) -> Json<se
 // Shared execution
 // ──────────────────────────────────────────────────────────
 
-/// Run a script in the webview identified by `label` and unwrap the envelope.
+/// Run a built-in script in the webview identified by `label`, unwrapping the envelope.
 async fn run_script(label: &str, script: &str) -> Result<serde_json::Value, String> {
     let app = get_app_handle().ok_or_else(|| "App handle not initialized".to_string())?;
     let webview = app
         .get_webview(label)
         .ok_or_else(|| format!("Browser webview '{label}' is no longer alive"))?;
 
-    let envelope = eval_in_webview(&webview, script, EVAL_TIMEOUT).await?;
-
-    // The envelope is `{"ok":true,"data":…}` or `{"ok":false,"error":…}`.
-    if envelope
-        .get("ok")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        Ok(envelope
-            .get("data")
-            .cloned()
-            .unwrap_or(serde_json::Value::Null))
-    } else {
-        let message = envelope
-            .get("error")
-            .and_then(|v| v.as_str())
-            .unwrap_or("Unknown browser error")
-            .to_string();
-        Err(message)
-    }
+    eval_value(&webview, script, EVAL_TIMEOUT).await
 }
 
 /// Ask the renderer to open the browser panel for a Chat session.
@@ -1781,9 +2532,89 @@ pub async fn request_browser_new_tab(owner_tab_id: &str, url: &str) -> Result<()
 mod tests {
     use super::has_landed;
     use super::{
+        default_download_relative, download_referer, parse_download_url, publish_verdict,
         resolve_engine_name, search_engine_for, search_engine_names, MAX_UPLOAD_BYTES,
         MAX_VIDEO_UPLOAD_BYTES, SEARCH_ENGINES,
     };
+
+    /// `download` must not become the second way into this app's own admin API
+    /// or the LAN. `open` already refuses those; the fetch has to as well,
+    /// because it is the verb that actually talks to the network.
+    #[test]
+    fn a_download_url_must_be_public_https() {
+        assert!(parse_download_url("").is_err());
+        assert!(parse_download_url("http://cdn.example.com/a.mp4").is_err());
+        assert!(parse_download_url("file:///etc/passwd").is_err());
+        assert!(parse_download_url("javascript:alert(1)").is_err());
+        assert!(parse_download_url("https://127.0.0.1/x").is_err());
+        assert!(parse_download_url("https://169.254.169.254/latest/meta-data").is_err());
+        assert!(parse_download_url("https://192.168.1.1/x").is_err());
+        assert!(parse_download_url("https://[::1]/x").is_err());
+        assert!(parse_download_url("https://v3-web.douyinvod.com/a/b/clip.mp4?x=1").is_ok());
+    }
+
+    /// The referer default is "the page this browser is on", origin only. A CDN
+    /// allow-lists origins, not full paths, and the page path changes per work.
+    /// With no recorded page the target's own origin is the fallback — never an
+    /// invented host.
+    #[test]
+    fn a_download_referer_defaults_to_the_page_origin() {
+        let target = parse_download_url("https://v3-web.douyinvod.com/a/clip.mp4").unwrap();
+        assert_eq!(
+            download_referer(Some("https://www.douyin.com/video/1234567"), &target),
+            "https://www.douyin.com/"
+        );
+        assert_eq!(
+            download_referer(Some("https://www.douyin.com/"), &target),
+            "https://www.douyin.com/"
+        );
+        assert_eq!(
+            download_referer(None, &target),
+            "https://v3-web.douyinvod.com/"
+        );
+    }
+
+    /// The default destination is a scratch path with the URL's own filename.
+    /// A query-string-heavy CDN URL must not put `?` or `/` into the name, and
+    /// the result must stay workspace-relative or the writer rejects it.
+    ///
+    /// Percent escapes are **not** decoded: decoding would need a new crate
+    /// dependency for a cosmetic gain, and `%` is not a path separator, so the
+    /// encoded form is already safe. The invariant to pin is that no
+    /// separator or query marker survives — not that the name is pretty.
+    #[test]
+    fn a_default_download_path_is_a_safe_workspace_relative_name() {
+        let url = parse_download_url("https://v3-web.douyinvod.com/a/b/clip%2C1.mp4?x=1").unwrap();
+        let rel = default_download_relative(&url);
+        assert!(rel.starts_with("hamuna_files/temp/"), "{rel}");
+        // Exactly one path segment after the fixed prefix: nothing may inject
+        // a second separator or a query marker into the file name.
+        let file_name = rel.rsplit('/').next().unwrap_or("");
+        assert!(!file_name.is_empty(), "{rel}");
+        assert!(rel.matches('/').count() == 2, "{rel}");
+        assert!(!file_name.contains('?'), "{rel}");
+        assert!(!file_name.contains('%'), "{rel}");
+        assert!(!file_name.starts_with('.'), "{rel}");
+        assert!(rel.ends_with(".mp4"), "{rel}");
+
+        let bare = default_download_relative(&parse_download_url("https://cdn.example.com/").unwrap());
+        assert!(bare.ends_with("-download"), "{bare}");
+    }
+
+    /// The refusal-vs-success ordering is the one thing that must never flip:
+    /// 「请上传图片」 and 「上传成功」 can both be on screen at once, and the
+    /// success list is a loose substring match. Reading that as success is the
+    /// original bug, so pin the precedence instead of trusting the if-chain.
+    #[test]
+    fn a_refusal_phrase_outranks_a_success_phrase() {
+        assert_eq!(publish_verdict(false, true, true), "failure");
+        assert_eq!(publish_verdict(false, true, false), "failure");
+        assert_eq!(publish_verdict(false, false, true), "success");
+        // Navigation is the only evidence a stale toast cannot fake.
+        assert_eq!(publish_verdict(true, true, true), "success");
+        // Nothing said anything — that is a real answer, not a success.
+        assert_eq!(publish_verdict(false, false, false), "unverified");
+    }
 
     /// The click verdict must distinguish "nothing changed" from "could not
     /// measure". A missing snapshot reported as `false` tells the agent to

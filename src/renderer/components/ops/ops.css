@@ -274,9 +274,17 @@
 .ops-body[data-ops-pane='clues'],
 .ops-body[data-ops-pane='materials'],
 .ops-body[data-ops-pane='media'],
+.ops-body[data-ops-pane='settings'],
 .ops-body[data-ops-pane='wizard'] {
   grid-template-columns: minmax(0, 1fr);
   align-content: stretch;
+}
+
+/* 轮次也是单栏，但**不** stretch：它是一条时间轴加一段竖轴，内容比窗口高是
+   常态，卡片要按内容长，滚动交给 .ops-body。 */
+.ops-body[data-ops-pane='runs'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
 }
 
 /* ── 卡片 ─────────────────────────────────────────── */
@@ -1873,6 +1881,88 @@
   color: var(--ink-muted);
 }
 
+/* ── 设置视图 ───────────────────────────────────────
+   三行开关 + 一组刻度。行与行之间用发丝线分隔，读起来是同一份设置清单，
+   不是三张卡片。开关照设置页授权行的形状做，但用 ops 自己的 token 落地。 */
+.ops-settings-list {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 18px;
+}
+.ops-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 2px;
+}
+.ops-settings-row + .ops-settings-row {
+  border-top: 1px solid var(--line);
+}
+.ops-settings-row .t {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.ops-settings-row .t strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.ops-settings-row .t small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* 开关：44×24 的胶囊，轨道用 accent，关着用 line-strong。
+   形状与设置页的授权开关一致，避免同一个产品里两种开关。 */
+.ops-switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--theme-radius-full);
+  background: var(--line-strong);
+  cursor: pointer;
+  transition: background var(--ops-dur) var(--ops-ease);
+}
+.ops-switch.is-on {
+  background: var(--accent);
+}
+.ops-switch:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+.ops-switch .thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--toggle-thumb);
+  transition: transform var(--ops-dur) var(--ops-ease);
+}
+.ops-switch.is-on .thumb {
+  transform: translateX(18px);
+}
+
+.ops-settings-scan h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+/* 关着时整块压暗：刻度调了也不生效，不能看起来像能用。 */
+.ops-settings-scan[data-enabled='false'] {
+  opacity: 0.45;
+}
+
 /* 账号名：就地可改。默认无边框（读起来是内容不是表单），悬停给一道细边当
    「可以点」的提示。 */
 .ops-acc-input {
@@ -2920,5 +3010,465 @@
   }
   .ops-media-preview {
     padding: 12px;
+  }
+}
+
+/* ── 运营轮次 ─────────────────────────────────────────
+   一轮 = 一次「看了什么 → 产出了什么」的记录。
+
+   轮次之间横轴：最近几轮并排坐一根发丝线上，时间跨度一眼可见；点一张，下方
+   把它七段竖向铺开。横排只放概览、细节下沉到竖轴，是因为七段同时横排时每段
+   只剩两三列宽的字，「这一轮到底做到哪一步」反而看不出来。
+
+   色相沿用面板的两支：轴线 / 已走到的节点走冷青（数据），当前选中那张卡走
+   深墨（交互焦点），与 `.ops-pills` 的激活态同一个语言。                          */
+
+/* 空态：一句提示 + 一个出口。轮次是只读记录，没轮次时人唯一能做的是去写台账。 */
+.ops-run-empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 6px 0 4px;
+}
+
+/* ── 横轴 ─────────────────────────────────────────── */
+/* overflow-x 而不是 flex-wrap：轮次一多应该横向滑，不该折成三排把竖轴推到
+   屏幕外。滚动手感交给系统，不另画滚动条。 */
+.ops-runs-axis {
+  list-style: none;
+  margin: 0 0 22px;
+  padding: 12px 2px 4px;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.ops-runs-axis li {
+  flex: none;
+  /* 桌面上定宽 200：>760 的容器里三张 200 + 两处 10px 间距 = 620，一定放得下。
+     更窄时的分摊交给下面的 container query。 */
+  width: 200px;
+  /* 三张卡等高：一行摘要折成两行的那张不该比邻居高一截，轴上的节点
+     要看起来是同一种东西。 */
+  display: flex;
+  /* 轴线挂在这里：从本卡钉的位置往右，穿过卡片间距接到下一张卡的钉。
+     卡片间距 10px + 卡内左边距 14px = 24px 长，稍多一点避免接口露缝。 */
+  position: relative;
+}
+.ops-runs-axis li::after {
+  content: '';
+  position: absolute;
+  /* 钉是 `left:14px` + 7px 宽，中心在 17.5px；线从这里起，向右越过 10px
+     卡片间距接到下一张卡的钉，right:-10px 正好补上那段间隙。 */
+  left: 17.5px;
+  right: -10px;
+  /* 钉是 `top:-6px` + 7px 高，中心在 -2.5px；线要穿过它的圆心。 */
+  top: -2px;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+/* 最后一张后面没有下一张，线到此为止。 */
+.ops-runs-axis li:last-child::after {
+  display: none;
+}
+
+/* 一张轮次卡：钉 + 日期 + 目标 + 五段进度 + 计数。整张是按钮。 */
+.ops-run-node {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 24px 14px 12px;
+  text-align: left;
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-md);
+  cursor: pointer;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    transform var(--ops-dur) var(--ops-ease);
+}
+.ops-run-node:hover {
+  border-color: color-mix(in srgb, var(--ink) 26%, var(--line));
+  transform: translateY(-1px);
+}
+/* 选中：深墨实心 + 陶土描边。与胶囊激活态同语言，且对比度足够高
+   （浅底白字读不清）。深色主题下 `--button-dark-bg` 只比纸底亮一点
+   （#443e36 vs #242018），单靠底色分不出哪张是选中的 —— 描边走陶土，
+   那是「交互」这一支的颜色，两档主题下都能一眼定位。 */
+.ops-run-node.is-active {
+  background: var(--ops-dark);
+  border-color: transparent;
+  color: var(--ops-dark-text);
+  /* 2px 而不是 1.5：浅色下整块深底已经够跳，深色下只有这一圈橙边在承重，
+     1.5px 在大屏上会被卡片自身的 1px 描边吃掉一半。 */
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ops-run-node.is-active .ops-run-when small,
+.ops-run-node.is-active .ops-run-counts {
+  color: var(--ops-dark-dim);
+}
+
+/* 钉：坐在轴线上那个 7px 圆点。钉在卡片外沿偏上，轴线从它的圆心穿过。 */
+.ops-run-pin {
+  position: absolute;
+  left: 14px;
+  top: -6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ops-data);
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.ops-run-node.is-active .ops-run-pin {
+  background: var(--ops-dark);
+}
+
+.ops-run-when {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.ops-run-when b {
+  font-family: var(--font-code);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+.ops-run-when small {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 目标最多两行：它是这张卡的标题，截成一行时「找一条能复用的夜间场景…」
+   看不出这轮到底要什么；两行加省略号兼顾可读与等高。完整句子在竖轴顶部。 */
+.ops-run-goal {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* 两行高度固定，避免一行的卡比两行的卡矮一截。 */
+  min-height: calc(1.4em * 2);
+}
+
+.ops-run-counts {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+/* 每一项单独不可拆，分隔点挂在前一项尾部 —— 窄卡里换行时行首不会出现
+   孤零零一个「·」，也不会把「产出 0 条」拆成「产出 0」+ 一个「条」。 */
+.ops-run-counts > span {
+  white-space: nowrap;
+}
+.ops-run-counts > span:not(:last-child)::after {
+  content: ' ·';
+}
+
+/* 「卡住」标：卡住的轮次要一眼看得见 —— 那是等人生效的动作，不是普通状态。 */
+.ops-run-blocked {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: var(--theme-radius-sm);
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.ops-run-node.is-active .ops-run-blocked {
+  background: color-mix(in srgb, var(--warning) 30%, transparent);
+  color: var(--ops-dark-text);
+}
+
+/* ── 竖轴 ─────────────────────────────────────────── */
+/* 换轮次时整块重挂载（key=run id），入场动画把「换了一轮」演出来。
+   160ms < 200ms 预算；减动效模式由全局 media query 归零。 */
+@keyframes ops-run-swap {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.ops-run-detail {
+  display: grid;
+  gap: 14px;
+  animation: ops-run-swap 160ms var(--ops-ease) both;
+  /* 竖轴是读物，不是表格：正文行长按可读宽度收住，右半边留白。铺满整个
+     面板宽时，一行十几个字的结论会被拉成一条横贯 1200px 的薄片，眼睛
+     每读一行都要横跳。 */
+  max-width: 720px;
+  min-width: 0;
+}
+.ops-run-detail-head {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ops-run-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+.ops-run-line b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
+
+/* 七段竖轴：左侧一根连续的发丝线，每段一个节点。线画在 item 的左边框上，
+   节点用负 margin 盖住线 —— 不用伪元素逐段拼，最后一段自然收尾。 */
+.ops-run-rail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.ops-run-rail-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 0 18px;
+}
+/* 连线：从节点往下到底，最后一段不画（`last-child`）。 */
+.ops-run-rail-item::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 12px;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+.ops-run-rail-item:last-child::before {
+  display: none;
+}
+.ops-run-dot {
+  position: relative;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  margin: 5px auto 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, var(--line));
+  background: var(--paper-elevated);
+}
+/* 走到的段：冷青实心。没走到的段留空心 —— 空心的是「还没发生」，不是「不存在」。 */
+.ops-run-rail-item.is-done .ops-run-dot {
+  border-color: var(--ops-data);
+  background: var(--ops-data);
+}
+
+.ops-run-rail-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+/* 没走到的段整段降权：标题更淡、正文一行灰字、不吃 18px 上内边距。
+   七段里常有四五段没走到，每段都和已到达段一样重时，「走到哪」反而看
+   不出来 —— 这一页最该回答的就是这个问题。 */
+.ops-run-rail-item:not(.is-done) .ops-run-rail-body h4 {
+  color: color-mix(in srgb, var(--ink-muted) 62%, transparent);
+}
+.ops-run-rail-item:not(.is-done) .ops-run-rail-body .ops-empty {
+  padding: 0;
+  color: color-mix(in srgb, var(--ink-muted) 70%, transparent);
+}
+
+.ops-run-rail-body h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  letter-spacing: 0.04em;
+}
+
+.ops-run-text {
+  margin: 0;
+  /* 结论是这一轮唯一的判断句，比周围的事实行高一级。 */
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* 输入来源：每条一块内嵌纸底，标题是外链按钮。 */
+.ops-run-sources,
+.ops-run-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ops-run-sources li,
+.ops-run-rows li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--theme-radius-sm);
+  background: var(--paper-inset);
+  min-width: 0;
+}
+.ops-run-sources small,
+.ops-run-rows small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.ops-run-rows span {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* 单条阶段不铺纸底：普通一行字，与多条的纸底块形成「有内容 / 一句话」的差别。 */
+.ops-run-rows.is-plain li {
+  padding: 0;
+  background: none;
+}
+
+/* 当下这一段：标题右侧一个小圆点，陶土色 = 可以动。
+   不用文字标签 —— 「进行中」三个字在七个段标题里重复七次只是噪声。 */
+.ops-run-now {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 6px;
+  border-radius: 9999px;
+  background: var(--accent);
+  vertical-align: middle;
+}
+
+/* 行内铅笔：贴在右边，不占文字宽度。第二列 `auto` 保证长标题先换行，
+   而不是被按钮挤成一列竖排的字。 */
+.ops-run-rows li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.ops-run-rows li > span,
+.ops-run-rows li > small {
+  grid-column: 1;
+}
+.ops-run-row-edit {
+  grid-column: 2;
+  grid-row: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--theme-radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
+}
+/* 悬停才出现：七段一路排下去全是铅笔，会把「这一轮干了什么」读成一张表单。
+   键盘 focus 时也要出来，否则 Tab 过去看不见焦点。 */
+.ops-run-rows li:hover .ops-run-row-edit,
+.ops-run-row-edit:focus-visible {
+  opacity: 1;
+}
+.ops-run-row-edit:hover {
+  color: var(--accent);
+  background: var(--paper-hover);
+}
+
+/* 每段末尾的「再加一条」：虚线边，与实心动作按钮分开 —— 它是补录，
+   不是这一屏的主动作。 */
+.ops-run-row-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--theme-radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.ops-run-row-add:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 外链：文字超出省略号，图标不缩。 */
+.ops-run-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ops-run-link:hover {
+  color: var(--accent);
+}
+.ops-run-link svg {
+  flex: none;
+}
+.ops-run-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 首屏胶囊里的「轮次」：它是默认视图，视觉上略微前置，但仍与其余胶囊同高。 */
+.ops-pills button.ops-pill-lead {
+  font-weight: 600;
+}
+
+/* 轮次卡与外链都要能被键盘定位到并看得见焦点。选中态的卡有自己的陶土描边，
+   焦点环画在它外面（offset 3px）才不会被盖住。 */
+.ops-run-node:focus-visible,
+.ops-run-link:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 3px;
+}
+
+/* 窄面板：横轴卡缩窄并允许弹性分摊。写死 168px 时 520 宽的面板会多出 6px
+   —— 刚好够让最后一张卡被切掉一条边，却不明显到让人想到「这里能横滑」。
+   min-width 兜住可读下限，再多就照常横滑。 */
+@container (max-width: 760px) {
+  .ops-runs-axis li {
+    width: auto;
+    flex: 1 1 160px;
+    min-width: 148px;
   }
 }

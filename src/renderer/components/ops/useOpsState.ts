@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import type { OpsState } from '../../../shared/ops';
+import type { OpsSettings, OpsState } from '../../../shared/ops';
 import { emptyOpsState } from '../../../shared/ops';
 import { isTauriEnvironment } from '@/utils/browserMock';
 import { listenWithCleanup } from '@/utils/tauriListen';
@@ -30,6 +30,18 @@ import { workspacePathsEqual } from '../../../shared/workspacePath';
 export async function readOpsState(workspace: string): Promise<OpsState> {
   const { invoke } = await import('@tauri-apps/api/core');
   return invoke<OpsState>('cmd_ops_read', { workspace });
+}
+
+/**
+ * 读一次**生效**设置（含「没写过 settings 就沿用全局 `autoRun`」的迁移）。
+ *
+ * 不复用 `readOpsState().settings`：那个字段是 `null` 时就分不清「用户把开关
+ * 全关了」还是「这个工作区从没写过」。迁移规则只有 Rust 一份权威实现
+ * （`ops_store::workspace_settings`），前端不重写第二份。
+ */
+export async function readOpsSettings(workspace: string): Promise<OpsSettings> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  return invoke<OpsSettings>('cmd_ops_settings', { workspace });
 }
 
 export interface OpsStateResult {

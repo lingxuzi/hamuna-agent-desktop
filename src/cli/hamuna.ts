@@ -16,6 +16,7 @@
  * is then read as JS and rejected as a syntax error. Same outcome under node.
  */
 
+import { collectAttention } from '../shared/ops-attention';
 import { ruleFreshness } from '../shared/ops-freshness';
 import {
   SOCIAL_PLATFORMS,
@@ -50,8 +51,14 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
   const flags: Record<string, unknown> = {};
   const repeatable = new Set([
     'args', 'env', 'headers', 'models', 'model-names', 'image', 'file', 'attachment',
-    // ops ledger: repeatable fields of a topic / asset / direction / rule
-    'tag', 'ref', 'shot', 'evidence-bar', 'pillar', 'gap',
+    // ops ledger: repeatable fields of a topic / asset / direction / rule / run
+    // The run's input snapshots are `--run-source`, not `--source`: topic also
+    // has `--source hotspot|benchmark|...`, and making that key repeatable
+    // would turn every topic's single value into an array. Two names, no
+    // overload — the caller never has to guess which meaning applies.
+    'tag', 'ref', 'shot', 'evidence-bar', 'pillar', 'gap', 'run-source',
+    // `media concat --segment a --segment b` — 顺序即播放顺序，必须收成数组。
+    'segment',
   ]);
 
   // PRD 0.2.18 cross-review fix (Codex): added short-flag → long-flag mapping
@@ -116,6 +123,7 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
         key === 'archived' ||
         key === 'include-archived' ||
         key === 'clear-goal' ||
+        key === 'attention' ||
         key === 'create-attached' ||
         key === 'rollback'
       ) {
@@ -342,8 +350,9 @@ Usage: hamuna <command> [options]
 
 Commands:
   mcp       Manage MCP tool servers
-  browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit/net/close)
+  browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit/net/download/close)
   vision    Official image-understanding CLI tool
+  media     Concatenate storyboard clips into one video (bundled ffmpeg)
   tool      Manage registered CLI tools (Lab-gated; enable in Settings first)
   model     Manage model providers
   agent     Manage agents & channels (+ 'agent show <id>' for effective defaults)
@@ -382,6 +391,7 @@ Examples:
   hamuna mcp oauth start notion-mcp
   hamuna vision readme
   hamuna vision analyze --image hamuna_files/screenshot.png --prompt "Summarize the UI state"
+  hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --out final.mp4
   hamuna browser search "tauri webview"         # search through the embedded browser
   hamuna browser open https://example.com        # drive the app's embedded browser
   hamuna browser open https://example.com --new-tab   # open it in a new tab
@@ -389,6 +399,8 @@ Examples:
   hamuna browser select --tab 0                 # bring tab 0 to the front
   hamuna browser close                          # close this session's browsers when done
   hamuna browser read                           # current page as markdown
+  hamuna browser eval --expr "document.title"   # run one JS expression, print its value
+  hamuna browser eval --stdin < probe.js        # same, for expressions with quotes/newlines
   hamuna browser scroll --down 3                # mouse wheel: 3 notches down
   hamuna browser scroll --delta 800             # trackpad: 800 pixels
   hamuna browser scroll --to bottom             # jump to the end of the page
@@ -396,9 +408,12 @@ Examples:
   hamuna browser fill --selector "#q" --value "hamuna"
   hamuna browser fill --selector "#desc" --value-file ops/assets/a.publish.txt  # multi-line text
   hamuna browser upload --selector "input[type=file]" --file ./cover.png
+  hamuna browser upload --selector "input[type=file]" --file ./1.png --file ./2.png  # 多图一次选入（图文）
   hamuna browser fields                          # discover the page's form fields
   hamuna browser net --match aweme/post          # what the page itself fetched (exact numbers live here)
   hamuna browser net --match aweme/post --index 2  # print that request's response body
+  hamuna browser download "<media URL>" --output hamuna_files/temp/clip.mp4  # fetch one clip into the workspace
+  hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino  # 候选对标号（只读，不落库）
   hamuna browser publish --platform douyin --text "发布"   # the gated publish path
   hamuna platforms                              # publish specs for every social platform
   hamuna platforms douyin                       # one platform's forms, limits and URLs
@@ -420,7 +435,7 @@ Examples:
       --proposal '{"positioning":"夜间露营测评","rationale":"晚间内容表现更好"}'  # agent proposes
   hamuna ops update direction --platform douyin --accept-proposal                  # human accepts
   hamuna ops update direction --platform douyin --reject-proposal                  # human declines
-  hamuna ops add topic --title "选题标题" --platform douyin --tag 热点 --source hotspot
+  hamuna ops add topic --title "选题标题" --platform douyin --angle "专业解读：这一点没人说清" --tag 热点 --source hotspot
   hamuna ops update topic --id topic-1a2b3c4d --status produced
   hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin \\
       --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300
@@ -563,7 +578,14 @@ export function printResult(
       const byStatus = status ? applyOpsStatusFilter(scoped, cmd.kind, status) : scoped;
       // 规则的新鲜度一起带上：Agent 靠这份 JSON 继承上一轮的结论，
       // 过期信号只出现在人读的界面里 = 等于没有。
-      console.log(JSON.stringify(markOpsRuleFreshness(byStatus, new Date()), null, 2));
+      const withFreshness = markOpsRuleFreshness(byStatus, new Date());
+      // `--attention`：读侧聚合，不新增集合。「现在有哪几件事卡在人那儿」
+      // 是 Agent 每轮开工的第一问，让人自己去五个分区里对状态等于没答。
+      if (flags.attention === true) {
+        console.log(JSON.stringify(withAttention(withFreshness), null, 2));
+        return;
+      }
+      console.log(JSON.stringify(withFreshness, null, 2));
       return;
     }
     console.log(JSON.stringify(result, null, 2));
@@ -778,6 +800,10 @@ export function printResult(
   if (group === 'ops') {
     const cmd = parseOpsCommand(action, rest);
     const data = (result.data as Record<string, unknown> | undefined) ?? {};
+    if (action === 'settings') {
+      printOpsSettings((data.settings as Record<string, unknown> | undefined) ?? {});
+      return;
+    }
     const state = (data.state as Record<string, unknown> | undefined) ?? {};
     // The store mints the id of a new record, so the write response carries
     // it back; for update/remove the caller already knows the id.
@@ -789,6 +815,12 @@ export function printResult(
       // otherwise see records the agent's JSON did not, and the two are
       // supposed to answer the same question.
       const status = typeof flags.status === 'string' ? flags.status.trim() : '';
+      if (flags.attention === true) {
+        // 只打聚合列表，整份台账跳过 —— 否则要在几屏全量记录里找那四条，
+        // 而 `--attention` 本来就是「只看卡在人那儿的」。
+        printOpsAttention(collectAttention(state));
+        return;
+      }
       printOpsState(
         status ? filterOpsStateByStatus(state, cmd.kind, status) : state,
         cmd.kind,
@@ -2388,6 +2420,19 @@ export function printBrowserResult(action: string, result: Record<string, unknow
     return;
   }
 
+  if (action === 'eval') {
+    // The page's return value is arbitrary JSON. Print objects/arrays as JSON
+    // so the shape survives a pipe into jq; print scalars raw so `--expr
+    // "location.href"` reads as a URL and not as `"https://…"` with quotes.
+    const value = data.result;
+    if (value === undefined || value === null) {
+      console.log('');
+      return;
+    }
+    console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
+    return;
+  }
+
   if (action === 'status' || action === 'state' || action === 'list') {
     const title = typeof data.title === 'string' ? data.title : '';
     const url = typeof data.url === 'string' ? data.url : '';
@@ -2622,7 +2667,12 @@ export function printBrowserResult(action: string, result: Record<string, unknow
   if (action === 'upload') {
     const name = typeof data.name === 'string' ? data.name : '(unnamed)';
     const size = typeof data.size === 'number' ? data.size : 0;
-    console.log(`✓ uploaded ${name} (${size} bytes)`);
+    const count = typeof data.files === 'number' ? data.files : 0;
+    if (count > 1) {
+      console.log(`✓ uploaded ${count} files (last: ${name}, ${size} bytes)`);
+    } else {
+      console.log(`✓ uploaded ${name} (${size} bytes)`);
+    }
     // More than one file input means the page has several slots (cover vs
     // gallery); say so, because the agent may need to target the next one.
     if (typeof data.inputCount === 'number' && data.inputCount > 1) {
@@ -2640,12 +2690,33 @@ export function printBrowserResult(action: string, result: Record<string, unknow
   if (action === 'publish') {
     const platform = typeof data.platform === 'string' ? data.platform : '(unknown platform)';
     const label = typeof data.label === 'string' && data.label ? data.label : '(unlabeled)';
-    const accepted = data.published === true;
-    console.log(
-      accepted
-        ? `✓ publish clicked on ${platform}: ${label}`
-        : `✗ publish click on ${platform} did not change the page: ${label}`,
-    );
+    const verdict = typeof data.verdict === 'string' ? data.verdict : 'unverified';
+    // 只认 verdict。旧 server 没有这个字段，`published` 那时等于 `changed`，
+    // 而拒绝 toast 同样让 changed 为真 —— 拿它当成功就是把这条 bug 放回来。
+    const accepted = verdict === 'success';
+    const toasts = Array.isArray(data.toasts)
+      ? data.toasts.filter((t): t is string => typeof t === 'string' && t !== '')
+      : [];
+    const said = toasts.length ? ` — ${toasts.join(' | ')}` : '';
+
+    // 平台的拒绝 toast 同样让页面变化，所以「页面变了」不能当成功，而
+    // 「点了没变化」也不是同一种失败 —— 它多半是点在了还没解锁的按钮上。
+    // 四档分别对应四种下一步，合成一句会让 agent 走错。
+    // `changed: null` 是「读不回来」，和 `false`（读到了、确实没变）不是一回事：
+    // 前者该再看一眼页面，后者是点在了没解锁的控件上。混成一句会误导下一步。
+    const changed = data.changed === true ? true : data.changed === false ? false : null;
+    const deadClick = verdict === 'unverified' && changed === false;
+    if (verdict === 'failure') {
+      console.log(`✗ ${platform} refused the publish${said}`);
+    } else if (accepted) {
+      console.log(`✓ publish accepted on ${platform}: ${label}${said}`);
+    } else if (deadClick) {
+      console.log(`✗ the click on ${platform} did not change the page: ${label}`);
+    } else if (changed === null) {
+      console.log(`? clicked ${platform}, but the page state could not be read`);
+    } else {
+      console.log(`? publish clicked on ${platform}, but nothing confirmed it${said}`);
+    }
     if (typeof data.url === 'string' && data.url) console.log(`  ${data.url}`);
     // Clicking the button is only half the job — the platform's work list
     // decides whether it really went out. Say so, so the agent does not
@@ -2653,8 +2724,21 @@ export function printBrowserResult(action: string, result: Record<string, unknow
     console.log(
       accepted
         ? '  Now read it back on the work list page to confirm it posted.'
-        : '  Nothing was submitted. Re-read the page before clicking again — do not retry blindly.',
+        : verdict === 'failure'
+          ? '  The platform said why. Fix that on the page; do not retry the same click.'
+          : deadClick
+            ? '  Nothing was submitted. Read the page — the control may still be locked or a field may be missing.'
+            : changed === null
+              ? '  The click went out but the page could not be read back. Run `hamuna browser status` before anything else.'
+              : '  The page changed but said nothing. Read the work list page before clicking again.',
     );
+    return;
+  }
+
+  if (action === 'download') {
+    const rel = typeof data.relativePath === 'string' ? data.relativePath : '';
+    const size = typeof data.sizeBytes === 'number' ? data.sizeBytes : 0;
+    console.log(`✓ saved ${(size / 1024 / 1024).toFixed(1)} MB → ${rel || '(unknown path)'}`);
     return;
   }
 
@@ -2751,6 +2835,643 @@ export function printBrowserResult(action: string, result: Record<string, unknow
   }
 
   console.log(formatObject(data));
+}
+
+// ---------------------------------------------------------------------------
+// 对标账号发现（hamuna browser bench-find）
+//
+// 为什么在 CLI 里，而不是写进 skill 的一段操作口诀
+// -------------------------------------------------
+// 「搜达人 → 开主页 → 读页面 → 算三个条件」这串动作有几个只有代码能稳定处理的点：
+//   1. 数据只能从**渲染后的 DOM** 取。`aweme/post` 那条 XHR 确实有精确字段，
+//      但抖音会限流（空 200 / `status_code=0`），而且 `browser net` 只保留最近
+//      40 条请求 —— 主页心跳每秒刷几条，手工 `open` 完再去 `net` 往往已经挤没了。
+//      DOM 里读到多少就是多少，不存在「拿不到就是未知」的二义。
+//   2. 作品卡里没有日期文本，只有 `/video/<id>`。抖音的 aweme id 是雪花号，
+//      高 32 位就是发布时刻（与真实 create_time 差 0–1 秒），用它判「近 N 天」。
+//   3. 置顶卡的时间可以是一年前。不排除它，「近期发布」立刻失真。
+//   4. `statistics.play_count` 恒为 0（实测），唯一可算的热度是点赞。把「点赞」
+//      写进文档叫「播放量」= 编数，所以门槛口径固定为点赞均值。
+//   5. 节奏要像人：一次跳 2500px、连续开 3 个主页，是限流的主要原因。分段滚动 +
+//      随机停顿比「省时间」重要得多。
+// 这些写成散文，下一轮 Agent 换个实现就又踩一遍。写成命令，口径只有一处。
+//
+// 它**只读、不写台账**：候选要人点头才 `ops add benchmark --source agent`。
+
+/** 一条会话内算出来的候选，供 `--json` 与人读两张表共用。 */
+export interface BenchCandidate {
+  nickname: string;
+  secUid: string;
+  profileUrl: string;
+  followerCount: number | null;
+  totalFavorited: number | null;
+  /** 实际算进均值的作品条数；少于要求的 10 条说明这个号作品还不够老（或没加载全）。 */
+  sampleSize: number;
+  /** 最近 N 条作品的点赞均值；没读到作品时为 null（未知 ≠ 0）。 */
+  avgLikes: number | null;
+  /** 累计拉到的作品数（分页上限内），用来判断「这号作品太少」。 */
+  worksScanned: number;
+  passesFollowers: boolean;
+  passesLikes: boolean;
+  /** 样本不足 N 条，均值不成立 —— 不是「点赞低」，是「还没法判」。 */
+  passesSample: boolean;
+  passes: boolean;
+  /** 为什么没通过 / 为什么数据缺失，人读一行。 */
+  note: string;
+}
+
+/**
+ * 算「最近 N 条作品的点赞均值」。
+ *
+ * 纯函数：只按作品数组顺序取前 N 条，不传时钟 —— 主页严格按发布时间倒序，
+ * 前 N 条就是最近 N 条，不需要再用时间窗口切（发布日期的雪花推导只用于
+ * 「读到了几条」，不参与门槛判定）。
+ *
+ * 没有 `digg_count` 的作品跳过而不是记 0：`null` 是没读到，记 0 会把均值拖低
+ * 到「这号没人看」，方向正好相反。`sampleSize` 是真正参与计算的条数。
+ */
+export function summarizeRecentLikes(
+  items: Array<Record<string, unknown>>,
+  sampleSize: number,
+): { avgLikes: number | null; sampleSize: number; worksScanned: number } {
+  const recent = items.slice(0, sampleSize);
+  let likesSum = 0;
+  let likesCounted = 0;
+  for (const item of recent) {
+    if (!item || typeof item !== 'object') continue;
+    const stats = item.statistics as Record<string, unknown> | undefined;
+    const digg = stats && typeof stats.digg_count === 'number' ? stats.digg_count : undefined;
+    if (typeof digg === 'number' && Number.isFinite(digg)) {
+      likesSum += digg;
+      likesCounted += 1;
+    }
+  }
+  return {
+    avgLikes: likesCounted > 0 ? Math.round(likesSum / likesCounted) : null,
+    sampleSize: likesCounted,
+    worksScanned: items.length,
+  };
+}
+
+/** 按粉丝降序取前 topN。粉丝未知的排最后，但不剔除 —— 名字仍值得人看一眼。 */
+export function pickTopByFollowers<T extends { followerCount: number | null }>(
+  cards: T[],
+  topN: number,
+): T[] {
+  return [...cards].sort((a, b) => (b.followerCount ?? -1) - (a.followerCount ?? -1)).slice(0, topN);
+}
+
+/** 判定两条门槛，填出 `passes` 与 `note`。纯函数。 */
+export function judgeCandidate(
+  base: {
+    nickname: string;
+    secUid: string;
+    followerCount: number | null;
+    totalFavorited: number | null;
+    sampleSize: number;
+    avgLikes: number | null;
+    worksScanned: number;
+  },
+  gates: { minLikes: number; minFollowers: number; sampleSize: number },
+): BenchCandidate {
+  // 粉丝数读不到（搜索页卡片没解析出来）当未知，不当作「不足门槛」：
+  // 未知和 0 在后面的排序与展示里都不同。
+  const passesFollowers = base.followerCount !== null && base.followerCount >= gates.minFollowers;
+  const passesSample = base.sampleSize >= gates.sampleSize;
+  const passesLikes = base.avgLikes !== null && base.avgLikes >= gates.minLikes;
+  const passes = passesFollowers && passesSample && passesLikes;
+  const reasons: string[] = [];
+  if (base.followerCount === null) reasons.push('粉丝数未知');
+  else if (!passesFollowers) reasons.push(`粉丝 ${base.followerCount} < ${gates.minFollowers}`);
+  if (!passesSample) reasons.push(`只读到 ${base.sampleSize} 条作品（需 ${gates.sampleSize} 条才能算均值）`);
+  if (base.avgLikes === null) reasons.push('点赞均值未知');
+  else if (!passesLikes) reasons.push(`最近 ${gates.sampleSize} 条点赞均值 ${base.avgLikes} < ${gates.minLikes}`);
+  return {
+    ...base,
+    profileUrl: `https://www.douyin.com/user/${base.secUid}`,
+    passesFollowers,
+    passesLikes,
+    passesSample,
+    passes,
+    note: passes ? '门槛全过' : reasons.join('；'),
+  };
+}
+
+/** 数字列对齐用：千分位 + 空值占位。 */
+function fmtCount(n: number | null): string {
+  if (n === null) return '—';
+  return n.toLocaleString('en-US');
+}
+
+/**
+ * 人读表格。通过的行在前，未通过的在后 —— 一眼看到「这一轮有几个能用」。
+ */
+function printBenchCandidates(
+  rows: BenchCandidate[],
+  gateLine: string,
+): void {
+  console.log(gateLine);
+  if (!rows.length) {
+    console.log('(no candidates — 搜索页没有返回达人，或页面没登录)');
+    return;
+  }
+  const sorted = [...rows].sort((a, b) => {
+    if (a.passes !== b.passes) return a.passes ? -1 : 1;
+    return (b.followerCount ?? -1) - (a.followerCount ?? -1);
+  });
+  for (const row of sorted) {
+    const mark = row.passes ? '✓' : '✗';
+    console.log(
+      `${mark} ${row.nickname}  粉丝 ${fmtCount(row.followerCount)}  ` +
+        `近 ${row.sampleSize} 条均赞 ${fmtCount(row.avgLikes)}`,
+    );
+    console.log(`    ${row.profileUrl}`);
+    if (!row.passes) console.log(`    ${row.note}`);
+  }
+  const passed = sorted.filter((r) => r.passes).length;
+  console.log(`\n${passed}/${sorted.length} 过门槛。候选要人点头才落库：`);
+  console.log('  hamuna ops add benchmark --platform douyin --name "…" --profile-url "…" --why "…" --source agent');
+}
+
+/** 阻塞一段时间。CLI 是短命进程，不需要 timer 抽象。 */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * 单位后缀 → 乘数。只收**中文平台真实会显示的形式**：万 / w（10⁴）、萬（繁体）、
+ * 亿（10⁸）。
+ *
+ * **不收 K / M。** 中文平台不这么显示数字，加了也读不到。真碰上 `1.2K` 时
+ * 解析失败返回 `null`（= 「没读到」），比瞎乘一个 1000 安全 —— `null` 会被均值
+ * 跳过，`1200` 会被当真。
+ */
+const COUNT_SUFFIX: Record<string, number> = {
+  '万': 1e4,
+  'w': 1e4,
+  'W': 1e4,
+  '萬': 1e4,
+  '亿': 1e8,
+};
+
+/**
+ * 平台数字文案 → 数值。`3114` / `5.3万` / `1.2w` / `1.2亿` 都收；解析不出来返回
+ * `null` —— `null` 是「没读到」，不是 0，后面的均值会跳过它而不是被它拖低。
+ *
+ * 万 / 亿 是**平台四舍五入过的**。只影响 ≥10⁴ 的数字，而那样一条本身就远超
+ * `--min-likes`（默认 500），所以门槛判定不会因四舍五入翻转。
+ */
+export function parseCount(raw: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\s*(万|w|W|萬|亿)?$/.exec(raw.trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (!Number.isFinite(n)) return null;
+  const mult = m[2] ? COUNT_SUFFIX[m[2]] : 1;
+  return mult === 1 ? n : Math.round(n * mult);
+}
+
+/**
+ * 发布时间的唯一 DOM 来源：作品链接里的 aweme id。
+ *
+ * 作品卡里**没有**日期文本（无 `<time>`、无 date 属性），但抖音的 aweme id 是
+ * 雪花号，高 32 位就是发布时刻的 unix 秒。实测与 `aweme/post` 的 `create_time`
+ * 相差 0–1 秒，够用来判「近 N 天」。
+ *
+ * 非纯数字 / 位数不对一律返回 `null`：宁可少算一条，也不要把乱码解读成 1970 年。
+ */
+export function awemeIdToSec(id: string): number | null {
+  if (!/^\d{15,20}$/.test(id)) return null;
+  const sec = Number(BigInt(id) >> 32n);
+  return Number.isFinite(sec) && sec > 0 ? sec : null;
+}
+
+export interface DomWorkCard {
+  awemeId: string;
+  /** 置顶卡：发布时间可以早于一年，必须排除，否则「近期」会把它算进来。 */
+  pinned: boolean;
+  likes: number | null;
+  title: string;
+}
+
+/**
+ * 一张作品卡的**文字行** → 结构化卡。
+ *
+ * 输入是页面渲染后的卡内文字（每行一条）。卡里依次出现：置顶标记 / 点赞数 /
+ * 标题（标题会出现两次）；取第一个能解析成数字的行当点赞，其余第一行当标题。
+ * 只按整行比对 `置顶` / `共创`，不做子串匹配 —— 标题里带这两个词的作品很常见。
+ */
+export function cardFromLines(awemeId: string, lines: string[]): DomWorkCard {
+  let pinned = false;
+  let likes: number | null = null;
+  let title = '';
+  for (const raw of lines) {
+    const text = raw.trim();
+    if (!text) continue;
+    if (text === '置顶') { pinned = true; continue; }
+    if (text === '共创') continue;
+    const n = parseCount(text);
+    if (n !== null) {
+      if (likes === null) likes = n;
+      continue;
+    }
+    if (!title) title = text;
+  }
+  return { awemeId, pinned, likes, title };
+}
+
+export interface SearchUserCard {
+  secUid: string;
+  nickname: string;
+  followerCount: number | null;
+  totalFavorited: number | null;
+}
+
+/**
+ * 一张达人卡的**文字行** → 结构化卡。
+ *
+ * 抖音号本身也全是数字，和获赞数连在一起分不开 —— 所以获赞那半边不可信（本函数
+ * 只取粉丝数用于排序，不把获赞当热度）。粉丝数紧挨 `粉丝` 二字，不吃这个歧义。
+ */
+export function userCardFromLines(secUid: string, lines: string[]): SearchUserCard {
+  const skipNick = new Set(['', '关注', '已关注', '认证徽章', '店铺账号', '互相关注']);
+  const joined = lines.join('\n');
+  const stats = /([\d.]+(?:万|w|W)?)获赞\s*([\d.]+(?:万|w|W)?)粉丝/.exec(joined);
+  let nickname = '';
+  for (const line of lines) {
+    const text = line
+      .replace(/^\s*[*-]\s+/, '')              // 列表项目符号
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')   // 先去掉 emoji 图片，它的 `]` 会截断匹配
+      .replace(/\]\([^)]*\)/g, '')
+      .replace(/[[\]!]/g, '')
+      .trim();
+    if (!text || skipNick.has(text)) continue;
+    if (text.includes('获赞') || text.includes('粉丝')) continue;
+    if (text.includes('抖音号')) continue;
+    nickname = text;
+    break;
+  }
+  return {
+    secUid,
+    nickname: nickname || '(unnamed)',
+    followerCount: stats ? parseCount(stats[2]!) : null,
+    totalFavorited: stats ? parseCount(stats[1]!) : null,
+  };
+}
+
+/** 拟人停顿：固定 sleep 的节奏一眼就是脚本。 */
+function humanPause(minMs = 220, maxMs = 620): Promise<void> {
+  return sleep(Math.round(minMs + Math.random() * (maxMs - minMs)));
+}
+
+/**
+ * 分段滚动 —— 一次跳 2500px 和「人」没有关系，也更容易让页面直接把请求拒掉。
+ *
+ * 拆成 200–500px 的几段、每段之间停 200–600ms，滚动事件的数量和节奏都接近
+ * 手滑。`browser scroll` 本身是现成接口，这里只是改调用方式，不动 Rust。
+ */
+async function humanScroll(
+  base: Record<string, unknown>,
+  totalPx: number,
+): Promise<{ ok: boolean; atBottom: boolean; moved: boolean }> {
+  let remaining = totalPx;
+  let moved = false;
+  while (remaining > 0) {
+    const step = Math.min(remaining, 200 + Math.round(Math.random() * 300));
+    const res = await callApi('browser/scroll', { ...base, delta: step });
+    if (!res.success) return { ok: false, atBottom: false, moved };
+    const data = (res.data ?? {}) as Record<string, unknown>;
+    if (data.moved === true) moved = true;
+    remaining -= step;
+    await humanPause();
+    if (data.atBottom === true) return { ok: true, atBottom: true, moved };
+  }
+  return { ok: true, atBottom: false, moved };
+}
+
+/**
+ * 在页面里跑一段表达式，拿回任意 JSON。读不到返回 `null`。
+ *
+ * 这是采集的唯一读取口。为什么不再 `browser read` + markdown 正则：DOM 里的结构
+ * 是真的（链接、类名、文案节点各有位置），正则只能猜。`eval` 一次拿回结构化数组，
+ * 页面改版时改的是这段查询，不是散落各处的正则。
+ *
+ * 失败不静默：一次 eval 失败（页面还没渲染完、表达式抛错）和「页面上确实没有」
+ * 对采集方是两回事。前者要说出来，否则 bench-find 会把「读不到」报成「没有达人」，
+ * 下一轮 Agent 就会去怀疑登录态。
+ */
+async function evalInPage(base: Record<string, unknown>, expr: string): Promise<unknown> {
+  const res = await callApi('browser/eval', { ...base, expr });
+  if (!res.success) {
+    console.error(`Warning: 页面读取失败 — ${String(res.error ?? 'unknown error')}`);
+    return null;
+  }
+  const data = (res.data ?? {}) as Record<string, unknown>;
+  return data.result ?? null;
+}
+
+/**
+ * 主页作品的 DOM 查询。每个 `/video/<id>` 链接找到它所在的卡，读卡内全部文字行。
+ *
+ * 为什么按「最近的、包含本链接的卡片祖先」取，而不是写死抖音的类名：类名是混淆
+ * 后的哈希，隔天就变。链接是稳定的语义锚点，卡片的定义退化成「往上跳几层、
+ * 直到文字里出现点赞数」—— 不依赖任何类名。
+ *
+ * 返回 `{ id, lines }`：点赞/置顶的判定留给 `cardFromLines`，与 markdown 那条
+ * 路径同一份口径（单测钉住），避免这两处各自解释「哪行是点赞」。
+ */
+const PROFILE_CARD_QUERY = `(() => {
+  const seen = new Set();
+  const out = [];
+  for (const a of document.querySelectorAll('a[href*="/video/"]')) {
+    const m = /\\/video\\/(\\d{15,20})/.exec(a.getAttribute('href') || '');
+    if (!m || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    let node = a;
+    let lines = [];
+    for (let up = 0; up < 8 && node; up += 1) {
+      node = node.parentElement;
+      if (!node) break;
+      const text = (node.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+      if (text.length >= 2 && text.some(s => /^\\d+(?:\\.\\d+)?\\s*(?:万|w|W)?$/.test(s))) {
+        lines = text;
+        break;
+      }
+    }
+    out.push({ id: m[1], lines });
+  }
+  return out;
+})()`;
+
+/** 搜索结果页的达人卡：`/user/MS4w…` 链接 + 卡内文字（含「…获赞…粉丝」）。 */
+const SEARCH_USER_QUERY = `(() => {
+  const seen = new Set();
+  const out = [];
+  for (const a of document.querySelectorAll('a[href*="/user/MS4w"]')) {
+    const m = /\\/user\\/(MS4w[A-Za-z0-9_-]{10,})/.exec(a.getAttribute('href') || '');
+    if (!m || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    let node = a;
+    let lines = [];
+    for (let up = 0; up < 8 && node; up += 1) {
+      node = node.parentElement;
+      if (!node) break;
+      const text = (node.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+      if (text.some(s => /获赞/.test(s) && /粉丝/.test(s))) {
+        lines = text;
+        break;
+      }
+    }
+    out.push({ secUid: m[1], lines });
+  }
+  return out;
+})()`;
+
+/** 页面返回的原始卡 → `DomWorkCard`。查询结果不是数组就是「没读到」。 */
+export function cardsFromEval(raw: unknown): DomWorkCard[] {
+  if (!Array.isArray(raw)) return [];
+  const cards: DomWorkCard[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Record<string, unknown>;
+    const id = typeof row.id === 'string' ? row.id : '';
+    const lines = Array.isArray(row.lines) ? row.lines.filter((l): l is string => typeof l === 'string') : [];
+    if (!/^\d{15,20}$/.test(id)) continue;
+    cards.push(cardFromLines(id, lines));
+  }
+  return cards;
+}
+
+/** 页面返回的原始达人卡 → `SearchUserCard`。 */
+export function usersFromEval(raw: unknown): SearchUserCard[] {
+  if (!Array.isArray(raw)) return [];
+  const bySecUid = new Map<string, SearchUserCard>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Record<string, unknown>;
+    const secUid = typeof row.secUid === 'string' ? row.secUid : '';
+    if (!/^MS4w[A-Za-z0-9_-]{10,}$/.test(secUid) || bySecUid.has(secUid)) continue;
+    const lines = Array.isArray(row.lines) ? row.lines.filter((l): l is string => typeof l === 'string') : [];
+    bySecUid.set(secUid, userCardFromLines(secUid, lines));
+  }
+  return [...bySecUid.values()];
+}
+
+/**
+ * 主页翻页的停止判定。纯函数，单测钉住 —— 这个条件判错会让样本不足，
+ * 而样本不足的方向是「判死」（凑不满 10 条就过不了均值门槛），静默且不可复现。
+ *
+ * 返回 `covered` 的两种情况，样本才是完整的：
+ *   - `walkedToEnd`：走完全部作品，能拿到的都拿到了；
+ *   - 已载入 ≥ `needed` 条：门槛只用最近 N 条，后面的再旧也用不上。
+ * `stalled` = 连滚两轮拿不到新页（登录墙 / 没有滚动容器），再滚也是空转。
+ */
+export type ProfileWalkDecision = 'covered' | 'stalled' | 'continue';
+
+export function profileWalkDecision(state: {
+  walkedToEnd: boolean;
+  itemCount: number;
+  needed: number;
+  learnedAnything: boolean;
+  round: number;
+}): ProfileWalkDecision {
+  if (state.walkedToEnd) return 'covered';
+  if (state.itemCount >= state.needed) return 'covered';
+  if (!state.learnedAnything && state.round > 1) return 'stalled';
+  return 'continue';
+}
+
+/**
+ * 一个主页要滚几轮才够。
+ *
+ * 门槛只看最近 N 条，够 N 条就停 —— 滚下去只会拿到更旧的。`stalled` 兜住
+ * 「滚了也不出新卡」的情况，否则登录墙会让这个号空转到轮次上限。
+ */
+const PROFILE_MAX_ROUNDS = 16;
+const PROFILE_SCROLL_PX = 1400;
+const PROFILE_SCROLL_SETTLE_MS = 900;
+
+interface ProfileWalk {
+  /** 喂 `summarizeRecentLikes`（要 `create_time` 排序、`statistics.digg_count` 取均值）。 */
+  items: Array<Record<string, unknown>>;
+  /** 读了几轮才收手；诊断用。 */
+  rounds: number;
+}
+
+/**
+ * 只读 DOM 采一页主页 —— 不碰 `aweme/post`。
+ *
+ * 为什么不再解析 XHR：那条响应体确实带着精确的 `digg_count` 和 `create_time`，但它
+ * 会被限流（`status_code=0` 的伪成功 / 空 200），而 `browser net` 只有 40 条环形
+ * 窗口，心跳一刷就挤掉。DOM 里的卡是页面已经渲染出来的东西，读到多少就是多少，
+ * 不存在「拿不到就是未知」的二义。
+ *
+ * 发布时间取自卡里 `/video/<id>` 的雪花 id（`awemeIdToSec`）—— 卡片上没有日期文本，
+ * 而「最近 10 条」的「最近」要靠它排序，不能只信 DOM 顺序。点赞数是卡里那行纯数字文案。
+ * 置顶卡必须排除：它的时间可以是一年前，混进「最近」就是假数据。
+ */
+async function captureProfilePages(
+  base: Record<string, unknown>,
+  needed: number,
+): Promise<ProfileWalk> {
+  const byId = new Map<string, Record<string, unknown>>();
+  let walkedToEnd = false;
+  let rounds = 0;
+
+  for (let round = 0; round < PROFILE_MAX_ROUNDS; round += 1) {
+    rounds = round + 1;
+    let learnedAnything = false;
+    for (const card of cardsFromEval(await evalInPage(base, PROFILE_CARD_QUERY))) {
+      // 置顶卡不是「最近发布」，排除。它的 id 仍会出现在推荐流里，靠这个标志区分。
+      if (card.pinned) continue;
+      if (byId.has(card.awemeId)) continue;
+      const created = awemeIdToSec(card.awemeId);
+      if (created === null) continue;
+      learnedAnything = true;
+      byId.set(card.awemeId, {
+        aweme_id: card.awemeId,
+        create_time: created,
+        statistics: card.likes === null ? {} : { digg_count: card.likes },
+      });
+    }
+
+    const decision = profileWalkDecision({
+      walkedToEnd,
+      itemCount: byId.size,
+      needed,
+      learnedAnything,
+      round,
+    });
+    if (decision === 'covered') break;
+    if (decision === 'stalled') break;
+
+    const scroll = await humanScroll(base, PROFILE_SCROLL_PX);
+    if (!scroll.ok) break;
+    if (scroll.atBottom) walkedToEnd = true;
+    // 滚到底却一条新的都没有：剩下的作品早就被渲染过，再滚是空转。
+    if (scroll.atBottom && !scroll.moved) learnedAnything = false;
+    await sleep(PROFILE_SCROLL_SETTLE_MS);
+  }
+
+  return { items: [...byId.values()], rounds };
+}
+
+/**
+ * 一条门槛说明，人读 + JSON 都用它，口径只有一处。
+ */
+function benchGateLine(gates: BenchGates): string {
+  return (
+    `口径：粉丝 ≥${gates.minFollowers}（搜索页取粉丝 top${gates.topFans}）/ ` +
+    `最近 ${gates.sampleSize} 条作品点赞均值 ≥${gates.minLikes}` +
+    `（热度只认点赞，抖音 play_count 恒为 0，不写成播放量）`
+  );
+}
+
+interface BenchGates {
+  minLikes: number;
+  minFollowers: number;
+  sampleSize: number;
+  topFans: number;
+}
+
+/**
+ * `hamuna browser bench-find` 的执行体：一次跑完「搜达人 → 粉丝 top3 →
+ * 逐个开主页 → 算最近 10 条点赞均值」。
+ *
+ * 只读、不落库。候选要人点头才 `ops add benchmark`。
+ */
+async function runBenchFind(
+  body: Record<string, unknown>,
+  jsonMode: boolean,
+): Promise<Record<string, unknown>> {
+  const keyword = String(body.keyword ?? '').trim();
+  const gates: BenchGates = {
+    minLikes: Number(body.minLikes),
+    minFollowers: Number(body.minFollowers),
+    sampleSize: Number(body.sampleSize),
+    topFans: Number(body.topFans),
+  };
+  // Only the two browser-scoping keys travel on to Rust; the gate numbers are
+  // ours, and an unknown field would be a schema lie on every call.
+  const base: Record<string, unknown> = {};
+  if (typeof body.sessionId === 'string') base.sessionId = body.sessionId;
+  if (typeof body.workspace === 'string') base.workspace = body.workspace;
+  const searchUrl = `https://www.douyin.com/search/${encodeURIComponent(keyword)}?type=user`;
+
+  const opened = await callApi('browser/navigate', { ...base, url: searchUrl });
+  if (!opened.success) {
+    console.error(`Error: 打不开搜索页 — ${String(opened.error ?? 'unknown error')}`);
+    return { success: false, error: 'SEARCH_UNREACHABLE' };
+  }
+  // 结果卡片是客户端渲染的，导航返回时 DOM 还可能是空的。轮询到出现达人卡为止。
+  let users: SearchUserCard[] = [];
+  for (let i = 0; i < 10; i += 1) {
+    await humanPause(600, 1100);
+    users = usersFromEval(await evalInPage(base, SEARCH_USER_QUERY));
+    if (users.length > 0) break;
+  }
+
+  const pool = pickTopByFollowers(users, gates.topFans);
+  if (!pool.length) {
+    // 没达人不等于「这个词没有人」：没登录 / 验证码 / 页面还没渲染都会是空。
+    // 措辞要让下一轮 Agent 区分「未知」和「没有」。
+    console.error(
+      'Error: 搜索页没有解析到达人。这通常是登录态或页面渲染问题，' +
+        '不是「这个词没有人」。确认浏览器已登录抖音后重试：\n' +
+        `  hamuna browser open "${searchUrl}" --workspace <本工作区>`,
+    );
+    return { success: false, error: 'NO_CANDIDATES' };
+  }
+
+  if (!jsonMode) {
+    console.log(`关键词「${keyword}」→ 粉丝 top${gates.topFans}：`);
+    for (const p of pool) console.log(`  ${p.nickname}  粉丝 ${fmtCount(p.followerCount)}`);
+    console.log('');
+  }
+
+  const rows: BenchCandidate[] = [];
+  for (const [index, p] of pool.entries()) {
+    // 每个主页之间停一会儿：连续开 3 个主页的节奏对真人来说太快，也是限流的主因。
+    if (index > 0) await humanPause(1500, 3200);
+    const profileUrl = `https://www.douyin.com/user/${p.secUid}`;
+    const nav = await callApi('browser/navigate', { ...base, url: profileUrl });
+    if (!nav.success) {
+      console.error(`  ${p.nickname}: 打不开主页 — ${String(nav.error ?? 'unknown error')}`);
+    }
+    const walked = await captureProfilePages(base, gates.sampleSize);
+    // 「最近 N 条」按发布时刻排，不靠 DOM 顺序 —— 推荐流插卡的顺序不可信。
+    const byNewest = [...walked.items].sort((a, b) => Number(b.create_time) - Number(a.create_time));
+    const summary = summarizeRecentLikes(byNewest, gates.sampleSize);
+    rows.push(
+      judgeCandidate(
+        {
+          nickname: p.nickname,
+          secUid: p.secUid,
+          followerCount: p.followerCount,
+          totalFavorited: p.totalFavorited,
+          // 没读到作品 = 未知（`avgLikes: null` / sampleSize 0），不是「点赞为 0」。
+          sampleSize: summary.sampleSize,
+          avgLikes: summary.avgLikes,
+          worksScanned: summary.worksScanned,
+        },
+        gates,
+      ),
+    );
+  }
+
+  if (jsonMode) {
+    return {
+      success: true,
+      data: {
+        keyword,
+        gates,
+        note: '点赞均值是唯一可算的热度；抖音 statistics.play_count 恒为 0，不要当播放量用。',
+        candidates: rows,
+      },
+    };
+  }
+
+  printBenchCandidates(rows, benchGateLine(gates));
+  return { success: true, data: { candidates: rows } };
 }
 
 function printMcpOAuth(data: Record<string, unknown>): void {
@@ -2863,9 +3584,18 @@ const OPS_KINDS = [
   'clue',
   'benchmark',
   'material',
+  'run',
 ] as const;
 
 type OpsKind = (typeof OPS_KINDS)[number];
+
+/**
+ * 一轮最多记多少条输入快照。与 `src-tauri/src/ops_store.rs::OPS_RUN_MAX_SOURCES`
+ * 保持一致（两侧都拦，哪边先到都会给出同一句话）。
+ *
+ * 上限只管**落库**：扫榜仍要全量喂给模型，少喂一条就漏一条机会。
+ */
+const OPS_RUN_MAX_SOURCES = 5;
 
 /**
  * 天然键类型：id 能从别的字段推出来，所以 `update` 不要求 `--id`。
@@ -2874,13 +3604,18 @@ type OpsKind = (typeof OPS_KINDS)[number];
  * 一遍把 id 抄回来是白跑一趟（Rust 侧会用天然键找到同一条）。
  *
  * 方向 / 账号的天然键是平台；线索是 `(platform, commentId)`；对标账号是
- * `(platform, profileUrl)`。天然键少一半都定位不到唯一一条。
+ * `(platform, profileUrl)`；物料是 `path`（Rust 的 `upsert_material` 早就按它
+ * 定位，`add` 同路径也是合并）。天然键少一半都定位不到唯一一条。
  */
 const OPS_NATURAL_KEY: Partial<Record<OpsKind, string[]>> = {
   direction: ['platform'],
   account: ['platform'],
   clue: ['platform', 'commentId'],
   benchmark: ['platform', 'profileUrl'],
+  // 少了这一条，`ops update material --path … --note …` 会在 CLI 这扇门被拒
+  // 「requires --id」，而 skill 文档和面板的「一键分析」简报教的正是这条命令 ——
+  // 写描述这条路整个是死的。Rust 侧一直是按 path 找的，缺的是 CLI 的准入。
+  material: ['path'],
 };
 
 interface OpsCommand {
@@ -2925,8 +3660,13 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
   topic: [
     { field: 'title', flag: 'title', type: 'text', required: true },
     { field: 'platform', flag: 'platform', type: 'text', required: true },
+    // 这条选题归到哪一轮运营。`--run-id` 不传 = 独立选题（老记录 / 临时起意）。
+    { field: 'runId', flag: 'runId', type: 'text' },
     { field: 'note', flag: 'note', type: 'text' },
-    { field: 'angle', flag: 'angle', type: 'text' },
+    // `--angle` 是**必填**，不是可选项：`ops-produce` 靠这句话定开头钩子，
+    // 空着它只能重新猜一遍，而 `SKILL.md:158` 早已写明「必填」。之前只有文档
+    // 这么写，CLI 没拦，台账里就真的漏出了三条空 angle 的选题。
+    { field: 'angle', flag: 'angle', type: 'text', required: true },
     { field: 'status', flag: 'status', type: 'text' },
     { field: 'source', flag: 'source', type: 'text' },
     { field: 'hotness', flag: 'hotness', type: 'number' },
@@ -3014,6 +3754,13 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // 评论正文可能带引号和换行，inline shell 引号是灾难——照 --body-file 的
     // 先例，长文本走文件。
     { field: 'content', flag: 'content', type: 'text', fileFlag: 'contentFile' },
+    // 这条评论挂在谁的作品下面。`own`（缺省）= 我们自己作品，复盘材料；
+    // `benchmark` = 对标号作品，获客线索，只留 3 天。写 benchmark 必须同时给
+    // `--benchmark-id`（store 会拒），否则一条线索看不出该去回谁。
+    { field: 'origin', flag: 'origin', type: 'text' },
+    { field: 'benchmarkId', flag: 'benchmarkId', type: 'text' },
+    // 获客线索要能点回原文。
+    { field: 'sourceUrl', flag: 'sourceUrl', type: 'text' },
     { field: 'intent', flag: 'intent', type: 'text' },
     { field: 'status', flag: 'status', type: 'text' },
     { field: 'note', flag: 'note', type: 'text' },
@@ -3039,6 +3786,20 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // agent），调用方写不了。放进白名单就等于给了 Agent 一个自称「用户写的」
     // 的入口，而这一栏存在的全部意义就是防止这件事。
   ],
+  run: [
+    { field: 'platform', flag: 'platform', type: 'text' },
+    { field: 'goal', flag: 'goal', type: 'text', fileFlag: 'goalFile' },
+    { field: 'sampledAt', flag: 'sampledAt', type: 'text' },
+    // 输入快照，每条一个 JSON 对象 `{"url","title","metric","benchmarkId"}`。
+    // 用 JSON 而不是 `url|title` 这种分隔串：metric 里常自带 `|` 以外的中文，
+    // 而标题里出任何分隔符都会把一条输入劈成两条假记录。
+    // `--run-source` 而不是 `--source`：topic 已有 `--source hotspot|benchmark`，
+    // 同一个 flag 名字两种含义（一个是单值枚举、一个是可重复 JSON）会让
+    // 「为什么第二个 --source 把第一个吃掉了」只能靠读源码才答得上来。
+    { field: 'sources', flag: 'runSource', type: 'jsonList' },
+    { field: 'conclusion', flag: 'conclusion', type: 'text', fileFlag: 'conclusionFile' },
+    { field: 'blockedOn', flag: 'blockedOn', type: 'text', fileFlag: 'blockedOnFile' },
+  ],
 };
 
 /** State keys of the ledger, per record kind. */
@@ -3052,6 +3813,7 @@ const OPS_SECTIONS: Array<{ key: string; kind: OpsKind; label: string }> = [
   { key: 'clues', kind: 'clue', label: 'Clues' },
   { key: 'benchmarks', kind: 'benchmark', label: 'Benchmarks' },
   { key: 'materials', kind: 'material', label: 'Materials' },
+  { key: 'runs', kind: 'run', label: 'Runs' },
 ];
 
 /**
@@ -3202,10 +3964,19 @@ function buildOpsItem(
 ): Record<string, unknown> {
   const item: Record<string, unknown> = {};
   const missing: string[] = [];
+  const empty: string[] = [];
   for (const spec of OPS_FIELDS[kind]) {
     const value = readOpsField(spec, flags);
     if (value === undefined) {
       if (creating && spec.required) missing.push(opsFlagLabel(spec.flag));
+      continue;
+    }
+    // 必填 = 不能空，不只是「要出现这个 flag」。`--angle ""` 会让下游
+    // （`ops-produce` 拿它定开头钩子）读到空串。update 也拦，否则一次 update
+    // 就能把必填清回去；未传仍是「不改」，不受影响。非必填的空串照常放行，
+    // 那是补丁语义里显式清空字段的手段。
+    if (spec.required && typeof value === 'string' && value.trim() === '') {
+      empty.push(opsFlagLabel(spec.flag));
       continue;
     }
     if (spec.group) {
@@ -3218,6 +3989,10 @@ function buildOpsItem(
   }
   if (missing.length > 0) {
     console.error(`Error: hamuna ops add ${kind} requires ${missing.join(' and ')}.`);
+    process.exit(2);
+  }
+  if (empty.length > 0) {
+    console.error(`Error: ${empty.join(' and ')} must not be empty.`);
     process.exit(2);
   }
   if (kind === 'direction') {
@@ -3237,6 +4012,27 @@ function buildOpsItem(
     }
     if (accept) item.acceptProposal = true;
     if (reject) item.rejectProposal = true;
+  }
+  if (kind === 'run' && Array.isArray(item.sources)) {
+    // 一条输入的全部价值是事后能点回去。缺 url 的条目在 CLI 这扇门就挡掉，
+    // 否则要等整轮跑完、Rust 把整个包体拒回来，报错还落在一个看不懂的位置。
+    item.sources.forEach((entry, index) => {
+      const url = (entry as Record<string, unknown>).url;
+      if (typeof url !== 'string' || url.trim() === '') {
+        console.error(`Error: --run-source #${index + 1} needs a "url" field.`);
+        process.exit(2);
+      }
+    });
+    // 上限与 `ops_store.rs::OPS_RUN_MAX_SOURCES` 一致。这里也拦一遍是为了让报错
+    // 落在一个能看懂的位置，并顺带说清下一步：留分高的那几条，不是把榜缩水。
+    if (item.sources.length > OPS_RUN_MAX_SOURCES) {
+      console.error(
+        `Error: a run records at most ${OPS_RUN_MAX_SOURCES} input snapshots, got ${item.sources.length}. ` +
+          `Keep the top-scoring ones — the snapshot shows why this round decided what it did, ` +
+          `not every row that was scanned.`,
+      );
+      process.exit(2);
+    }
   }
   return item;
 }
@@ -3260,6 +4056,57 @@ function opsRecordById(
   const section = OPS_SECTIONS.find((entry) => entry.kind === kind);
   if (!section) return undefined;
   return opsRecords(state, section.key).find((record) => record.id === id);
+}
+
+/**
+ * 写选题之前先对一遍轮次。
+ *
+ * WHY: `--run-id` 只是「可选字段」时，三个产出选题的调用点全都没传
+ * （`ops-topic` / `ops-benchmark-analysis` / `hot-riding` 的示例命令里一个都没有），
+ * 台账里就长出一批不属于任何一轮的选题。轮次视图按 `topic.runId === run.id` 精确
+ * 匹配，这些选题在面板上永远不出现，而台账本身看不出任何异常 —— 断链的成本全落在
+ * 下游：素材做完了、发出去了，第一屏还是空的那一轮。
+ *
+ * 校验的是「新造 / 改挂」的那一刻。老台账里的独立选题（`runId` 为空）照样能改其它
+ * 字段，否则历史数据会变成只读；`--run-id ""` 在 update 里仍算合法脱钩，和 store 的
+ * 口径一致。
+ *
+ * 返回值是给人看的一整段话，不只是一句「缺参数」：调用方下一步要填哪个 id，这里直接
+ * 列出来 —— 否则它还得再 `ops list run` 一次，那一遍往返就是它下次跳过校验的理由。
+ */
+export function opsRunChainError(
+  kind: string,
+  item: Record<string, unknown>,
+  creating: boolean,
+  state: Record<string, unknown>,
+): string | null {
+  if (kind !== 'topic') return null;
+  if (!creating && item.runId === undefined) return null;
+  const requested = typeof item.runId === 'string' ? item.runId.trim() : '';
+  // update 里显式传空串 = 脱钩，store 允许，这里不拦。
+  if (!creating && requested === '') return null;
+
+  const runIds = opsRecords(state, 'runs')
+    .map((run) => (typeof run.id === 'string' ? run.id : ''))
+    .filter((id) => id !== '');
+  const recent = runIds.slice(-5);
+  const known = recent.length > 0
+    ? `Recent runs: ${recent.join(', ')}.`
+    : 'No runs exist yet.';
+
+  if (!requested) {
+    return [
+      'a topic must belong to a round — `--run-id` is required.',
+      'A topic with no run never shows up in the run view, so the round it came from looks empty forever.',
+      `${known} Pass --run-id <id>, or open a new round first: ` +
+        'hamuna ops add run --platform <id> --goal-file goal.md --sampledAt <iso> --json',
+    ].join('\n');
+  }
+  if (runIds.includes(requested)) return null;
+  return [
+    `--run-id ${requested} does not exist in this ledger.`,
+    `${known} Create it first (hamuna ops add run … --json) or pass one of the ids above.`,
+  ].join('\n');
 }
 
 /**
@@ -3352,6 +4199,22 @@ function markOpsRuleFreshness(
 }
 
 /**
+ * 给台账结果挂上「待你处理」聚合视图。
+ *
+ * **读侧派生，不新建集合。** 待审状态本来就散在实体自己的字段里，再建一个
+ * docket 集合就是同一个事实记两处，迟早分叉。这里只回答「现在有哪几件事卡在
+ * 人那儿」，写侧一个字段都不动。
+ *
+ * 挂在 `data.attention` 而不是 `state.attention`：state 是台账的原样，派生值
+ * 混进去会让人以为它也是台账的一部分。
+ */
+function withAttention(result: Record<string, unknown>): Record<string, unknown> {
+  const data = result.data as Record<string, unknown> | undefined;
+  const state = (data?.state as Record<string, unknown> | undefined) ?? {};
+  return { ...result, data: { ...(data ?? {}), attention: collectAttention(state) } };
+}
+
+/**
  * 规则的新鲜度：人和 Agent 都要看得见「这条结论是多久前的观察」。
  *
  * `unknown`（没记采样时刻）单独一档 —— 老台账里的规则都是这一档，它不等于
@@ -3366,6 +4229,75 @@ function opsRuleFreshnessNote(record: Record<string, unknown>, now: Date): strin
 }
 
 /** Human-readable ledger view. `--json` carries the full state. */
+/**
+ * 生效设置的**人类可读**形态。
+ *
+ * 三个开关 + 三个刻度都要打印：Agent 判「这一轮能不能无人值守」只看 `autoRun`，
+ * 但人看这条命令是为了确认自己关掉的那个开关真的关了。缺一行就等于「没写」。
+ * `updatedAt` 为空表示这份还是缺省 / 迁移来的，不是用户拨过。
+ */
+function printOpsSettings(settings: Record<string, unknown>): void {
+  const yes = (value: unknown) => (value === true ? 'on' : 'off');
+  const scan = (settings.commentScan as Record<string, unknown> | undefined) ?? {};
+  console.log(`workspace settings (${String(settings.updatedAt || 'defaults')})`);
+  console.log(
+    `  autoRun             ${yes(settings.autoRun)}` +
+      `   (unattended publishing; implies form grant)`,
+  );
+  console.log(`  agentMaySetForm     ${yes(settings.agentMaySetForm)}`);
+  console.log(`  autoReview          ${yes(settings.autoReview)}`);
+  console.log(`  autoFetchComments   ${yes(settings.autoFetchComments)}`);
+  console.log(
+    `  commentScan         ${String(scan.benchmarkWorks ?? '-')} works × ` +
+      `${String(scan.commentsPerWork ?? '-')} comments, every ` +
+      `${String(scan.intervalHours ?? '-')}h`,
+  );
+}
+
+/**
+ * 「待你处理」的人读视图。
+ *
+ * 每条一行：分区 + id + 标题 + 为什么在等你。证据另起一行缩进 ——
+ * 排查时不用再点进去翻台账。
+ */
+function printOpsAttention(items: ReturnType<typeof collectAttention>): void {
+  if (items.length === 0) {
+    console.log('Attention (0) — nothing is waiting on you.');
+    return;
+  }
+  console.log(`Attention (${items.length})`);
+  for (const item of items) {
+    console.log(`  ${item.kind}  ${item.id}  ${item.title}`);
+    console.log(`    ${item.reason}`);
+    if (item.evidence) console.log(`    ${item.evidence}`);
+  }
+}
+
+/**
+ * `--attention` 与 kind / `--status` 互斥。
+ *
+ * 静默忽略会让 `ops list asset --attention --status failed` 看起来像
+ * 「全部待处理只有这几条」，而它其实一条都没筛。宁可报错退出。
+ */
+export function assertOpsAttentionExclusive(flags: Record<string, unknown>, cmd: OpsCommand): void {
+  if (flags.attention !== true) return;
+  if (cmd.kind) {
+    console.error(
+      `Error: --attention cannot be combined with the "${cmd.kind}" kind.` +
+        ' It is a cross-section view, not a section filter.',
+    );
+    process.exit(2);
+  }
+  const status = typeof flags.status === 'string' ? flags.status.trim() : '';
+  if (status) {
+    console.error(
+      `Error: --attention cannot be combined with --status ${status}.` +
+        ' Attention already implies the status that needs you.',
+    );
+    process.exit(2);
+  }
+}
+
 function printOpsState(state: Record<string, unknown>, onlyKind: string): void {
   const now = new Date();
   const sections = onlyKind
@@ -3401,9 +4333,9 @@ function printOpsState(state: Record<string, unknown>, onlyKind: string): void {
         );
       } else if (section.kind === 'review') {
         const metrics = (record.metrics ?? {}) as Record<string, unknown>;
+        // 收藏算进互动 —— 面板的 `deriveReviewView` 也是这个口径。
+        // 两边少一个字段时，人看 CLI 得到的数比面板少一块，没人知道该信哪个。
         const interactions =
-          // 收藏算进互动 —— 面板的 `deriveReviewView` 也是这个口径。
-          // 两边少一个字段时，人看 CLI 得到的数比面板少一块，没人知道该信哪个。
           Number(metrics.likes ?? 0) +
           Number(metrics.comments ?? 0) +
           Number(metrics.shares ?? 0) +
@@ -3450,6 +4382,22 @@ function printOpsState(state: Record<string, unknown>, onlyKind: string): void {
         console.log(`  ${id}  ${String(record.fileName ?? '')}  ${source}`);
         console.log(`    ${String(record.path ?? '')}`);
         if (record.note) console.log(`    ${String(record.note)}`);
+      } else if (section.kind === 'run') {
+        // 一轮运营：采样时刻 + 输入条数 + 停在哪。
+        //
+        // **不打印阶段。** 阶段是派生值（从 topic.runId 反推），CLI 只看 run
+        // 一条记录时手上没有子项，自己算一遍就会和面板算出两个答案。要看阶段
+        // 就 `ops list` 全量，或看面板。
+        const sampled = String(record.sampledAt || record.createdAt || '');
+        const sources = Array.isArray(record.sources) ? record.sources.length : 0;
+        const goal = String(record.goal ?? '');
+        console.log(
+          `  ${id}  ${sampled}  ` +
+          `${String(record.platform ?? '') || '通盘'} · inputs ${sources}` +
+          `${goal ? `  ${goal}` : ''}`,
+        );
+        if (record.blockedOn) console.log(`    blocked: ${String(record.blockedOn)}`);
+        else if (record.conclusion) console.log(`    ${String(record.conclusion)}`);
       } else {
         // 规则：强度之外还要看种类——「核实过的 0.5」和「推出来的 0.9」不是一回事。
         console.log(
@@ -3545,6 +4493,40 @@ async function main(): Promise<void> {
 
     const body = buildRequestBody(group, action, restArgs, flags);
     const route = buildRoute(group, action, restArgs);
+
+    // 写选题前先对一遍轮次。校验要读台账，所以只能在这里做 ——
+    // `buildRequestBody` 是纯函数，手上没有 state。只在**真会校验**的那两种写
+    // 才多跑一趟：新建选题，或 update 动了 `runId`。改个标题不该为此付一次往返。
+    if (group === 'ops' && route === 'ops/upsert') {
+      const cmd = parseOpsCommand(action, restArgs);
+      const item = (body as { item?: Record<string, unknown> }).item;
+      const needsChainCheck =
+        cmd.kind === 'topic' &&
+        item !== undefined &&
+        (cmd.verb === 'add' || item.runId !== undefined);
+      if (needsChainCheck && item) {
+        const workspace = opsWorkspaceFlag(flags);
+        const ledger = await callApi('ops/read', workspace ? { workspace } : {});
+        // 读不到台账时**不猜**。这一层是提前报错，不是唯一裁决 —— store 的
+        // `upsert_topic` 还会再校验一次存在性。把读失败当成「没有 run」会把
+        // 用户引向「去建一轮」，而真正的问题是台账没读出来。
+        if (ledger.success) {
+          const state = ((ledger.data as Record<string, unknown> | undefined)?.state ??
+            {}) as Record<string, unknown>;
+          const chainError = opsRunChainError(cmd.kind, item, cmd.verb === 'add', state);
+          if (chainError) exitAgentCliError(flags, { code: 'RUN_CHAIN_REQUIRED', error: chainError });
+        }
+      }
+    }
+
+    // `bench-find` 在 CLI 里编排多次 browser 调用，没有单条 admin 路由。
+    // 必须在 callApi 之前拦住，否则会打到不存在的 /api/admin/browser/bench-find。
+    if (group === 'browser' && action === 'bench-find') {
+      result = await runBenchFind(body, jsonMode);
+      if (jsonMode) console.log(JSON.stringify(result, null, 2));
+      if (!result.success) process.exit(1);
+      return;
+    }
 
     // `task update` notification merge (issue #205 cross-review): Rust
     // `TaskStore::update` REPLACES `notification` wholesale when the field
@@ -3736,6 +4718,14 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   if (action === 'readme' && (group === 'cron' || group === 'im' || group === 'widget' || group === 'thought')) {
     return `readme/${group}`;
   }
+  // `hamuna media concat --segment a.mp4 --segment b.mp4 --out final.mp4`
+  //
+  // 分镜是 N 个独立文件，成片必须接起来。媒体中心不给拼接，所以这一步在本机
+  // 用随 App 打包的 ffmpeg 做 —— CLI 只负责把参数转发给 Sidecar，本机不 exec。
+  if (group === 'media') {
+    if (action === 'concat') return 'media/concat';
+    return 'media/concat';
+  }
   if (group === 'goal') {
     if (action === 'get' || action === 'list') return 'goal/get';
     if (action === 'create') return 'goal/create';
@@ -3744,6 +4734,10 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   // Operations ledger. The verb decides the route; the kind travels in the
   // body. `hamuna ops topic add` (kind first) resolves to the same verbs.
   if (group === 'ops') {
+    // `hamuna ops settings` 读**生效**设置（含一次性迁移），不是台账里那个可能
+    // 为 `null` 的 `settings`，也不是全局 `config.ops.autoRun`（那份只剩迁移语义，
+    // 读它会在「工作区已关、全局还开着」时给错答案）。
+    if (action === 'settings') return 'ops/settings';
     const verb = parseOpsCommand(action, rest).verb;
     if (verb === 'remove') return 'ops/delete';
     if (verb === 'add' || verb === 'update') return 'ops/upsert';
@@ -3810,6 +4804,11 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   // here too — harmless, it just shows status.)
   if (group === 'browser' && action === 'list') {
     return 'browser/status';
+  }
+  // CLI 侧编排的复合动词，没有对应的 admin 路由。main() 会先拦下它再走
+  // buildRoute，这里返回一个显式标记，任何走到这里的分支都说明拦漏了。
+  if (group === 'browser' && action === 'bench-find') {
+    return 'browser/bench-find';
   }
   return `${group}/${action}`;
 }
@@ -4699,8 +5698,73 @@ export function buildRequestBody(
     if (action === 'status' || action === 'state' || action === 'list') {
       return base;
     }
+    // `bench-find` 是 CLI 侧编排的复合动词（搜达人 → 逐个开主页 → 算三条件），
+    // 没有对应的 Rust 单次调用。body 只带编排参数，`runBenchFind` 自己发多个
+    // browser/{navigate,net}。
+    if (action === 'bench-find') {
+      const keyword = (typeof flags.keyword === 'string' ? flags.keyword : rest.join(' ')).trim();
+      if (!keyword) {
+        console.error('Error: browser bench-find requires a keyword.');
+        console.error('  Usage: hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino');
+        process.exit(2);
+      }
+      const num = (flag: string, fallback: number, min: number): number => {
+        const raw = flags[flag];
+        if (raw === undefined) return fallback;
+        // 只收真正的数字。bare `--min-likes` 会让 parseArgs 给个 `true`，
+        // 而 Number(true) === 1 —— 门槛会被静默降成 1，整个筛选就废了。
+        if (typeof raw !== 'string' && typeof raw !== 'number') {
+          console.error(`Error: browser bench-find --${flag} needs a number.`);
+          process.exit(2);
+        }
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < min) {
+          console.error(`Error: browser bench-find --${flag} must be a number >= ${min}.`);
+          process.exit(2);
+        }
+        return n;
+      };
+      return {
+        ...base,
+        keyword,
+        minLikes: num('minLikes', 500, 0),
+        minFollowers: num('minFollowers', 1_000_000, 0),
+        // 样本 0 条算不出均值 → 每个号都会被判「未知」；至少 1 条。
+        sampleSize: num('sampleSize', 10, 1),
+        topFans: num('topFans', 3, 1),
+      };
+    }
     if (action === 'tabs') {
       return base;
+    }
+    if (action === 'download') {
+      assertStringFlag(flags.output, 'output');
+      assertStringFlag(flags.referer, 'referer');
+      assertStringFlag(flags.downloadUrl, 'download-url');
+      assertStringFlag(flags.url, 'url');
+      // The URL may be positional (`download <url>`) or `--url`. `--download-url`
+      // exists so a caller reading the flags can see what it means without
+      // knowing this verb's positional convention.
+      const url = (
+        (typeof flags.downloadUrl === 'string' ? flags.downloadUrl : '')
+        || (typeof flags.url === 'string' ? flags.url : '')
+        || rest[0]
+        || ''
+      ).trim();
+      if (!url) {
+        console.error('Error: browser download requires a media URL.');
+        console.error('  Usage: hamuna browser download "<media URL>" --output hamuna_files/temp/clip.mp4');
+        console.error('  Get the URL first: hamuna browser net --match aweme/detail --index 0');
+        process.exit(2);
+      }
+      const output = typeof flags.output === 'string' ? flags.output.trim() : '';
+      const referer = typeof flags.referer === 'string' ? flags.referer.trim() : '';
+      return {
+        ...base,
+        downloadUrl: url,
+        ...(output ? { output } : {}),
+        ...(referer ? { referer } : {}),
+      };
     }
     if (action === 'net') {
       // `--match` narrows to the requests whose URL contains the substring.
@@ -4738,6 +5802,32 @@ export function buildRequestBody(
     }
     if (action === 'read') {
       return base;
+    }
+    if (action === 'eval') {
+      assertStringFlag(flags.expr, 'expr');
+      const inline = typeof flags.expr === 'string' ? flags.expr : undefined;
+      const fromStdin = truthyCliFlag(flags.stdin);
+      if (inline !== undefined && fromStdin) {
+        console.error('Error: browser eval accepts --expr or --stdin, not both.');
+        process.exit(2);
+      }
+      let script = inline ?? '';
+      if (fromStdin) {
+        try {
+          const fs = require('fs') as typeof import('fs');
+          script = fs.readFileSync(0, 'utf-8');
+        } catch (err) {
+          console.error(`Error: failed to read stdin: ${err instanceof Error ? err.message : String(err)}`);
+          process.exit(1);
+        }
+      }
+      if (!script.trim()) {
+        console.error('Error: browser eval needs a JS expression.');
+        console.error('  Usage: hamuna browser eval --expr "document.title"');
+        console.error('         cat probe.js | hamuna browser eval --stdin');
+        process.exit(2);
+      }
+      return { ...base, expr: script.trim() };
     }
     if (action === 'images') {
       return base;
@@ -4791,21 +5881,22 @@ export function buildRequestBody(
     if (action === 'upload') {
       const selector = typeof flags.selector === 'string' ? flags.selector : undefined;
       const text = typeof flags.text === 'string' ? flags.text : undefined;
-      // `--file` is a repeatable flag (Space attachments take many), so the
-      // parser hands it back as an array — read the first entry.
-      const files = Array.isArray(flags.file) ? flags.file : [];
-      if (files.length > 1) {
-        console.error('Error: browser upload accepts a single --file.');
-        console.error('  Usage: hamuna browser upload --selector "input[type=file]" --file ./cover.png');
-        process.exit(2);
-      }
-      const rawFile = (firstFlagValue(flags.file) ?? rest[0] ?? '').trim();
+      // `--file` is repeatable: repeating it selects several files into ONE
+      // file input (Douyin 图文 takes up to 12 images). The Rust side appends
+      // them all and fires a single `change`, so the page sees one multi-select
+      // — not N separate picks.
+      const rawFiles = [
+        ...(Array.isArray(flags.file) ? flags.file : [flags.file]),
+        ...rest,
+      ]
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter((v) => v !== '');
       if (!selector && !text) {
         console.error('Error: browser upload requires --selector <css> or --text <visible label>.');
         console.error('  Usage: hamuna browser upload --selector "input[type=file]" --file ./cover.png');
         process.exit(2);
       }
-      if (!rawFile) {
+      if (rawFiles.length === 0) {
         console.error('Error: browser upload requires --file <path>.');
         console.error('  Usage: hamuna browser upload --selector "input[type=file]" --file ./cover.png');
         process.exit(2);
@@ -4815,14 +5906,16 @@ export function buildRequestBody(
       // directory the command was typed in. Same rule as the captcha-save
       // path: the CLI normalises, Rust validates.
       const pathMod = require('path') as typeof import('path');
-      const file = pathMod.isAbsolute(rawFile)
-        ? rawFile
-        : pathMod.resolve(process.cwd(), rawFile);
+      const files = rawFiles.map((f) =>
+        pathMod.isAbsolute(f) ? f : pathMod.resolve(process.cwd(), f),
+      );
       return {
         ...base,
         ...(selector ? { selector } : {}),
         ...(text ? { text } : {}),
-        file,
+        // Single file keeps the scalar `file` (the documented, most common
+        // shape); several go as `files` so Rust takes the multi path.
+        ...(files.length === 1 ? { file: files[0] } : { files }),
       };
     }
     if (action === 'publish') {
@@ -5028,10 +6121,17 @@ export function buildRequestBody(
   // Operations ledger. The body is a PATCH: only the fields the caller
   // passed travel to the store, which merges them onto the existing record.
   if (group === 'ops') {
-    const cmd = parseOpsCommand(action, rest);
     const workspace = opsWorkspaceFlag(flags);
     const scope = workspace ? { workspace } : {};
+    // `hamuna ops settings` 是一次纯读，和 `list` 一样只需要工作区。
+    if (action === 'settings') {
+      return scope;
+    }
+    const cmd = parseOpsCommand(action, rest);
     if (cmd.verb === 'list') {
+      // 互斥校验放在这里而不是两个打印分支各写一遍：两条分支共用同一条
+      // 请求构造路径，分开放迟早有一边漏掉。
+      assertOpsAttentionExclusive(flags, cmd);
       return scope;
     }
     if (cmd.verb === 'add' || cmd.verb === 'update') {
@@ -5882,6 +6982,16 @@ export function buildRequestBody(
     // 不在 CLI 里猜默认端口（用户自建实例的端口是任意的）。
     if (vcAction === 'connect') return { baseUrl: flags.baseUrl ?? rest[0] ?? '' };
     return {};
+  }
+
+  // `media concat` — 片段顺序即播放顺序，`--segment` 重复传；`--out` 是产物路径。
+  // 两条路径都是「工作区相对或绝对」，解析与校验在 Sidecar 侧做（那里能 realpath）。
+  if (group === 'media') {
+    return {
+      segments: Array.isArray(flags.segment) ? flags.segment : (flags.segment ? [flags.segment] : []),
+      output: firstFlagValue(flags.out),
+      ...(typeof flags.workspace === 'string' && flags.workspace.trim() ? { workspace: flags.workspace.trim() } : {}),
+    };
   }
 
   // Task Center (v0.1.69) — covers all `hamuna task <action>` subcommands.

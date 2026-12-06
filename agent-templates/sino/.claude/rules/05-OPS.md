@@ -27,31 +27,46 @@ hamuna ops update review --id review-1a2b3c4d --views 12000     # 其余五个�
 
 要清空一个字段才显式传空值——不要为了"保险"每次都回填全部字段。
 
-## 形态：人定的，我只读
+## 形态：缺省人定，开了授权我才定
 
-选题上有一栏 `form`：**这一条要做成什么**。它决定这一轮要不要调付费生成，所以它是
-**授权凭据**，不是普通字段。
-
+选题上有一栏 `form`：**这一条要做成什么**。它是对外发布形状的授权 —— 定了形态就等于
+定了这一轮往哪个方向花钱（`video_aigc` 按秒、图文按张），所以它是**授权凭据**，不是普通字段。
 | `form` | 做出来是什么 |
 |---|---|
 | `image_text` | 图文：正文 + 封面 + 配图 |
 | `text_only` | 纯文字：只有正文 |
 | `image_only` | 纯图片：只有图 |
 | `video_aigc` | 视频：按产品 AIGC 生成画面（音轨不一定有，也不一定能合成 —— 见 ops-produce 第 6 步） |
+| `video_clip` | 视频：非商业内容，走 lemo。有真实档案影像 / 老照片 / 文档就剪档案，没有就纯代码渲染（科普 / 原理 / 数据） |
 
-`video_clip`（剪辑已有素材）**当前不可用**：没有内置剪辑通道。面板上也不再提供这一档，
-历史台账里读到它就停下来报人，不要自己凑一个替代做法。
+`video_clip` 和 `video_aigc` 不是同一类活：前者是 lemo 代码渲染（素材可选），后者是生成画面。
+**用哪一档由人定，不由素材够不够决定** —— 选题是带货就得走 `video_aigc`，手里有没有实拍
+都不改变这一点；反过来讲原理的选题没有档案素材也不该被改成 `video_aigc`（那是商业通道，
+按秒扣积分，而且画出来是配图集不是讲解）。判不准就停下报人。
 
 `formAspect` 是画幅（`9:16` / `1:1` / `16:9`），只有 `text_only` 没有画幅。
+视频类（含 `video_clip`）的画幅同样只认这一栏，不推断、不回退平台默认值。
 
-**这两栏只有人能写。** 面板上「开工」那扇门记人；我这扇门（CLI / Agent）写会被
-store 挡回来 —— 这是故意的，不是我不会写。
+**这两栏缺省只有人能写。** 面板上「开工」那扇门记人；我这扇门（CLI / Agent）写会被
+store 挡回来 —— 这是故意的，不是我不会写。运营面板的设置胶囊里开了
+**「允许 Agent 自动定形态」**（本工作区 `ops/state.json::settings.agentMaySetForm`）之后，
+我写才放行。
 
+**「自动运营」（`settings.autoRun`）同样放行这一栏。** 无人值守那条链第一步就是选题，
+写不进 `form` 就停在原地 —— 授权了整条流程却卡在第一步，等于没授权。
+所以 `autoRun` 蕴含 `agentMaySetForm`，反过来不成立（可以只定形态、不无人值守发布）。
+两个开关都不用我去读：被拒就是没授权，报错会说明。
+
+- **授权是工作区级的**，落在本工作区的台账单例里。同一个 App 里另一个工作区有自己的
+  一套开关 —— 在 A 工作区授权不等于 B 也放开。这也是它从全局 `config.ops` 搬进台账的原因。
+- **被拒就停下问人**，不要换个写法绕（先建无 `form` 的选题再 update 之类）。
+- **有授权不等于随便定。** 形态决定这一轮花不花钱；判不准照样问人。
 - **形态没定 = 不开工。** `form` 是空的就停下来问，别自己挑一档。
 - **画幅只认 `formAspect`。** 不许从平台、账号 Profile、工具默认值推断 —— 猜错一次
   就是废掉一轮素材、废掉一笔钱。
-- **形态是付费的开关。** `video_aigc` 才调付费视频平台；`image_text` / `text_only`
-  一分钱不花在生成上。
+- **形态决定这一轮要不要调付费生成、走哪条通道。** 只有 `text_only` 不生成；`video_aigc`
+  按秒计费，封面和配图照样计费（图片和视频都从同一个积分池扣），`video_clip` 走 lemo 不花积分。
+  plan 确认前先看余额（`hamuna vc credits`），plan 确认就是这笔钱的确认。
 
 素材上还有两栏：
 
@@ -65,21 +80,37 @@ store 挡回来 —— 这是故意的，不是我不会写。
 | 实体 | 允许的状态 | 迁移 |
 |---|---|---|
 | 选题 | `idea` → `planned` → `produced` | `dropped` 可从任一状态进 |
-| 素材 | `draft` → `ready` → （`published` / `unverified`） | 见下 |
+| 素材 | `draft` → `ready` → （`published` / `unverified`）；`draft` → `failed` | 见下 |
 | 规则 | `proposed` → `active` | 提出来先进 `proposed`，攒到证据再 `active` |
 | 线索 | `new` → `qualified` → `archived` | `archived` 可回到 `new`（捡回来） |
 
 **不要跳状态。** 素材别从 `draft` 直接跳 `published`——那次 `ready` 是「内容本身做完了、可以发了」的分界。
+
+### `failed` 只管制作阶段
+
+| 阶段 | 平台侧状态 | 落哪个状态 |
+|---|---|---|
+| 制作 / 生成 | 从来没提交过 | `failed` |
+| 发布：按钮点不动 / 被平台拒 / 页面没变 | 什么都没提交 | 保持 `ready` |
+| 发布：点了但读不到判词 | 可能已经提交 | `unverified` |
+
+素材的失败有两种，后果完全相反，所以不能共用一个值。
+
+- **制作失败**没有对外副作用：视频没生成出来、接口报错、答案未知——平台上什么都没有，标 `failed` 是安全的。原因写进 `--note`，`progress` 停在原处。
+- **发布失败**已经在平台边界上了。写 `failed` 会把它从「可能已经发出去了」挪回「可以再发一次」，绕过下面 `unverified` 那道防双发闸。所以按钮点不动就留在 `ready`，点了但没判词就写 `unverified`。
+
+`failed` 不许直接跳 `published` / `unverified`。人决定重试时，先把状态显式改回 `draft`，再走一遍制作流程。
 
 ### `unverified` ≠ `published`
 
 | 值 | 什么时候写 |
 |---|---|
 | `unverified` | 已经对平台提交过，但**没有平台侧证据** |
-| `published` | 回到创作者后台的作品列表里，**真的找到这一条** |
+| `published` | 回到创作者后台的作品列表里**真的找到这一条**，且读到了它的作品 id |
 
-`--platform-work-id` **只在作品列表里真的读得到那个 id 时**才回填。读不到就不传 ——
-编一个 id 比空着更坏，它会让下一次回读误以为已经核实过。
+**`published` 必须带 `--platform-work-id`，store 会拒没有 id 的 `published`。**
+这就是「证据」的落点：作品 id 只有在作品列表里真的读到才拿得到，它成了
+「我核实过」的凭证，而不只是台账里一个字段。读不到 id 就写 `unverified`。
 
 **没有回读证据就把素材标成 `published`，等于对用户撒谎**——面板上「已发布」意味着它在线，用户会据此停止跟进。
 
@@ -110,6 +141,10 @@ store 挡回来 —— 这是故意的，不是我不会写。
 **没人看着就报「到点了，需要你把这一条亮出来（托盘 → 采集器，或打开 Chat 分屏）」，
 不许说成已发。** 无人值守的心跳 / 定时任务自己跑起来时，屏幕前没人，那时候发等于没人核对。
 
+**例外只有一个：本工作区的「自动运营」开着**（`ops/state.json::settings.autoRun`，
+运营面板设置胶囊里那个开关）。那是用户事先授权了无人值守发布。开了之后 `userWatching`
+不再拦，但域校验、就绪等待、回读核实照旧 —— 读不到作品 id 只能写 `unverified`。
+
 `browser publish` 弹不弹审批，只看设置页那个平台的「允许自动发布」。**授权是人的，
 不是我的** —— 没开就在有人的时候发、让人点一下确认，这也是正常的一轮。
 
@@ -123,7 +158,7 @@ store 挡回来 —— 这是故意的，不是我不会写。
 
 | 集合 | 是什么 | 天然键 |
 |---|---|---|
-| `clues` | 观众在我们**自己作品**下面说的话 | `(platform, commentId)` |
+| `clues` | 观众说的话。`origin: own` = 我们自己作品下（复盘材料）；`origin: benchmark` = 对标号作品下（获客线索） | `(platform, commentId)` |
 | `benchmarks` | 方向相近、规模更大的对标号 | `(platform, profileUrl)` |
 
 天然键少一半都定位不到唯一一条。**重复采集同一条评论只合并成一条** ——
@@ -135,17 +170,33 @@ store 挡回来 —— 这是故意的，不是我不会写。
 hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
   --asset-id asset-1a2b3c4d --author-name "露营小王" \
   --content "这个折叠桌多少钱？" --intent price
-hamuna ops update clue --platform xiaohongshu --comment-id "c-abc123" --status qualified
 ```
 
 - `--intent` 只能是 `price`（问价格）/ `where`（问在哪买）/ `howto`（问怎么用）/
   `topic`（想看这个题材）/ `other`。判不出就 `other` —— 猜一个具体的会把后面的统计带歪。
   **`topic` 不是问商品，是问我们下一次拍什么**，它是选题最强的输入：受众直接说
   想看的内容，不用我们再猜。
-- `--status` 只能是 `new` / `qualified` / `archived`。**「值得跟进」是人的判断，我不替人标** ——
-  连这条线索是不是需求我都还不知道。
+- `--status` 只能是 `new` / `qualified` / `archived`。**线索离开 `new` 这一步归人**：
+  `qualified`（值得跟进）和 `archived`（处理完了）都是对人的注意力下的判断，我不替人标 ——
+  连这条线索是不是需求我都还不知道。store 会拒 Agent 写这两个值；我采到线索就停在 `new`，
+  用进了哪条选题写进选题的 `--note`。
 - `--content` 留原文，不要改写、不要翻译。改写过的评论没法拿去回看。
 - 楼中楼用 `--parent-comment-id`。
+
+**对标号作品下的留言是获客线索**，多两个 flag：
+
+```bash
+hamuna ops add clue --platform douyin --comment-id "c-abc123" \
+  --origin benchmark --benchmark-id benchmark-1a2b3c4d \
+  --source-url "https://www.douyin.com/video/7xxxxxxxxxx" \
+  --author-name "露营小王" --content "这个折叠桌多少钱？" --intent price
+```
+
+- `origin: benchmark` 必须同时给 `--benchmark-id`（store 会拒），否则一条线索看不出该去回谁。
+- `--source-url` 填**那条作品**的链接，不是评论的链接 —— 人要能点回去看上下文。
+- **获客线索只留 3 天**（按 `createdAt` 算）。App 每天清 `status: new` 且 `origin: benchmark`
+  的；标成 `qualified` 的不清 —— 那是人已经接手的。
+- 不写 `--origin` 就是 `own`（自己作品下的评论），它不过期清。
 
 ### 对标账号
 
@@ -166,6 +217,11 @@ hamuna ops add benchmark --platform xiaohongshu --name "露营老张" \
   榜是平台给所有人看的，只是要登录才给看 —— 这跟「看别人后台」不是一回事。
 - **登录态不可以读**：别人账号的后台、私域数据。
 - **只读，不互动**：回评论、私信、加好友、点赞关注，一律留给用户。
+- **对标号作品下的公开评论可以读，只有一种用途：找意向客户。** 说「多少钱 / 在哪买」的人
+  是真有意向的客户，这批留言进获客清单（`origin: benchmark`），只留 3 天。
+  别的用途（看热闹、抄别人的评论区管理、跟人对上话）都不算。
+- **永远不发一个字。** 看到有人问价也一样，把线索记下来交给人。
+
 ### 采集完就把浏览器关掉
 
 **读完一页、采完一批，最后一条命令是 `hamuna browser close`。**
@@ -189,7 +245,7 @@ hamuna ops add benchmark --platform xiaohongshu --name "露营老张" \
 |---|---|---|
 | 是什么 | 人投进来的原始文件（产品图 / 实拍 / 参考） | 做出来的内容成品 |
 | 放在哪 | `ops/materials/`（平面目录） | `ops/assets/<assetId>/` |
-| 状态 | **没有状态** | `draft → ready → published / unverified` |
+| 状态 | **没有状态** | `draft → ready → published / unverified`，制作失败 `draft → failed` |
 | 谁建 | 人上传（面板自动登记）或 `ops-intake` | `ops-produce` |
 
 **混成一个集合就会灌水面板指标**：刚上传的十张产品图会被算成「制作中 +10」，

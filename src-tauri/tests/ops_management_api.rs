@@ -72,6 +72,7 @@ fn ops_write_read_patch_delete_roundtrip() {
                 "kind": "topic",
                 "title": "抖音·反差开场",
                 "platform": "douyin",
+                "angle": "先讲结论再看过程",
                 "tags": ["热点", "对比"],
                 "sourceRefs": ["https://example.com/hot"]
             }
@@ -89,7 +90,13 @@ fn ops_write_read_patch_delete_roundtrip() {
     assert_eq!(read["ok"], json!(true));
     assert_eq!(read["state"]["topics"][0]["title"], json!("抖音·反差开场"));
     assert_eq!(read["state"]["topics"][0]["tags"][1], json!("对比"));
-    assert_eq!(read["state"]["topics"][0]["sourceRefs"][0], json!("https://example.com/hot"));
+    // 来源线索线上是 `{ url, kind }`：kind 由 store 从 URL 派生，写者碰不到。
+    // `example.com` 不是七个平台之一 → `other`。
+    assert_eq!(
+        read["state"]["topics"][0]["sourceRefs"][0]["url"],
+        json!("https://example.com/hot")
+    );
+    assert_eq!(read["state"]["topics"][0]["sourceRefs"][0]["kind"], json!("other"));
 
     // 3. 只改一个字段——其余字段不许被冲掉（patch 语义，不是整体替换）。
     let patched = post(

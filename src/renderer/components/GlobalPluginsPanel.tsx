@@ -469,14 +469,20 @@ function PluginDetailView({
           <FolderOpen className="h-3.5 w-3.5" />
           {t('plugins.detail.openDirectory')}
         </button>
-        <button
-          type="button"
-          onClick={onUninstall}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--error-bg)] px-4 py-1.5 text-sm font-medium text-[var(--error)] transition-colors hover:brightness-95"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          {t('plugins.detail.uninstall')}
-        </button>
+        {/* Bundled plugins live inside the app bundle — deleting that path
+         *  would break the install (and the macOS signature), so the server
+         *  rejects it too. Hide the button rather than offering an action that
+         *  can only fail; the toggle above is the user's off switch. */}
+        {!plugin.builtin && (
+          <button
+            type="button"
+            onClick={onUninstall}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--error-bg)] px-4 py-1.5 text-sm font-medium text-[var(--error)] transition-colors hover:brightness-95"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {t('plugins.detail.uninstall')}
+          </button>
+        )}
       </div>
 
       {/* Metadata card — bordered "主卡片" (DESIGN.md §6.2): paper-elevated

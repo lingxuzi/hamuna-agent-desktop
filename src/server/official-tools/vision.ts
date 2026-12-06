@@ -70,6 +70,14 @@ export interface VisionAnalyzeInput {
   images: string[];
   prompt?: string;
   promptFile?: string;
+  /**
+   * 是否要求「这个会话启用了图片理解」。
+   *
+   * 默认 `true`：CLI（`hamuna vision analyze`）是 Agent 那扇门，能力开关就该
+   * 拦在那儿。运营面板是**用户自己点的按钮**，它不经过会话的工具开关 ——
+   * 要求运营面板先给会话开一个 Agent 工具，闸门拦的是人，不是能力。
+   */
+  requireSessionEnablement?: boolean;
 }
 
 export interface VisionAnalyzeResult {
@@ -147,16 +155,18 @@ export async function analyzeImages(input: VisionAnalyzeInput): Promise<VisionAn
       message: 'Run this command from an active HamunaAgent session with a workspace.',
     });
   }
-  const enabledIds = getEffectiveOfficialToolIdsForSession(
-    workspacePath,
-    input.sessionMeta,
-    undefined,
-    config,
-  );
-  if (!enabledIds.includes(IMAGE_UNDERSTANDING_TOOL_ID)) {
-    throw new VisionToolError('Image understanding is not enabled for this session.', 403, {
-      message: 'Open the chat tool menu and enable Image Understanding for this session.',
-    });
+  if (input.requireSessionEnablement !== false) {
+    const enabledIds = getEffectiveOfficialToolIdsForSession(
+      workspacePath,
+      input.sessionMeta,
+      undefined,
+      config,
+    );
+    if (!enabledIds.includes(IMAGE_UNDERSTANDING_TOOL_ID)) {
+      throw new VisionToolError('Image understanding is not enabled for this session.', 403, {
+        message: 'Open the chat tool menu and enable Image Understanding for this session.',
+      });
+    }
   }
 
   const availability = resolveImageUnderstandingToolAvailability(config);

@@ -22,6 +22,17 @@ const MIN_N_GROUP = 5; // 平台组少于这个数 → 结论带警告（Easel s
 const MIN_N_DIM = 3; // 少于这个数 → 维度不出结论
 const AGE_SPREAD_LIMIT_HOURS = 48; // 采样档位极差超过这个值 → 组内量级不可比
 
+// ── 生命周期分型 ──────────────────────────────────────────────────────
+//
+// Easel `track.py::_classify` 按**日增量**分型（它有逐日采样）。sino 每个素材只有
+// 若干累计快照（+24h / +72h / +7d），增量只能从**相邻两档累计值之差**重建。
+// 照抄 Easel 的阈值而不建增量口径 = 用累计值套增量公式，结论必然错。
+const LIFECYCLE_BUCKET_FIRST_HOURS = 30; // 24h 档 ±6h：采集迟到不该把同一档劈成两档
+const LIFECYCLE_BUCKET_SUPPLEMENT_HOURS = 96; // 72h 档 +24h，同上留宽
+const LIFECYCLE_BURST_TAIL_RATIO = 0.2; // 末段日增量 < 峰值 20% → 速爆
+const LIFECYCLE_LONG_TAIL_RATIO = 0.5; // 末段日增量 ≥ 峰值 50% → 长尾
+const LIFECYCLE_MIN_SAMPLES = 2; // 少于两档算不出增量
+
 function die(msg, code = 1) {
   console.error(msg);
   process.exit(code);
@@ -131,8 +142,12 @@ function interactionRatePct(m) {
   return ((num(m.likes) + num(m.comments) + num(m.shares)) / views) * 100;
 }
 
-/** 最近三个「发过东西」的 run：run ← topic.runId ← asset.topicId ← asset.status。 */
-function qualifyingRuns(state) {
+/**
+ * 最近三个「发过东西」的 run：run ← topic.runId ← asset.topicId ← asset.status。
+ * `limit` 可调：生命周期分型要看**最老**的几个 run（长尾只能从老作品看出来），
+ * 而分组对比看最近三个。同一套「哪些 run 发过东西」的判定，两种取法不各写一遍。
+ */
+function qualifyingRuns(state, limit = 3) {
   const topicById = new Map(state.topics.map((t) => [t.id, t]));
   const assetsByRun = new Map();
   for (const asset of state.assets) {
@@ -154,7 +169,7 @@ function qualifyingRuns(state) {
       if (ta !== tb) return tb - ta;
       return String(b.run.id).localeCompare(String(a.run.id));
     })
-    .slice(0, 3);
+    .slice(0, limit);
 }
 
 function buildItems(scope, state, reviewByAsset) {
@@ -196,6 +211,134 @@ function buildItems(scope, state, reviewByAsset) {
     }
   }
   return items;
+}
+
+/**
+ * 档位是**派生的**，不进台账：0-30h 是 +24h 档，30-96h 是 +72h 档，更老是 +7d 档。
+ * 边界故意留宽（±6h / +24h）：采集迟到不该把同一档劈成两档，否则一段连续的增长
+ * 会被拆成「0 小时」的假区间。
+ */
+function bucketForAgeHours(ageHours) {
+  if (ageHours < LIFECYCLE_BUCKET_FIRST_HOURS) return 'first';
+  if (ageHours < LIFECYCLE_BUCKET_SUPPLEMENT_HOURS) return 'supplement';
+  return 'final';
+}
+
+/**
+ * 日增量回落到峰值一半的时刻（从发布起算，小时），相邻两段线性插值。
+ *
+ * 每一段的日增量是整段的平均值，位置取该段中点，不取端点 —— 取端点会把
+ * 「后半段才衰减」算早了。只有 2 档（1 段增量）时峰值就在唯一的区间里，
+ * 插不出之后的衰减点；少于 3 档一律给 null，编出来的半衰期比没有更坏。
+ */
+function computeHalfLife(increments, sampleCount, peakPerDay) {
+  if (sampleCount < 3 || peakPerDay === null || peakPerDay <= 0) return null;
+  const target = peakPerDay / 2;
+  let peakIndex = -1;
+  for (let i = 0; i < increments.length; i += 1) {
+    if (increments[i].perDay >= peakPerDay) {
+      peakIndex = i;
+      break;
+    }
+  }
+  if (peakIndex < 0) return null;
+  for (let i = peakIndex + 1; i < increments.length; i += 1) {
+    const prev = increments[i - 1];
+    const cur = increments[i];
+    if (cur.perDay > target) continue;
+    const drop = prev.perDay - cur.perDay;
+    const ratio = drop > 0 ? (prev.perDay - target) / drop : 0;
+    const prevMid = (prev.fromHours + prev.toHours) / 2;
+    const curMid = (cur.fromHours + cur.toHours) / 2;
+    return round2(prevMid + ratio * (curMid - prevMid));
+  }
+  return null;
+}
+
+/**
+ * 生命周期分型：同一素材的多档累计快照按 `ageHours` 排序，相邻两档累计值之差
+ * 就是那一段的增量。
+ *
+ * 为什么要有这一层：`dedupeByAsset` 只留最新一档 —— 那是对的，三个时间点不能当
+ * 三个样本灌进均值；代价是**时序被丢掉了**。只取一条的口径下，速爆和长尾长得
+ * 一模一样，区别只能从相邻档位的增量看出来。这里吃全部 review，与 `groups`
+ * 并列输出，互不影响。
+ */
+function buildLifecycle(reviews) {
+  const byAsset = new Map();
+  for (const review of reviews) {
+    const assetId = typeof review.assetId === 'string' ? review.assetId : '';
+    if (assetId === '') continue;
+    const published = timeOf(review.publishedAt);
+    const created = timeOf(review.createdAt);
+    if (published === null || created === null) continue;
+    const ageHours = round2((created - published) / 3_600_000);
+    const metrics = review.metrics ?? {};
+    if (!byAsset.has(assetId)) byAsset.set(assetId, new Map());
+    // 同一档位采了两次（脚本重跑 / 人工补录）只留后遇到的那条：
+    // 否则相邻两档之间会多出一段 0 时长的区间，日增量除零。
+    byAsset.get(assetId).set(ageHours, {
+      ageHours,
+      bucket: bucketForAgeHours(ageHours),
+      views: num(metrics.views),
+      engagementScore: round2(engagementScore(metrics)),
+    });
+  }
+
+  const out = [];
+  for (const [assetId, byAge] of byAsset) {
+    const samples = [...byAge.values()].sort((a, b) => a.ageHours - b.ageHours);
+    const increments = [];
+    for (let i = 1; i < samples.length; i += 1) {
+      const from = samples[i - 1];
+      const to = samples[i];
+      const spanHours = to.ageHours - from.ageHours;
+      const deltaViews = to.views - from.views;
+      increments.push({
+        fromHours: from.ageHours,
+        toHours: to.ageHours,
+        // 原始差值留给人看（掉播放 / 平台修正数据是真实信息）。
+        deltaViews,
+        // 但日增量夹到 0：负数会让「掉量」被算成 burst 的反例，分型整个失真。
+        perDay: spanHours > 0 ? Math.max(0, round2(deltaViews / (spanHours / 24))) : 0,
+      });
+    }
+
+    let type = 'insufficient';
+    let peakIncrementPerDay = null;
+    let halfLifeHours = null;
+    if (samples.length >= LIFECYCLE_MIN_SAMPLES) {
+      const perDays = increments.map((inc) => inc.perDay);
+      peakIncrementPerDay = Math.max(...perDays);
+      const lastPerDay = perDays[perDays.length - 1];
+      const peakIndex = perDays.indexOf(peakIncrementPerDay);
+      if (peakIncrementPerDay <= 0) {
+        // 累计值一次没涨过：比值全无意义。不特判的话 0 >= 0 会把零增长判成长尾。
+        type = 'steady';
+      } else if (
+        peakIndex === 0 &&
+        lastPerDay < peakIncrementPerDay * LIFECYCLE_BURST_TAIL_RATIO
+      ) {
+        type = 'burst';
+      } else if (lastPerDay >= peakIncrementPerDay * LIFECYCLE_LONG_TAIL_RATIO) {
+        type = 'long-tail';
+      } else {
+        type = 'steady';
+      }
+      halfLifeHours = computeHalfLife(increments, samples.length, peakIncrementPerDay);
+    }
+
+    out.push({
+      assetId,
+      samples,
+      increments,
+      peakIncrementPerDay,
+      halfLifeHours,
+      type,
+    });
+  }
+  out.sort((a, b) => a.assetId.localeCompare(b.assetId));
+  return out;
 }
 
 /** 一个维度上的分组对比：每个取值占多少、爆款组里占多少、比全组平均高多少。 */
@@ -340,6 +483,13 @@ async function main() {
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
     .map(([platform, list]) => buildPlatformGroup(platform, list));
 
+  // 生命周期吃**全部** review，不受「最近三个 run」限制 —— 长尾只能从老作品看出来，
+  // 把老的一刀切掉，剩下的全是发了不到一周的新作，结论必然系统性偏向速爆。
+  //
+  // 不进 `warnings`：单档素材是常态（刚发出去就采了一次），一条「算不出生命周期」
+  // 挂在那里只会训练人忽略警告。要看哪条缺采样，直接读 `lifecycle[].type`。
+  const lifecycle = buildLifecycle(reviews);
+
   const warnings = [];
   for (const group of groups) {
     if (group.sampleWarning) warnings.push(`${group.platform}: ${group.sampleWarning}`);
@@ -364,6 +514,7 @@ async function main() {
       itemsScored: items.length,
     },
     groups,
+    lifecycle,
     warnings,
   };
 

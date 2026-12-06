@@ -283,7 +283,10 @@ hamuna goal update --status blocked                  # AI 判断无法继续时�
 ```bash
 hamuna ops list                                   # 全量台账（方向 / 选题 / 素材 / 复盘 / 规则）
 hamuna ops list topic                             # 只看某一类
-hamuna ops add topic --title "标题" --platform douyin --tag 热点 --source hotspot
+hamuna ops list --attention                       # 只列「现在卡在人那儿」的：待采纳修订 / 待升级规则 / 待开工选题 / 待回复问价 / 待回读核实 / 制作失败 / 停住的轮次
+hamuna ops list --attention --json                # 同上，结构化；`data.attention` 是派生列表，不进台账
+hamuna ops settings --json                        # 本工作区生效设置（autoRun / 自动复盘 / 抓评论）
+hamuna ops add topic --title "标题" --platform douyin --run-id run-1a2b3c4d --angle "专业解读：这一点没人说清" --tag 热点 --ref "https://www.douyin.com/video/xxxxxxxx" --source hotspot
 hamuna ops update topic --id topic-1a2b3c4d --status produced
 hamuna ops remove topic --id topic-1a2b3c4d
 hamuna ops add asset --title "标题" --platform douyin --body-file script.md --progress 60 \
@@ -298,6 +301,15 @@ hamuna ops add rule --name "开头要有数字" --rule "标题前 3 秒给出数
     --basis inference --sampledCount 3 --sampledAt "2026-11-18T09:30:00+08:00" \
     --gap "只有 3 条样本，没有跨平台对照" \
     --evidence-bar '{"name":"有数字","val":"1.8x","pct":100}'
+
+# 运营轮次：一次「看了什么 → 定下什么」。上一轮开过就带着 id 往下挂选题
+hamuna ops add run --platform douyin --goal "找一条能复用的夜间场景" \
+    --sampledAt "2026-12-02T09:10:00+08:00" \
+    --run-source '{"url":"https://www.douyin.com/video/7xxxx","title":"出租屋灯光改造","metric":"5633 赞"}' \
+    --run-source '{"url":"https://www.xiaohongshu.com/explore/abc","metric":"点赞 1.2w","benchmarkId":"benchmark-1a2b3c4d"}' \
+    --conclusion "夜间场景在小红书跑得动，先做一期" --blockedOn "等 form 授权"
+hamuna ops list run                               # 本轮之前各轮：采样日期 · 平台 · 记下几条
+hamuna ops add topic --title "..." --platform douyin --run-id run-1a2b3c4d --angle "..." --source hotspot
 
 # 运营方向：每个平台一条，按 platform 定位（不用 --id）
 hamuna ops update direction --platform douyin --brief "想让人记住我们懂露营装备"
@@ -321,18 +333,59 @@ hamuna ops add benchmark --platform xiaohongshu --name "露营老张" \
 hamuna ops update benchmark --platform xiaohongshu --profile-url "https://..." --why "..."
 
 # 评论线索：按 (platform, commentId) 定位（不用 --id）
-hamuna ops list clue                               # 观众在我们自己作品下面说的话
+hamuna ops list clue                               # 观众说的话
 hamuna ops list clue --status new --json           # 还没处理的（--status 是 list 的真过滤，不是摆设）
 hamuna ops list --status new                       # 不带 kind：每个集合各自过滤
+# origin 缺省 own = 我们自己作品下的评论（复盘材料）
 hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
     --asset-id asset-1a2b3c4d --author-name "露营小王" \
     --content "这个折叠桌多少钱？" --intent price
-hamuna ops update clue --platform xiaohongshu --comment-id "c-abc123" --status qualified
+# origin benchmark = 对标号作品下的意向留言（获客线索，App 只保留 3 天内采集的）
+hamuna ops add clue --platform douyin --comment-id "c-abc123" \
+    --origin benchmark --benchmark-id benchmark-1a2b3c4d \
+    --source-url "https://www.douyin.com/video/7xxxxxxxxxx" \
+    --author-name "露营小王" --content "这个折叠桌多少钱？" --intent price
 ```
+
+`--origin benchmark` 必须同时给 `--benchmark-id`（store 会拒），否则一条线索看不出该回谁。
+`--source-url` 填那条**作品**的链接；获客线索按采集时间只留 3 天，`qualified` 之后不清。
+
+**轮次（run）是一轮的容器，不是状态机。** 它只存三样：`--sampledAt` 那一批输入的快照
+（`--run-source` 一个 JSON 对象一条）、`--conclusion` 这一轮的判断、`--blockedOn` 停在哪。
+**不存「走到哪一段」**——那从挂在它下面的选题 / 素材 / 复盘反推（`--run-id` 把选题挂上去），
+存一份就会在删选题、改挂时变成第二份真相。
+
+**`ops add topic` 必须带 `--run-id`，且它必须指向真的存在的 run。** CLI 写之前会读一次台账
+校验，store 也会拒；报错里直接列出最近几轮的 id。没有可挂的轮次就先 `ops add run` ——
+一条不属于任何一轮的选题在面板的轮次视图里永远不出现，而台账本身看不出异常。
+
+`--run-source` 的 `metric` 是**当时的原文**（`"5633 赞"`、`"热度 86000"`），不是解析出来的数字：
+同一个字段在不同平台是不同的量，写成数字就得回答「是哪种」。`kind` 由 store 从 url 派生，
+写者传了也覆盖。**`sources` 不是简报缓存**——下轮不要拿上一轮的 `sources` 当热点输入重复用，
+热榜几分钟一刷，它只证明「我当时看到的是这个」。
+
+**一轮最多 5 条 `--run-source`。** 扫榜是上百条，但落库只留综合分最高的前 5 —— 快照的用途是
+复核「当初为什么这么选」，不是复刻整个榜。超了 CLI 直接退 2、Rust store 也会拒，两处报同一句话。
+（全量扫榜照旧：采集是采集，落库是落库。）
+
+**`--attention` 是读时派生，不新建集合。** 它把已经散在各条记录字段里的「等人」信号
+（`direction.proposal` 非空、`rule.status = proposed`、`topic.status = idea`、线索 `new` 且带商业意图、
+素材 `failed` / `unverified`、`run.blockedOn` 非空）收成一份列表，**一个字段都不写**。
+它和 kind / `--status` 互斥（同时给直接退 2）——它是跨分区视图，不是某一类记录的筛选器；
+静默忽略会让 `ops list asset --attention --status failed` 看起来像「全部待处理就这几条」。
+
+**线索离开 `new` 归人。** `--status` 三档 `new / qualified / archived`，没有 `used`。
+Agent 写 `qualified`（值得跟进）或从 `new` 直接 `archived` 会被 store 拒——面板上「待处理」
+的计数就是 `status == new`，Agent 自己归档等于让人永远看不到这条线索。人判过之后
+（`qualified` → `archived`）Agent 可以归档收尾。
 
 **方向和账号是按 `--platform` 定位、不需要 `--id` 的记录。** 每个平台至多一条，后端从
 platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所以重复
 `update --platform X` 永远落在同一条上。平台重复会直接报错——那是数据损坏，不是正常状态。
+
+**`--angle` 必填**，空串和省略都会被 store 拒——`ops-produce` 靠这句话定开头钩子。
+
+**`--ref` 每条只放一个 http(s) 链接**，说明文字写 `--note`。store 从链接派生 `kind`（`work` 作品页 / `profile` 主页 / `other` 认不出），写者传什么都覆盖；「URL + 日期 + 一段话」这种老笔记会被拒。读回来按 `sourceRefs[].kind` 判是作品还是主页，不靠猜。
 
 **选题的 `form` / `formAspect` 只有人能写。** `--form image_text|text_only|image_only|video_clip|video_aigc`
 是「这一条要做成什么」，`--form-aspect 9:16|1:1|16:9` 是画幅 —— 它们决定这一轮要不要调
@@ -354,6 +407,13 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 
 `rationale` 会连同「改成这样」一起原样显示给用户，是他决定点不点的依据——别写「优化定位」这种没有信息量的话。
 
+**「这一轮能不能无人值守发布」读 `hamuna ops settings`，不读 `hamuna config get ops.autoRun`。**
+授权已经降到工作区级（`ops/state.json::settings`）：全局 `config.ops.autoRun` 只剩一次性迁移
+的来源。读全局会在「本工作区已关、全局还开着」时答成可以发 —— 那正是授权被绕过去的那种失败。
+`ops settings` 给的是**生效值**（老工作区没写过 `settings` 时已并入迁移初值），
+`autoRun` 为 `true` 时也用不着再判 `agentMaySetForm`：前者蕴含后者。
+写设置只有人能开（运营面板的设置胶囊），CLI 没有写入口。
+
 **账号是工作区级的。** 账号清单和它的登录态都落在**当前工作区**的台账里——每个工作区有自己的一套浏览器 profile（cookie 不互通），所以换个工作区就是另一批号、另一份登录态。`hamuna ops list account` 只列当前工作区的号；要操作别的工作区就带 `--workspace <path>`。
 
 **你能写的只有账号名（`--display-name`）。** 登录态（`loginState`）**不开放给 CLI**：它的权威是浏览器 cookie，Agent 自己说「已登录」不算数——那会让界面显示「已登录」而实际没登录，然后照着这个假状态去自动发布。登录在 App 的运营台里由人完成。
@@ -361,6 +421,10 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 **线索和对标账号也按天然键定位、不需要 `--id`。** 线索的天然键是 `(platform, commentId)`，
 对标账号是 `(platform, profileUrl)`。**少一半都定位不到唯一一条** —— 重复采集同一条评论会变成两条，
 「多少人问价」就被灌上假数。
+
+**物料同样按 `--path` 定位。** `hamuna ops update material --path ops/materials/1.jpg --note "…"`
+直接落在同一条上，`add` 同路径也会合并。`fileName` 从路径末段推、`noteSource` 由写入门
+（面板 = `user` / 我这扇门 = `agent`）决定，两个都不能传。
 
 | 字段 | 取值 |
 |---|---|
@@ -399,7 +463,9 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 **何时用：**
 - 用户问「今天做什么」「有哪些选题」「素材到哪了」「上次那条数据怎么样」→ `ops list`（要结构化数据就加 `--json`）
 - 要知道这个工作区的号叫什么、登录态如何 → `ops list account`（**先读再发**：发到哪个号取决于这个）
+- 要判这一轮能不能无人值守发布 → `ops settings --json` 里 `settings.autoRun`
 - 要落地一条新选题 / 新素材 / 一条复盘 / 一条经验 → 对应的 `ops add`
+- 要记下「这一轮看了什么、定下什么、停在哪」→ 先 `ops add run` 拿 id，再用 `--run-id` 把选题挂上去
 - 改状态、补数据、记反思 → `ops update --id <id>`，**只传这次真要改的字段**
 
 **素材状态（`--status`）：**
@@ -411,7 +477,9 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 | `unverified` | **已提交，但没有平台侧证据**。发布后回读不到它，就只能停在这里 |
 | `published` | 回读到平台作品列表里真的有这一条才算 |
 
-**`unverified` 不是 `published` 的近义词**，是它的未证状态。没有回读证据就把素材标成 `published`，等于对用户撒谎——界面上「已发布」意味着它真的在线。`--platform-work-id` **只在作品列表里真的读得到那个 id 时才回填**，读不到就空着——编一个 id 会让下次回读误以为已经核实过。
+**`unverified` 不是 `published` 的近义词**，是它的未证状态。没有回读证据就把素材标成 `published`，等于对用户撒谎——界面上「已发布」意味着它真的在线。
+
+**`published` 必须带 `--platform-work-id`，store 会拒没有 id 的 `published`。** 作品 id 只有在作品列表里真的读到才拿得到，它就是你「核实过」的凭证。读不到 id 就别编，走 `unverified`。
 
 **`--product` / `--cta` / `--source-ref` 是给「人丢物料进来」这条路径用的**：产品、要观众做的动作、以及原始物料在工作区里的位置（做稿时回原件看卖点的指针）。纯内容不带转化就前两个都留空，别编。
 
@@ -465,6 +533,21 @@ hamuna vc disconnect                                # 撤销令牌（换账号�
 `TOKEN=$(hamuna vc token --json | ...)` 这种形态；**不要把它打进对话或日志**。
 
 **选模型 ≠ 生成**：这里只是记住「下次用哪个」，不花钱。真正调付费生成仍然由工作流里的生成步骤发起。
+
+### 视频拼接（media concat）
+
+分镜是 N 个独立文件，成片要接起来。这一步在本机做（随 App 打包的 ffmpeg），**不消耗额度**。
+
+```bash
+hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --segment shot3.mp4 --out final.mp4
+```
+
+- `--segment` 可重复，**顺序就是播放顺序**；至少 2 个。
+- `--out` 必填，必须落在当前工作区内（传相对路径最省事）。
+- 片段分辨率不同没关系，会自动统一到第一个片段的尺寸（等比缩放 + 补黑边）。
+- **宽高比必须一致**（都竖屏或都横屏）。混着拼会被拒绝，因为那等于裁掉画面内容。
+- **音轨必须全有或全无**。混拼会让音画在无声片段处错位；带音轨的统一用 seedance 出，默片的统一用 agnes。
+- 输出是重编码后的 H.264/AAC，不是原样拼接 —— 这是为了能统一不同模型的产物。
 
 ### 任务中心（task / thought）
 
@@ -650,6 +733,8 @@ hamuna browser search "tauri webview" --engine 360   # 换引擎（默认 bing.c
 hamuna browser open https://example.com          # 打开（面板不存在时自动创建并显示）
 hamuna browser status                            # 当前页 title / url / readyState
 hamuna browser read                              # 当前页正文，输出 Markdown
+hamuna browser eval --expr "document.title"      # 在页面里跑一个 JS 表达式，打印返回值
+cat probe.js | hamuna browser eval --stdin       # 表达式含引号/换行时走 stdin
 hamuna browser scroll --down 3                   # 鼠标滚轮：往下 3 格
 hamuna browser scroll --up 2                     # 鼠标滚轮：往上 2 格
 hamuna browser scroll --delta 800                # 触摸板：连续位移 800 像素
@@ -660,9 +745,12 @@ hamuna browser click --text "Sign in"            # 点可见文字匹配的元�
 hamuna browser fill --selector "#q" --value "hamuna"
 hamuna browser fill --selector "#desc" --value-file ops/assets/a.publish.txt  # 多行文本走文件
 hamuna browser upload --selector "input[type=file]" --file ./cover.png  # 选文件（≤12 MiB 直传，更大走分片，上限 256 MiB）
+hamuna browser upload --selector "input[type=file]" --file ./1.png --file ./2.png  # 多图一次选入（图文，≤12 MiB/张）
 hamuna browser fields                            # 列出可见表单控件 / 按钮 + 每个的可用选择器
 hamuna browser net --match aweme/post            # 页面自己发过的请求（UI 上是约数的精确值在这）
 hamuna browser net --match aweme/post --index 2  # 打印第 2 条请求的响应正文
+hamuna browser download "<媒体 URL>" --output hamuna_files/temp/clip.mp4  # 把一条视频/音频/文件抓进工作区
+hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino  # 对标账号候选（只读）
 hamuna browser publish --platform douyin --text "发布"  # 发布（受审批闸控制，见下）
 hamuna browser submit --selector "#form"         # 提交表单（会弹审批）
 hamuna browser images                            # 列出可见图片 + 索引
@@ -683,6 +771,81 @@ hamuna browser close                            # 用完就关：关掉本会话
 - **用户正看着的采集器不动。** 采集器板正显示某一页时（用户可能正在扫码登录），
   那一条会被保留并在输出里说明原因。面板标签页照关——它本来就是这次任务开出来的。
 - 没有浏览器在开时正常返回，不算失败。
+
+**下载原片（`download`）：**
+
+`net` 能读出详情接口的 JSON，里面就有 `play_addr` / `download_addr` 的 CDN 地址；
+但**字节过不来**——`eval` / `net` 走的是一条同步表达式 + JSON 返回的通道，
+二进制进去就是一堆乱码。所以要拆成两步：
+
+```bash
+# 1) 从页面自己发过的详情请求里拿到视频地址
+hamuna browser net --match aweme/detail --index 0 | jq -r '.video.play_addr.url_list[0]'
+
+# 2) 交给 download 抓到工作区
+hamuna browser download "<上面的 URL>" --output hamuna_files/temp/benchv/clip.mp4
+```
+
+- **抖音优先 `download_addr`，其次 `play_addr`**；同一字段的 `url_list` 里取带
+  `douyinvod.com` 的那个（其余通常是备用域名，可能 403）。
+- **`Referer` 默认自动补**：取浏览器当前页面的 origin。CDN 的防盗链认的是 origin，
+  所以前提是这个 webview 确实停在抖音（先 `open` 那个视频页）。要覆盖就传 `--referer`。
+- **只走 https**，且拒私网 / link-local 目标；重定向每一跳都重新校验。
+- **`--output` 是工作区相对路径**（不能是绝对路径、不能带 `..`）。不给就落到
+  `hamuna_files/temp/` 下自动命名。
+- 失败会明确区分：HTTP 非 2xx、返回的是 HTML（登录墙 / 反爬页伪装成文件）、
+  超过 256 MiB —— 不会把一张登录页存成 `.mp4` 让你误以为抓到了。
+- **会弹审批**（与 `image-data` 同类：新发起外部请求 + 写工作区）。
+- 长视频按 5 分钟总超时算；超时是失败，不是部分成功。
+
+**对标账号发现（`bench-find`）：**
+
+```bash
+hamuna browser bench-find "野生菌" --workspace <本工作区>   # 默认：粉丝 top3 / 粉丝 ≥100万 / 最近 10 条点赞均值 ≥500
+hamuna browser bench-find "露营" --top-fans 5 --min-followers 500000 --min-likes 1000 --json
+```
+
+跑一遍「搜达人 → 粉丝 topN → 逐个开主页 → 算最近 10 条点赞均值」，输出候选表：粉丝数、
+实际算进均值的条数、点赞均值、过没过、主页 URL。**只读，不写台账** ——
+候选要人点头才 `hamuna ops add benchmark --source agent`。
+
+- **数据全部来自渲染后的 DOM**（`browser eval` 的结构化读取，见「读取页面数据」）。
+  不调抖音的 `aweme/post`，所以没有接口限流、不需要 a_bogus 签名。读的是工作区
+  profile 里的登录态渲染出来的页面 —— 这正是「无人值守采集」能成立的原因。
+- **发布日期来自作品 id。** 卡里没有日期文本，但 `/video/<id>` 的 id 是雪花号，
+  高 32 位就是发布时刻（与真实 `create_time` 差 0–1 秒）。「最近 10 条」按它排序，
+  不靠推荐流插卡的 DOM 顺序。
+- **置顶卡被排除。** 置顶作品可以是一年前的，混进「最近 10 条」就是假数据。
+- **热度只认点赞。** 抖音 `statistics.play_count` 实测恒为 0，`digg_count` 才是唯一可算的
+  量。任何文档、汇报里都不许把点赞均值写成「播放量」。
+- **`null` 不是 0。** 主页一个 `a[href*='/video/']` 都没读到（登录墙 / 未渲染完 / 换版）
+  时，均值是未知，工具写「未知」并判不通过，不会把「没读到」算成「没人看」。
+- **样本不足 ≠ 不达标。** 只读到 3 条作品时，均值不成立，note 会写「只读到 3 条作品
+  （需 10 条才能算均值）」，和「点赞太低」是两回事。
+- **翻页是必须的。** 一屏只渲染十几个卡，凑不满 10 条就停会把合格号判成样本不足。
+  命令会分段滚动（拟人节奏）继续读，直到够 10 条、或滚到底/滚不动。
+- **节奏像人。** 分段滚动 200–500px、随机停顿、主页之间停 1.5–3s。这是限流的主因，
+  不是可有可无的装饰。
+- 搜索页没登录时整轮会失败并提示登录，不会返回空候选表。
+
+**读取页面数据（eval）：**
+
+`browser read` 给的是 markdown，适合人看；要**结构化数字**就用 `eval` 直接在页面里跑一段
+JS，返回它的值（对象/数组按 JSON 打印，可直接 `| jq`）。
+
+```bash
+hamuna browser eval --expr "document.querySelectorAll('a[href*=\"/video/\"]').length"
+hamuna browser eval --expr "[...document.querySelectorAll('a[href*=\"/video/\"]')].map(a => a.getAttribute('href'))"
+cat probe.js | hamuna browser eval --stdin        # 查询很长 / 含引号换行时走 stdin，避免 shell 转义
+```
+
+- **表达式必须是一个同步表达式**，不能有 `await`、不能有顶层 `;`（传输层包成 `return (<expr>)`）。
+  需要多步就用 IIFE：`(() => { const x = ...; return ... })()`。
+- **`eval` 需要审批。** 它能做页面里的任何事（点按钮、提交表单、跳转），所以不像 `read`
+  那样自动放行；Agent 手写 `eval` 会弹窗。采集路径（`bench-find`）在 CLI 进程内部自己调，
+  不经过这层审批。
+- 抖音这类页面的类名是混淆后的哈希，隔天就变。**用语义锚点定位**（链接 `href`、可见文字），
+  别写死类名 —— 这也是 `bench-find` 内部查询的做法。
 
 **点击：**
 - `click` 的返回里带 `changed`：`true` 页面变了，`false` 点到了但页面没反应，`null` 读不回来。**`false` 不是失败重试的信号** —— 是"先 `browser read` 看一眼，别原地再点一次"
@@ -746,11 +909,26 @@ hamuna browser close                            # 用完就关：关掉本会话
 - `hamuna browser publish --platform <id> --text "发布"` 是**唯一**允许的发布路径。它同时经过三道闸：用户在该平台开了「允许自动发布」才免审批、当前页面必须在该平台创作者后台域内、平台 id 必须有效
 - 用 `browser click` 点发布按钮是**绕过审批**的（`click` 在自动放行名单里），不要这么做
 - 发布命令报错 = 什么都没提上去，重来即可；点成功了也**不算发出去**，要回作品列表页回读确认
+- **发布前会先等按钮真的能点**（可见 + 非 disabled + 没被遮罩盖住，连续两次通过）。
+  等不到就**不点**，报 `The publish control never became clickable after Ns (reason)` ——
+  这是「什么都没提交」，不是 `unverified`。按 reason 处理：`disabled` = 还在处理素材，
+  等一会儿；`not found` = 页面上压根没有发布按钮，先 `browser read` 看它在要什么
+- **点完之后读平台的判词**，所以结果分四档，不是两档：
+  - `✓ publish accepted` —— 平台说成功或已跳去作品列表。仍然**不算发出去**，去回读
+  - `✗ ... refused the publish — <toast 原文>` —— 平台明确拒绝（比如「请上传图片」）。
+    按它说的改，别原样再点一次
+  - `✗ the click ... did not change the page` —— 点到了但页面毫无反应（多半点在还没
+    解锁的控件上）。**什么都没提交**，先 `browser read` 看还缺什么
+  - `? publish clicked ..., but nothing confirmed it` —— 页面变了但没给判词。
+    可能还没刷新，回读一次；仍然看不到就按 `unverified` 记，别写 `published`
+  - （页面状态读不回来时单独一档，提示先 `browser status`）
+- 判词话术在平台规格里（`publishVerdict`），Rust 只负责等和取证
 - 平台规格（发布页 / 作品列表页 / 上限 / 登录墙标记）用 `hamuna platforms <id>` 查
 
 **上传文件：**
 - `upload` 把本地文件塞进页面的 `<input type=file>`。找 `--selector` 命中的元素；命中的不是 file input 时，会在它内部找
-- **上限 256 MiB**。12 MiB 以内的文件 base64 内联进页面脚本；更大的按 8 MiB 分片、逐片内联，页面自己拼成一个文件——视频（动辄 50 MB+）走的就是分片那条路。超上限直接报错，不会静默失败
+- **重复 `--file` 就是一次多选**（抖音图文最多 12 张）：所有文件先逐个挂进同一个 file input，最后一次 `change` 才通知页面，页面看到的是一个完整 `FileList`，跟原生多选一致。多图必须一条命令传完——分几次传会让上传组件重扫列表、可能重复上传
+- **单文件上限 256 MiB**。12 MiB 以内的文件 base64 内联进页面脚本；更大的按 8 MiB 分片、逐片内联，页面自己拼成一个文件——视频（动辄 50 MB+）走的就是分片那条路。**多图只走内联，单张都不得超过 12 MiB**；视频不能混进多图。超上限直接报错，不会静默失败
 - 页面没有 file input 就会报错 —— 有些站点的「选择文件」按钮直接弹系统面板，脚本拦不住。这时告诉用户手动选，不要假装上传成功
 - 同一页有多个 file input 时，输出会提示数量，需要第二轮指定另一个
 

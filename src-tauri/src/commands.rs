@@ -2417,11 +2417,73 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // concluded the feature was broken. An install that keeps the old CLI has no
 // verb at all for connect / token / credits / models / select-model, and the
 // generation script has nothing to ask for a Bearer.
+// 68: adds `browser bench-find <keyword>` — benchmark-account discovery (search
+// creators → top-N by followers → open each profile → count posts and average
+// likes inside the window). It has to be a command rather than prose: the
+// page's `browser net` log holds only the last 40 requests, so an agent that
+// opens a profile and *then* reads net almost always finds the data request
+// already evicted by douyin's heartbeat beacons. The verb navigates and polls.
+// An old CLI has no verb at all, and the skill tells the agent to run this one.
+// 69: adds the `run` ops kind — a run is a container for one operating round
+// (input snapshots + conclusion + where it stopped). `ops add topic --run-id`
+// mounts a topic onto it; the step a run reached is derived from its children,
+// never stored, so mounting or deleting a topic cannot leave a stale stage.
+// The verb takes sources as JSON objects (`--source '{"url":…,"metric":…}'`)
+// because a bare URL cannot prove what was on the page at sample time, and the
+// skill is the only place an agent learns the metric stays verbatim text.
+// 70: `ops add run` now rejects a sixth `--run-source`. The cap lives in the
+// CLI *and* the store so that whichever door the write comes through refuses
+// it with the same sentence, before the round's work is thrown away by a
+// whole-payload rejection. Collection is untouched: the board is still fed to
+// the model in full, because dropping a row at sweep time is how the round
+// misses its one real opportunity.
+// 75: `browser bench-find` reads work cards from the rendered DOM instead of
+// `/aweme/post`. The XHR path answers 200-with-empty-body under rate limiting,
+// which read as "this account has no recent works" — the gate then rejected
+// every candidate for a reason that was never true. Note the source rewrite
+// alone was not enough: this version bump is what makes `cmd_sync_cli` copy the
+// new bundle over `~/.hamuna/bin/hamuna`, and it is the only reason the fix
+// reached the installed CLI.
+// 77: `browser publish` waits for the control to be genuinely clickable (visible,
+// not disabled, not covered) on two consecutive passes before it clicks, then
+// reads the page's own verdict. Douyin refuses a post with a toast and no
+// navigation — which changes the page exactly like a success toast does, so the
+// old `changed` signal reported refusals as posted. The phrase lists live in
+// `socialPlatforms.ts`; Rust only waits and collects evidence.
+// 79: adds `media concat --segment … --out …`. Storyboard generation writes N
+// independent clips; without a concat verb the agent has to hand-roll an ffmpeg
+// invocation, and the only thing that makes concat correct here — normalising
+// resolution and the AAC priming offset — lives in `videoConcat.ts`, not in
+// anything an agent can retype. An install that keeps the old CLI has no verb
+// at all, so the pipeline stops one step short of a finished video and the
+// agent reports the shots as delivered.
+// 80: `ops add clue` gains `--origin` / `--benchmark-id` / `--source-url`. Clues
+// now come from two places: our own posts (review material) and benchmark posts
+// (lead list). Without the origin field both land in one pile and the panel
+// cannot tell "what our audience asked" from "who asked a price on someone
+// else's video", so the lead list is indistinguishable from review material.
+// 81: `ops settings` reads this workspace's effective settings. The automation
+// grant moved from global `config.ops` into `ops/state.json::settings` (one
+// workspace per account is one grant per account), so an installed CLI that
+// still tells the agent to read `config get ops.autoRun` answers from the old
+// slot — it says "allowed" for a workspace whose switch the user just turned
+// off, and the publish gate is bypassed by a stale doc.
 // 82: `browser close`. Before it, an agent that finished a collection run had
 // no way to give the webview back — the only reaper skipped panel tabs and any
 // collector the board was showing, so the process (and the workspace's data
 // store) outlived the turn. A CLI that does not know the verb cannot free it.
-const CLI_VERSION: &str = "82";
+// 83: `browser download`. `net` can read the detail JSON and hand back the CDN
+// URL, but bytes cannot cross the eval transport (one sync expression, JSON
+// return), so without a download verb the agent could see a clip's URL and
+// still never study the clip. A CLI lacking the verb sends it back to
+// `image-data`, which only works for images.
+// 84: `ops list --attention`. Every "waiting on the human" signal already lives
+// on some record (`direction.proposal`, `rule.status`, `topic.status`,
+// `clue.status`, `asset.status`, `run.blockedOn`), but nothing could list them
+// together, so an agent answering "what needs me today" had to read the whole
+// ledger and re-derive it — differently each time. An installed CLI without
+// the flag has no aggregate view at all.
+const CLI_VERSION: &str = "84";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2719,8 +2781,62 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // with no visible cause. The script now takes a Bearer from `hamuna vc token`,
 // and only the doc can tell an agent that captaining credentials is the app's
 // job, not the workspace's.
+// 94: hamuna-cli — three store-side constraints the doc must state or an agent
+// will hit them blind: `--angle` is required on a topic; `--status published`
+// requires `--platform-work-id` (the readback evidence, otherwise use
+// `unverified`); and only a human may take a clue out of `new`, so the doc no
+// longer teaches `update clue --status qualified`.
+// 95: hamuna-cli — `browser bench-find` replaces the hand-rolled "open the
+// creator search page, scroll, read net" recipe in the sino skills. The doc has
+// to name the command and the three gates (followers top-N / posts in window /
+// average likes in window), and say that likes are the only computable heat
+// signal because douyin's `play_count` is always 0.
+// 96: hamuna-cli — `ops add run` / `--run-id` documented. A run holds the input
+// snapshot and the conclusion; its stage is derived from the topics mounted on
+// it. The doc must keep saying the run is *not* a brief cache — a source is
+// evidence of what was seen at `sampledAt`, not something the next round reuses.
 //
-const SYSTEM_SKILLS_VERSION: &str = "109";
+// 97: hamuna-cli — a run now records **at most 5** input snapshots. A full
+// board sweep is 149 rows; storing all of them turns the panel's "what it
+// looked at" into a wall, while the rows that mattered are the handful at the
+// top. The doc has to draw the line explicitly, because "cap at 5" reads as
+// "scan 5" unless it says collection and storage are two layers.
+// 98: hamuna-cli — the publish section gains the readiness wait and the three
+// verdicts. An agent that still believes "报错 = 什么都没提上去 / 点成功 = 可能发了"
+// will either retry a refusal that needs a page fix, or record `published` on a
+// click nothing confirmed. Both are only knowable from the doc.
+// 105: hamuna-cli — adds `media concat`. The doc previously taught that a
+// multi-shot video is impossible ("没有拼接能力") because no channel could join
+// clips; an agent carrying that belief splits a storyboard into N tasks and
+// then reports the shots as the deliverable, one step short of a finished
+// video. ffmpeg now ships inside the app, so the doc has to name the verb.
+// 106: huashu-design — new bundled skill. Design-driven image+text content
+// (小红书 1242×1660 cards, decks, infographics) rendered to PNG inside the app.
+// Its Python renderers all need python playwright, which the bundled lemo venv
+// does not have; `scripts/xhs_render.mjs` is the Node port that runs on the
+// playwright-core + chromium already shipped with lemo, so no new dependency
+// is added. Ships without this bump = the skill never seeds on installed
+// machines (version unchanged means the seed pass is skipped).
+// 107: hamuna-cli documents the benchmark-origin clue (`--origin benchmark`
+// requires `--benchmark-id`, `--source-url` points at the work, leads expire
+// after 3 days). The old doc teaches only the own-post shape, so an agent
+// collecting benchmark comments hits a store rejection it cannot explain.
+// 108: the automation grant is workspace-scoped now (`ops/state.json::settings`),
+// and both hamuna-cli and sino's skills teach `ops settings` as the one
+// criterion. An installed doc that still says `config get ops.autoRun` reads the
+// legacy global slot: it reports the grant as on for a workspace the user turned
+// off, and the agent publishes unattended on that stale answer.
+// 109: hamuna-cli documents `browser close` (its boundaries included). Without
+// the doc an agent leaves collectors and panels open after every run, and the
+// idle reaper only covers hidden collectors that nobody has taken over.
+// 110: hamuna-cli documents `browser download` and the two-step collect-then-
+// fetch flow around it. An agent that does not know the verb still tries to
+// pull a clip through `eval` / `image-data`, which cannot carry binary and
+// fails in a way that reads as "the platform blocked us".
+// 111: hamuna-cli documents `ops list --attention`. Without it, the agent's
+// answer to "what needs me" is a hand-rolled read of every collection — the
+// aggregate view exists in the CLI but nothing points at it.
+const SYSTEM_SKILLS_VERSION: &str = "111";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3423,7 +3539,10 @@ mod system_skills_tests {
         // this test had been red at HEAD for a reason unrelated to any behaviour
         // — do not re-derive a rule from it, just keep it in step. 57 adds the
         // topic content form (`--form` / `--form-aspect`) plus the asset's
-        // `--video` / `--downgrade-note`; 83 documents them and corrects the
+        // `--video` / `--downgrade-note`; 94 documents the three store-side
+        // constraints (required `--angle`, `published` needs a work id, only a
+        // human moves a clue out of `new`) that the skill used to describe the
+        // other way round. 83 documents them and corrects the
         // upload ceiling (video rides the chunked path, 256 MiB). 84 documents
         // the click verdict (`changed`), the ambiguous-match candidate list and
         // the `>>>` shadow-root selector the click path now returns. 85 extends
@@ -3441,9 +3560,60 @@ mod system_skills_tests {
         // stop reading a refused request as "no data": a 200-with-0-bytes now
         // says the request was rejected and points at the login wall, instead
         // of printing `(empty body)` for the agent to record a fabricated 0;
-        // 89 documents that.
-        assert_eq!(CLI_VERSION, "82");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "109");
+        // 89 documents that. 63 makes `bench-find` prove which profile a captured
+        // `aweme/post` belongs to and walk past the first page: the net log is a
+        // page-wide ring of 40 entries, so "the last entry" was sometimes the
+        // previous profile's body, and the first page (18–21 works) does not
+        // reach 7 days for a low-frequency account — both silently under-count
+        // recent posts, which reads as "this account is not active enough".
+        // 64 adds `browser eval` (`--expr` / `--stdin`, one synchronous expression)
+        // and rewires `bench-find` off `aweme/post`: the endpoint fires on the
+        // profile page but answers `status_code=0` / empty bodies under the
+        // rate limit, and its 40-entry net ring gets evicted by heartbeats, so
+        // "0 works" was a measurement artifact rather than an inactive account.
+        // bench-find now reads the rendered DOM (which carries the workspace
+        // login cookie), derives publish dates from the aweme-id snowflake
+        // (`id >> 32`), drops 置顶 cards, and paces scrolls like a human.
+        // 90 documents the eval verb, its single-expression rule and the DOM
+        // collection path so an agent stops reaching for `browser net`.
+        // 65 replaces the bench-find gate itself: the old one counted 「7 天内 ≥5 条」
+        // and averaged likes over that window, which measured posting cadence as
+        // much as reach. It is now 「粉丝 ≥100 万 + 最近 10 条点赞均值 ≥500」 —
+        // the sample size is the unit, so `--min-posts` / `--window-days` are gone
+        // and `--sample-size` takes their place. 100 documents the new gate and
+        // the 样本不足 ≠ 不达标 distinction.
+        // 66 registers `material` as a natural-key kind in the CLI. The skill
+        // and the panel's 「一键分析」 brief both teach
+        // `ops update material --path … --note …`, and the Rust store has always
+        // located a material by path — but `OPS_NATURAL_KEY` did not list it, so
+        // the CLI rejected that exact command with "requires --id". Writing a
+        // description was dead at the only gate the agent is told to use.
+        // 101 documents the natural key alongside the other four.
+        // 75: bench-find collects from the DOM, not `/aweme/post`. The XHR
+        // answers 200-with-empty-body under rate limiting and reads as "no
+        // recent works", so every candidate failed a gate that was never
+        // measured. The bump is what makes `cmd_sync_cli` copy the new bundle;
+        // without it the rewrite stayed in source and the installed CLI kept
+        // hitting the rate-limited endpoint.
+        // 77 waits for the publish control to actually accept a click and reads
+        // the platform's verdict afterwards; 98 documents the three verdicts.
+        // 78 gates `ops add topic` on a real `--run-id`: without it the topic
+        // never appears in the run view while the ledger looks perfectly fine
+        // (G17). 104 documents the same requirement in hamuna-cli's run section.
+        // 79 adds `media concat`: the installed CLI must know the verb, or the
+        // pipeline has no way to turn N shots into one file.
+        // 105 rewrites hamuna-cli's claim that clips cannot be joined; leaving
+        // it in place teaches the agent to stop at N separate files.
+        // 80 adds the benchmark-origin clue flags; 107 documents them alongside
+        // the 3-day lead TTL. 81 adds `ops settings`; without it the agent has
+        // no way to read the workspace-scoped grant and falls back to the
+        // global slot (`config get ops.autoRun`), which is a different answer.
+        // 83 adds `browser download`; 110 documents it. Split on purpose: the
+        // CLI bundle and the skill doc ship independently, and a stamp that
+        // moved for one without the other leaves the pair half-updated.
+        // 84 adds `ops list --attention`; 111 documents it.
+        assert_eq!(CLI_VERSION, "84");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "111");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

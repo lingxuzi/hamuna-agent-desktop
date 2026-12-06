@@ -216,6 +216,20 @@ fi
 echo -e "${GREEN}✓ cuse 已就绪${NC}"
 echo ""
 
+# ffmpeg / ffprobe —— 视频拼接（`hamuna media concat`）的运行时依赖。
+# 必须在 [6/7] 签名之前就位：那一步会遍历 src-tauri/binaries/*-apple-darwin
+# 重签，晚到一步就意味着随包二进制带着上游签名进包，公证会报签名不一致。
+# 交叉构建时按 BUILD_TARGETS 逐个下（arm64 主机出 x86_64 包是常态）。
+echo -e "${BLUE}[4.6/7] 准备 ffmpeg / ffprobe...${NC}"
+for FF_TARGET in "${BUILD_TARGETS[@]}"; do
+    if ! "${PROJECT_DIR}/scripts/download_ffmpeg.sh" --target "$FF_TARGET"; then
+        echo -e "${RED}✗ ffmpeg 准备失败 ($FF_TARGET)，无法继续构建${NC}"
+        exit 1
+    fi
+done
+echo -e "${GREEN}✓ ffmpeg / ffprobe 已就绪${NC}"
+echo ""
+
 # npm optionalDependencies are platform-filtered. A previous cross-arch repair
 # (for example installing the x64 Claude SDK on an arm64 host) can leave the
 # root node_modules with @esbuild/darwin-x64 while the current Node process is
@@ -395,6 +409,49 @@ if [ $EXTBIN_FAILED_COUNT -gt 0 ]; then
 fi
 echo -e "${GREEN}✓ externalBin 签名完成 (${EXTBIN_SIGNED_COUNT} 个文件)${NC}"
 
+echo ""
+
+# ========================================
+# 签名随包 lemo 运行时（chromium + python）
+# ========================================
+# `resources/lemo/` 里的 Mach-O 不签就公证失败，且失败信息很晚才出现（notarize 阶段）。
+# 目录里绝大多数是数据文件（.pak / .whl / .py / 字体），逐个 codesign 会浪费几分钟，
+# 所以先按 `file` 判类型，只签 Mach-O。用 `-type f` 天然跳过 symlink ——
+# 签名一个链接会把链接替换成实体文件，破坏 venv 结构。
+LEMO_DIR="${PROJECT_DIR}/src-tauri/resources/lemo"
+LEMO_SIGNED_COUNT=0
+LEMO_FAILED_COUNT=0
+
+if [ -d "$LEMO_DIR" ]; then
+    echo -e "  ${CYAN}签名 lemo 运行时原生二进制 (chromium / python)...${NC}"
+    while IFS= read -r binary; do
+        # `file` 在 Mach-O universal / thin 上都输出 "Mach-O"。
+        if ! file -b "$binary" | grep -q "Mach-O"; then
+            continue
+        fi
+        if codesign --force --options runtime --timestamp \
+            --entitlements "${PROJECT_DIR}/src-tauri/Entitlements.plist" \
+            --sign "$APPLE_SIGNING_IDENTITY" "$binary" 2>/dev/null; then
+            ((LEMO_SIGNED_COUNT++))
+        else
+            echo -e "    ${YELLOW}警告: 签名失败 - ${binary#"$LEMO_DIR"/}${NC}"
+            ((LEMO_FAILED_COUNT++))
+        fi
+    done < <(find "$LEMO_DIR" -type f \( -path "*/chromium/*" -o -path "*/python/*" \))
+
+    if [ $LEMO_FAILED_COUNT -gt 0 ]; then
+        echo -e "${RED}错误: lemo 原生二进制签名失败 (${LEMO_FAILED_COUNT} 个)，公证必定失败${NC}"
+        exit 1
+    fi
+    if [ $LEMO_SIGNED_COUNT -eq 0 ]; then
+        echo -e "${RED}错误: 未签名任何 lemo 二进制 —— resources/lemo 可能没准备好${NC}"
+        echo -e "${YELLOW}  先跑 node scripts/prepare_lemo_runtime.mjs${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}✓ lemo 签名完成 (${LEMO_SIGNED_COUNT} 个文件)${NC}"
+else
+    echo -e "${YELLOW}  跳过 lemo 签名：resources/lemo 不存在（旧构建或未准备资源）${NC}"
+fi
 echo ""
 
 # ========================================

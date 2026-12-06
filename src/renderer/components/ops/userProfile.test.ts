@@ -14,7 +14,7 @@ const TEMPLATE = readFileSync(
 );
 
 describe('账号画像的解析', () => {
-  it('模板里的六维二十二个标签都能读回', () => {
+  it('模板里的六维二十三个标签都能读回', () => {
     const sections = parseUserProfile(TEMPLATE);
 
     expect(sections.map((section) => section.key)).toEqual([
@@ -25,14 +25,14 @@ describe('账号画像的解析', () => {
       'redlines',
       'cadence',
     ]);
-    expect(sections.map((section) => section.fields.length)).toEqual([4, 5, 4, 3, 3, 3]);
-    expect(sections.reduce((n, section) => n + section.fields.length, 0)).toBe(22);
+    expect(sections.map((section) => section.fields.length)).toEqual([4, 5, 4, 3, 3, 4]);
+    expect(sections.reduce((n, section) => n + section.fields.length, 0)).toBe(23);
   });
 
   it('模板里不预填 —— 预填了冷启动判据会永远判成「已经填过」', () => {
     const fields = parseUserProfile(TEMPLATE).flatMap((section) => section.fields);
 
-    expect(fields).toHaveLength(22);
+    expect(fields).toHaveLength(23);
     expect(fields.every((field) => field.value === '')).toBe(true);
   });
 

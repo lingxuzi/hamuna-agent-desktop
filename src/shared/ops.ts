@@ -67,7 +67,9 @@ export type OpsItemKind =
   | 'account'
   | 'clue'
   | 'benchmark'
-  | 'material';
+  | 'material'
+  | 'run'
+  | 'settings';
 
 export const OPS_ITEM_KINDS: readonly OpsItemKind[] = [
   'topic',
@@ -80,6 +82,8 @@ export const OPS_ITEM_KINDS: readonly OpsItemKind[] = [
   'clue',
   'benchmark',
   'material',
+  'run',
+  'settings',
 ];
 
 /** 选题状态：想法 → 排进制作 → 已产出。 */
@@ -96,6 +100,25 @@ export const OPS_TOPIC_SOURCES: readonly OpsTopicSource[] = [
   'manual',
   'reflection',
 ];
+
+/**
+ * 一条来源线索指向**什么东西**。
+ *
+ * 只有三种，因为只有这三种判得出来。「这是不是热榜条目」不是 URL 的性质 ——
+ * 同一个作品链接既可能来自热榜也可能来自对标拆解，那是 `source` 管的事。
+ *
+ * 必须与 Rust `OpsSourceRefKind` 逐项一致（`scripts/` 下有 parity 测试钉住）。
+ */
+export type OpsSourceRefKind = 'work' | 'profile' | 'other';
+
+export const OPS_SOURCE_REF_KINDS: readonly OpsSourceRefKind[] = ['work', 'profile', 'other'];
+
+/** 一条来源线索：平台上的某个作品，或某个账号主页。 */
+export interface OpsSourceRef {
+  url: string;
+  /** 由 store 派生，见 [`OPS_SOURCE_REF_KINDS`]。 */
+  kind: OpsSourceRefKind;
+}
 
 /**
  * 内容形态：人确认选题后，要做出来的成品长什么样。
@@ -182,14 +205,18 @@ export function canPublishFormTo(spec: SocialPlatformSpec, form: OpsContentForm)
  * 它和 `published` 的区别就是这一条证据：`published` 只由发布后的回读
  * （到创作者后台的作品列表里找到这条）置位。界面上两者必须视觉可分——
  * 把「提交了」显示成「发出去了」是这套自动化里唯一不可逆的谎。
+ *
+ * `failed` 只覆盖**制作/生成阶段**：平台侧从未有过任何提交，没有对外副作用，
+ * 标失败安全。**发布阶段的失败不写 `failed`**（见 `05-OPS.md` 的阶段分流）。
  */
-export type OpsAssetStatus = 'draft' | 'ready' | 'published' | 'unverified';
+export type OpsAssetStatus = 'draft' | 'ready' | 'published' | 'unverified' | 'failed';
 
 export const OPS_ASSET_STATUSES: readonly OpsAssetStatus[] = [
   'draft',
   'ready',
   'published',
   'unverified',
+  'failed',
 ];
 
 /** 规则状态：提议 → 生效。 */
@@ -288,11 +315,23 @@ export interface OpsTopic {
   /** 切入角度。 */
   angle: string;
   platform: SocialPlatformId;
+  /**
+   * 这条选题是哪一轮运营产出的（`OpsRun.id`）。
+   *
+   * `null` = 老记录或临时起意。**从子项反指**，不在 run 里存 topic id 列表：
+   * 一个 topic 只属于一轮，一轮可以产 0..n 条，反指只存一处。
+   */
+  runId?: string | null;
   tags: string[];
   status: OpsTopicStatus;
   source: OpsTopicSource;
-  /** 热点 / 对标的来源线索。 */
-  sourceRefs: string[];
+  /**
+   * 热点 / 对标的来源线索。
+   *
+   * `kind` 由 Rust store 从 URL 派生（[`OPS_SOURCE_REF_KINDS`]），**写者传什么都
+   * 会被重算**。所以不要在这里「修正」kind，改了也不会落盘。
+   */
+  sourceRefs: OpsSourceRef[];
   /**
    * 参考内容的播放量。`null` = 没有可比的参考内容，界面显示「—」而不是 0。
    */
@@ -678,6 +717,18 @@ export interface OpsClue {
   authorName: string;
   /** 评论正文原文。截断也留着原文，不要改写。 */
   content: string;
+  /**
+   * 这条评论在**谁的**作品下面。
+   *
+   * `own` = 我们自己的作品，是复盘输入；`benchmark` = 对标号的作品，是获客
+   * 线索。两件事的寿命不同：获客线索只留 3 天（见 `OPS_BENCHMARK_CLUE_TTL_DAYS`），
+   * 自己作品下的评论是长期复盘材料。老台账没有这个字段，一律按 `own` 读。
+   */
+  origin: OpsClueOrigin;
+  /** 来源对标号。只有 `origin = benchmark` 时有值，且必填。 */
+  benchmarkId: string | null;
+  /** 这条评论所在作品的链接，用来回看原文。对标号的作品下才有。 */
+  sourceUrl: string | null;
   intent: OpsClueIntent;
   status: OpsClueStatus;
   /** 跟进备注。 */
@@ -711,6 +762,57 @@ export interface OpsBenchmark {
 }
 
 /** 风格卡：工作区级，单条。 */
+/** 线索来自谁的作品。见 {@link OpsClue.origin}。 */
+export type OpsClueOrigin = 'own' | 'benchmark';
+
+export const OPS_CLUE_ORIGINS: readonly OpsClueOrigin[] = ['own', 'benchmark'];
+
+/**
+ * 获客线索的保鲜期（天）。只对 `origin = benchmark` 且仍是 `new` 的线索生效。
+ *
+ * 别人作品下的「多少钱」三天后再回已经没有意义，留着只会把面板灌满。人已经
+ * 判过的（`qualified`）和留档的（`archived`）是人做出的判断，不按时间抹。
+ */
+export const OPS_BENCHMARK_CLUE_TTL_DAYS = 3;
+
+/**
+ * 一轮评论采集看多少。没有它「自动抓评论」就是一个没有刻度的开关。
+ *
+ * 三个刻度缺一不可：只看一个号看不出行业，只看一条作品看不出人，跑太勤
+ * 既浪费采集时间也把同一批评论反复读一遍（虽然有天然键去重）。
+ */
+export interface OpsCommentScan {
+  /** 每个对标号看最近几条作品。 */
+  benchmarkWorks: number;
+  /** 每条作品看前多少条评论。 */
+  commentsPerWork: number;
+  /** 每隔几小时跑一次。 */
+  intervalHours: number;
+}
+
+/**
+ * 工作区级的运营自动化设置。**单例**，形状同 {@link OpsStyle}：固定 id
+ * `settings`，补丁合并，没有第二份。
+ *
+ * 为什么在台账里而不是全局 `config.json`：这台机器上可以有几个工作区，各自
+ * 卖不同的东西、用不同的号。「无人值守发布」授权到号、授权到内容，不是授权到
+ * 这台机器 —— 放全局等于在 A 工作区授权，B 工作区也一起放开。
+ */
+export interface OpsSettings {
+  id: string;
+  /** 允许 Agent 自动定形态（`form` / `formAspect`）。窄授权。 */
+  agentMaySetForm: boolean;
+  /** 无人值守跑完整一轮，含发布。宽授权，蕴含 `agentMaySetForm`。 */
+  autoRun: boolean;
+  /** 每天自动复盘。默认开 —— 复盘只读，不开反而让闭环断掉。 */
+  autoReview: boolean;
+  /** 自动采集对标号作品下的评论，找意向客户。 */
+  autoFetchComments: boolean;
+  /** 评论采集的范围。 */
+  commentScan: OpsCommentScan;
+  updatedAt: string;
+}
+
 export interface OpsStyle {
   id: string;
   name: string;
@@ -761,6 +863,56 @@ export interface OpsMaterial {
   updatedAt: string;
 }
 
+/**
+ * 一轮运营里**看见的**一条输入：热榜的一条热点，或对标号的一篇作品。
+ *
+ * 存的是**当时的快照**（`title` / `metric` 是那一轮读到的原文），不是只存链接。
+ * 热榜 5–10 分钟一刷、对标作品的数据天天变，只存链接的话下一轮点开看到的是
+ * 另一个东西，而这轮会宣称「我当初是看这个做的」——那是假证据。
+ *
+ * **一轮最多 5 条**（store 与 CLI 都拦）。全量扫榜照旧，但只有最高分的那几条
+ * 进快照 —— 快照的用途是复核决策，不是复刻整个榜。
+ */
+export interface OpsRunSource {
+  url: string;
+  /** 由 store 从 `url` 派生，写者传什么都重算。 */
+  kind: OpsSourceRefKind;
+  /** 当时读到的标题原文。空 = 没读到标题。 */
+  title: string;
+  /**
+   * 当时读到的那颗数字的原文，如 `"5633 赞"` / `"热度 86000"`。
+   *
+   * 不解析成数字：同一个字段在不同平台是不同的量（播放 / 点赞 / 算法分），
+   * 解析了就得回答「是哪种」，而写的人往往不知道。
+   */
+  metric: string;
+  /** 来源对标账号（`OpsBenchmark.id`）。`null` = 不是对标来的。 */
+  benchmarkId: string | null;
+}
+
+/**
+ * 一次**运营轮次**：输入快照 + 结论的容器。
+ *
+ * **不存阶段字段。** 这一轮走到哪，从它产出的选题（→ 素材 → 复盘）派生；
+ * 存一份就是第二份真相。产出通过 `OpsTopic.runId` 反指。
+ */
+export interface OpsRun {
+  id: string;
+  /** 针对的平台。空串 = 通盘扫、还没定平台。 */
+  platform: SocialPlatformId | '';
+  /** 这一轮要达成什么，一句话。 */
+  goal: string;
+  /** 这批输入是什么时候看见的（ISO 8601），决定它是否已过期。 */
+  sampledAt: string;
+  sources: OpsRunSource[];
+  /** 这一轮的结论：为什么推这条 / 为什么这一轮不推。 */
+  conclusion: string;
+  /** 停在哪、为什么停。空串 = 没提前停。 */
+  blockedOn: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** `ops/state.json` 的完整形态。 */
 export interface OpsState {
   version: number;
@@ -778,7 +930,11 @@ export interface OpsState {
   benchmarks: OpsBenchmark[];
   /** 物料：`ops/materials/` 里的原始文件。天然键 `path`。见 {@link OpsMaterial}。 */
   materials: OpsMaterial[];
+  /** 运营轮次：输入快照 + 结论。产出通过 `topic.runId` 反指。 */
+  runs: OpsRun[];
   style: OpsStyle | null;
+  /** 工作区级的自动化设置。单例，见 {@link OpsSettings}。 */
+  settings: OpsSettings | null;
 }
 
 /** 合法空骨架。模板初始化与「文件不存在」时用它，不产生第二个写者。 */
@@ -794,7 +950,9 @@ export function emptyOpsState(): OpsState {
     clues: [],
     benchmarks: [],
     materials: [],
+    runs: [],
     style: null,
+    settings: null,
   };
 }
 
@@ -812,11 +970,13 @@ export interface OpsUpsertFieldMap {
   review: Partial<Omit<OpsReview, 'metrics'>> & { metrics?: Partial<OpsReviewMetrics> };
   rule: Partial<OpsRule>;
   style: Partial<OpsStyle>;
+  settings: Partial<OpsSettings>;
   direction: Partial<OpsDirection> & { dispatch?: boolean };
   account: Partial<OpsAccount>;
   clue: Partial<OpsClue>;
   benchmark: Partial<OpsBenchmark>;
   material: Partial<OpsMaterial>;
+  run: Partial<OpsRun>;
 }
 
 /** 写入载荷：`kind` + 这次要动的字段。 */

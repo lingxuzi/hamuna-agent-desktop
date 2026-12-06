@@ -1,6 +1,6 @@
 // 账号画像（`.claude/rules/03-USER.md`）的解析。
 //
-// **写回去的活交给 Agent**：向导不再替人填这张 22 字段的表 —— Sino 逐条问，
+// **写回去的活交给 Agent**：向导不再替人填这张 23 字段的表 —— Sino 逐条问，
 // 答完自己写进那个文件。前端只留「读」：冷启动判据要知道画像填过没有。
 //
 // **这个文件归用户**：模板 manifest 把它列进 `userOwned`，模板收敛永远不写它
@@ -92,7 +92,7 @@ export function parseUserProfile(content: string): UserProfileSection[] {
 /**
  * 画像里有没有填过东西。
  *
- * 模板里六维 22 个标签全是空的 —— 全空 = 画像还是模板默认值 = 这个人还没被
+ * 模板里六维 23 个标签全是空的 —— 全空 = 画像还是模板默认值 = 这个人还没被
  * 描述过。冷启动判据用它区分「没人填过」和「填了一点」。
  */
 export function isProfileFilled(content: string): boolean {

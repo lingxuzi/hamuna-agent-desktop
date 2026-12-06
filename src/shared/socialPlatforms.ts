@@ -198,7 +198,16 @@ export interface SocialPlatformSpec {
   publishUrl?: string;
   /** 作品列表页 —— 回读核实（确认「真的发出去了」）用的那页。缺 = 未核实。 */
   workListUrl?: string;
-  /** 数据页 —— 复盘读表现数据。缺 = 未核实。 */
+  /**
+   * 数据页 —— 复盘读表现数据。
+   *
+   * **它只是一个入口，不是取数方式。** 上面渲染的数字是约数，精确值只在页面
+   * 自己发出的 JSON 响应里，所以正确的用法是 `browser open <analyticsUrl>` 之后
+   * `browser net --match <端点>` 读响应，不是 `browser read` 解析 markdown。
+   * 具体端点见 `ops-review/references/platform-metrics.md`。
+   *
+   * 缺 = 未核实。
+   */
   analyticsUrl?: string;
   /**
    * 对标账号 / 达人榜的入口。缺 = 未核实。
@@ -212,6 +221,22 @@ export interface SocialPlatformSpec {
    * 找到后回填到这里并记进 `memory/topics/<平台>.md`。
    */
   benchmarkEntry?: string;
+  /**
+   * 点发布之后，页面用什么证明「发出去了」/「被拒了」。
+   *
+   * 缺 = 只用 URL 变化 + `changed` 判定，等于**分不出失败 toast 和成功 toast**
+   * —— 两者都会让页面变化。所以平台规格里补上这一格，发布线照着判，不再靠
+   * 每个 agent 自己记「抖音的失败提示有哪些词」。
+   *
+   * 这是平台策略，不是浏览器机制：Rust 侧只负责等和取证（`publish_verdict_script`），
+   * 判词在这里。
+   */
+  publishVerdict?: {
+    /** toast / alert 里出现即判成功。 */
+    successPhrases: readonly string[];
+    /** toast / alert 里出现即判失败（平台的拒绝话术）。 */
+    failurePhrases: readonly string[];
+  };
   /**
    * 创作者后台的评论管理页 —— 读「观众在我们自己作品下面说了什么」。缺 = 未核实。
    *
@@ -268,17 +293,27 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     creatorHomeUrl: 'https://creator.douyin.com/',
     publishUrl: 'https://creator.douyin.com/creator-micro/content/upload',
     workListUrl: 'https://creator.douyin.com/creator-micro/content/manage',
+    analyticsUrl: 'https://creator.douyin.com/creator-micro/data-center/operation',
     limits: {
-      maxTitleLength: 30,
+      // 实测 2026-12-04（真机走完图文发布）：标题框角标是 `0/20`，不是 30。
+      maxTitleLength: 20,
       maxBodyLength: 1000,
-      maxImages: 12,
+      // 图文页文案「最多支持上传35张图片」。旧值 12 是视频页 / 早期值。
+      maxImages: 35,
       maxVideos: 1,
       topicMaxCount: 5,
-      imageFormats: ['jpg', 'jpeg', 'png', 'bmp'],
+      imageFormats: ['jpg', 'jpeg', 'png', 'webp'],
       videoFormats: ['mp4', 'avi', 'mkv', 'mov'],
     },
     // 登录墙浮层的文案。命中任意一个就当没登录。
     loginWallMarkers: ['扫码登录', '二维码', '登录后可发布'],
+    // 点「发布」之后的分叉。抖音的失败是**一个 toast、不跳页**，所以在只看
+    // URL 变化的口径下它和成功一模一样 —— 这两个词表就是把那个洞补上。
+    // 词表来自 Easel 的抖音发布实现（真机跑出来的话术），不是猜的。
+    publishVerdict: {
+      successPhrases: ['成功'],
+      failurePhrases: ['失败', '错误', '不能', '不支持', '请先', '请选择', '请上传'],
+    },
     // 抖音**没有独立的达人榜页** —— 「对标账号」是搜索页筛选面板里的一个维度
     // （全部 / 达人 / 短视频 / 爆款 / 合集 / 对标账号），实测 2026-09-15。
     // 榜列表要登录态才给看，但那是平台给所有人看的榜，不违反「只读」红线。
@@ -286,9 +321,10 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     benchmarkEntry:
       'https://www.douyin.com/search/{关键词} →「筛选」面板→「对标账号」（榜单要登录态才给看）',
     source:
-      '限制值来自抖音开放平台文档；publishUrl / workListUrl 路径来自参考实现，本机未实测。' +
+      '限制值来自抖音开放平台文档；publishUrl / workListUrl / analyticsUrl 路径来自参考实现，' +
+      '本机未实测（analyticsUrl 与端点清单见 `ops-review/references/platform-metrics.md`）。' +
       '对标账号入口实测自 2026-09-15 的搜索页筛选面板。',
-    verifiedAt: '2026-11-15',
+    verifiedAt: '2026-12-01',
   },
   {
     id: 'xiaohongshu',
@@ -296,6 +332,10 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     creatorHomeUrl: 'https://creator.xiaohongshu.com/new/home',
     publishUrl: 'https://creator.xiaohongshu.com/publish/publish',
     workListUrl: 'https://creator.xiaohongshu.com/new/note-manager',
+    // 数据页就是后台首页。仍然显式写一遍：缺字段在规格里等于「没核实」，
+    // 而读它的采集线只会去 `hamuna platforms --json` 拿 analyticsUrl，
+    // 拿到空就以为要现场找入口。重复一个常量比多一个分支便宜。
+    analyticsUrl: 'https://creator.xiaohongshu.com/new/home',
     source: '作品管理页来自本项目登录判定用例；发布页路径来自参考实现，本机未实测。',
     verifiedAt: '2026-11-15',
   },
@@ -303,6 +343,7 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     id: 'kuaishou',
     mediaKinds: ['image-text'],
     creatorHomeUrl: 'https://cp.kuaishou.com/',
+    analyticsUrl: 'https://cp.kuaishou.com/article/manage/video',
     source: '只核实了后台首页；发布页与作品列表页待实测。',
     verifiedAt: '2026-11-15',
   },
@@ -311,6 +352,7 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     mediaKinds: ['image-text'],
     creatorHomeUrl: 'https://channels.weixin.qq.com/',
     publishUrl: 'https://channels.weixin.qq.com/platform/post/create',
+    analyticsUrl: 'https://channels.weixin.qq.com/platform',
     source: '发布页路径来自参考实现，本机未实测。',
     verifiedAt: '2026-11-15',
   },
@@ -319,6 +361,7 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     mediaKinds: ['image-text'],
     creatorHomeUrl: 'https://member.bilibili.com/',
     publishUrl: 'https://member.bilibili.com/platform/upload/video/frame',
+    analyticsUrl: 'https://member.bilibili.com/platform/home',
     source: '发布页路径来自参考实现，本机未实测。',
     verifiedAt: '2026-11-15',
   },

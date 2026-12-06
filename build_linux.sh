@@ -205,6 +205,13 @@ echo -e "  ${CYAN}目标: ${TARGET} (SDK: ${SDK_TRIPLE})${NC}"
 # 确保 Node.js 匹配目标架构
 "${PROJECT_DIR}/scripts/download_nodejs.sh"
 
+# ffmpeg / ffprobe —— 视频拼接（`hamuna media concat`）的运行时依赖。
+# 必须早于 tauri build：externalBin 是全局声明，缺文件打包直接失败。
+"${PROJECT_DIR}/scripts/download_ffmpeg.sh" --target "$TARGET" || {
+    echo -e "${RED}✗ ffmpeg 准备失败 ($TARGET)${NC}"
+    exit 1
+}
+
 # 拷贝 SDK native binary（glibc；musl 场景用户自行替换）
 CLAUDE_SRC="${PROJECT_DIR}/node_modules/@anthropic-ai/claude-agent-sdk-${SDK_TRIPLE}/claude"
 CLAUDE_DEST="${PROJECT_DIR}/src-tauri/resources/claude-agent-sdk/claude"

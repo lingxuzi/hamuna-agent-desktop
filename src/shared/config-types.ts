@@ -837,6 +837,21 @@ export interface AppConfig {
   /** 按平台 id 索引的单账号记忆。缺省 = 全部未配置。
    *  合并写 MUST 走 `atomicModifyConfig`（浅合并的 `updateConfig` 会丢其他平台的键）。 */
   socialAccounts?: Record<string, SocialAccount>;
+  /** 运营授权的**旧全局槽位**（Agent Template: sino）。新值只在
+   *  `ops/state.json::settings`，这里只作存量迁移来源。
+   *
+   *  为什么从全局搬走：「无人值守发布」授权到号、授权到内容，不是授权到这台机器。
+   *  这台机器上可以有几个工作区各卖不同东西、用不同的号，全局开关等于在 A 工作区
+   *  授权、B 工作区一起放开。现在每个工作区的设置是台账里的一条单例
+   *  （`OpsSettings`），读它的唯一入口是 Rust `cmd_ops_settings`（含一次性迁移：
+   *  工作区从没写过 settings 且这里 `autoRun` 为 true → 视为开）。
+   *
+   *  `agentMaySetForm` —— 允许 Agent 自己决定选题形态（`form` / `formAspect`）。
+   *  `autoRun` —— 允许无人值守跑完整 pipeline（含发布，蕴含 `agentMaySetForm`）。
+   *
+   *  **必须用 `atomicModifyConfig` 写**：`updateConfig` 在根上浅合并，写这些键
+   *  会把整份 `ops` 抹掉。 */
+  ops?: { agentMaySetForm?: boolean; autoRun?: boolean };
   /** MiniApp `app.ai` / `app.agent` 的供应商/模型。缺省（或空串）= 沿用宿主
    *  会话当前 provider，即改动前的行为。
    *

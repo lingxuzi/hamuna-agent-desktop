@@ -33,6 +33,14 @@
  * submit check therefore lives in its own function and is evaluated at a point
  * where the session grant cannot reach it.
  *
+ * `download` is also deliberately absent. `image-data` is close but not the
+ * same: it returns pixels the page already loaded, while `download` makes a
+ * NEW outbound request and writes the response body to the workspace. That
+ * pair — external fetch plus persistent write — is what the prompt exists to
+ * gate. It is not in `BROWSER_APPROVAL_REQUIRED_ACTIONS` either, because it
+ * has no platform id and no form submit; the plain "not allowlisted" path is
+ * enough to make it prompt.
+ *
  * Known ceiling (product decision, not an oversight): `click` is auto-allowed,
  * so a click on a page whose button submits a form is technically a side
  * effect too. The product decision is "prompt only for the explicit submit

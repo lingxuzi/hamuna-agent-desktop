@@ -165,9 +165,20 @@ function FormShell({
 export function TopicForm({
   workspace,
   initial,
+  runId,
   onClose,
   onDone,
-}: DialogProps & { initial?: OpsTopic; onDone: (message: string) => void }) {
+}: DialogProps & {
+  initial?: OpsTopic;
+  /**
+   * 新建时挂到哪一轮（从轮次竖轴点「再加一条选题」进来）。
+   *
+   * 台账里手动新建不带它 —— `undefined` 就是「不属于任何一轮」，跟老记录一样。
+   * 编辑态忽略它：一条选题属于哪一轮是当初那轮的判断，改标题不该顺手搬家。
+   */
+  runId?: string;
+  onDone: (message: string) => void;
+}) {
   const { t } = useTranslation('chat');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [platform, setPlatform] = useState<SocialPlatformId>(initial?.platform ?? 'xiaohongshu');
@@ -175,7 +186,11 @@ export function TopicForm({
   const [note, setNote] = useState(initial?.note ?? '');
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' });
 
-  const canSubmit = title.trim().length > 0 && submit.phase !== 'submitting';
+  // 角度是必填：`ops-produce` 拿它定开头钩子，空着 Agent 只能重新猜一遍。
+  // store 也拦（`upsert_topic`），这里拦是为了让人在点之前就看到缺什么，
+  // 而不是提交完读一条报错。
+  const canSubmit =
+    title.trim().length > 0 && angle.trim().length > 0 && submit.phase !== 'submitting';
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -190,6 +205,7 @@ export function TopicForm({
         note: note.trim(),
         // 新建走默认值（idea / manual），编辑也不动这两个 —— 状态切换在
         // 列表行上做，来源由打这条选题的入口（热点 / 对标 / 手动）负责。
+        ...(!initial && runId ? { runId } : {}),
       });
       onDone(initial ? t('ops.toast.topicSaved') : t('ops.toast.topicAdded'));
     } catch (err) {
@@ -226,18 +242,16 @@ export function TopicForm({
 /**
  * 形态选项。顺序按「做出来的东西从重到轻」排：带画面的在前，纯文字在最后。
  *
- * **`video_clip` 不在这里。** 它要求「按 editPlan 剪辑现成素材」，而整条链路里
- * 没有任何剪辑能力：没有 ffmpeg 可依赖（本项目红线是内置运行时，不靠用户装），
- * 也没有剪辑类 MCP。给出来的结果只有一种 —— 人选的这一档，Agent 走到剪辑那步
- * 就断，然后自己去猜一个替代方案。**能选但做不出来，比直接说「暂不支持」更坏。**
- *
- * 类型 `OpsContentForm` 里仍保留 `video_clip`：历史台账里存着的旧选题要能显示，
- * Rust 枚举也还认它。只是新开工不再提供这一档。
+ * 两个视频档的区别在**内容是不是商业内容**，不在素材：
+ * `video_aigc` 走媒体中心生成画面（带货 / 种草 / 广告 / 短剧，按秒计积分），
+ * `video_clip` 走随包的 lemo 代码渲染（科普 / 原理 / 数据 / 档案剪辑，不花积分；
+ * 有档案素材就剪档案，没有就纯渲染）。人按选题性质选，Agent 不替他换档。
  */
 const FORM_OPTIONS: readonly OpsContentForm[] = [
   'image_text',
   'image_only',
   'video_aigc',
+  'video_clip',
   'text_only',
 ];
 
@@ -245,11 +259,13 @@ const FORM_OPTIONS: readonly OpsContentForm[] = [
  * 哪些形态要问画幅。
  *
  * 纯文字没有画面，问画幅就是废动作——多一个必答项就多一次无意义的选择。
+ * 视频类两档都问：lemo 的 `--size` 就是从这里映射的，猜错一次整支片子重出。
  */
 const FORM_NEEDS_ASPECT: readonly OpsContentForm[] = [
   'image_text',
   'image_only',
   'video_aigc',
+  'video_clip',
 ];
 
 /**
@@ -394,13 +410,25 @@ export function AssetForm({
   workspace,
   initial,
   topics,
+  defaultTopicId,
   onClose,
   onDone,
-}: DialogProps & { initial?: OpsAsset; topics: OpsTopic[]; onDone: (message: string) => void }) {
+}: DialogProps & {
+  initial?: OpsAsset;
+  topics: OpsTopic[];
+  /**
+   * 新建时默认挂哪条选题（从轮次竖轴点「再加一条素材」进来）。
+   *
+   * 只是把下拉预选上，不锁死 —— 一轮常产出多条选题，人照样能改成别的。
+   * 编辑态忽略它，否则「改素材」会被悄悄搬到另一条选题名下。
+   */
+  defaultTopicId?: string;
+  onDone: (message: string) => void;
+}) {
   const { t } = useTranslation('chat');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [platform, setPlatform] = useState<SocialPlatformId>(initial?.platform ?? 'douyin');
-  const [topicId, setTopicId] = useState(initial?.topicId ?? '');
+  const [topicId, setTopicId] = useState(initial?.topicId ?? defaultTopicId ?? '');
   const [product, setProduct] = useState(initial?.product ?? '');
   const [cta, setCta] = useState(initial?.cta ?? '');
   const [scheduledAt, setScheduledAt] = useState(
@@ -493,11 +521,22 @@ export function ReviewForm({
   workspace,
   assets,
   initial,
+  defaultAssetId,
   onClose,
   onDone,
-}: DialogProps & { initial?: OpsReview; assets: OpsAsset[]; onDone: (message: string) => void }) {
+}: DialogProps & {
+  initial?: OpsReview;
+  assets: OpsAsset[];
+  /**
+   * 新建时默认复盘哪条素材（从轮次竖轴点「补一条复盘」进来）。
+   *
+   * 和素材表单同理：只预选，不锁死。编辑态忽略。
+   */
+  defaultAssetId?: string;
+  onDone: (message: string) => void;
+}) {
   const { t } = useTranslation('chat');
-  const [assetId, setAssetId] = useState(initial?.assetId ?? assets[0]?.id ?? '');
+  const [assetId, setAssetId] = useState(initial?.assetId ?? defaultAssetId ?? assets[0]?.id ?? '');
   const [views, setViews] = useState(initial ? String(initial.metrics.views) : '');
   const [likes, setLikes] = useState(initial ? String(initial.metrics.likes) : '');
   const [comments, setComments] = useState(initial ? String(initial.metrics.comments) : '');

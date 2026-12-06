@@ -51,6 +51,14 @@ export interface PluginEntry {
   license?: string;
   /** ISO 8601 timestamp at install */
   installedAt: string;
+  /**
+   * Ships inside the installer (`Resources/bundled-plugins/<name>/`) and is
+   * registered by the sidecar seed rather than by `installPlugin`. Its
+   * `installPath` is inside the app bundle, so uninstalling must be refused —
+   * `rmSync` there would delete files the OS installer owns (and on Windows
+   * would corrupt the app). Toggling `enabledPlugins[id]` stays allowed.
+   */
+  builtin?: boolean;
 }
 
 /**

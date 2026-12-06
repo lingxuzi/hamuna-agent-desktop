@@ -341,6 +341,75 @@ describe('page snapshot：点击前后到底变没变', () => {
   });
 });
 
+describe('publish wait：按钮能不能接点击', () => {
+  // 发布按钮从页面加载起就在、就一直可见，只是 disabled。这个时刻点下去是一次
+  // 被页面忽略的点击 —— 外观上和「发布失败」没有区别，所以判据必须是「能不能接
+  // 点击」，不是「在不在」。
+  it('在但 disabled —— 不可就绪，并说出原因', () => {
+    mount('<button disabled>发布</button>');
+    withLayout({}, () => {
+      const out = run(script('publish_wait_script', { txt: '发布' }));
+      expect(out.found).toBe(true);
+      expect(out.ready).toBe(false);
+      expect(out.blocked).toBe('disabled');
+    });
+  });
+
+  it('aria-disabled 同样拦下', () => {
+    mount('<button aria-disabled="true">发布</button>');
+    withLayout({}, () => {
+      const out = run(script('publish_wait_script', { txt: '发布' }));
+      expect(out.ready).toBe(false);
+      expect(out.blocked).toBe('aria-disabled');
+    });
+  });
+
+  it('被遮罩盖住时不算就绪 —— 点下去落在遮罩上', () => {
+    mount('<div class="mask"></div><button>发布</button>');
+    withLayout({ coveredBy: '.mask' }, () => {
+      const out = run(script('publish_wait_script', { txt: '发布' }));
+      expect(out.ready).toBe(false);
+      expect(out.blocked).toBe('covered by another element');
+    });
+  });
+
+  it('可点击时报就绪，并带上标签与选择器', () => {
+    mount('<button>发布</button>');
+    withLayout({}, () => {
+      const out = run(script('publish_wait_script', { txt: '发布' }));
+      expect(out.found).toBe(true);
+      expect(out.ready).toBe(true);
+      expect(out.blocked).toBeUndefined();
+      expect(out.label).toBe('发布');
+      expect(String(out.selector)).toContain('button');
+    });
+  });
+
+  // 上传途中按钮可能还没渲染出来。抛错会被报成「页面坏了」，而真相是「还没到」。
+  it('找不到控件时 found:false，不是抛错', () => {
+    mount('<div>什么都没有</div>');
+    withLayout({}, () => {
+      const out = run(script('publish_wait_script', { txt: '发布' }));
+      expect(out.found).toBe(false);
+      expect(out.ready).toBe(false);
+      expect(out.blocked).toBe('not found');
+    });
+  });
+
+  // 老页面可能装的是上一版 helpers。版本号不匹配时 installer 会重装 —— 否则
+  // __hamunaBlocked 在这里就是 undefined，守卫本身在它要守的那一页上失效。
+  it('helpers 是旧版本时重新安装，新 helper 必须存在', () => {
+    const win = window as unknown as Record<string, unknown>;
+    win.__hamunaAgentHelpers = 1;
+    mount('<button>发布</button>');
+    withLayout({}, () => {
+      const out = run(script('publish_wait_script', { txt: '发布' }));
+      expect(out.ready).toBe(true);
+      expect(win.__hamunaAgentHelpers).toBe(2);
+    });
+  });
+});
+
 describe('net：读页面自己取回的响应', () => {
   const win = window as unknown as Record<string, unknown>;
 

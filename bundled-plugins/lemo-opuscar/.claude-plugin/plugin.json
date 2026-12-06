@@ -1,0 +1,12 @@
+{
+  "name": "lemo-opuscar",
+  "version": "1.0.0",
+  "description": "用代码渲染一支短片：Agent 自己当导演、画师、配乐和混音。风格库在 ~/.hamuna/lemo/library。",
+  "author": {
+    "name": "Lemomo",
+    "url": "https://github.com/lemomo-ai"
+  },
+  "homepage": "https://lemomo-ai.github.io/lemo-opuscar/",
+  "repository": "https://github.com/lemomo-ai/lemo-opuscar",
+  "license": "MIT AND CC-BY-NC-4.0"
+}

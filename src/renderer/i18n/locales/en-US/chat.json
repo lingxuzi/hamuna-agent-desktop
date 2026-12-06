@@ -1228,8 +1228,8 @@
           "desc": "Images, no body copy"
         },
         "video_clip": {
-          "title": "Video · edit existing footage",
-          "desc": "Cut existing footage into shots, voice it over"
+          "title": "Video · cut real footage",
+          "desc": "Edit archive footage into a film in a chosen style"
         },
         "video_aigc": {
           "title": "Video · generate from product",
@@ -1320,6 +1320,7 @@
       },
       "assetStatus": {
         "draft": "Draft",
+        "failed": "Failed",
         "pending": "Unscheduled",
         "scheduled": "Scheduled",
         "unverified": "Unverified",
@@ -1503,15 +1504,58 @@
       "reloginConfirm": "Sign out and sign in again",
       "reloginFailed": "Could not clear the sign-in state: {{message}}"
     },
+    "run": {
+      "open": "Runs",
+      "title": "Ops runs",
+      "scopeHint": "What each run looked at, and what it produced",
+      "summary": "{{count}} runs",
+      "empty": "No runs yet. Each time the agent scans trends and picks topics, a run appears here.",
+      "allPlatforms": "All platforms",
+      "noGoal": "(no goal recorded)",
+      "reached": "Stalled at {{stage}}",
+      "inputs": "{{count}} kept",
+      "outputs": "{{count}} outputs",
+      "blocked": "Blocked",
+      "blockedOn": "Blocked on",
+      "conclusion": "Conclusion",
+      "inputsTitle": "What it looked at",
+      "noInputs": "No inputs recorded for this run.",
+      "scheduledAt": "Scheduled {{at}}",
+      "reviewed": "Reviewed",
+      "track": "How far this run got",
+      "step": {
+        "none": "Not started",
+        "topic": "Topic",
+        "asset": "Content",
+        "schedule": "Schedule",
+        "publish": "Publish",
+        "review": "Review"
+      },
+      "backToLedger": "Open ledger",
+      "axisLabel": "Recent runs",
+      "publishedAt": "Live on {{platform}}",
+      "noConclusion": "No conclusion recorded for this run.",
+      "notReached": "Not reached in this run.",
+      "editRow": "Edit “{{title}}”",
+      "add": {
+        "topic": "Add another topic",
+        "asset": "Add another asset",
+        "review": "Add a review"
+      }
+    },
     "clue": {
       "open": "Clues",
       "title": "Comment clues",
       "scopeHint": "Comments under our own posts",
-      "summary": "{{count}} newly collected",
+      "summary": "{{count}} new · {{leads}} leads (last 3 days)",
       "empty": "No clues yet. Publish something and read the comments once.",
       "noAuthor": "Anonymous viewer",
       "noContent": "(no text)",
       "asset": "On: {{name}}",
+      "origin": {
+        "own": "Our post",
+        "benchmark": "Benchmark lead"
+      },
       "delete": "Delete this clue",
       "statusNext": "Mark as {{status}}",
       "intent": {
@@ -1541,7 +1585,12 @@
       "notePh": "What is this? e.g. front shot of the folding table",
       "noteLabel": "Describe {{name}}",
       "noteAgent": "Agent guess",
-      "noteSaved": "Note saved"
+      "noteSaved": "Note saved",
+      "analyze": "Auto-describe",
+      "analyzing": "Analyzing {{done}}/{{total}}",
+      "analyzeDone": "Descriptions filled in",
+      "analyzeFailed": "{{count}} image(s) failed ({{reason}})",
+      "analyzePrompt": "In one sentence, say what is actually in this image: which part of the product, what angle, packaging or price tags if any. Output only that sentence — no restating the instruction, no line breaks, no quotes. If you cannot tell, say so."
     },
     "benchmark": {
       "title": "Benchmarks",
@@ -1665,6 +1714,28 @@
         "canceled": "Canceled",
         "expired": "Expired"
       }
+    },
+    "settings": {
+      "open": "Settings",
+      "title": "Automation",
+      "scope": "This workspace only",
+      "scopeHint": "What this workspace does on its own, and how often. Tied to the account and the content, not to this machine.",
+      "agentMaySetForm": "Auto-pick the form",
+      "agentMaySetFormHint": "The agent picks the form and aspect ratio when planning a topic instead of stopping for you to choose. A form decides whether this round spends credits, so it is off by default.",
+      "agentMaySetFormImplied": "On because Auto-run is on: the pipeline cannot get past topic planning without it.",
+      "autoRun": "Auto-run",
+      "autoRunHint": "Run a full cycle unattended, publishing included. Lets the agent pick the form and publish on its own.",
+      "autoReview": "Auto-review",
+      "autoReviewHint": "Read the numbers once a day and distill rules. Review is read-only; off means rules stop growing.",
+      "autoFetchComments": "Auto-fetch comments",
+      "autoFetchCommentsHint": "Read public comments under benchmark posts to find buyers. Read only: no likes, follows or DMs.",
+      "scan": {
+        "title": "Comment scan range",
+        "benchmarkWorks": "Posts per account",
+        "commentsPerWork": "Comments per post",
+        "intervalHours": "Hours between runs"
+      },
+      "inherited": "Still using the global default. Changing any field switches this workspace to its own settings."
     },
     "back": "Back to direction"
   }

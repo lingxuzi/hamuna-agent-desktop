@@ -25,9 +25,28 @@ describe('isBrowserCommandAutoAllowed', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser submit --text "Pay now"')).toBe(false);
   });
 
+  it('never auto-allows download — it fetches an external URL and writes bytes to the workspace', () => {
+    // 与 `image-data` 同类，而且更重：`image-data` 读的是页面**已经**加载过的像素，
+    // `download` 是**新发起**一个外部 HTTP 请求，并把响应体永久写进工作区。
+    // 放行就等于让 Agent 用一条命令把任意 https 资源落到磁盘上，不经用户。
+    expect(BROWSER_AUTO_ALLOWED_ACTIONS).not.toContain('download');
+    expect(isBrowserCommandAutoAllowed('hamuna browser download https://example.com/a.mp4')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser download --download-url https://example.com/a.mp4')).toBe(false);
+  });
+
   it('rejects unknown actions and other command groups', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser delete-all')).toBe(false);
     expect(isBrowserCommandAutoAllowed('hamuna cron list')).toBe(false);
+  });
+
+  it('never auto-allows eval — it can click, submit and navigate', () => {
+    // `eval` 跑的是页面里的任意 JS：`document.querySelector('button[type=submit]').click()`
+    // 等于一次 submit。放行就等于用一行 --expr 绕过了 submit / publish 的审批。
+    // 采集路径（bench-find）在 CLI 进程内部自己调 browser/eval，不经过这里，
+    // 所以这条留白不挡自动运营，只挡 Agent 手写的 eval。
+    expect(BROWSER_AUTO_ALLOWED_ACTIONS).not.toContain('eval');
+    expect(isBrowserCommandAutoAllowed('hamuna browser eval --expr "document.title"')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser eval --stdin')).toBe(false);
   });
 
   it('allows a bare `hamuna browser` — the CLI defaults it to the read-only status', () => {
