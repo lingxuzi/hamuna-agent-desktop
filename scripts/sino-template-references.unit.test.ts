@@ -1198,4 +1198,36 @@ describe('sino 方法论文件的出处', () => {
     expect(batch).toMatch(/不是 `SKILL\.md`「五类候选」那份清单的翻译/);
     expect(batch).toMatch(/`collision`（撞题）是跨源操作/);
   });
+
+  it('受众画像不新开集合，且三档来源必须写清', () => {
+    // 画像最容易变成「一个谁都不知道从哪来的文档」。Easel 的 skill-audience-profiler
+    // 有完整框架，但它把画像存成独立文档；sino 不这么做 —— 台账已有的
+    // `directions.audience`（一句话）/ `rules`（带样本量的观测）/ `memory/topics/`（散文）
+    // 已经装得下，再加一个 `personas` 集合就是同一句结论的三个版本。
+    //
+    // 三档来源（观察 / 原话 / 推断）是这份框架的核心纪律：推断不标出来，
+    // 三个月后没人分得清哪句是数据读到的、哪句是猜的。
+    const profile = readFileSync(
+      join(SKILLS_ROOT, 'ops-direction/references/audience-profile.md'),
+      'utf8',
+    );
+    expect(profile).toContain('观察');
+    expect(profile).toContain('原话');
+    expect(profile).toContain('推断');
+    expect(profile).toMatch(/assumptions/);
+    expect(profile).toMatch(/不要新开 `personas` 集合|没有 `personas` 集合/);
+    // 三档冲突以观察为准 —— 用户说的受众和后台读到的受众冲突时，这条决定谁赢。
+    expect(profile).toMatch(/冲突.*观察|以后台为准/);
+    // 没有数据时不许编人口统计。
+    expect(profile).toMatch(/不要在这一步编人口统计|不许猜/);
+
+    // SKILL.md 是指针：指向 reference，且不许把框架正文抄一遍（抄了必然漂）。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(skill).toContain('references/audience-profile.md');
+    expect(skill).toMatch(/不要新开 `personas` 集合/);
+    // 复盘侧的沉淀落点也要指向同一份框架，否则两处各说一套。
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toContain('../ops-direction/references/audience-profile.md');
+    expect(review).toMatch(/不新开 `personas` 集合/);
+  });
 });

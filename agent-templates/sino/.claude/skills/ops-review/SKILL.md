@@ -195,6 +195,12 @@ hamuna ops list --json | node .claude/skills/ops-review/references/scoring.mjs
 - 验证不通过的，`--status proposed` + `--gap` 写清「这轮没复现」，不要新开一条。
 - `memory/topics/` 里写一句「下轮选题要注意什么」，这是 `ops-topic` 会读的地方。
 
+**受众相关的结论也落这两处，不新开 `personas` 集合。** 从评论原话里读到的
+「哪类人在问什么」（`--name` 写「受众：…」）进 `rules`，带样本量和采样时刻；
+画像卡这种散文进 `memory/topics/`。**没有后台数据 / 评论样本时，
+不要凭赛道常识编人口统计** —— 留空标「待观察」。完整框架与验证方式见
+`../ops-direction/references/audience-profile.md`。
+
 ## 数据从哪来
 
 **数据页我能读。** 登录态读自己这个账号的后台在红线允许的范围里（作品列表、数据页、评论页），
