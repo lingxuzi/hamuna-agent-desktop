@@ -2029,6 +2029,7 @@ Rust 里确实有 `cmd_browser_close_tab` / `cmd_browser_close_owner`，但它�
 
 落点测试：`scripts/sino-template-references.unit.test.ts` 的「受众画像不新开集合，
 且三档来源必须写清」，钉住三档来源、`assumptions`、不新开集合、冲突以观察为准。
+提交：`50fafe2a`。
 
 ---
 
