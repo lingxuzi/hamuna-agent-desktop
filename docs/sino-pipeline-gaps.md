@@ -2027,6 +2027,17 @@ Rust 里确实有 `cmd_browser_close_tab` / `cmd_browser_close_owner`，但它�
 后台那一档要等 `platforms` 补受众页路径 + `reviews` 加字段。sino 现在 2 条抖音素材、
 播放 21 / 53、评论 0 —— **样本连一条结论都撑不起来**，先别做预测。
 
+**2026-12-07 找端点失败（记下来免得下一轮再翻）**：MatrixMedia / 麦田 / Easel 三家
+参考实现里**一个受众端点都没有** —— 全都在采总量和作品级指标。麦田只从
+`fans-data` 页取 `fans/overall_new`（涨掉粉），没有人群维度。所以端点不是「漏抄」，
+是上游根本没有。已把「已找过、未核实」写进 `platform-metrics.md` 的「受众画像」一节，
+含各平台的页面地址和核实方法。**下一步只能靠人开着 App 现场摸一次** ——
+本机 CLI 在 Sidecar 外跑不起来（`HAMUNA_PORT not set`），自动化摸不了。
+
+**还有一个分母问题**：受众数据是**账号级**的，`reviews` 挂在 `assetId` 上是**作品级**的。
+账号级画像塞进作品级复盘，两个分母混在一起，算出来的任何率都是错的。真要做，
+得先决定承载位置（新集合？还是 `runs` 上加受众快照？），不是加几个字段就完事。
+
 落点测试：`scripts/sino-template-references.unit.test.ts` 的「受众画像不新开集合，
 且三档来源必须写清」，钉住三档来源、`assumptions`、不新开集合、冲突以观察为准。
 提交：`50fafe2a`。

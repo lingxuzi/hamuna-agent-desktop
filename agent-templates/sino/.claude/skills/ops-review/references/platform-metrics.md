@@ -172,6 +172,28 @@ hamuna browser net --match 'overview/dashboard' --index 0
   → `GET /pcui/home/index`（`data.coreData.fansCount` / `viewCount`）
 - 状态：**未实测（2026-12-01）**
 
+### 受众画像（年龄 / 性别 / 地域 / 活跃时段）
+
+**没有已核实的端点。** 这条留在这里当「已找过」的证据，免得下一轮再翻一遍。
+
+- 抖音：`https://creator.douyin.com/creator-micro/data-center/operation` 有「粉丝画像」页，
+  端点**未核实**。已知看板端点（`overview/dashboard`）只回总量和趋势，不含人群维度。
+- 小红书：`https://creator.xiaohongshu.com/statistics/fans-data` 是粉丝数据页；
+  麦田只从它取 `fans/overall_new`（总量 + 涨掉粉），**没有人群维度**。
+- 快手 / 视频号 / B站：同样只知道地址，**没核实过是否有受众页**。
+
+**为什么没写端点：** 参考实现（MatrixMedia / 麦田 / Easel）里**一个都没有** —— 三家都只采
+总量和作品级指标。写一个没验过的路径进这份清单，比空着更坏：下一轮会照着它去请求，
+拿回空响应后误判成「这号没有受众数据」。
+
+**核实方法：** 打开上面那个页面，`hamuna browser net`（不带 match）看它自己发了什么；
+找到人群维度的端点就补进来，把这里改成「实测 <日期>」；找不到就在这段下面记一笔
+「只有页面文案，没有结构化接口，只能截图让人读」。
+
+**落到台账前先想清楚：** 受众数据是**账号级**的，不是单条作品级。台账的 `reviews` 挂在
+`assetId` 上，装的是「这一条表现如何」。**不要把账号级受众硬塞进作品级复盘** ——
+那是两个分母。要存就等 `reviews` 之外有承载位置（见 `docs/sino-pipeline-gaps.md` G28）。
+
 ---
 
 ## 核实一次（照这个顺序跑，不要跳）
