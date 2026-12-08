@@ -54,25 +54,37 @@ const script = isWindows
   ? path.join(projectDir, 'scripts', 'download_ffmpeg.ps1')
   : path.join(projectDir, 'scripts', 'download_ffmpeg.sh');
 
-// Windows 必须用 pwsh（PowerShell 7），不能用 powershell（5.1）：本脚本由
-// beforeBuildCommand 触发，那里的 PATH 继承自 `npm ci` 的 cmd 上下文；GitHub
-// Runner 上得到的 `powershell` 既不是 System32 的 5.1 也不是 pwsh，缺
-// Get-FileHash 等 cmdlet → 下载完 200MB 归档、校验前一步炸掉（本地能跑，CI 不行）。
-// pwsh 是 GitHub Windows Runner 的默认 shell，其中必有。
-const result = isWindows
-  ? spawnSync(
-      'pwsh',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Target', triple],
-      { stdio: 'inherit' },
-    )
-  : spawnSync(script, ['--target', triple], { stdio: 'inherit' });
+// Windows 优先 pwsh（PowerShell 7）：本脚本由 beforeBuildCommand 触发，PATH 继承
+// 自 `npm ci` 的 cmd 上下文；GitHub Runner 上裸 `powershell` 解析到的那个缺
+// Get-FileHash 等 cmdlet → 下完 200MB 归档、校验前一步炸掉（本地能跑，CI 不行）。
+// 只装 5.1 的本地 Windows 则回退到 System32 的绝对路径 —— 裸 `powershell` 正是
+// CI 上坏掉的那个名字，不能再用。
+function runPs(psExe) {
+  return spawnSync(
+    psExe,
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Target', triple],
+    { stdio: 'inherit' },
+  );
+}
+
+const systemPowerShell = path.join(
+  process.env.SystemRoot || 'C:\\Windows',
+  'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe',
+);
+
+let result;
+if (isWindows) {
+  result = runPs('pwsh');
+  if (result.error?.code === 'ENOENT' && existsSync(systemPowerShell)) {
+    console.log('[ffmpeg] 未找到 pwsh，回退到 Windows PowerShell 5.1');
+    result = runPs(systemPowerShell);
+  }
+} else {
+  result = spawnSync(script, ['--target', triple], { stdio: 'inherit' });
+}
 
 if (result.error) {
-  // ENOENT 说明 pwsh 不在 PATH（老 Windows 只带 5.1）；别让用户看到一句裸 spawn 错误。
-  console.error(
-    `[ffmpeg] 无法执行 ${script}: ${result.error.message}` +
-      (result.error.code === 'ENOENT' ? '（需要 PowerShell 7 的 pwsh，请先安装）' : ''),
-  );
+  console.error(`[ffmpeg] 无法执行 ${script}: ${result.error.message}`);
   process.exit(1);
 }
 if (result.status !== 0) {
