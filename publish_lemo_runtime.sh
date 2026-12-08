@@ -17,8 +17,8 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${PROJECT_DIR}/.env"
 LOCK_FILE="${PROJECT_DIR}/src/shared/lemo-runtime.json"
-R2_BUCKET="${R2_BUCKET:-hamuna-releases}"
-DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}"
+# R2_BUCKET / DOWNLOAD_BASE_URL 在 `source .env` 之后才解析（见 [2/6]）：
+# 提前求值会让 .env 里的值永远不生效，回读校验打到一个本机解析不到的域名上。
 DEFAULT_OUT_DIR="${PROJECT_DIR}/dist/lemo"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; CYAN='\033[0;36m'; NC='\033[0m'
@@ -35,7 +35,7 @@ usage() {
     cat <<EOF
 用法: ./publish_lemo_runtime.sh [options]
 
-上传到: ${DOWNLOAD_BASE_URL}/runtimes/lemo/<version>/
+上传到: ${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}/runtimes/lemo/<version>/
 
 选项:
   --platforms LIST      逗号分隔的平台键；默认 = 锁文件里的全部条目
@@ -90,9 +90,6 @@ if [ -z "$PLATFORMS" ]; then
     echo -e "${RED}错误: 锁文件里没有任何产物条目 —— 先跑 scripts/package_lemo_runtime.mjs${NC}"; exit 1
 fi
 
-R2_TARGET="r2:${R2_BUCKET}/runtimes/lemo/${VERSION}/"
-PUBLIC_BASE_URL="${DOWNLOAD_BASE_URL}/runtimes/lemo/${VERSION}"
-
 echo ""
 echo -e "${CYAN}lemo 运行时发布${NC}  version=${BLUE}${VERSION}${NC}  platforms=${BLUE}${PLATFORMS}${NC}"
 echo ""
@@ -126,6 +123,16 @@ if [ -z "${R2_ACCESS_KEY_ID:-}" ] || [ -z "${R2_SECRET_ACCESS_KEY:-}" ] || [ -z 
     echo -e "${RED}错误: R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ACCOUNT_ID 不完整${NC}"; exit 1
 fi
 echo -e "${GREEN}✓${NC}"
+
+# .env 允许覆盖 R2_BUCKET / DOWNLOAD_BASE_URL（发布脚本与 App 共用同一组变量）。
+# 必须在 source 之后解析：提前 `${VAR:-默认}` 会让 .env 里的值静默失效，
+# 于是一次本该只读本地的回读校验打到了一个解析不了的公网域名。
+# 真实桶名是 hamuna-agent（见 .github/workflows/*-release.yml 的同名默认值）。
+# 旧默认 hamuna-releases 是 2026 年改桶前的残留，S3 会直接回 NoSuchBucket。
+R2_BUCKET="${R2_BUCKET:-hamuna-agent}"
+DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}"
+R2_TARGET="r2:${R2_BUCKET}/runtimes/lemo/${VERSION}/"
+PUBLIC_BASE_URL="${DOWNLOAD_BASE_URL}/runtimes/lemo/${VERSION}"
 
 if [ "$FORCE_REPUBLISH" -ne 1 ]; then
     echo -e "${BLUE}[3/6] 确认远端未占用...${NC}"
