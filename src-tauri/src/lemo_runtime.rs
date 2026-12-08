@@ -1,0 +1,1005 @@
+//! lemo-opuscar 运行时的按需下载 / 校验 / 解包。
+//!
+//! **为什么不再随安装包**：载荷约 1.2GB（library / python / wheels / chromium），
+//! 塞进 `bundle.resources` 后 Windows 安装器超过 2GB —— `makensis` 是 32 位进程，
+//! mmap 输出文件时直接 `internal compiler error #12345`。改成首次使用时从
+//! R2 下载到 `~/.hamuna/runtimes/lemo/<version>/`。
+//!
+//! **信任模型与 Managed Codex 不同**：不做 minisign、不拉远端 manifest。载荷是
+//! 上游固定 tag + 我们构建脚本的确定性产物，摘要全部在构建期算好钉在
+//! `src/shared/lemo-runtime.json`（build.rs 烘进 `HAMUNA_LEMO_RUNTIME_*`）。
+//! 远端 manifest 是「运行时可变内容」的必需品，这里没有那个需求。
+//!
+//! **谁负责什么**：Rust 负责下载 → sha256 → 解包 → 原子发布；Python venv 的
+//! 构建留在 Node（`src/server/lemo/runtime.ts`），它要读三档 requirements。
+//!
+//! `.tar.zst` 而不是 zip：载荷里有 1049 个 symlink（python 的 `bin/python3`、
+//! `node_modules/.bin/*`），zip 各解压器对 symlink 的处理不一致。
+//!
+//! ---
+//! 对齐的既有实现（行为照抄，别重新发明）：
+//! - 代理感知下载 + 直连回退：`managed_codex.rs:704-880`
+//! - staging + 原子 rename：`managed_codex.rs:1586-1700`
+//! - 进度事件节流：`updater.rs:640-684`
+//! - 跨进程文件锁：`utils/file_lock.rs`
+
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::{BufReader, Write};
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tauri::{AppHandle, Emitter};
+
+use crate::utils::file_lock::{with_file_lock_blocking, FileLockOptions};
+use crate::{ulog_info, ulog_warn};
+
+const DOWNLOAD_HOST: &str = match option_env!("DOWNLOAD_HOST") {
+    Some(v) => v,
+    None => "download.agent.hamuna.club",
+};
+const DOWNLOAD_PATH_PREFIX: &str = "/runtimes/lemo/";
+
+const RUNTIME_VERSION: &str = env!("HAMUNA_LEMO_RUNTIME_VERSION");
+const RUNTIME_ARTIFACTS_JSON: &str = env!("HAMUNA_LEMO_RUNTIME_ARTIFACTS");
+
+/// 700MB 在百兆宽带上 ~1min。给够余量，但别无限等：卡死的连接必须能失败。
+const PREFERRED_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const DIRECT_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// 条目数上限。实测 payload ~4.5 万条目（python 树 + 418 个 wheels + chromium），
+/// 20 万留足余量，同时挡住「头部撒谎的小归档解出天文数字文件」。
+const MAX_ARCHIVE_ENTRIES: usize = 200_000;
+/// 解包总字节上限的兜底倍数（锁文件没写 unpackedBytes 时用）。
+const UNPACKED_BYTES_FALLBACK_FACTOR: u64 = 8;
+/// 进度事件节流：percent 变化且距上次 ≥200ms 才发（上限 5 次/秒）。
+const PROGRESS_THROTTLE: Duration = Duration::from_millis(200);
+
+const EVENT_PROGRESS: &str = "lemo-runtime:progress";
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LemoArtifact {
+    sha256: String,
+    size_bytes: u64,
+    #[serde(default)]
+    unpacked_bytes: u64,
+}
+
+fn artifacts() -> &'static HashMap<String, LemoArtifact> {
+    static ARTIFACTS: OnceLock<HashMap<String, LemoArtifact>> = OnceLock::new();
+    ARTIFACTS.get_or_init(|| {
+        serde_json::from_str(RUNTIME_ARTIFACTS_JSON).unwrap_or_else(|e| {
+            // build.rs 已经把 JSON 序列化过一次，这里解析失败说明 build.rs 被改坏了。
+            // 不能 panic（那会把整个 App 打死），退化成「没有可下载产物」。
+            ulog_warn!("[lemo-runtime] 无法解析构建期 artifacts 表: {}", e);
+            HashMap::new()
+        })
+    })
+}
+
+fn platform_key() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("macos", "aarch64") => Some("darwin-arm64"),
+        ("macos", "x86_64") => Some("darwin-x64"),
+        ("windows", "x86_64") => Some("win32-x64"),
+        ("linux", "x86_64") => Some("linux-x64"),
+        ("linux", "aarch64") => Some("linux-arm64"),
+        _ => None,
+    }
+}
+
+fn runtime_root() -> Result<PathBuf, String> {
+    crate::app_dirs::hamuna_data_dir()
+        .map(|d| d.join("runtimes").join("lemo"))
+        .ok_or_else(|| "[lemo-runtime] 无法解析 ~/.hamuna 目录".to_string())
+}
+
+fn target_dir(root: &Path) -> PathBuf {
+    root.join(RUNTIME_VERSION)
+}
+
+fn marker_path(target: &Path) -> PathBuf {
+    target.join(".hamuna-installed.json")
+}
+
+fn download_url(platform: &str) -> String {
+    format!(
+        "https://{}{}{}/{}.tar.zst",
+        DOWNLOAD_HOST, DOWNLOAD_PATH_PREFIX, RUNTIME_VERSION, platform
+    )
+}
+
+fn validate_download_url(raw: &str) -> Result<(), String> {
+    let parsed =
+        reqwest::Url::parse(raw).map_err(|e| format!("[lemo-runtime] 非法下载地址: {e}"))?;
+    if parsed.scheme() != "https"
+        || parsed.host_str() != Some(DOWNLOAD_HOST)
+        || !parsed.path().starts_with(DOWNLOAD_PATH_PREFIX)
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(format!("[lemo-runtime] 下载地址不在白名单内: {raw}"));
+    }
+    Ok(())
+}
+
+// ===== 对外状态 =====
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LemoRuntimeStatus {
+    /// 本构建期望的载荷版本（`lemo-runtime.json` 的 version）。
+    pub version: String,
+    /// `None` = 当前 OS/ARCH 不在支持矩阵里。
+    pub platform: Option<String>,
+    /// `not-installed` / `installed` / `unsupported`
+    pub state: String,
+    pub install_path: Option<String>,
+    pub size_bytes: Option<u64>,
+    pub unpacked_bytes: Option<u64>,
+    pub installed_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LemoInstallProgress {
+    phase: String,
+    version: String,
+    platform: String,
+    downloaded_bytes: u64,
+    total_bytes: u64,
+    percent: u8,
+    error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InstalledMarker {
+    version: String,
+    platform: String,
+    sha256: String,
+    size_bytes: u64,
+    installed_at: String,
+}
+
+/// 单飞：同一次运行里只允许一个安装流程。第二次点「下载」直接告诉前端在装。
+static INSTALLING: Mutex<bool> = Mutex::new(false);
+
+fn begin_install() -> bool {
+    let mut flag = INSTALLING.lock().unwrap_or_else(|e| e.into_inner());
+    if *flag {
+        return false;
+    }
+    *flag = true;
+    true
+}
+
+fn end_install() {
+    let mut flag = INSTALLING.lock().unwrap_or_else(|e| e.into_inner());
+    *flag = false;
+}
+
+fn read_marker(target: &Path) -> Option<InstalledMarker> {
+    let raw = fs::read_to_string(marker_path(target)).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// 已装判据：marker 与当前 version/platform/sha 全等，且 `library/` 真的在。
+/// 只判目录存在不够 —— 半截解包会留下空目录树。
+fn installed_state(root: &Path, platform: &str, artifact: &LemoArtifact) -> Option<InstalledMarker> {
+    let target = target_dir(root);
+    let marker = read_marker(&target)?;
+    if marker.version != RUNTIME_VERSION
+        || marker.platform != platform
+        || marker.sha256 != artifact.sha256
+        || marker.size_bytes != artifact.size_bytes
+    {
+        return None;
+    }
+    if !target.join("library").is_dir() {
+        return None;
+    }
+    Some(marker)
+}
+
+fn status_from_disk() -> LemoRuntimeStatus {
+    let platform = platform_key().map(str::to_string);
+    let artifact = platform
+        .as_deref()
+        .and_then(|p| artifacts().get(p))
+        .cloned();
+    let root = runtime_root().ok();
+    let installed = match (root.as_deref(), platform.as_deref(), artifact.as_ref()) {
+        (Some(root), Some(p), Some(a)) => installed_state(root, p, a),
+        _ => None,
+    };
+    let state = if installed.is_some() {
+        "installed"
+    } else if platform.is_none() || artifact.is_none() {
+        "unsupported"
+    } else {
+        "not-installed"
+    };
+    let install_path = match (root.as_deref(), installed.is_some()) {
+        (Some(r), true) => Some(
+            crate::sidecar::normalize_external_path(target_dir(r))
+                .to_string_lossy()
+                .to_string(),
+        ),
+        _ => None,
+    };
+    LemoRuntimeStatus {
+        version: RUNTIME_VERSION.to_string(),
+        platform,
+        state: state.to_string(),
+        install_path,
+        size_bytes: artifact.as_ref().map(|a| a.size_bytes),
+        unpacked_bytes: artifact
+            .as_ref()
+            .map(|a| a.unpacked_bytes)
+            .filter(|v| *v > 0),
+        installed_at: installed.map(|m| m.installed_at),
+    }
+}
+
+// ===== 命令 =====
+
+#[tauri::command]
+pub async fn cmd_lemo_runtime_status() -> Result<LemoRuntimeStatus, String> {
+    Ok(status_from_disk())
+}
+
+#[tauri::command]
+pub async fn cmd_lemo_runtime_install(app: AppHandle) -> Result<LemoRuntimeStatus, String> {
+    let platform = platform_key()
+        .ok_or_else(|| {
+            format!(
+                "[lemo-runtime] 不支持 {}-{}",
+                std::env::consts::OS,
+                std::env::consts::ARCH
+            )
+        })?
+        .to_string();
+    let artifact = artifacts().get(&platform).cloned().ok_or_else(|| {
+        format!("[lemo-runtime] {platform} 在 v{RUNTIME_VERSION} 还没有已发布的载荷")
+    })?;
+    let root = runtime_root()?;
+
+    if !begin_install() {
+        return Err("[lemo-runtime] 已有一个安装在进行".to_string());
+    }
+
+    let runtime_handle = tokio::runtime::Handle::current();
+    let app_for_task = app.clone();
+    let platform_for_task = platform.clone();
+    let joined = tauri::async_runtime::spawn_blocking(move || {
+        install_locked(
+            &runtime_handle,
+            &root,
+            &platform_for_task,
+            &artifact,
+            &app_for_task,
+        )
+    })
+    .await;
+
+    // 无论 join 成功与否都要释放单飞标记，否则一次 panic 会让按钮永久「安装中」。
+    end_install();
+
+    match joined {
+        Ok(Ok(())) => Ok(status_from_disk()),
+        Ok(Err(err)) => {
+            emit_progress(
+                &app,
+                &LemoInstallProgress {
+                    phase: "error".to_string(),
+                    version: RUNTIME_VERSION.to_string(),
+                    platform,
+                    downloaded_bytes: 0,
+                    total_bytes: 0,
+                    percent: 0,
+                    error: Some(err.clone()),
+                },
+            );
+            Err(err)
+        }
+        Err(join_err) => Err(format!("[lemo-runtime] 安装任务异常退出: {join_err}")),
+    }
+}
+
+fn install_locked(
+    runtime_handle: &tokio::runtime::Handle,
+    root: &Path,
+    platform: &str,
+    artifact: &LemoArtifact,
+    app: &AppHandle,
+) -> Result<(), String> {
+    fs::create_dir_all(root)
+        .map_err(|e| format!("[lemo-runtime] 无法创建 {}: {e}", root.display()))?;
+
+    if installed_state(root, platform, artifact).is_some() {
+        ulog_info!(
+            "[lemo-runtime] 已安装 v{} ({platform})，跳过",
+            RUNTIME_VERSION
+        );
+        return Ok(());
+    }
+
+    let lock_path = root.join("install.lock");
+    let opts = FileLockOptions {
+        // 另一个进程正在下 700MB 时不该无限等，但 30s 足够覆盖「刚启动还没释放」。
+        timeout: Duration::from_secs(30),
+        stale: Duration::from_secs(60),
+        poll: Duration::from_millis(200),
+    };
+
+    let mut throttle = ProgressThrottle::new(app.clone(), platform, artifact.size_bytes);
+
+    // mutator 的 T 用 `Result<(), String>` 承载业务错误：FileLockError 只有
+    // Busy/Io 两个变体，把「sha256 不匹配」这类文案塞进 Io 会丢掉语义。
+    let outcome = with_file_lock_blocking(&lock_path, opts, || {
+        // 清理必须在锁内：锁外清理会删掉另一个进程正在写的 staging 目录。
+        cleanup_abandoned(root);
+        // 拿到锁后重查：另一个进程可能刚装完。
+        if installed_state(root, platform, artifact).is_some() {
+            return Ok(Ok(()));
+        }
+        Ok(download_and_publish(
+            runtime_handle,
+            root,
+            platform,
+            artifact,
+            &mut throttle,
+        ))
+    });
+
+    match outcome {
+        Ok(business) => business,
+        Err(lock_err) => Err(format!("[lemo-runtime] 获取安装锁失败: {lock_err}")),
+    }
+}
+
+// ===== 下载 =====
+
+fn emit_progress(app: &AppHandle, payload: &LemoInstallProgress) {
+    let _ = app.emit(EVENT_PROGRESS, payload.clone());
+}
+
+struct ProgressThrottle {
+    app: AppHandle,
+    platform: String,
+    total: u64,
+    last_at: Instant,
+    last_percent: u8,
+}
+
+impl ProgressThrottle {
+    fn new(app: AppHandle, platform: &str, total: u64) -> Self {
+        Self {
+            app,
+            platform: platform.to_string(),
+            total,
+            last_at: Instant::now() - PROGRESS_THROTTLE,
+            last_percent: 255,
+        }
+    }
+
+    fn downloading(&mut self, downloaded: u64) {
+        let percent = if self.total == 0 {
+            0
+        } else {
+            ((downloaded.saturating_mul(100) / self.total) as u8).min(100)
+        };
+        if percent == self.last_percent || self.last_at.elapsed() < PROGRESS_THROTTLE {
+            return;
+        }
+        self.last_percent = percent;
+        self.last_at = Instant::now();
+        emit_progress(
+            &self.app,
+            &LemoInstallProgress {
+                phase: "downloading".to_string(),
+                version: RUNTIME_VERSION.to_string(),
+                platform: self.platform.clone(),
+                downloaded_bytes: downloaded,
+                total_bytes: self.total,
+                percent,
+                error: None,
+            },
+        );
+    }
+
+    fn phase(&self, phase: &str) {
+        emit_progress(
+            &self.app,
+            &LemoInstallProgress {
+                phase: phase.to_string(),
+                version: RUNTIME_VERSION.to_string(),
+                platform: self.platform.clone(),
+                downloaded_bytes: self.total,
+                total_bytes: self.total,
+                percent: 100,
+                error: None,
+            },
+        );
+    }
+}
+
+/// `reqwest::Client::new()` 被 clippy 封禁（系统代理会拦 localhost），这里本来就
+/// 走 `proxy_config` 的 builder；`allow` 是为了 builder 那行在别的规则下不误报。
+#[allow(clippy::disallowed_methods)]
+fn external_http_client(timeout: Duration) -> Result<reqwest::Client, String> {
+    let builder = reqwest::Client::builder()
+        .timeout(timeout)
+        .connect_timeout(CONNECT_TIMEOUT);
+    crate::proxy_config::build_client_with_proxy(builder)
+        .map_err(|e| format!("[lemo-runtime] 构建 HTTP 客户端失败: {e}"))
+}
+
+#[allow(clippy::disallowed_methods)]
+fn direct_http_client(timeout: Duration) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(timeout)
+        .connect_timeout(CONNECT_TIMEOUT)
+        .build()
+        .map_err(|e| format!("[lemo-runtime] 构建直连客户端失败: {e}"))
+}
+
+async fn download_to_file(
+    client: &reqwest::Client,
+    url: &str,
+    path: &Path,
+    timeout: Duration,
+    artifact: &LemoArtifact,
+    throttle: &mut ProgressThrottle,
+) -> Result<(), String> {
+    validate_download_url(url)?;
+    tokio::time::timeout(timeout, async {
+        let mut resp = client
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| format!("[lemo-runtime] 请求失败: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("[lemo-runtime] 下载失败: {e}"))?;
+        // CDN 会给 Content-Length；给了就必须和锁文件一致，尽早失败，别下完 700MB 才发现。
+        if let Some(len) = resp.content_length() {
+            if len != artifact.size_bytes {
+                return Err(format!(
+                    "[lemo-runtime] 远端体积 {} 与锁文件 {} 不一致",
+                    len, artifact.size_bytes
+                ));
+            }
+        }
+        let mut file = File::create(path)
+            .map_err(|e| format!("[lemo-runtime] 无法创建 {}: {e}", path.display()))?;
+        let mut hasher = Sha256::new();
+        let mut total = 0u64;
+        throttle.downloading(0);
+        while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|e| format!("[lemo-runtime] 读取响应失败: {e}"))?
+        {
+            total += chunk.len() as u64;
+            if total > artifact.size_bytes {
+                return Err("[lemo-runtime] 下载体积超出锁文件上限".to_string());
+            }
+            hasher.update(&chunk);
+            file.write_all(&chunk)
+                .map_err(|e| format!("[lemo-runtime] 写盘失败: {e}"))?;
+            throttle.downloading(total);
+        }
+        file.sync_all()
+            .map_err(|e| format!("[lemo-runtime] fsync 失败: {e}"))?;
+        if total != artifact.size_bytes {
+            return Err(format!(
+                "[lemo-runtime] 下载体积 {} 与锁文件 {} 不一致",
+                total, artifact.size_bytes
+            ));
+        }
+        let actual = format!("{:x}", hasher.finalize());
+        if actual != artifact.sha256 {
+            return Err(format!(
+                "[lemo-runtime] sha256 不匹配：期望 {}，实得 {actual}",
+                artifact.sha256
+            ));
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| "[lemo-runtime] 下载超时".to_string())?
+}
+
+/// 下载（首选代理 → 直连回退）→ 解包到 staging → 原子 rename 发布。
+/// 全程在同步上下文里跑（spawn_blocking 线程），异步段只在这里 block_on 一次。
+fn download_and_publish(
+    runtime_handle: &tokio::runtime::Handle,
+    root: &Path,
+    platform: &str,
+    artifact: &LemoArtifact,
+    throttle: &mut ProgressThrottle,
+) -> Result<(), String> {
+    let url = download_url(platform);
+    let archive = root.join(format!(".download-{RUNTIME_VERSION}-{platform}.tar.zst"));
+
+    runtime_handle
+        .block_on(async {
+            let preferred_err = match external_http_client(PREFERRED_DOWNLOAD_TIMEOUT) {
+                Ok(client) => match download_to_file(
+                    &client,
+                    &url,
+                    &archive,
+                    PREFERRED_DOWNLOAD_TIMEOUT,
+                    artifact,
+                    throttle,
+                )
+                .await
+                {
+                    Ok(()) => return Ok(()),
+                    Err(e) => {
+                        ulog_warn!("[lemo-runtime] 代理链路下载失败，改直连重试: {e}");
+                        Some(e)
+                    }
+                },
+                Err(e) => Some(e),
+            };
+            let _ = fs::remove_file(&archive);
+            let client = direct_http_client(DIRECT_DOWNLOAD_TIMEOUT)?;
+            download_to_file(
+                &client,
+                &url,
+                &archive,
+                DIRECT_DOWNLOAD_TIMEOUT,
+                artifact,
+                throttle,
+            )
+            .await
+            .map_err(|e| match preferred_err {
+                Some(first) => format!("{first}; 直连: {e}"),
+                None => e,
+            })
+        })
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&archive);
+        })?;
+
+    throttle.phase("extracting");
+    let staging = root.join(format!(".staging-{RUNTIME_VERSION}-{platform}"));
+    let _ = remove_any(&staging);
+    let extract_result = extract_archive(&archive, &staging, artifact);
+    let _ = fs::remove_file(&archive);
+    if let Err(err) = extract_result {
+        let _ = remove_any(&staging);
+        return Err(err);
+    }
+
+    let marker = InstalledMarker {
+        version: RUNTIME_VERSION.to_string(),
+        platform: platform.to_string(),
+        sha256: artifact.sha256.clone(),
+        size_bytes: artifact.size_bytes,
+        installed_at: chrono::Utc::now().to_rfc3339(),
+    };
+    if let Err(err) = fs::write(
+        marker_path(&staging),
+        serde_json::to_vec_pretty(&marker).unwrap_or_default(),
+    ) {
+        let _ = remove_any(&staging);
+        return Err(format!("[lemo-runtime] 写安装标记失败: {err}"));
+    }
+
+    // 原子发布：staging 与 target 同父目录，同卷 rename 是瞬间的。
+    // 不能用 `target.exists()` 探存在性：断链 symlink 返回 false，随后 rename 会
+    // 因为「目录已存在」失败（`pit_of_success.md` 的 fs-utils 红线）。
+    let target = target_dir(root);
+    if fs::symlink_metadata(&target).is_ok() {
+        if let Err(err) = remove_any(&target) {
+            let _ = remove_any(&staging);
+            return Err(format!(
+                "[lemo-runtime] 替换旧版本目录失败（可能被占用）: {err}"
+            ));
+        }
+    }
+    if let Err(err) = fs::rename(&staging, &target) {
+        let _ = remove_any(&staging);
+        return Err(format!("[lemo-runtime] 发布安装目录失败: {err}"));
+    }
+
+    // 旧版本清理：只留当前。删不掉（Windows 句柄占用）就留着，下次再试。
+    if let Ok(entries) = fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name == RUNTIME_VERSION || name.starts_with('.') || !entry.path().is_dir() {
+                continue;
+            }
+            if remove_any(&entry.path()).is_err() {
+                ulog_warn!("[lemo-runtime] 旧版本目录清理失败: {name}");
+            }
+        }
+    }
+
+    throttle.phase("installed");
+    ulog_info!(
+        "[lemo-runtime] 已安装 v{} ({platform}) → {}",
+        RUNTIME_VERSION,
+        target.display()
+    );
+    Ok(())
+}
+
+fn remove_any(path: &Path) -> std::io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+fn cleanup_abandoned(root: &Path) {
+    let Ok(entries) = fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with(".staging-") || name.starts_with(".download-") {
+            let _ = remove_any(&entry.path());
+        }
+    }
+}
+
+// ===== 解包 =====
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_windows_reserved_segment(segment: &str) -> bool {
+    let trimmed = segment.trim_end_matches([' ', '.']);
+    if trimmed != segment {
+        return true;
+    }
+    let upper = trimmed.to_ascii_uppercase();
+    let stem = upper.split('.').next().unwrap_or("");
+    matches!(stem, "CON" | "PRN" | "AUX" | "NUL")
+        || (stem.len() == 4
+            && (stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.as_bytes()[3].is_ascii_digit()
+            && stem.as_bytes()[3] != b'0')
+}
+
+/// 归档内相对路径 → 校验后的相对路径。只允许 `Normal` 组件（前导 `./` 被忽略）。
+///
+/// **这是第一道防线**：`../../x`、`/etc/x`、`C:\x` 全部在这里拒绝。
+/// 第二道是 `entry.unpack_in()`（它会 canonicalize 父目录再比对根），
+/// 第三道是链接统一最后创建时对 target 的归一化复核。
+fn validate_entry_path(raw: &Path) -> Result<PathBuf, String> {
+    let text = raw.to_string_lossy();
+    if text.contains('\\') || text.contains('\0') {
+        return Err(format!("归档条目含非法字符: {text}"));
+    }
+    // 不按平台门控：同一个归档会被各平台客户端校验，严格度必须一致，
+    // 否则「Linux 能装、Windows 拒绝」这类差异会变成难查的发布事故。
+    if text.contains(':') {
+        return Err(format!("归档条目含盘符或 ADS: {text}"));
+    }
+    let mut out = PathBuf::new();
+    let mut depth = 0usize;
+    for component in raw.components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(seg) => {
+                let seg = seg.to_string_lossy();
+                if seg.len() > 255 {
+                    return Err(format!("归档条目段名过长: {text}"));
+                }
+                #[cfg(windows)]
+                if is_windows_reserved_segment(&seg) {
+                    return Err(format!("归档条目是 Windows 保留名: {text}"));
+                }
+                depth += 1;
+                if depth > 64 {
+                    return Err(format!("归档条目路径过深: {text}"));
+                }
+                out.push(seg.as_ref());
+            }
+            _ => return Err(format!("归档条目是绝对路径: {text}")),
+        }
+    }
+    Ok(out)
+}
+
+/// 链接 target 归一化成一个「相对归档根」的路径。
+///
+/// tar 语义：符号链接的 target 相对**链接自身所在目录**；硬链接的 linkname
+/// 相对**归档根**。任何逃出根的 `..` 一律返回 None —— 这就是拒绝「链接指向
+/// 目录外」的地方。
+fn normalize_link_target(base_rel: &Path, target: &Path) -> Option<PathBuf> {
+    if target.is_absolute() {
+        return None;
+    }
+    let target_text = target.to_string_lossy();
+    if target_text.contains('\\') || target_text.contains('\0') {
+        return None;
+    }
+    // 同 validate_entry_path：跨平台严格度一致。
+    if target_text.contains(':') {
+        return None;
+    }
+    let mut stack: Vec<std::ffi::OsString> = base_rel
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => Some(s.to_os_string()),
+            _ => None,
+        })
+        .collect();
+    for component in target.components() {
+        match component {
+            Component::Normal(s) => stack.push(s.to_os_string()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                stack.pop()?;
+            }
+            _ => return None,
+        }
+    }
+    Some(stack.iter().collect::<PathBuf>())
+}
+
+fn unpacked_limit(artifact: &LemoArtifact) -> u64 {
+    if artifact.unpacked_bytes > 0 {
+        artifact.unpacked_bytes
+    } else {
+        artifact
+            .size_bytes
+            .saturating_mul(UNPACKED_BYTES_FALLBACK_FACTOR)
+    }
+}
+
+struct PendingLink {
+    rel: PathBuf,
+    /// tar 里原样的 target 字符串。符号链接按它创建，保留相对形式 ——
+    /// 用绝对路径创建会在 staging → target 的 rename 后全部悬空。
+    stored: PathBuf,
+    /// 归一化后相对归档根的路径，用于校验与硬链接解析。
+    resolved_rel: PathBuf,
+    is_symlink: bool,
+}
+
+fn extract_archive(archive: &Path, staging: &Path, artifact: &LemoArtifact) -> Result<(), String> {
+    fs::create_dir_all(staging)
+        .map_err(|e| format!("无法创建暂存目录 {}: {e}", staging.display()))?;
+
+    let file = File::open(archive).map_err(|e| format!("无法打开归档: {e}"))?;
+    let decoder = zstd::stream::read::Decoder::new(BufReader::new(file))
+        .map_err(|e| format!("zstd 解码器初始化失败: {e}"))?;
+    let mut tar = tar::Archive::new(decoder);
+    // 同路径重复条目直接失败：覆盖语义会让「后写的赢」，是解包攻击的常见落点。
+    tar.set_overwrite(false);
+    tar.set_preserve_permissions(false);
+    tar.set_preserve_mtime(false);
+    tar.set_unpack_xattrs(false);
+
+    let limit = unpacked_limit(artifact);
+    let mut written = 0u64;
+    let mut count = 0usize;
+    // 链接最后建：先建链接再解后续条目，等于把「链接指向树外 + 后续条目往里写」
+    // 这条经典逃逸路径原样打开。
+    let mut links: Vec<PendingLink> = Vec::new();
+
+    let entries = tar
+        .entries()
+        .map_err(|e| format!("读取归档目录失败: {e}"))?;
+    for entry in entries {
+        let mut entry = entry.map_err(|e| format!("读取归档条目失败: {e}"))?;
+        count += 1;
+        if count > MAX_ARCHIVE_ENTRIES {
+            return Err(format!("归档条目数超过上限 {MAX_ARCHIVE_ENTRIES}"));
+        }
+        let raw_path = entry
+            .path()
+            .map_err(|e| format!("条目路径不可读: {e}"))?
+            .into_owned();
+        let rel = validate_entry_path(&raw_path)?;
+        let kind = entry.header().entry_type();
+
+        if rel.as_os_str().is_empty() {
+            // `tar -C dir .` 的归档首条目是 `./`（目录根标记），没有实体内容。
+            if !kind.is_dir() {
+                return Err("归档根条目不是目录".to_string());
+            }
+            continue;
+        }
+
+        if kind.is_dir() || kind.is_file() {
+            let size = entry
+                .header()
+                .size()
+                .map_err(|e| format!("条目大小不可读: {e}"))?;
+            written = written
+                .checked_add(size)
+                .ok_or_else(|| "解包体积溢出".to_string())?;
+            if written > limit {
+                return Err(format!("解包体积超过上限 {limit} 字节"));
+            }
+            let ok = entry
+                .unpack_in(staging)
+                .map_err(|e| format!("解包 {} 失败: {e}", rel.display()))?;
+            if !ok {
+                return Err(format!("归档条目逃出目标目录: {}", rel.display()));
+            }
+        } else if kind.is_symlink() || kind.is_hard_link() {
+            let Some(target) = entry
+                .link_name()
+                .map_err(|e| format!("链接目标不可读: {e}"))?
+            else {
+                return Err(format!("链接条目缺少目标: {}", rel.display()));
+            };
+            let base = if kind.is_symlink() {
+                rel.parent().unwrap_or(Path::new("")).to_path_buf()
+            } else {
+                PathBuf::new()
+            };
+            let resolved_rel = normalize_link_target(&base, &target).ok_or_else(|| {
+                format!(
+                    "链接 {} 指向目录外: {}",
+                    rel.display(),
+                    target.display()
+                )
+            })?;
+            links.push(PendingLink {
+                rel,
+                stored: target.into_owned(),
+                resolved_rel,
+                is_symlink: kind.is_symlink(),
+            });
+        } else {
+            return Err(format!(
+                "归档条目类型不受支持（fifo/device/socket）: {}",
+                rel.display()
+            ));
+        }
+    }
+
+    for link in links {
+        let dest = staging.join(&link.rel);
+        let resolved = staging.join(&link.resolved_rel);
+        // 硬链接只能指向归档内已落盘的常规文件。用 symlink_metadata 而不是
+        // is_file()：后者会跟随链接，而我们要的正是「不跟随」。
+        if !link.is_symlink {
+            match fs::symlink_metadata(&resolved) {
+                Ok(meta) if meta.is_file() => {}
+                _ => {
+                    return Err(format!(
+                        "硬链接目标不存在或不是常规文件: {}",
+                        link.rel.display()
+                    ))
+                }
+            }
+        }
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("创建链接父目录失败: {e}"))?;
+        }
+        create_link(&link, &resolved, &dest)?;
+    }
+
+    if !staging.join("library").is_dir() {
+        return Err("归档里没有 library/ 目录 —— 载荷布局与预期不符".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn create_link(link: &PendingLink, _resolved: &Path, dest: &Path) -> Result<(), String> {
+    if fs::symlink_metadata(dest).is_ok() {
+        return Err(format!("链接目标已存在: {}", dest.display()));
+    }
+    // 符号链接与硬链接都用 symlink：与 tar 的「target 是路径字符串」语义一致，
+    // 且 `stored` 是相对形式，rename 到最终目录后依然有效。
+    std::os::unix::fs::symlink(&link.stored, dest)
+        .map_err(|e| format!("创建链接 {} 失败: {e}", dest.display()))
+}
+
+/// Windows 上普通用户建 symlink 需要开发者模式 / 组策略放行。降级链：
+/// 符号链接 → 文件 hardlink → 拷贝；目录链接 → 跳过并记日志。
+///
+/// 目录链接只可能来自「在 macOS 上打的 win32 包」，而配包脚本会对 Windows
+/// 目标用 `tar --dereference`，正常产物里不该有目录链接。真遇到了，跳过比
+/// 递归拷贝一棵可能很大的子树安全。
+#[cfg(not(unix))]
+fn create_link(link: &PendingLink, resolved: &Path, dest: &Path) -> Result<(), String> {
+    if fs::symlink_metadata(dest).is_ok() {
+        return Err(format!("链接目标已存在: {}", dest.display()));
+    }
+    let is_dir = resolved.is_dir();
+    let symlink_result = if is_dir {
+        std::os::windows::fs::symlink_dir(&link.stored, dest)
+    } else {
+        std::os::windows::fs::symlink_file(&link.stored, dest)
+    };
+    if symlink_result.is_ok() {
+        return Ok(());
+    }
+    if is_dir {
+        ulog_warn!(
+            "[lemo-runtime] 无法创建目录链接，已跳过: {}",
+            dest.display()
+        );
+        return Ok(());
+    }
+    // 硬链接条目本来就该是硬链接；符号链接建不出来时用硬链接/拷贝顶上。
+    fs::hard_link(resolved, dest).or_else(|_| {
+        fs::copy(resolved, dest)
+            .map(|_| ())
+            .map_err(|e| format!("复制链接目标失败: {e}"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_escaping_entry_paths() {
+        for bad in ["../x", "/etc/passwd", "a/../../x", "C:/x", "a\\b"] {
+            assert!(
+                validate_entry_path(Path::new(bad)).is_err(),
+                "{bad} 必须被拒绝"
+            );
+        }
+    }
+
+    #[test]
+    fn accepts_normal_and_dot_relative_paths() {
+        assert_eq!(
+            validate_entry_path(Path::new("./library/core/tts/x.onnx")).unwrap(),
+            PathBuf::from("library/core/tts/x.onnx")
+        );
+        assert!(validate_entry_path(Path::new("./"))
+            .unwrap()
+            .as_os_str()
+            .is_empty());
+    }
+
+    #[test]
+    fn symlink_targets_resolve_against_their_own_directory() {
+        // library/.venv/bin/python -> python3.12（同目录）
+        assert_eq!(
+            normalize_link_target(Path::new("library/.venv/bin"), Path::new("python3.12")),
+            Some(PathBuf::from("library/.venv/bin/python3.12"))
+        );
+        // 逃出根：拒绝
+        assert_eq!(
+            normalize_link_target(Path::new("library"), Path::new("../../etc/passwd")),
+            None
+        );
+        assert_eq!(
+            normalize_link_target(Path::new("library"), Path::new("/etc/passwd")),
+            None
+        );
+    }
+
+    #[test]
+    fn hardlink_targets_resolve_against_archive_root() {
+        assert_eq!(
+            normalize_link_target(Path::new(""), Path::new("library/x")),
+            Some(PathBuf::from("library/x"))
+        );
+    }
+
+    #[test]
+    fn windows_reserved_names_are_recognized() {
+        for name in ["CON", "nul", "COM1", "LPT9", "trail. "] {
+            assert!(is_windows_reserved_segment(name), "{name} 应被识别");
+        }
+        for name in ["console", "COM0", "LPT", "library"] {
+            assert!(!is_windows_reserved_segment(name), "{name} 不该被拦");
+        }
+    }
+}

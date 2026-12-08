@@ -95,6 +95,12 @@ trash = "5.2.3"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 sha2 = "0.10"
 zip = { version = "2.4.2", default-features = false, features = ["deflate-zlib"] }
+# lemo 运行时按需下载（lemo_runtime.rs）：载荷里有 1049 个 symlink，zip 保不住，
+# 用 `.tar.zst`。两个 crate 都已在 Cargo.lock 的传递依赖树里（zip/tauri-plugin-updater
+# 引入 tar，tantivy-sstable/zip 引入 zstd），声明成直接依赖不新增 crate。
+# `zstd` 关掉默认 feature：只要解码，不需要 legacy 格式与 dictionary builder。
+zstd = { version = "0.13.3", default-features = false }
+tar = "0.4.45"
 
 # Pattern 5: stale-lock recovery needs `kill(pid, 0)` for liveness probing on Unix.
 # The `signal` feature pulls in just `nix::sys::signal::kill` + `nix::unistd::Pid`,

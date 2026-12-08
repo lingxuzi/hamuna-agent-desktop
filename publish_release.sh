@@ -281,6 +281,47 @@ FOUND_TARGETS=()
 [ -n "$ARM_DMG" ] || [ -n "$ARM_TAR" ] && FOUND_TARGETS+=("aarch64-apple-darwin")
 [ -n "$INTEL_DMG" ] || [ -n "$INTEL_TAR" ] && FOUND_TARGETS+=("x86_64-apple-darwin")
 
+# ========================================
+# lemo 运行时预检：安装包已不再携带这份 ~700MB 载荷，用户是首次使用时才下载。
+# 客户端拿 src/shared/lemo-runtime.json 里钉死的 version + sha256 去校验，
+# 所以「锁文件里有条目、远端取不到/长度不对」= 用户点下载必然失败。
+# 缺条目同样中止：那样视频渲染在所有平台都不可用，等于发了一个功能缺失的版本。
+# ========================================
+echo -e "${BLUE}[3.5/7] lemo 运行时预检...${NC}"
+if [ "${SKIP_LEMO_RUNTIME_PRECHECK:-0}" = "1" ]; then
+    echo -e "  ${YELLOW}⚠️${NC} SKIP_LEMO_RUNTIME_PRECHECK=1，跳过"
+else
+    LEMO_LOCK="${PROJECT_DIR}/src/shared/lemo-runtime.json"
+    LEMO_VERSION=$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$LEMO_LOCK") || {
+        echo -e "  ${RED}✗${NC} 无法读取 ${LEMO_LOCK}"; exit 1; }
+    LEMO_PLATFORMS=$(node -e 'process.stdout.write(Object.keys(require(process.argv[1]).artifacts).join(" "))' "$LEMO_LOCK")
+    if [ -z "$LEMO_PLATFORMS" ]; then
+        echo -e "  ${RED}✗${NC} 锁文件里没有任何平台产物 → 视频渲染在所有平台都不可用"
+        echo -e "    先跑 scripts/package_lemo_runtime.mjs + ./publish_lemo_runtime.sh"
+        echo -e "    确认要发一个无视频渲染的版本时，设 SKIP_LEMO_RUNTIME_PRECHECK=1 重跑。"
+        exit 1
+    fi
+    LEMO_PREFLIGHT_FAILED=0
+    for p in $LEMO_PLATFORMS; do
+        url="${DOWNLOAD_BASE_URL}/runtimes/lemo/${LEMO_VERSION}/${p}.tar.zst"
+        expected=$(node -e 'process.stdout.write(String(require(process.argv[1]).artifacts[process.argv[2]].sizeBytes))' "$LEMO_LOCK" "$p")
+        headers=$(curl -sS -I "$url" 2>/dev/null || true)
+        code=$(echo "$headers" | head -1 | awk '{print $2}')
+        actual=$(echo "$headers" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}' | tail -1)
+        if [ "$code" = "200" ] && [ "$actual" = "$expected" ]; then
+            echo -e "  ${GREEN}✓${NC} ${p} (${actual} bytes)"
+        else
+            echo -e "  ${RED}✗${NC} ${p}: HTTP ${code:-?} Content-Length ${actual:-无}，期望 ${expected}"
+            echo -e "     ${url}"
+            LEMO_PREFLIGHT_FAILED=1
+        fi
+    done
+    if [ "$LEMO_PREFLIGHT_FAILED" -ne 0 ]; then
+        echo -e "${RED}lemo 运行时预检失败：先 ./publish_lemo_runtime.sh 再发 App${NC}"
+        exit 1
+    fi
+fi
+
 echo ""
 
 # ========================================

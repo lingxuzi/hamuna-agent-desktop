@@ -2576,6 +2576,7 @@ dependencies = [
  "sysinfo",
  "tantivy",
  "tantivy-jieba",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-nspanel",
@@ -2601,6 +2602,7 @@ dependencies = [
  "windows-sys 0.59.0",
  "wry",
  "zip 2.4.2",
+ "zstd",
 ]
 
 [[package]]
