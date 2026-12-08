@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, Image as ImageIcon, Play, PlugZap, RefreshCw, Wallet, X } from 'lucide-react';
+import { ExternalLink, Image as ImageIcon, Play, PlugZap, RefreshCw, X } from 'lucide-react';
 
 import type {
   VideoCanvasAsset,
@@ -40,15 +40,20 @@ import VideoCanvasConnectDialog from './VideoCanvasConnectDialog';
 /** 一小时内的「新」用陶土色点标记；超过就不再提醒。 */
 const FRESH_MS = 60 * 60 * 1000;
 
+/**
+ * 平台状态 → 胶囊语义色。进行中=蓝、成功=绿、失败=红、超时=琥珀、还没轮到 /
+ * 已取消=灰。颜色说的是「平台那边处于哪一段」，不参与「要不要我现在动手」的
+ * 排序，所以与台账行的 `.ops-chip` 共用同一套 class，不再另养一份。
+ */
 const STATUS_TONE: Record<VideoCanvasTaskStatus, string> = {
-  pending: 'queued',
-  queued: 'queued',
-  running: 'running',
-  finalizing: 'running',
-  succeeded: 'ok',
-  failed: 'bad',
-  canceled: 'muted',
-  expired: 'muted',
+  pending: 'mut',
+  queued: 'mut',
+  running: 'info',
+  finalizing: 'info',
+  succeeded: 'good',
+  failed: 'crit',
+  canceled: 'mut',
+  expired: 'warn',
 };
 
 export default function OpsMediaCenter() {
@@ -111,30 +116,6 @@ export default function OpsMediaCenter() {
     return buildHeatmapWeeks(media.activity.start, media.activity.end, days);
   }, [media.activity]);
 
-  // 星期标注（行）、月份刻度（列顶）：用 Intl 按界面语言出窄名，不写死中文。
-  // 热力图周一为第一行；2024-01-01 恰好是周一，作取名的锚点。
-  const weekdayLabels = useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
-    const base = Date.UTC(2024, 0, 1);
-    return [0, 2, 4].map((d) => fmt.format(new Date(base + d * 86400000)));
-  }, [locale]);
-
-  const monthLabels = useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(locale, { month: 'short' });
-    const out: { week: number; label: string }[] = [];
-    let last = -1;
-    heatmap.forEach((week, wi) => {
-      const first = week.cells.find((c) => c !== null);
-      if (!first) return;
-      const m = Number(first.date.slice(5, 7));
-      if (m !== last) {
-        out.push({ week: wi, label: fmt.format(new Date(Date.UTC(2000, m - 1, 1))) });
-        last = m;
-      }
-    });
-    return out;
-  }, [heatmap, locale]);
-
   const openAsset = useCallback((asset: VideoCanvasAsset) => {
     // 作品地址是稳定公开 URL（后端注释明确「key 不可猜测，不做鉴权」），
     // 交给系统浏览器比在 WebView 里嵌 <img>/<video> 更省事，也不受 CSP 影响。
@@ -145,8 +126,12 @@ export default function OpsMediaCenter() {
   // 挂载时取一次当参照。面板长时间挂着未刷新时提示会偏旧，新鲜度提示本身不是数据。
   const [openAt] = useState(() => Date.now());
   const { tasks, assets, stats } = media;
-  const newest = assets[0]?.createdAt ? Date.parse(assets[0].createdAt) : 0;
-  const isFresh = newest > 0 && openAt - newest < FRESH_MS;
+  // 「刚生成」按每件作品各自算，不是整页一个开关：一小时里连出两条图和一条视频
+  // 是常态，只有刚出的那几格该亮。徽章压在格子里，不占卡头。
+  const isFresh = (createdAt: string) => {
+    const ts = Date.parse(createdAt);
+    return Number.isFinite(ts) && openAt - ts < FRESH_MS;
+  };
 
   // 未连接：一张引导卡。图标 + 主文案 + 主按钮（不是顶栏那颗小胶囊），
   // 主按钮就地完成连接 —— 用户在这一屏就能连上，不必先回顶栏。
@@ -195,143 +180,143 @@ export default function OpsMediaCenter() {
     tasks.length === 0;
 
   // 余额是这一页唯一「可操作」的数字（其余都是历史统计），所以单独一张卡：
-  // 左边余额，右边刷新 + 充值。统计带里再塞一格会让 4 列变 5 列。
+  // 标题 + 大数字 + 卡底两个动作。统计带里再塞一格会让 4 列变 5 列。
+  // 动作沉到卡底（margin-top:auto）而不是紧跟数字 —— 与统计卡并排时两张卡同高，
+  // 按钮贴底才对齐成一条线。
   const balanceCard = (
     <section className="ops-card ops-media-balance">
-      <div className="ops-media-balance-main">
-        <span className="ops-media-balance-label">{t('ops.media.credits')}</span>
-        <span className="ops-media-balance-value">
-          {vc.credits === null ? '—' : formatInteger(vc.credits, locale)}
-        </span>
+      <div className="ops-card-head">
+        <h2>{t('ops.media.credits')}</h2>
       </div>
-      <span className="ops-sp" />
-      <button
-        type="button"
-        className="ops-ghost"
-        onClick={() => void vc.refreshCredits()}
-        aria-label={t('ops.media.refreshCredits')}
-        title={t('ops.media.refreshCredits')}
-      >
-        <RefreshCw size={14} aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        className="ops-act solid"
-        onClick={openTopUp}
-        disabled={!topUpUrl || !vc.connected}
-      >
-        <Wallet size={14} aria-hidden="true" />
-        {t('ops.media.topUp')}
-      </button>
+      <div className="ops-media-balance-value">
+        {vc.credits === null ? '—' : formatInteger(vc.credits, locale)}
+      </div>
+      <div className="ops-media-balance-acts">
+        <button
+          type="button"
+          className="ops-act sm"
+          onClick={() => void vc.refreshCredits()}
+          disabled={!vc.connected}
+        >
+          <RefreshCw size={12} aria-hidden="true" />
+          {t('ops.media.refreshCredits')}
+        </button>
+        <button
+          type="button"
+          className="ops-act sm"
+          onClick={openTopUp}
+          disabled={!topUpUrl || !vc.connected}
+        >
+          {t('ops.media.topUp')}
+        </button>
+      </div>
     </section>
   );
 
   if (isEmpty) {
     return (
       <div className="ops-media">
-        <section className="ops-card ops-media-intro">
-          <span className="ops-media-intro-icon" aria-hidden="true">
-            <ImageIcon size={22} />
-          </span>
-          <h2 className="ops-media-intro-title">{t('ops.media.emptyTitle')}</h2>
-          <p className="ops-media-intro-desc">{t('ops.media.emptyDesc')}</p>
-          <div className="ops-acts">
+        {balanceCard}
+        <section className="ops-card">
+          <div className="ops-card-head">
+            <h2>{t('ops.media.emptyTitle')}</h2>
+            <span className="ops-sp" />
             <button
               type="button"
-              className="ops-act"
+              className="ops-act sm"
               onClick={() => void media.refresh()}
               disabled={media.loading}
             >
               <RefreshCw
-                size={14}
+                size={12}
                 aria-hidden="true"
                 className={media.loading ? 'ops-spin' : ''}
               />
               {t('ops.media.refresh')}
             </button>
           </div>
+          <p className="ops-empty">{t('ops.media.emptyDesc')}</p>
         </section>
-        {balanceCard}
       </div>
     );
   }
 
   return (
     <div className="ops-media">
-      {balanceCard}
-      {/* 统计带：一行四个数，口径来自平台 /me/stats（排除试跑）。
-          标题写「生成统计」而不是「媒体中心」—— 胶囊已经说明了这一页是什么，
-          卡里再重复一遍等于白占一行。 */}
-      <section className="ops-card ops-media-stats">
-        <div className="ops-media-head">
-          <h2>{t('ops.media.statsLabel')}</h2>
-          <span className="ops-sp" />
-          <button
-            type="button"
-            className="ops-ghost"
-            onClick={() => void media.refresh()}
-            disabled={media.loading}
-            aria-label={t('ops.media.refresh')}
-            title={t('ops.media.refresh')}
-          >
-            <RefreshCw size={14} aria-hidden="true" className={media.loading ? 'ops-spin' : ''} />
-          </button>
-        </div>
-        <dl className="ops-media-metrics">
-          <div>
-            <dt>{t('ops.media.total')}</dt>
-            <dd>{stats ? formatInteger(stats.total, locale) : '—'}</dd>
+      {/* 顶部两列：余额（1fr）+ 统计（1.7fr）。余额是「能不能生成」，
+          统计是「生成过什么」—— 一眼扫完这两个才需要往下滚。 */}
+      <div className="ops-media-top">
+        {balanceCard}
+        {/* 统计带：一行四个数，口径来自平台 /me/stats（排除试跑）。
+            标题写「生成统计」而不是「媒体中心」—— 胶囊已经说明了这一页是什么，
+            卡里再重复一遍等于白占一行。 */}
+        <section className="ops-card ops-media-stats">
+          <div className="ops-card-head">
+            <h2>{t('ops.media.statsLabel')}</h2>
+            <span className="ops-sp" />
+            <button
+              type="button"
+              className="ops-act sm"
+              onClick={() => void media.refresh()}
+              disabled={media.loading}
+            >
+              <RefreshCw size={12} aria-hidden="true" className={media.loading ? 'ops-spin' : ''} />
+              {t('ops.media.refresh')}
+            </button>
           </div>
-          <div>
-            <dt>{t('ops.media.last7d')}</dt>
-            <dd>{stats ? formatInteger(stats.last7d, locale) : '—'}</dd>
-          </div>
-          <div>
-            <dt>{t('ops.media.spent')}</dt>
-            <dd>{stats ? formatInteger(stats.spentCredits, locale) : '—'}</dd>
-          </div>
-          <div>
-            <dt>{t('ops.media.canvases')}</dt>
-            <dd>{stats ? formatInteger(stats.canvasCount, locale) : '—'}</dd>
-          </div>
-        </dl>
-        {media.error && (
-          <p className="ops-media-error">{t('ops.media.readFailed', { reason: media.error })}</p>
-        )}
-      </section>
+          <dl className="ops-media-metrics">
+            <div>
+              <dd>{stats ? formatInteger(stats.total, locale) : '—'}</dd>
+              <dt>{t('ops.media.total')}</dt>
+            </div>
+            <div>
+              <dd>{stats ? formatInteger(stats.last7d, locale) : '—'}</dd>
+              <dt>{t('ops.media.last7d')}</dt>
+            </div>
+            <div>
+              <dd>{stats ? formatInteger(stats.spentCredits, locale) : '—'}</dd>
+              <dt>{t('ops.media.spent')}</dt>
+            </div>
+            <div>
+              <dd>{stats ? formatInteger(stats.canvasCount, locale) : '—'}</dd>
+              <dt>{t('ops.media.canvases')}</dt>
+            </div>
+          </dl>
+          {media.error && (
+            <p className="ops-media-error">{t('ops.media.readFailed', { reason: media.error })}</p>
+          )}
+        </section>
+      </div>
 
-      {/* 进行中：平台 ?status=active 的唯一非终态列表。空时整块收起。 */}
+      {/* 进行中：平台 ?status=active 的唯一非终态列表。空时整块收起。
+          每行是一条发丝线分隔的表格行，不是独立的小盒子 —— 这一块是「队列」，
+          盒子会让它读起来像一堆并列的卡。 */}
       {tasks.length > 0 && (
         <section className="ops-card">
-          <div className="ops-media-head">
+          <div className="ops-card-head">
             <h2>{t('ops.media.running', { count: tasks.length })}</h2>
           </div>
           <ul className="ops-media-tasks">
             {tasks.map((task) => (
               <li key={task.id} className="ops-media-task">
-                <span className={`ops-media-tone ops-media-tone-${STATUS_TONE[task.status]}`}>
+                <span className={`ops-chip ${STATUS_TONE[task.status]}`}>
                   {t(`ops.media.status.${task.status}`)}
                 </span>
                 <span className="ops-media-task-kind">
                   {t(`ops.media.kind.${task.kind}`)}
                 </span>
                 <span className="ops-media-task-model">{task.modelId}</span>
-                <span className="ops-sp" />
-                {/* 平台不给进度时写「等待中」，不给一条 0% 的假进度条；有进度就给
+                {/* 平台不给进度就留一条空槽，不画一条 0% 的假进度；有进度就给
                     一条细条 + 百分比，比一个孤零零的「62%」更容易读。 */}
-                <span className="ops-media-task-progress">
-                  {task.progress === null ? (
-                    <span className="ops-media-task-wait">{t('ops.media.waiting')}</span>
-                  ) : (
-                    <>
-                      <span className="ops-media-bar" aria-hidden="true">
-                        <span style={{ width: `${clampPct(task.progress)}%` }} />
-                      </span>
-                      <span className="ops-media-task-pct">
-                        {t('ops.media.progress', { value: task.progress })}
-                      </span>
-                    </>
+                <span className="ops-media-bar" aria-hidden="true">
+                  {task.progress !== null && (
+                    <span style={{ width: `${clampPct(task.progress)}%` }} />
                   )}
+                </span>
+                <span className="ops-media-task-pct">
+                  {task.progress === null
+                    ? t('ops.media.waiting')
+                    : t('ops.media.progress', { value: task.progress })}
                 </span>
               </li>
             ))}
@@ -339,12 +324,12 @@ export default function OpsMediaCenter() {
         </section>
       )}
 
-      {/* 最近作品：图与视频混排，按真实生成时间倒序（合并规则在服务端）。 */}
+      {/* 最近作品：图与视频混排，按真实生成时间倒序（合并规则在服务端）。
+          日期 / 时长压在格子底部的渐变遮罩里，不占格子外的一行 —— 一行
+          元信息会把 8 格的网格撑成两倍高，还把格子和它的说明隔开。 */}
       <section className="ops-card">
-        <div className="ops-media-head">
+        <div className="ops-card-head">
           <h2>{t('ops.media.recent')}</h2>
-          <span className="ops-sp" />
-          {isFresh && <span className="ops-media-fresh">{t('ops.media.fresh')}</span>}
         </div>
         {assets.length === 0 ? (
           <p className="ops-empty">{t('ops.media.noAssets')}</p>
@@ -371,31 +356,35 @@ export default function OpsMediaCenter() {
                         }}
                       />
                       <span className="ops-media-play" aria-hidden="true">
-                        <Play size={14} />
+                        <Play size={14} fill="currentColor" />
                       </span>
                     </>
                   ) : (
                     <img src={thumbUrl(asset)} alt="" loading="lazy" />
                   )}
-                </button>
-                <span className="ops-media-tile-meta">
-                  <span>{shortDate(asset.createdAt, locale)}</span>
-                  {asset.durationMs > 0 && (
-                    <span>{formatDuration(asset.durationMs)}</span>
+                  {isFresh(asset.createdAt) && (
+                    <span className="ops-chip ops-media-fresh">{t('ops.media.fresh')}</span>
                   )}
-                </span>
+                  <span className="ops-media-tile-meta">
+                    <span>{shortDate(asset.createdAt, locale)}</span>
+                    {asset.durationMs > 0 && (
+                      <span>{formatDuration(asset.durationMs)}</span>
+                    )}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      {/* 生成节奏：一张真正的日历热力图 —— 左侧星期、顶部月份、底部色阶图例、
-          右上「近 N 周 · N 次」。整图用一个 CSS grid 排，行=星期、列=周，
-          保证星期标签和格子严丝合缝，不用手工猜偏移。补格逻辑在 mediaHeatmap.ts。 */}
+      {/* 生成节奏：一张日历热力图 —— 一列一周、每列 7 格（周一在上），底部色阶
+          图例，右上「近 N 周 · N 次」。不标星期和月份：这两排标签会把 12 周压成
+          一个需要逐字读的小表格，而这张图要回答的只是「密不密、稳不稳」，卡头
+          的「近 12 周」已经给了时间范围。补格逻辑在 mediaHeatmap.ts。 */}
       {heatmap.length > 0 && (
         <section className="ops-card">
-          <div className="ops-media-head">
+          <div className="ops-card-head">
             <h2>{t('ops.media.activity')}</h2>
             <span className="ops-sp" />
             <span className="ops-media-heat-meta">
@@ -405,48 +394,22 @@ export default function OpsMediaCenter() {
               })}
             </span>
           </div>
-          <div className="ops-media-heat-scroll">
-            <div
-              className="ops-media-heat"
-              role="img"
-              aria-label={t('ops.media.activity')}
-              style={{
-                gridTemplateColumns: `auto repeat(${heatmap.length}, var(--ops-media-cell))`,
-              }}
-            >
-              {monthLabels.map((m) => (
-                <span
-                  key={`m-${m.week}`}
-                  className="ops-media-month"
-                  style={{ gridColumn: m.week + 2, gridRow: 1 }}
-                >
-                  {m.label}
-                </span>
-              ))}
-              {[0, 1, 2, 3, 4, 5, 6].map((r) => (
-                <span
-                  key={`d-${r}`}
-                  className="ops-media-weekday"
-                  style={{ gridColumn: 1, gridRow: r + 2 }}
-                >
-                  {r % 2 === 0 && r <= 4 ? weekdayLabels[r / 2] : ''}
-                </span>
-              ))}
-              {heatmap.map((week, wi) =>
-                week.cells.map((cell, ci) => (
+          <div className="ops-media-heat" role="img" aria-label={t('ops.media.activity')}>
+            {heatmap.map((week, wi) => (
+              <div key={wi} className="ops-media-week">
+                {week.cells.map((cell, ci) => (
                   <span
-                    key={`${wi}-${ci}`}
+                    key={ci}
                     className={`ops-media-cell ${cell ? `lv-${cell.level}` : 'lv-none'}`}
-                    style={{ gridColumn: wi + 2, gridRow: ci + 2 }}
                     title={
                       cell
                         ? t('ops.media.cellTitle', { date: cell.date, count: cell.count })
                         : undefined
                     }
                   />
-                )),
-              )}
-            </div>
+                ))}
+              </div>
+            ))}
           </div>
           <div className="ops-media-heat-legend" aria-hidden="true">
             <span className="ops-media-legend-label">{t('ops.media.legendLow')}</span>

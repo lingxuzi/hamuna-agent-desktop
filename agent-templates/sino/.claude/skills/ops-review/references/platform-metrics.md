@@ -108,6 +108,31 @@ hamuna browser net --match 'overview/dashboard' --index 0
 游标分页：`has_more` + `max_cursor`。**翻页 = 页面自己发请求**，
 所以要在页面上点「下一页 / 滚动」，再对每条响应做 `net --index`。
 
+### 曝光量（`--impressions`）：单作品这一层还没有端点
+
+曝光量是「平台把这条推给了多少次」，和 `--views`（点了多少次进来看）是两个口径。
+复盘靠两者之比（点击率）把三种情况分开：没给量、给了量没人点、点了没看完。
+
+**这份清单里没有任何一个端点确认给过单作品的曝光量。** 账号级的
+`overview/dashboard` 是日指标（见上一节），不是单作品的；`work_list` 的
+`items[].metrics` 里也没有曝光字段。
+
+要采就现场找，按「核实一次」那套流程：
+
+```bash
+# 打开某一条作品的数据详情页，不是作品列表页
+hamuna browser open https://creator.douyin.com/creator-micro/data-center/content
+hamuna browser net --match '<端点关键字>'
+```
+
+候选字段名（**都未核实**，别按名字硬套）：`show_count` / `exposure_count` /
+`impression_count` / `exposure_cnt`。读到真实响应后，把字段名、端点、日期写进本节，
+并删掉这一段「未核实」。
+
+**采不到就留给 `null`，不要拿播放量冒充曝光。** 两者相等时点击率永远是 100%，
+而 100% 不是「点击率很高」，是「这个数不存在」。没有曝光，交叉判据只跑后三段
+（完播 / 互动），前面那两段判不了 —— 判不了就说判不了。
+
 ### 视频号 · 粉丝趋势 + 作品列表
 
 - 页面：`https://channels.weixin.qq.com/platform`

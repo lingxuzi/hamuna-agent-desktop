@@ -292,6 +292,14 @@ export interface WorkspaceFileService {
    *  name, revoke }`. Caller MUST call `revoke()` on cleanup to free the
    *  object URL. */
   readFileAsBlobUrl(args: { path: string }): Promise<BlobUrlHandle>;
+  /** [requires workspace] Downscaled thumbnail as a `data:` URL (最长边 = `size`).
+   *  Rust decodes + resizes + re-encodes to JPEG, so the renderer receives a few
+   *  KB instead of the original bitmap. List surfaces (ops materials, galleries)
+   *  MUST use this instead of `readFileAsBlobUrl` — reading originals and letting
+   *  CSS shrink them decodes every full-size image in the webview and freezes the
+   *  panel once a folder holds more than a handful of photos. Rejects for
+   *  non-image / oversized / undecodable files; callers fall back to a type icon. */
+  readThumbnail(args: { path: string; size?: number }): Promise<{ dataUrl: string }>;
   /** [workspace-free] Read an absolute local file as a Blob URL (for image preview). */
   readLocalFileAsBlobUrl(args: { fullPath: string; workspace?: string | null }): Promise<BlobUrlHandle>;
   /** [requires workspace] Save edited content back to a workspace file.
@@ -661,6 +669,18 @@ export function useWorkspaceFileService(workspacePath: string | null): Workspace
     [requireWorkspace, invokeIfTauri],
   );
 
+  const readThumbnail: WorkspaceFileService['readThumbnail'] = useCallback(
+    async ({ path, size }) => {
+      const ws = requireWorkspace();
+      const result = await invokeIfTauri<{ data: string; mimeType: string }>(
+        'cmd_workspace_thumbnail',
+        { workspace: ws, path, size: size ?? null },
+      );
+      return { dataUrl: `data:${result.mimeType};base64,${result.data}` };
+    },
+    [requireWorkspace, invokeIfTauri],
+  );
+
   const readLocalFileAsBlobUrl: WorkspaceFileService['readLocalFileAsBlobUrl'] = useCallback(
     async ({ fullPath, workspace }) => {
       const result = await downloadLocalFile({ fullPath, workspace });
@@ -768,6 +788,7 @@ export function useWorkspaceFileService(workspacePath: string | null): Workspace
       downloadLocalFileBytes,
       checkPaths,
       readFileAsBlobUrl,
+      readThumbnail,
       readLocalFileAsBlobUrl,
       saveFile,
       readClaudeMd,
@@ -806,6 +827,7 @@ export function useWorkspaceFileService(workspacePath: string | null): Workspace
       downloadLocalFileBytes,
       checkPaths,
       readFileAsBlobUrl,
+      readThumbnail,
       readLocalFileAsBlobUrl,
       saveFile,
       readClaudeMd,

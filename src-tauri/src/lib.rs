@@ -650,6 +650,7 @@ pub fn run() {
             workspace_files::download::cmd_workspace_download_bytes,
             workspace_files::download::cmd_download_local_file,
             workspace_files::download::cmd_download_local_bytes,
+            workspace_files::thumbnail::cmd_workspace_thumbnail,
             workspace_files::attachment_export::cmd_export_tool_attachment,
             workspace_files::attachment_export::cmd_read_tool_attachment_bytes,
             workspace_files::save_file::cmd_workspace_save_file,

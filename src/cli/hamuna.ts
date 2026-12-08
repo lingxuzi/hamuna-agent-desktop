@@ -3709,6 +3709,8 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'note', flag: 'note', type: 'text' },
     // 一条观众原话：复盘结论的证据常常就是这一句。留原文，长文本走文件。
     { field: 'commentSample', flag: 'commentSample', type: 'text', fileFlag: 'commentSampleFile' },
+    // 曝光量：平台推出去多少次。和播放量是两个口径，点评率靠两者相除。
+    { field: 'impressions', flag: 'impressions', type: 'number', group: 'metrics' },
     { field: 'views', flag: 'views', type: 'number', group: 'metrics' },
     { field: 'likes', flag: 'likes', type: 'number', group: 'metrics' },
     { field: 'comments', flag: 'comments', type: 'number', group: 'metrics' },

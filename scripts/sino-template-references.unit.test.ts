@@ -13,13 +13,15 @@ import { describe, expect, it } from 'vitest';
 // 只能盯「有出处行 + 出处指向一个已登记的上游」：**「源文件还在不在」这一半在这儿断不了** ——
 // Easel / Beav 都不在本仓库里，本地 CI 看不见它们。源文件的存在性靠人同步时确认。
 //
-// 上游目前有三个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
+// 上游目前有四个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
 // 候选批产与排序）、MatrixMedia（各平台创作者后台的取数端点 —— 本地参考仓库
-// `~/Projects/referer/MatrixMedia`）。**新增上游时，要么在这里登记，要么别搬** ——
+// `~/Projects/referer/MatrixMedia`）、rea-video（视频逐镜拆解与复刻 —— GitHub 公开仓库
+// https://github.com/JuneYaooo/rea-video）。**新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
-// MatrixMedia 是**本地参考仓库**，不在本仓库里也不在 CI 上 —— 和 Easel / Beav 一样，
-// 「源文件还在不在」这一半断不了。「端点是否仍然有效」只能靠
+// MatrixMedia 是**本地参考仓库**，不在本仓库里也不在 CI 上 —— 和 Easel / Beav / rea-video
+// 一样，「源文件还在不在」这一半断不了。rea-video 的 taxonomy 变化只能同步时对着上游核。
+// 「端点是否仍然有效」只能靠
 // `ops-review/references/platform-metrics.md` 的「核实一次」现场验。
 
 const SKILLS_ROOT = join(process.cwd(), 'agent-templates/sino/.claude/skills');
@@ -62,11 +64,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video/);
     }
   });
 
@@ -76,6 +78,7 @@ describe('sino 方法论文件的出处', () => {
     for (const expected of [
       'ops-benchmark-analysis/references/viral-patterns.md',
       'ops-benchmark-analysis/references/work-deconstruction.md',
+      'ops-benchmark-analysis/references/video-decomposition.md',
       'ops-benchmark/references/account-health.md',
       'ops-signal/references/hot-riding.md',
       'ops-signal/references/hotlist-sources.md',

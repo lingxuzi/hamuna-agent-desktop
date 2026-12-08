@@ -1179,6 +1179,8 @@
         "edit": "Edit review data",
         "asset": "Asset",
         "noAssets": "No assets yet. Create one first.",
+        "impressions": "Impressions",
+        "impressionsPh": "Leave blank if unavailable",
         "views": "Views",
         "likes": "Likes",
         "comments": "Comments",
@@ -1260,15 +1262,19 @@
       "confirm": "Delete"
     },
     "lead": {
-      "topic": "<b><num>{{pending}}</num> topics queued</b>, <b><num>{{hot}}</num> from trends</b>. Do <who>{{name}}</who> first.",
+      "topic": "<who>{{name}}</who> first: {{sub}}",
+      "topicNoSub": "<who>{{name}}</who> first, but no angle is set yet.",
       "topicEmpty": "The topic pool is empty. Pull trends or add one by hand.",
-      "asset": "<b><num>{{producing}}</num> assets in production</b>, <b><num>{{due}}</num> should wrap today</b>. <who>{{name}}</who> is stuck.",
+      "asset": "<who>{{name}}</who> has been stuck for <num>{{idle}}</num> days. Wrap it today.",
+      "assetToday": "<who>{{name}}</who> should wrap today. Finish it first.",
       "assetEmpty": "Nothing in production. Pick a topic and start one.",
-      "schedule": "<b><num>{{week}}</num> posts scheduled this week</b>, <b><num>{{empty}}</num> days still open</b>. Next up is <who>{{name}}</who>.",
+      "schedule": "Next up is <who>{{name}}</who>, with open days still unfilled.",
+      "scheduleFull": "Next up is <who>{{name}}</who>. The week is full.",
       "scheduleEmpty": "Nothing scheduled this week. Set a publish time first.",
-      "review": "<b><num>{{count}}</num> posts</b> brought <b><num>{{views}}</num> views</b>. Best performer is <who>{{name}}</who>.",
+      "review": "<who>{{name}}</who> <b>clearly wins</b>. Make the next one follow its structure.",
       "reviewEmpty": "No review data yet. Import account performance to start.",
-      "direction": "<b><num>{{active}}</num> accounts have a direction</b>, <b><num>{{pending}}</num> revisions wait for you</b>. Start with <who>{{name}}</who>.",
+      "direction": "<who>{{name}}</who> has a revision waiting for your nod. Don't start until you accept it.",
+      "directionNoBrief": "<who>{{name}}</who> has no direction yet. Write one line first.",
       "directionEmpty": "No directions yet. Write one line about what this account should be, and the Agent turns it into something executable."
     },
     "metric": {
@@ -1360,10 +1366,10 @@
         "empty": "The topic pool is empty."
       },
       "asset": {
-        "title": "In production",
+        "title": "Unpublished",
         "col1": "Asset",
-        "col2": "Progress",
-        "empty": "Nothing in production."
+        "col2": "Status",
+        "empty": "Nothing unpublished."
       },
       "schedule": {
         "title": "This week",
@@ -1389,12 +1395,18 @@
       "idle": "idle {{days}}d",
       "progress": "{{n}}%",
       "scheduleAt": "{{time}} · {{platform}}",
+      "impressions": "{{n}} impressions",
+      "ctr": "{{rate}}% CTR",
       "completion": "{{rate}}% completion",
       "followers": "+{{n}} followers",
       "quote": "Audience",
       "edit": "Edit this record",
       "start": "Start",
-      "directionPending": "Revision: {{reason}}"
+      "directionPending": "Revision: {{reason}}",
+      "due": "Wrap up",
+      "scheduledOn": "Scheduled {{date}}",
+      "waiting": "Unscheduled",
+      "idleWaiting": "Done {{days}}d ago, unscheduled"
     },
     "chart": {
       "title": "Publishing performance",
@@ -1413,7 +1425,8 @@
       "verified": "Verified",
       "author_report": "Reported",
       "inference": "Inferred",
-      "unresolved": "Unresolved"
+      "unresolved": "Unresolved",
+      "expired": "Evidence expired"
     },
     "rule": {
       "sample": "Sample {{n}}",
@@ -1436,7 +1449,7 @@
       },
       "review": {
         "top": "Lead",
-        "when": "By views",
+        "when": "ranked by views",
         "name": "#1 leads #2 by {{pct}}%",
         "namePlain": "Only one post has data"
       },
@@ -1485,6 +1498,7 @@
       "scopeHint": "Sign-in state applies to this workspace only",
       "summary": "{{logged}} / {{total}} signed in",
       "namePlaceholder": "+ Account name",
+      "nameLabel": "{{platform}} account name",
       "status": {
         "success": "Signed in",
         "expired": "Expired",
@@ -1517,6 +1531,7 @@
       "outputs": "{{count}} outputs",
       "blocked": "Blocked",
       "blockedOn": "Blocked on",
+      "inProgress": "In progress",
       "conclusion": "Conclusion",
       "inputsTitle": "What it looked at",
       "noInputs": "No inputs recorded for this run.",
@@ -1550,8 +1565,9 @@
       "summary": "{{count}} new · {{leads}} leads (last 3 days)",
       "empty": "No clues yet. Publish something and read the comments once.",
       "noAuthor": "Anonymous viewer",
-      "noContent": "(no text)",
+      "noContent": "This comment is an image with no text",
       "asset": "On: {{name}}",
+      "benchmarkSource": "Benchmark lead · {{name}}",
       "origin": {
         "own": "Our post",
         "benchmark": "Benchmark lead"
@@ -1618,6 +1634,7 @@
       "needBrief": "Write a brief first",
       "noBrief": "No direction yet",
       "idleSub": "Untouched for {{days}} days",
+      "briefSub": "Brief: {{brief}}",
       "proposalSub": "Revision: {{reason}}",
       "proposalTitle": "Pending revision",
       "positioning": "Positioning",
@@ -1737,6 +1754,22 @@
       },
       "inherited": "Still using the global default. Changing any field switches this workspace to its own settings."
     },
-    "back": "Back to direction"
+    "back": "Back to direction",
+    "platformBadge": {
+      "xiaohongshu": "XHS",
+      "douyin": "Douyin",
+      "kuaishou": "Kuaishou",
+      "weixin-channels": "Ch.",
+      "bilibili": "Bili",
+      "zhihu": "Zhihu",
+      "wechat-mp": "MP"
+    },
+    "next": {
+      "topic": "Start this one",
+      "asset": "Finish this one",
+      "schedule": "Fill {{date}}",
+      "direction": "Write brief",
+      "directionFocus": "Go handle the revision"
+    }
   }
 }

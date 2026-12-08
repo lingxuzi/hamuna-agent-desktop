@@ -10,7 +10,7 @@ import {
   type SocialPlatformId,
 } from '../../../shared/socialPlatforms';
 import type { OpsAccount, OpsLoginState } from '../../../shared/ops';
-import { platformLabel, shortDate } from './opsFormat';
+import { fullDate, platformLabel } from './opsFormat';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
 
@@ -27,6 +27,13 @@ const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
  * `querySelector` 往返只有几百微秒。
  */
 const LOGIN_POLL_MS = 2000;
+
+/** 登录态色相。与 `.ops-chip` 的修饰类一一对应，不在此处写颜色。 */
+const LOGIN_TONE: Record<OpsLoginState, string> = {
+  success: 'good',
+  expired: 'crit',
+  unknown: 'mut',
+};
 
 /* ── 账号清单 ─────────────────────────────────────────── */
 
@@ -92,46 +99,51 @@ export function OpsAccounts({ workspace, accounts, onLogin }: OpsAccountsProps) 
           const state: OpsLoginState = account?.loginState ?? 'unknown';
           return (
             <article className="ops-acc-card" key={platform.id}>
-              <div className="ops-acc-card-head">
-                <span className="ops-thumb" data-platform={platform.id}>
-                  {/* 首字 + 平台色点 = 双编码。角标是 2–3 个字（「公众号」），
-                      塞进 26px 的方块会顶出来；平台名就在旁边，不靠角标认。 */}
-                  {platform.badge.charAt(0)}
-                </span>
-                <span className="ops-acc-card-name">{platformLabel(t, platform.id)}</span>
-              </div>
+              {/* 平台色块在左、内容在右：与卡片列表里的 `.ops-lg` 同一枚组件，
+                  同一个平台在面板任何位置都是同一个颜色方块。 */}
+              <span className="ops-lg" data-p={platform.id} data-size="lg" aria-hidden="true">
+                {platform.badge}
+              </span>
 
-              <input
-                className="ops-acc-input"
-                placeholder={t('ops.account.namePlaceholder')}
-                defaultValue={account?.displayName ?? ''}
-                onBlur={(e) => {
-                  const next = e.target.value.trim();
-                  if (next === (account?.displayName ?? '')) return;
-                  void writeDisplayName(platform.id, next);
-                }}
-              />
-
-              <div className="ops-acc-foot">
-                <span className="ops-acc-meta">
-                  <span className={`ops-acc-state is-${state}`}>
+              <div className="ops-acc-body">
+                <div className="ops-acc-head">
+                  <b>{platformLabel(t, platform.id)}</b>
+                  <span className={`ops-chip ${LOGIN_TONE[state]}`}>
                     {t(`ops.account.status.${state}`)}
                   </span>
-                  {account?.lastCheckedAt && (
-                    <span className="ops-acc-time">
-                      {t('ops.account.lastChecked', {
-                        date: shortDate(account.lastCheckedAt, i18n.language),
-                      })}
-                    </span>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  className="ops-acc-act"
-                  onClick={() => onLogin(platform.id)}
-                >
-                  {state === 'unknown' ? t('ops.account.login') : t('ops.account.relogin')}
-                </button>
+                </div>
+
+                <input
+                  className="ops-acc-input"
+                  placeholder={t('ops.account.namePlaceholder')}
+                  defaultValue={account?.displayName ?? ''}
+                  aria-label={t('ops.account.nameLabel', {
+                    platform: platformLabel(t, platform.id),
+                  })}
+                  onBlur={(e) => {
+                    const next = e.target.value.trim();
+                    if (next === (account?.displayName ?? '')) return;
+                    void writeDisplayName(platform.id, next);
+                  }}
+                />
+
+                <div className="ops-acc-foot">
+                  <span className="ops-acc-time">
+                    {account?.lastCheckedAt
+                      ? t('ops.account.lastChecked', {
+                          date: fullDate(account.lastCheckedAt, i18n.language),
+                        })
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="ops-acc-act"
+                    data-tone={state === 'unknown' ? 'solid' : undefined}
+                    onClick={() => onLogin(platform.id)}
+                  >
+                    {state === 'unknown' ? t('ops.account.login') : t('ops.account.relogin')}
+                  </button>
+                </div>
               </div>
             </article>
           );

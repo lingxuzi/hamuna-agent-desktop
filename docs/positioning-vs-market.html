@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我们 vs 市面运营智能体</title>
+<style>
+  :root { --ink:#111; --mute:#6b7280; --line:#e5e7eb; --bg:#fafafa; --ok:#0f7b3f; --warn:#b45309; --dim:#f3f4f6; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:6vh 5vw 10vh; background:var(--bg); color:var(--ink);
+         font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  h1 { font-size:clamp(36px,6.2vw,92px); line-height:1.08; margin:0 0 10vh; letter-spacing:-.02em; }
+  h2 { font-size:clamp(20px,2.4vw,34px); margin:0 0 2.4vh; }
+  section { margin-bottom:11vh; }
+  .note { color:var(--mute); font-size:clamp(14px,1.3vw,18px); margin-top:1.6vh; }
+
+  /* 八段链：两条行共用同一套列 */
+  .chain { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:10px; }
+  .seg  { display:flex; align-items:center; justify-content:center; min-height:76px; padding:8px 6px;
+          border-radius:14px; font-size:clamp(15px,1.7vw,24px); font-weight:600; text-align:center;
+          overflow-wrap:anywhere; }
+  .seg.on   { background:var(--ink); color:#fff; }
+  .seg.off  { background:var(--dim); color:var(--mute); border:1px dashed #cbd5e1; }
+  .seg.done { background:var(--ok); color:#fff; }
+  .seg.todo { background:#fff; color:var(--warn); border:2px dashed var(--warn); }
+  .who { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  .who > div { display:flex; align-items:center; min-height:52px; padding:6px 10px; border-radius:10px;
+               font-size:clamp(12px,1.15vw,16px); line-height:1.3; overflow-wrap:anywhere; }
+  .who .tag  { grid-column:span 8; padding:0; min-height:0; color:var(--mute); font-size:clamp(14px,1.4vw,20px); }
+  .who .chip { background:#fff; border:1px solid var(--line); color:var(--mute); }
+
+  .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+  .card  { background:#fff; border:1px solid var(--line); border-radius:18px; padding:26px 24px;
+           min-height:190px; display:flex; flex-direction:column; justify-content:space-between; }
+  .card b { font-size:clamp(22px,2.6vw,38px); line-height:1.2; }
+  .card span { color:var(--mute); font-size:clamp(14px,1.3vw,18px); }
+
+  .risk { border-left:8px solid var(--warn); background:#fff; padding:22px 26px; border-radius:0 14px 14px 0;
+          font-size:clamp(18px,2.1vw,30px); line-height:1.45; }
+  @media (max-width:760px) {
+    .chain, .who { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .who .tag { grid-column:span 4; }
+    .who .chip { grid-column:span 2 !important; }
+    .cards { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>区别不在功能。<br>在谁握着执行权。</h1>
+
+<section>
+  <h2>同一条链，别人各占一段，我们占整条</h2>
+  <div class="who">
+    <div class="tag">市面上的运营智能体</div>
+    <div class="chip" style="grid-column:2 / span 2">榜单数据工具<br>蝉妈妈 · 飞瓜 · 千瓜</div>
+    <div class="chip" style="grid-column:5 / span 1">AI 内容工具<br>即创 · 剪映 · 可灵</div>
+    <div class="chip" style="grid-column:8 / span 1">平台官方<br>数据 · 投放</div>
+  </div>
+  <div class="chain">
+    <div class="seg off">物料</div><div class="seg off">对标</div><div class="seg off">热点</div><div class="seg off">选题</div>
+    <div class="seg off">制作</div><div class="seg off">排期</div><div class="seg off">发布</div><div class="seg off">复盘</div>
+  </div>
+  <div class="who" style="margin:26px 0 14px">
+    <div class="tag">Sino（装在 HamunaAgent 里的运营模板）</div>
+  </div>
+  <div class="chain">
+    <div class="seg on">物料</div><div class="seg on">对标</div><div class="seg on">热点</div><div class="seg on">选题</div>
+    <div class="seg on">制作</div><div class="seg on">排期</div><div class="seg on">发布</div><div class="seg on">复盘</div>
+  </div>
+  <p class="note">复盘产出「规则」，带样本量和采样时间，30 天过期，回到下一轮选题。</p>
+</section>
+
+<section>
+  <h2>但这是设计图，不是战绩</h2>
+  <div class="chain">
+    <div class="seg done">物料</div><div class="seg done">对标</div><div class="seg done">热点</div><div class="seg done">选题</div>
+    <div class="seg todo">制作</div><div class="seg todo">排期</div><div class="seg todo">发布</div><div class="seg todo">复盘</div>
+  </div>
+  <p class="note">绿 = 真数据跑过。橙 = 代码写完了，没在真平台上验过；制作只单独跑通过生成通道，没串进链里。<br>依据：docs/sino-pipeline-gaps.md 的 O1 / O2 / G6c / G26 / R1 / R2 / G25（2026-12-06）。</p>
+</section>
+
+<section>
+  <h2>三个真的不一样</h2>
+  <div class="cards">
+    <div class="card"><b>账号是你的</b><span>它在你自己的浏览器里，用你登录的号去采、去发。平台封的是你的号，不是它的。</span></div>
+    <div class="card"><b>数据在本地</b><span>台账是工作区里的一个文件，面板和 Agent 读同一份。不上传、不进别人的库。</span></div>
+    <div class="card"><b>核实过才算发成</b><span>回创作者后台读到作品 id 才写「已发布」；读不到就停在「待核实」，不许猜。</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>我们的短板，正好是他们的长板</h2>
+  <div class="risk">数据是读页面来的约数，登录态一掉，对标那一段整段空转，没有降级路径。</div>
+</section>
+
+</body>
+</html>

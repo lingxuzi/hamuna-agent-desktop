@@ -29,7 +29,7 @@ import {
   type OpsRunOutputRow,
   type OpsRunStep,
 } from '../../../shared/ops-derive';
-import { platformLabel } from './opsFormat';
+import { platformLabel, shortDate } from './opsFormat';
 import { openExternal } from '@/utils/openExternal';
 
 /**
@@ -96,7 +96,7 @@ function stageNote(
 }
 
 export function OpsRuns({ state, now, onOpenLedger, onEdit }: OpsRunsProps) {
-  const { t } = useTranslation('chat');
+  const { t, i18n } = useTranslation('chat');
   // 手动选中的那一轮。`null` = 跟随默认（最新一轮），这样打开面板就有东西看，
   // 不用先点一下才知道「最近这轮干了什么」。
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -183,7 +183,9 @@ export function OpsRuns({ state, now, onOpenLedger, onEdit }: OpsRunsProps) {
               >
                 <span className="ops-run-pin" aria-hidden="true" />
                 <span className="ops-run-when">
-                  <b>{when.slice(0, 10) || '—'}</b>
+                  {/* `12/7` 而不是 `2026-12-07`：横轴是「最近几轮」的序列，
+                      年份在每个格子里重复五次只是噪声，还挤掉了平台名。 */}
+                  <b>{shortDate(when, i18n.language) || '—'}</b>
                   <small>
                     {platformLabel(t, run.platform || null) || t('ops.run.allPlatforms')}
                   </small>
@@ -201,8 +203,12 @@ export function OpsRuns({ state, now, onOpenLedger, onEdit }: OpsRunsProps) {
                   </span>
                   <span>{t('ops.run.inputs', { count: view.sourceCount })}</span>
                   <span>{t('ops.run.outputs', { count: view.outputs.length })}</span>
+                  {/* 「卡住」与三段计数同一行尾部：卡住不是另一类信息，是这一轮
+                      最后一个状态词。复用通用 `.ops-chip`，不另起一套徽章。 */}
+                  {run.blockedOn && (
+                    <span className="ops-chip warn plain">{t('ops.run.blocked')}</span>
+                  )}
                 </span>
-                {run.blockedOn && <span className="ops-run-blocked">{t('ops.run.blocked')}</span>}
               </button>
             </li>
           );
@@ -270,10 +276,15 @@ export function OpsRuns({ state, now, onOpenLedger, onEdit }: OpsRunsProps) {
             return (
               <RailItem
                 key={step}
-                done={stageIndex <= reachedIndex(active.reached)}
+                // 严格小于：正在做的那段还没走完，用 is-current 的空心神环表示
+                // （设计稿 mt.js:434 同口径）。写成 `<=` 它会被填成实心，和
+                // 「已经做完的段」混成一片。
+                done={stageIndex < reachedIndex(active.reached)}
                 label={t(`ops.run.step.${step}`)}
-                // 当下这一段标出来：铅笔只在这里出现，不标的话人会以为界面坏了。
-                current={editable}
+                // 「进行中」= 这一轮停在这一段（设计稿 `is-current`），不看它是不是
+                // 最新一轮 —— 翻看旧轮次时人同样要知道「这轮当初停在哪」。
+                // 可编辑是另一件事（`editable`），只影响铅笔与加号。
+                current={stageIndex === reachedIndex(active.reached)}
               >
                 {rows.length === 0 ? (
                   <p className="ops-empty">{t('ops.run.notReached')}</p>
@@ -419,13 +430,16 @@ function RailItem({
   label: string;
   children: React.ReactNode;
 }) {
+  const { t } = useTranslation('chat');
   return (
-    <li className={`ops-run-rail-item${done ? ' is-done' : ''}`}>
+    <li
+      className={`ops-run-rail-item${done ? ' is-done' : ''}${current ? ' is-current' : ''}`}
+    >
       <span className="ops-run-dot" aria-hidden="true" />
       <div className="ops-run-rail-body">
         <h4>
           {label}
-          {current && <span className="ops-run-now" />}
+          {current && <span className="ops-run-now">{t('ops.run.inProgress')}</span>}
         </h4>
         {children}
       </div>

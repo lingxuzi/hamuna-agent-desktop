@@ -32,7 +32,7 @@ import { SOCIAL_PLATFORMS, type SocialPlatformId } from './socialPlatforms';
 import { ruleFreshness } from './ops-freshness';
 
 /** 指标单位：`count` 原样，`compact` 大数紧凑排（18.2 万），`percent` 0–1 的比例。 */
-export type OpsMetricUnit = 'count' | 'compact' | 'percent';
+export type OpsMetricUnit = 'count' | 'percent';
 
 export interface OpsMetric {
   /** i18n key，renderer 取标签。 */
@@ -76,7 +76,21 @@ export interface OpsAssetRow {
   progress: number;
   /** 距上次更新的天数。 */
   idleDays: number;
+  /** 这一行现在卡在哪一步：该收尾 / 待排期 / 已排某天 / 已就绪。 */
+  state: OpsAssetRowState;
+  /** `state === 'scheduled'` 时的投放时刻（ISO）；其余为 null。 */
+  scheduledAt: string | null;
 }
+
+/**
+ * 素材行的状态胶囊。
+ *
+ * 与分布条用的 `assetSlot` 分开：那个是「六档流程位置」，用于统计；
+ * 这个是「这一行现在等人做什么」，用于列表。两者不能合并 —— 统计要
+ * 覆盖 `published` / `unverified` / `failed`，而这一池只装未发布的素材，
+ * 那几个状态永远不会出现在这里的行上。
+ */
+export type OpsAssetRowState = 'due' | 'unscheduled' | 'scheduled' | 'ready';
 
 export interface OpsScheduleEntry {
   id: string;
@@ -98,6 +112,13 @@ export interface OpsReviewRow {
   assetId: string;
   title: string;
   platform: SocialPlatformId;
+  /** 曝光量。`null` = 平台不给这个指标，不要当 0 读。 */
+  impressions: number | null;
+  /**
+   * 点击率（%）= 播放 ÷ 曝光。派生量，不存台账 —— 台账只存原始数，
+   * 存两份口径迟早对不上。曝光缺失或为 0 时同样是 `null`。
+   */
+  ctrPct: number | null;
   views: number;
   completionRate: number | null;
   followers: number;
@@ -135,6 +156,8 @@ export type OpsDarkCard =
       title: string | null;
       platform: SocialPlatformId | null;
       at: string | null;
+      /** 本周第一个空档日（`YYYY-MM-DD`）。有值 = 焦点卡的按钮是「补这天的空档」。 */
+      gapDate: string | null;
     }
   | {
       kind: 'review';
@@ -196,6 +219,9 @@ export interface OpsTrendPoint {
 /** 趋势图窗口天数。 */
 export const OPS_TREND_DAYS = 15;
 
+/** 建议卡最多放几条规则：新鲜的和过期的共用这三个名额。 */
+const ADVICE_SLOTS = 3;
+
 export interface OpsReviewView {
   domain: 'review';
   metrics: OpsMetric[];
@@ -217,12 +243,14 @@ export interface OpsReviewView {
    */
   advice: OpsRule[];
   /**
-   * 依据已过期的规则数。
+   * 依据已过期的规则，只填 `advice` 没用满的名额。
    *
-   * 过期的规则**不再进建议** —— 一条靠三周前的数据说出来的结论，被当成今天的
-   * 观察去选题，比没有这条结论更糟。但也不能静默消失：界面得说出「有 N 条过期
-   * 了，去复盘重新验证」，否则人以为规则都用上了。
+   * 过期的规则**不能当建议用** —— 一条靠三周前的数据说出来的结论，被当成今天的
+   * 观察去选题，比没有这条结论更糟。所以它们不进 `advice`（那一栏是「现在能照做
+   * 的」）。但也不能静默消失：人得看见是哪几条过期了，才能决定去复盘重新验证。
    */
+  expiredAdvice: OpsRule[];
+  /** 依据已过期的规则总数（可能多于 `expiredAdvice` 里展示的）。 */
   staleRules: number;
   /** 有数据的日期区间，给列表副标题用。 */
   range: { from: string | null; to: string | null };
@@ -416,7 +444,9 @@ export function deriveDirectionView(state: OpsState, now: Date): OpsDirectionVie
     return (b.idleDays ?? 0) - (a.idleDays ?? 0);
   });
 
-  const focus = pool[0] ?? null;
+  // 焦点 = 有修订的那条（真等人动手），没有才轮到池子第一位。
+  // 与 lead / 右栏焦点卡同一个口径 —— 三处说不同的人，用户得自己对一遍。
+  const focus = pool.find((row) => row.hasProposal) ?? pool[0] ?? null;
   const focusSource = focus?.id ? directions.find((d) => d.id === focus.id) : undefined;
 
   // 定稿进度按**平台**列行，而且没定稿的平台也要占一行（空值行）。
@@ -471,7 +501,10 @@ export function deriveDirectionView(state: OpsState, now: Date): OpsDirectionVie
     metrics: [
       { key: 'ops.metric.direction.active', value: active, unit: 'count' },
       { key: 'ops.metric.direction.pending', value: pending, unit: 'count' },
-      { key: 'ops.metric.direction.covered', value: directions.length, unit: 'count' },
+      // 「覆盖平台」数的是**用到的平台**，不是方向记录数 —— 一个平台只有一条
+      // 方向记录，两个数在这份台账里恰好相等，但口径不同：将来手动补进一条
+      // 没选题没素材的平台方向时，它仍是「覆盖到的平台」。
+      { key: 'ops.metric.direction.covered', value: platformRows.length, unit: 'count' },
     ],
     lead: { active, pending, focusId: focus?.id ?? null },
     pool,
@@ -654,6 +687,25 @@ export function assetSlot(asset: OpsAsset): OpsAssetSlot {
   return 'draft';
 }
 
+/**
+ * 素材行的状态胶囊：这一行现在等人做什么。
+ *
+ * 与 `assetSlot` 分开 —— 那个回答「统计上它算哪一档」，这个回答「列表上它
+ * 在等什么」。`draft` 且今天之前没动过的叫「该收尾」；`draft` 慢慢放着不说
+ * 话的，用闲置天数提醒；`ready` 没排的是「待排期」；`ready` 排了的是
+ * 「已排 MM/DD」。
+ *
+ * 顺序有讲究：`scheduledAt` 先判，因为排了期的素材进度可能还是 0
+ * （先排期后开工是允许的），不能被「该收尾」抢走。
+ */
+function assetRowState(asset: OpsAsset, now: Date): OpsAssetRowState {
+  if (asset.scheduledAt) return 'scheduled';
+  if (asset.status === 'ready') return 'unscheduled';
+  const updated = parseDate(asset.updatedAt);
+  if (updated !== null && updated.getTime() < startOfLocalDay(now).getTime()) return 'due';
+  return 'ready';
+}
+
 function topicPriority(a: OpsTopic, b: OpsTopic): number {
   const ha = a.hotness ?? -1;
   const hb = b.hotness ?? -1;
@@ -734,9 +786,13 @@ export function deriveAssetView(state: OpsState, now: Date): OpsAssetView {
   const notPublished = state.assets.filter(
     (a) => a.status !== 'published' && a.status !== 'unverified' && a.status !== 'failed',
   );
+  // 三段排序 = 三件不同的事（设计稿 `mt.js:287`）：草稿等人动手、做完没排
+  // 等人定日子、已排的谁都不等。两段（草稿 / 非草稿）会把「已排」和「待排期」
+  // 混进同一段按滞留时长排，于是排进周五的素材压在待排期的前面 —— 列表读起来
+  // 像「最急的在后面」。段内仍按滞留时长倒序：同一段里最久没动的先说话。
+  const bucket = (x: OpsAsset) => (x.status === 'draft' ? 0 : x.scheduledAt ? 2 : 1);
   const pool: OpsAssetRow[] = [...notPublished]
     .sort((a, b) => {
-      const bucket = (x: OpsAsset) => (x.status === 'draft' ? 0 : 1);
       if (bucket(a) !== bucket(b)) return bucket(a) - bucket(b);
       return idleDays(b.updatedAt, now) - idleDays(a.updatedAt, now);
     })
@@ -746,6 +802,8 @@ export function deriveAssetView(state: OpsState, now: Date): OpsAssetView {
       platform: a.platform,
       progress: a.progress,
       idleDays: idleDays(a.updatedAt, now),
+      state: assetRowState(a, now),
+      scheduledAt: a.scheduledAt,
     }));
 
   // 最该收尾 = 制作中、且停滞最久的那条。
@@ -837,6 +895,7 @@ export function deriveScheduleView(state: OpsState, now: Date): OpsScheduleView 
       title: next?.asset.title ?? null,
       platform: next?.asset.platform ?? null,
       at: next?.asset.scheduledAt ?? null,
+      gapDate: days.find((d) => d.empty)?.date ?? null,
     },
   };
 }
@@ -899,6 +958,13 @@ export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
       assetId: r.assetId,
       title: titleOf(r),
       platform: r.platform,
+      impressions: r.metrics.impressions,
+      // 曝光为 null / 0 时不给 0%：0% 读起来像「一个都没点」，而事实是
+      // 「没有曝光数，比值算不出来」。和 `completionRate` 的约定一致。
+      ctrPct:
+        r.metrics.impressions != null && r.metrics.impressions > 0
+          ? (r.metrics.views / r.metrics.impressions) * 100
+          : null,
       views: r.metrics.views,
       completionRate: r.metrics.completionRate,
       followers: r.metrics.followers,
@@ -933,11 +999,29 @@ export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
     series.push({ date: key, views: byDay.get(key) ?? 0 });
   }
 
+  // 规则按「还能不能用」切成两摞，各自排好序。生效的先于待定，同档内按置信度
+  // 降序。过期的那摞也用同一套排序 —— 它们是附注，但同样要让人一眼认出
+  // 「哪条最该重验」。
+  const rankThenConfidence = (a: OpsRule, b: OpsRule) => {
+    const rank = (r: OpsRule) => (r.status === 'active' ? 0 : 1);
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    return b.confidence - a.confidence;
+  };
+  const freshRules: OpsRule[] = [];
+  const expiredRules: OpsRule[] = [];
+  for (const rule of state.rules) {
+    (ruleFreshness(rule, now).freshness === 'stale' ? expiredRules : freshRules).push(rule);
+  }
+  freshRules.sort(rankThenConfidence);
+  expiredRules.sort(rankThenConfidence);
+
   return {
     domain: 'review',
     metrics: [
-      { key: 'ops.metric.review.views', value: totalViews, unit: 'compact' },
-      { key: 'ops.metric.review.interactions', value: totalInteractions, unit: 'compact' },
+      // 精确值，不是 compact：复盘的总播放/总互动是唯一需要「读到个位」的
+      // 聚合数（判定哪条跑赢之前先看总量），`10.2万` 把 102,053 抹成一位小数。
+      { key: 'ops.metric.review.views', value: totalViews, unit: 'count' },
+      { key: 'ops.metric.review.interactions', value: totalInteractions, unit: 'count' },
       { key: 'ops.metric.review.completion', value: completion, unit: 'percent' },
     ],
     lead: { published: reviews.length, totalViews, bestId: top?.assetId ?? null },
@@ -947,17 +1031,11 @@ export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
       sumEntries(reviews, (r) => r.platform, (r) => r.metrics.views),
     ),
     series,
-    // 生效的规则优先：`proposed` 还没被用户点头，压在后面。
-    // 依据过期的规则先出局：它说的是那批数据，不是现在这批。
-    advice: [...state.rules]
-      .filter((r) => ruleFreshness(r, now).freshness !== 'stale')
-      .sort((a, b) => {
-        const rank = (r: OpsRule) => (r.status === 'active' ? 0 : 1);
-        if (rank(a) !== rank(b)) return rank(a) - rank(b);
-        return b.confidence - a.confidence;
-      })
-      .slice(0, 3),
-    staleRules: state.rules.filter((r) => ruleFreshness(r, now).freshness === 'stale').length,
+    advice: freshRules.slice(0, ADVICE_SLOTS),
+    // 过期规则只补新鲜规则没占满的名额：这张卡是「现在照做什么」，不能让
+    // 已经不能用的把还能用挤下去。
+    expiredAdvice: expiredRules.slice(0, Math.max(0, ADVICE_SLOTS - freshRules.length)),
+    staleRules: expiredRules.length,
     range: {
       from: publishedDates[0] ? publishedDates[0].toISOString() : null,
       to: latest ? latest.toISOString() : null,

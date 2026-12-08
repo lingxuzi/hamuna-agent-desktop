@@ -15,9 +15,10 @@
 //
 // 文件 IO 全部经 `useWorkspaceFileService` —— 面板里禁止裸 invoke。
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { File, Film, Folder, Image as ImageIcon, Music, RefreshCw, Sparkles, Upload } from 'lucide-react';
+import { Virtuoso } from 'react-virtuoso';
 
 import type { DirectoryTreeNode } from '../../../shared/dir-types';
 import type { OpsMaterial } from '../../../shared/ops';
@@ -31,8 +32,22 @@ const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'];
 const VIDEO_EXTS = ['mp4', 'mov', 'webm', 'mkv', 'avi', 'm4v'];
 const AUDIO_EXTS = ['mp3', 'wav', 'aac', 'ogg', 'm4a', 'flac'];
 
-/** 缩略图最多取这么多张。ponytail: 超了只出图标；物料上百张需要虚拟滚动时再改。 */
-const THUMB_LIMIT = 60;
+/**
+ * 缩略图缓存比可视窗口上下各多留这么多行。
+ *
+ * 虚拟滚动之后不再有「前 200 张」的全局上限：请求跟着可视窗口走，滚到哪取到
+ * 哪。留在窗口外的缓存会丢掉（每张 data URL 几 KB，整库留着就是几十 MB），
+ * 多留一圈只是为了往回滚一两屏时不用重新解码。
+ */
+const THUMB_KEEP_PAD = 40;
+
+/**
+ * 能生成缩略图的格式 —— 比 `IMAGE_EXTS` 窄。
+ *
+ * Rust 侧 `image` crate 只开了 png / jpeg / webp 三个解码器。svg / gif / bmp /
+ * avif 走原图会让一行变成一次失败请求，所以它们只出类型图标。
+ */
+const THUMB_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
 
 function extOf(name: string): string {
   const dot = name.lastIndexOf('.');
@@ -56,13 +71,17 @@ function isAnalyzableImage(node: DirectoryTreeNode): boolean {
   return node.type === 'file' && VISION_EXTS.includes(extOf(node.name));
 }
 
+function canThumb(node: DirectoryTreeNode): boolean {
+  return node.type === 'file' && THUMB_EXTS.includes(extOf(node.name));
+}
+
 function nodeIcon(node: DirectoryTreeNode) {
-  if (node.type === 'dir') return <Folder size={15} aria-hidden="true" />;
+  if (node.type === 'dir') return <Folder size={14} aria-hidden="true" />;
   const ext = extOf(node.name);
-  if (IMAGE_EXTS.includes(ext)) return <ImageIcon size={15} aria-hidden="true" />;
-  if (VIDEO_EXTS.includes(ext)) return <Film size={15} aria-hidden="true" />;
-  if (AUDIO_EXTS.includes(ext)) return <Music size={15} aria-hidden="true" />;
-  return <File size={15} aria-hidden="true" />;
+  if (IMAGE_EXTS.includes(ext)) return <ImageIcon size={14} aria-hidden="true" />;
+  if (VIDEO_EXTS.includes(ext)) return <Film size={14} aria-hidden="true" />;
+  if (AUDIO_EXTS.includes(ext)) return <Music size={14} aria-hidden="true" />;
+  return <File size={14} aria-hidden="true" />;
 }
 
 interface Row {
@@ -95,6 +114,84 @@ function isMissingDir(err: unknown): boolean {
   return /no such file|not found|os error 2|不存在/i.test(msg);
 }
 
+/**
+ * 一行物料。抽成 memo 组件是为了缩略图：图上百张、陆续到达，每张完成都要
+ * setState；不 memo 的话每次都会把整张列表 reconcile 一遍（几百个 li + input），
+ * 这正是旧实现（串行读原图 + 每次全量重渲染）卡死的另一半原因。
+ *
+ * props 全是原始值 + 一个稳定回调，父组件重渲染不会穿透到这里。
+ */
+const MaterialRow = memo(function MaterialRow({
+  node,
+  depth,
+  note,
+  noteSource,
+  thumb,
+  last,
+  onSaveNote,
+}: {
+  node: DirectoryTreeNode;
+  depth: number;
+  note: string;
+  noteSource: OpsMaterial['noteSource'] | null;
+  thumb: string | undefined;
+  /** 列表最后一行不画下边框 —— 线会贴在卡片内边距上，看起来像少了一条。 */
+  last: boolean;
+  onSaveNote: (path: string, previous: string, value: string) => void;
+}) {
+  const { t } = useTranslation('chat');
+  return (
+    <div
+      className={`ops-mat-row${node.type === 'dir' ? ' dir' : ''}${last ? ' last' : ''}`}
+      data-depth={Math.min(depth, 3)}
+    >
+        <span className="ops-mat-ic" aria-hidden="true">
+          {nodeIcon(node)}
+        </span>
+        {/* 缩略图槽只给能预览出画面的位图。视频（.mp4）也留空槽：
+            应用里没有解码首帧的路径，那格永远是空的，留着它只会
+            把视频行撑到 32px 高 —— 设计稿里视频行就是 45px（空槽
+            + 21px 名字），图片行才是 49px。目录行同理只有图标 +
+            名字（图标直接跨两列）。 */}
+        {node.type === 'dir' ? null : isImage(node) ? (
+          <span className="ops-mat-thumb" aria-hidden="true">
+            {thumb ? (
+              // 尺寸写死 32×32（与 `.ops-mat-thumb` 一致）：不给宽高的 img
+              // 会在解码完成前后重排，几十行一起闪。
+              <img src={thumb} alt="" width={32} height={32} loading="lazy" decoding="async" />
+            ) : null}
+          </span>
+        ) : (
+          // 文本类文件没有可预览的画面，缩略图槽留一个空 span 占位：
+          // 去掉它名字会左移一格，跟上面的图片行错开。画成灰方块
+          // 则等于复读左边的文件类型图标，还多出 4px 行高。
+          <span aria-hidden="true" />
+        )}
+        <span className="ops-mat-name">
+          <span title={node.name}>{node.name}</span>
+          {noteSource === 'agent' && (
+            <span className="ops-chip plain">{t('ops.material.noteAgent')}</span>
+          )}
+        </span>
+        {node.type === 'file' && (
+          <input
+            // 现值进 key：Agent 改过描述后重渲染自动换掉输入框内容。
+            key={`${node.path}:${note}:${noteSource ?? ''}`}
+            className="ops-input ops-mat-note"
+            defaultValue={note}
+            placeholder={t('ops.material.notePh')}
+            maxLength={200}
+            aria-label={t('ops.material.noteLabel', { name: node.name })}
+            onBlur={(e) => onSaveNote(node.path, note, e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+          />
+        )}
+    </div>
+  );
+});
+
 export function OpsMaterials({
   workspace,
   materials,
@@ -117,8 +214,13 @@ export function OpsMaterials({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
-  /** blob URL 的生命周期归调用方 —— 换列表 / 卸载时必须 revoke。 */
-  const revokers = useRef<Map<string, () => void>>(new Map());
+  /** 已经发过请求的路径。放 ref 是因为它只是去重记账，不该触发重渲染。 */
+  const requested = useRef<Set<string>>(new Set());
+  /**
+   * 虚拟列表当前渲染的区间。默认给一屏的量：jsdom 里 Virtuoso 量不出高度、
+   * 不报 `rangeChanged`，首屏这几行得靠自己先要一遍。
+   */
+  const [range, setRange] = useState({ start: 0, end: 24 });
 
   const byPath = useMemo(() => {
     const map = new Map<string, OpsMaterial>();
@@ -128,8 +230,7 @@ export function OpsMaterials({
   }, [materials]);
 
   const releaseThumbs = useCallback(() => {
-    for (const revoke of revokers.current.values()) revoke();
-    revokers.current.clear();
+    requested.current.clear();
     setThumbs({});
   }, []);
 
@@ -156,34 +257,82 @@ export function OpsMaterials({
     return releaseThumbs;
   }, [load, releaseThumbs]);
 
-  /** 图片行的 blob URL。逐张加载、逐张失败静默降级 —— 一张坏图不该让整库报错。 */
-  const imagePaths = useMemo(
-    () => rows.filter((row) => isImage(row.node)).map((row) => row.node.path).slice(0, THUMB_LIMIT),
-    [rows],
-  );
+  /** 可视窗口 ± `THUMB_KEEP_PAD` 内的图片行 —— 缩略图只需要这一段。 */
+  const thumbPaths = useMemo(() => {
+    const from = Math.max(0, range.start - THUMB_KEEP_PAD);
+    const to = Math.min(rows.length, range.end + 1 + THUMB_KEEP_PAD);
+    return rows
+      .slice(from, to)
+      .filter((row) => canThumb(row.node))
+      .map((row) => row.node.path);
+  }, [rows, range]);
 
+  /** 图片行的缩略图。逐张加载、逐张失败静默降级 —— 一张坏图不该让整库报错。 */
   useEffect(() => {
+    // 缓存只留这个窗口：滚过几千张之后，整库的 data URL 都在内存里会到几十 MB。
+    const keep = new Set(thumbPaths);
+    setThumbs((prev) => {
+      if (!Object.keys(prev).some((path) => !keep.has(path))) return prev;
+      const next: Record<string, string> = {};
+      for (const path of thumbPaths) {
+        const cached = prev[path];
+        if (cached) next[path] = cached;
+      }
+      return next;
+    });
+    for (const path of requested.current) {
+      if (!keep.has(path)) requested.current.delete(path);
+    }
+
+    const queue = thumbPaths.filter((path) => !requested.current.has(path));
+    if (queue.length === 0) return;
+
+    // 4 路并发：Rust 每张要解码 + 缩放（几十毫秒），串行排一屏也要几秒；
+    // 全开又会把 IPC 和磁盘打满。每张完成只改自己那一格，配合 `MaterialRow`
+    // 的 memo，只有这一行重渲染。
     let cancelled = false;
-    void (async () => {
-      for (const path of imagePaths) {
-        if (revokers.current.has(path)) continue;
+    let cursor = 0;
+    const worker = async () => {
+      while (!cancelled) {
+        const index = cursor++;
+        if (index >= queue.length) return;
+        const path = queue[index];
+        if (requested.current.has(path)) continue;
+        requested.current.add(path);
         try {
-          const handle = await fileService.readFileAsBlobUrl({ path });
-          if (cancelled) {
-            handle.revoke();
-            continue;
-          }
-          revokers.current.set(path, handle.revoke);
-          setThumbs((prev) => ({ ...prev, [path]: handle.blobUrl }));
+          const { dataUrl } = await fileService.readThumbnail({ path, size: 64 });
+          if (cancelled) return;
+          setThumbs((prev) => ({ ...prev, [path]: dataUrl }));
         } catch {
-          // 超 25MB / 非位图 / 读失败：留图标。
+          // 超大 / 解码失败 / 不是真图片：留图标，不打扰用户。
         }
       }
-    })();
+    };
+    void Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+
     return () => {
       cancelled = true;
     };
-  }, [fileService, imagePaths]);
+  }, [fileService, thumbPaths]);
+
+  /**
+   * 列表的滚动容器 = 面板没在滚的那一层 `.ops-body`（见 ops.css）。
+   * 不自己套一层滚动框：那样页头与按钮会被钉在外面，滚轮悬停列表时又只动
+   * 列表，和面板里其它页的手感不一致。
+   */
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setScrollParent(hostRef.current?.closest<HTMLElement>('.ops-body') ?? null);
+  }, []);
+
+  const handleRangeChanged = useCallback((next: { startIndex: number; endIndex: number }) => {
+    setRange((prev) =>
+      prev.start === next.startIndex && prev.end === next.endIndex
+        ? prev
+        : { start: next.startIndex, end: next.endIndex },
+    );
+  }, []);
 
   /**
    * 落盘 → 建记录。**一个文件一条**：一条记录描述一个文件，合起来描述一批就
@@ -329,38 +478,37 @@ export function OpsMaterials({
       <div className="ops-card-head">
         <h2>{t('ops.material.title')}</h2>
         <span className="ops-sp" />
-        {/* 三个按钮并排：`.ops-ghost` 内边距比 `.ops-act` 小 2px，直接并排会
-           一高一矮。包一层 stretch，高度由高的那个决定，窄屏改 36px 时也跟得上。 */}
+        {/* 三个按钮并排，统一用 `.ops-act.sm`（28px 一组）：同一个卡头里的控件
+           高度必须一致，`.ops-ghost` 与 `.ops-act` 混排会一高一矮。动作都带字
+           ——只放图标的话「刷新」和「一键分析」在第一次用的时候要靠猜。 */}
         <div className="ops-mat-actions">
           <button
             type="button"
-            className="ops-ghost"
+            className="ops-act sm"
             onClick={() => void load()}
             disabled={loading || uploading}
-            aria-label={t('ops.material.refresh')}
-            title={t('ops.material.refresh')}
           >
-            <RefreshCw size={14} aria-hidden="true" />
+            <RefreshCw size={12} aria-hidden="true" />
+            {t('ops.material.refresh')}
           </button>
           <button
             type="button"
-            className="ops-ghost"
+            className="ops-act sm"
             onClick={() => void handleAnalyze()}
             disabled={loading || uploading || !tabApi || analyzing !== null || pendingImages.length === 0}
-            title={t('ops.material.analyze')}
           >
-            <Sparkles size={14} aria-hidden="true" />
+            <Sparkles size={12} aria-hidden="true" />
             {analyzing
               ? t('ops.material.analyzing', { done: analyzing.done, total: analyzing.total })
               : t('ops.material.analyze')}
           </button>
           <button
             type="button"
-            className="ops-act solid"
+            className="ops-act sm solid"
             onClick={() => void handleUpload()}
             disabled={uploading}
           >
-            <Upload size={14} aria-hidden="true" />
+            <Upload size={12} aria-hidden="true" />
             {uploading ? t('ops.material.uploading') : t('ops.material.upload')}
           </button>
         </div>
@@ -375,47 +523,35 @@ export function OpsMaterials({
         <p className="ops-empty">{t('ops.material.empty')}</p>
       ) : (
         <>
-          <ul className="ops-list ops-mat-list">
-            {rows.map(({ node, depth }) => {
-              const record = byPath.get(node.path);
-              const note = record?.note ?? '';
-              return (
-                <li key={node.path}>
-                  <div className="ops-mat-row" data-depth={depth}>
-                    <span className="ops-mat-thumb" aria-hidden="true">
-                      {thumbs[node.path] ? (
-                        <img src={thumbs[node.path]} alt="" />
-                      ) : (
-                        nodeIcon(node)
-                      )}
-                    </span>
-                    <span className="ops-mat-name" title={node.name}>
-                      {node.name}
-                    </span>
-                    {record?.noteSource === 'agent' && (
-                      <span className="ops-mat-tag">{t('ops.material.noteAgent')}</span>
-                    )}
-                  </div>
-                  {node.type === 'file' && (
-                    <input
-                      // 现值进 key：Agent 改过描述后重渲染自动换掉输入框内容。
-                      key={`${node.path}:${note}:${record?.noteSource ?? ''}`}
-                      className="ops-input ops-mat-note-input"
-                      defaultValue={note}
-                      placeholder={t('ops.material.notePh')}
-                      maxLength={200}
-                      aria-label={t('ops.material.noteLabel', { name: node.name })}
-                      onBlur={(e) => void saveNote(node.path, note, e.currentTarget.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') e.currentTarget.blur();
-                      }}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {truncated && <p className="ops-mat-note">{t('ops.material.truncated')}</p>}
+          <div ref={hostRef} className="ops-mat-host">
+            {/* 虚拟滚动：几千个物料时只渲染可视区那几十行。滚动条沿用面板
+                自己那根（`customScrollParent`），不再套第二个滚动区。 */}
+            <Virtuoso
+              className="ops-mat-list"
+              customScrollParent={scrollParent ?? undefined}
+              data={rows}
+              computeItemKey={(_index, row) => row.node.path}
+              rangeChanged={handleRangeChanged}
+              increaseViewportBy={{ top: 400, bottom: 800 }}
+              itemContent={(index, { node, depth }) => {
+                const record = byPath.get(node.path);
+                // 只有文件有描述框；目录行只占前三格，第四格空着 —— 同一套网格
+                // 排下来，文件名和描述框的左右缘才不会逐行跳动。
+                return (
+                  <MaterialRow
+                    node={node}
+                    depth={depth}
+                    note={record?.note ?? ''}
+                    noteSource={record?.noteSource ?? null}
+                    thumb={thumbs[node.path]}
+                    last={index === rows.length - 1}
+                    onSaveNote={saveNote}
+                  />
+                );
+              }}
+            />
+          </div>
+          {truncated && <p className="ops-mat-truncated">{t('ops.material.truncated')}</p>}
         </>
       )}
     </section>

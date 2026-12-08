@@ -29,7 +29,8 @@ sino/                           # 我的家
 ├── ops/                        # 运营台账（App 的「运营」面板读的同一份）
 │   ├── state.json              # 台账本体
 │   ├── materials/              # 物料：人投进来的原始文件（产品图 / 实拍 / 说明）
-│   └── assets/                 # 素材成品：封面 / 配图 / 视频 / 导出文案
+│   ├── assets/                 # 素材成品：封面 / 配图 / 视频 / 导出文案
+│   └── refs/                   # 对标视频拆解包（纯文字，运行时创建；见 ops-benchmark-analysis/references/video-decomposition.md）
 └── memory/                     # 记忆
     ├── YYYY-MM-DD.md           # 日志
     └── topics/                 # 按项目沉淀
@@ -77,7 +78,7 @@ hamuna ops remove <kind> --id <id>
 | `direction` | `--platform` | `--brief` / `--brief-file`、`--positioning`、`--audience`、`--pillar`（重复）、`--goal`、`--cadence`、`--status`；提修订 `--proposal-file <json>`，采纳 `--accept-proposal`，驳回 `--reject-proposal`（后两个与人互斥） |
 | `topic` | `--title`、`--platform`、`--angle` | `--run-id`、`--note`、`--status`、`--source`、`--hotness`、`--tag`（重复）、`--ref`（重复）、`--form` / `--form-aspect`（**缺省只有人能写**，开了「允许 Agent 自动定形态」才放行） |
 | `asset` | `--title`、`--platform` | `--topic-id`、`--body` / `--body-file`、`--product`、`--cta`、`--source-ref`、`--cover`、`--status`、`--scheduled-at`、`--published-at`、`--platform-work-id`、`--progress`、`--image`（重复）、`--shot`（JSON 重复）、`--video`、`--downgrade-note`、`--note` / `--note-file` |
-| `review` | `--asset-id`、`--platform`、`--published-at` | `--note`、`--comment-sample` / `--comment-sample-file`、`--views` `--likes` `--comments` `--shares` `--saves` `--followers` `--completion-rate`（后七个进 `metrics`，逐键合并） |
+| `review` | `--asset-id`、`--platform`、`--published-at` | `--note`、`--comment-sample` / `--comment-sample-file`、`--impressions` `--views` `--likes` `--comments` `--shares` `--saves` `--followers` `--completion-rate`（后八个进 `metrics`，逐键合并） |
 | `rule` | `--name`、`--rule` | `--source`、`--status`、`--confidence`、`--basis`、`--sampled-count`、`--sampled-at`、`--evidence`、`--gap`（重复）、`--evidence-bar`（JSON 重复） |
 | `account` | `--platform` | 只有 `--display-name`。`loginState` 不在白名单——登录态的真值在浏览器 cookie 里，我说了不算 |
 | `clue` | `--platform`、`--comment-id` | `--origin`（`own` 缺省 / `benchmark`）、`--benchmark-id`（`origin=benchmark` 时必填）、`--source-url`、`--asset-id`、`--parent-comment-id`、`--author-uid`、`--author-name`、`--content` / `--content-file`、`--intent`、`--status`、`--note` |

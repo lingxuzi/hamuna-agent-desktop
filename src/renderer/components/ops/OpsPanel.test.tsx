@@ -89,6 +89,7 @@ function stateWithData(): OpsState {
         // 落到窗外、曲线全 0，断言 `role="img"` 挂掉——看起来像渲染坏了，其实是测试过期了。
         publishedAt: daysAgoIso(3),
         metrics: {
+          impressions: null,
           views: 12847,
           likes: 900,
           comments: 120,
@@ -227,11 +228,13 @@ describe('OpsPanel', () => {
     expect(await screen.findByText('这一轮的结论')).toBeInTheDocument();
     expect(screen.getByText('夜间场景在小红书跑得动，先做一期')).toBeInTheDocument();
     expect(screen.getByText('5633 赞')).toBeInTheDocument();
+    // 用前缀匹配，不用精确名：当前那一段的 h4 里还挂着一个「进行中」徽标
+    // （设计稿 `railItem(..., now)` 同口径），可访问名会变成「复盘进行中」。
     for (const label of ['看了什么', '选题', '内容', '排期', '发布', '复盘']) {
-      expect(screen.getByRole('heading', { name: label })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: new RegExp(`^${label}`) })).toBeInTheDocument();
     }
     // 复盘那段摊的是复盘的结论原文，不是「已复盘」三个字。
-    expect(screen.getByRole('heading', { name: '复盘' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^复盘/ })).toBeInTheDocument();
   });
 
   it('shows the ledger exit when no run has been recorded', async () => {
@@ -377,13 +380,13 @@ describe('OpsPanel', () => {
     expect(screen.getByText('评论只读到前 20 条，共 87 条')).toBeInTheDocument();
   });
 
-  it('drops a rule whose evidence has expired and says how many are stale', async () => {
+  it('marks an expired rule as expired, keeps it off the actionable list, and never lets it be activated', async () => {
     const staleAt = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
     const base = stateWithData().rules[0];
     mocks.invoke.mockResolvedValue({
       ...stateWithData(),
       rules: [
-        { ...base, id: 'rule-old', name: '两个月前的结论', sampledAt: staleAt },
+        { ...base, id: 'rule-old', name: '两个月前的结论', status: 'proposed', sampledAt: staleAt },
         { ...base, id: 'rule-new', name: '这周的结论', sampledAt: new Date().toISOString() },
       ],
     });
@@ -393,9 +396,14 @@ describe('OpsPanel', () => {
     screen.getByRole('tab', { name: '复盘' }).click();
     await screen.findByText('这周的结论');
 
-    // 依据过期的结论不能继续当建议：它说的是那批数据，不是现在这批。
-    expect(screen.queryByText('两个月前的结论')).not.toBeInTheDocument();
-    // 但也不能静默消失 —— 人得知道有结论过期了，该去复盘重新验证。
+    // 过期的不静默消失 —— 人得看见是哪一条旧了，才能去复盘重新验证。
+    expect(screen.getByText('两个月前的结论')).toBeInTheDocument();
+    expect(screen.getByText('依据过期')).toBeInTheDocument();
+    // 但它的徽标不能还是「已核实」：那等于把过期结论说成新的。
+    expect(screen.queryByText('已核实')).toBeInTheDocument(); // 新鲜那条仍是已核实
+    // 更关键：proposed 的过期规则不给「写进规则」——固化旧结论比不写更糟。
+    expect(screen.queryByRole('button', { name: '写进规则' })).not.toBeInTheDocument();
+    // 数量照报。
     expect(screen.getByText('1 条结论的依据已过期，不再作为依据。')).toBeInTheDocument();
   });
 

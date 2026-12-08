@@ -26,16 +26,18 @@ export function OpsFinalizeCard({ view }: { view: OpsDirectionView }) {
         <ul className="ops-final-rows">
           {view.finalize.map((row) => (
             <li key={row.platform} data-stage={row.stage} data-waiting={row.waitingOn ?? undefined}>
+              {/* 平台徽章：跟列表行同一个组件类，同一个平台在两处是同一个颜色方块。 */}
+              <span className="ops-lg" data-p={row.platform}>
+                {t(`ops.platformBadge.${row.platform}`)}
+              </span>
               <span className="name">{platformLabel(t, row.platform)}</span>
+              {/* 现在该谁动。跟「走到哪一步」分开：阶段是事实，谁该动是行动
+                  指向 —— 「Agent 动过」不等于「等 Agent」。 */}
               <span className="stage">
-                {/* 色相放圆点，文字放墨色：12px 的绿字（--success 4.18:1）和橙字
-                    （--accent 3.70:1）都过不了 AA 的 4.5:1。 */}
                 <span className="stage-label">
                   <i className="dot" />
                   {t(`ops.finalize.stage.${row.stage}`)}
                 </span>
-                {/* 现在该谁动。跟「走到哪一步」分开：阶段是事实，谁该动是行动
-                    指向 —— 「Agent 动过」不等于「等 Agent」。 */}
                 {row.waitingOn && (
                   <span className="waiting" data-owner={row.waitingOn}>
                     <i className="dot" />

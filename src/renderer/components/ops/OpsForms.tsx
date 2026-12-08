@@ -537,6 +537,11 @@ export function ReviewForm({
 }) {
   const { t } = useTranslation('chat');
   const [assetId, setAssetId] = useState(initial?.assetId ?? defaultAssetId ?? assets[0]?.id ?? '');
+  // 曝光留空 = 平台不给这个指标（后台不送 `impressions`），不是 0。空字符串
+  // 和 0 在提交时走不同分支，见下面的 `metrics` 构造。
+  const [impressions, setImpressions] = useState(
+    initial?.metrics.impressions != null ? String(initial.metrics.impressions) : '',
+  );
   const [views, setViews] = useState(initial ? String(initial.metrics.views) : '');
   const [likes, setLikes] = useState(initial ? String(initial.metrics.likes) : '');
   const [comments, setComments] = useState(initial ? String(initial.metrics.comments) : '');
@@ -555,6 +560,9 @@ export function ReviewForm({
       // 复盘补丁只发数字字段：其余指标（shares / saves / followers）没填就
       // 保持原值或 0，不在前端替用户猜。
       const metrics = {
+        // 留空就不发这个键：`metrics` 是逐键合并的补丁，漏掉等于保留原值，
+        // 而不是清成 0。传 0 会让复盘算出「推了但没人看」，那是另一种事实。
+        ...(impressions.trim() !== '' ? { impressions: Math.max(0, Number(impressions) || 0) } : {}),
         views: Math.max(0, Number(views) || 0),
         likes: Math.max(0, Number(likes) || 0),
         comments: Math.max(0, Number(comments) || 0),
@@ -588,6 +596,15 @@ export function ReviewForm({
         )}
       </Field>
       <div className="ops-form-grid">
+        <Field label={t('ops.form.review.impressions')}>
+          <input
+            className="ops-input"
+            inputMode="numeric"
+            value={impressions}
+            onChange={(e) => setImpressions(e.target.value)}
+            placeholder={t('ops.form.review.impressionsPh')}
+          />
+        </Field>
         <Field label={t('ops.form.review.views')}>
           <input className="ops-input" inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value)} />
         </Field>

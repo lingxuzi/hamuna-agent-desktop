@@ -13,63 +13,41 @@ export interface OpsMetricParts {
   unit: string;
 }
 
-/**
- * 大数紧凑排。
- *
- * 直接用 `Intl.NumberFormat` 的 compact：zh-CN 给 `18.2万`、en-US 给 `182K`，
- * 正是界面要的形态。自己写一套 `万/亿` 换算会在第二语言上立刻失效。
- */
-export function formatCompact(value: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(value);
-}
-
 /** 千分位，用于榜单里的精确播放量。 */
 export function formatInteger(value: number, locale: string): string {
   return new Intl.NumberFormat(locale).format(value);
 }
 
 /**
- * 坐标轴刻度：过万才缩写，否则千分位。
+ * 坐标轴刻度：一律千分位原值。
  *
- * compact 在 10000 以下也会带一位小数（6423 → `6423.5`），刻度上既不准也占位。
+ * 不用 compact：这根轴的三个刻度是「峰值长什么样」的量级参照，`4.1万`
+ * 和下面峰值标签的 `41,208` 是同一个数却长得不一样，读者得先在脑子里
+ * 换算一次才敢比。过万的刻度也就多两位数字，40px 的轴宽装得下。
  */
 export function formatTick(value: number, locale: string): string {
-  return value >= 10000
-    ? formatCompact(value, locale)
-    : formatInteger(Math.round(value), locale);
+  return formatInteger(Math.round(value), locale);
 }
 
 export function formatMetric(metric: OpsMetric, locale: string): OpsMetricParts {
   if (metric.value === null) return { text: '—', unit: '' };
-  switch (metric.unit) {
-    case 'percent':
-      return { text: String(Math.round(metric.value * 100)), unit: '%' };
-    case 'compact': {
-      // 拆开整数部分与紧凑单位：`18.2万` → { text: '18.2', unit: '万' }。
-      const parts = new Intl.NumberFormat(locale, {
-        notation: 'compact',
-        maximumFractionDigits: 1,
-      }).formatToParts(metric.value);
-      let text = '';
-      let unit = '';
-      for (const part of parts) {
-        if (part.type === 'compact') unit += part.value;
-        else if (part.type !== 'literal' || text) text += part.value;
-      }
-      return { text: text.trim(), unit };
-    }
-    case 'count':
-    default:
-      return { text: String(metric.value), unit: '' };
+  if (metric.unit === 'percent') {
+    return { text: String(Math.round(metric.value * 100)), unit: '%' };
   }
+  // 精确值走千分位：复盘的总播放是五位数，「102053」一位一位数会读错，
+  // 缩写成「10.2万」又把「到底多少」藏掉了。千分位两者都不丢。
+  return { text: formatInteger(metric.value, locale), unit: '' };
 }
 
-/** 热度：没有可比参考时是 `—` 而不是 0。 */
+/**
+ * 热度：没有可比参考时是 `—` 而不是 0。
+ *
+ * 用千分位而不是 compact：热度是榜单里的排名量，同列上下对比时要能一位
+ * 一位地读（8,412 vs 6,230）；compact 的「8412」不带分隔符，四位数一多就
+ * 读不成数。中文 compact 还会在万位以上给「1.2万」，同一列里两种形态并排。
+ */
 export function formatHotness(value: number | null, locale: string): string {
-  return value === null ? '—' : formatCompact(value, locale);
+  return value === null ? '—' : formatInteger(value, locale);
 }
 
 /** 平台显示名。复用设置页已有的平台表，不另开一份平台文案。 */
@@ -98,6 +76,26 @@ export function shortDate(iso: string, locale: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric' }).format(d);
+}
+
+/** `2026-11-14` → `2026-12-07`。账号卡「上次确认」用完整日期：
+    那一行只出现一次，省掉年份换不来任何东西，反而让人猜是哪一年。
+
+    **分隔符固定是 `-`，不交给 locale。** `Intl.DateTimeFormat` 在 zh-CN 下
+    给 `2026/12/07`、en-US 下给 `12/07/2026` —— 同一句话换语言后日期还在原位
+    换了个形状，而这一行和右侧「去登录」按钮挤在同一行，宽度一变按钮就抖。
+    年月日的顺序与分隔符都由这里定，locale 只负责数字形态。 */
+export function fullDate(iso: string, locale: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d);
+  const pick = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${pick('year')}-${pick('month')}-${pick('day')}`;
 }
 
 /** `2026-11-14` 或 ISO → 星期几（短）。 */

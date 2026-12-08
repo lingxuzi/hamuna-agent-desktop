@@ -1179,6 +1179,8 @@
         "edit": "编辑复盘数据",
         "asset": "对应素材",
         "noAssets": "还没有素材，先建一条。",
+        "impressions": "曝光",
+        "impressionsPh": "平台不给就留空",
         "views": "播放",
         "likes": "赞",
         "comments": "评论",
@@ -1260,15 +1262,19 @@
       "confirm": "删除"
     },
     "lead": {
-      "topic": "<b><num>{{pending}}</num> 条选题待加工</b>，其中 <b><num>{{hot}}</num> 条来自热点</b>，最该先做的是 <who>{{name}}</who>。",
+      "topic": "<who>{{name}}</who> 最该先做：{{sub}}",
+      "topicNoSub": "<who>{{name}}</who> 最该先做，但还没定切入角度。",
       "topicEmpty": "选题池是空的，先去拉一轮热点，或者手动加一条。",
-      "asset": "<b><num>{{producing}}</num> 条素材在制作中</b>，<b><num>{{due}}</num> 条今天该收尾</b>，卡住的是 <who>{{name}}</who>。",
+      "asset": "<who>{{name}}</who> 卡了 <num>{{idle}}</num> 天，今天先把它收完。",
+      "assetToday": "<who>{{name}}</who> 今天该收尾，先把它做完。",
       "assetEmpty": "没有在制作的素材，从选题里挑一条开工。",
-      "schedule": "<b>本周排了 <num>{{week}}</num> 条</b>，<b><num>{{empty}}</num> 天还空着</b>，下一条是 <who>{{name}}</who>。",
+      "schedule": "下一条是 <who>{{name}}</who>，还有空档没补上。",
+      "scheduleFull": "下一条是 <who>{{name}}</who>，这一周排满了。",
       "scheduleEmpty": "本周还没有排期，先定一条发布时间。",
-      "review": "<b><num>{{count}}</num> 条内容</b> 带来了 <b><num>{{views}}</num> 次播放</b>，表现最好的是 <who>{{name}}</who>。",
+      "review": "<who>{{name}}</who> <b>明显跑赢</b>，先照它的结构再做一条。",
       "reviewEmpty": "还没有复盘数据，导入一次账号表现就能开始。",
-      "direction": "<b><num>{{active}}</num> 个账号已定方向</b>，<b><num>{{pending}}</num> 条修订等你点头</b>，先看 <who>{{name}}</who>。",
+      "direction": "<who>{{name}}</who> 的修订等你点头，采纳前先别开工。",
+      "directionNoBrief": "<who>{{name}}</who> 还没写方向，先补一句原话。",
       "directionEmpty": "还没有账号方向。给一个平台写一句你想让这个号成为什么，Agent 会把它整理成可执行的方向。"
     },
     "metric": {
@@ -1360,10 +1366,10 @@
         "empty": "选题池是空的。"
       },
       "asset": {
-        "title": "制作中",
+        "title": "未发布素材",
         "col1": "素材",
-        "col2": "完成度",
-        "empty": "没有在制作的素材。"
+        "col2": "状态",
+        "empty": "没有未发布的素材。"
       },
       "schedule": {
         "title": "本周",
@@ -1389,12 +1395,18 @@
       "idle": "已滞留 {{days}} 天",
       "progress": "{{n}}%",
       "scheduleAt": "{{time}} · {{platform}}",
+      "impressions": "曝光 {{n}}",
+      "ctr": "点击 {{rate}}%",
       "completion": "完播 {{rate}}%",
       "followers": "涨粉 {{n}}",
       "quote": "观众说",
       "edit": "编辑这条记录",
       "start": "开工",
-      "directionPending": "修订：{{reason}}"
+      "directionPending": "修订：{{reason}}",
+      "due": "该收尾",
+      "scheduledOn": "已排 {{date}}",
+      "waiting": "待排期",
+      "idleWaiting": "做完 {{days}} 天还没排"
     },
     "chart": {
       "title": "每日发布表现",
@@ -1413,7 +1425,8 @@
       "verified": "已核实",
       "author_report": "自述",
       "inference": "推断",
-      "unresolved": "未定"
+      "unresolved": "未定",
+      "expired": "依据过期"
     },
     "rule": {
       "sample": "样本 {{n}}",
@@ -1436,7 +1449,7 @@
       },
       "review": {
         "top": "领跑优势",
-        "when": "按播放",
+        "when": "按播放量排",
         "name": "第 1 名领先第 2 名 {{pct}}%",
         "namePlain": "目前只有一条有数据"
       },
@@ -1485,6 +1498,7 @@
       "scopeHint": "登录态只在本工作区有效",
       "summary": "{{logged}} / {{total}} 已登录",
       "namePlaceholder": "＋ 账号名",
+      "nameLabel": "{{platform}} 账号名",
       "status": {
         "success": "已登录",
         "expired": "已失效",
@@ -1517,6 +1531,7 @@
       "outputs": "产出 {{count}} 条",
       "blocked": "卡住",
       "blockedOn": "卡在哪",
+      "inProgress": "进行中",
       "conclusion": "这一轮的结论",
       "inputsTitle": "看了什么",
       "noInputs": "这一轮没记下输入。",
@@ -1550,8 +1565,9 @@
       "summary": "{{count}} 条刚采到 · {{leads}} 条获客（3 天内）",
       "empty": "还没有线索。发一条内容，读一次后台评论就会长出来。",
       "noAuthor": "匿名观众",
-      "noContent": "（没有正文）",
+      "noContent": "这条评论只有图片，没有文字",
       "asset": "关联：{{name}}",
+      "benchmarkSource": "对标号获客 · {{name}}",
       "origin": {
         "own": "自己作品",
         "benchmark": "对标号获客"
@@ -1618,6 +1634,7 @@
       "needBrief": "先写一句方向原话",
       "noBrief": "还没写方向",
       "idleSub": "已 {{days}} 天没动",
+      "briefSub": "原话：{{brief}}",
       "proposalSub": "修订：{{reason}}",
       "proposalTitle": "待确认的修订",
       "positioning": "定位",
@@ -1737,6 +1754,22 @@
       },
       "inherited": "这一份还是全局默认。改动任意一项后，就以本工作区自己的设置为准。"
     },
-    "back": "返回方向"
+    "back": "返回方向",
+    "platformBadge": {
+      "xiaohongshu": "小红",
+      "douyin": "抖音",
+      "kuaishou": "快手",
+      "weixin-channels": "视频",
+      "bilibili": "B站",
+      "zhihu": "知乎",
+      "wechat-mp": "公众号"
+    },
+    "next": {
+      "topic": "开工这条",
+      "asset": "收尾这条",
+      "schedule": "补 {{date}} 的空档",
+      "direction": "写方向",
+      "directionFocus": "去处理修订"
+    }
   }
 }
