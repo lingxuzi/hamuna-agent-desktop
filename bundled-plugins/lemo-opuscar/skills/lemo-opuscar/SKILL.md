@@ -10,29 +10,34 @@ description: >-
 # Lemo-Opuscar
 
 风格、指南和工具都在 Lemo-Opuscar 库里（github.com/lemomo-ai/lemo-opuscar）。
-**本 App 已经随包带好了这个库，不需要克隆、不需要安装依赖。**
+**这份运行时不在安装包里，用户要先去 设置 → 视频渲染 点「下载」装一次。**
+装好之后不需要克隆、不需要安装任何依赖。
 
 ## 库在哪
 
-```
-LIB=$HOME/.hamuna/lemo/library
+运行时落在 `~/.hamuna/runtimes/lemo/<版本>/`，库是其中的 `library/`。
+App 会把绝对路径注入环境变量 `LEMO_OPUSCAR_HOME`，优先用它：
+
+```bash
+LIB=${LEMO_OPUSCAR_HOME:-$(ls -d "$HOME"/.hamuna/runtimes/lemo/*/library 2>/dev/null | sort -V | tail -1)}
 ```
 
 先确认它真的在：
 
 ```bash
-ls "$HOME/.hamuna/lemo/library/AGENTS.md" && echo "LIB ready"
+ls "$LIB/AGENTS.md" && echo "LIB ready"
 ```
 
-**不在就停下报人**：「lemo 库没有就绪，请重启 App 让它重建」，不要自己 `git clone`、
-不要跑任何 `setup.sh`。本 App 没有内置 git，联网装依赖也违反产品红线。
+**不在就停下报人**，告诉用户：「视频渲染运行时还没下载，打开 设置 → 视频渲染 → 下载」。
+不要自己 `git clone`，不要跑任何 `setup.sh`，也不要试图手工解包。本 App 没有内置 git，
+联网装依赖也违反产品红线。
 
 ## 怎么跑
 
 从库里执行，项目路径给绝对路径：
 
 ```bash
-cd "$HOME/.hamuna/lemo/library" && node core/render/still.mjs "<项目绝对路径>" 1.5 3
+cd "$LIB" && node core/render/still.mjs "<项目绝对路径>" 1.5 3
 ```
 
 | 动作 | 命令 |
@@ -53,14 +58,15 @@ cd "$HOME/.hamuna/lemo/library" && node core/render/still.mjs "<项目绝对路�
 页面里的库文件用绝对 URL：`/core/lib.js`、`/node_modules/three/…`（项目挂在 `/@film/`）。
 脚本和 `build.sh` 里用 `$LIB/…`，不要写 `../..`。
 
-## 依赖已经装好
+## 依赖都已经在运行时里
 
-- `node_modules` 和 `chromium-headless-shell` 随包带，`$LIB/node_modules` 是链接过去的只读副本
-- Python 环境在 `$HOME/.hamuna/lemo/venv`，`$LIB/.venv` 链过去；**核心 + 语音 + 配乐三档
+- `$LIB/node_modules`（three / playwright-core）与运行时同目录的 `chromium-headless-shell`
+  一起下载下来的，不需要 `npm install`
+- Python 环境在 `$LIB/.venv`，App 在下完运行时后自动建好；**核心 + 语音 + 配乐三档
   一起装**（kokoro-onnx / edge-tts / faster-whisper / numba）。`pluck.py` 顶层就
   `from numba import njit`，缺配乐档时配乐直接 ImportError
-- Kokoro 语音模型 `core/tts/kokoro-v1.0.onnx` + `voices-v1.0.bin` 随包带
-  （同样是链接到包内的只读副本，`tts.py` 按这个名字直接读）
+- Kokoro 语音模型 `core/tts/kokoro-v1.0.onnx` + `voices-v1.0.bin` 在运行时里
+  （`tts.py` 按这个名字直接读）
 - ffmpeg / ffprobe 随 App 带（master 构建，≥ 7），已在 PATH 上。
   **`mux.sh` 会校验主版本号**：系统里若还有一份旧 ffmpeg（Ubuntu 24.04 自带的 6.1）
   排在 PATH 前面，它会报 `needs ffmpeg 7 or newer` 并拒绝出片 —— 那不是音频坏了，
