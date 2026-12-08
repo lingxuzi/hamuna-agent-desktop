@@ -16,7 +16,7 @@ use std::time::Duration;
 use crate::{ulog_debug, ulog_error, ulog_info, ulog_warn};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Runtime};
 
 use crate::perf_trace::{elapsed_ms, emit_perf_trace, trace_start, PerfTrace, PerfTraceName};
 use crate::proxy_config;

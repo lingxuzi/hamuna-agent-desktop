@@ -280,6 +280,11 @@ fn is_degenerate_bounds(width: f64, height: f64) -> bool {
 /// `devicePixelRatio` is that same factor, so a DOM rect in CSS px has to be
 /// scaled before it is handed to GTK. Kept platform-independent so it can be
 /// unit-tested on every host, not just Linux.
+///
+/// Only `linux_layout` and the tests call it; on macOS/Windows it would be dead
+/// code and warn, so the gate names its two real callers instead of an
+/// `allow(dead_code)` suppression.
+#[cfg(any(target_os = "linux", test))]
 fn device_px(logical: f64, scale: f64) -> i32 {
     (logical * scale).round() as i32
 }

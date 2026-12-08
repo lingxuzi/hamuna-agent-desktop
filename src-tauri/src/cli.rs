@@ -19,6 +19,11 @@ use std::process::{Command, Stdio};
 /// this same field, so the CLI must use it too — hardcoding `hamuna` (the crate
 /// name) points at `/usr/lib/hamuna`, which does not exist. **Keep in sync with
 /// `productName` in tauri.conf.json.**
+///
+/// Only the Linux/Unix install-layout branch below consumes it; macOS and
+/// Windows resolve Node from bundled resources instead, so the constant would
+/// be dead code there and warn on every build.
+#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
 const PRODUCT_NAME: &str = "HamunaAgent";
 
 /// CLI subcommands that trigger CLI mode
