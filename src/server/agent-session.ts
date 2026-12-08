@@ -12,7 +12,7 @@ import {
 import { decidePlaywrightBashTransform, decideScriptFileBashTransform } from './utils/playwright-bash-redirect';
 import { registerBridge as registerBridgeInRegistry, unregisterBridge as unregisterBridgeInRegistry, type UpstreamBridgeConfig } from './openai-bridge/bridge-registry';
 import { getScriptDir, getBundledNodeDir, getSystemNodeDirs } from './utils/runtime';
-import { getBundledLemoDir, getLemoRuntimeRoot, bundledChromeExe } from './lemo/runtime';
+import { getLemoRuntimeRoot, bundledChromeExe } from './lemo/runtime';
 import { evaluateSkillReload, type SkillReloadResult } from './utils/skill-reload';
 
 // Re-exported for sidecar API callers (index.ts) that want the pure result
@@ -5962,7 +5962,7 @@ export function buildClaudeSessionEnv(
   // Future: may replace self-built sessionState tracking for more accurate turn boundary detection.
   env.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1';
 
-  // lemo-opuscar 运行时定位（随包的代码渲染出片通道，见 src/server/lemo/runtime.ts）。
+  // lemo-opuscar 运行时定位（按需下载的代码渲染出片通道，见 src/server/lemo/runtime.ts）。
   // 只注入 lemo 自己读的两个变量，**不动 PATH 上的 python**：lemo 一律用
   // `$LIB/.venv/bin/python` 显式调用，把随包 Python 塞进 PATH 会让别处的
   // `python3` 悄悄换成我们的 3.12，属于跨工具副作用。
@@ -5971,11 +5971,11 @@ export function buildClaudeSessionEnv(
   // 无条件设路径，不判存在：库由 sidecar 启动时的后台任务建（`ensureLemoRuntime`），
   // 一个在它之前就起来的会话不会因此永久丢掉这个变量。库真不在时 SKILL.md 会
   // 先 `ls` 一下再动手，不会拿着空路径去渲染。
+  // 两个变量都从同一个载荷根派生（包内开发副本 / `~/.hamuna/runtimes/lemo/<v>/`）。
   const lemoRuntimeRoot = getLemoRuntimeRoot();
-  if (lemoRuntimeRoot) env.LEMO_OPUSCAR_HOME = resolve(lemoRuntimeRoot, 'library');
-  const bundledLemoDir = getBundledLemoDir();
-  if (bundledLemoDir) {
-    const chrome = bundledChromeExe(bundledLemoDir);
+  if (lemoRuntimeRoot) {
+    env.LEMO_OPUSCAR_HOME = resolve(lemoRuntimeRoot, 'library');
+    const chrome = bundledChromeExe(lemoRuntimeRoot);
     if (chrome) env.PLAYWRIGHT_CHROME = chrome;
   }
   // HuggingFace 镜像。lemo 的 `core/tts/asr_check.py` 是唯一需要联网下载资产的一步

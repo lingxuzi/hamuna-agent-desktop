@@ -9,6 +9,7 @@ export type SettingsSection =
   | 'plugins'
   | 'accounts'
   | 'video-canvas'
+  | 'video-runtime'
   | 'agent'
   | 'usage-stats'
   | 'desktop-pet'
@@ -25,6 +26,7 @@ export const VALID_SECTIONS: SettingsSection[] = [
   'plugins',
   'accounts',
   'video-canvas',
+  'video-runtime',
   'agent',
   'usage-stats',
   'desktop-pet',

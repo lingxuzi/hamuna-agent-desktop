@@ -2007,6 +2007,9 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'mcp/oauth/status') return await api.handleMcpOAuthStatus(payload as Parameters<typeof api.handleMcpOAuthStatus>[0]);
   if (route === 'mcp/oauth/revoke') return await api.handleMcpOAuthRevoke(payload as Parameters<typeof api.handleMcpOAuthRevoke>[0]);
 
+  // lemo 运行时：Rust 负责下载/解包，这里负责下载后建 venv
+  if (route === 'lemo/runtime/ensure') return await api.handleLemoRuntimeEnsure();
+
   // CLI tool registry commands (PRD 0.2.36)
   if (route === 'tool/list') return api.handleToolList();
   if (route === 'tool/info') return api.handleToolInfo(payload as Parameters<typeof api.handleToolInfo>[0]);

@@ -15,7 +15,8 @@
       "general": "General",
       "shortcuts": "Shortcuts",
       "about": "About",
-      "videoCanvas": "Generation"
+      "videoCanvas": "Generation",
+      "videoRuntime": "Rendering"
     }
   },
   "accounts": {
@@ -2054,5 +2055,16 @@
     "connectedHint": "Used automatically when producing materials",
     "introTitle": "Connect a generation platform",
     "introDesc": "Sign in and authorize in your browser. Once connected, this page shows your available credits, running tasks and recent work."
+  },
+  "videoRuntime": {
+    "title": "Video rendering runtime",
+    "sizeNote": "Video generation needs a {{size}} runtime download the first time.",
+    "download": "Download",
+    "downloading": "Downloading",
+    "extracting": "Extracting",
+    "preparing": "Preparing",
+    "ready": "Ready",
+    "unsupported": "Video rendering is not supported on this platform yet.",
+    "failed": "Could not prepare the runtime"
   }
 }

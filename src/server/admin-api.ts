@@ -1006,6 +1006,22 @@ export async function handleVisionReadme(): Promise<AdminResponse> {
   return { success: true, data: { text: getVisionToolReadme() } };
 }
 
+/**
+ * lemo 运行时下载完成后建 venv（`~/.hamuna/runtimes/lemo/<v>/library/.venv`）。
+ *
+ * 为什么需要这个端点：下载/解包由 Rust 完成，而 venv 构建在 Node。用户点完
+ * 「下载」时 sidecar 早就在跑了，启动时那次 `ensureLemoRuntime()` 已经错过 ——
+ * 不给触发口就只能让用户重启 App 才能渲染。
+ */
+export async function handleLemoRuntimeEnsure(): Promise<AdminResponse> {
+  const { ensureLemoRuntime } = await import('./lemo/runtime');
+  const status = await ensureLemoRuntime();
+  if (!status.ok) {
+    return { success: false, error: status.error };
+  }
+  return { success: true, data: status };
+}
+
 export async function handleVisionAnalyze(payload: {
   images?: unknown;
   image?: unknown;

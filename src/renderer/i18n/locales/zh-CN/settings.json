@@ -15,7 +15,8 @@
       "general": "通用设置",
       "shortcuts": "快捷键",
       "about": "关于&反馈",
-      "videoCanvas": "生成通道"
+      "videoCanvas": "生成通道",
+      "videoRuntime": "视频渲染"
     }
   },
   "accounts": {
@@ -2054,5 +2055,16 @@
     "connectedHint": "制作素材时会自动使用这条通道",
     "introTitle": "连接生成平台",
     "introDesc": "在浏览器里登录并授权即可。连接后，这里会显示可用额度、正在进行的任务和最近的作品。"
+  },
+  "videoRuntime": {
+    "title": "视频渲染运行时",
+    "sizeNote": "首次使用视频生成需要下载约 {{size}} 的运行时。",
+    "download": "下载",
+    "downloading": "正在下载",
+    "extracting": "正在解压",
+    "preparing": "正在准备",
+    "ready": "已就绪",
+    "unsupported": "当前平台暂不支持视频渲染。",
+    "failed": "运行时准备失败"
   }
 }

@@ -147,6 +147,7 @@ import { SettingsSidebar } from './components/SettingsSidebar';
 import { SkillsAgentsSection } from './sections/SkillsAgentsSection';
 import { PublishAuthorizationSection } from './sections/PublishAuthorizationSection';
 import { VideoCanvasSection } from './sections/VideoCanvasSection';
+import { VideoRuntimeSection } from './sections/VideoRuntimeSection';
 import { ToolboxSection } from './sections/ToolboxSection';
 
 // Memoized component for model tag list to avoid recreating presetModelIds on every render
@@ -4137,9 +4138,10 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
                     所有 Chat / IM / Cron 里的 agent 共享同一份浏览器 cookie。 */}
     {activeSection === 'accounts' && <PublishAuthorizationSection />}
     {activeSection === 'video-canvas' && <VideoCanvasSection />}
+    {activeSection === 'video-runtime' && <VideoRuntimeSection />}
 
     {/* Other sections use narrower layout */}
-    <div className={`mx-auto max-w-xl px-8 py-8 ${['skills', 'agents', 'plugins', 'providers', 'mcp', 'desktop-pet', 'accounts', 'video-canvas'].includes(activeSection) ? 'hidden' : ''}`}>
+    <div className={`mx-auto max-w-xl px-8 py-8 ${['skills', 'agents', 'plugins', 'providers', 'mcp', 'desktop-pet', 'accounts', 'video-canvas', 'video-runtime'].includes(activeSection) ? 'hidden' : ''}`}>
 
      {activeSection === 'shortcuts' && (
       <div className="space-y-6">
