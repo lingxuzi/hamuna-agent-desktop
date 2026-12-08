@@ -54,16 +54,25 @@ const script = isWindows
   ? path.join(projectDir, 'scripts', 'download_ffmpeg.ps1')
   : path.join(projectDir, 'scripts', 'download_ffmpeg.sh');
 
+// Windows 必须用 pwsh（PowerShell 7），不能用 powershell（5.1）：本脚本由
+// beforeBuildCommand 触发，那里的 PATH 继承自 `npm ci` 的 cmd 上下文；GitHub
+// Runner 上得到的 `powershell` 既不是 System32 的 5.1 也不是 pwsh，缺
+// Get-FileHash 等 cmdlet → 下载完 200MB 归档、校验前一步炸掉（本地能跑，CI 不行）。
+// pwsh 是 GitHub Windows Runner 的默认 shell，其中必有。
 const result = isWindows
   ? spawnSync(
-      'powershell',
+      'pwsh',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Target', triple],
       { stdio: 'inherit' },
     )
   : spawnSync(script, ['--target', triple], { stdio: 'inherit' });
 
 if (result.error) {
-  console.error(`[ffmpeg] 无法执行 ${script}: ${result.error.message}`);
+  // ENOENT 说明 pwsh 不在 PATH（老 Windows 只带 5.1）；别让用户看到一句裸 spawn 错误。
+  console.error(
+    `[ffmpeg] 无法执行 ${script}: ${result.error.message}` +
+      (result.error.code === 'ENOENT' ? '（需要 PowerShell 7 的 pwsh，请先安装）' : ''),
+  );
   process.exit(1);
 }
 if (result.status !== 0) {
