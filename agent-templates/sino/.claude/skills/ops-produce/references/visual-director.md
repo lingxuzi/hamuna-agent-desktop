@@ -127,10 +127,10 @@
 **有真实物料时先出素材覆盖拼图** —— 它是免费的，而且能立刻暴露「第 4 镜要的围桌镜头其实没拍到」这类硬缺口，
 那种缺口生成模型补不了（不许拿生成画面顶替真实产品，见 `generation-channels.md` §二）。
 
-2026-12-04 实测可用的本地拼法 —— 用同目录的 `tile.cjs`，App 自带 sharp，不需要用户装任何东西：
+2026-12-04 实测可用的本地拼法 —— 用同目录的 `tile.mjs`，App 自带 sharp，不需要用户装任何东西：
 
 ```bash
-node .claude/skills/ops-produce/references/tile.cjs \
+node .claude/skills/ops-produce/references/tile.mjs \
   --out ops/assets/$ASSET_ID/contact-sheet.png --ratio 9:16 <图1> <图2> ...
 ```
 

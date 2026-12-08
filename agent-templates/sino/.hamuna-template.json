@@ -27,6 +27,10 @@
     {
       "path": ".claude/rules/03-USER.md",
       "line": "*首次使用请用户在运营台的「冷启动引导」里一起填。*"
+    },
+    {
+      "path": ".claude/skills/ops-produce/references/tile.cjs",
+      "sha256": "df7f1a64e9e0b7b656b1c14065009545b35d473acca68c2c9c159627d8e08f6f"
     }
   ]
 }

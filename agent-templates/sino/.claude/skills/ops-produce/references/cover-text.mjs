@@ -100,7 +100,7 @@ function isLightColor(hex) {
 
 /** 中文字形宽度 ≈ 1em，拉丁 ≈ 0.55em。用于估算折行，不追求精确。 */
 function charWeight(ch) {
-  return /[　-鿿＀-￯]/.test(ch) ? 1 : 0.55;
+  return /[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? 1 : 0.55;
 }
 
 /** 按 maxWidth 折行；中文逐字断，拉丁按空格断。 */

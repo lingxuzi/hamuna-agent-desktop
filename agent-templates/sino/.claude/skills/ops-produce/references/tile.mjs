@@ -7,7 +7,7 @@
 // 传文件。
 //
 // 用法：
-//   node .claude/skills/ops-produce/references/tile.cjs \
+//   node .claude/skills/ops-produce/references/tile.mjs \
 //     --out ops/assets/$ASSET_ID/contact-sheet.png [--ratio 9:16] <图1> <图2> ...
 //
 // 网格按镜数定（visual-director.md §六）：1–4 四格 / 5–6 六格 / 7–9 九格 / >9 拆多张。
@@ -15,9 +15,10 @@
 // ponytail: 只做等格网格，不做不等宽瀑布流。分镜拼图要的是「一眼看完这几镜」，
 // 不等宽反而让人分不清哪格是哪镜。真需要时再加 --layout。
 
-const { existsSync, realpathSync } = require('node:fs');
-const { homedir } = require('node:os');
-const { dirname, join, parse } = require('node:path');
+import { existsSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { dirname, join, parse } from 'node:path';
 
 function die(msg) {
   console.error(msg);
@@ -60,7 +61,7 @@ function resolveSharp() {
   }
 
   try {
-    return require.resolve('sharp');
+    return createRequire(import.meta.url).resolve('sharp');
   } catch {
     die(
       '找不到 App 自带的 sharp。用 HAMUNA_SHARP=<路径> 指过去，' +
