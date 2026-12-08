@@ -1070,7 +1070,7 @@ fn default_true() -> bool {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpsCommentScan {
-    /// 每个对标号看最近几条作品。
+    /// 每个对标号看几条**爆款**作品（不是「最近几条」，按互动量排序）。
     #[serde(default = "default_benchmark_works")]
     pub benchmark_works: u32,
     /// 每条作品看前多少条评论。
@@ -1092,7 +1092,7 @@ impl Default for OpsCommentScan {
 }
 
 fn default_benchmark_works() -> u32 {
-    3
+    5
 }
 fn default_comments_per_work() -> u32 {
     20
@@ -3875,7 +3875,7 @@ mod tests {
         assert!(settings.auto_run, "没传的字段保持原样");
         assert!(settings.auto_fetch_comments);
         assert!(settings.auto_review, "自动复盘默认开");
-        assert_eq!(settings.comment_scan.benchmark_works, 3, "默认刻度");
+        assert_eq!(settings.comment_scan.benchmark_works, 5, "默认刻度：爆款 top5");
         let _ = fs::remove_dir_all(&ws);
     }
 

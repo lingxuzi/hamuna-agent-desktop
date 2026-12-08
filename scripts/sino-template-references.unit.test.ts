@@ -1230,4 +1230,79 @@ describe('sino 方法论文件的出处', () => {
     expect(review).toContain('../ops-direction/references/audience-profile.md');
     expect(review).toMatch(/不新开 `personas` 集合/);
   });
+
+  it('线索采集按爆款 top N，不按发布时间倒序', () => {
+    // 旧口径是「每个对标号看最近 N 条作品」。那会踩两个坑：
+    // 1) 最新一条可能刚发、评论区是空的，样本撑不起名单；
+    // 2) 想买的人集中在真有流量的作品下面，泛人群爆款的意向密度本来就低，
+    //    但只要量大，绝对线索数仍多于冷启动作品。
+    //
+    // 所以排序键必须是互动量，而**不是**「发布倒序最近的」。这条断言盯的就是
+    // 有人把文档改回「按发布倒序取最近的」。
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toMatch(/按互动量取爆款 top N|爆款 top N/);
+    // 排序依据是相对倍数（同号 30 天中位数做分母），不是跨账号比绝对值。
+    expect(review).toMatch(/倍数 = 这条的互动量 ÷ 该号最近 30 天/);
+    // 「约数可以算倍数，但必须标口径」—— 不标的话下一轮会当精确结论继承。
+    const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(analysis).toMatch(/约数可以算倍数，但不许跨账号比绝对值/);
+    expect(analysis).toMatch(/按约数估算/);
+    // 「读 5 条」与「台账最多 3 条」是两个刻度，不许被人合并成一个。
+    expect(analysis).toMatch(/读 5 条的评论区是为了捞线索，进台账的选题仍最多 3 条/);
+  });
+
+  it('评论只读来获客，不做内容拆解 —— 两种用途落两个集合', () => {
+    // 模板里曾经有两种互斥说法：`ops-benchmark-analysis` 写「评论区不读，那是别人的数据」，
+    // 而 `ops-review` 写「可以读来找意向客户」。真正的问题不是「读不读」，而是
+    // **两个用途被写成了同一件事**。现在统一成：
+    //   - 内容拆解（什么内容会爆）只用互动**数**
+    //   - 获客（谁想买）只用评论**文字**
+    //   - 两边的落点分别是 `rules` / `topics` 和 `clues`，不许混
+    //
+    // 谁哪天再把「不读评论」写成绝对红线，这里就会红 —— 因为那会把获客这条链也一起关掉。
+    const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(analysis).toMatch(/评论区的文字不进这一节的结论/);
+    expect(analysis).toMatch(/唯一例外：找意向客户/);
+    expect(analysis).toMatch(/不许拿获客线索|反推/);
+
+    const dataCollection = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'),
+      'utf8',
+    );
+    expect(dataCollection).toMatch(/只读来获客，不做内容拆解/);
+    expect(dataCollection).toMatch(/两种用途落在两个集合里，不能混/);
+
+    const viral = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'),
+      'utf8',
+    );
+    expect(viral).toMatch(/评论正文不参与内容拆解/);
+    expect(viral).toMatch(/唯一用途是找意向客户/);
+  });
+
+  it('采集平台范围按已登录平台逐个试，五种平台明确标「不支持 / 未核」', () => {
+    // 「全平台」在物理上做不到：`SocialPlatformSpec.workListUrl` 只有抖音与小红书有值，
+    // 视频号 / 公众号的留言只有作者本人才看得到。写成「全平台都能采」会让 Agent
+    // 在没法读的平台上空转，然后把「没读到」冒充成「没有意向客户」。
+    //
+    // 这条断言把「哪些平台能做、哪些只能粗筛、哪些直接跳过」钉进文档，
+    // 有人把它简化成「所有平台一样处理」就会红。
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    // 登录态是采集范围的前置判据。
+    expect(review).toMatch(/只对 `loginState === 'success'` 的平台发采集动作/);
+    // 七个平台都必须在这张表里出现，缺一个 = 有人把某个平台悄悄当「不需要说明」。
+    for (const platform of [
+      '抖音',
+      '小红书',
+      '快手',
+      'B站',
+      '视频号',
+      '知乎',
+      '公众号',
+    ]) {
+      expect(review, `平台范围表缺 ${platform}`).toContain(platform);
+    }
+    // 「读不到」与「真的没人问价」必须分开报。
+    expect(review).toMatch(/读不到的如实说|采集失败和真的没人问价是两件事/);
+  });
 });

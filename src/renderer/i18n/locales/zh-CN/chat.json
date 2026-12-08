@@ -1728,10 +1728,10 @@
       "autoReview": "自动复盘",
       "autoReviewHint": "每天读一次数据、沉淀规律。复盘只读不改，关掉之后规则不会自己长出来。",
       "autoFetchComments": "自动抓评论",
-      "autoFetchCommentsHint": "读对标号作品下的公开评论，找有购买意向的人。只看不互动：不点赞、不关注、不发私信。",
+      "autoFetchCommentsHint": "读对标号爆款作品下的公开评论，找有购买意向的人。只看不互动：不点赞、不关注、不发私信。",
       "scan": {
         "title": "评论采集范围",
-        "benchmarkWorks": "每个号看几条作品",
+        "benchmarkWorks": "每个号看几条爆款",
         "commentsPerWork": "每条看多少评论",
         "intervalHours": "每隔几小时跑一次"
       },

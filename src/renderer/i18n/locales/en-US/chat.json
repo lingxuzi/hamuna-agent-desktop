@@ -1728,10 +1728,10 @@
       "autoReview": "Auto-review",
       "autoReviewHint": "Read the numbers once a day and distill rules. Review is read-only; off means rules stop growing.",
       "autoFetchComments": "Auto-fetch comments",
-      "autoFetchCommentsHint": "Read public comments under benchmark posts to find buyers. Read only: no likes, follows or DMs.",
+      "autoFetchCommentsHint": "Read public comments under benchmark top posts to find buyers. Read only: no likes, follows or DMs.",
       "scan": {
         "title": "Comment scan range",
-        "benchmarkWorks": "Posts per account",
+        "benchmarkWorks": "Top posts per account",
         "commentsPerWork": "Comments per post",
         "intervalHours": "Hours between runs"
       },

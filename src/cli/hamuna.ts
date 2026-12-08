@@ -4247,8 +4247,9 @@ function printOpsSettings(settings: Record<string, unknown>): void {
   console.log(`  agentMaySetForm     ${yes(settings.agentMaySetForm)}`);
   console.log(`  autoReview          ${yes(settings.autoReview)}`);
   console.log(`  autoFetchComments   ${yes(settings.autoFetchComments)}`);
+  // 口径写进标签：这里是爆款 top N 的评论区，不是发布倒序最近 N 条。
   console.log(
-    `  commentScan         ${String(scan.benchmarkWorks ?? '-')} works × ` +
+    `  commentScan         top ${String(scan.benchmarkWorks ?? '-')} viral posts × ` +
       `${String(scan.commentsPerWork ?? '-')} comments, every ` +
       `${String(scan.intervalHours ?? '-')}h`,
   );
