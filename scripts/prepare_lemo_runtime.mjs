@@ -178,8 +178,25 @@ function fail(msg) {
   process.exit(1);
 }
 
+/**
+ * Node ≥20.12（CVE-2024-27980）拒绝在 `shell: false` 下 spawn `.cmd` / `.bat`：
+ * Windows 上的 `npm` 就是 `npm.cmd`，无扩展名时 `CreateProcess` 找不到它，
+ * spawnSync 直接返回 ENOENT（本机手动构建从没触发过，GH Actions 的 Windows
+ * runner 一跑就挂在 `[lemo] 无法执行 npm`）。与 `scripts/setup-tsx-runtime.mjs`
+ * 同一处理：显式 `.cmd` + `shell`。
+ *
+ * `shell: true` 会让 cmd.exe 重新拼接命令行，参数里带空格或元字符就要自己引号。
+ * 这里只有 npm 走这条分支，参数全是无空格的 `--flag`，安全。
+ */
+const IS_WINDOWS = process.platform === 'win32';
+
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts });
+  const useShell = IS_WINDOWS && cmd === 'npm';
+  const r = spawnSync(useShell ? 'npm.cmd' : cmd, args, {
+    stdio: 'inherit',
+    ...(useShell ? { shell: true } : {}),
+    ...opts,
+  });
   if (r.error) fail(`无法执行 ${cmd}: ${r.error.message}`);
   if (r.status !== 0) fail(`${cmd} 退出码 ${r.status}`);
   return r;
