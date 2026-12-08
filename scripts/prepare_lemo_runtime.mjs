@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 /**
- * 保证随包的 lemo-opuscar 运行时在构建前就位。
+ * 准备 lemo-opuscar 运行时载荷（`src-tauri/resources/lemo/`）。
  *
- * **为什么需要它**：lemo 的官方安装方式是 `git clone` + `setup.sh deps`
+ * **不再进构建链**：1.2GB 载荷随安装包分发会撞 NSIS 的 2GB 墙（makensis 是
+ * 32 位进程），所以它改为按需下载（`npm run lemo:prepare` 只是本地开发 /
+ * 打发布包时手动跑，见 `scripts/package_lemo_runtime.mjs`）。
+ *
+ * **为什么是我们自己攒**：lemo 的官方安装方式是 `git clone` + `setup.sh deps`
  * （联网 npm / pip / playwright install）。本项目两条红线都禁止：没有内置
  * git，也不依赖首次使用联网装依赖。所以库、node_modules、headless Chrome、
- * Python 全部在构建期预装，随安装包分发。
+ * Python 全部预装成一份可分发载荷。
  *
  * **为什么按 triple 判幂等**：`build_macos.sh` 的 Both 模式串行出 arm64 和
  * x64 两个包，共用 `src-tauri/resources/lemo/`。宿主架构 ≠ 目标架构是常态

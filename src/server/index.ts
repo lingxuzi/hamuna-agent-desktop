@@ -10287,6 +10287,9 @@ description: >
       void ensureLemoRuntime().then((s) => {
         if (s.ok) {
           console.log(`[lemo] 运行时就绪（${s.reused ? '复用' : '新建'}）：${s.library}`);
+        } else if (s.stage === 'not-installed') {
+          // 载荷改为按需下载后这是默认状态，不是故障（release 构建本就不打 info）。
+          console.log('[lemo] 运行时未安装（设置 → 视频渲染 可下载）');
         } else {
           console.warn(`[lemo] 运行时准备失败 [${s.stage}]：${s.error}`);
         }

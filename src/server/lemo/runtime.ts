@@ -130,7 +130,10 @@ export function bundledChromeExe(bundledDir: string): string | null {
 export async function ensureLemoRuntime(): Promise<LemoRuntimeStatus> {
   const bundledDir = getBundledLemoDir();
   if (!bundledDir) {
-    return { ok: false, stage: 'bundle', error: '安装包内没有 lemo 运行时（旧版本或未构建资源）' };
+    // 载荷已不随安装包分发（1.2GB 撞 NSIS 的 2GB 墙），改为按需下载到
+    // `~/.hamuna/runtimes/lemo/`。这个分支在下载功能落地前是常态，不是故障：
+    // 调用方按 `not-installed` 静默处理，别刷 warn。
+    return { ok: false, stage: 'not-installed', error: '视频渲染运行时尚未安装' };
   }
   const runtimeRoot = getLemoRuntimeRoot();
   if (!runtimeRoot) {

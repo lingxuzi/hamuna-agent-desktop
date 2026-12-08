@@ -6,8 +6,8 @@
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5179",
-    "beforeDevCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && node scripts/prepare_lemo_runtime.mjs && npm run build:server && npm run build:bridge && npm run dev:web",
-    "beforeBuildCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && node scripts/prepare_lemo_runtime.mjs && npm run build:web && npm run build:server && npm run build:bridge && npm run build:cli"
+    "beforeDevCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && npm run build:server && npm run build:bridge && npm run dev:web",
+    "beforeBuildCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && npm run build:web && npm run build:server && npm run build:bridge && npm run build:cli"
   },
   "app": {
     "macOSPrivateApi": true,
@@ -53,7 +53,6 @@
       "../src-tauri/resources/python-x64": "python-x64",
       "../src-tauri/resources/hosted-mcps/agnes-video-25-mcp-arm64": "hosted-mcps/agnes-video-25-mcp-arm64",
       "../src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64": "hosted-mcps/agnes-video-25-mcp-x64",
-      "../src-tauri/resources/lemo": "lemo",
       "../src/shared": "shared",
       "../bundled-skills": "bundled-skills",
       "../bundled-plugins": "bundled-plugins",
