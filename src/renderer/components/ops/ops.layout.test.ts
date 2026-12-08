@@ -61,15 +61,14 @@ const SHRINKABLE_TRACKS: { selector: string; why: string }[] = [
   // 就等于盯着一块不再定义列的元素。
   { selector: '.ops-body', why: '三轨各装一张卡，宽度由另一列的卡片内容决定' },
   { selector: '.ops-list', why: '台账行标题不换行，整句就是它的 min-content' },
-  {
-    selector: '.ops-list-head',
-    why: '列头与台账行同名列对齐，行会缩，头也得能缩',
-  },
+  // `.ops-list-head` 已删：列头（热度 / 完成度 / 播放）搬进了卡片头右端
+  // （`.ops-card-head .ops-meta`），台账里不再有第二行表头。那条规则留着
+  // 只是无引用死样式，断言它等于逼着保留一块没人渲染的 DOM。
   {
     selector: '.ops-bars li',
     why: '分布条名字自带省略号，窄栏下该省略而不是撑宽',
   },
-  { selector: '.ops-dir-body', why: '方向正文缩进 46px，剩余宽度还要留给值列' },
+  { selector: '.ops-dir-body', why: '方向正文缩进 34px，剩余宽度还要留给值列' },
 ];
 
 describe('ops.css — 轨道可缩', () => {

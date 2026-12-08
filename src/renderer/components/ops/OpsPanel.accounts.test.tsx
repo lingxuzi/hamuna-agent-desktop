@@ -130,32 +130,34 @@ describe('OpsPanel 账号视图', () => {
     expect((await screen.findAllByText('账号')).length).toBeGreaterThan(1);
     // 七个平台永远都在 —— 没账号不等于没这个平台。
     // 角标与平台名都是平台名（「抖音」的角标就是「抖音」），按卡里的平台名取。
-    const names = Array.from(document.querySelectorAll('.ops-acc-card-name')).map(
+    const names = Array.from(document.querySelectorAll('.ops-acc-head b')).map(
       (el) => el.textContent,
     );
     expect(names).toEqual(['小红书', '抖音', '快手', '微信视频号', 'B站', '知乎', '微信公众号']);
     // 登录态按台账里的记录显示，不是一律「未登录」：小红书已登录、
     // 抖音已失效、其余五个还没记录过。
+    //
+    // 状态胶囊复用通用 `.ops-chip`，色相由修饰类给出（good/crit/mut）。
+    // 断言修饰类而不是写死颜色：颜色归 DESIGN.md 管，这里只钉语义。
     const cards = Array.from(document.querySelectorAll('.ops-acc-card'));
     expect(cards).toHaveLength(7);
-    expect(cards[0]?.querySelector('.ops-acc-state')?.className).toContain('is-success');
-    expect(cards[1]?.querySelector('.ops-acc-state')?.className).toContain('is-expired');
-    expect(cards[2]?.querySelector('.ops-acc-state')?.className).toContain('is-unknown');
+    expect(cards[0]?.querySelector('.ops-chip')?.className).toContain('good');
+    expect(cards[1]?.querySelector('.ops-chip')?.className).toContain('crit');
+    expect(cards[2]?.querySelector('.ops-chip')?.className).toContain('mut');
     expect(screen.getByText('已登录')).toBeInTheDocument();
     expect(screen.getByText('已失效')).toBeInTheDocument();
     expect(screen.getAllByText('未登录')).toHaveLength(5);
   });
 
-  it('账号卡的平台字牌用独立类名，不会掉回浏览器默认样式', async () => {
+  it('账号卡的平台色块复用 .ops-lg，与面板其他地方同一个平台同一块颜色', async () => {
     await openAccounts();
 
-    // 字牌曾经挂在 `.ops-list .thumb` 这条**后代**选择器下：列表里的字牌有样式，
-    // 账号卡不在 .ops-list 里，于是平台色点掉回浏览器默认（透明方块 + 无边框），
-    // 界面上就是一块灰底方块认不出平台。字牌因此改成独立的 `.ops-thumb`，
-    // 样式不再依赖祖先容器 —— 这条断言就是钉住这个类名。
-    const thumbs = Array.from(document.querySelectorAll('.ops-acc-card .ops-thumb'));
+    // 字牌曾经是账号卡私有的 `.ops-thumb`：同一个平台在轮次卡里是彩色方块、
+    // 在账号卡里是灰方块，读的人认不出是同一个平台。现在统一复用 `.ops-lg`
+    // （样式由 `data-p` 给品牌色），这条断言钉住的是「不许再长出私有字牌」。
+    const thumbs = Array.from(document.querySelectorAll('.ops-acc-card .ops-lg'));
     expect(thumbs).toHaveLength(7);
-    expect(thumbs.map((el) => el.getAttribute('data-platform'))).toEqual([
+    expect(thumbs.map((el) => el.getAttribute('data-p'))).toEqual([
       'xiaohongshu',
       'douyin',
       'kuaishou',
@@ -164,8 +166,16 @@ describe('OpsPanel 账号视图', () => {
       'zhihu',
       'wechat-mp',
     ]);
-    // 角标是 2–3 个字（「公众号」），塞进 26px 的方块会顶出边框 —— 只取首字。
-    expect(thumbs.map((el) => el.textContent)).toEqual(['小', '抖', '快', '视', 'B', '知', '公']);
+    // 32px 方块放得下两三个字，不必再砍成首字。
+    expect(thumbs.map((el) => el.textContent)).toEqual([
+      '小红',
+      '抖音',
+      '快手',
+      '视频',
+      'B站',
+      '知乎',
+      '公众号',
+    ]);
   });
 
   it('改账号名写回这个工作区的台账', async () => {

@@ -441,6 +441,13 @@ export interface OpsAsset {
 
 /** 一条素材的表现数据。 */
 export interface OpsReviewMetrics {
+  /**
+   * 曝光量：平台把这条内容推给了多少次。`null` = 平台不给这个指标。
+   *
+   * 和 `views` 是两个口径：曝光是推出去，播放是点进来看。两者之比就是封面点击率，
+   * 复盘靠它把「没给量」和「给了量但没人点」分开。
+   */
+  impressions: number | null;
   views: number;
   likes: number;
   comments: number;

@@ -195,6 +195,7 @@ function populatedState(): OpsState {
         platform: 'douyin',
         publishedAt: '2026-11-10T10:00:00.000Z',
         metrics: {
+          impressions: null,
           views: 12847,
           likes: 800,
           comments: 120,
@@ -278,20 +279,16 @@ describe('运营面板 bento 位置表', () => {
     }
   });
 
-  it('「要点」横跨全部列且独占一行，深墨卡留在右栏', () => {
+  it('「要点」是 .ops-body 的兄弟页脚，不进位置表；深墨卡留在右栏', () => {
     // 要点卡跟数据卡同行时，行高由最高的那张决定 —— 要点只有四条短句，
     // 会把同行的「定稿进度」之属垫高几十到上百像素（空白留在卡内）。
-    // 它必须独占面板底部的通栏行：横跨全部列 + 同行没有别的卡。
+    // 更关键的是**滚动**：塞进网格会分走滚动容器的高度，图表 / 建议卡被
+    // 压矮（设计稿实测 469 → 436）。所以它整体移出网格，做成面板页脚。
     const tables = areaTables();
     for (const [domain, rows] of tables) {
       const width = rows[0].length;
       const notes = cellsOf(rows, 'notes');
-      expect(notes.length, `${domain} 的要点没有排进位置表`).toBeGreaterThan(0);
-      expect(new Set(notes.map(([, c]) => c)).size, `${domain} 的要点没有横跨全部列`).toBe(width);
-      for (const [r] of notes) {
-        const others = rows[r].filter((cell) => cell !== EMPTY && cell !== 'notes');
-        expect(others, `${domain} 的要点跟别的卡同行`).toEqual([]);
-      }
+      expect(notes.length, `${domain} 的位置表里不该再有要点格 —— 它是页脚`).toBe(0);
 
       // 深墨卡在最后一列（右栏）。它在第一行，横跨它会把整条右栏撑成一张
       // 几百像素高的深色空卡。
@@ -321,25 +318,22 @@ describe('运营面板 bento 位置表', () => {
     }
   });
 
-  it('列表卡与小卡同行时，列表卡必须跨行 —— 否则小卡被垫高', () => {
-    // 网格行高 = 同行最高的那张卡。一张会变高的列表卡（选题池 / 制作中 /
-    // 本周 / 表现最好的内容）和一张定高小卡（来源分布 / 状态分布 / 平台配额）
-    // 挤在同一行，小卡就被撑到列表的高度，卡内留出一大片空白
-    // （实测：来源分布被垫高 91px、状态分布 141px、平台分布 206px）。
+  it('位置表里没有任何区域跨行 —— 与设计稿的 12 列栅格一致', () => {
+    // 设计稿 `mt.css:116` 是 `repeat(12, 1fr)` + `align-items: stretch`：
+    // 每一行都是 hero(c8)+next(c4) / 主卡(c8)+副卡(c4)，**没有任何卡跨行**。
+    // 右栏小卡因此与左栏列表卡下沿齐平 —— 这是设计稿的选择，不是垫高事故。
     //
-    // 唯一解：列表卡跨两行、小卡独占右栏一格 —— 行高回到小卡自己的高度，
-    // 多出来的那一格留空（空白在卡外，不在卡里）。
-    //
-    // jsdom 排不了版，守不住"小卡没被垫高"这件事本身，只能守住这条结构
-    // 前提：同处一行时，列表卡必须跨多行。
+    // 早先的实现让列表卡跨两行「防垫高」，结果是右栏下半截空一整块、两卡
+    // 下沿错开（像素实测：跨行版右卡底 490、左卡底 810）。这条断言钉住
+    // 「不许再退回跨行」。
     const tables = areaTables();
     for (const [domain, rows] of tables) {
-      const poolRows = new Set(cellsOf(rows, 'pool').map(([r]) => r));
-      const distRows = new Set(cellsOf(rows, 'dist').map(([r]) => r));
-      if (poolRows.size === 0 || distRows.size === 0) continue;
-      const shared = [...poolRows].filter((r) => distRows.has(r));
-      if (shared.length === 0) continue; // 不同行：互不影响
-      expect(poolRows.size, `${domain} 的列表卡跟小卡同行，却只占一行 —— 小卡会被垫高`).toBeGreaterThan(1);
+      for (const name of new Set(rows.flat())) {
+        if (name === EMPTY) continue;
+        const hit = cellsOf(rows, name);
+        const height = new Set(hit.map(([r]) => r)).size;
+        expect(height, `${domain} 的区域 ${name} 跨了 ${height} 行 —— 设计稿里每张卡只占一行`).toBe(1);
+      }
     }
   });
 

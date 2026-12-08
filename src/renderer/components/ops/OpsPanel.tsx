@@ -14,6 +14,7 @@ import type {
   OpsContentForm,
   OpsDomainId,
   OpsReview,
+  OpsRule,
   OpsSettings,
   OpsState,
   OpsTopic,
@@ -32,11 +33,11 @@ import {
 } from '../../../shared/ops-derive';
 import {
   clockTime,
-  formatCompact,
   formatInteger,
   formatTick,
   platformLabel,
   shortDate,
+  weekdayShort,
 } from './opsFormat';
 import OpsHero from './OpsHero';
 import { OpsDistCard, OpsPoolCard } from './OpsCards';
@@ -107,6 +108,11 @@ export default function OpsPanel({
   onWizardDefer?: () => void;
 }) {
   const { t, i18n } = useTranslation('chat');
+  /** 顶栏品牌位的副标题：这个面板读的是谁的台账。取路径末段（Win / POSIX 都认）。 */
+  const workspaceName = useMemo(
+    () => workspace.split(/[\\/]/).filter(Boolean).pop() ?? '',
+    [workspace],
+  );
   // 展开动效：先挂载再翻 class，否则 transition 不会播（与知识看板同一手法）。
   const [unfolded, setUnfolded] = useState(false);
   useEffect(() => {
@@ -399,113 +405,131 @@ export default function OpsPanel({
       }`}
     >
       <header className="ops-top">
-        {inWizard ? (
-          loginPlatform ? (
-            // 接管中：面板整个让给浏览器，只留一个「返回」出口。
-            <button type="button" className="ops-ghost" onClick={goBack}>
-              <ChevronLeft size={14} aria-hidden="true" />
-              {t('ops.back')}
-            </button>
-          ) : (
-            <div className="ops-steps" role="tablist" aria-label={t('ops.wizard.title')}>
-              {OPS_WIZARD_STEPS.map((id, i) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={wizardStep === id}
-                  onClick={() => onWizardStep?.(id)}
-                >
-                  <span className="n" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  {t(`ops.wizard.step.${id}`)}
-                </button>
-              ))}
-            </div>
-          )
-        ) : (
-          <div className="ops-pills" role="tablist" aria-label={t('ops.title')}>
-            {/* 轮次排第一：打开面板的默认视图，也是「最近干了什么」的入口。
-                四域胶囊退到它后面 —— 还在同一排，但不再是首屏主角。 */}
-            <button
-              type="button"
-              role="tab"
-              className="ops-pill-lead"
-              aria-selected={pane === 'runs'}
-              onClick={() => setPane('runs')}
-            >
-              {t('ops.run.open')}
-            </button>
-            {/* 五颗域胶囊都留着，**但不再只是「记账入口」**。
-                选题 / 素材 / 复盘的日常读、改已经搬进轮次竖轴（每行一支铅笔）；
-                这五颗的价值在于各自的**全量视图**：复盘的趋势图与规律卡、素材池
-                按停滞天数排、选题池按平台分组。竖轴是「这一轮做了什么」，胶囊是
-                「这类东西整体什么样」—— 两件事，删掉任何一边都会缺一块。 */}
-            {OPS_DOMAIN_IDS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={pane === 'domains' && domain === id}
-                onClick={() => {
-                  // 从媒体中心点域胶囊要一并回到台账，否则只换了 domain，
-                  // 主体还停在媒体中心 —— 点了没反应。
-                  setPane('domains');
-                  setDomain(id);
-                }}
-              >
-                {t(`ops.domain.${id}`)}
-              </button>
-            ))}
-            {/* 媒体中心不是流水线域：它展示远端平台的实时状态，不进
-                `deriveOpsView` 的域派生。摆在同排胶囊里，是因为用户找的是
-                「面板里的一块」，不是「另一个页面」。 */}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pane === 'media'}
-              onClick={() => setPane('media')}
-            >
-              {t('ops.media.title')}
-            </button>
-            {/* 设置也是「面板里的一块」：它是这个工作区要不要自动跑的总闸，
-                和上面几条辅助视图同排、同一种交互（再点一次退回台账）。 */}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={pane === 'settings'}
-              onClick={() => setPane('settings')}
-            >
-              {t('ops.settings.open')}
-            </button>
-          </div>
-        )}
-        <span className="ops-sp" />
-        {inWizard ? (
-          <button type="button" className="ops-ghost" onClick={() => onWizardStep?.(undefined)}>
-            {t('ops.wizard.exit')}
+        {/* 接管中：面板整个让给浏览器，只留一个「返回」出口。 */}
+        {loginPlatform ? (
+          <button type="button" className="ops-ghost" onClick={goBack}>
+            <ChevronLeft size={14} aria-hidden="true" />
+            {t('ops.back')}
           </button>
         ) : (
-          // 三个辅助视图跟域胶囊平级，一直是同一排：进了辅助视图域胶囊还在，
-          // 点任意一个就回台账 —— 不需要一颗「返回台账」按钮，也不需要先退
-          // 出来再选。「台账」本身是行话，摆在顶栏没人知道它指什么。
-          // pressed 态表示当前正停在这个视图；再点一次退回台账。
           <>
-            {auxEntry('clues', 'ops.clue.open')}
-            {auxEntry('accounts', 'ops.account.open')}
-            {auxEntry('materials', 'ops.material.open')}
+            {/* 品牌位：面板名 + 当前工作区。工作区名是「这是谁的台账」的唯一线索，
+                没有它，两块工作区各自打开的面板长得一模一样。 */}
+            <div className="ops-brand">
+              <b>{t('ops.title')}</b>
+              {workspaceName && <span>{workspaceName}</span>}
+            </div>
+            <div className="ops-navwrap">
+              {inWizard ? (
+                <div className="ops-steps" role="tablist" aria-label={t('ops.wizard.title')}>
+                  {OPS_WIZARD_STEPS.map((id, i) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={wizardStep === id}
+                      onClick={() => onWizardStep?.(id)}
+                    >
+                      <span className="n" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      {t(`ops.wizard.step.${id}`)}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="ops-pills" role="tablist" aria-label={t('ops.title')}>
+                  {/* 轮次排第一：打开面板的默认视图，也是「最近干了什么」的入口。
+                      四域胶囊退到它后面 —— 还在同一排，但不再是首屏主角。 */}
+                  <button
+                    type="button"
+                    role="tab"
+                    className="ops-pill-lead"
+                    aria-selected={pane === 'runs'}
+                    onClick={() => setPane('runs')}
+                  >
+                    {t('ops.run.open')}
+                  </button>
+                  {/* 分组线：轮次 = 这一轮；五域 = 这类东西整体；
+                      媒体中心 + 设置 = 面板自己的配置。三种时间尺度。 */}
+                  <span className="ops-sep" aria-hidden="true" />
+                  {/* 五颗域胶囊都留着，**但不再只是「记账入口」**。
+                      选题 / 素材 / 复盘的日常读、改已经搬进轮次竖轴（每行一支铅笔）；
+                      这五颗的价值在于各自的**全量视图**：复盘的趋势图与规律卡、素材池
+                      按停滞天数排、选题池按平台分组。竖轴是「这一轮做了什么」，胶囊是
+                      「这类东西整体什么样」—— 两件事，删掉任何一边都会缺一块。 */}
+                  {OPS_DOMAIN_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={pane === 'domains' && domain === id}
+                      onClick={() => {
+                        // 从媒体中心点域胶囊要一并回到台账，否则只换了 domain，
+                        // 主体还停在媒体中心 —— 点了没反应。
+                        setPane('domains');
+                        setDomain(id);
+                      }}
+                    >
+                      {t(`ops.domain.${id}`)}
+                    </button>
+                  ))}
+                  <span className="ops-sep" aria-hidden="true" />
+                  {/* 媒体中心不是流水线域：它展示远端平台的实时状态，不进
+                      `deriveOpsView` 的域派生。摆在同排胶囊里，是因为用户找的是
+                      「面板里的一块」，不是「另一个页面」。 */}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={pane === 'media'}
+                    onClick={() => setPane('media')}
+                  >
+                    {t('ops.media.title')}
+                  </button>
+                  {/* 设置也是「面板里的一块」：它是这个工作区要不要自动跑的总闸，
+                      和上面几条辅助视图同排、同一种交互（再点一次退回台账）。 */}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={pane === 'settings'}
+                    onClick={() => setPane('settings')}
+                  >
+                    {t('ops.settings.open')}
+                  </button>
+                </div>
+              )}
+              <span className="ops-sp" />
+              {inWizard ? (
+                <button
+                  type="button"
+                  className="ops-ghost"
+                  onClick={() => onWizardStep?.(undefined)}
+                >
+                  {t('ops.wizard.exit')}
+                </button>
+              ) : (
+                // 三个辅助视图跟域胶囊平级，一直是同一排：进了辅助视图域胶囊还在，
+                // 点任意一个就回台账 —— 不需要一颗「返回台账」按钮，也不需要先退
+                // 出来再选。「台账」本身是行话，摆在顶栏没人知道它指什么。
+                // pressed 态表示当前正停在这个视图；再点一次退回台账。
+                <>
+                  {auxEntry('clues', 'ops.clue.open')}
+                  {auxEntry('accounts', 'ops.account.open')}
+                  {auxEntry('materials', 'ops.material.open')}
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              className="ops-x"
+              onClick={onClose}
+              aria-label={t('ops.close')}
+              title={t('ops.close')}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
           </>
         )}
-        <button
-          type="button"
-          className="ops-ghost"
-          onClick={onClose}
-          aria-label={t('ops.close')}
-          title={t('ops.close')}
-        >
-          <X size={14} aria-hidden="true" />
-        </button>
       </header>
 
       {loginPlatform ? (
@@ -603,6 +627,7 @@ export default function OpsPanel({
               workspace={workspace}
               clues={state.clues}
               assets={state.assets}
+              benchmarks={state.benchmarks}
               onDelete={(clue) =>
                 setDeleting({
                   kind: 'clue',
@@ -614,82 +639,101 @@ export default function OpsPanel({
           </div>
         </div>
       ) : (
-        <div className="ops-body" data-ops-pane="domains" data-ops-domain={domain}>
-          <div className="ops-main">
-            <OpsHero
-              lead={<Lead view={view} />}
-              metrics={view.metrics}
-              actions={
-                <HeroActions
-                  domain={domain}
-                  busy={form !== null || deleting !== null}
-                  onNewTopic={() => setForm({ kind: 'topic:new' })}
-                  onNewAsset={() => setForm({ kind: 'asset:new' })}
-                  onNewReview={() => setForm({ kind: 'review:new' })}
+        <>
+          {/* 台账页 = 滚动区 + 页脚。宽屏时要点条在 `.ops-body` **外面**：它一旦
+              进网格，就分走了滚动容器的高度，图表/建议卡被压矮（设计稿里它是面板
+              页脚，不是最后一行卡片）。
+
+              窄屏反过来（设计稿 `mt.js:213` 按 `#ops.clientWidth > 860` 分两支）：
+              页脚变成 1 栏 4 行要占 130px，列表只剩半屏 —— 那时它跟着内容一起滚。
+              `.ops-scroll` 就是这两支的开关：宽屏 `display: contents`（等于没有
+              这一层），窄屏成为真正的滚动容器（见 ops.css 860 断点）。 */}
+          <div className="ops-scroll">
+            <div className="ops-body" data-ops-pane="domains" data-ops-domain={domain}>
+            <div className="ops-main">
+              <OpsHero
+                eyebrow={t(`ops.domain.${domain}`)}
+                lead={<Lead view={view} />}
+                metrics={view.metrics}
+                actions={
+                  <HeroActions
+                    domain={domain}
+                    busy={form !== null || deleting !== null}
+                    onNewTopic={() => setForm({ kind: 'topic:new' })}
+                    onNewAsset={() => setForm({ kind: 'asset:new' })}
+                    onNewReview={() => setForm({ kind: 'review:new' })}
+                  />
+                }
+              />
+              <div className="ops-grid">
+                {view.domain === 'review' && <OpsChartCard view={view} />}
+                {view.domain === 'direction' ? (
+                  <OpsDirectionCard
+                    view={view}
+                    busy={directionBusy || form !== null || deleting !== null}
+                    onWriteBrief={(platform) => {
+                      const row = view.pool.find((r) => r.platform === platform);
+                      setForm({ kind: 'direction:brief', platform, brief: row?.brief ?? '' });
+                    }}
+                    onAskAgent={(row) => void askAgentAboutDirection(row)}
+                    onAcceptProposal={(row) => void resolveProposal(row, 'accept')}
+                    onRejectProposal={(row) => void resolveProposal(row, 'reject')}
+                  />
+                ) : (
+                  <OpsPoolCard
+                    view={view}
+                    onEditTopic={(topicId) => {
+                      const topic = state.topics.find((tp) => tp.id === topicId);
+                      if (topic) setForm({ kind: 'topic:edit', topic });
+                    }}
+                    onStartTopic={(topicId) => {
+                      const topic = state.topics.find((tp) => tp.id === topicId);
+                      if (topic) setForm({ kind: 'topic:start', topic });
+                    }}
+                    onEditAsset={(assetId) => {
+                      const asset = state.assets.find((a) => a.id === assetId);
+                      if (asset) setForm({ kind: 'asset:edit', asset });
+                    }}
+                  />
+                )}
+                {/* 方向域不用分布条：一个平台一条方向，「每平台几条已生效」永远是
+                    0 或 1。换成按平台的定稿状态（走到哪一步 / 卡在谁那儿）。 */}
+                {view.domain !== 'direction' && <OpsDistCard view={view} />}
+                {view.domain === 'direction' && <OpsFinalizeCard view={view} />}
+                {/* 对标账号收在右栏：方向卡通栏时右栏正好是对标，两边像不像一眼看到。
+                    平台还没立方向时也能先加。 */}
+                {view.domain === 'direction' && (
+                  <OpsBenchmarks
+                    benchmarks={state.benchmarks}
+                    onAdd={() => setForm({ kind: 'benchmark:new' })}
+                    onEdit={(benchmark: OpsBenchmark) =>
+                      setForm({ kind: 'benchmark:edit', benchmark })
+                    }
+                    onDelete={(benchmark: OpsBenchmark) =>
+                      setDeleting({
+                        kind: 'benchmark',
+                        id: benchmark.id,
+                        title: benchmark.name.trim() || benchmark.profileUrl,
+                      })
+                    }
+                  />
+                )}
+                {view.domain === 'review' && <OpsAdviceCard view={view} onActivate={activateRule} />}
+              </div>
+              <aside className="ops-rail">
+                <DarkCard
+                  dark={view.dark}
+                  action={focusAction(view, state, setForm, i18n.language)}
                 />
-              }
-            />
-            <div className="ops-grid">
-              {view.domain === 'review' && <OpsChartCard view={view} />}
-              {view.domain === 'direction' ? (
-                <OpsDirectionCard
-                  view={view}
-                  busy={directionBusy || form !== null || deleting !== null}
-                  onWriteBrief={(platform) => {
-                    const row = view.pool.find((r) => r.platform === platform);
-                    setForm({ kind: 'direction:brief', platform, brief: row?.brief ?? '' });
-                  }}
-                  onAskAgent={(row) => void askAgentAboutDirection(row)}
-                  onAcceptProposal={(row) => void resolveProposal(row, 'accept')}
-                  onRejectProposal={(row) => void resolveProposal(row, 'reject')}
-                />
-              ) : (
-                <OpsPoolCard
-                  view={view}
-                  onEditTopic={(topicId) => {
-                    const topic = state.topics.find((tp) => tp.id === topicId);
-                    if (topic) setForm({ kind: 'topic:edit', topic });
-                  }}
-                  onStartTopic={(topicId) => {
-                    const topic = state.topics.find((tp) => tp.id === topicId);
-                    if (topic) setForm({ kind: 'topic:start', topic });
-                  }}
-                  onEditAsset={(assetId) => {
-                    const asset = state.assets.find((a) => a.id === assetId);
-                    if (asset) setForm({ kind: 'asset:edit', asset });
-                  }}
-                />
-              )}
-              {/* 方向域不用分布条：一个平台一条方向，「每平台几条已生效」永远是
-                  0 或 1。换成按平台的定稿状态（走到哪一步 / 卡在谁那儿）。 */}
-              {view.domain !== 'direction' && <OpsDistCard view={view} />}
-              {view.domain === 'direction' && <OpsFinalizeCard view={view} />}
-              {/* 对标账号收在右栏：方向卡通栏时右栏正好是对标，两边像不像一眼看到。
-                  平台还没立方向时也能先加。 */}
-              {view.domain === 'direction' && (
-                <OpsBenchmarks
-                  benchmarks={state.benchmarks}
-                  onAdd={() => setForm({ kind: 'benchmark:new' })}
-                  onEdit={(benchmark: OpsBenchmark) =>
-                    setForm({ kind: 'benchmark:edit', benchmark })
-                  }
-                  onDelete={(benchmark: OpsBenchmark) =>
-                    setDeleting({
-                      kind: 'benchmark',
-                      id: benchmark.id,
-                      title: benchmark.name.trim() || benchmark.profileUrl,
-                    })
-                  }
-                />
-              )}
-              {view.domain === 'review' && <OpsAdviceCard view={view} onActivate={activateRule} />}
+              </aside>
             </div>
-          </div>
-          <aside className="ops-rail">
-            <DarkCard dark={view.dark} />
+            </div>
+            {/* NotesCard 在 .ops-body 之外、.ops-scroll 之内：宽屏时它仍是面板
+                页脚（.ops-scroll 是 display:contents），窄屏时它跟着列表一起
+                滚（.ops-scroll 成为滚动容器）。 */}
             <NotesCard domain={view.domain} />
-          </aside>
-        </div>
+          </div>
+        </>
       )}
 
       {form && (
@@ -902,9 +946,12 @@ function HeroActions({ domain, busy, onNewTopic, onNewAsset, onNewReview }: Hero
   // 方向域的「新动作」就在每一行上（写方向 / 交给 Agent），Hero 再放一个
   // 重复入口只会让人以为它和行上的按钮不同。等方向为空时需要引导看空态文案。
   if (domain === 'direction') return null;
+  // 中性底，不是实心强调色：Hero 顶栏是「新建一条」这类日常入口，每域都有，
+  // 而这一屏真正的主动作已经在下面的焦点卡里（实心）。两个同色实心按钮并排，
+  // 读者判断不出先点哪个。
   if (domain === 'topic') {
     return (
-      <button type="button" className="ops-act solid" disabled={busy} onClick={onNewTopic}>
+      <button type="button" className="ops-act" disabled={busy} onClick={onNewTopic}>
         <Plus aria-hidden="true" />
         {t('ops.act.newTopic')}
       </button>
@@ -912,7 +959,7 @@ function HeroActions({ domain, busy, onNewTopic, onNewAsset, onNewReview }: Hero
   }
   if (domain === 'asset') {
     return (
-      <button type="button" className="ops-act solid" disabled={busy} onClick={onNewAsset}>
+      <button type="button" className="ops-act" disabled={busy} onClick={onNewAsset}>
         <Plus aria-hidden="true" />
         {t('ops.act.newAsset')}
       </button>
@@ -922,7 +969,7 @@ function HeroActions({ domain, busy, onNewTopic, onNewAsset, onNewReview }: Hero
     return null;
   }
   return (
-    <button type="button" className="ops-act solid" disabled={busy} onClick={onNewReview}>
+    <button type="button" className="ops-act" disabled={busy} onClick={onNewReview}>
       <Pencil aria-hidden="true" />
       {t('ops.act.manualEntry')}
     </button>
@@ -946,17 +993,19 @@ function Lead({ view }: { view: OpsView }) {
   }
 }
 
+/** lead 只写判断（为什么是它），数量交给下面三个大数字。 */
 function DirectionLead({ view }: { view: OpsDirectionView }) {
   const { t } = useTranslation('chat');
-  const focus = view.pool.find((row) => row.id === view.lead.focusId) ?? view.pool[0];
+  // 有修订的优先：那一条是真等人动手的。没有修订才轮到池子第一位
+  // （`pool[0]` 已经是「没写过方向的最久没动」）。
+  const focus = view.pool.find((row) => row.hasProposal) ?? view.pool[0];
   if (!focus) return <>{t('ops.lead.directionEmpty')}</>;
-  const name = focus.positioning || focus.brief || t('ops.direction.noBrief');
   return (
     <Trans
-      i18nKey="ops.lead.direction"
+      i18nKey={focus.hasProposal ? 'ops.lead.direction' : 'ops.lead.directionNoBrief'}
       ns="chat"
       components={LEAD_COMPONENTS}
-      values={{ active: view.lead.active, pending: view.lead.pending, name }}
+      values={{ name: platformLabel(t, focus.platform) }}
     />
   );
 }
@@ -972,12 +1021,13 @@ function TopicLead({ view }: { view: OpsTopicView }) {
   const { t } = useTranslation('chat');
   const focus = view.pool.find((row) => row.id === view.lead.focusId);
   if (!focus) return <>{t('ops.lead.topicEmpty')}</>;
+  // 没有切入角度的选题，`sub` 是空串 —— 把空串填进模板会剩一个悬空冒号。
   return (
     <Trans
-      i18nKey="ops.lead.topic"
+      i18nKey={focus.sub ? 'ops.lead.topic' : 'ops.lead.topicNoSub'}
       ns="chat"
       components={LEAD_COMPONENTS}
-      values={{ pending: view.lead.pending, hot: view.lead.fromHotspot, name: focus.title }}
+      values={{ name: focus.title, sub: focus.sub }}
     />
   );
 }
@@ -986,12 +1036,14 @@ function AssetLead({ view }: { view: OpsAssetView }) {
   const { t } = useTranslation('chat');
   const blocked = view.pool.find((row) => row.id === view.lead.blockedId);
   if (!blocked) return <>{t('ops.lead.assetEmpty')}</>;
+  // 0 天说「今天该收尾」：停滞天数是「距上次更新」，0 写成「卡了 0 天」
+  // 读起来像没卡住。
   return (
     <Trans
-      i18nKey="ops.lead.asset"
+      i18nKey={blocked.idleDays > 0 ? 'ops.lead.asset' : 'ops.lead.assetToday'}
       ns="chat"
       components={LEAD_COMPONENTS}
-      values={{ producing: view.lead.producing, due: view.lead.dueToday, name: blocked.title }}
+      values={{ idle: blocked.idleDays, name: blocked.title }}
     />
   );
 }
@@ -1002,10 +1054,10 @@ function ScheduleLead({ view }: { view: OpsScheduleView }) {
   if (!next) return <>{t('ops.lead.scheduleEmpty')}</>;
   return (
     <Trans
-      i18nKey="ops.lead.schedule"
+      i18nKey={view.lead.emptyDays > 0 ? 'ops.lead.schedule' : 'ops.lead.scheduleFull'}
       ns="chat"
       components={LEAD_COMPONENTS}
-      values={{ week: view.lead.thisWeek, empty: view.lead.emptyDays, name: next.title }}
+      values={{ name: next.title }}
     />
   );
 }
@@ -1021,7 +1073,7 @@ function ReviewLead({ view }: { view: OpsReviewView }) {
       components={LEAD_COMPONENTS}
       values={{
         count: view.lead.published,
-        views: formatCompact(view.lead.totalViews, i18n.language),
+        views: formatInteger(view.lead.totalViews, i18n.language),
         name: best.title,
       }}
     />
@@ -1031,6 +1083,7 @@ function ReviewLead({ view }: { view: OpsReviewView }) {
 /* ── 趋势图（仅复盘域） ───────────────────────────────────────── */
 
 const CHART_W = 640;
+const CHART_H = 168;
 const CHART_TOP = 12;
 const CHART_BOTTOM = 154;
 
@@ -1053,7 +1106,7 @@ function OpsChartCard({ view }: { view: OpsReviewView }) {
     if (series[i].views > series[peakIndex].views) peakIndex = i;
   }
   const peak = series[peakIndex];
-  const peakLabel = formatCompact(peak.views, i18n.language);
+  const peakLabel = formatInteger(peak.views, i18n.language);
 
   // 横轴取 5 个等距刻度：15 天全标会挤成一团。
   const ticks = [0, 3, 7, 11, lastIndex].filter(
@@ -1076,7 +1129,7 @@ function OpsChartCard({ view }: { view: OpsReviewView }) {
             <div className="ops-chart-wrap">
               <svg
                 className="ops-chart"
-                viewBox={`0 0 ${CHART_W} 168`}
+                viewBox={`0 0 ${CHART_W} ${CHART_H}`}
                 preserveAspectRatio="none"
                 role="img"
                 aria-label={t('ops.chart.aria', { peak: peakLabel })}
@@ -1087,15 +1140,23 @@ function OpsChartCard({ view }: { view: OpsReviewView }) {
                 <path className="area" d={area} />
                 <path className="line" d={line} />
               </svg>
-              {/* 峰值点用 HTML 画：SVG 被横向拉伸，圆点会被拉成椭圆。 */}
+              {/* 峰值点用 HTML 画：SVG 被横向拉伸，圆点会被拉成椭圆。
+                  top 用百分比而不是 px：SVG 现在撑满卡片高度，写死像素会在
+                  行高变化时和折线错开。168 是 viewBox 的高。 */}
               <span
                 className="ops-peak"
                 aria-hidden="true"
-                style={{ left: `${(xOf(peakIndex) / CHART_W) * 100}%`, top: `${yOf(peak.views)}px` }}
+                style={{
+                  left: `${(xOf(peakIndex) / CHART_W) * 100}%`,
+                  top: `${(yOf(peak.views) / CHART_H) * 100}%`,
+                }}
               />
               <span
                 className="ops-peak-tag"
-                style={{ left: `${(xOf(peakIndex) / CHART_W) * 100}%`, top: `${yOf(peak.views)}px` }}
+                style={{
+                  left: `${(xOf(peakIndex) / CHART_W) * 100}%`,
+                  top: `${(yOf(peak.views) / CHART_H) * 100}%`,
+                }}
               >
                 {t('ops.chart.peak', { value: peakLabel })}
               </span>
@@ -1106,9 +1167,11 @@ function OpsChartCard({ view }: { view: OpsReviewView }) {
           <p className="ops-empty">{t('ops.chart.empty')}</p>
         )}
       </div>
-      <div className="ops-xaxis">
+      <div className="ops-xaxis" aria-hidden="true">
         {ticks.map((i) => (
-          <span key={series[i].date}>{shortDate(series[i].date, i18n.language)}</span>
+          <span key={series[i].date} style={{ left: `${(xOf(i) / CHART_W) * 100}%` }}>
+            {shortDate(series[i].date, i18n.language)}
+          </span>
         ))}
       </div>
     </section>
@@ -1119,30 +1182,46 @@ function OpsChartCard({ view }: { view: OpsReviewView }) {
 
 function OpsAdviceCard({ view, onActivate }: { view: OpsReviewView; onActivate: (ruleId: string) => void }) {
   const { t } = useTranslation('chat');
+  // 新鲜的和过期的排在同一条清单里：过期的不消失、也不装作还能用 —— 它的
+  // 徽标降成「依据过期」，「写进规则」按钮不给（把过期结论固化成规则，比不写更糟）。
+  const rows: { rule: OpsRule; expired: boolean }[] = [
+    ...view.advice.map((rule) => ({ rule, expired: false })),
+    ...view.expiredAdvice.map((rule) => ({ rule, expired: true })),
+  ];
   return (
     <section className="ops-card ops-c-adv">
       <div className="ops-card-head">
         <h2>{t('ops.advice.title')}</h2>
       </div>
-      {/* 依据过期的规则已经退出建议。静默消失更糟 —— 人会以为规则都用上了。 */}
+      {/* 依据过期的规则已经降级成名单里的附注。这一句说明**有几条**过期了 ——
+          光看徽标只能知道「这条旧了」，看不出「旧的有几条、要不要重跑复盘」。 */}
       {view.staleRules > 0 && (
         <p className="ops-stale-note">{t('ops.advice.staleNote', { n: view.staleRules })}</p>
       )}
-      {view.advice.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="ops-empty">
           {t(view.staleRules > 0 ? 'ops.advice.emptyStale' : 'ops.advice.empty')}
         </p>
       ) : (
         <div className="ops-advice">
-          {view.advice.map((rule) => (
+          {rows.map(({ rule, expired }) => (
             <div className="ops-tip" key={rule.id}>
               <div className="ops-tip-head">
                 {/* 证据性质：这条结论凭什么这么说。强度（confidence）在数字上，
-                    种类得看得见——「核实过的 0.5」和「推出来的 0.9」不是一回事。 */}
-                <span className="ops-basis" data-basis={rule.basis}>
-                  <i aria-hidden="true" />
-                  {t(`ops.basis.${rule.basis}`)}
-                </span>
+                    种类得看得见——「核实过的 0.5」和「推出来的 0.9」不是一回事。
+                    过期的不再算「已核实」：chip 换成过期，否则「已核实」和
+                    「依据过期」会同时挂在一条上。 */}
+                {expired ? (
+                  <span className="ops-basis" data-basis="expired">
+                    <i aria-hidden="true" />
+                    {t('ops.basis.expired')}
+                  </span>
+                ) : (
+                  <span className="ops-basis" data-basis={rule.basis}>
+                    <i aria-hidden="true" />
+                    {t(`ops.basis.${rule.basis}`)}
+                  </span>
+                )}
                 <strong>{rule.name}</strong>
                 {/* 样本量：confidence 的分母。光看 0.7 不知道是看了 3 条还是 30 条。 */}
                 {rule.sampledCount !== undefined && (
@@ -1175,8 +1254,9 @@ function OpsAdviceCard({ view, onActivate }: { view: OpsReviewView; onActivate: 
                   ))}
                 </ul>
               )}
-              {/* proposed 才有「写进规则」：已生效的规则再点一次是空操作。 */}
-              {rule.status === 'proposed' && (
+              {/* proposed 才有「写进规则」：已生效的规则再点一次是空操作；
+                  过期的规则不许固化 —— 详见上面 chip 处的注释。 */}
+              {!expired && rule.status === 'proposed' && (
                 <button type="button" className="act" onClick={() => onActivate(rule.id)}>
                   <Check aria-hidden="true" />
                   {t('ops.advice.activate')}
@@ -1190,17 +1270,109 @@ function OpsAdviceCard({ view, onActivate }: { view: OpsReviewView; onActivate: 
   );
 }
 
-/* ── 右栏：深墨主角卡 + 该域要点 ─────────────────────────────── */
+/* ── 右栏：焦点卡 + 该域要点 ─────────────────────────────────── */
 
 interface DarkParts {
   top: string;
   when: string;
+  /** 卡头的脉动圆点。它是「有个东西在等你处理」的信号 —— 排期卡上是
+   *  一个已定档的未来时间，不是待办，亮着点会让人以为卡住了。 */
+  quiet?: boolean;
   big: string;
   name: string;
   foot: string;
 }
 
-function DarkCard({ dark }: { dark: OpsDarkCardData }) {
+/** 焦点卡底部那颗按钮：这一域「现在该做的那件事」。 */
+interface FocusAction {
+  /** i18n key；文案在卡里取，好跟界面语言一起切。 */
+  labelKey: string;
+  labelValues?: Record<string, string | number>;
+  run: () => void;
+}
+
+/**
+ * 按域挑出焦点卡的动作，与卡片内容同源（都读 `view.dark`）。
+ *
+ * 只画**真能落盘**的动作：每一个都打开已有的那张表单。方向域在有待确认
+ * 修订时画「去处理修订」—— 它不落盘，但采纳 / 驳回在方向卡那一行上，而
+ * 那一行常常被挤到折叠线以下，不给入口等于让人看不见 Agent 改了什么。
+ */
+function focusAction(
+  view: OpsView,
+  state: OpsState,
+  setForm: (request: FormRequest) => void,
+  locale: string,
+): FocusAction | null {
+  switch (view.domain) {
+    case 'topic': {
+      const { focusId } = view.lead;
+      const topic = state.topics.find((tp) => tp.id === focusId);
+      return focusId && topic
+        ? {
+            labelKey: 'ops.next.topic',
+            run: () => setForm({ kind: 'topic:start', topic }),
+          }
+        : null;
+    }
+    case 'asset': {
+      const { blockedId } = view.lead;
+      const asset = state.assets.find((a) => a.id === blockedId);
+      return blockedId && asset
+        ? {
+            labelKey: 'ops.next.asset',
+            run: () => setForm({ kind: 'asset:edit', asset }),
+          }
+        : null;
+    }
+    case 'schedule': {
+      const dark = view.dark;
+      if (dark.kind !== 'schedule' || !dark.gapDate) return null;
+      const gapDate = dark.gapDate;
+      return {
+        labelKey: 'ops.next.schedule',
+        labelValues: { date: shortDate(gapDate, locale) },
+        run: () => setForm({ kind: 'asset:new' }),
+      };
+    }
+    case 'direction': {
+      const dark = view.dark;
+      if (dark.kind !== 'direction' || !dark.platform) return null;
+      const platform = dark.platform;
+      // 有修订在等：焦点卡给的是「去处理修订」（设计稿 `mt.js:244`），把人
+      // 带回方向卡那一行 —— 采纳 / 驳回都在那一行上，但焦点卡在首屏、方向行
+      // 常常被挤到折叠线以下，不给入口等于「Agent 改了什么」看不见也点不到。
+      if (dark.proposedAt !== null) {
+        return {
+          labelKey: 'ops.next.directionFocus',
+          run: () => {
+            const row = document.querySelector<HTMLElement>(
+              `.ops-dirs > li[data-platform='${platform}']`,
+            );
+            row?.scrollIntoView({ block: 'center' });
+            row?.querySelector<HTMLElement>('.ops-dir-acts .ops-act')?.focus();
+          },
+        };
+      }
+      const row = view.pool.find((r) => r.platform === platform);
+      return {
+        labelKey: 'ops.next.direction',
+        run: () =>
+          setForm({ kind: 'direction:brief', platform, brief: row?.brief ?? '' }),
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+function DarkCard({
+  dark,
+  action,
+}: {
+  dark: OpsDarkCardData;
+  action: FocusAction | null;
+}) {
   const { t, i18n } = useTranslation('chat');
   const locale = i18n.language;
   const parts = darkParts(dark, t, locale);
@@ -1237,7 +1409,7 @@ function DarkCard({ dark }: { dark: OpsDarkCardData }) {
             正在加载某个会出现的值。 */}
         {parts.when && (
           <span>
-            <span className="pulse" /> <span>{parts.when}</span>
+            {!parts.quiet && <span className="pulse" />} <span>{parts.when}</span>
           </span>
         )}
       </span>
@@ -1251,6 +1423,11 @@ function DarkCard({ dark }: { dark: OpsDarkCardData }) {
         </button>
       )}
       {parts.foot && <div className="foot">{parts.foot}</div>}
+      {action && (
+        <button type="button" className="ops-act solid" onClick={action.run}>
+          {t(action.labelKey, action.labelValues)}
+        </button>
+      )}
     </section>
   );
 }
@@ -1298,7 +1475,9 @@ function darkParts(
           dark.idleDays === null
             ? ''
             : t('ops.dark.idleDays', { days: dark.idleDays }),
-        big: dark.hotness === null ? '—' : formatCompact(dark.hotness, locale),
+        // 与列表里那一列同一个格式（千分位），不然焦点卡的 8412 和下面
+        // 列表的 8,412 像是两个数。
+        big: dark.hotness === null ? '—' : formatInteger(dark.hotness, locale),
         name: dark.title,
         foot: [platformLabel(t, dark.platform), dark.source && t(`ops.dist.topicSource.${dark.source}`)]
           .filter(Boolean)
@@ -1322,7 +1501,9 @@ function darkParts(
       if (!dark.title || !dark.at) return empty;
       return {
         top: t('ops.dark.schedule.top'),
-        when: clockTime(dark.at, locale),
+        // 星期 + 时间：单写「19:30」读者得先回列表对是哪天。quiet = 不亮脉动点。
+        when: `${weekdayShort(dark.at, locale)} ${clockTime(dark.at, locale)}`,
+        quiet: true,
         big: shortDate(dark.at, locale),
         name: dark.title,
         foot: platformLabel(t, dark.platform),
@@ -1330,10 +1511,13 @@ function darkParts(
     }
     case 'review': {
       if (!dark.title) return empty;
+      // 大数是**百分比**不是绝对差距：`+53%` 说的是「领先了一多半」，`+14,268`
+      // 说的是「多了一万四」，后者不跟第二名比就读不出量级。绝对数在下面一行
+      // 的榜单里本来就有。
       return {
         top: t('ops.dark.review.top'),
         when: t('ops.dark.review.when'),
-        big: dark.gap === null ? '—' : `+${formatInteger(dark.gap, locale)}`,
+        big: dark.leadPct === null ? '—' : `+${dark.leadPct}%`,
         name:
           dark.leadPct === null
             ? t('ops.dark.review.namePlain')

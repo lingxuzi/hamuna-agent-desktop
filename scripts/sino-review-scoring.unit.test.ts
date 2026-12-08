@@ -18,7 +18,10 @@ const SCRIPT = resolve(
   'agent-templates/sino/.claude/skills/ops-review/references/scoring.mjs',
 );
 
-type Metrics = Partial<Record<'views' | 'likes' | 'comments' | 'shares' | 'saves', number>>;
+type Metrics = Partial<Record<'views' | 'likes' | 'comments' | 'shares' | 'saves', number>> & {
+  impressions?: number | null;
+  completionRate?: number | null;
+};
 
 interface ReviewInput {
   id: string;
@@ -43,6 +46,7 @@ function review(r: ReviewInput): Record<string, unknown> {
       shares: 0,
       saves: 0,
       followers: 0,
+      impressions: null,
       completionRate: null,
       ...(r.metrics ?? {}),
     },
@@ -207,6 +211,11 @@ type Scored = {
     avgScore: number;
     medianScore: number;
     avgEngagementRatePct: number | null;
+    ctrSamples: number;
+    avgCtrPct: number | null;
+    medianCtrPct: number | null;
+    impressionSamples: number;
+    medianImpressions: number | null;
     sampleWarning: string | null;
     ageSpreadWarning: string | null;
     topGroup: { n: number; sharePct: number; assetIds: string[]; avgScore: number };
@@ -229,6 +238,7 @@ type Scored = {
       assetId: string;
       views: number;
       engagementScore: number;
+      ctrPct: number | null;
       engagementRatePct: number | null;
       interactionRatePct: number | null;
       ageHours: number | null;
@@ -596,5 +606,58 @@ describe('生命周期是并列新增，不改动已有口径', () => {
       ['xiaohongshu', 1],
     ]);
     expect(out.groups.find((g) => g.platform === 'douyin')?.topGroup.assetIds).toEqual(['a4']);
+  });
+});
+
+describe('点击率：分母是曝光，不是播放', () => {
+  /** 一个 run、四条素材，只有三条带曝光。 */
+  function ctrState(): StateInput {
+    return {
+      runs: [{ id: 'r1', sampledAt: '2026-12-05T09:00:00+08:00' }],
+      topics: [topic('t1', 'r1', 'image_text')],
+      assets: [
+        asset('a1', 't1', 'douyin', 'published', '2026-12-04T10:00:00+08:00'),
+        asset('a2', 't1', 'douyin', 'published', '2026-12-04T10:00:00+08:00'),
+        asset('a3', 't1', 'douyin', 'published', '2026-12-04T10:00:00+08:00'),
+        asset('a4', 't1', 'douyin', 'published', '2026-12-04T10:00:00+08:00'),
+      ],
+      reviews: [
+        review({ id: 'rv1', assetId: 'a1', platform: 'douyin', publishedAt: '2026-12-04T10:00:00+08:00', createdAt: '2026-12-05T10:00:00+08:00', metrics: { impressions: 10000, views: 1000 } }),
+        review({ id: 'rv2', assetId: 'a2', platform: 'douyin', publishedAt: '2026-12-04T10:00:00+08:00', createdAt: '2026-12-05T10:00:00+08:00', metrics: { impressions: 10000, views: 500 } }),
+        review({ id: 'rv3', assetId: 'a3', platform: 'douyin', publishedAt: '2026-12-04T10:00:00+08:00', createdAt: '2026-12-05T10:00:00+08:00', metrics: { impressions: 10000, views: 1500 } }),
+        review({ id: 'rv4', assetId: 'a4', platform: 'douyin', publishedAt: '2026-12-04T10:00:00+08:00', createdAt: '2026-12-05T10:00:00+08:00', metrics: { impressions: null, views: 300 } }),
+      ],
+    };
+  }
+
+  it('逐条算 views / impressions，没曝光的那条给 null', () => {
+    const out = scored(ctrState());
+    const items = out.groups.find((g) => g.platform === 'douyin')!.items;
+    const ctrOf = (id: string) => items.find((i) => i.assetId === id)?.ctrPct;
+    expect(ctrOf('a1')).toBe(10);
+    expect(ctrOf('a2')).toBe(5);
+    expect(ctrOf('a3')).toBe(15);
+    expect(ctrOf('a4')).toBeNull();
+  });
+
+  it('组内中位数只用采到曝光的那几条做分母', () => {
+    // 三条有值 → 中位 10%。若把 a4 折成 0 参与，中位数会变成 7.5。
+    const group = scored(ctrState()).groups.find((g) => g.platform === 'douyin')!;
+    expect(group.ctrSamples).toBe(3);
+    expect(group.medianCtrPct).toBe(10);
+    expect(group.avgCtrPct).toBe(10);
+    expect(group.impressionSamples).toBe(3);
+    expect(group.medianImpressions).toBe(10000);
+  });
+
+  it('曝光为 0 时给 null，不给 0 —— 0 会被读成「一个都没点」', () => {
+    const state = ctrState();
+    state.reviews = [
+      review({ id: 'rv1', assetId: 'a1', platform: 'douyin', publishedAt: '2026-12-04T10:00:00+08:00', createdAt: '2026-12-05T10:00:00+08:00', metrics: { impressions: 0, views: 1000 } }),
+    ];
+    state.assets = [asset('a1', 't1', 'douyin', 'published', '2026-12-04T10:00:00+08:00')];
+    const out = scored(state);
+    expect(out.groups[0]?.items[0]?.ctrPct).toBeNull();
+    expect(out.groups[0]?.medianCtrPct).toBeNull();
   });
 });

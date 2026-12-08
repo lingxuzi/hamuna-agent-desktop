@@ -132,6 +132,19 @@ function engagementRatePct(m) {
 }
 
 /**
+ * 点击率（%）= 播放 ÷ 曝光 × 100。
+ *
+ * 分母是曝光，不是播放 —— 这是它和互动率的根本区别：互动率问「看过的人里有多少动手」，
+ * 点击率问「推出去的人里有多少点进来」。曝光拿不到（`null`）或为 0 时给 `null`，
+ * 不给 0：0 会被读成「一个都没点」，而事实是「没有曝光数，比值算不出来」。
+ */
+function ctrPct(m) {
+  if (typeof m.impressions !== 'number' || !Number.isFinite(m.impressions)) return null;
+  if (m.impressions <= 0) return null;
+  return (num(m.views) / m.impressions) * 100;
+}
+
+/**
  * 互动率（不含藏）：赞+评+转 ÷ 播放。
  * 抖音 / 微博的外部基准用的是这个口径（藏不算进分子），跟上面那个不是一回事，
  * 对不上基准就拿这个比。两个都算出来，省得 Agent 自己去减。
@@ -192,6 +205,11 @@ function buildItems(scope, state, reviewByAsset) {
         runId: run.id,
         form: topic?.form ?? 'unknown',
         publishBucket: publishBucket(publishedAt),
+        // 曝光要区分「没采」和 0，所以不吃 `num()`（它把 null 折成 0）。
+        impressions:
+          typeof metrics.impressions === 'number' && Number.isFinite(metrics.impressions)
+            ? metrics.impressions
+            : null,
         views: num(metrics.views),
         likes: num(metrics.likes),
         comments: num(metrics.comments),
@@ -203,6 +221,7 @@ function buildItems(scope, state, reviewByAsset) {
             ? metrics.completionRate
             : null,
         engagementScore: round2(engagementScore(metrics)),
+        ctrPct: round2(ctrPct(metrics)),
         engagementRatePct: round2(engagementRatePct(metrics)),
         interactionRatePct: round2(interactionRatePct(metrics)),
         ageHours:
@@ -412,6 +431,11 @@ function buildPlatformGroup(platform, items) {
   }
 
   const rates = sorted.map((i) => i.engagementRatePct).filter((v) => typeof v === 'number');
+  // 点击率只有采过曝光的那几条才有值，分母是「采到曝光的条数」，不是 n。
+  // 用 n 当分母会把没曝光的那几条当成 0%，把中位数拉低。
+  const ctrs = sorted.map((i) => i.ctrPct).filter((v) => typeof v === 'number');
+  // 曝光的绝对值也要给：光有点击率判不出「没给量」，那要先比曝光本身。
+  const imps = sorted.map((i) => i.impressions).filter((v) => typeof v === 'number');
   const interactionRates = sorted
     .map((i) => i.interactionRatePct)
     .filter((v) => typeof v === 'number');
@@ -425,6 +449,12 @@ function buildPlatformGroup(platform, items) {
     medianEngagementRatePct: rates.length ? round2(median(rates)) : null,
     avgInteractionRatePct: interactionRates.length ? round2(mean(interactionRates)) : null,
     medianInteractionRatePct: interactionRates.length ? round2(median(interactionRates)) : null,
+    // 曝光采到几条才算几条。`ctrSamples` 就是这几条的分母，别跟 `n` 混。
+    ctrSamples: ctrs.length,
+    avgCtrPct: ctrs.length ? round2(mean(ctrs)) : null,
+    medianCtrPct: ctrs.length ? round2(median(ctrs)) : null,
+    impressionSamples: imps.length,
+    medianImpressions: imps.length ? median(imps) : null,
     sampleWarning: groupWarning,
     ageSpreadWarning,
     topGroup: {

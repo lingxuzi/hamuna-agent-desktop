@@ -15,11 +15,12 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
 
-import type { OpsAsset, OpsClue, OpsClueStatus } from '../../../shared/ops';
+import type { OpsAsset, OpsBenchmark, OpsClue, OpsClueStatus } from '../../../shared/ops';
 import { platformLabel } from './opsFormat';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
 import { ExternalLink } from '@/components/ExternalLink';
+import { ExternalLink as ExternalLinkIcon } from 'lucide-react';
 
 /** 状态往后推一格。循环回 new —— 归档后想捡回来，点一次就行。 */
 const NEXT_STATUS: Record<OpsClueStatus, OpsClueStatus> = {
@@ -28,17 +29,26 @@ const NEXT_STATUS: Record<OpsClueStatus, OpsClueStatus> = {
   archived: 'new',
 };
 
+/** 状态色相。与 `.ops-chip` 的修饰类一一对应，不在此处写颜色。 */
+const CLUE_TONE: Record<OpsClueStatus, string> = {
+  new: 'info',
+  qualified: 'good',
+  archived: 'mut',
+};
+
 export interface OpsCluesProps {
   workspace: string;
   /** 台账里的全部线索。 */
   clues: OpsClue[];
   /** 素材清单：线索的 assetId 要翻成标题，人才知道这条评论挂在哪条内容下。 */
   assets: OpsAsset[];
+  /** 对标账号清单：获客线索的 benchmarkId 要翻成账号名（「对标号获客 · 某某」）。 */
+  benchmarks: OpsBenchmark[];
   /** 删除走面板的确认框（确认框由 OpsPanel 持有）。 */
   onDelete: (clue: OpsClue) => void;
 }
 
-export function OpsClues({ workspace, clues, assets, onDelete }: OpsCluesProps) {
+export function OpsClues({ workspace, clues, assets, benchmarks, onDelete }: OpsCluesProps) {
   const { t } = useTranslation('chat');
   const toast = useToastOptional();
 
@@ -47,6 +57,11 @@ export function OpsClues({ workspace, clues, assets, onDelete }: OpsCluesProps) 
     for (const asset of assets) map.set(asset.id, asset.title);
     return map;
   }, [assets]);
+  const benchmarkName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of benchmarks) map.set(b.id, b.name);
+    return map;
+  }, [benchmarks]);
 
   const pending = useMemo(
     () => clues.filter((clue) => clue.status === 'new').length,
@@ -86,11 +101,18 @@ export function OpsClues({ workspace, clues, assets, onDelete }: OpsCluesProps) 
           {clues.map((clue) => {
             const next = NEXT_STATUS[clue.status];
             const author = clue.authorName.trim() || t('ops.clue.noAuthor');
+            // 两行两件事：第一行是评论本身，第二行是它从哪来。
+            //
             // 获客线索挂在对标号的作品下，翻不成自己的素材标题；它要说的
-            // 是「来源不同」。副行里换成来源标签，回看原文靠 `sourceUrl`。
+            // 是「来源不同」，所以给对标号的名字 + 回原文的链接。自己作品
+            // 下的评论没有外部地址，只说挂在哪条素材下。
             const linked =
               clue.origin === 'benchmark'
-                ? t('ops.clue.origin.benchmark')
+                ? t('ops.clue.benchmarkSource', {
+                    name:
+                      (clue.benchmarkId && benchmarkName.get(clue.benchmarkId)) ||
+                      t('ops.clue.origin.benchmark'),
+                  })
                 : clue.assetId
                   ? t('ops.clue.asset', { name: assetTitle.get(clue.assetId) ?? clue.assetId })
                   : null;
@@ -101,28 +123,39 @@ export function OpsClues({ workspace, clues, assets, onDelete }: OpsCluesProps) 
                     {author.charAt(0) || '·'}
                   </span>
                   <span className="t">
-                    <strong>{clue.content.trim() || t('ops.clue.noContent')}</strong>
-                    {/* 副行分两段：谁 · 哪来的 · 想干什么，是这条线索的身份；
-                        关联哪条作品是另一件事，用一道分隔符分开。四段用同一个
-                        「·」串成一句时，读的人分不清「成片」是素材名还是标签。 */}
+                    {/* 标题单独包一层 flex（设计稿 `.row .ttl`，mt.css:211）。
+                        不是装饰：`strong` 是行内元素，`overflow: hidden` 对行内
+                        盒无效 —— 长线索会把整行撑出卡片（实测 scrollWidth 1620
+                        对卡片 1144），既没有省略号也横向溢出。进了 flex 容器
+                        它才被块级化，`text-overflow` 才生效。 */}
+                    <span className="ttl">
+                      <strong>{clue.content.trim() || t('ops.clue.noContent')}</strong>
+                    </span>
+                    {/* 副行是这条线索的身份：谁 · 哪来的 · 想干什么。关联作品
+                        另起一行 —— 混进同一句「·」串里，读的人分不清「成片」
+                        是素材名还是标签。 */}
                     <small>
                       {[author, platformLabel(t, clue.platform), t(`ops.clue.intent.${clue.intent}`)]
                         .filter(Boolean)
                         .join(' · ')}
-                      {/* 获客线索点得回原文（`sourceUrl`）；自己作品下的
-                          评论没有外部地址，只显示关联的素材标题。 */}
-                      {clue.sourceUrl ? (
+                    </small>
+                    {/* 获客线索点得回原文（`sourceUrl`）；没有地址就只有一行文字。 */}
+                    {linked &&
+                      (clue.sourceUrl ? (
                         <ExternalLink className="ops-clue-linked" href={clue.sourceUrl}>
                           {linked}
+                          {/* 设计稿 `.assoc` 在文末挂一个 12px 的外链图标
+                              （`icon('external','sm')`）。纯文字看不出「点了会
+                              离开应用」，图标顺手补上这个提示。 */}
+                          <ExternalLinkIcon size={12} aria-hidden="true" />
                         </ExternalLink>
                       ) : (
-                        linked && <span className="ops-clue-linked">{linked}</span>
-                      )}
-                    </small>
+                        <span className="ops-clue-linked muted">{linked}</span>
+                      ))}
                   </span>
                   <button
                     type="button"
-                    className={`ops-clue-status is-${clue.status}`}
+                    className={`ops-chip ${CLUE_TONE[clue.status]} ops-clue-status`}
                     onClick={() => void setStatus(clue, next)}
                     title={t('ops.clue.statusNext', { status: t(`ops.clue.status.${next}`) })}
                   >
@@ -130,12 +163,12 @@ export function OpsClues({ workspace, clues, assets, onDelete }: OpsCluesProps) 
                   </button>
                   <button
                     type="button"
-                    className="row-edit row-del"
+                    className="row-edit"
                     onClick={() => onDelete(clue)}
                     aria-label={t('ops.clue.delete')}
                     title={t('ops.clue.delete')}
                   >
-                    <Trash2 size={13} aria-hidden="true" />
+                    <Trash2 size={14} aria-hidden="true" />
                   </button>
                 </div>
               </li>

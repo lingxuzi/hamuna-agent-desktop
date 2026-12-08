@@ -113,11 +113,19 @@ async function openDomain(name: string): Promise<void> {
   });
 }
 
-/** 分布卡里每根条的填充宽度（百分比）。 */
+/**
+ * 分布卡里每一段的**份额**（百分比）。
+ *
+ * 分段条用 `flex-grow` 编码份额（首尾相接合起来是一整根），不是每段自己
+ * 一个 width。份额 = 自己的 grow ÷ 全部 grow 之和 —— 这正是「占总数的
+ * 百分之多少」的定义，与旧实现的语义一致，只是容器变了。
+ */
 function barWidths(): number[] {
-  return [...document.querySelectorAll('.ops-c-bars .track > i')].map((el) =>
-    Number.parseFloat((el as HTMLElement).style.width),
+  const grow = [...document.querySelectorAll('.ops-c-bars .ops-comp-bar > i')].map((el) =>
+    Number.parseFloat((el as HTMLElement).style.flexGrow),
   );
+  const total = grow.reduce((a, b) => a + b, 0);
+  return total > 0 ? grow.map((g) => (g / total) * 100) : [];
 }
 
 describe('分布条的粗细', () => {

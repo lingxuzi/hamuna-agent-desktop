@@ -295,7 +295,7 @@ hamuna ops add asset --title "标题" --platform douyin --body-file script.md --
     --video ops/assets/asset-1a2b3c4d.mp4 \
     --downgrade-note "视频生成返回余额不足，已降级为图文"
 hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin \
-    --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300 \
+    --published-at 2026-11-10T09:00:00+00:00 --impressions 150000 --views 12000 --likes 300 \
     --comment-sample "这个折叠桌多少钱？"
 hamuna ops add rule --name "开头要有数字" --rule "标题前 3 秒给出数字" --confidence 0.7 \
     --basis inference --sampledCount 3 --sampledAt "2026-11-18T09:30:00+08:00" \

@@ -44,6 +44,7 @@ pub mod system_open;
 pub mod template_sync;
 #[cfg(test)]
 pub(crate) mod test_support;
+pub mod thumbnail;
 pub mod transfer;
 pub mod tree;
 pub mod watcher;

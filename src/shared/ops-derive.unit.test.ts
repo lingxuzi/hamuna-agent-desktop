@@ -63,6 +63,7 @@ function review(patch: Partial<OpsReview> & Pick<OpsReview, 'id'>): OpsReview {
     platform: 'douyin',
     publishedAt: '2026-11-10T10:00:00',
     metrics: {
+      impressions: null,
       views: 0,
       likes: 0,
       comments: 0,
@@ -241,6 +242,7 @@ const REVIEWS: OpsReview[] = [
     platform: 'douyin',
     publishedAt: '2026-11-10T10:00:00',
     metrics: {
+      impressions: null,
       views: 12847,
       likes: 800,
       comments: 120,
@@ -256,6 +258,7 @@ const REVIEWS: OpsReview[] = [
     platform: 'xiaohongshu',
     publishedAt: '2026-11-05T10:00:00',
     metrics: {
+      impressions: null,
       views: 8412,
       likes: 500,
       comments: 60,
@@ -271,6 +274,7 @@ const REVIEWS: OpsReview[] = [
     platform: 'douyin',
     publishedAt: '2026-11-11T10:00:00',
     metrics: {
+      impressions: null,
       views: 2000,
       likes: 10,
       comments: 0,
@@ -347,8 +351,11 @@ describe('素材域派生', () => {
     expect(view.metrics[2].value).toBe(5);
   });
 
-  it('池子里草稿在前，同类按滞留时长倒序', () => {
-    expect(view.pool.map((r) => r.id)).toEqual(['a1', 'a2', 'a4', 'a3', 'a7']);
+  it('池子按「草稿 → 做完没排 → 已排」三段，段内按滞留时长倒序', () => {
+    // 三段而不是两段：已排的素材谁都不等，不该跟「待排期」挤在同一段里按
+    // 滞留时长排 —— 那会让排进周五的压在等着排的前面。a4/a7 都排了期，
+    // 段内按滞留时长倒序（a4 停 1 天，a7 停 0 天）。
+    expect(view.pool.map((r) => r.id)).toEqual(['a1', 'a2', 'a3', 'a4', 'a7']);
     expect(view.pool[0].idleDays).toBe(2);
   });
 
@@ -466,7 +473,7 @@ describe('复盘域派生', () => {
     expect(view.metrics[0]).toEqual({
       key: 'ops.metric.review.views',
       value: 23259,
-      unit: 'compact',
+      unit: 'count',
     });
   });
 
@@ -504,6 +511,34 @@ describe('复盘域派生', () => {
   });
 });
 
+describe('曝光与点击率：null 不能退化成 0', () => {
+  // 曝光是平台侧的数，不是每条都有（抖音个人号后台可能不给）。派生的点击率
+  // 在分母缺失时要给 null —— 0% 读起来是「一条都没点」，和「不知道」是两回事。
+  const rows = (impressions: number | null, views: number) =>
+    deriveReviewView(
+      state({ reviews: [review({ id: 'rx', metrics: { ...review({ id: 'x' }).metrics, impressions, views } })] }),
+      NOW,
+    ).pool[0];
+
+  it('曝光有值：点击率 = 播放 ÷ 曝光 × 100，一位小数都不丢', () => {
+    const row = rows(20000, 1200);
+    expect(row.impressions).toBe(20000);
+    expect(row.ctrPct).toBeCloseTo(6, 6);
+  });
+
+  it('曝光缺失（null）：原样带 null，点击率也是 null', () => {
+    const row = rows(null, 1200);
+    expect(row.impressions).toBeNull();
+    expect(row.ctrPct).toBeNull();
+  });
+
+  it('曝光为 0：点击率 null 而不是 Infinity / NaN', () => {
+    const row = rows(0, 1200);
+    expect(row.impressions).toBe(0);
+    expect(row.ctrPct).toBeNull();
+  });
+});
+
 describe('复盘采样去重：三个时间点不是一个样本', () => {
   // 同一条素材按 +24h / +72h / +7d 复盘三次，台账里就有三条 review
   // （`ops add review` 只按 id 找，不按 assetId 去重）。
@@ -517,6 +552,7 @@ describe('复盘采样去重：三个时间点不是一个样本', () => {
       publishedAt: '2026-11-10T10:00:00',
       createdAt: '2026-11-11T10:00:00',
       metrics: {
+        impressions: null,
         views: 1000,
         likes: 10,
         comments: 1,
@@ -533,6 +569,7 @@ describe('复盘采样去重：三个时间点不是一个样本', () => {
       publishedAt: '2026-11-10T10:00:00',
       createdAt: '2026-11-13T10:00:00',
       metrics: {
+        impressions: null,
         views: 3000,
         likes: 30,
         comments: 3,
@@ -549,6 +586,7 @@ describe('复盘采样去重：三个时间点不是一个样本', () => {
       publishedAt: '2026-11-10T10:00:00',
       createdAt: '2026-11-17T10:00:00',
       metrics: {
+        impressions: null,
         views: 9000,
         likes: 90,
         comments: 9,
@@ -609,6 +647,27 @@ describe('规则的新鲜度', () => {
       NOW,
     );
     expect(view.advice.map((r) => r.id)).toEqual(['r-fresh']);
+    expect(view.staleRules).toBe(1);
+    // 退出「能照做」那摞，但仍在名单里：界面要能说出是哪一条旧了。
+    expect(view.expiredAdvice.map((r) => r.id)).toEqual(['r-stale']);
+  });
+
+  it('过期的规则只补名额，不挤掉还能用的', () => {
+    // 三个名额，四条新鲜 + 一条过期：过期的那条排在名单外，计数照报。
+    const view = deriveReviewView(
+      state({
+        rules: [
+          rule({ id: 'r1', confidence: 0.9 }),
+          rule({ id: 'r2', confidence: 0.8 }),
+          rule({ id: 'r3', confidence: 0.7 }),
+          rule({ id: 'r4', confidence: 0.6 }),
+          rule({ id: 'r-old', confidence: 0.99, sampledAt: '2026-08-01T09:00:00' }),
+        ],
+      }),
+      NOW,
+    );
+    expect(view.advice.map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
+    expect(view.expiredAdvice).toEqual([]);
     expect(view.staleRules).toBe(1);
   });
 
@@ -978,9 +1037,9 @@ describe('分布条审计：每一根条都是真计数', () => {
       state({
         reviews: [
           // 三条内容，不是同一条内容的三次采样 —— assetId 不同。
-          review({ id: 'r1', assetId: 'a1', platform: 'douyin', metrics: { views: 100, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
-          review({ id: 'r2', assetId: 'a2', platform: 'douyin', metrics: { views: 200, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
-          review({ id: 'r3', assetId: 'a3', platform: 'douyin', metrics: { views: 300, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
+          review({ id: 'r1', assetId: 'a1', platform: 'douyin', metrics: { impressions: null, views: 100, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
+          review({ id: 'r2', assetId: 'a2', platform: 'douyin', metrics: { impressions: null, views: 200, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
+          review({ id: 'r3', assetId: 'a3', platform: 'douyin', metrics: { impressions: null, views: 300, likes: 0, comments: 0, shares: 0, saves: 0, followers: 0, completionRate: null } }),
         ],
       }),
       NOW,

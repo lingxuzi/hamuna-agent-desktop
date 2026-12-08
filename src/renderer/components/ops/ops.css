@@ -37,11 +37,13 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--line);
+  isolation: isolate;
   border-radius: var(--theme-radius-lg, 14px);
+  /* 麦田语言：不做 1px 边框，用 0 0 0 1px 的描边 + 大投影分层。描边跟着
+     主题的墨色走，深色主题下自动变成浅描边。 */
   box-shadow:
-    var(--theme-shadow-xl, 0 24px 48px rgb(28 22 18 / 0.2)),
-    0 1px 0 rgb(255 255 255 / 0.04) inset;
+    0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent),
+    var(--theme-shadow-xl, 0 24px 48px rgb(0 0 0 / 0.2));
   transform: perspective(1200px) rotateX(6deg) scale(0.94);
   transform-origin: top right;
   opacity: 0;
@@ -55,7 +57,6 @@
   opacity: 1;
 }
 
-
 .ops {
   --ops-serif: var(--font-serif-family);
   --ops-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -67,19 +68,60 @@
   --ops-dark-text: var(--button-dark-text);
   --ops-dark-dim: color-mix(in srgb, var(--button-dark-text) 72%, transparent);
 
+  /* 麦田语言的语义层：形状与间距写死，颜色一律从 App 主题 token 派生。
+     其它 Theme（absolutely / codex / linear / sage …）各有自己的 --paper，
+     写死颜色会让面板变成「附录」，换主题时跟聊天区不像同一块画布。 */
+  --ops-card: var(--paper-elevated);
+  --ops-line: var(--line);
+  --ops-line2: color-mix(in srgb, var(--ink) 16%, transparent);
+  --ops-inset: var(--line-subtle);
+  --ops-inset-h: color-mix(in srgb, var(--ink) 11%, transparent);
+  --ops-accent-bg: color-mix(in srgb, var(--accent) 16%, var(--paper-elevated));
+  --ops-good: var(--success);
+  --ops-good-bg: var(--success-bg);
+  --ops-info: var(--info);
+  --ops-info-bg: var(--info-bg);
+  --ops-warn: var(--warning);
+  --ops-warn-bg: var(--warning-bg);
+  --ops-crit: var(--error);
+  --ops-crit-bg: var(--error-bg);
+  --ops-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.05);
+  --ops-shadow-h: 0 2px 4px rgb(0 0 0 / 0.05), 0 16px 36px rgb(0 0 0 / 0.09);
+
+  /* 平台品牌色：色相本身就是语义（红薯红 / 抖音黑 / B站蓝），不跟主题走。 */
+  --ops-p-xiaohongshu: #ff2442;
+  --ops-p-douyin: #16161a;
+  --ops-p-kuaishou: #ff6600;
+  --ops-p-weixin-channels: #fa9d3b;
+  --ops-p-bilibili: #00a1d6;
+  --ops-p-zhihu: #1772f6;
+  --ops-p-wechat-mp: #07c160;
+
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  /* 画布用 --paper，卡片用 --paper-elevated。同一层色时白卡只剩 10% 透明度的
-     发丝线，整张面板读起来就是一张白纸 —— 「砖」得先有底才立得起来。 */
+  /* 画布用 --paper，卡片用 --paper-elevated。同一层色时白卡只剩发丝线，
+     整张面板读起来就是一张白纸 —— 「砖」得先有底才立得起来。 */
   background: var(--paper);
-  background-image: radial-gradient(720px 420px at 104% -12%, var(--ops-wash) 0%, transparent 60%);
+  /* 两团极淡的暖色光晕交代「这是一块浮起来的纸」，跟着 accent 走。 */
+  background-image:
+    radial-gradient(
+      520px 320px at 0% 0%,
+      color-mix(in srgb, var(--accent) 8%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      460px 300px at 100% 0%,
+      color-mix(in srgb, var(--accent-warm) 6%, transparent),
+      transparent 70%
+    );
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   /* 容器查询的锚点：760 摊平、400 收窄都相对这块面板的宽度，不相对窗口。 */
   container-type: inline-size;
 }
@@ -91,6 +133,9 @@
 }
 
 /* ── 顶栏 ─────────────────────────────────────────── */
+/* 三段：品牌（面板名 + 工作区名）/ 胶囊导航 + 辅助入口 / 关闭。
+   导航不再是一整条深墨底 —— 激活项用「白卡浮起」表示，跟卡片的语言一致，
+   顶栏读起来就是同一张纸上的第一行，而不是压在纸上面的一条工具栏。 */
 .ops-top {
   flex: 0 0 auto;
   height: 56px;
@@ -100,11 +145,47 @@
   padding: 0 18px;
 }
 
-.ops-pills {
+.ops-brand {
+  flex: none;
   display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.ops-brand b {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ops-brand span {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* navwrap = 导航 + 弹簧 + 辅助入口。窄容器里它整条横向滚动，
+   辅助入口跟着一起走，而不是被挤成两行。 */
+.ops-navwrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ops-pills {
+  flex: none;
+  display: flex;
+  align-items: center;
   gap: 2px;
   padding: 3px;
-  background: var(--paper-inset);
+  background: var(--ops-inset);
   border-radius: var(--theme-radius-full);
   min-width: 0;
   overflow-x: auto;
@@ -116,34 +197,63 @@
 
 .ops-pills button {
   flex: none;
+  height: 32px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 500;
   line-height: 1;
-  color: var(--ink-secondary);
-  background: none;
+  color: var(--ink-muted);
+  background: transparent;
   border: 0;
   border-radius: var(--theme-radius-full);
-  padding: 7px 14px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
+  transition:
+    background var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease),
+    box-shadow var(--ops-dur) var(--ops-ease);
 }
 .ops-pills button:hover {
   color: var(--ink);
 }
-/* 激活项：深墨底 + 白字。高对比，不用相近色。 */
+/* 激活项：白卡浮起 + 深墨字。不用相近色做选中态 —— 在这块浅色纸上，
+   唯一对比度高、又跟卡片语言一致的做法就是「这张小卡片被提了起来」。 */
 .ops-pills button[aria-selected='true'] {
-  background: var(--ops-dark);
-  color: var(--ops-dark-text);
+  background: var(--ops-card);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.ops-pills button:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 1px;
+}
+
+/* 分组竖线：轮次 | 五域 | 媒体中心 + 设置。三段是三种时间尺度，
+   用一条发丝线把「这一轮」跟「这类东西整体」分开，比换行更省高度。 */
+.ops-pills .ops-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--ops-line2);
 }
 
 .ops-top .ops-sp {
   flex: 1;
 }
 
+/* 辅助视图入口（线索 / 账号 / 物料库）：无边框胶囊，跟导航同一套尺寸。
+   pressed 态用凹陷底而不是深墨底 —— 它们是「筛视图」不是「切主域」，
+   两处都用深墨会让顶栏出现两个看起来同级的选中项。 */
 .ops-ghost {
   flex: none;
+  height: 32px;
+  padding: 0 12px;
   /* 图标 + 文字的按钮族：图标是 inline 元素，不加 flex 就会坐在基线上，
      比文字低一截，看起来像没对齐。 */
   display: inline-flex;
@@ -151,15 +261,17 @@
   gap: 6px;
   font-family: var(--font-body);
   font-size: 14px;
+  font-weight: 500;
   line-height: 1;
   color: var(--ink-muted);
-  background: var(--paper-elevated);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
   border-radius: var(--theme-radius-full);
-  padding: 7px 12px;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
+  transition:
+    background var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease);
 }
 .ops-ghost svg {
   width: 14px;
@@ -167,33 +279,69 @@
   flex: none;
 }
 .ops-ghost:hover {
-  border-color: var(--ink-subtle);
   color: var(--ink);
 }
-/* 辅助视图（线索 / 账号 / 物料库）打开时这颗按钮就是当前页 —— 跟域胶囊
-   一样用深墨实心表达选中，否则顶栏在辅助视图里一个选中项都没有，
-   看不出自己在哪。 */
+/* 辅助视图打开时这颗按钮就是当前页 —— 跟导航一样用凹陷底 + 深墨字表达选中，
+   否则顶栏在辅助视图里一个选中项都没有，看不出自己在哪。 */
 .ops-ghost[aria-pressed='true'] {
-  background: var(--ops-dark);
-  border-color: var(--ops-dark);
-  color: var(--ops-dark-text);
+  background: var(--ops-inset-h);
+  color: var(--ink);
+  font-weight: 600;
 }
 
-/* ── 主体：三轨 bento 网格 ──────────────────────────
-   三轨 = 主区宽列 + 主区窄列 + 右栏。所有卡片都是这张网格的格子，
-   同一行就共享同一条上下边界，右栏也不再是「另一根柱子」——
-   之前右栏两张卡各自浮在自己的 y 上，跟主区差着几十像素对不齐。
+/* 关闭：圆形凹陷底。顶栏最后一个动作是「收起这块纸」，用圆而不是胶囊，
+   跟一排文字胶囊拉开形状差。 */
+.ops-x {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--theme-radius-full);
+  background: var(--ops-inset);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    background var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease);
+}
+.ops-x:hover {
+  background: var(--ops-inset-h);
+  color: var(--ink);
+}
+/* ── 主体：两轨 bento 网格 ──────────────────────────
+   两轨 = 主区（8 份）+ 右栏（4 份），与设计稿的 12 列栅格同比例。
+   所有卡片都是这张网格的格子，同一行就共享同一条上下边界，右栏也不再是
+   「另一根柱子」—— 之前右栏两张卡各自浮在自己的 y 上，跟主区差着几十像素。
 
    容器摊平用 display: contents 拆掉 .ops-main / .ops-rail / .ops-grid 三层，
    格子位置改由 grid-template-areas 决定，DOM 顺序不再决定位置。 */
+/* 台账页的滚动层。宽屏它不存在：`display: contents` 让 `.ops-body` 与要点条
+   直接成为 `.ops` 的 flex 子项（滚动归 `.ops-body`，要点条钉在页脚）。
+   窄屏它接管滚动（见 760 断点）—— 那时要点条要跟着内容走，不能再占掉一屏。 */
+.ops-scroll {
+  display: contents;
+}
+
 .ops-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr) 300px;
+  /* 主区 : 右栏 = 12 列栅格里的 8 + 4（gap 12px）。
+     原来写 1.62fr : 1fr : 300px：右栏被固定在 300px，主区在宽窗口下反而
+     比设计稿窄 70 多像素，图表与榜单被压扁，两侧卡片的视觉重量也跟着反了。
+     也不能写 2fr : 1fr —— 那是只算 1 条 gap 的 2:1；12 列要算 11 条 gap，
+     8 列宽 = (W − 11×12) / 12 × 8 + 7×12，比 2fr 多 4px（759/373 对 755/377）。
+     ponytail: 12 列压成两列写死在这里。出现 6+6 / 4+4+4 这类行时，换成真正的
+     `repeat(12, minmax(0, 1fr))` + 每行 12 个 token 的 grid-template-areas。 */
+  grid-template-columns: minmax(0, calc((100% - 132px) / 12 * 8 + 84px)) minmax(0, 1fr);
   gap: 12px;
-  padding: 0 18px 18px;
+  padding: 2px 18px 18px;
   overflow: auto;
+  scrollbar-width: thin;
   /* 行高按内容定，别把网格拉满：内容短的域要留白，不要把卡片纵向撑开。 */
   align-content: start;
 }
@@ -205,76 +353,67 @@
 }
 
 /* 每个域一张位置表，列边界与行边界全局共享。
-   排布的唯一依据：同排卡片的自然高度要接近，否则短的那张会被撑出一大片空白。
-   —— 复盘域把「平台分布」放进右栏；方向域把「定稿进度」摊成通栏、「对标账号」
-   收进右栏。两处都让每张卡的自然高度 ≈ 它所在行的高度。
 
-   「要点」是唯一的例外：它占最后一行、横跨三列（面板底部的通栏说明条），
-   不跟任何一张数据卡同行。
-   为什么：网格行高由**同行最高的卡**决定。要点卡只有四条短句，比它同列的
-   邻居矮一截，留在右栏底格就会把「定稿进度」「来源分布」一起垫高几十到
-   上百像素（空白留在卡内）；挪到通栏行之后，右栏那一格留空（空白移到卡外），
-   数据卡的行高才回到内容本身。
-   等高契约因此只作用于同一行内，不跨行、不跨列 —— 空格子（'.'）就是那份
-   留在卡外的空白，不是漏排的卡。 */
-/* 选题 / 素材 / 排期三个域：列表卡跨两行，小卡进右栏。
-   三张卡挤在同一行时，行高由列表卡决定 —— 右边那张只有两三条的小卡
-   （来源分布 / 状态分布 / 平台配额）被垫到跟列表一样高，卡内留出上百像素
-   的空白。让列表卡跨两行，小卡独占右栏一格，谁都不再被垫高；
-   右栏第二格空着（空白在卡外，不在卡里）。
-   「排期列表天然比『平台配额』高得多」只是最明显的一个：选题、素材的
-   列表卡同样比旁边的小卡高。 */
+   **行高由同行最高的卡决定，右栏小卡随之拉高 —— 这是设计稿的行为，不是缺陷。**
+   设计稿 `mt.css` 的 `.grid` 是 `align-items: stretch`，右栏的 c4 卡与左栏
+   c8 列表卡下沿齐平（实测 12/7 像素扫描：左卡底 810、右卡底 810）。早先版本
+   让列表卡跨两行来「防垫高」，结果右栏下半截空一大块、两张卡下沿错开，
+   与设计稿正好相反 —— 空纸从卡内挪到了卡外，看起来像漏渲染。
+
+   「要点」不在这张网格里 —— 它是面板页脚（`.ops-body` 的兄弟节点），
+   理由见下面 .ops-c-note 的注释。 */
+/* 选题 / 素材 / 排期三个域：hero + 深墨一行，列表 + 分布一行。
+   **不跨行** —— 见上。
+
+   行高必须是 `auto`，不能写 `minmax(min-content, 1fr)`：`1fr` 会把视口剩余
+   高度摊给这一行，卡片被纵向撑开（排期域实测 492 → 519.42，比设计稿高
+   27px），而设计稿 `.grid` 没有任何行模板，行高只由内容决定。这与上面
+   `.ops-body` 里 `align-content: start` 的意图（「别把网格拉满」）也是同一个
+   结论 —— 之前写 `1fr` 自己打了自己的脸。 */
 .ops-body[data-ops-domain='topic'],
 .ops-body[data-ops-domain='asset'],
 .ops-body[data-ops-domain='schedule'] {
   grid-template-areas:
-    'hero hero dark'
-    'pool pool dist'
-    'pool pool .'
-    'notes notes notes';
-  /* 最后一行吃掉剩余高度，要点条贴到面板底部当页脚：四域内容长短不一，
-     页脚跟着内容浮起来的话，同一个「要点」在五个视图里停在五个高度上。
-     下界用 min-content 而不是 0 —— 0 的写法在内容超高时会被压成 0px，
-     要点卡从自己的行里溢出来直接压在列表最后一行上（排期、复盘实测）。 */
-  grid-template-rows: auto auto auto minmax(min-content, 1fr);
+    'hero dark'
+    'pool dist';
+  grid-template-rows: auto auto;
 }
-/* 复盘域：图表、列表、小卡三张挤在一行时，行高由列表卡决定 —— 图表卡里
-   画布上下留出上百像素，平台分布卡整张都在留白。列表卡跨两行、平台分布
-   独占右栏一格、图表卡自己一行，谁都不再被垫高。 */
+/* 复盘域：三行 —— 结论（Hero / 领跑优势）、图表 + 建议、榜单 + 分布。
+   图表与建议同行等高（两者要下沿齐平，折线才跟着建议卡长高）。
+   三行都是 `auto`：理由同上一节，`1fr` 会把视口余高灌进最后一行。 */
 .ops-body[data-ops-domain='review'] {
   grid-template-areas:
-    'hero hero dark'
-    'chart chart .'
-    'pool pool dist'
-    'pool pool .'
-    'adv adv .'
-    'notes notes notes';
-  grid-template-rows: auto auto auto auto auto minmax(min-content, 1fr);
+    'hero dark'
+    'chart adv'
+    'pool dist';
+  grid-template-rows: auto auto auto;
 }
-/* 方向域：「对标账号」通栏横排，独占一行。
-   它原来在右栏（300px）里竖着排，列表有多高整行就有多高 —— 「账号方向」
-   被拉到同样高，卡内留出一大片空白。横排之后它自己一行，左栏的高度回到
-   内容本身；右栏第二格空着（空白在卡外，不在卡里）。
-   「定稿进度」留在两列宽：它每行要摆平台名 / 状态 / 谁 / 时间四栏，
-   压进 300px 右栏会把平台名挤成一个字。 */
+/* 方向域：「账号方向」与「定稿进度」并列一行，「对标账号」通栏收尾 ——
+   设计稿就是这个形状。定稿进度每行摆平台名 / 状态 / 谁 / 时间四栏，右栏
+   300px 摆得下（平台名固定四个字），所以不再屈就主区。
+   「对标账号」压在卡片列表里会把「账号方向」拉到一样高，通栏独占一行，
+   它自己按内容长。 */
 .ops-body[data-ops-domain='direction'] {
   grid-template-areas:
-    'hero hero dark'
-    'pool pool .'
-    'bench bench bench'
-    'dist dist .'
-    'notes notes notes';
-  grid-template-rows: auto auto auto auto minmax(min-content, 1fr);
+    'hero dark'
+    'pool dist'
+    'bench bench';
+  /* 中间行也必须是 `auto`：`1fr` 会把视口余高灌进这一行，卡片被纵向撑开。 */
+  grid-template-rows: auto auto auto;
 }
-/* 账号 / 线索 / 资产库 / 向导是单栏全宽，不参与 bento。
-   stretch 而不是 start：面板高度固定了，这几个视图各只有一张卡，按内容定高
-   会在卡下面留出一大片空纸（媒体中心空态最明显 —— 380 高的卡坐在 830 高的
-   纸上）。撑满之后「空」留在卡里、居中，卡本身就是那张画布。 */
+/* 账号 / 线索 / 物料库 / 媒体中心 / 设置是单栏全宽，不参与 bento。
+   **不 stretch**：设计稿里这些页的卡是 `.body` 里的普通块，按内容长
+   （实测：设置卡 510、物料库卡 611、线索卡 605），下面就是页面背景。
+   撑满之后卡高 812 —— 底部多出两三百像素的白纸，读起来像内容没加载完。 */
 .ops-body[data-ops-pane='accounts'],
 .ops-body[data-ops-pane='clues'],
 .ops-body[data-ops-pane='materials'],
 .ops-body[data-ops-pane='media'],
-.ops-body[data-ops-pane='settings'],
+.ops-body[data-ops-pane='settings'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+/* 向导例外：它是三步表单，需要整块画布（步骤条贴底、按钮区贴底）。 */
 .ops-body[data-ops-pane='wizard'] {
   grid-template-columns: minmax(0, 1fr);
   align-content: stretch;
@@ -289,150 +428,154 @@
 
 /* ── 卡片 ─────────────────────────────────────────── */
 .ops-card {
-  background: var(--paper-elevated);
-  border: 1px solid var(--line);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
   border-radius: var(--theme-radius-lg);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
-  padding: 18px 20px;
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
 }
 
 .ops-card-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 14px;
-  /* 右栏只有 300px：标题 + 副标 + 按钮挤不下时让按钮换行，别把标题折成两行。 */
+  margin-bottom: 10px;
+  min-height: 24px;
+  /* 右栏约 1/3 宽：标题 + 副标 + 按钮挤不下时让按钮换行，别把标题折成两行。 */
   flex-wrap: wrap;
 }
 .ops-card-head h2 {
+  min-width: 0;
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
   color: var(--ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ops-card-head .ops-sp {
   flex: 1;
 }
+/* 卡片头的右上注记：设计稿里它替掉了旧的列头，只有一个右对齐的短词。 */
 .ops-card-head .ops-meta {
-  font-family: var(--font-code);
+  flex: none;
+  margin-left: auto;
+  font-family: var(--font-body);
   font-size: 12px;
-  line-height: 1;
+  /* 设计稿 `.ph .note`（mt.css:121）：12px / lh 1.5 → 18px，与 h2 同一视觉中线。
+     写 line-height:1 会把注记压成 12px 高、跟标题错开 3px。 */
+  line-height: 1.5;
   color: var(--ink-muted);
-  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
-/* ── Hero ─────────────────────────────────────────── */
+/* ── Hero：一句结论 + 三个指标 ─────────────────────── */
 .ops-hero {
+  grid-area: hero;
   position: relative;
-  /* 不能用 overflow:hidden 裁那个弥散渐变：hidden 会把 grid item 的
-     automatic minimum size 归零，这一行的行高就改由旁边那张矮卡决定，
-     hero 的指标行会被裁掉一半。改成把渐变直接铺进 background ——
-     圆角自己会裁，min-content 照旧回流。 */
-  background:
-    radial-gradient(720px 360px at 92% -42%, var(--ops-wash) 0%, transparent 70%),
-    var(--paper-elevated);
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-lg);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
-  padding: 26px 28px 22px;
-}
-
-.ops-hero-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 32px;
-}
-.ops-hero-copy {
-  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+  border-radius: var(--theme-radius-lg);
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+}
+.ops-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.ops-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--accent);
+}
+.ops-acts {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 .ops-hero h1 {
-  /* 22 而不是 28：结论句的 who 槽位在方向域装的是用户自己写的整段定位
-     （实测两百字，七行 28px 把 hero 撑成半个屏幕）。一句结论是短句，
-     这里降一档。 */
-  font-size: 22px;
-  font-weight: 400;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  margin-top: 10px;
+  /* 一句结论是短句。20px 与设计稿一致；最多三行，超出的部分由 who 承担
+     截断 —— who 单独做 line-clamp 会把块级化，句末标点被挤到下一行。 */
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
   color: var(--ink);
-  max-width: 640px;
-  text-wrap: balance;
-  /* 整句最多两行：一句结论本该是两行内说完的。超出的部分由 who 承担截断，
-     在 h1 上做而不是在 who 上 —— who 单独 line-clamp 会变成块级，句末的
-     「。」被挤到下一行独占一行；who 单独 inline ellipsis 又得预留标点宽度，
-     预少了照样掉行（实测差 2.8px）。截断整句就没有这种标点接缝。 */
+  max-width: 720px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 .ops-hero h1 b {
   font-weight: 700;
 }
-/* 数字用衬线，和正文拉开材质；「18.2万」「33%」不许从数字与单位之间断行。 */
+/* 数字与产品名都粗一档；who 是「这一条该谁看」的指认，用主题暖色 + 下划线，
+   与正文拉开一层。 */
 .ops-hero h1 .ops-num {
-  font-family: var(--ops-serif);
-  font-weight: 600;
-  font-size: 22px;
-  letter-spacing: 0;
+  font-weight: 700;
   white-space: nowrap;
 }
-/* who 是内容槽不是标题：装的是台账原文（方向定位、选题标题、素材名），长短
-   由用户数据决定。字号降一档与结论句区分，截断交给 h1 的整句两行。 */
-.ops-hero .ops-who {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.5;
-}
 .ops-hero h1 .ops-num small {
-  font-family: var(--font-body);
   font-size: 12px;
   font-weight: 400;
   color: var(--ink-muted);
   margin-left: 1px;
 }
-
-.ops-acts {
-  display: flex;
-  gap: 8px;
-  margin-top: 20px;
+.ops-hero .ops-who {
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
 }
-
-/* 三个指标用 flex + 固定 gap：等分栅格右对齐时，间距仍随数字宽度变化。 */
+/* 三个指标：等分栅格 + 竖分隔线。dd 在上、dt 在下（设计稿如此）—— 数字是
+   主角，标签是补注。 */
 .ops-metrics {
-  flex: none;
-  display: flex;
-  gap: 28px;
-  justify-content: flex-end;
+  margin: 18px 0 0;
+  padding-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--ops-line);
 }
 .ops-metrics > div {
-  text-align: right;
+  min-width: 0;
 }
-.ops-metrics dt {
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--ink-muted);
+.ops-metrics > div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--ops-line);
 }
 .ops-metrics dd {
-  margin: 4px 0 0;
-  font-family: var(--ops-serif);
-  font-weight: 600;
+  margin: 0;
   font-size: 28px;
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.ops-metrics dd small {
-  font-family: var(--font-body);
+.ops-metrics dt {
+  margin-top: 4px;
   font-size: 12px;
-  font-weight: 400;
+  line-height: 1.5;
+  /* 设计稿 `.metrics dt` 是 `--t2`（#6f6156）→ App 主题的 `--ink-muted`。
+     用 `--ink-secondary`（#2e2825）会让三个指标名跟大数字抢重量。 */
   color: var(--ink-muted);
-  margin-left: 2px;
 }
 
 /* ── 胶囊按钮（Hero 动作 / 建议卡动作共用一套） ─────── */
 .ops-act {
+  height: 32px;
+  padding: 0 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -440,20 +583,22 @@
   font-family: var(--font-body);
   font-size: 14px;
   font-weight: 500;
-  line-height: 1;
+  /* 设计稿 `.btn`（mt.css:139）没写行高，继承 body 的 1.5。按钮高度固定、
+     文字靠 flex 居中，视觉上无差，但小号按钮里图标与字的垂直基线跟随行高。 */
+  line-height: 1.5;
   color: var(--ink);
-  background: var(--paper-elevated);
-  border: 1px solid var(--line);
+  background: var(--ops-inset);
+  border: 0;
   border-radius: var(--theme-radius-full);
-  padding: 8px 14px;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--ops-dur) var(--ops-ease),
-    background var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease),
-    transform var(--ops-dur) var(--ops-ease);
+  transition:
+    transform var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease),
+    opacity var(--ops-dur) var(--ops-ease);
 }
 .ops-act:hover {
-  border-color: var(--ink-subtle);
+  background: var(--ops-inset-h);
 }
 .ops-act svg {
   width: 14px;
@@ -461,32 +606,41 @@
   flex: none;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* 主操作：深墨底。 */
+/* 主操作：主题暖色实心。文字用 --on-accent（主题给的高对比前景），不是
+   写死白色 —— 换主题后强调色会变，白字未必还过 AA。 */
 .ops-act.solid {
-  background: var(--ops-dark);
-  color: var(--ops-dark-text);
-  border-color: var(--ops-dark);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .ops-act.solid:hover {
-  background: var(--button-dark-bg-hover);
-  border-color: var(--button-dark-bg-hover);
-}
-/* 按下即回执：一次性动画落在被点的元素本身。 */
-@keyframes ops-press {
-  0% { transform: scale(1); }
-  40% { transform: scale(0.96); }
-  100% { transform: scale(1); }
+  background: color-mix(in srgb, var(--accent) 86%, #000);
 }
 .ops-act:active {
-  animation: ops-press 200ms var(--ops-ease);
+  transform: scale(0.97);
 }
 .ops-act:disabled {
-  opacity: 0.72;
-  cursor: default;
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+/* 小号：卡内二级动作（刷新 / 充值）。与 32px 主按钮同族，只是矮一档 ——
+   它们和标题同一行，撑满 32px 会把卡头压得比内容还重。 */
+.ops-act.sm {
+  height: 28px;
+  padding: 0 10px;
+  /* 设计稿 `.btn.sm`（mt.css:145）只降高度与字号，图标仍是 `.ic` 的 14px、
+     间距仍是 `.btn` 的 6px。收到 12px 会让带图标的按钮比设计稿窄 3px，
+     一行的三颗按钮右缘对不齐。 */
+  gap: 6px;
+  font-size: 12px;
+}
+.ops-act.sm svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* ── 卡片在网格里的格子 ───────────────────────────── */
@@ -494,60 +648,120 @@
    **不换行**的一行字（nowrap + 省略号），它的 min-content 就是整句宽度；
    轨道若按 auto 最小值撑开，方向域会横向溢出面板 —— 「定稿进度」被挤成
    标题每个字一行的竖条，「账号方向」整张卡探出面板外还带出横向滚动条。 */
-.ops-hero { grid-area: hero; }
 .ops-next { grid-area: dark; }
 .ops-c-top { grid-area: pool; }
 .ops-c-bars { grid-area: dist; }
 .ops-c-chart { grid-area: chart; }
 .ops-c-adv { grid-area: adv; }
 .ops-c-bench { grid-area: bench; }
-.ops-c-note { grid-area: notes; }
 
 /* ── 卡片内容撑开 ─────────────────────────────────────
    同行等高 = 高度差落在「内容吃满」上，而不是留一段空白。
-   两个会垫高的卡：深墨主角卡（脚注沉底）、分布条（各条共用一条基线）。
-   「要点」不再跟数据卡同行，所以它自己那行不需要撑开。 */
-.ops-c-note,
+   分布条要垫高：各条共用一条基线。 */
 .ops-c-bars {
   display: flex;
   flex-direction: column;
 }
 
-/* ── 折线图 ───────────────────────────────────────── */
-/* 纵轴刻度用 HTML 画，SVG 保持无文字（viewBox 被横向拉伸，SVG 里的字会变形）。 */
-.ops-plot {
-  display: flex;
-  gap: 10px;
+/* ── 要点条（面板页脚） ─────────────────────────────
+   它是 `.ops-body` 的**兄弟**节点，不在滚动网格里 —— 塞进网格会分走
+   滚动容器的高度，图表/建议卡被压矮 33px（设计稿实测：469 → 436）。
+   内部排法照设计稿：标签进第一列，四条要点并排。 */
+.ops-c-note {
+  flex: none;
+  margin: 8px 18px 12px;
+  display: grid;
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px 22px;
+  padding: 14px 18px;
 }
-.ops-yaxis {
-  position: relative;
-  flex: 0 0 40px;
-  height: 168px;
+/* 标题壳摊平：设计稿里「要点」是 `.strip` 的直接子节点（`div.strip-h`，
+   mt.css:325），没有中间包裹层。留着 `display:block` 的 head 会让它自己
+   成为第一列 grid item，而真正承载文字、带 12px/600 样式的是里面的 h2 ——
+   两列并排时读到的是一层 14px 的空壳，字宽也由空壳决定。
+   `display: contents` 后 h2 直接成为 grid 第一列，与设计稿同构。 */
+.ops-c-note .ops-card-head {
+  display: contents;
 }
-/* 刻度与网格线共用同一组 y 值，标签绝对定位，否则 space-between 会摊开错位。 */
-.ops-yaxis span {
-  position: absolute;
-  right: 0;
-  transform: translateY(-50%);
-  font-family: var(--font-code);
+.ops-c-note .ops-card-head h2 {
   font-size: 12px;
-  line-height: 1;
+  font-weight: 600;
+  line-height: 1.5;
   color: var(--ink-muted);
   white-space: nowrap;
 }
-.ops-yaxis span:nth-child(1) { top: 12px; }
-.ops-yaxis span:nth-child(2) { top: 83px; }
-.ops-yaxis span:nth-child(3) { top: 154px; }
+.ops-c-note .ops-notes {
+  display: contents;
+}
+.ops-c-note .ops-notes li {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+/* 圆点必须是 5×5 的定死方块：只靠通用 `.ops-notes .dot`（6×6、无 flex:none）
+  会被 flex 行压扁成 4.7×6 这种非方块。 */
+.ops-c-note .ops-notes .dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 6px;
+  /* 设计稿 `.notes li i` 是 `border-radius: 50%` 的真圆点（mt.css:328）。
+     不写这行会继承泛 `.dot` 的 0 圆角 —— 四种形态的点在面板里本来就靠
+     「圆 vs 方」区分语义（圆点 = 要点 / 方点 = 数据格），混了就读不出。 */
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 旧 token 的下游消费点（折线图 / 分布条 / 焦点卡内文）在逐页转换前仍需要
+   一支「数据色」与一支「深墨」。保留在 .ops 上，改用主题 token 派生。 */
+/* ── 折线图 ───────────────────────────────────────── */
+/* 纵轴刻度用 HTML 画，SVG 保持无文字（viewBox 被横向拉伸，SVG 里的字会变形）。 */
+/* 图占满卡片的剩余高度（flex: 1）：行高由右栏的建议卡决定，图表跟着长，
+   不用写死 168px —— 写死的话卡片长高 260px，折线还挤在顶上 168px 里，
+   下面留一整片空纸。 */
+.ops-plot {
+  display: flex;
+  /* 设计稿 `.plot`（mt.css:242）的 8px。横轴左边距按 40 + 8 算，两条对齐同一列。 */
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 168px;
+}
+/* 刻度用 flex space-between + 上下内边距贴住绘图区：设计稿 `.yaxis`
+   （mt.css:243）就是这么排的（`6px 0 8px` + `line-height: 12px`）。
+   以前用绝对定位 + 百分比（7.14% / 49.4% / 91.67%）是在手算 SVG viewBox
+   的 TOP/BOTTOM 比例，但绘图区高度会随卡片拉伸变化，百分比跟着漂，刻度
+   与网格线对不齐。交给布局算，三个魔数一起消失。 */
+.ops-yaxis {
+  flex: 0 0 40px;
+  padding: 6px 0 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  /* 刻度用正文同款字（tabular 数字对齐）而不是等宽字体：等宽把千分位逗号
+     两侧撑出大缝，「41,208」被读成三个数。 */
+  font-size: 12px;
+  line-height: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+.ops-yaxis span {
+  white-space: nowrap;
+}
 
 .ops-chart-wrap {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 168px;
 }
 .ops-chart {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 168px;
+  height: 100%;
   display: block;
   overflow: visible;
 }
@@ -557,52 +771,215 @@
   vector-effect: non-scaling-stroke;
 }
 .ops-chart .area {
-  fill: color-mix(in srgb, var(--ops-data) 12%, transparent);
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .ops-chart .line {
   fill: none;
-  stroke: var(--ops-data);
+  stroke: var(--accent);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
-/* 峰值标记用 HTML 画：SVG 被横向拉伸，圆点会被拉成椭圆。 */
+/* 峰值标记用 HTML 画：SVG 被横向拉伸，圆点会被拉成椭圆。
+   实心圈用 box-shadow 描边而不是 border —— border 会占掉内容盒，9px 的圆
+   扣掉两圈边框只剩 5px，肉眼看着是个空心圈而不是一个点。 */
 .ops-peak {
   position: absolute;
   width: 9px;
   height: 9px;
   margin: -4.5px 0 0 -4.5px;
   border-radius: var(--theme-radius-full);
-  background: var(--paper-elevated);
-  border: 2px solid var(--ops-data);
+  background: var(--ops-card);
+  box-shadow: 0 0 0 2px var(--accent);
 }
+/* 峰值标签：实心 accent 胶囊，压在那一点的**正上方**。
+   原来挂在点的左侧、白底描边 —— 点和标签两个白物件挤在一起，读起来像图上的
+   一个破洞。实心底 + 居中之后，它和折线是同一种颜色，一眼对应得上。 */
 .ops-peak-tag {
   position: absolute;
-  transform: translate(-100%, -50%);
-  margin-left: -10px;
-  font-family: var(--font-code);
+  transform: translate(-50%, -150%);
+  height: 20px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--theme-radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--ink);
-  background: var(--paper-elevated);
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-sm);
-  padding: 3px 6px;
+  font-weight: 500;
+  /* 设计稿 `.peak-tag`（mt.css:250）没有单独行高，继承 1.5 → 18px；写 1
+     会让胶囊里的字贴着中线，跟旁边的「峰值」标签基线错开。 */
+  line-height: 1.5;
   white-space: nowrap;
 }
 .ops-xaxis {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--font-code);
+  /* 左侧让出 y 轴宽度（40px 轴 + 10px 间距）：刻度要落在绘图区下面，
+     否则第一个日期会跑到「41,208」左边去。 */
+  position: relative;
+  /* 设计稿 `.xaxis`（mt.css:251）：height 18px、margin-left 48px（40 轴 + 8 间距）。
+     line-height 不写 1 —— 18px 的高就是 12px 字按 1.5 撑出来的，写 1 会矮 6px，
+     图表卡跟着短 6px，下面的卡整体上移。 */
+  height: 18px;
+  margin: 6px 0 0 48px;
   font-size: 12px;
-  line-height: 1;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
-  margin-top: 8px;
+}
+/* 刻度按真实 x 比例绝对定位：五个日期是 0/3/7/11/14 天的位置，等距排会把
+   第三个点推离折线上的对应峰谷。 */
+.ops-xaxis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.ops-xaxis span:first-child {
+  transform: none;
+}
+.ops-xaxis span:last-child {
+  transform: translateX(-100%);
 }
 
-/* ── 分布条 ───────────────────────────────────────── */
+/* ── 分布卡：一条分段条 + 图例 ─────────────────────
+   麦田语言里「分布」是一根 100% 的分段条：每一段长度就是它占总量的份额，
+   图例给绝对值与百分比。比一排各自独立的小横条好在——**段与段首尾相接**，
+   合起来正好是一整根，读者一眼看到「全部」被怎样切开。
+
+   `.ops-bars` 这个名字留给「一条一项」的旧形态（建议卡里的证据条还在用），
+   分布卡改用 `.ops-bars ops-comp`：同一个 ul 骨架，两种排法。 */
+.ops-comp-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  /* 设计稿 `.comp-bar` 用 `--r-sm`（6px），不是 md —— 14px 高的条配 10px
+     圆角两端几乎是半圆，段与段之间看不清切分。 */
+  border-radius: var(--theme-radius-sm);
+  overflow: hidden;
+}
+.ops-comp-bar i {
+  min-width: 4px;
+  border-radius: var(--theme-radius-sm);
+  /* 颜色由 data-key 决定，与图例色块同源。 */
+  background: var(--ink-subtle);
+}
+
+.ops-bars.ops-comp {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ops-bars.ops-comp li {
+  display: grid;
+  /* 色块 / 名字 / 绝对值 / 百分比。名字列可缩（自带省略号）。 */
+  grid-template-columns: auto minmax(0, 1fr) auto 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 0;
+  font-size: 14px;
+  /* 设计稿 `.comp-legend li` 里没有单独行高，继承 14px/1.5 → 31px 行高；
+     写 1.3 会让六条图例整体矮 21px，百分比那列的 12px 字也跟着塌到 15.6。 */
+  line-height: 1.5;
+}
+.ops-bars.ops-comp li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: var(--theme-radius-sm);
+  background: var(--ink-subtle);
+}
+.ops-bars.ops-comp .name {
+  font-size: 14px;
+  /* 必须显式写：`.ops-bars .name` 的 1.3 会盖过 li 上的 1.5，图例每条矮 3px。 */
+  line-height: 1.5;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 绝对值与百分比同用等宽数字，右缘对齐成一列。 */
+.ops-bars.ops-comp .val {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ops-bars.ops-comp .pct {
+  font-size: 12px;
+  /* 设计稿 `.comp-legend small` 继承 li 的 1.5 → 12px 字落 18px。 */
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 颜色只有一处出处：`--ops-dc`（dist color）由 data-key 设定，
+   分段条和图例色块都读它。加一个新分类只加一行，不用改两处。 */
+.ops-c-bars [data-key='hotspot'] {
+  --ops-dc: var(--accent);
+}
+.ops-c-bars [data-key='benchmark'] {
+  --ops-dc: var(--info);
+}
+.ops-c-bars [data-key='reflection'] {
+  --ops-dc: var(--success);
+}
+.ops-c-bars [data-key='manual'] {
+  --ops-dc: var(--ink-subtle);
+}
+/* 素材状态：越靠流程后段越深。失败单独用红色，它不在流程里。 */
+.ops-c-bars [data-key='draft'] {
+  --ops-dc: var(--ink-subtle);
+}
+.ops-c-bars [data-key='failed'] {
+  --ops-dc: var(--error);
+}
+.ops-c-bars [data-key='pending'] {
+  --ops-dc: var(--warning);
+}
+.ops-c-bars [data-key='scheduled'] {
+  --ops-dc: var(--info);
+}
+.ops-c-bars [data-key='unverified'] {
+  --ops-dc: var(--accent-sky);
+}
+.ops-c-bars [data-key='published'] {
+  --ops-dc: var(--success);
+}
+/* 平台：品牌色本身是语义，不跟主题走。 */
+.ops-c-bars [data-key='xiaohongshu'] {
+  --ops-dc: var(--ops-p-xiaohongshu);
+}
+.ops-c-bars [data-key='douyin'] {
+  --ops-dc: var(--ops-p-douyin);
+}
+.ops-c-bars [data-key='kuaishou'] {
+  --ops-dc: var(--ops-p-kuaishou);
+}
+.ops-c-bars [data-key='weixin-channels'] {
+  --ops-dc: var(--ops-p-weixin-channels);
+}
+.ops-c-bars [data-key='bilibili'] {
+  --ops-dc: var(--ops-p-bilibili);
+}
+.ops-c-bars [data-key='zhihu'] {
+  --ops-dc: var(--ops-p-zhihu);
+}
+.ops-c-bars [data-key='wechat-mp'] {
+  --ops-dc: var(--ops-p-wechat-mp);
+}
+.ops-comp-bar > i[data-key],
+.ops-bars.ops-comp li[data-key]::before {
+  background: var(--ops-dc, var(--ink-subtle));
+}
+
+/* ── 一条一项的旧形态（建议卡的证据条、定稿进度） ─────
+   名字 / 数值 / 条三段。条是常数像素：条长编码比例，粗细不能随字号缩放。 */
 .ops-bars {
   list-style: none;
   display: grid;
@@ -628,9 +1005,8 @@
   white-space: nowrap;
 }
 .ops-bars .val {
-  font-family: var(--ops-serif);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 14px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
@@ -638,36 +1014,51 @@
   grid-column: 1 / -1;
   height: 6px;
   border-radius: var(--theme-radius-full);
-  background: var(--paper-inset);
+  background: var(--ops-inset);
   overflow: hidden;
 }
+/* 证据条用强调色而不是「数据色」：它和折线、峰值标签是同一类「这件事的数」，
+   两套色只会让人以为绿色那条代表别的维度。 */
 .ops-bars .track i {
   display: block;
   height: 100%;
   border-radius: var(--theme-radius-full);
-  background: var(--ops-data);
+  background: var(--accent);
 }
-/* 对照组：同一张图里的基线，弱一档 */
+/* 对照组：同一张图里的基线，弱一档。用实心中灰而不是半透明墨色 ——
+   半透明叠在浅底上只有 ~16% 的墨，比刻度文字还淡，读不出「这也是一条」。 */
 .ops-bars .track i.mut {
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  background: var(--ink-subtle);
+}
+.ops-bars.mini {
+  margin-top: 8px;
+  gap: 5px;
 }
 .ops-bars.mini li {
-  padding: 6px 0;
+  padding: 0;
+  border-top: 0;
+  gap: 2px 8px;
 }
 .ops-bars.mini .name {
   font-size: 12px;
+  /* 设计稿 `.bars .nm`（mt.css:269）不写行高，继承 li 的 1.5 → 18px；
+     泛 `.ops-bars .name` 的 1.3 会把它压到 15.6px，名字与右侧数字的基线错开
+     1.2px。 */
+  line-height: 1.5;
   color: var(--ink-muted);
 }
 .ops-bars.mini .val {
-  font-family: var(--font-code);
   font-size: 12px;
-  font-weight: 700;
+  /* 设计稿 `.bars .val`（mt.css:270）只写 600，字体继承正文。以前用等宽字体
+     + 700：同一列里「46%」和上面的「样本 18」一个字宽一个字窄，右缘对不齐，
+     粗细也多出一档。 */
+  font-weight: 600;
   color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .ops-bars.mini .track {
   height: 4px;
 }
-
 /* ── 定稿进度（方向域）─────────────────────────────────
    平台 / 状态 / 谁 / 时间四列。状态文字带色：已定稿是绿的、其余走中性色 ——
    一眼扫过去先看到「哪个号卡住了」，而不是先读时间。
@@ -680,78 +1071,102 @@
 }
 .ops-final-rows li {
   display: grid;
-  /* 平台名可缩（省略号留给窄栏），状态、谁、时间各自定宽，右对齐成一条竖线。 */
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  gap: 10px 16px;
-  align-items: baseline;
-  padding: 9px 0;
+  /* 三栏：徽章 | 名称 + 状态胶囊 | 谁在动 + 多久没动。
+     名称单独占一行、胶囊在下一行自动换行 —— 设计稿 `.fin-mid` 就是这个
+     形状（`mt.css:299`），挤成一行时平台名被两个胶囊挤成省略号。 */
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'badge name actor'
+    'badge stage when';
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 0;
   border-top: 1px solid var(--line-subtle);
 }
 .ops-final-rows li:first-child {
   border-top: 0;
 }
+.ops-final-rows li > .ops-lg {
+  grid-area: badge;
+}
 .ops-final-rows .name {
+  grid-area: name;
   font-size: 14px;
-  line-height: 1.3;
+  /* 行高跟正文一致（设计稿 `.fin-mid b` 继承 14px/1.5）：这一行的高由它和
+     「谁在改」里高的那个决定，1.3 会让整行矮 1px。 */
+  line-height: 1.5;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .ops-final-rows .stage {
+  grid-area: stage;
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
-/* 状态点：色相在点子上，文字留在墨色里。12px 的绿字（--success 对
-   --paper-elevated 是 4.18:1）和橙字（--accent 3.70:1）都过不了 AA 的 4.5:1；
-   点的对比度要求是 3:1，上面的色都过，「还没动」那个空心圈用 --ink-muted
-   （5.83:1）描边，也过。 */
-.ops-final-rows .dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 5px;
+/* 阶段 / 「等谁」都是胶囊，复用通用 `.ops-chip`（20px 高、12px 字）——
+   设计稿 `.fin-mid` 里就是两个 chip 并排（`mt.js:396`）。之前是「点 + 文字」，
+   两段文字在 340px 的右栏里各占一行，跟设计稿差一整个形状。 */
+.ops-final-rows .stage-label,
+.ops-final-rows .waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 9px 0 7px;
   border-radius: var(--theme-radius-full);
-  /* 还没立方向 / 等 Agent 结构 = 还没动：空心圈，形状也带信息。 */
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--ink-muted);
-  vertical-align: middle;
-}
-.ops-final-rows .stage-label {
-  display: inline-block;
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--ops-inset-h);
   color: var(--ink-secondary);
 }
-.ops-final-rows li[data-stage='structured'] .stage-label .dot {
-  background: var(--ops-data);
-  box-shadow: none;
+/* 胶囊里的小圆点：形状复用 `.ops-chip::before`，但这里是子元素 `<i class="dot">`
+   （JSX 里不能伪元素插图标）。 */
+.ops-final-rows .dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--theme-radius-full);
+  background: currentColor;
 }
-.ops-final-rows li[data-stage='final'] .stage-label .dot {
-  background: var(--success);
-  box-shadow: none;
+.ops-final-rows li[data-stage='structured'] .stage-label {
+  background: var(--ops-warn-bg);
+  color: color-mix(in srgb, var(--ops-warn) 62%, var(--ink));
 }
-/* 现在该谁动。色相在点子上、文字留墨色：等你用主题暖色（--accent），等 Agent
-   用数据色（--ops-data）—— 两件事一眼分得开，文字本身都过 AA。 */
-.ops-final-rows .waiting {
-  font-size: 12px;
-  color: var(--ink);
-  font-weight: 600;
+.ops-final-rows li[data-stage='final'] .stage-label {
+  background: var(--ops-good-bg);
+  color: color-mix(in srgb, var(--ops-good) 62%, var(--ink));
 }
-.ops-final-rows .waiting .dot {
-  background: var(--accent);
+/* 「等 Agent」走冷色，「等你」走暖色 —— 色相说谁在挡路，文字本身过 AA。 */
+.ops-final-rows .waiting[data-owner='user'] {
+  background: var(--ops-warn-bg);
+  color: color-mix(in srgb, var(--ops-warn) 62%, var(--ink));
 }
-.ops-final-rows .waiting[data-owner='agent'] .dot {
-  background: var(--ops-data);
+.ops-final-rows .waiting[data-owner='agent'] {
+  background: var(--ops-info-bg);
+  color: color-mix(in srgb, var(--ops-info) 62%, var(--ink));
 }
 /* 谁在改。跟「多久没动」是同一件事的两面，放在时间左边。 */
 .ops-final-rows .actor {
-  font-size: 12px;
-  color: var(--ink-muted);
+  grid-area: actor;
+  /* 设计稿 `.fin-when b`：14px / 500 / 正文墨色 —— 它是这句的主语，
+     时间才是从属（12px / 次级色）。 */
+  font-size: 14px;
+  font-weight: 500;
+  /* 设计稿 `.fin-when` 是 12px/1.45，`b` 继承这个行高 → 14px 字高 20.3px。 */
+  line-height: 1.45;
+  color: var(--ink);
   white-space: nowrap;
+  text-align: right;
 }
 .ops-final-rows .when {
+  grid-area: when;
   font-family: var(--font-code);
   font-size: 12px;
   color: var(--ink-muted);
@@ -765,6 +1180,15 @@
    状态段再竖排成两行：「只有原话」一行、「等你交给 Agent」一行。并排要 163px，
    平台名就被挤成只剩省略号 —— 而平台名是这张卡的主键，缩了就读不出来。 */
 @container (max-width: 460px) {
+  /* 「谁在动」让位：缩成单列两行（名称+状态 / 时间），平台上移成一行小字。 */
+  .ops-final-rows li {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'badge name'
+      'badge stage'
+      '. when';
+    gap: 4px 10px;
+  }
   .ops-final-rows .actor {
     display: none;
   }
@@ -781,36 +1205,14 @@
    但 24px 是「封顶值」不是设计值 —— 四条并排时每条都是一道粗绿杠。） */
 
 /* ── 主列表 ───────────────────────────────────────── */
-/* 列表的固定列宽只有一处出处：行和表头都用它。
-   表头按固定列错开，列头才落在它管的那一列上 —— 表头右端比数值列右端多出
-   一个编辑钮的宽度（26+12=38px）时，肉眼能看出「热度」飘在数值右边。 */
+/* 列表的固定列宽只有一处出处：行里的每一种格都读它。
+   数值列的单位不再做成第二行表头（那要跟行的固定列逐像素对齐，一旦行里
+   加个编辑钮就错位），而是写进卡头右端的注记 —— 见 `.ops-card-head .ops-meta`。 */
 .ops-c-top {
   --ops-col-gap: 12px;
   --ops-col-rank: 16px;
-  --ops-col-thumb: 34px;
+  --ops-col-thumb: 32px;
   --ops-col-date: 40px;
-  --ops-col-action: 26px;
-}
-.ops-list-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  font-family: var(--font-code);
-  font-size: 12px;
-  line-height: 1;
-  color: var(--ink-muted);
-  padding-bottom: 6px;
-}
-/* 表头按行里的固定列错开：列头压在它管的那一列上。 */
-.ops-body[data-ops-domain='topic'] .ops-list-head,
-.ops-body[data-ops-domain='asset'] .ops-list-head {
-  padding-left: calc(var(--ops-col-thumb) + var(--ops-col-gap));
-  padding-right: calc(var(--ops-col-action) + var(--ops-col-gap));
-}
-.ops-body[data-ops-domain='review'] .ops-list-head {
-  padding-left: calc(
-    var(--ops-col-rank) + var(--ops-col-gap) + var(--ops-col-thumb) + var(--ops-col-gap)
-  );
 }
 .ops-list {
   list-style: none;
@@ -821,16 +1223,34 @@
 .ops-list li + li {
   border-top: 1px solid var(--line-subtle);
 }
+/* 行里有 `.ops-list-row` 的列表：分隔线挂在行上、不挂在 li 上 —— 行向两侧
+   各出血 8px（设计稿 `.row`，mt.css:205），线要跟着出血后的宽度走。 */
+.ops-list > li:has(> .ops-list-row) + li {
+  border-top: 0;
+}
 .ops-list-row {
-  width: 100%;
+  /* 出血 8px：悬停底色与分隔线铺进卡片内边距，行与卡片左右缘不再差 18px。
+     `width` 必须显式加回 16px —— 写死 `100%` 时负 margin 只把盒子整体左移，
+     右侧并不出血。 */
+  width: calc(100% + 16px);
+  margin: 0 -8px;
   display: flex;
   align-items: center;
   gap: var(--ops-col-gap, 12px);
-  padding: 10px 0;
+  padding: 10px 8px;
   background: none;
   border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--theme-radius-sm);
   text-align: left;
   cursor: default;
+  transition: background var(--ops-dur) var(--ops-ease);
+}
+.ops-list > li:last-child > .ops-list-row {
+  border-bottom: 0;
+}
+.ops-list-row:hover {
+  background: var(--ops-inset);
 }
 .ops-list .rank {
   flex: none;
@@ -877,6 +1297,49 @@
 .ops-thumb[data-platform='zhihu']::after { background: var(--info); }
 .ops-thumb[data-platform='wechat-mp']::after { background: var(--success); }
 
+/* 平台字牌：品牌色的浅底 + 深字 + 一圈同色描边，写平台短名。
+   与上面 `.ops-thumb` 的「首字 + 色点」是两种编码 —— 这里把平台名直接写出来，
+   台账行最要紧的那条信息（发到哪个平台）不用再读第二个记号。
+
+   深浅两套都不硬编码颜色：底色是品牌色混纸面，字色是品牌色混当前 ink。
+   ink 本身随主题翻转（浅色主题近黑 / 深色主题近白），同一条公式就自动
+   给深色模式配出浅字，不需要第二段覆盖。 */
+.ops-lg {
+  --ops-lg-size: 32px;
+  flex: none;
+  min-width: var(--ops-lg-size);
+  height: var(--ops-lg-size);
+  padding: 0 5px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--theme-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--pc, var(--ink-subtle)) 14%, var(--paper-elevated));
+  color: color-mix(in srgb, var(--pc, var(--ink-subtle)) 72%, var(--ink));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc, var(--ink-subtle)) 24%, transparent);
+}
+.ops-lg[data-p='xiaohongshu'] { --pc: var(--ops-p-xiaohongshu); }
+.ops-lg[data-p='douyin'] { --pc: var(--ops-p-douyin); }
+.ops-lg[data-p='kuaishou'] { --pc: var(--ops-p-kuaishou); }
+.ops-lg[data-p='weixin-channels'] { --pc: var(--ops-p-weixin-channels); }
+.ops-lg[data-p='bilibili'] { --pc: var(--ops-p-bilibili); }
+.ops-lg[data-p='zhihu'] { --pc: var(--ops-p-zhihu); }
+.ops-lg[data-p='wechat-mp'] { --pc: var(--ops-p-wechat-mp); }
+/* 抖音的品牌色本身是近黑，混 14% 到浅纸面上几乎是白的 —— 底色看得见，
+   字看不见。深色主题里反过来：底色融进深纸面，字仍是深色。两种都改成
+   「用当前 ink 当品牌色」，它本身就是这个平台的主色（黑底白字）。 */
+.ops-lg[data-p='douyin'] {
+  --pc: var(--ink);
+}
+/* 大号：账号卡 / 方向卡里「一个平台一张卡」，32px 在 40px 行高旁边像被压扁，
+   与设计稿 `.lg40`（mt.css:165）同档。列表行仍用 32px。 */
+.ops-lg[data-size='lg'] {
+  --ops-lg-size: 40px;
+}
+
 /* 排期域的时间格：日期在上、星期在下，与字牌同宽同位，切域时列表左缘不跳。 */
 .ops-list .date {
   flex: none;
@@ -902,11 +1365,13 @@
   flex: 1;
   min-width: 0;
 }
+/* `.ops-list .t strong` 不设 `display: block`：设计稿的 `.ttl` 是一个 flex
+   行，标题与胶囊、按钮并排。设成块级后这个强元素独占一行，胶囊被挤到下一行，
+   整行比设计稿高 20px —— 线索页每一行都中这个招，越往下偏得越多。 */
 .ops-list .t strong {
-  display: block;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.5;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -915,9 +1380,9 @@
 .ops-list .t small {
   display: block;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.5;
   color: var(--ink-muted);
-  margin-top: 2px;
+  margin-top: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -930,47 +1395,118 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  /* 设计稿 `.row .ttl`（mt.css:211）带 500 字重：标题行里的胶囊、关联链接
+     也一起被加粗到 500，不只是 strong。少这一条，标题行里非 strong 的子元素
+     会比设计稿细一档。 */
+  font-weight: 500;
 }
 .ops-list .t .ttl strong {
   flex: 0 1 auto;
   min-width: 0;
 }
+/* 状态胶囊：这一行在等什么。底色读语义 token，文字用同色系深一档 ——
+   浅底 + 深字在两种主题下都过 AA，不像实心徽章那样在深色主题里刺眼。
+   四种状态只分三档颜色：要动手（warn）、等别人（mut）、已安排（info）。 */
+.ops-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--theme-radius-full);
+  font-size: 12px;
+  font-weight: 500;
+  /* 设计稿 `.chip`（mt.css:152）没有单独行高，继承 1.5 → 18px。写 1 会让
+     胶囊的行盒只有 12px，含胶囊的行（任务行、图例）比设计稿矮 6px。 */
+  line-height: 1.5;
+  white-space: nowrap;
+  background: var(--ops-inset-h);
+  color: var(--ink-secondary);
+}
+/* 无状态圆点的胶囊：设计稿 `.chip.plain`（mt.css:159）只把左内边距补成
+   9px，文字重新居中。物料行拿它标「Agent 推测」—— 那是个来源说明，
+   不是状态，前面挂一个色点会把它读成「进行中」。 */
+.ops-chip.plain {
+  padding-left: 9px;
+}
+.ops-chip.plain::before {
+  display: none;
+}
+/* 状态圆点：同一个形状换个颜色就能扫读一排胶囊。纯装饰，文字已经把状态
+   说清楚了，读屏器不需要再听一遍。 */
+.ops-chip::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--theme-radius-full);
+  background: currentColor;
+}
+/* 状态色直接用主题里的 info / good / warn / crit。以前往 ink 混 62%「压深
+   一档」，是为了让这几个色在浅底上过 AA；但 App 主题的 info（#3d6f8f）本身
+   就够深，混完反而偏黑，跟设计稿对不上。 */
+.ops-chip.warn {
+  background: var(--ops-warn-bg);
+  color: var(--ops-warn);
+}
+.ops-chip.info {
+  background: var(--ops-info-bg);
+  color: var(--ops-info);
+}
+.ops-chip.mut {
+  background: var(--ops-inset);
+  color: var(--ink-muted);
+}
+.ops-chip.good {
+  background: var(--ops-good-bg);
+  color: var(--ops-good);
+}
+.ops-chip.crit {
+  background: var(--ops-crit-bg);
+  color: var(--ops-crit);
+}
 /* 形态徽章：这轮做的是什么。不参与截断（截断的是标题）。 */
 .ops-form-chip {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 9px;
+  border-radius: var(--theme-radius-full);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1;
   color: var(--ink-secondary);
-  background: var(--paper-inset);
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-full);
-  padding: 3px 8px;
+  background: var(--ops-inset-h);
   white-space: nowrap;
 }
-/* 开工入口：选题行里的次级动作。描边浅底，悬停转深墨 —— 让它一眼可点，
-   又不跟右侧的热度数字抢那一列。 */
+/* 开工入口：选题行里的次级动作。样式照设计稿 `.btn.sm`（mt.css:145）——
+   28px 高、0 10px 内边距、实心 inset 底、无描边。
+   以前是 22px 高 + 1px 描边 + paper-elevated 底：行标题因此只有 22px，
+   比设计稿矮 6px，七条选题整卡矮 42px（实测 499 vs 541）。描边还会在
+   行尾多出一圈 1px 线，和右侧热度数字挤在一起。 */
 .ops-row-start {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
   border-radius: var(--theme-radius-full);
-  background: var(--paper-elevated);
-  color: var(--ink-secondary);
+  background: var(--ops-inset);
+  color: var(--ink);
   font-family: var(--font-body);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--ops-dur) var(--ops-ease),
-    background var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
+  transition: background var(--ops-dur) var(--ops-ease);
 }
 .ops-row-start:hover {
-  border-color: var(--ink-subtle);
-  color: var(--ink);
+  background: var(--ops-inset-h);
 }
 .ops-row-start:focus-visible {
   outline: 2px solid var(--focus-border);
@@ -985,6 +1521,18 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* 右列的文字版（排期的平台名）：数字列 `.n` 用衬线 16px，是因为「12.4 万」
+   这种量级要压得住整行；平台名是汉字，套衬线会显著比标题还大。设计稿
+   `.r`（mt.css:215）是 14px / 600 / 右对齐 —— 字重保持一列到底，字号回到
+   与标题同级。 */
+.ops-list .r {
+  flex: none;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
 /* 排期的空档：整行压暗 —— 是「这里缺一条」，不是一条内容。
    右列不放东西，见 OpsCards 里空档行的注释。 */
 .ops-list .empty .t strong {
@@ -994,18 +1542,69 @@
 
 /* ── 方向域：可展开行 + 待确认修订 ──────────────────
    方向行是唯一带动作的台账行，所以行下还要挂一块正文和一个动作条。
-   正文缩到 46px = 字牌(34) + 行内 gap(12)，与标题左缘对齐；不缩的话
-   展开后正文顶到卡片左缘，看上去像换了一张卡。 */
-.ops-dir-toggle {
-  display: block;
-  width: 100%;
+   缩进量跟平台徽章走（22px 徽章 + 12px 间距 = 34px），展开后正文左缘与
+   标题对齐；不缩的话展开内容顶到卡片左缘，看上去像换了一张卡。 */
+.ops-dir-row {
+  padding: 12px 0;
+}
+.ops-dirs li + li {
+  border-top: 1px solid var(--line-subtle);
+}
+.ops-dir-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ops-dir-head .t {
+  flex: 1;
   min-width: 0;
+}
+.ops-dir-head .n {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.ops-dir-head small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-dir-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
   padding: 0;
   border: 0;
   background: none;
   text-align: left;
   font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
   cursor: pointer;
+}
+.ops-dir-toggle > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-dir-toggle .chev {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--ink-muted);
+  transition: transform 160ms ease;
+}
+.ops-dir-row [data-open='true'] .chev {
+  transform: rotate(180deg);
 }
 .ops-dir-toggle:disabled {
   cursor: default;
@@ -1015,8 +1614,15 @@
   outline-offset: 2px;
   border-radius: var(--theme-radius-sm);
 }
+/* 展开区整体缩进到标题列，内部四块竖排。 */
+.ops-dir-inner {
+  margin: 10px 0 0 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .ops-dir-body {
-  margin: 0 0 4px 46px;
+  margin: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 12px;
@@ -1051,24 +1657,22 @@
   background: var(--paper-inset);
   overflow-wrap: anywhere;
 }
-/* 动作条：窄栏放不下就整颗换行 —— 不让文字先溢出按钮，也不给按钮定死宽度
-   后把字挤到边框上。并排时同 padding 同 line-height，高度天然一致。 */
+/* 动作条在展开区里，不再自带缩进（外面的 .ops-dir-inner 已缩到标题列）。
+   窄栏放不下就整颗换行 —— 不让文字先溢出按钮，也不给按钮定死宽度后把字
+   挤到边框上。并排时同 padding 同 line-height，高度天然一致。 */
 .ops-dir-acts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 0 12px 46px;
 }
 /* 有修订在等：左侧一道暖色竖条，扫一眼就知道哪一行在找我。 */
 .ops-dirs li.pending {
   box-shadow: inset 2px 0 0 var(--accent-warm);
 }
 
-/* 待确认的修订：把「改成这样」摊开给人看。缩进对齐正文列（46px = 字牌 +
-   间距），边框说明「这是别人提的、还没生效」，不铺底色 —— 底色会和列表行
-   自己的纸面打架。 */
+/* 待确认的修订：把「改成这样」摊开给人看。边框说明「这是别人提的、还没
+   生效」，不铺底色 —— 底色会和列表行自己的纸面打架。 */
 .ops-dir-proposal {
-  margin: 0 0 8px 46px;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--theme-radius-md);
@@ -1110,104 +1714,146 @@
 }
 
 /* ── 建议卡 ───────────────────────────────────────── */
+/* 规则连排，不做成一张张描边小卡：建议卡本身已经是一个容器，里面再套三层
+   边框，每一条都像「可点击的独立对象」，实际它们只是同一份清单里的条目。
+   用横向细线分隔就够读。 */
 .ops-advice {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
 }
 .ops-tip {
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-md);
-  padding: 12px 14px;
-  background: var(--paper);
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
 }
+/* 第一条**不**例外：设计稿里它同样有 12px 上内边距和一条发丝线，
+   和后面的条目保持一致（`mt.css` 写了 `:first-of-type` 例外，但设计稿里
+   `.tip` 前面还有 `<div class=ph>` / `<div class=stale>`，那条规则实际没命中）。 */
 .ops-tip strong {
   display: block;
   font-size: 14px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-weight: 600;
+  /* 设计稿 `.tip-head b`（mt.css:261）只写字号字重，行高继承 body 的 1.5 → 21px。
+     写 1.4 时标题行盒 19.6px，而同一行的 `.ops-basis` 胶囊是 20px —— 行头矮
+     1px，两条建议各矮 1px，建议卡自然高少 2px。图表卡与它同行等高，这 2px
+     会让 `.ops-plot` 少 2px，折线、峰值点、横轴刻度整体上移。 */
+  line-height: 1.5;
   color: var(--ink);
 }
-/* 规则卡头部：证据徽标 + 规则名并排。徽标在左边，名字占剩下的宽度。 */
+/* 规则卡头部：证据徽标 + 规则名并排。徽标在左边，名字占剩下的宽度。
+   居中对齐而不是 baseline：徽标是一枚 20px 高的胶囊，按基线对齐会让它在
+   标题的字腰上悬着。 */
 .ops-tip-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
 }
 .ops-tip-head strong {
   flex: 1 1 auto;
   min-width: 0;
 }
-/* 证据性质徽标：色点 + 文字。文字统一走墨色，色相只落在圆点上 ——
-   `--accent-warm` 当文字色对白底只有 3.4:1，过不了 AA。 */
+/* 证据性质徽标：浅底胶囊 + 同色圆点 + 同色字。
+   以前是「裸圆点 + 灰字」，读起来像标题后面跟了半句话；做成胶囊之后它是一枚
+   可扫读的状态标，和分布条上的 chip 是同一族。底色与文字同色相不同明度，
+   字色用的是 `--ops-*-bg` 配对的深色档，AA 过得去（`--accent-warm` 那种
+   单色对白底只有 3.4:1，不能直接拿来当文字色）。 */
 .ops-basis {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  height: 20px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--theme-radius-full);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1;
-  color: var(--ink-secondary);
   white-space: nowrap;
+  background: var(--ops-inset);
+  color: var(--ink-secondary);
 }
 .ops-basis i {
   width: 6px;
   height: 6px;
+  flex: none;
   border-radius: var(--theme-radius-full);
-  background: var(--ink-muted);
+  background: currentColor;
 }
-.ops-basis[data-basis='verified'] i { background: var(--success); }
-.ops-basis[data-basis='author_report'] i { background: var(--accent-warm); }
-.ops-basis[data-basis='inference'] i { background: var(--ops-data); }
+.ops-basis[data-basis='verified'] {
+  background: var(--ops-good-bg);
+  color: var(--ops-good);
+}
+.ops-basis[data-basis='author_report'] {
+  background: var(--ops-info-bg);
+  color: var(--ops-info);
+}
+.ops-basis[data-basis='inference'] {
+  background: var(--ops-warn-bg);
+  color: var(--ops-warn);
+}
+/* 依据过期：中性灰，和「未定」同一档。它不再是任何一种证据，只是一条旧结论。 */
+.ops-basis[data-basis='expired'] {
+  background: var(--ops-inset);
+  color: var(--ink-secondary);
+}
 /* 没结论 = 空心点：形状也带信息，不只靠色相。 */
 .ops-basis[data-basis='unresolved'] i {
   background: none;
-  box-shadow: inset 0 0 0 1px var(--ink-muted);
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 /* 样本量：confidence 的分母。和证据徽标同字号同色，靠位置区分（贴着规则名
    的右端），不另造一种颜色 —— 徽标是「这是什么」，样本量是「看了多少」。 */
 .ops-sample {
   flex: none;
   font-size: 12px;
-  line-height: 1;
+  /* 设计稿 `.tip-head .sample`（mt.css:262）不写行高，继承 body 1.5 → 18px。
+     写 1 只有 12px，字会贴着行头中线偏上，与左侧 14px 标题、右侧胶囊的
+     基线错开 3px。 */
+  line-height: 1.5;
   color: var(--ink-secondary);
   white-space: nowrap;
 }
-/* 还缺什么：结论的欠账。虚线竖边 —— .ops-quote 那条实线是「证据在这儿」，
-   这条是「这一块还空着」，两种注解不该长得一样。 */
+/* 还缺什么：结论的欠账。一行短句、`·` 连接，和证据条同字号。
+   以前是虚线竖边 + 多行列表：一个「待办清单」的形状，读起来像需要勾选的东西。
+   它其实只是一句限定语。 */
 .ops-gaps {
   display: flex;
-  gap: 6px;
-  margin: 0 0 10px;
-  padding-left: 8px;
-  border-left: 2px dashed var(--line);
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin-top: 6px;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--ink-muted);
   min-width: 0;
 }
 .ops-gaps-label {
   flex: none;
-  font-weight: 500;
-  color: var(--ink-secondary);
+  font-weight: 600;
 }
+/* 每条缺口独占一行：缺口是一句完整的话（「视频号样本只有 2 条」），
+   并排挤在一行里会折在词中间，读起来像一句话被硬切开。 */
 .ops-gaps ul {
   margin: 0;
   padding: 0;
   list-style: none;
   min-width: 0;
 }
-.ops-gaps li + li {
-  margin-top: 2px;
+.ops-gaps li::before {
+  content: '· ';
 }
-/* 过期提示：依据过期的规则已经退出建议。这条注解必须显眼 —— 静默消失更糟，
-   人会以为规则都用上了。 */
+/* 过期提示：依据过期的规则已经在列表里降级成「依据过期」徽标，这条注解说明
+   有**几条**过期了。必须显眼 —— 静默消失更糟，人会以为规则都用上了。
+   浅底实心块而不是左边一条竖线：它是这一整块列表的限定条件，不是某一条的注解。 */
 .ops-stale-note {
-  margin: 0 0 12px;
-  padding-left: 8px;
-  border-left: 2px solid var(--warning);
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--theme-radius-md);
+  background: var(--ops-warn-bg);
   font-size: 12px;
-  line-height: 1.45;
-  color: var(--warning);
+  /* 设计稿 `.stale`（mt.css:257）不写行高，继承 1.5 → 18px，块高 34px。
+     1.45 落 17.4px，块高 33.39px，比设计稿矮 0.6px，下面整条建议列表
+     跟着上移。 */
+  line-height: 1.5;
+  color: var(--ops-warn);
 }
 
 /* 观众原话：复盘时留的评论样本。缩进 + 竖线，读起来是注解不是指标。 */
@@ -1218,7 +1864,10 @@
   padding-left: 8px;
   border-left: 2px solid var(--line);
   font-size: 12px;
-  line-height: 1.45;
+  /* 设计稿 `.row .quote`（mt.css:223）只写字号与颜色，行高继承 body 1.5 → 18px。
+     写 1.45 落 17.39px，每行矮 0.61px；「表现最好的内容」五条都带观众原话，
+     整卡因此矮 3.05px。 */
+  line-height: 1.5;
   color: var(--ink-muted);
   min-width: 0;
 }
@@ -1240,9 +1889,9 @@
 }
 .ops-tip p {
   font-size: 14px;
-  line-height: 1.5;
-  color: var(--ink-muted);
-  margin: 4px 0 10px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  margin: 6px 0 0;
 }
 .ops-tip .act {
   display: inline-flex;
@@ -1258,6 +1907,7 @@
   border: 1px solid var(--ink-subtle);
   border-radius: var(--theme-radius-full);
   padding: 7px 13px;
+  margin-top: 10px;
   white-space: nowrap;
   cursor: pointer;
   transition: border-color var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
@@ -1281,28 +1931,66 @@
   stroke-linejoin: round;
 }
 
-/* ── 右栏：深墨主角卡 + 要点 ──────────────────────── */
+/* ── 右栏：焦点卡 + 要点 ──────────────────────────── */
+/* 焦点卡是整页唯一带「光」的卡：暖色从顶上落下来，右下角一颗模糊光斑。
+   它承担的是「现在该做哪一条」，身份靠这一层暖光区分，不靠深色实心 ——
+   深墨卡在同排里像一块压舱石，读者的眼睛先被它拽住，再看不出它在说什么。 */
 .ops-next {
   /* 列向弹性盒：卡片被同行垫高时，脚注靠 margin-top:auto 沉底。 */
+  position: relative;
+  /* 光斑用 clip-path 裁，不用 overflow:hidden。overflow:hidden 会让卡片变成
+     scroll container，它在块轴的 min-content 贡献塌成 0（只剩 padding），于是
+     `auto` 网格行只按左边的 hero 定高，卡片比 hero 高时内容被压扁（方向页
+     焦点卡 197 → 193，按钮 32 → 30.5）。clip-path 同样裁圆角，但不改变
+     min-content 贡献。 */
+  clip-path: inset(0 round var(--theme-radius-lg));
   display: flex;
   flex-direction: column;
   width: 100%;
   text-align: left;
   border: 0;
-  background: var(--ops-dark);
-  color: var(--ops-dark-text);
+  background: linear-gradient(180deg, var(--ops-accent-bg), var(--ops-card) 72%);
+  color: var(--ink);
   border-radius: var(--theme-radius-lg);
-  padding: 18px 20px;
+  padding: 16px 18px;
+  box-shadow: var(--ops-shadow);
   cursor: default;
+}
+/* 光斑：纯装饰，不接事件。 */
+.ops-next::before {
+  content: '';
+  position: absolute;
+  right: -60px;
+  top: -60px;
+  width: 180px;
+  height: 180px;
+  border-radius: var(--theme-radius-full);
+  background: var(--accent);
+  opacity: 0.1;
+  filter: blur(40px);
+  pointer-events: none;
+}
+.ops-next > * {
+  position: relative;
 }
 .ops-next .top {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
+  min-height: 20px;
   font-size: 12px;
-  line-height: 1;
-  color: var(--ops-dark-dim);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--accent);
+}
+.ops-next .top > span:last-child:not(:first-child) {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
 .ops-next .top .pulse {
   display: inline-block;
@@ -1313,17 +2001,18 @@
   animation: ops-pulse 1.8s var(--ops-ease) infinite;
 }
 .ops-next .big {
-  margin-top: 12px;
-  font-family: var(--ops-serif);
+  margin-top: 10px;
+  font-family: var(--font-body);
   font-weight: 600;
   font-size: 28px;
-  line-height: 1.1;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .ops-next .name {
   margin-top: 6px;
-  /* 深墨卡跟 Hero 同排，它的高度会顶高整行。name 在方向域装的是定位原文，
+  /* 焦点卡跟 Hero 同排，它的高度会顶高整行。name 在方向域装的是定位原文，
      200 字能占八行（162px），把首屏顶到半屏高。限三行 —— 这张卡的职责是
      「先看哪个」，全文按「展开全文」交还给用户。 */
   display: -webkit-box;
@@ -1331,8 +2020,7 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
   font-size: 14px;
-  font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.6;
 }
 /* 展开：摘掉行数限制，定位原文整段摊开。 */
 .ops-next .name.open {
@@ -1340,7 +2028,7 @@
   -webkit-line-clamp: unset;
   overflow: visible;
 }
-/* 「展开全文」：深墨底上的文字按钮。 */
+/* 「展开全文」：暖底上的强调色文字按钮。 */
 .ops-next .ops-more {
   align-self: flex-start;
   /* 点击热区 24px 高（12px 字号 + 上下各 6px padding）。padding 撑开热区，
@@ -1350,72 +2038,58 @@
   font-family: var(--font-body);
   font-size: 12px;
   line-height: 1;
-  color: var(--ops-dark-dim);
+  font-weight: 500;
+  color: var(--accent);
   background: none;
   border: 0;
   cursor: pointer;
   transition: color var(--ops-dur) var(--ops-ease);
 }
 .ops-next .ops-more:hover {
-  color: var(--ops-dark-text);
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
 }
 .ops-next .ops-more:focus-visible {
-  outline: 2px solid var(--ops-dark-text);
+  outline: 2px solid var(--focus-border);
   outline-offset: 3px;
 }
 .ops-next .foot {
-  /* 卡片被垫高时脚注沉底，主数字仍贴着上方 —— 深墨卡里一大段空白最难看。 */
+  /* 卡片被垫高时脚注沉底，主数字仍贴着上方。 */
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 12px;
   font-size: 12px;
-  line-height: 1.4;
-  color: var(--ops-dark-dim);
+  line-height: 1.5;
+  color: var(--ink-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* 「要点」是面板底部的通栏条：四条要点按栏排开，不再是右栏里的竖排。
-   栏数固定 4 / 2 / 1（跟随容器断点），不用 auto-fit ——
-   auto-fit 在 3 栏时会变成「3 + 1 条落单」，落单那条看着像被挤出去的。 */
-.ops-notes {
-  list-style: none;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  column-gap: 28px;
-  row-gap: 12px;
-  flex: 1 0 auto;
-  align-content: start;
+/* 焦点卡自己的主按钮：这一域「现在该做的那件事」。压在主数字与脚注下面，
+   与 Hero 的动作行用同一套胶囊按钮，只是位置在卡里。 */
+.ops-next > .ops-act {
+  margin-top: 12px;
+  align-self: flex-start;
 }
+
 /* 通栏宽 1200px，标题在左、条数在右会隔着一整屏，读起来像两条不相干的信息。
    计数收回标题旁边。 */
-.ops-c-note {
-  /* 行被最后的 1fr 撑开，卡自己靠下沿贴齐面板底边。 */
-  align-self: end;
-}
 .ops-c-note .ops-card-head .ops-sp {
   flex: none;
 }
-.ops-notes li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 9px;
-  /* 圆点跟第一行对齐（.dot 自带 margin-top:7px 压到首行视觉中线）。
-     center 会让两行要点的圆点掉到第二行，像属于那一行。 */
-  align-items: start;
-  /* 竖排时代的分隔线撤掉：横排之后每条自己一格，分隔线只会把每栏
-     顶部切一刀，还跟圆点打架。栏与栏靠 column-gap 隔开。 */
-  padding: 0;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink-secondary);
+
+/* 要点条窄栏：四栏挤不下，退两栏、再退一栏（设计稿 mt.css:583 / 588，断点 860 / 520）。
+   列定义必须落在 `.ops-c-note` 上 —— `.ops-notes` 是 display: contents，列定义落不到它身上。 */
+@container (max-width: 860px) {
+  .ops-c-note {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops-c-note .ops-card-head {
+    grid-column: 1 / -1;
+  }
 }
-.ops-notes .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--theme-radius-full);
-  background: var(--ops-data);
-  margin-top: 7px;
+@container (max-width: 520px) {
+  .ops-c-note {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ── 动效：入场递进 + 状态脉冲 ───────────────────── */
@@ -1459,15 +2133,31 @@
 /* ── 窄栏：摊平成一列 ──────────────────────────────
    断点 760：落地宽度 380–600 全部走这一版。600px 下不摊平的话主区只剩 190px，
    Hero 会被压成一列字。摊平用 display: contents 拆掉三层容器，再用显式 order
-   把卡片交错排成：Hero → 深墨主角卡 → 主列表 → 图表 → 分布 → 建议 → 要点。
+   把卡片交错排成：Hero → 深墨主角卡 → 主列表 → 图表 → 分布 → 建议。
    **order 只声明在这个断点里** —— 放外面会让宽栏主区（flex 列）也按 order 排，
    Hero 跑到网格后面。 */
 @container (max-width: 760px) {
+  /* 要点条从「面板页脚」改成「跟着内容滚」（设计稿 `mt.js:213`：只有宽 >860
+     才放 `.body` 外面）。窄屏它退成两栏四行要占 130px，钉在页脚就是把滚动区
+     砍掉一大截 —— 390 视口下排期列表只剩两行可见，看起来像没加载完。
+
+     做法：`.ops-scroll` 接管滚动，`.ops-body` 退回不滚的长内容，NotesCard
+     跟着一起滚。宽屏下 `.ops-scroll` 没有规则 = `display: contents` 之外
+     的普通 block，但它是 flex 子项 —— 见下面 `.ops-scroll` 的基础规则。 */
+  .ops-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    display: flex;
+    flex-direction: column;
+  }
   .ops-body {
     /* 窄栏回到单列流：三轨网格在 760 以下会把卡片压成竖条。 */
     display: flex;
     flex-direction: column;
-    overflow: auto;
+    flex: none;
+    overflow: visible;
     padding: 0 14px 14px;
   }
   .ops-main,
@@ -1482,11 +2172,9 @@
   .ops-c-chart { order: 5; }
   .ops-c-bars { order: 6; }
   .ops-c-adv { order: 7; }
-  .ops-c-note { order: 8; }
-  /* 通栏条在窄栏退成两栏：四栏会把每条要点挤成竖条。 */
-  .ops-notes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  /* 要点是页脚（.ops-body 之外），窄栏里四栏挤不下，退成两栏。
+     外面那圈 margin 跟着 .ops-body 的 padding 走一遍，左右对齐卡片列。 */
+  .ops-c-note { margin: 0 14px 14px; }
 
   .ops-hero-row {
     flex-direction: column;
@@ -1582,9 +2270,6 @@
   .ops-card {
     padding: 14px 16px;
   }
-  .ops-notes {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1608,12 +2293,16 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: var(--ops-col-action, 26px);
-  height: 26px;
-  border: 1px solid var(--line);
+  /* 设计稿 `.btn.ico`（mt.css:147）：28×32 的无边框胶囊底。 */
+  width: 28px;
+  height: 32px;
+  border: 0;
   border-radius: var(--theme-radius-full);
-  background: var(--paper-elevated);
-  color: var(--ink-muted);
+  background: var(--ops-inset);
+  /* 设计稿 `.btn`（mt.css:139）的字重是 500，按钮里的图标跟着 inherit。
+     写 secondary 也会让编辑图标比同排的胶囊轻一档。 */
+  font-weight: 500;
+  color: var(--ink);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--ops-dur) var(--ops-ease), border-color var(--ops-dur) var(--ops-ease),
@@ -1623,17 +2312,10 @@
 .ops-list-row.editable .row-edit:focus-visible {
   opacity: 1;
 }
+/* 悬停反馈与普通行内按钮一致（设计稿 `.btn:hover`），不再各自换边框色。 */
 .ops-list-row.editable .row-edit:hover {
-  border-color: var(--ink-subtle);
+  background: var(--ops-inset-h);
   color: var(--ink);
-}
-/* 删除入口：与编辑入口同一颗钮，不同色 —— 编辑是「改」，删除是「没」。 */
-.ops-list-row.editable .row-del {
-  color: var(--error);
-}
-.ops-list-row.editable .row-del:hover {
-  border-color: var(--error);
-  color: var(--error);
 }
 
 /* 表单对话框。走 OverlayBackdrop + useCloseLayer，与 ConfirmDialog 同层（z 300）。 */
@@ -1664,11 +2346,14 @@
 }
 .ops-field {
   display: grid;
-  gap: 5px;
+  /* 设计稿 `.f-row`（mt.css:480）的 6px；`.scan label` 用 margin-bottom 6px，
+     两条路径落到同一个间距。 */
+  gap: 6px;
 }
 .ops-field > span {
   font-size: 12px;
-  line-height: 1.3;
+  /* 设计稿标签继承 14px/1.5 的行高基线 → 12px 字落到 18px，不是 15.6。 */
+  line-height: 1.5;
   color: var(--ink-muted);
 }
 /* 输入框与全 app 的 INPUT_CLS 同语言，只是压缩到表单密度。 */
@@ -1837,35 +2522,42 @@
   gap: 12px;
 }
 
-.ops-acc-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-md);
-  background: var(--paper);
+/* 账号页不是「一张卡里排若干行」，而是「若干张卡平铺在页面上」——
+   外层的卡壳去掉，标题直接落在页面背景上，卡片各自浮起。 */
+.ops-body[data-ops-pane='accounts'] .ops-c-acc {
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
-.ops-acc-card-head {
+.ops-acc-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--theme-radius-lg);
+  /* 卡面必须浮在页面背景上：`--paper` 与页面同色时整张卡看起来是凹进去的
+     一格，边界只剩内边距。设计稿的卡是白纸 + 阴影。 */
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+}
+
+/* 平台色块 32px（`.ops-lg` 默认尺寸）：卡片头那一行除了它还有名字 + 状态，
+   32px 是能同时装下「小红书」三个字的最小档。 */
+.ops-acc-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ops-acc-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 20px;
 }
-/* 字牌沿用列表那套（右下角平台色块），只是小一档：卡片比列表行紧凑。 */
-.ops-acc-card-head .ops-thumb {
-  width: 26px;
-  height: 26px;
-  font-size: 12px;
-}
-/* 色点外圈要跟所在纸面同色，否则在账号卡（纸面比列表浅一档）上会露出
-   一圈白边。 */
-.ops-acc-card-head .ops-thumb::after {
-  box-shadow: 0 0 0 1.5px var(--paper);
-}
-.ops-acc-card-name {
+.ops-acc-head b {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1873,7 +2565,10 @@
 }
 
 .ops-acc-scope {
-  margin: 6px 0 14px;
+  /* 设计稿 `.scope`（mt.css:124）是 `margin: -6px 0 12px`：说明紧贴标题下沿，
+     跟标题是一段，不是独立的一段。正的 6px 会在页头与说明之间多出 12px，
+     四个单栏页的正文整体下移一格。 */
+  margin: -6px 0 12px;
   font-size: 12px;
   line-height: 1.5;
   /* 这是给人读的说明文字，不是禁用态。--ink-faint 在浅色纸面上只有 1.9:1，
@@ -1886,42 +2581,64 @@
    不是三张卡片。开关照设置页授权行的形状做，但用 ops 自己的 token 落地。 */
 .ops-settings-list {
   display: grid;
-  gap: 2px;
-  margin-bottom: 18px;
+  /* 设计稿 `.scan` 是 `margin-top:16px`（mt.css:465），不是清单的下外边距。 */
+  margin-bottom: 16px;
 }
 .ops-settings-row {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 12px 2px;
+  padding: 12px 0;
+  /* 设计稿 `.set-row`（mt.css:455）的分隔线挂在行底、最后一行没有。
+     原来用 `+ .ops-settings-row { border-top }` 加 `gap:2px`：四条行多出 3 条
+     border（首行也有一条）+ 6px 间隙，整卡高 7px，下面的刻度块整体下移。 */
+  border-bottom: 1px solid var(--line);
 }
-.ops-settings-row + .ops-settings-row {
-  border-top: 1px solid var(--line);
-}
+/* 最后一行**保留**底线：设计稿 `.set-row:last-child` 的目标是「整个表单的
+   最后一行」，而我们的清单后面还跟着「评论采集范围」块，它同样需要一条分隔。
+   照抄 `:last-child` 会少一条线，整卡矮 1px。 */
 .ops-settings-row .t {
-  display: grid;
-  gap: 3px;
   min-width: 0;
   flex: 1;
 }
 .ops-settings-row .t strong {
+  display: block;
   font-size: 14px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.5;
   color: var(--ink);
 }
 .ops-settings-row .t small {
+  display: block;
+  margin-top: 2px;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.6;
   color: var(--ink-muted);
 }
 
-/* 开关：44×24 的胶囊，轨道用 accent，关着用 line-strong。
-   形状与设置页的授权开关一致，避免同一个产品里两种开关。 */
+/* 「这一份还是全局默认」：一条浅底提示，夹在说明与清单之间。
+   与 `.ops-form-hint` 分开是因为它要占满一行并且有底色 —— 它是一个状态，
+   不是一句注解。 */
+.ops-settings-inherited {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--theme-radius-md);
+  background: var(--ops-inset);
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 开关：40×22 的胶囊，开着用 good，关着用 line-strong。
+   开着为什么是绿不是 accent：开关的「开」是一个通过/放行语义，绿在整页里
+   只有一个含义；accent 在这页还兼着主按钮与激活态，混用会让「这是当前选中项」
+   和「这个开关是开的」看起来是同一种状态。 */
 .ops-switch {
   position: relative;
   flex: none;
-  width: 40px;
+  /* 38×22 + 18px 拇指：设计稿 `.switch`（mt.css:459）的 iOS 比例。
+     40×22 配 16px 拇指时，开态右边只剩 5px 空档，看起来像没滑到底。 */
+  width: 38px;
   height: 22px;
   padding: 0;
   border: 0;
@@ -1931,7 +2648,7 @@
   transition: background var(--ops-dur) var(--ops-ease);
 }
 .ops-switch.is-on {
-  background: var(--accent);
+  background: var(--ops-good);
 }
 .ops-switch:focus-visible {
   outline: 2px solid var(--focus-border);
@@ -1939,23 +2656,45 @@
 }
 .ops-switch .thumb {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 16px;
-  height: 16px;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--toggle-thumb);
+  /* 浅绿轨道上的白圆点没有边缘就会糊成一片，靠一道细影把它「抬」起来。 */
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
   transition: transform var(--ops-dur) var(--ops-ease);
 }
 .ops-switch.is-on .thumb {
-  transform: translateX(18px);
+  transform: translateX(16px);
+}
+
+/* 三个刻度一排：三者是同一次采集的三个参数，竖着排会让人以为要分三次设。 */
+.ops-settings-scan-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+/* 刻度是单行数字框：36px 高 + 左右 12px 内边距（设计稿 `.inp`）。
+   `.ops-input` 的 8px/10px 是给多行文本框用的，单行框按它排会高 2px、
+   字贴着边框。 */
+.ops-settings-scan-grid .ops-input {
+  height: 36px;
+  padding: 0 12px;
+  /* 设计稿 `.inp` 没写行高，继承 1.5 → 14px 字落 21px；`.ops-input` 的 1.4
+     是给多行文本框的。描边同理用 `--line2` 对应的 `--line-strong`。 */
+  line-height: 1.5;
+  border-color: var(--line-strong);
+  background: var(--paper-elevated);
 }
 
 .ops-settings-scan h3 {
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
-  line-height: 1.3;
+  /* 设计稿里 h3 没有单独行高，继承 14px/1.5（mt.css:8）→ 21px。 */
+  line-height: 1.5;
   color: var(--ink);
 }
 /* 关着时整块压暗：刻度调了也不生效，不能看起来像能用。 */
@@ -1963,18 +2702,26 @@
   opacity: 0.45;
 }
 
-/* 账号名：就地可改。默认无边框（读起来是内容不是表单），悬停给一道细边当
-   「可以点」的提示。 */
+/* 账号名：就地可改。有边框的输入框而不是「看起来像文字」的无边框——
+   这一格里唯一的可写内容就是账号名，给它一个框才认得出能改。 */
 .ops-acc-input {
   display: block;
   width: 100%;
-  padding: 5px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--theme-radius-sm);
-  background: transparent;
-  color: var(--ink-secondary);
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 10px;
+  /* 设计稿 `.inp` 用 `--line2`（.16），App 主题里对应 `--line-strong`（.18）。
+     写 `--line`（.10）会让输入框在卡片上淡到看不出边界。 */
+  border: 1px solid var(--line-strong);
+  /* 设计稿 `.inp` 用中号圆角（10px），小号只降高度不降圆角 ——
+     6px 的账号名框比同页的卡片圆角小一整档，像另一个系统的控件。 */
+  border-radius: var(--theme-radius-md);
+  background: var(--paper-elevated);
+  color: var(--ink);
   font-family: var(--font-body);
   font-size: 12px;
+  /* 设计稿 `.inp` / `.inp.sm` 只改字号，行高继承 1.5。写 1 会让输入框里的
+     字贴着中线，比同排的账号名（21px 行盒）低半格。 */
   line-height: 1.5;
   transition: border-color var(--ops-dur) var(--ops-ease);
 }
@@ -1982,7 +2729,7 @@
   color: var(--ink-muted);
 }
 .ops-acc-input:hover {
-  border-color: var(--line);
+  border-color: var(--line-strong);
 }
 .ops-acc-input:focus-visible {
   outline: none;
@@ -1994,39 +2741,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  /* 卡片高度不齐时，按钮仍贴着底边 —— 一排卡的下沿是齐的。 */
-  margin-top: auto;
-}
-.ops-acc-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-/* 登录态：色点在文字前，文字本身保持中性色。颜色只做辅助信号，状态全靠
-   文案说清 —— 绿字压在纸面上未必够对比度，色点没有这个问题。 */
-.ops-acc-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--ink-secondary);
-}
-.ops-acc-state::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink-subtle);
-}
-.ops-acc-state.is-success::before {
-  background: var(--success);
-}
-.ops-acc-state.is-expired::before {
-  background: var(--warning);
+  margin-top: 10px;
 }
 .ops-acc-time {
   font-size: 12px;
@@ -2034,26 +2749,36 @@
   white-space: nowrap;
 }
 
+/* 28px 胶囊底按钮，与线索页的删除按钮同档。 */
 .ops-acc-act {
   flex: none;
-  /* 同一排卡片的按钮一样宽，卡片下沿才对得齐。 */
-  min-width: 92px;
-  padding: 7px 14px;
-  border: 1px solid var(--line-strong);
+  height: 28px;
+  /* 设计稿 `.btn.sm` 的 10px：12px 会让每颗按钮宽 4px，同一行的按钮右缘错位。 */
+  padding: 0 10px;
+  border: 0;
   border-radius: var(--theme-radius-full);
-  background: var(--paper-elevated);
-  color: var(--ink-secondary);
+  background: var(--ops-inset);
+  color: var(--ink);
   font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1;
+  font-size: 12px;
+  font-weight: 500;
+  /* 设计稿 `.btn` 继承 1.5。 */
+  line-height: 1.5;
   text-align: center;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
+  transition: background var(--ops-dur) var(--ops-ease);
 }
 .ops-acc-act:hover {
-  border-color: var(--ink-subtle);
-  color: var(--ink);
+  background: var(--ops-inset-h);
+}
+/* 「去登录」是这一页真正要人做的事：唯一一颗实心钮。 */
+.ops-acc-act[data-tone='solid'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ops-acc-act[data-tone='solid']:hover {
+  background: color-mix(in srgb, var(--accent) 86%, #000);
 }
 
 /* ── 登录接管：整个面板让给浏览器 ──────────────────────────
@@ -2099,42 +2824,110 @@
 }
 
 /* ── 线索视图 ─────────────────────────────────────────
-   线索只有两个动作：标状态、删。状态胶囊放行尾（人最常点的就是它），
-   删除收进悬停态（`.row-edit` 那套），不跟状态抢视线。 */
+   线索只有两个动作：标状态、删。状态胶囊放行尾（人最常点的就是它）。
+   删除常显而不是悬停才浮出：这一页的用法就是「扫一遍，把没用的删掉」，
+   藏起来的按钮等于让人先hover 才知道能删。 */
 
+/* 关联来源单独一行（`<small>` 之后），不再和「谁 · 平台 · 意图」共用一句。 */
+/* 设计稿 `.assoc`（mt.css:386）是 inline-flex：宽度随文字，挂在副行下面。
+   写 `display: block` 会撑满整列，可点的链接区域一直延伸到行尾。 */
 .ops-clue-linked {
-  /* 前置一道发丝竖线 + 一段留白：关联作品是副行里的第二个信息组，
-     跟「谁 · 平台 · 意图」不是同一类东西。 */
-  margin-left: 10px;
-  padding-left: 10px;
-  border-left: 1px solid var(--line);
-}
-
-.ops-clue-status {
-  flex: none;
   display: inline-flex;
   align-items: center;
-  font-family: var(--font-body);
+  gap: 4px;
+  margin-top: 2px;
   font-size: 12px;
-  line-height: 1;
-  color: var(--ink-secondary);
-  background: var(--paper-inset);
-  border: 1px solid var(--line);
+  color: var(--accent);
+  text-decoration: none;
+}
+.ops-clue-linked.muted {
+  /* 设计稿 `.assoc.mut`（mt.css:387）是 `--t2`（#6f6156）= App 的 ink-muted。
+     用 ink-secondary 会让「关联：…」比上面的副行还重。 */
+  color: var(--ink-muted);
+}
+a.ops-clue-linked:hover {
+  text-decoration: underline;
+}
+
+/* 线索页：标题与说明直接落在页面背景上，只有列表是一张白卡 —— 设计稿
+   就是这个形状（标题在外、卡包行）。卡壳去掉，卡片改挂在列表上。 */
+.ops-body[data-ops-pane='clues'] .ops-c-clue {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+/* 页头 24px + 说明直接跟在下面：设计稿 `.ph` 的 `min-height` 就是 24
+   （mt.css:119），多出来的 8px 让列表整体下移。 */
+.ops-body[data-ops-pane='clues'] .ops-c-clue .ops-card-head {
+  min-height: 24px;
+  margin-bottom: 10px;
+}
+.ops-body[data-ops-pane='clues'] .ops-clues,
+.ops-body[data-ops-pane='clues'] .ops-empty {
+  /* 设计稿列表是一张标准 `.card`（mt.css:118）的 16px 18px。写 4px 是为了让
+     首行贴顶，但设计稿的行本身就带 10px 上下内边距，卡再留 4px 会让第一行
+     比设计稿高 12px 起，整页越往下偏得越多。 */
+  padding: 16px 18px;
+  border-radius: var(--theme-radius-lg);
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+}
+
+/* 线索头像：设计稿 `.av`（mt.css:385）是**纯灰圆 + 作者首字**，不带平台色点
+   —— 平台名就在下一行的副文里，色点是同一件事说两遍。
+   圈内不放二次编码还有别的原因：`.ops-thumb` 那个 6px 角标是为「同一列表里
+   混着多个平台的作品标题」设计的（只看首字会撞车），评论线索读的是人不是平台。
+   对标账号卡仍用 `.ops-thumb`，这条规则只作用在线索列表上。 */
+.ops-clues .ops-thumb {
+  width: 32px;
+  height: 32px;
   border-radius: var(--theme-radius-full);
-  padding: 6px 10px;
-  white-space: nowrap;
+  background: var(--ops-inset-h);
+  /* 设计稿 `.av`（mt.css:385）是 `--t2`（#6f6156），对应 App 的 ink-muted。
+     用 ink-secondary 会让首字比副行里的作者名还重。 */
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.ops-clues .ops-thumb::after {
+  display: none;
+}
+
+/* 物料库页：与线索页同一形状 —— 页头 / 说明铺在页面背景上，只有列表
+   是一张白卡（设计稿 `mt.js:533` 的 `.ph` / `.scope` 在 `.card` 外面）。 */
+.ops-body[data-ops-pane='materials'] .ops-c-mat {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+/* 白卡与内边距挂在外层 `.ops-mat-host`，不挂 Virtuoso 的根节点：虚拟列表
+   会给自己的根节点设总高度，padding 算进去会把最后一行压掉一截。 */
+.ops-body[data-ops-pane='materials'] .ops-mat-host,
+.ops-body[data-ops-pane='materials'] .ops-mat-bar {
+  padding: 16px 18px;
+  border-radius: var(--theme-radius-lg);
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+}
+/* 空态不套白卡：设计稿里「还没有物料」是卡内一句灰字，外面那层白纸由
+   `.mat-list` 提供。 */
+.ops-body[data-ops-pane='materials'] .ops-empty {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* 线索状态胶囊复用通用 `.ops-chip`（见上方「状态胶囊」），只补两处：
+   它是按钮，要清掉浏览器默认边框和字体；点一次往后推一格。 */
+.ops-clue-status {
+  border: 0;
+  font-family: var(--font-body);
   cursor: pointer;
-  transition: border-color var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
 }
-.ops-clue-status:hover {
-  border-color: var(--ink-subtle);
-  color: var(--ink);
-}
-/* 「值得跟进」是人的判断结果，用一道暖色边标出来；文字仍是深墨 —— 拿底色
-   换语义会把对比度拉低。 */
-.ops-clue-status.is-qualified {
-  border-color: var(--accent-warm);
-  color: var(--ink);
+
+/* 删除常显。特异性必须赢过 `.ops-list-row.editable .row-edit`（0,3,0），
+   少一层选择器就还是悬停才浮出来。 */
+.ops-clues .ops-list-row.editable .row-edit {
+  opacity: 1;
 }
 
 /* ── 物料库 ───────────────────────────────────────────
@@ -2142,41 +2935,89 @@
    文件名），子目录按 depth 缩进，不画树线 —— 路径里已有层级信息，再画线
    只是噪音。
 
-   描述为什么在行下面而不是同一行：窄栏里横向塞不下「文件名 + 描述」两栏，
-   描述会被压成两三个字宽。折到下一行，两者都读得清。 */
+   描述为什么在行内右端而不是另起一行：物料清单通常十几行，每行再挂一个
+   整行输入框，一屏只能看见四五条 —— 而这一页的用法正是「从上往下扫一遍，
+   哪条缺描述补哪条」。右端给 180–300px 的固定槽位，扫的时候是一列空框。 */
 
-/* 卡头两个按钮等高（UI 红线：并排控件高度一致）。 */
+/* 卡头三个按钮等高（UI 红线：并排控件高度一致）。 */
 .ops-mat-actions {
   display: flex;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  /* 设计稿这三颗按钮直接排在 `.ph` 里，吃 `.ph` 的 10px 间距。写 8px 会让
+     整组右缘差 4px，三颗按钮的左缘也跟着整体偏移。 */
+  gap: 10px;
 }
 
+/* 一行 = 图标 / 缩略图 / 文件名（+ 徽章）/ 描述框。四列定死，描述框靠右：
+   名字长短差别再大，描述框的左缘都对齐，竖着扫过去是一条线。
+   描述框最小 120px —— 再窄就只剩省略号，输入框看不见自己写了什么。 */
 .ops-mat-row {
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: 16px 32px minmax(0, 1fr) minmax(180px, 300px);
   align-items: center;
-  gap: var(--ops-col-gap, 12px);
+  gap: 10px;
   padding: 8px 0;
+  /* 设计稿 `.mat-row` 的线挂在行上。挂到外层 li 上会多出 1px（线在 padding
+     之外），且最后一条也会带线。 */
+  border-bottom: 1px solid var(--line);
+}
+/* 最后一行不画线：虚拟列表里「谁在最后」由行自己带（`MaterialRow` 的
+   `last`），`li:last-child` 那套选择器在 Virtuoso 的包裹层下已经不成立。 */
+.ops-mat-row.last {
+  border-bottom: 0;
+}
+/* 子目录缩进：一级缩进到缩略图列，二级到文件名列。缩进的是 padding 而不是
+   少一列 —— 列数不变，右侧描述框才始终对齐同一条竖线。 */
+/* 目录行：列定义**不变**（仍是四列），只让图标跨掉缩略图那一格。
+   换成三列会把目录名推到 x=312，而所有文件名在 380 —— 分组标题与内容
+   左边线错开 68px，一眼就是两套缩进。设计稿 `.mat-row` 的做法是 `grid-column:
+   1/3`（mt.js:528），列数保持一致。 */
+.ops-mat-row.dir .ops-mat-ic {
+  grid-column: 1 / 3;
 }
 .ops-mat-row[data-depth='1'] {
-  padding-left: calc(var(--ops-col-thumb, 34px) + var(--ops-col-gap, 12px));
+  padding-left: 26px;
 }
 .ops-mat-row[data-depth='2'],
 .ops-mat-row[data-depth='3'] {
-  padding-left: calc((var(--ops-col-thumb, 34px) + var(--ops-col-gap, 12px)) * 2);
+  padding-left: 52px;
 }
 
-/* 缩略图格与 .ops-thumb 同尺寸：切到线索卡时左缘不跳。 */
+.ops-mat-ic {
+  /* 设计稿 `.mat-ic`（mt.css:394）只是一个行内 span，高度由「14px 字 × 1.5 行高」
+     撑成 21px，14px 图标坐在行盒里。所以这里**不能**写 `font-size: 0`：
+     行盒塌成 0 后 span 只剩图标自身高度，整行矮 6px，卡片跟着短。 */
+  /* 不写 width：设计稿 `.mat-ic`（mt.css:394）没有宽度，列宽由
+     grid-template-columns 的 16px 决定；目录行靠 `grid-column:1/3` 跨到
+     缩略图列，宽度自然变成 58px。钉死 16px 后跨列失效，目录图标与下面
+     的文件名对不齐（设计稿目录名从 x=354 起，真实会从 380 起）。 */
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+/* Tailwind preflight 把 svg 设成 `display: block`，块级子元素会吃掉外层行盒，
+   span 高度塌到图标自身的 14px。设计稿的 `.ic` 是行内 svg，撑出 21px 行盒，
+   图标跟着 baseline 落位。这里恢复行内，图标与文件名才在同一条基线上。 */
+.ops-mat-ic svg {
+  display: inline;
+  /* preflight 的 `vertical-align: middle` 会把 14px 图标压到行盒中线，
+     比设计稿的 baseline 位置低 2px，与旁边文件名基线错开。 */
+  vertical-align: baseline;
+}
+
+/* 缩略图与 .ops-thumb 同尺寸：切到线索卡时左缘不跳。
+
+   底色挂在 `img` 上而不是槽上：槽是每个图 / 视频行都有的占位格（保证
+   文件名左缘对齐），视频缩略图还没生成时槽里是空的 —— 槽自带灰底就把
+   「暂时没有预览」画成了一个灰方块，看上去像坏图。设计稿 `.mat-thumb`
+   （mt.css:395）本身没有底色，只有 `.scene` 才画。 */
 .ops-mat-thumb {
-  flex: none;
-  width: var(--ops-col-thumb, 34px);
-  height: 34px;
-  border-radius: var(--theme-radius-md);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--theme-radius-sm);
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: var(--paper-inset);
   color: var(--ink-muted);
 }
 .ops-mat-thumb img {
@@ -2184,43 +3025,42 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  background: var(--paper-inset);
 }
 
-/* 文件名不换行：长路径在窄栏里必须收成省略号，否则整张卡横向溢出。 */
+/* 文件名不换行：长路径在窄栏里必须收成省略号，否则整张卡横向溢出。
+   徽章跟在名字后面，不进省略号截断（`flex: none`）。 */
 .ops-mat-name {
-  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   font-size: 14px;
   color: var(--ink);
-  white-space: nowrap;
+}
+.ops-mat-name > span:first-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* 描述输入框：整行宽，排在文件名下面。padding 比表单里的 .ops-input 小一号
-   ——列表里每行都有它，按表单尺寸排会把清单撑成两倍长。 */
-.ops-mat-note-input {
-  width: 100%;
-  margin: 0 0 8px;
-  padding: 6px 10px;
-  font-size: 14px;
-}
-
-/* 「Agent 推测」标记。必须和人写的描述视觉可分：把推测当事实用，脚本会
-   照着猜错的方向写。 */
-.ops-mat-tag {
-  flex: none;
-  padding: 1px 6px;
-  border-radius: var(--theme-radius-sm);
-  font-size: 12px;
-  line-height: 1.4;
-  background: var(--paper-inset);
-  color: var(--ink-muted);
   white-space: nowrap;
 }
 
-.ops-mat-error,
+/* 描述框比表单里的 .ops-input 小一号：列表里每行都有它，按表单尺寸排会把
+   清单撑成两倍长。28px 与同行的缩略图、卡头按钮同一密度。 */
 .ops-mat-note {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  /* 设计稿 `.inp.sm` 只改高度/内边距/字号，行高仍继承 1.5；`.ops-input` 的 1.4
+     是给多行文本框用的。描边与底色同理按 `.inp` 取 `--line2` 与 `--card`。 */
+  line-height: 1.5;
+  border-color: var(--line-strong);
+  background: var(--paper-elevated);
+}
+
+
+.ops-mat-error,
+.ops-mat-truncated {
   margin: 6px 0 0;
   font-size: 12px;
   color: var(--ink-muted);
@@ -2588,54 +3428,54 @@
   align-content: center;
 }
 
-.ops-media-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-.ops-media-head h2 {
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.ops-media-head .ops-sp {
-  flex: 1;
+/* 顶部两列：余额 1fr / 统计 1.7fr。余额卡比统计卡窄 —— 它只有一个数字和
+   两个动作，给足 1.7fr 会变成一大片空纸。 */
+.ops-media-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 12px;
 }
 
-/* 统计带：四格等宽，数字走衬线大字，与 Hero 指标同一语法。 */
+/* 统计带：四格等宽，用竖线分隔而不是各自套一个盒子 —— 四个独立小卡会把
+   「同一批数据」读成四件不相干的事。数字在标签之上，扫一眼就是四个数。 */
 .ops-media-stats .ops-media-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0;
   margin: 0;
 }
 .ops-media-metrics > div {
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-md);
-  background: var(--paper);
+  padding: 0 16px;
+}
+.ops-media-metrics > div:first-child {
+  padding-left: 0;
+}
+.ops-media-metrics > div:last-child {
+  padding-right: 0;
+}
+.ops-media-metrics > div + div {
+  border-left: 1px solid var(--line);
+}
+.ops-media-metrics dd {
+  margin: 0;
+  font-family: var(--ops-serif);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 .ops-media-metrics dt {
+  margin-top: 4px;
   font-size: 12px;
-  line-height: 1.2;
+  /* 设计稿 `.stat dt`（mt.css:413）没有单独行高，继承 1.5 → 18px；写 1.2 会让
+     四格统计带矮 3.6px，卡片高度跟着错。 */
+  line-height: 1.5;
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.ops-media-metrics dd {
-  margin: 6px 0 0;
-  font-family: var(--ops-serif);
-  font-weight: 600;
-  font-size: 20px;
-  line-height: 1.1;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 
 .ops-media-error {
@@ -2645,87 +3485,71 @@
   color: var(--ink-muted);
 }
 
-/* 余额卡：左边「可用额度 + 数字」，右边刷新 + 充值。
-   数字走衬线大字与统计格同一语法，但单独一张卡 —— 它是这一页唯一
-   可操作的数字（其余是历史统计），和 4 格统计带并列会让 4 列变 5 列。 */
-.ops-media-balance {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.ops-media-balance-main {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-}
-.ops-media-balance-label {
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
+/* 余额卡：标题 + 大数字 + 卡底动作。
+   数字走衬线大字与统计格同一语法，字号大一档（28px）—— 它是这一页唯一
+   可操作的数字（其余是历史统计）。动作贴卡底（margin-top:auto），与右侧
+   更高的统计卡并排时，两张卡的按钮组落在同一条基线上。 */
 .ops-media-balance-value {
+  margin-top: 2px;
   font-family: var(--ops-serif);
   font-weight: 600;
-  font-size: 22px;
-  line-height: 1.1;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+.ops-media-balance-acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+}
 
-/* 进行中：一行一条，状态色点 + 种类 + 模型 + 进度。 */
+/* 进行中：一条队列，不是一排卡。行与行之间只有发丝线 —— 每条任务本来就
+   是同一张表里的一行（状态 / 种类 / 模型 / 进度 / 百分比），套盒子会让
+   队列读成并列的独立事件。
+   5 列固定：状态胶囊 / 种类 / 模型（可伸缩）/ 进度槽 / 百分比。 */
 .ops-media-tasks {
-  display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .ops-media-task {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) 160px 48px;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-md);
-  background: var(--paper);
-  font-size: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
   color: var(--ink-secondary);
   min-width: 0;
 }
-.ops-media-task .ops-sp {
-  flex: 1;
+.ops-media-task:last-child {
+  border-bottom: 0;
 }
 .ops-media-task-kind {
   flex: none;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--ink);
+  white-space: nowrap;
 }
 .ops-media-task-model {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ink-muted);
-  font-family: var(--font-code);
-}
-.ops-media-task-progress {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;
   color: var(--ink-muted);
 }
-/* 进度条：一条细槽 + 陶土填充，比一个孤零零的百分比更容易判断「跑到哪了」。 */
+/* 进度条：一条细槽 + 陶土填充，比一个孤零零的百分比更容易判断「跑到哪了」。
+   平台没给进度时槽仍在、只是空着 —— 行高与列宽不随进度有无跳动。 */
 .ops-media-bar {
-  width: 72px;
   height: 6px;
   border-radius: var(--theme-radius-full);
-  background: var(--paper-inset);
-  border: 1px solid var(--line);
+  background: var(--ops-inset-h);
   overflow: hidden;
 }
 .ops-media-bar > span {
@@ -2736,50 +3560,21 @@
   transition: width var(--ops-dur) var(--ops-ease);
 }
 .ops-media-task-pct {
-  min-width: 3ch;
   text-align: right;
-}
-.ops-media-task-wait {
+  font-size: 12px;
   color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* 状态色点：只用两种色相（陶土 = 正在动，冷青 = 完成），与全局色相分工一致。 */
-.ops-media-tone {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: var(--theme-radius-full);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  border: 1px solid var(--line);
-  color: var(--ink-muted);
-}
-.ops-media-tone::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.ops-media-tone-running {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-.ops-media-tone-queued {
-  color: var(--ink-secondary);
-}
-.ops-media-tone-ok {
-  color: var(--accent-cool);
-}
-.ops-media-tone-bad {
-  color: var(--error);
-  border-color: var(--error);
-}
-.ops-media-tone-muted {
-  color: var(--ink-muted);
+/* 「刚生成」徽章：压在格子左上角的实心绿 —— 它的底是图不是纸，浅底胶囊在
+   亮图上会看不见，所以这里用实心 + 白字（与图上遮罩同一套例外）。 */
+.ops-media-fresh {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  background: var(--ops-good);
+  color: #fff;
 }
 
 /* 最近作品：方格流。每个格子固定比例，图与视频同高。 */
@@ -2793,8 +3588,6 @@
 }
 .ops-media-grid > li {
   min-width: 0;
-  display: grid;
-  gap: 4px;
 }
 .ops-media-tile {
   position: relative;
@@ -2802,17 +3595,18 @@
   width: 100%;
   aspect-ratio: 1;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--theme-radius-md);
-  background: var(--paper-inset);
+  /* 媒体底：永远垫在一张图下面，不跟主题走（与图上遮罩同一类例外）。
+     图没加载出来 / poster 不可用时，这一格要读成「这里缺一张图」——
+     用纸色的话它在浅色主题里会整个消失在卡片里。 */
+  background: #222;
   overflow: hidden;
   cursor: pointer;
-  transition: border-color var(--ops-dur) var(--ops-ease),
-    transform var(--ops-dur) var(--ops-ease);
+  transition: transform var(--ops-dur) var(--ops-ease);
 }
 .ops-media-tile:hover {
-  border-color: var(--ink-subtle);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 .ops-media-tile img {
   display: block;
@@ -2822,79 +3616,81 @@
 }
 .ops-media-play {
   position: absolute;
-  right: 6px;
-  bottom: 6px;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.55);
+  background: rgb(0 0 0 / 0.45);
   color: #fff;
 }
+/* 设计稿 `.mitem .play .ic`（mt.css:435）是 16px。圆点是 36px，图标小一圈
+   会看着像个句号。 */
+.ops-media-play svg {
+  width: 16px;
+  height: 16px;
+  /* 设计稿 `.mitem .play .ic` 的 2px 左偏移：三角形视觉重心偏左，不补
+     看着像被圆点吞了一半。 */
+  margin-left: 2px;
+}
+/* 元信息压在格子底部：渐变压暗 + 白字。放到格子外面单独一行时，8 格网格
+   会多出一倍高度，而且脱离图之后「12/7 0:15」看不出是在说哪一格。
+   渐变与白字不跟主题变 —— 它永远压在一张图上，图可以是任何明度。 */
 .ops-media-tile-meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  padding: 18px 8px 6px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0));
   font-size: 12px;
-  line-height: 1.2;
-  color: var(--ink-muted);
+  /* 设计稿 `.m-meta` 没有单独行高，继承 1.5 → 18px。写 1.2 会让元信息带矮
+     3.6px，格子里「日期 / 时长」贴得比设计稿更紧。 */
+  line-height: 1.5;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
   font-variant-numeric: tabular-nums;
 }
 
-.ops-media-fresh {
-  flex: none;
-  font-size: 12px;
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-/* 生成节奏：真正的日历热力图。整图一个 CSS grid —— 行=7 个星期、列=周，
-   首列首行让给星期/月份标注，格子和标签天然对齐，不用手算偏移。
+/* 生成节奏：一列一周，每列 7 格（周一在上）。列内用 grid 定死 7 行，行高就是
+   格子高 —— 不用 flex 靠内容撑，缺格（范围外）才不会把这一列压扁。
    格子在 12→14px 之间挑，太小则一眼糊成一条，看不出节奏。 */
-.ops-media-heat-scroll {
+.ops-media-heat {
+  display: flex;
+  gap: 3px;
   overflow-x: auto;
   padding-bottom: 2px;
 }
-.ops-media-heat {
-  --ops-media-cell: 14px;
+.ops-media-week {
+  flex: none;
   display: grid;
+  grid-template-rows: repeat(7, 14px);
   gap: 3px;
-  width: max-content;
-}
-.ops-media-weekday {
-  font-size: 12px;
-  line-height: var(--ops-media-cell);
-  color: var(--ink-muted);
-  text-align: right;
-  padding-right: 4px;
-  white-space: nowrap;
-}
-/* 月份标签只占一个 14px 的格子，宽于格子的部分必须让它自然溢出到相邻格子，
-   否则会被 ellipsis 截成「9..」。相邻月份相隔 4 周（约 68px），不会重叠。 */
-.ops-media-month {
-  font-size: 12px;
-  line-height: 1.2;
-  color: var(--ink-muted);
-  white-space: nowrap;
 }
 .ops-media-cell {
   width: var(--ops-media-cell, 14px);
   height: var(--ops-media-cell, 14px);
-  border-radius: 4px;
-  background: var(--paper-inset);
-  border: 1px solid transparent;
+  border-radius: var(--theme-radius-sm);
+  background: var(--ops-inset-h);
 }
+/* 范围外的补格：整格不渲染（透明），不描边框 —— 描边会在日历左侧形成一条
+   虚线，看起来像是「有数据但为零」。 */
 .ops-media-cell.lv-none {
   background: transparent;
-  border-color: var(--line);
 }
-.ops-media-cell.lv-0 { background: var(--paper-inset); border-color: var(--line); }
-.ops-media-cell.lv-1 { background: color-mix(in srgb, var(--accent) 22%, var(--paper-inset)); }
-.ops-media-cell.lv-2 { background: color-mix(in srgb, var(--accent) 42%, var(--paper-inset)); }
-.ops-media-cell.lv-3 { background: color-mix(in srgb, var(--accent) 68%, var(--paper-inset)); }
+/* 有数据但当天 0 次：凹槽底色，与「范围外」区分开。 */
+.ops-media-cell.lv-0 { background: var(--ops-inset-h); }
+.ops-media-cell.lv-1 { background: color-mix(in srgb, var(--accent) 24%, var(--ops-card)); }
+.ops-media-cell.lv-2 { background: color-mix(in srgb, var(--accent) 46%, var(--ops-card)); }
+.ops-media-cell.lv-3 { background: color-mix(in srgb, var(--accent) 72%, var(--ops-card)); }
 .ops-media-cell.lv-4 { background: var(--accent); }
 
 /* 右上「近 N 周 · N 次」：和标题同一行的次级元信息。 */
@@ -2905,21 +3701,31 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 色阶图例：少 ▢▢▢▢▢ 多，让人知道深浅代表什么。 */
+/* 色阶图例：少 ▢▢▢▢▢ 多，让人知道深浅代表什么。压在日历左下角 —— 靠右
+   时会和右上「近 N 周」挤成同一列注释。 */
 .ops-media-heat-legend {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 4px;
   margin-top: 10px;
+  /* 设计稿 `.heat-legend`（mt.css:452）整块是 12px + `--t2`。只给「少 / 多」
+     两个 label 写字号不够：容器自身的行高会撑出 21px，图例条比设计稿高 3px，
+     热力图卡跟着长。 */
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
 .ops-media-legend-label {
   font-size: 12px;
+  line-height: 1.5;
   color: var(--ink-muted);
+}
+/* 只有色块两侧留白：「少」「多」是裸文字，贴齐左边线才对得上上面的格子列。 */
+.ops-media-heat-legend .ops-media-cell {
+  margin: 0 4px;
 }
 .ops-media-heat-legend .ops-media-cell {
   --ops-media-cell: 12px;
-  border: none;
 }
 
 /* 预览：盖在面板内的层，不接管全屏。 */
@@ -3011,6 +3817,15 @@
   .ops-media-preview {
     padding: 12px;
   }
+  /* 物料行折叠：描述框掉到文件名下面占满整行。四列在窄屏里会把文件名挤成
+     三四个字宽，描述框也被压到 180px 的下限以下。 */
+  .ops-mat-row {
+    grid-template-columns: 16px 32px minmax(0, 1fr);
+  }
+  .ops-mat-row .ops-mat-note {
+    grid-column: 3;
+    width: 100%;
+  }
 }
 
 /* ── 运营轮次 ─────────────────────────────────────────
@@ -3036,35 +3851,41 @@
    屏幕外。滚动手感交给系统，不另画滚动条。 */
 .ops-runs-axis {
   list-style: none;
-  margin: 0 0 22px;
-  padding: 12px 2px 4px;
+  /* 设计稿 `.runs-axis`（mt.css:331）是 `2px 2px 6px` 且**没有** margin：
+     上留 2px 给卡片的 hover 上浮（transform -1px）不裁掉，下留 6px 给横向
+     滚动条。这里再写 `margin-bottom` 会在 `.ops-run-detail` 自己的 12px
+     margin-top 之外多顶开一段，竖轴整体下移。 */
+  margin: 0;
+  padding: 2px 2px 6px;
   display: flex;
-  gap: 10px;
+  /* 卡与卡之间**没有** gap：设计稿 `.runs-axis`（mt.css:331）靠每个 li 的
+     `padding-right: 14px` 让开，连接线（li::after，宽 14px）正好画在这段
+     内距里。额外再加 10px gap，线画完还差 10px 才碰到下一张卡 —— 五张卡
+     白丢 40px 宽度，连接线也断成一段一段。 */
   overflow-x: auto;
   scrollbar-width: thin;
 }
 .ops-runs-axis li {
-  flex: none;
-  /* 桌面上定宽 200：>760 的容器里三张 200 + 两处 10px 间距 = 620，一定放得下。
-     更窄时的分摊交给下面的 container query。 */
-  width: 200px;
-  /* 三张卡等高：一行摘要折成两行的那张不该比邻居高一截，轴上的节点
-     要看起来是同一种东西。 */
+  /* 均分整行：五张卡并排时每张一样宽，窄了就整体出横向滚动 —— 卡宽不等
+     时，最后一张会被挤成一个窄条，读起来像加载不全。 */
+  flex: 1 1 0;
+  min-width: 168px;
+  padding-right: 14px;
   display: flex;
-  /* 轴线挂在这里：从本卡钉的位置往右，穿过卡片间距接到下一张卡的钉。
-     卡片间距 10px + 卡内左边距 14px = 24px 长，稍多一点避免接口露缝。 */
+  /* 轴线段（`::after`）是绝对定位的，锚在 li 上。 */
   position: relative;
 }
+.ops-runs-axis li:last-child {
+  padding-right: 0;
+}
+/* 轴线画在卡与卡之间的间隙里（不是穿过卡本身）：一段 2px 的短线接下一张。 */
 .ops-runs-axis li::after {
   content: '';
   position: absolute;
-  /* 钉是 `left:14px` + 7px 宽，中心在 17.5px；线从这里起，向右越过 10px
-     卡片间距接到下一张卡的钉，right:-10px 正好补上那段间隙。 */
-  left: 17.5px;
-  right: -10px;
-  /* 钉是 `top:-6px` + 7px 高，中心在 -2.5px；线要穿过它的圆心。 */
-  top: -2px;
-  height: 1px;
+  top: 20px;
+  right: 0;
+  width: 14px;
+  height: 2px;
   background: var(--line);
   pointer-events: none;
 }
@@ -3073,76 +3894,85 @@
   display: none;
 }
 
-/* 一张轮次卡：钉 + 日期 + 目标 + 五段进度 + 计数。整张是按钮。 */
+/* 一张轮次卡：钉 + 日期 + 目标 + 三段计数。整张是按钮。
+   两列网格：第一列只放 7px 的钉，钉与日期同一行 —— 钉是「这是轴上的一
+   个节点」的标记，跟日期是一件事，不该各占一行。 */
 .ops-run-node {
   position: relative;
   width: 100%;
   height: 100%;
   display: grid;
+  grid-template-columns: 7px minmax(0, 1fr);
+  column-gap: 7px;
+  row-gap: 6px;
   align-content: start;
-  gap: 6px;
-  padding: 24px 14px 12px;
+  padding: 12px 14px;
   text-align: left;
-  background: var(--paper-elevated);
-  border: 1px solid var(--line);
+  background: var(--ops-card);
+  /* 描边走 inset 阴影而不是 border：hover / 选中换描边色时盒子尺寸不变，
+     一排等宽的卡不会因为某张变粗而抖一下。 */
+  box-shadow: inset 0 0 0 1px var(--line);
+  border: 0;
   border-radius: var(--theme-radius-md);
   cursor: pointer;
   transition:
-    border-color var(--ops-dur) var(--ops-ease),
+    box-shadow var(--ops-dur) var(--ops-ease),
     transform var(--ops-dur) var(--ops-ease);
 }
 .ops-run-node:hover {
-  border-color: color-mix(in srgb, var(--ink) 26%, var(--line));
+  box-shadow: inset 0 0 0 1px var(--ink-subtle);
   transform: translateY(-1px);
 }
-/* 选中：深墨实心 + 陶土描边。与胶囊激活态同语言，且对比度足够高
-   （浅底白字读不清）。深色主题下 `--button-dark-bg` 只比纸底亮一点
-   （#443e36 vs #242018），单靠底色分不出哪张是选中的 —— 描边走陶土，
-   那是「交互」这一支的颜色，两档主题下都能一眼定位。 */
+/* 选中：陶土描边 2px，卡面不变。与胶囊激活态同一支颜色 —— 深墨实心在
+   这一排里会和「已归档」那种重状态混在一起，而且卡内还有三行灰字，
+   换底后全套前景色都要跟着改。 */
 .ops-run-node.is-active {
-  background: var(--ops-dark);
-  border-color: transparent;
-  color: var(--ops-dark-text);
-  /* 2px 而不是 1.5：浅色下整块深底已经够跳，深色下只有这一圈橙边在承重，
-     1.5px 在大屏上会被卡片自身的 1px 描边吃掉一半。 */
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-.ops-run-node.is-active .ops-run-when small,
-.ops-run-node.is-active .ops-run-counts {
-  color: var(--ops-dark-dim);
+.ops-run-node.is-active .ops-run-pin {
+  background: var(--accent);
 }
 
-/* 钉：坐在轴线上那个 7px 圆点。钉在卡片外沿偏上，轴线从它的圆心穿过。 */
+/* 钉：轴上的节点标记，与日期同行。 */
 .ops-run-pin {
-  position: absolute;
-  left: 14px;
-  top: -6px;
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: var(--ops-data);
-  box-shadow: 0 0 0 3px var(--paper);
-}
-.ops-run-node.is-active .ops-run-pin {
-  background: var(--ops-dark);
+  background: var(--ink-subtle);
 }
 
 .ops-run-when {
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   align-items: baseline;
   gap: 6px;
   min-width: 0;
+  /* 设计稿 `.run-when`（mt.css:340）整行 12px，里面的 b / small 不再单独
+     定字号，行高继承 1.5 → 18px。不写这一行，容器继承正文 14px，行盒从
+     18px 长到 21px，整张卡高 3.6px。 */
+  font-size: 12px;
 }
+/* 平台名贴右端（设计稿的 `.run-when small { margin-left: auto }`）：
+   日期左、平台右，一行把「什么时候 · 哪个平台」说完。 */
+.ops-run-when small {
+  margin-left: auto;
+}
+/* 日期用正文字体而不是等宽：`12/7` 只有四个字符，等宽在这里给出的
+   只是「代码感」，却把字号挤得比平台名还小。 */
 .ops-run-when b {
-  font-family: var(--font-code);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
+  /* 1.2 是我自己加的「日期要紧凑」，但设计稿没有这层覆盖，行盒就是
+     `12 × 1.5 = 18px`。压到 1.2 会让三行卡比设计稿矮、日期贴顶。 */
+  line-height: 1.5;
 }
 .ops-run-when small {
   font-size: 12px;
-  line-height: 1.2;
+  line-height: 1.5;
   color: var(--ink-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3152,46 +3982,41 @@
 /* 目标最多两行：它是这张卡的标题，截成一行时「找一条能复用的夜间场景…」
    看不出这轮到底要什么；两行加省略号兼顾可读与等高。完整句子在竖轴顶部。 */
 .ops-run-goal {
+  grid-column: 2;
+  grid-row: 2;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.5;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   /* 两行高度固定，避免一行的卡比两行的卡矮一截。 */
-  min-height: calc(1.4em * 2);
+  min-height: calc(1.5em * 2);
 }
 
 .ops-run-counts {
+  grid-column: 2;
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  /* 两项之间是**缝**不是分隔符：`·` 在窄卡换行时会掉到行尾或行首，读起来
+     像一个没写完的句子。缝只出现在两项之间，换行也不留孤儿。 */
+  gap: 2px 10px;
   font-size: 12px;
+  /* 设计稿 `.run-counts`（mt.css:344）没设行高，继承 1.5 → 18px；颜色是
+     `--t2`（#6f6156）= App 的 ink-muted。写 1.6 会让三项计数比设计稿各高
+     1.2px，`--ink-secondary` 又会比上方的平台名重一档。 */
   line-height: 1.5;
   color: var(--ink-muted);
 }
-/* 每一项单独不可拆，分隔点挂在前一项尾部 —— 窄卡里换行时行首不会出现
-   孤零零一个「·」，也不会把「产出 0 条」拆成「产出 0」+ 一个「条」。 */
+/* 每一项单独不可拆，否则「产出 0 条」会被拆成「产出 0」+ 一个「条」。 */
 .ops-run-counts > span {
   white-space: nowrap;
 }
-.ops-run-counts > span:not(:last-child)::after {
-  content: ' ·';
-}
-
-/* 「卡住」标：卡住的轮次要一眼看得见 —— 那是等人生效的动作，不是普通状态。 */
-.ops-run-blocked {
-  justify-self: start;
-  padding: 2px 8px;
-  border-radius: var(--theme-radius-sm);
-  background: color-mix(in srgb, var(--warning) 16%, transparent);
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-.ops-run-node.is-active .ops-run-blocked {
-  background: color-mix(in srgb, var(--warning) 30%, transparent);
-  color: var(--ops-dark-text);
-}
+/* 「卡住」用 `.ops-chip.plain`：设计稿这一处是 `.chip.warn` 直接写文案，
+   前面没有状态圆点（其它 chip 都有 `<i>`），所以它比旁边的计数只宽 40px。
+   带上圆点会多出 11px，和设计稿对不上。 */
 
 /* ── 竖轴 ─────────────────────────────────────────── */
 /* 换轮次时整块重挂载（key=run id），入场动画把「换了一轮」演出来。
@@ -3200,14 +4025,22 @@
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+/* 竖轴与横轴之间有一道横向分隔线（设计稿 `.run-detail`，mt.css:347：
+   `margin-top:12px; padding-top:14px; border-top`）。少了它，横轴卡片与
+   「这一轮的目标」大字之间只剩白，读者看不出下面这块是「选中那一轮的详情」
+   而不是第五张卡的下半截。
+
+   子元素间距**不用 grid gap**：设计稿里 h3→提示条是 8px、提示条→竖轴是
+   14px，两者不同；统一 gap 会让两者取同一个值，要么提示条贴太近、要么
+   竖轴离太远。各元素自带 margin 就对了。 */
 .ops-run-detail {
-  display: grid;
-  gap: 14px;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
   animation: ops-run-swap 160ms var(--ops-ease) both;
-  /* 竖轴是读物，不是表格：正文行长按可读宽度收住，右半边留白。铺满整个
-     面板宽时，一行十几个字的结论会被拉成一条横贯 1200px 的薄片，眼睛
-     每读一行都要横跳。 */
-  max-width: 720px;
+  /* 不加 max-width：设计稿 `.run-detail` 铺满卡片宽度，横轴五张卡的总宽
+     就是它的宽。限到 720px 会让竖轴比上方的横轴短一半，一列右对齐的
+     「状态 / 操作」格子跟着挤成一坨。 */
   min-width: 0;
 }
 .ops-run-detail-head {
@@ -3219,43 +4052,59 @@
   overflow-wrap: anywhere;
 }
 
+/* 「卡在哪」是一条提示条，不是正文：铺暖色底、标签内联在句子开头。
+   （设计稿的形状；之前当普通正文渲染时，它跟下面的竖轴抢注意力，看不出
+   这一轮到底停在哪一步。）
+
+   文字与底用 warn 同色（设计稿 `.run-blocked`，mt.css:350）：之前正文用
+   `--ink`、只有底是暖色，读起来像「一段普通文字被误涂了底」。 */
 .ops-run-line {
-  margin: 0;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--theme-radius-md);
+  background: var(--ops-warn-bg);
   font-size: 14px;
   line-height: 1.6;
-  color: var(--ink-secondary);
+  color: var(--ops-warn);
   overflow-wrap: anywhere;
 }
+/* 标签与正文同字号同色，只加字重（设计稿 `.run-blocked b { font-weight:600 }`，
+   没有另设字号 —— 12px 的标签在 14px 句子里像另一个控件）。 */
 .ops-run-line b {
-  display: block;
-  margin-bottom: 3px;
-  font-size: 12px;
+  margin-right: 8px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--ink-muted);
-  letter-spacing: 0.04em;
+  color: inherit;
+  letter-spacing: normal;
 }
 
 /* 七段竖轴：左侧一根连续的发丝线，每段一个节点。线画在 item 的左边框上，
    节点用负 margin 盖住线 —— 不用伪元素逐段拼，最后一段自然收尾。 */
 .ops-run-rail {
   list-style: none;
-  margin: 0;
+  /* 14px 来自设计稿 `.rail`（mt.css:351）。它上方的「卡在哪」提示条自带
+     8px 下间距，两者叠加就是设计稿里那段 ~22px 的呼吸。 */
+  margin: 14px 0 0;
   padding: 0;
   display: grid;
 }
 .ops-run-rail-item {
   position: relative;
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
+  /* 12px 而不是 14px：设计稿 `.rail-item`（mt.css:352）的节点列就是 12px，
+     圆的直径正好填满。列宽多 2px 时节点整列右移 1px，连线和标题也跟着偏。 */
+  grid-template-columns: 12px minmax(0, 1fr);
   gap: 12px;
-  padding: 0 0 18px;
+  padding: 0 0 14px;
 }
-/* 连线：从节点往下到底，最后一段不画（`last-child`）。 */
+/* 连线：从节点往下到底，最后一段不画（`last-child`）。
+   x=5.5 是设计稿的值（`.rail-item::before`），即 12px 列的中线左移半像素 ——
+   写 6.5 会让线压在圆右半边，看着像两个节点。 */
 .ops-run-rail-item::before {
   content: '';
   position: absolute;
-  left: 6px;
-  top: 12px;
+  left: 5.5px;
+  top: 16px;
   bottom: 0;
   width: 1px;
   background: var(--line);
@@ -3263,73 +4112,118 @@
 .ops-run-rail-item:last-child::before {
   display: none;
 }
+/* 12px 圆圈：空心 = 没走到，实心 = 走到了。7px 在 14px 标题旁边太小，
+   看不出是「节点」还是标点。
+
+   `margin-top: 5px` 是设计稿（mt.css:355）的值：节点圆心对的是 h4 首行的
+   视觉中线（行盒 21px → 5 + 12/2 = 11）。写 4px 会让圆比每段标题高 1px，
+   一整列圆点看着像没对齐。 */
 .ops-run-dot {
   position: relative;
   z-index: 1;
-  width: 7px;
-  height: 7px;
+  width: 12px;
+  height: 12px;
   margin: 5px auto 0;
   border-radius: 999px;
-  border: 1px solid var(--line-strong, var(--line));
+  /* 空心圈用内阴影画，不占盒子尺寸 —— 与实心态同一外径，竖线才不会错位。 */
+  box-shadow: inset 0 0 0 2px var(--ink-subtle);
   background: var(--paper-elevated);
 }
-/* 走到的段：冷青实心。没走到的段留空心 —— 空心的是「还没发生」，不是「不存在」。 */
+/* 走到的段：陶土实心。没走到的段留空心 —— 空心的是「还没发生」，不是「不存在」。
+   用 `--accent` 而不是 `--ops-data`（冷青）：设计稿（mt.css:356）就是
+   accent，而冷青在这个调色板里已经被「数据 / 平台」占用，节点不再是平台。 */
 .ops-run-rail-item.is-done .ops-run-dot {
-  border-color: var(--ops-data);
-  background: var(--ops-data);
+  box-shadow: none;
+  background: var(--accent);
+}
+/* 正在做的那一段：空心 + 一圈 accent 光晕（设计稿 `.rail-item.is-current`，
+   mt.css:357）。它和「走到」互斥 —— 现在这一段还没走完。 */
+.ops-run-rail-item.is-current .ops-run-dot {
+  box-shadow: 0 0 0 3px var(--ops-accent-bg), inset 0 0 0 2px var(--accent);
+  background: var(--paper-elevated);
 }
 
+/* 段内容与标题之间**没有**统一间距：设计稿里每类内容各自带 `margin-top`，
+   h4 与正文的间隔因此随内容形态变化（来源列表 4px、结论 4px）。用一个
+   容器级 `gap` 会把两者都顶开 6px，一列七段累积出十几像素。 */
 .ops-run-rail-body {
-  display: grid;
-  gap: 6px;
   min-width: 0;
 }
-/* 没走到的段整段降权：标题更淡、正文一行灰字、不吃 18px 上内边距。
-   七段里常有四五段没走到，每段都和已到达段一样重时，「走到哪」反而看
-   不出来 —— 这一页最该回答的就是这个问题。 */
-.ops-run-rail-item:not(.is-done) .ops-run-rail-body h4 {
-  color: color-mix(in srgb, var(--ink-muted) 62%, transparent);
-}
-.ops-run-rail-item:not(.is-done) .ops-run-rail-body .ops-empty {
+/* 没走到的段不再降权：设计稿（mt.css:358）的 h4 一律是 `--ink`，「没走到」
+   这件事由节点空心 + 正文那行 `--t2` 的「还没走到这一段。」说清。这里曾经
+   用 color-mix 把标题再压淡一档，结果同一列里四五个段标题深浅不一，看着像
+   加载失败。 */
+.ops-run-rail-item .ops-run-rail-body .ops-empty {
+  /* 竖轴里的「还没走到这一段。」是正文而非空态占位：设计稿走 `.run-text.mut`
+     （mt.css:371，14px/1.7，无内边距）。沿用全局 `.ops-empty` 的 18px 上
+     内边距会让每个未走到段多出 18px 空气。 */
+  margin: 4px 0 0;
   padding: 0;
-  color: color-mix(in srgb, var(--ink-muted) 70%, transparent);
+  line-height: 1.7;
 }
 
 .ops-run-rail-body h4 {
   margin: 0;
-  font-size: 12px;
+  /* 22px 最小高 + 竖直居中：设计稿 `.rail-item h4`（mt.css:358）。段标题旁
+     还有个「进行中」胶囊，没有最小高时它会比标题行盒高，把 h4 撑得每段
+     都不一样高。 */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.4;
-  color: var(--ink-muted);
-  letter-spacing: 0.04em;
+  line-height: 1.5;
+  color: var(--ink);
 }
 
+/* 结论是这一轮唯一的判断句。设计稿给的是正文 14px（mt.css:371 的
+   `.run-text`），行高 1.7 —— 写 1.6 会让四行结论比设计稿矮 6px。 */
 .ops-run-text {
-  margin: 0;
-  /* 结论是这一轮唯一的判断句，比周围的事实行高一级。 */
-  font-size: 16px;
-  line-height: 1.6;
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
-/* 输入来源：每条一块内嵌纸底，标题是外链按钮。 */
+/* 输入来源：每条一行、无底块 —— 竖轴里除它还有七段，每段再铺一块底色，
+   整列就变成一排灰砖，反而看不出哪段走到了。 */
+/* 来源列表**没有** gap：设计稿 `.sources`（mt.css:367）是普通块流，两条之间
+   的间隔全部由各自的 `padding: 5px 0` 提供。产出行才有 `gap: 2px`
+   （`.rail-rows`，mt.css:361）—— 它们是并排的纸片，需要一点缝。 */
 .ops-run-sources,
 .ops-run-rows {
   list-style: none;
-  margin: 0;
+  margin: 4px 0 0;
   padding: 0;
   display: grid;
-  gap: 6px;
 }
-.ops-run-sources li,
+/* 行间纵向 2px（设计稿 `.rail-rows`，mt.css:361 `gap: 2px`）：它们是并排的
+   纸片，需要一点缝。真正的纵向内距在各行自己的 `padding: 7px 10px` 里，
+   行的内部 gap 是 `0 8px`（横向 8px、纵向 0）—— 见下面 `.ops-run-rows li`。 */
+.ops-run-rows {
+  gap: 2px;
+}
+/* 来源行两行：链接一行、`播放 · 对标号` 一行。设计稿 `.sources li` 走普通
+   块流（`.sources small { display:block }`），行间无额外间距；这里用单列
+   grid 得到同样结果。少了这一步两行会挤成一行，长标题连同数值一起被截断。 */
+.ops-run-sources li {
+  display: grid;
+  min-width: 0;
+  padding: 5px 0;
+}
+/* 产出行走**凹槽**底（页面画布色）：它们是这条流水线真正留下的东西，
+   与上面「看了什么」的普通来源行区分开。设计稿里源是平铺、产出是纸片。
+   行内 `gap: 0 8px`（mt.css:361）：只有横向 8px，纵向 0 —— 纵向写 2px
+   会让「标题 + 副行」的行高比设计稿多 2px。 */
 .ops-run-rows li {
   display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: var(--theme-radius-sm);
-  background: var(--paper-inset);
+  gap: 0 8px;
+  padding: 7px 10px;
   min-width: 0;
+  border-radius: var(--theme-radius-sm);
+  background: var(--paper);
 }
 .ops-run-sources small,
 .ops-run-rows small {
@@ -3344,22 +4238,34 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-/* 单条阶段不铺纸底：普通一行字，与多条的纸底块形成「有内容 / 一句话」的差别。 */
+/* 单条阶段不铺纸底：普通一行字，与多条的纸底块形成「有内容 / 一句话」的差别
+   （设计稿的 `.rail-rows.is-plain`，mt.css:365-366）。
+   注意设计稿这里仍有 `padding: 4px 0`（不是 0），文字也是次级灰
+   （`--t2`）—— 单条阶段是「顺带记了一笔」，不该和标题同色同高。 */
 .ops-run-rows.is-plain li {
-  padding: 0;
+  padding: 4px 0;
   background: none;
 }
+.ops-run-rows.is-plain li > span {
+  color: var(--ink-muted);
+}
 
-/* 当下这一段：标题右侧一个小圆点，陶土色 = 可以动。
-   不用文字标签 —— 「进行中」三个字在七个段标题里重复七次只是噪声。 */
+/* 当下这一段：标题右侧的「进行中」胶囊（设计稿 `.rail-now`，mt.css:359）。
+   以前是 5px 圆点 —— 圆点在第 4 段还是第 5 段只能靠数，而且它和平台色点、
+   状态点长得一样，读不出「这里能动手」。胶囊的浅陶土底与铅笔出现的位置
+   是同一件事。 */
 .ops-run-now {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
   border-radius: 9999px;
-  background: var(--accent);
-  vertical-align: middle;
+  background: var(--ops-accent-bg);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* 行内铅笔：贴在右边，不占文字宽度。第二列 `auto` 保证长标题先换行，
@@ -3428,17 +4334,23 @@
   gap: 5px;
   min-width: 0;
   max-width: 100%;
+  /* 只有标题那么宽（设计稿 `.src-link` 是 inline-flex，宽度由内容决定）。
+     父 li 现在是 grid，grid item 默认 stretch —— 不写这一行，链接会横到
+     整列宽，右侧空出一大片可点区域，读者点空白处也跳转。 */
+  justify-self: start;
   padding: 0;
   background: none;
   border: 0;
   text-align: left;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--ink);
+  /* 外链本来就是可点的：陶土色 = 交互，和面板里其余外链同一支。
+     只在 hover 才变色的话，读者得先把鼠标移上去才知道这行能点。 */
+  color: var(--accent);
   cursor: pointer;
 }
 .ops-run-link:hover {
-  color: var(--accent);
+  text-decoration: underline;
 }
 .ops-run-link svg {
   flex: none;
@@ -3470,5 +4382,73 @@
     width: auto;
     flex: 1 1 160px;
     min-width: 148px;
+  }
+}
+
+/* ── 窄面板：台账行换行 ──────────────────────────────
+   390 视口下行宽 326，字牌 + 热度 + 编辑按钮已吃掉 ~140px，标题列只剩
+   ~180px —— 一行 nowrap + 省略号会把「零下五度露营，帐篷里怎么保住体温」
+   压成「零…」，整页读起来像没加载完（实测 REAL 侧截图）。
+
+   设计稿在 `@container (max-width: 520px)` 里给了同一套（mt.css:601-609）：
+   列距收到 8px、标题独占一行最多两行、徽章与开工换到第二行、副行两行、
+   编辑入口常显。这里放在文件末尾而不是挤进上面那个 520 块 —— 上面已有
+   `.ops-list .t .ttl` / `strong` / `small` 的同特异性规则，追加在末尾
+   才稳定覆盖，不依赖书写顺序的巧合。 */
+@container (max-width: 520px) {
+  .ops-list-row {
+    --ops-col-gap: 8px;
+  }
+  .ops-list .t .ttl {
+    flex-wrap: wrap;
+    gap: 6px;
+    row-gap: 6px;
+  }
+  .ops-list .t .ttl strong {
+    flex: 1 1 100%;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .ops-list .t small {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  /* 窄屏没有悬停：触屏上 `:hover` 要么永远不触发、要么在点击后粘住，
+     藏起来等于没有入口。设计稿同处 `.row .edit { opacity: 1 }`。 */
+  .ops-list-row.editable .row-edit {
+    opacity: 1;
+  }
+}
+
+/* ── 窄面板：媒体中心 + 设置 ─────────────────────────
+   两条规则原先写在文件前部（媒体中心那组在 3818，设置那组在 2240 的 400
+   断点里），而它们的**基准规则**分别在后 3446 / 2678 —— 同特异性下后写的
+   赢，覆盖等于没写。实测 390 宽：`.ops-media-top` 仍是 1fr:1.7fr 两栏，
+   进行中的任务行把模型宽压成 0px；`.ops-settings-scan-grid` 仍是三列
+   （每列 95px，输入框里只剩「8」）。
+
+   全部收到文件末尾，与上面 520 块同一个理由：覆盖规则必须晚于被覆盖的规则。 */
+@container (max-width: 860px) {
+  /* 设计稿 `.media-top`（mt.css:585，860 断点）：两张卡上下叠。 */
+  .ops-media-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 520px) {
+  /* 设计稿 `.task-row`（mt.css:592-594）：进度槽整列去掉，宽度让给模型名。
+     留着槽位的话模型列被压到 0px —— 截图里只剩「视频」「图片」两个词。 */
+  .ops-media-task {
+    grid-template-columns: auto auto minmax(0, 1fr) 48px;
+  }
+  .ops-media-task .ops-media-bar {
+    display: none;
+  }
+  /* 390 下三列每格只剩 ~95px，数字一多就看不见自己打的是什么。 */
+  .ops-settings-scan-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

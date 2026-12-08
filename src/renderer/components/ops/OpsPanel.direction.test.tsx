@@ -122,11 +122,14 @@ describe('OpsPanel 方向域', () => {
     await waitFor(() => {
       expect(screen.getByText('白天露营装备实测')).toBeInTheDocument();
     });
-    expect(screen.getByText('想让人记住我们懂露营装备')).toBeInTheDocument();
+    // 副标题带「原话：」前缀（设计稿同款），所以按子串取。
+    expect(screen.getByText(/想让人记住我们懂露营装备/)).toBeInTheDocument();
     // 没立方向的平台也要出现，否则「这个号没定义过」在界面上根本不可见。
     // 「定稿进度」卡现在也按平台列行（没定稿的平台占一行空值行），平台名在
     // 整页里不止出现一次，所以断言必须落在方向列表上，不能全文唯一匹配。
-    const poolPlatforms = Array.from(document.querySelectorAll('.ops-dirs > li .n')).map(
+    // 行尾平台名用 `.r`（文字版右列，14px/600）而不是 `.n`（serif 16px 数值列）：
+    // 这一列印的是「抖音」这种汉字，套数值列的衬线大字会比标题还大一档。
+    const poolPlatforms = Array.from(document.querySelectorAll('.ops-dirs > li .r')).map(
       (el) => el.textContent,
     );
     expect(poolPlatforms).toContain('小红书');
@@ -147,7 +150,7 @@ describe('OpsPanel 方向域', () => {
 
     // 行的身份是平台，不是标题：两行没写方向的平台标题都是「还没写方向」，
     // 拿标题去重会把它们当成同一行。要断言的是每个平台只出现一次。
-    const platforms = rows.map((li) => li.querySelector('.n')?.textContent);
+    const platforms = rows.map((li) => li.querySelector('.r')?.textContent);
     expect(platforms).toEqual(['B站', '小红书', '抖音']);
   });
 
@@ -157,6 +160,10 @@ describe('OpsPanel 方向域', () => {
     renderPanel();
 
     (await screen.findByRole('tab', { name: '方向' })).click();
+    // 已结构化的行默认折叠（设计稿行为，行内动作收在折叠区里）：先展开。
+    const toggle = await screen.findByRole('button', { name: '白天露营装备实测' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
     // 已有的方向按钮叫「改方向原话」，没写过的叫「写方向」——点已有的那条，
     // 才能验证表单把原话回填了。
     await user.click(await screen.findByRole('button', { name: '改方向原话' }));

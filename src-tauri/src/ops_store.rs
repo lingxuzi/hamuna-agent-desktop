@@ -417,6 +417,12 @@ pub struct OpsAsset {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpsReviewMetrics {
+    /// 曝光量。`None` = 平台不给这个指标。
+    ///
+    /// 和 `views` 是两个口径：曝光是推出去，播放是点进来看。点评率（views / impressions）
+    /// 是复盘把「没给量」和「给了量但没人点」分开的唯一依据。
+    #[serde(default)]
+    pub impressions: Option<u64>,
     #[serde(default)]
     pub views: u64,
     #[serde(default)]
@@ -4607,6 +4613,7 @@ mod tests {
             platform: "douyin".to_string(),
             published_at: "2026-11-01T09:00:00".to_string(),
             metrics: OpsReviewMetrics {
+                impressions: Some(2000),
                 views: 100,
                 likes: 10,
                 comments: 2,
@@ -4621,7 +4628,7 @@ mod tests {
         };
         upsert_item(&ws, upsert(OpsItemKind::Review, &review)).expect("seed");
 
-        // 只改播放量：其余五个指标与完播率必须留着。
+        // 只改播放量：其余指标（曝光 / 赞 / 评 / 转 / 藏 / 涨粉 / 完播）必须留着。
         let patch = serde_json::json!({
             "kind": "review",
             "id": "r1",
@@ -4632,6 +4639,11 @@ mod tests {
 
         assert_eq!(state.reviews[0].metrics.views, 900);
         assert_eq!(state.reviews[0].metrics.likes, 10);
+        assert_eq!(
+            state.reviews[0].metrics.impressions,
+            Some(2000),
+            "曝光量没在补丁里，不能被抹成 None"
+        );
         assert_eq!(state.reviews[0].metrics.completion_rate, Some(0.4));
         let _ = fs::remove_dir_all(&ws);
     }

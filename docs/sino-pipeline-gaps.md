@@ -37,13 +37,13 @@ signal（热点）是 topic 的输入，排在其前。
 | 阶段 | skill | 缺口 | 状态 |
 |---|---|---|---|
 | 0. Intake 物料入库 | `ops-intake` | — | ✅ 已闭合（`4052ab47`） |
-| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`） |
+| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验） |
 | 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
 | 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判 | ✅ 已闭合（四门 → 三硬门 随 H7 同步） |
 | 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，随包 lemo + §〇 路由表，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
 | 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验） |
-| 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算 | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证） |
+| 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算<br>**G31** 复盘没有曝光量，判不出「平台没给量」还是「给了量没人点」 | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证）<br>✅ G31（2026-12-08，曝光字段 + 点击率 + 漏斗判据；面板录入与单作品曝光端点未落） |
 | 横切 · 无人值守 | 设置页 + `ops-pipeline` | **G19** 无人值守时整条链走不到发布；沉淀进不了选题；开关可被自我授权、关掉后不停<br>**G19c** 授权是全局的、面板无处可拨、评论采集没有入口<br>**G19d** 拨了开关不生效，要等下次切 Tab | ✅ 已闭合（2026-12-05，见 G19）<br>✅ 已闭合（2026-12-05，见 G19「修正」）<br>✅ 已闭合（2026-12-05，见 G19「拨开关即时生效」） |
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
 | 横切 | 受众画像 | **G28** 画像只有「用户自己说的一句话」，没有从数据读到的受众；也没有「会过期」的意识 | ✅ G28 框架（2026-12-07，`audience-profile.md` 落成；数据源仍缺，见条目） |
@@ -2238,6 +2238,93 @@ Global Sidecar 把 `/tmp/hamuna-global-<pid>` 当工作区传给 Node，pid 一�
 抖音来自 web 评论接口公开结构），**本项目没在真机页面上验证过**。第一次采样后要把实际字段名
 回填 `PLATFORM_SHAPES` 并删掉文件头的 ⚠️。详情页 DOM 选择器在各平台也有差异，
 未实测前不改 `bench-find` 的实现路径。
+
+---
+
+### G30 · 对标视频只读到「开头钩子」，拆不到镜头级，也沉淀不成可复刻配方 ✅ 已闭合（2026-12-08）
+
+**G21 遗留的那半**：G21 闭合了「能把原片下进工作区」，然后停在一句「**抽帧还没有动词**」——
+原片到手，却没有确定性的一步把它切成镜头，于是「这条 15 秒塞了 8 个镜头」只好靠人手工 ffmpeg。
+镜头数正是判断「是不是快剪」的依据；依据走样，结论就跟着走样。
+
+单开一条而不是挂 G21 下：G21 是「能下原片」，G30 是「能拆到镜头级并产出可复刻配方」，是两层能力。
+
+**触发条件**（用户 2026-12-08 拍板）：每轮对标分析里，对每个对标账号，拆它**最近 7 天发布、
+且互动量 ≥ 该号近 30 天中位数 3 倍**的视频作品。不是用户点名才拆。
+
+**落点**：
+
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/frames.mjs`（新）：
+  一趟 ffmpeg 同时拿时长与切点（`select='gt(scene,0.3)',showinfo`，切点从 stderr 的 `pts_time:`
+  解析），再逐镜中点取帧。`parseScan` / `buildShots` 是导出纯函数，import 守卫防止测试时触发 CLI。
+  **不新增 `hamuna media frames` 动词**：那要改 7 处 CLI 代码 + 3 处版本 bump，而抽帧的输出结构
+  （阈值、代表帧策略、逐镜字段）还要在真实视频上迭代几轮；`hamuna.ts` 又是本仓库并发热点。
+  references 下的脚本随模板同步，零 CLI surface 变化 —— 与 `tile.mjs` / `scoring.mjs` /
+  `scan-comments.mjs` 同一范式。
+- `references/video-decomposition.md`（新）：rea-video 四步（memory → survey → decompose → summary）、
+  videomd taxonomy（production 11 / camera 6 / overlays 三组 / flags 2）、通道映射、
+  拆解包三文件格式、换皮边界、帧处置。
+- `references/work-deconstruction.md`：§4 红线按「**搬运是复用了别人的字节**」重写 ——
+  结构、节奏、构图关系、字幕版式**描述**可带走，原始像素 / 音轨 / 字体文件 / 他人实拍片段不可带；
+  五层表第五层从 ❌ 改 ✅ 按需；§6 从「问人三个问题」改成写死的 7 日 × 3 倍触发。
+- `SKILL.md`：新增「视频逐镜拆解（每轮对标分析自动做）」一节。
+- `CLAUDE.md`：工作区结构树加 `ops/refs/`（拆解包，纯文字，运行时创建）。
+- 拆解包落 `ops/refs/<platform>-<workId>/`，**不进台账**（`ops add` 无对应 kind），
+  **不改模板 manifest**：`ops` 整个是 `userOwned`，写进模板也不会同步到已有工作区；拆解包是数据
+  产物，和 `ops/assets/` 一样由 Agent 自己建。逐镜事实进 `ops/refs/`，跨条规律进 `rules` ——
+  两者过期速度不同（规律 30 天，事实不会变），混着放会把事实一起丢掉。
+- 测试：`scripts/sino-video-frames.unit.test.ts`（新，11 例，只测纯函数不 spawn ffmpeg）；
+  `scripts/sino-template-references.unit.test.ts` 登记第四个上游 rea-video + 新文件。
+
+**未验证**：`frames.mjs` 只用 ffmpeg 合成的三段纯色视频冒烟过（切点 2s / 4s，三镜三帧），
+**没在真抖音视频上跑过** —— 真实片子的转场、闪白、片尾黑场造成的假切点分布，只能实测后调阈值
+默认值。拆解包的三文件格式也还只是设计，第一条真拆出来的包会暴露字段够不够。
+
+### G31 · 复盘只有播放之后的数，判不出「没给量」还是「没人点」 ✅ 已闭合（2026-12-08；曝光端点未实测）
+
+`OpsReviewMetrics` 原来从 `views` 起才有值，没有曝光量。于是复盘只能说「这条播放低」，
+说不了「平台没推它」和「推了但没人点」中的哪一种。这两件事的修法完全相反：前者要换选题、
+换发布时段，后者才轮到改封面。
+
+外部方法论（media-analyzer 的数据复盘诊断）里的交叉判据正是靠「播放低 + 点击率高」这类组合
+做排除。缺曝光时，那套判据退化成猜测，所以本轮把曝光采进来。
+
+**为什么只加 `impressions`，不加 `ctr` 字段**：点击率 = 播放 ÷ 曝光，是派生量。存下来就有两个
+可能不同步的真值（平台口径的 CTR 与派生值），而复盘要的是一个确定口径。派生在 `scoring.mjs`
+里做，台账只存原始数。
+
+**落点**：
+
+- `src/shared/ops.ts`：`OpsReviewMetrics.impressions: number | null`。
+  用 `null` 不用 0，理由同 `completionRate` —— 0 是「推了但没人看见」，`null` 是「平台不给」。
+- `src-tauri/src/ops_store.rs`：`impressions: Option<u64>`。老数据缺这个字段时 `#[serde(default)]`
+  给 `None`；补丁合并测试加了一条断言，确认只改 `views` 不会把 `impressions` 抹掉。
+- `src/cli/hamuna.ts`：review flag 表加 `--impressions`（进 `metrics` 组）。
+  同步 bump `CLI_VERSION` 84 → 85，`bundled-skills/hamuna-cli/SKILL.md` 的示例补上这个 flag，
+  `SYSTEM_SKILLS_VERSION` 111 → 112。
+- `references/scoring.mjs`：`ctrPct()`（分母是曝光，曝光为 `null` / 0 时给 `null`）；
+  每条 item 带 `ctrPct`，平台组带 `medianCtrPct` / `avgCtrPct` / `ctrSamples` /
+  `medianImpressions` / `impressionSamples`。**中位数只在采到曝光的那几条里算**，
+  把没采到的折成 0 会把中位数拉低。
+- `ops-review/SKILL.md`：新增「漏斗交叉判据」一节（曝光 → 点击率 → 完播率 → 互动率，
+  最先低于该号中位的那一段才是瓶颈），数据口径表加曝光量一行。
+- `references/scoring-and-benchmarks.md`：新增第六节，写清四段的公式与「为什么必须先比前一段」；
+  原六 / 七节顺延为七 / 八。
+- `references/platform-metrics.md`：新增「曝光量」一节，明确**单作品的曝光端点还没有**，
+  给了现场找端点的流程与候选字段名（全部标注未核实）。
+- `agent-templates/sino/CLAUDE.md` CLI 速查表的 review 行补 `--impressions`；
+  `.claude/rules/05-OPS.md` 数字口径表加一行。
+- 测试：`scripts/sino-review-scoring.unit.test.ts` 加 3 例（逐条 CTR / 组内中位数分母 /
+  曝光为 0 给 `null`），共 30 例。
+
+**没做**：面板上的录入框与展示（`OpsForms.tsx` / `OpsCards.tsx` / `ops-derive.ts`）。
+这三个文件当时有并行的未提交改动，本轮只开了 CLI 通道 —— Agent 能采、能算，人暂时只能通过
+CLI 录。补面板是下一步，不是遗漏。
+
+**未验证**：抖音单作品的曝光端点。`platform-metrics.md` 里已有的
+`/janus/douyin/creator/data/overview/dashboard` 是**账号级日指标**，`work_list` 也不带曝光。
+真机登录后要在作品数据详情页找一次，找到再回填字段名。在那之前，曝光采不到就是 `null`，
+交叉判据自动退化成后三段。
 
 ---
 

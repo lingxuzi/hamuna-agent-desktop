@@ -11,6 +11,7 @@
 //  6. **一键分析面板自己调模型、逐张来** —— 不经 Agent、不批量塞多图；只挑
 //     没描述的、模型读得了的格式。
 
+import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   dirExpand: vi.fn(),
   copyPaths: vi.fn(),
   readFileAsBlobUrl: vi.fn(),
+  readThumbnail: vi.fn(),
   dialogOpen: vi.fn(),
   upsert: vi.fn(),
   apiPost: vi.fn(),
@@ -33,6 +35,7 @@ const fileService = {
   dirExpand: mocks.dirExpand,
   copyPaths: mocks.copyPaths,
   readFileAsBlobUrl: mocks.readFileAsBlobUrl,
+  readThumbnail: mocks.readThumbnail,
 };
 vi.mock('@/hooks/useWorkspaceFileService', () => ({
   useWorkspaceFileService: () => fileService,
@@ -43,6 +46,26 @@ vi.mock('./opsWrite', () => ({
   opsErrorMessage: (err: unknown) => String(err),
 }));
 vi.mock('@/components/Toast', () => ({ useToastOptional: () => null }));
+// jsdom 量不出高度，真实 Virtuoso 会渲染 0 行。这里退化成全量渲染：
+// 断言的是「列表里有什么」，不是「滚到第几行才渲染」。
+vi.mock('react-virtuoso', () => {
+  function MockVirtuoso<T>({
+    data,
+    itemContent,
+  }: {
+    data: T[];
+    itemContent: (index: number, item: T) => ReactNode;
+  }) {
+    return (
+      <>
+        {data.map((item, index) => (
+          <div key={index}>{itemContent(index, item)}</div>
+        ))}
+      </>
+    );
+  }
+  return { Virtuoso: MockVirtuoso };
+});
 // Tab 作用域的 sidecar：一键分析直接调 /api/admin/vision/analyze，不经 Agent。
 vi.mock('@/context/TabContext', async () => {
   const actual = await vi.importActual<typeof import('@/context/TabContext')>('@/context/TabContext');
@@ -78,6 +101,8 @@ describe('OpsMaterials', () => {
     mocks.upsert.mockResolvedValue({ state: {}, id: 'x' });
     mocks.apiPost.mockReset();
     mocks.readFileAsBlobUrl.mockRejectedValue(new Error('not an image'));
+    mocks.readThumbnail.mockReset();
+    mocks.readThumbnail.mockResolvedValue({ dataUrl: 'data:image/jpeg;base64,AA==' });
     await i18n.changeLanguage('zh-CN');
   });
 
@@ -93,6 +118,21 @@ describe('OpsMaterials', () => {
     expect(mocks.dirExpand).toHaveBeenCalledWith({ path: 'ops/materials' });
     const names = screen.getAllByTitle(/^(batch|cover\.png)$/).map((el) => el.textContent);
     expect(names).toEqual(['batch', 'cover.png']);
+  });
+
+  it('缩略图只取可视窗口附近，不整库取', async () => {
+    const files = Array.from({ length: 300 }, (_, i) =>
+      node(`img-${String(i).padStart(3, '0')}.jpg`, 'file'),
+    );
+    mocks.dirExpand.mockResolvedValue({ children: files, loaded: true });
+
+    render(<OpsMaterials workspace={WORKSPACE} materials={[]} />);
+
+    await screen.findByText('img-000.jpg');
+    await waitFor(() => expect(mocks.readThumbnail).toHaveBeenCalled());
+    // 虚拟滚动之后上限不再写死 200，而是跟着可视窗口走：首屏 25 行 + 上下
+    // 各 40 行缓冲，300 张里只会要这一小段。
+    expect(mocks.readThumbnail.mock.calls.length).toBeLessThan(100);
   });
 
   it('目录不存在时出空态，不报错', async () => {

@@ -53,6 +53,9 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
         <span className="ops-meta">{t('ops.settings.scope')}</span>
       </div>
       <p className="ops-acc-scope">{t('ops.settings.scopeHint')}</p>
+      {/* 这条进「继承」提示站在设置清单**上方**：先说清「你现在看到的是全局默认」，
+          再读那四行；写在卡底的话，用户已经按着本工作区的设定看完了整页。 */}
+      {inherited && <p className="ops-settings-inherited">{t('ops.settings.inherited')}</p>}
 
       <div className="ops-settings-list">
         {/* 形态授权是窄的、可为真的独立一格：只让 Agent 自己定形态（决定这一轮
@@ -92,7 +95,7 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
       {/* 旋钮跟开关同存亡：关着的时候整块压暗，避免「调了刻度却不生效」。 */}
       <div className="ops-settings-scan" data-enabled={settings.autoFetchComments}>
         <h3>{t('ops.settings.scan.title')}</h3>
-        <div className="ops-form-grid">
+        <div className="ops-settings-scan-grid">
           <ScanField
             label={t('ops.settings.scan.benchmarkWorks')}
             value={settings.commentScan.benchmarkWorks}
@@ -112,7 +115,6 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
             onCommit={(next) => void write({ commentScan: { ...settings.commentScan, intervalHours: next } })}
           />
         </div>
-        {inherited && <p className="ops-form-hint">{t('ops.settings.inherited')}</p>}
       </div>
     </section>
   );
