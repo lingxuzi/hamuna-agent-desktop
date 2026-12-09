@@ -226,7 +226,7 @@ if [[ "$SOURCE" == "riedl" ]]; then
     done
 else
     # BtbN：release 根目录的 checksums.sha256 覆盖同批所有资产。
-    base="https://github.com/BtbN/FFmpeg-Builds/releases/latest/download"
+    base="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/latest/download"
     log_info "下载 ${BTBN_ASSET}..."
     if ! curl -fsSL --retry 3 --retry-delay 2 --max-time 900 \
             -o "${TMP_DIR}/${BTBN_ASSET}" "${base}/${BTBN_ASSET}"; then

@@ -264,7 +264,7 @@ try {
         Write-Host "  ffmpeg OK" -ForegroundColor Green
     } catch {
         Write-Host "  ffmpeg 准备失败: $_" -ForegroundColor Red
-        Write-Host "    检查网络连通性: curl -I https://github.com/BtbN/FFmpeg-Builds/releases/latest" -ForegroundColor Yellow
+        Write-Host "    检查网络连通性: curl -I https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/latest" -ForegroundColor Yellow
         throw
     }
 

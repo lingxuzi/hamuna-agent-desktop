@@ -53,7 +53,7 @@ Windows 用 `scripts\download_ffmpeg.ps1 -Target x86_64-pc-windows-msvc`。
 - **macOS** — [ffmpeg.martin-riedl.de](https://ffmpeg.martin-riedl.de) 的静态构建。
   脚本先把 `redirect/latest/...` 解析成版本化 URL，再从同目录取 `.sha256`。
   版本化 URL 把「这次下到的是哪个构建」钉死，不随上游发版漂移。
-- **Windows（x64 与 arm64）/ Linux** — [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)
+- **Windows（x64 与 arm64）/ Linux** — [FFmpeg-Builds/FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds)
   的 gpl 构建。release 根目录有 `checksums.sha256`，一次下载同时装 ffmpeg 与 ffprobe。
   Windows x64 一度考虑 gyan.dev essentials（106MB/个，比 BtbN 的 173MB 小 39%），
   2026-12-04 实测单连接只有 ~11KB/s、119MB 要三小时，构建脚本等不起；BtbN 走

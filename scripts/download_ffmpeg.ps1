@@ -43,7 +43,7 @@ switch ($Target) {
     }
 }
 
-$BaseUrl      = "https://github.com/BtbN/FFmpeg-Builds/releases/latest/download"
+$BaseUrl      = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/latest/download"
 $FfmpegOut    = Join-Path $BinariesDir "ffmpeg-$Target.exe"
 $FfprobeOut   = Join-Path $BinariesDir "ffprobe-$Target.exe"
 $LicenseOut   = Join-Path $BinariesDir "FFMPEG-LICENSE.txt"
