@@ -61,7 +61,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **R2** | 复盘的互动率 / 爆款组 / 提升倍数全靠 Agent 心算，结论没有分母 | 🚧 进行中 | 确定性算分层已落成 `ops-review/references/scoring.mjs`（去重 / 分组 / 爆款组 / 样本量门），方法论在 `references/scoring-and-benchmarks.md`；**未用真实复盘数据验证**，面板也没接这层指标。详见下方 R2 条目。 |
 | **G20** | 采完不关浏览器：agent 侧根本没有 close 入口 | ✅ 已闭合（2026-12-05） | 三层都缺：CLI 无 `close` 动词、Sidecar 无 `close` 分支、Rust Management API 无 `/api/browser/close`。唯一的兜底是 idle reaper，而它**只收隐藏采集器**（面板永不回收、被板子接管的采集器也不回收）。详见下方 G20 条目。 |
 | **G32** | 对标拆解到「能改写成一句 `--angle`」就停，没有承接进 produce；图文爆款没有下载与版式拆解流程 | 🚧 进行中（2026-12-09，图文流程与 produce 承接已落，真跑未验） | 用户 2026-12-09 提出：图文直接下载分析，视频下载逆向拆解后按账号方向改写重生成。视频侧已有（`browser download` + `frames.mjs` + `video-decomposition.md`），其方法论来源就是 **rea-video**（`JuneYaooo/rea-video`）的四步 pipeline，已内化、不额外装 skill。图文流程已补进 `work-deconstruction.md` 第七节，`ops-produce` 已承接「可借」骨架。红线：只取骨架，字节不复用。**剩下真跑验证**（需 App + 登录态）。详见下方 G32 条目。 |
-| **G33** | 拆解产物没有 TTL，脚本与 AI 味规则两处断链 | 🚧 进行中（2026-12-09，文档闭合 + App 侧强制清理已落，真跑未验） | 用户 2026-12-09 提出三件事：① 拆解产物定时清 ② 生成前必须先出内容脚本 ③ 整合 shuorenhua 去 AI 味。落点：`ops-pipeline` 加 7 天 TTL 清理节 + `ops_store.rs::read_state` 顺带 `gc_benchmark_refs`（不再只靠 Agent 记得）；`ops-produce` 加「脚本定稿前不许生成」+ 无人值守自审；`ai-flavor-gate.md` 加保真层并优先于词表。详见下方 G33 条目。 |
+| **G33** | 拆解产物没有 TTL，脚本与 AI 味规则两处断链 | 🚧 进行中（2026-12-09，文档闭合 + App 侧强制清理已落，真跑未验） | 用户 2026-12-09 提出三件事：① 拆解产物定时清 ② 生成前必须先出内容脚本 ③ 整合 shuorenhua 去 AI 味。落点：`ops-pipeline` 加 7 天 TTL 清理节 + `ops_store.rs::read_state` 顺带 `gc_benchmark_refs`（不再只靠 Agent 记得）；`ops-produce` 加「脚本定稿前不许生成」+ 无人值守自审；`ai-flavor-gate.md` 第一层真的调用 shuorenhua，`ops/assets/<id>.copy.md` 成为文案基稿，`ops-publish` 上传的标题 / 正文逐字取自它（`copy-consistency.md`）。详见下方 G33 条目。 |
 | **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「新开一轮需要检查旧轮次是否完成，如果未完成必须询问用户是否要 drop 还是继续」。判据只能落在 `conclusion` + `blockedOn`（run 没有 status 字段）。落点：`ops-pipeline`「每一轮是一张 run」新增三路分支（补写 / 问人 / 无人值守不新开不作废）+ 「作废不是 `remove run`」；sino `CLAUDE.md` 加同一道闸。详见下方 G34 条目。 |
 | **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
 
@@ -762,7 +762,8 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 |---|---|---|
 | 1 | `ops-pipeline/SKILL.md`「每轮开跑前：清过期拆解产物」：`ops/refs/` 与 `hamuna_files/temp/benchv/` 两处，mtime > 7 天即删，删前确认结论已进台账 | 清理点选**每轮开跑前**而不是拆完立刻删：结论落台账之前删包，这一轮取证就失去复核材料。两个目录都列，是因为只清一处会漏掉另一半（文字包 / 原片与抽帧），而原片和帧是别人的版权素材，TTL 是兜底 |
 | 2 | `ops-produce/SKILL.md`「先规划，再动手」：脚本定稿前不许生成任何图片 / 视频 / 音频；脚本过合规关 + 去 AI 味门；无人值守分支自审两道门即进，并把「依据哪几条」写进汇报 | 脚本先行是**花钱前**的唯一闸门 —— 图片按张、视频按秒计费，文字改一遍不花钱。无人值守本条与「等人确认」直接冲突，解法是把确认人从「人」换成「门」，而不是新开一条免检通道 |
-| 3 | `ops-produce/references/ai-flavor-gate.md` 新增「第一层：保真（先于词表）」，来源 shuorenhua v2.8.0；词表降为候选；冲突时保真层赢 | shuorenhua 的核心恰恰是**反对按词表机械替换**：删「首先 / 值得注意的是」经常顺带删掉事实、条件、责任归属。原文件以词表为主，直接叠加会形成两套互斥判据，所以把保真升为第一层、词表降为候选，而不是新增第三套规则 |
+| 3 | `ops-produce/references/ai-flavor-gate.md` 新增「第一层：真的跑一遍 shuorenhua」+ 原保真判据降为「第二层」；词表是候选；冲突时保真层赢 | shuorenhua 的核心是**反对按词表机械替换**（删「首先 / 值得注意的是」会顺带删事实、条件、责任归属）。第一版只把它的判据抄进文件、没写「去开 agent 执行」—— 用户 2026-12-09 随后收紧：「要真的调用 shuorenhua skill 优化内容文案，包括最终 publish 上传的标题和正文部分」。所以加第一层（开 agent 跑 `~/.hamuna/skills/shuorenhua`、产出即定稿、不再自己润），保真层留作验收器 |
+| 4 | `ops/assets/<assetId>.copy.md` 为文案基稿（`ops-produce` 过完 shuorenhua 写下标题 / 正文 / 话题 / 口播，发布时逐字取）；格式与字节口径在 `ops-publish/references/copy-consistency.md`；`ops-publish` 第 5 步写明哪个框送哪一轮、话题不送、「最终发布稿」节回写 | 三种内容（脚本念的、卡片印的、平台框里的）各写各的，改一处漏两处；平台上的字复盘读不到。抖音标题框按**字节**计（0/20，汉字占 3），`copy.md` 量过的长度和框里能放下的不是一个数 —— 截断要回 produce 改，不在发布现场改 |
 
 **App 侧强制清理（A，2026-12-09 补）**：TTL 不再只靠 Agent 记得。
 
@@ -773,9 +774,10 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 | 清理范围 | `ops/refs/` 与 `hamuna_files/temp/benchv/` 下 mtime 超过 TTL 的条目；`symlink_metadata` + `is_symlink()` 跳过链接，不跟随 |
 | 可测内核 | `gc_benchmark_refs_before(workspace_root, cutoff)`，cutoff 由测试给（Rust std 改不了 mtime，不为一条删除规则引依赖） |
 
-**回归护栏**：`scripts/sino-template-references.unit.test.ts` 新增 6 条断言（66 tests：
-TTL 文案 / 脚本先行 / 保真层 / 取证通道 / 图文流程 / Rust 与文档同数），另有 2 条 Rust 单测
-（`gc_removes_expired_ref_dirs_only` / `gc_skips_symlinks`）。
+**回归护栏**：`scripts/sino-template-references.unit.test.ts` 更新「去 AI 味是真的调用
+shuorenhua」一条（含第一层 / `~/.hamuna/skills/shuorenhua` / `copy.md` / 发布侧取字 /
+字节口径），70 tests 全绿；另有 2 条 Rust 单测（`gc_removes_expired_ref_dirs_only` /
+`gc_skips_symlinks`）。
 
 **B 的机检（不是真跑）**：用脏 plan 样例喂 `content-guard.mjs`，命中 api-key / internal-path /
 env-name 三条 BLOCK，退出码 7；干净样例退出码 0。这只证明机器判据有效，**不证明** Agent 在

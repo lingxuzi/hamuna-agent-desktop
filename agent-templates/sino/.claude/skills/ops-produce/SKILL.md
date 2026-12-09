@@ -126,13 +126,19 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 `text_only` 的 `outline` + 正文。**不许写「这里讲三个点」这种占位** —— 脚本要能原样拿去念、
 拿去排版。
 
+**写完的第一件事是跑 `shuorenhua`，不是自查。** AIGC 生成器（包括我）的默认文风就是 AI 味
+本身 —— 绕过它先写、再自己「去」一遍，等于用一把不准的尺子量它。先草稿 → 过
+`references/ai-flavor-gate.md` 第一层（真的调用 `~/.hamuna/skills/shuorenhua`）→ 产出即为
+**文案基稿**，写进 `ops/assets/<assetId>.copy.md`，版式 / 分镜都从它出发。发布时上传的
+标题和正文**逐字**取自这份基稿，发布前再跑一遍（见 `ops-publish` 第 5 步）。
+
 - 读 `topic.note` / `topic.angle`，在 `03-USER.md` 里确认受众和口吻（用户没写就用中性口吻，不自作主张加人设）。
 - `topic.note` 里有对标拆解的「可借」时，plan 必须写明借了哪条骨架、换掉了什么；没有可借就明说
   「从零起」。借的是骨架，字节不借 —— 判据见
   `../ops-benchmark-analysis/references/work-deconstruction.md` 第四节（视频）与第七节（图文）。
 - 按 `form` 出一份 plan，写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
 - **脚本过两道门：合规关 + 去 AI 味门**，都过了才往下走。见下面「合规关跑两次」与
-  `references/ai-flavor-gate.md` —— 不过就自己改，改到过为止。
+  `references/ai-flavor-gate.md` —— 不过就重喂 `shuorenhua`，改到过为止。
 - **有人在的会话**：把 plan 摘要报给人，等确认后再开做。
 - **无人值守**（`settings.autoRun`、定时任务、IM 轮次）：没有人回答确认。脚本自审两道门
   过了就直接进制作；把「自审通过、依据哪几条」写进这一轮的汇报，卡在门上的写明卡在哪。
@@ -204,7 +210,7 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
    查不出版式塌掉。
 6. **缺真实素材就停**：要不来产品图就报人「缺 X」，不要拿生成图顶替。
    **需要真实视频展示的，图文做不了，停下报人并给出拍摄方法**（拍什么、多长、什么画幅）。
-7. 过质量闸：`ai-flavor-gate.md` + `quality-gate.md`。命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，改完再往下。
+7. 过质量闸：`ai-flavor-gate.md`（先跑 `shuorenhua` 得到 `copy.md`，正文与 `title` 都取自它）+ `quality-gate.md`。命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，重喂 `shuorenhua` 再往下。
 
 完整规则、画布换算表、能用 / 不能用的 huashu 脚本清单见 `generation-channels.md` §3.9。
 
@@ -212,7 +218,7 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 1. 结构：`copy-structure-templates.md` 选长文骨架，`copy-frameworks.md` 定论证方式。
 2. 正文：按 outline 写，章节之间要有过渡，不要 bullet 拼盘。知乎 / 公众号口径分别看 `platform-profiles.md`。
-3. 过质量闸：同上。长文额外看事实密度和段落节奏。
+3. 过质量闸：同上（先跑 `shuorenhua` 得到 `copy.md`，plan 的 `title` / `body` 逐字取自它）。长文额外看事实密度和段落节奏。
 
 ### `video_aigc`
 
@@ -267,7 +273,10 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 ## 产物放哪
 
-素材落盘到 `ops/assets/<assetId>/`（相对工作区）。plan 在 `ops/assets/<assetId>.plan.json`。`hamuna ops update asset` 只改台账字段，**不负责搬文件**。
+素材落盘到 `ops/assets/<assetId>/`（相对工作区）。plan 在 `ops/assets/<assetId>.plan.json`。
+**`ops/assets/<assetId>.copy.md` 是文案基稿**：过完 `shuorenhua` 的标题 / 正文 / 话题，
+发布时上传的文字逐字取自它（格式与发布侧写入规则见 `../ops-publish/references/copy-consistency.md`）。
+`hamuna ops update asset` 只改台账字段，**不负责搬文件**。
 
 ## 更新台账
 
@@ -334,6 +343,7 @@ hamuna ops update topic --id <topicId> --status produced
 - 标题 / 正文 / 话题符合 `platform-profiles.md` 对应平台口径；硬上限已用 `hamuna platforms <id> --json` 核过。
 - 封面 / 首帧缩略图可读（小字在手机上看得清）。
 - 事实、数字、引述有来源；没有就别写死。
+- 标题 / 正文 / 话题逐字来自 `ops/assets/<assetId>.copy.md`（过过 `shuorenhua`）；`copy.md` 与实际交付一致。
 - AI 味、禁用句式、结构套路过了对应闸门。
 - 画幅 / 时长 / 文件格式符合平台要求（拿不准就现场看发布页）。
 

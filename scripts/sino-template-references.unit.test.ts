@@ -1486,22 +1486,46 @@ describe('sino 方法论文件的出处', () => {
     expect(skill).toMatch(/自审通过、依据哪几条/);
   });
 
-  it('去 AI 味先过保真层 —— 词表降为候选，不许机械替换', () => {
-    // 用户原话（2026-12-09）：「整合 shuorenhua 这个 skill 去内容脚本 AI 味」。
-    // shuorenhua v2.8.0 的核心恰恰是**反对按词表替换**：删「首先 / 值得注意的是」
-    // 这类词经常顺带删掉事实、条件、责任归属。
+  it('去 AI 味是真的调用 shuorenhua，保真层只做验收 —— 词表是候选', () => {
+    // 用户原话（2026-12-09）：「整合 shuorenhua 这个 skill 去内容脚本 AI 味」，
+    // 随后收紧：「要真的调用 shuorenhua skill 优化内容文案，包括最终 publish 上传的
+    // 标题和正文部分」。
     //
-    // 所以不是新增第三套规则，而是把保真判据升到词表之前，词表降为候选。
-    // 「冲突时保真层赢」这一句少了，两份规则就变成平级，Agent 会按命中次数改稿。
+    // 第一版把 shuorenhua 的保真判据抄进 ai-flavor-gate.md 就收手了 —— 那不是调用，
+    // 是「我眼中的 shuorenhua」。读 SKILL.md 记住几条原则再自己改，和开一个 agent 真的
+    // 跑一遍，产出会越差越远。缺口就在「没有一句写着去开 agent」。
+    //
+    // 同时钉住发布侧：上传的标题 / 正文只能取自 copy.md（过完 shuorenhua 的那份），
+    // 不在这里再写一遍 —— 否则台上传的和本地记的是两段字，复盘读不到平台上的原文。
     const gate = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'),
       'utf8',
     );
-    expect(gate).toMatch(/## 第一层：保真（先于词表）/);
-    expect(gate).toMatch(/shuorenhua/);
+    expect(gate).toMatch(/## 第一层：真的跑一遍 shuorenhua/);
+    expect(gate).toMatch(/~\/.hamuna\/skills\/shuorenhua/);
+    expect(gate).toMatch(/真的把 `shuorenhua` skill 跑一遍/);
+    expect(gate).toMatch(/重新喂/);
+    expect(gate).toMatch(/## 第二层：保真/);
     expect(gate).toMatch(/这一层是判据，词表是候选/);
     expect(gate).toMatch(/不许按词表机械替换/);
-    expect(gate).toMatch(/与上面的保真层冲突时，保真层赢/);
+
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toMatch(/写完的第一件事是跑 `shuorenhua`/);
+    expect(produce).toMatch(/ops\/assets\/<assetId>\.copy\.md/);
+
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toMatch(/ops\/assets\/<assetId>\.copy\.md/);
+    expect(publish).toMatch(/作品标题、描述里的正文/);
+    expect(publish).toMatch(/送 `shuorenhua` 的轮次/);
+
+    const consistency = readFileSync(
+      join(SKILLS_ROOT, 'ops-publish/references/copy-consistency.md'),
+      'utf8',
+    );
+    expect(consistency).toMatch(/## 最终发布稿/);
+    expect(consistency).toMatch(/没写「最终发布稿」节 = 没发过/);
+    // 抖音标题框按字节计 —— 「一句话标题」按字数算没问题，进框就被截。
+    expect(consistency).toMatch(/按\*\*字节\*\*计/);
   });
 
   it('取证通道有优先级，且取证失败 ≠ 没有需求', () => {
