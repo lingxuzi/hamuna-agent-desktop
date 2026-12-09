@@ -33,8 +33,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 5) {
-    window.__hamunaAgentHelpers = 5;
+  if (window.__hamunaAgentHelpers !== 6) {
+    window.__hamunaAgentHelpers = 6;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -334,17 +334,15 @@ const INSTALL_HELPERS: &str = r#"
     // Would a real mouse actually land on this element? A control inside a
     // modal that is covered by a mask still reports a non-zero rect, so
     // visibility alone says "clickable" when the click would hit the overlay.
-    const __hamunaHitTest = (el) => {
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) return false;
+    const __hamunaHitTestPoint = (el, x, y) => {
       // The hit-test surface belongs to the document the element lives in. An
       // element inside a frame is positioned relative to the frame viewport,
       // so the top document would answer with whatever sits at those numbers
       // over there — a wrong hit, read as an overlay covering the target.
       const doc = el.ownerDocument || document;
       const win = __hamunaOwnerWindow(el);
-      const x = Math.min(Math.max(r.left + r.width / 2, 0), Math.max(win.innerWidth - 1, 0));
-      const y = Math.min(Math.max(r.top + r.height / 2, 0), Math.max(win.innerHeight - 1, 0));
+      x = Math.min(Math.max(x, 0), Math.max(win.innerWidth - 1, 0));
+      y = Math.min(Math.max(y, 0), Math.max(win.innerHeight - 1, 0));
       let top = null;
       try { top = doc.elementFromPoint(x, y); } catch (e) { return true; }
       if (!top) return false;
@@ -369,6 +367,196 @@ const INSTALL_HELPERS: &str = r#"
         node = root.host;
       }
       return false;
+    };
+
+    // Centre-point hit test — what `click` has always used, kept as its own
+    // name because the callers that act on a target treat "covered at the
+    // centre" as "the page is not ready for this action".
+    const __hamunaHitTest = (el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return false;
+      return __hamunaHitTestPoint(el, r.left + r.width / 2, r.top + r.height / 2);
+    };
+
+    // ── Role locators (`loc=role:…`) ──────────────────────────
+    // Accessible role + accessible name, the way Playwright's role engine
+    // resolves them. A role locator survives class-name churn (抖音 / 小红书
+    // ship hashed classes that change every release) and is what the agent is
+    // told to prefer; a bare CSS selector against those pages is guesswork.
+    //
+    // Deliberately NOT a Playwright port: roles are implicit-by-tag plus an
+    // explicit `role=` attribute, names come from aria-label → labelledby →
+    // native label → text content, and only `[name]`, `[name*]`, `[name^]`,
+    // `[name$]` and `[name~]` are understood. `r` (the case-sensitivity flag)
+    // is rejected loudly instead of being half-honoured.
+    const __hamunaImplicitRole = (el) => {
+      const tag = String(el.tagName || '').toLowerCase();
+      const explicit = String(__hamunaAttr(el, 'role') || '').toLowerCase().trim();
+      if (explicit) return explicit;
+      if (tag === 'a') return __hamunaAttr(el, 'href') != null ? 'link' : null;
+      if (tag === 'button' || tag === 'summary') return 'button';
+      if (tag === 'textarea') return 'textbox';
+      if (tag === 'select') return (el.multiple || el.size > 1) ? 'listbox' : 'combobox';
+      if (tag === 'option') return 'option';
+      if (tag === 'input') {
+        const t = String(el.type || 'text').toLowerCase();
+        if (t === 'checkbox' || t === 'radio') return t;
+        if (t === 'range') return 'slider';
+        if (t === 'button' || t === 'submit' || t === 'reset' || t === 'image') return 'button';
+        if (t === 'search') return 'searchbox';
+        if (t === 'hidden') return null;
+        return 'textbox';
+      }
+      if (tag === 'img') return String(__hamunaAttr(el, 'alt') || '').trim() !== '' ? 'img' : null;
+      if (/^h[1-6]$/.test(tag)) return 'heading';
+      if (tag === 'nav') return 'navigation';
+      if (tag === 'main') return 'main';
+      if (tag === 'header') return 'banner';
+      if (tag === 'footer') return 'contentinfo';
+      if (tag === 'aside') return 'complementary';
+      if (tag === 'ul' || tag === 'ol') return 'list';
+      if (tag === 'li') return 'listitem';
+      if (tag === 'table') return 'table';
+      if (tag === 'tr') return 'row';
+      if (tag === 'td') return 'cell';
+      if (tag === 'th') return 'columnheader';
+      return null;
+    };
+
+    const __hamunaRoleName = (el) => {
+      const byLabel = String(__hamunaAttr(el, 'aria-label') || '').trim();
+      if (byLabel) return byLabel;
+      const byLabelledBy = String(__hamunaAttr(el, 'aria-labelledby') || '').trim();
+      if (byLabelledBy) {
+        const parts = [];
+        for (const id of byLabelledBy.split(/\s+/)) {
+          if (!id) continue;
+          let ref = null;
+          try { ref = (el.ownerDocument || document).getElementById(id); } catch (e) { ref = null; }
+          if (ref) parts.push(String(ref.textContent || '').trim());
+        }
+        if (parts.length) return parts.join(' ').replace(/\s+/g, ' ').trim();
+      }
+      const alt = String(__hamunaAttr(el, 'alt') || '').trim();
+      if (alt) return alt;
+      const tag = String(el.tagName || '').toLowerCase();
+      // A form control's name is its <label>, placeholder or value — NOT its
+      // ancestors' text, which on a creator backend is the entire toolbar.
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        const label = el.labels && el.labels.length ? String(el.labels[0].textContent || '').trim() : '';
+        if (label) return label;
+        const ph = String(__hamunaAttr(el, 'placeholder') || '').trim();
+        if (ph) return ph;
+        if (tag === 'input' && /^(button|submit|reset)$/i.test(String(el.type || ''))) {
+          return String(el.value || '').trim();
+        }
+        return '';
+      }
+      return String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+    };
+
+    const __hamunaRoleMatches = (el, role, name, flags) => {
+      if (__hamunaImplicitRole(el) !== role) return false;
+      if (!name) return true;
+      let actual = __hamunaRoleName(el);
+      let want = name;
+      if (flags.i) { actual = actual.toLowerCase(); want = want.toLowerCase(); }
+      if (flags.exact) return actual === want;
+      return actual.indexOf(want) !== -1;
+    };
+
+    // `role:button[name="发布"]`, `role:button[name*="发布"]`,
+    // `role:heading[level=2]`, `role:textbox[name^="请输入"] [i]`.
+    // Throws on a parse error or a miss, and names the reason for a miss
+    // (unknown role vs. known role without that name) so the agent does not
+    // retry the same locator.
+    const __hamunaFindByRole = (spec) => {
+      const s = String(spec).trim();
+      if (!s) throw new Error('Empty role locator');
+      const head = /^([a-z][a-z-]*)(?:\s*\[([^\]]*)\])?\s*(\[\s*i\s*\])?\s*$/i.exec(s);
+      if (!head) {
+        throw new Error('Cannot parse role locator "' + s + '". Use role:button[name="发布"] (name, name*=, name^=, name$=, name~=, i).');
+      }
+      const role = head[1].toLowerCase();
+      const attrSpec = head[2] || '';
+      const flags = { exact: true, i: !!head[3] };
+      let name = '';
+      let level = null;
+      if (attrSpec) {
+        // Split on commas that are NOT inside a quoted value. Written as a
+        // walk instead of a regex: quote characters inside a regex literal
+        // make the whole script fail `is_single_expression`, because that
+        // scanner cannot tell a regex from a string.
+        const pieces = [];
+        let cur = '';
+        let quote = '';
+        for (const ch of attrSpec) {
+          if (quote) { cur += ch; if (ch === quote) quote = ''; continue; }
+          if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+          if (ch === ',') { pieces.push(cur); cur = ''; continue; }
+          cur += ch;
+        }
+        pieces.push(cur);
+        for (const raw of pieces) {
+          const piece = raw.trim();
+          if (!piece) continue;
+          if (/^i$/i.test(piece)) { flags.i = true; continue; }
+          if (/^s$/i.test(piece)) { flags.i = false; continue; }
+          if (/^r$/i.test(piece)) throw new Error('Role locator flag "r" (case-sensitive regex name) is not supported — match by substring instead.');
+          const lm = /^(?:level|aria-level)\s*=\s*(\d+)\s*$/i.exec(piece);
+          if (lm) { level = Number(lm[1]); continue; }
+          const keyEq = /^(name|aria-label)\s*([*^$~]?)\s*=\s*([\s\S]*)$/i.exec(piece);
+          if (keyEq) {
+            let val = keyEq[3].trim();
+            const q = val.charAt(0);
+            if ((q === '"' || q === "'") && val.length >= 2 && val.charAt(val.length - 1) === q) {
+              val = val.slice(1, -1);
+            }
+            name = val;
+            flags.exact = keyEq[2] === '';
+            continue;
+          }
+          throw new Error('Unsupported role locator attribute "' + piece + '". Supported: name=, name*=, name^=, name$=, name~=, level=, i, s.');
+        }
+      }
+      const roots = window.__hamunaRoots();
+      const all = [];
+      for (const root of roots) {
+        let list;
+        try { list = root.querySelectorAll('*'); } catch (e) { continue; }
+        for (let i = 0; i < list.length; i += 1) all.push(list[i]);
+      }
+      const cands = [];
+      let broad = 0;
+      for (const el of all) {
+        const t = String(el.tagName || '').toLowerCase();
+        if (t === 'script' || t === 'style' || t === 'noscript' || t === 'template' || t === 'head' || t === 'meta' || t === 'link') continue;
+        if (__hamunaImplicitRole(el) !== role) continue;
+        broad += 1;
+        if (level != null) {
+          const ariaLevel = String(__hamunaAttr(el, 'aria-level') || '');
+          const tagLevel = /^h([1-6])$/i.exec(t) ? t[1] : '';
+          if ((ariaLevel || tagLevel) !== String(level)) continue;
+        }
+        if (!__hamunaRoleMatches(el, role, name, flags)) continue;
+        cands.push(el);
+      }
+      const visible = cands.filter(__hamunaVisible);
+      const pool = visible.length ? visible : cands;
+      if (pool.length === 1) return pool[0];
+      if (pool.length > 1) {
+        // Several matches: prefer the one a pointer can actually reach.
+        const reachable = pool.filter((el) => { try { return __hamunaHitTest(el); } catch (e) { return false; } });
+        if (reachable.length === 1) return reachable[0];
+        const names = (reachable.length ? reachable : pool)
+          .slice(0, 8)
+          .map((el) => '<' + String(el.tagName || '').toLowerCase() + '> "' + __hamunaRoleName(el).slice(0, 40) + '"');
+        throw new Error('Role locator ' + s + ' matches ' + pool.length + ' elements, not one: ' + names.join(' | ') + '. Add a name= or pick one with snapshot + @ref.');
+      }
+      const why = broad === 0
+        ? 'no element on the page has that role'
+        : broad + ' element(s) have role "' + role + '" but none is named "' + name + '"' + (flags.i ? ' (case-insensitive)' : '');
+      throw new Error('Role locator ' + s + ' found nothing: ' + why + '.');
     };
 
     // Rank a candidate for a text query. The job is to pick the button, not
@@ -405,10 +593,43 @@ const INSTALL_HELPERS: &str = r#"
       __hamunaAttr(el, 'title'),
     ].filter(Boolean).join(' ').toLowerCase();
 
+    // Every action verb resolves its target through here, so locators are
+    // understood once: `loc=role:…` / `role:…` (role engine),
+    // `loc=css:…` (explicit CSS), `xpath=…`, anything else is CSS.
+    //
+    // Playwright's alias strips are accepted so a written-for-Playwright
+    // snippet works unchanged. `loc=text:…` is deliberately NOT read as "the
+    // page's text" — that would guess between a name or a label; rejecting it
+    // with the supported forms is more useful than picking one.
     const __hamunaLocateDetailed = (selector, text) => {
       if (selector) {
-        const el = __hamunaFindBySelector(selector);
-        if (!el) throw new Error('No element matches CSS selector: ' + selector);
+        let sel = String(selector).trim();
+        let alias = '';
+        const m = /^loc=([a-z]+):([\s\S]*)$/i.exec(sel);
+        if (m) { alias = m[1].toLowerCase(); sel = m[2].trim(); }
+        if (alias === 'role' || (!alias && /^role:/i.test(sel))) {
+          sel = sel.replace(/^role:/i, '').trim();
+          const el = __hamunaFindByRole(sel);
+          return { el, label: __hamunaLabel(el), matches: [], matchedBy: 'role' };
+        }
+        if (alias && alias !== 'css') {
+          throw new Error('loc=' + alias + ': is not supported here. Use loc=role:…, loc=css:…, xpath=…, text=… or a snapshot @ref.');
+        }
+        if (/^xpath=/i.test(sel)) {
+          const expr = sel.replace(/^xpath=/i, '');
+          let el = null;
+          try {
+            const res = document.evaluate(expr, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);
+            el = res.singleNodeValue;
+          } catch (e) {
+            throw new Error('Bad XPath: ' + String((e && e.message) || e));
+          }
+          if (!el || el.nodeType !== 1) throw new Error('No element matches XPath: ' + expr);
+          return { el, label: __hamunaLabel(el), matches: [], matchedBy: 'xpath' };
+        }
+        sel = sel.replace(/^css=/i, '');
+        const el = __hamunaFindBySelector(sel);
+        if (!el) throw new Error('No element matches CSS selector: ' + sel);
         return { el, label: __hamunaLabel(el), matches: [] };
       }
       if (!text) throw new Error('Either a CSS selector or a text query is required');
@@ -529,7 +750,88 @@ const INSTALL_HELPERS: &str = r#"
     window.__hamunaCenter = __hamunaCenter;
     window.__hamunaPress = __hamunaPress;
     window.__hamunaLocate = (selector, text) => __hamunaLocateDetailed(selector, text).el;
+    window.__hamunaFindByRole = __hamunaFindByRole;
+    window.__hamunaRoleName = __hamunaRoleName;
+    window.__hamunaImplicitRole = __hamunaImplicitRole;
+    window.__hamunaHitTestPoint = __hamunaHitTestPoint;
     window.__hamunaLocateDetailed = __hamunaLocateDetailed;
+    // NOTE: `__hamunaWheelAt` / `__hamunaPaste` are registered next to their
+    // own `const` declarations below. Registering them here would hit the
+    // temporal dead zone and throw before ANY helper is installed.
+
+    // Trackpad/wheel motion at one point, done through a real `WheelEvent`
+    // so a SPA's own listener runs — `scrollTop +=` bypasses virtualised
+    // lists (抖音 feeds, 小红书 note grids) that only load on wheel input.
+    const __hamunaWheelAt = (x, y, deltaY, deltaX) => {
+      const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, deltaX: deltaX || 0, deltaY: deltaY || 0, deltaMode: 0 };
+      let ev = null;
+      try { ev = new WheelEvent('wheel', init); } catch (e) { ev = null; }
+      const el = document.elementFromPoint(Math.max(0, x), Math.max(0, y)) || document.documentElement;
+      if (ev) el.dispatchEvent(ev);
+      if (!ev || !ev.defaultPrevented) {
+        // Nothing listened (or it let the default through): move a scroller
+        // under the point ourselves, nearest scrollable ancestor first.
+        let node = el;
+        while (node && node !== document.documentElement) {
+          const canY = node.scrollHeight - node.clientHeight > 1;
+          const canX = node.scrollWidth - node.clientWidth > 1;
+          if (canY || canX) {
+            node.scrollBy({ top: deltaY || 0, left: deltaX || 0, behavior: 'instant' });
+            return true;
+          }
+          node = node.parentElement;
+        }
+      }
+      return false;
+    };
+    window.__hamunaWheelAt = __hamunaWheelAt;
+
+    // One clipboard-carrying paste at the element's centre. `insertText` only
+    // carries plain text and fires no `paste` event, so rich-text editors
+    // (抖音's 作品描述, 小红书's title box) either ignore it or flatten what a
+    // paste would keep. This builds a real `ClipboardEvent` with
+    // `text/html` + `text/plain` on `clipboardData` (the shape a browser puts
+    // there), inserts the plain text itself when nothing handled it, and
+    // reports which happened so the caller can verify the box afterwards.
+    const __hamunaPaste = (el, text, html) => {
+      const view = __hamunaOwnerWindow(el);
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      if (__hamunaBlocked(el)) throw new Error('Cannot paste into this element: ' + __hamunaBlocked(el));
+      if (typeof el.focus === 'function') { try { el.focus(); } catch (e) { /* detached */ } }
+      let dt = null;
+      try {
+        dt = new view.DataTransfer();
+        if (html) dt.setData('text/html', String(html));
+        dt.setData('text/plain', String(text == null ? '' : text));
+      } catch (e) { dt = null; }
+      const init = { bubbles: true, cancelable: true, composed: true, clipboardData: dt };
+      let ev = null;
+      try {
+        ev = new view.ClipboardEvent('paste', init);
+        // Some engines drop `clipboardData` from the init dict; put it back.
+        if (!ev.clipboardData && dt) { try { Object.defineProperty(ev, 'clipboardData', { value: dt }); } catch (e2) { /* read-only */ } }
+      } catch (e) {
+        ev = null;
+      }
+      const accepted = !!(ev && el.dispatchEvent(ev) && !ev.defaultPrevented);
+      if (!accepted) {
+        // No editor handled the paste: place the plain text at the caret the
+        // way a keystroke would, so a contenteditable still receives it.
+        let inserted = false;
+        try {
+          if (document.queryCommandSupported && document.queryCommandSupported('insertText')) {
+            inserted = document.execCommand('insertText', false, String(text == null ? '' : text));
+          }
+        } catch (e) { inserted = false; }
+        window.__hamunaFlash(el);
+        return { pasted: false, insertedPlainText: !!inserted, htmlIgnored: !!html };
+      }
+      window.__hamunaFlash(el);
+      return { pasted: true, insertedPlainText: false, htmlIgnored: false };
+    };
+    window.__hamunaPaste = __hamunaPaste;
     window.__hamunaBlocked = __hamunaBlocked;
     window.__hamunaRoots = __hamunaRoots;
     window.__hamunaCssPathDeep = __hamunaCssPathDeep;
@@ -775,6 +1077,250 @@ pub fn click_script(selector: &str, text: &str) -> String {
     matches: hit.matches,
   }};
 }})()"
+    )
+}
+
+/// Capture the page as a PNG data URL.
+///
+/// WHY THE PAGE RETURNS AN IMAGE AT ALL
+/// ------------------------------------
+/// This webview's own capture API (WebView2 `CapturePreview`, WKWebView /
+/// WebKitGTK take-snapshot) is a GUI-thread call, and this app's sync Tauri
+/// command red line exists precisely because blocking that thread freezes
+/// the whole WebView. The page can draw itself instead: SVG `foreignObject`
+/// rendered onto a canvas is the one in-page path every engine implements.
+///
+/// `full_page` widens the capture to the whole document. In-page content that
+/// cannot be serialised (images from other origins, iframes, video frames)
+/// comes back blank — which is why every caller must also have `click-xy` and
+/// `snapshot`: a screenshot is evidence, not the only way to see the page.
+pub fn screenshot_script(full_page: bool) -> String {
+    let full = if full_page { "true" } else { "false" };
+    format!(
+        r#"(() => {{
+  const FULL = {full};
+  return (async () => {{
+    const de = document.documentElement;
+    const w = Math.max(FULL ? de.scrollWidth : window.innerWidth, 1);
+    const h = Math.max(FULL ? de.scrollHeight : window.innerHeight, 1);
+    const maxPx = 8000;
+    if (w > maxPx || h > maxPx) throw new Error('Page is ' + w + 'x' + h + ' px; the screenshot ceiling is ' + maxPx + ' on a side. Capture the viewport instead (omit --all).');
+    const clone = de.cloneNode(true);
+    let css = '';
+    try {{
+      for (const sheet of Array.from(document.styleSheets)) {{
+        try {{
+          for (const rule of Array.from(sheet.cssRules)) css += rule.cssText + '\n';
+        }} catch (e) {{ /* cross-origin stylesheet: its rules cannot be inlined */ }}
+      }}
+    }} catch (e) {{ css = ''; }}
+    const xmlns = 'http://www.w3.org/1999/xhtml';
+    const svg = '<svg xmlns="' + xmlns + '" width="' + w + '" height="' + h + '">'
+      + '<foreignObject width="100%" height="100%">'
+      + '<div xmlns="' + xmlns + '" style="width:' + w + 'px;height:' + h + 'px;background:#fff">'
+      + '<style>' + css.replace(/</g, '&lt;') + '</style>'
+      + (clone.querySelector('body') ? clone.querySelector('body').innerHTML : clone.innerHTML)
+      + '</div></foreignObject></svg>';
+    const img = new Image();
+    const loaded = new Promise((resolve, reject) => {{ img.onload = () => resolve(true); img.onerror = () => reject(new Error('The page could not be drawn (foreignObject render failed)')); }});
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await loaded;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not create a 2D canvas context for the screenshot');
+    ctx.drawImage(img, 0, 0, w, h);
+    let dataUrl = '';
+    try {{ dataUrl = canvas.toDataURL('image/png'); }}
+    catch (e) {{ throw new Error('The screenshot canvas was tainted: ' + String((e && e.message) || e)); }}
+    return {{ dataUrl: dataUrl, canvasWidth: w, canvasHeight: h, fullPage: FULL }};
+  }})();
+}})()"#
+    )
+}
+
+/// Click at a viewport point, the way a mouse does.
+///
+/// WHY A RAW POINT EXISTS
+/// ----------------------
+/// Every other pointer verb takes an element. Canvas apps (design tools,
+/// maps, chart libraries, some editors) expose no element to take — the
+/// only thing that exists at a position is a pixel. This is that verb.
+///
+/// The point is a **client** coordinate: CSS pixels from the viewport's
+/// top-left. It is validated against the viewport before anything fires, and
+/// the verb reports what the point actually landed on, so a coordinate the
+/// agent guessed from a screenshot is checked against the DOM rather than
+/// trusted.
+pub fn click_xy_script(x: f64, y: f64) -> String {
+    format!(
+        r#"(() => {{
+  const x = {x};
+  const y = {y};
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (!(x >= 0 && y >= 0 && x < vw && y < vh)) {{
+    throw new Error('Point (' + x + ', ' + y + ') is outside the viewport ' + vw + 'x' + vh + ' (client coordinates, CSS px).');
+  }}
+  const hit = document.elementFromPoint(x, y);
+  if (!hit) throw new Error('Nothing is at (' + x + ', ' + y + ')');
+  let blocked = '';
+  try {{ blocked = window.__hamunaBlocked(hit) || ''; }} catch (e) {{ blocked = ''; }}
+  const init = {{ bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, detail: 1 }};
+  const fire = (type, buttons, detail) => {{
+    let ev;
+    try {{ ev = new PointerEvent(type, Object.assign({{}}, init, {{ buttons: buttons, pointerId: 1, pointerType: 'mouse', isPrimary: true, detail: detail }})); }}
+    catch (e) {{ ev = new MouseEvent(type, Object.assign({{}}, init, {{ buttons: buttons, detail: detail }})); }}
+    hit.dispatchEvent(ev);
+  }};
+  fire('pointerdown', 1, 1);
+  hit.dispatchEvent(new MouseEvent('mousedown', Object.assign({{}}, init, {{ buttons: 1 }})));
+  if (typeof hit.focus === 'function') {{ try {{ hit.focus(); }} catch (e) {{}} }}
+  fire('pointerup', 0, 1);
+  hit.dispatchEvent(new MouseEvent('mouseup', Object.assign({{}}, init, {{ buttons: 0 }})));
+  hit.dispatchEvent(new MouseEvent('click', Object.assign({{}}, init, {{ buttons: 0 }})));
+  return {{
+    x: x, y: y,
+    tag: String(hit.tagName || '').toLowerCase(),
+    label: (function () {{ try {{ return window.__hamunaLabel(hit); }} catch (e) {{ return ''; }} }})(),
+    selector: (function () {{ try {{ return window.__hamunaCssPathDeep(hit) || undefined; }} catch (e) {{ return undefined; }} }})(),
+    blocked: blocked || undefined,
+  }};
+}})()"#,
+        x = x,
+        y = y
+    )
+}
+
+/// Paste plain text and/or HTML into an editable element.
+///
+/// WHY NOT `fill`
+/// --------------
+/// `fill` assigns `textContent` / `value`. That is right for a field and wrong
+/// for every rich-text editor on the publish path: the editor keeps its own
+/// model, never sees a `paste`, and either drops the assignment on its next
+/// render or keeps it invisible to the platform's "is this empty" check.
+/// A real paste runs the editor's own paste handler, which is exactly what a
+/// person would trigger with Cmd/Ctrl+V.
+///
+/// The element must be an input, textarea or contenteditable — same rule as
+/// `fill` — and is hit-tested first, so a paste into a control behind a modal
+/// mask fails loudly instead of writing into a hidden box.
+pub fn paste_script(selector: &str, text_value: &str, html: Option<&str>) -> String {
+    let sel = js_string(selector);
+    let plain = js_string(text_value);
+    let rich = html.map(js_string).unwrap_or_else(|| "null".to_string());
+    format!(
+        r#"(() => {{
+  const el = window.__hamunaLocate({sel}, '');
+  if (!(el.tagName || '')) el.focus();
+  const tag = String(el.tagName || '').toLowerCase();
+  if (!(tag === 'input' || tag === 'textarea' || el.isContentEditable)) {{
+    throw new Error('Element is not pasteable (tag=' + tag + '); click or fill targets that are input / textarea / contenteditable.');
+  }}
+  const before = (tag === 'input' || tag === 'textarea') ? String(el.value || '') : String(el.innerText || '');
+  const res = window.__hamunaPaste(el, {plain}, {rich});
+  const after = (tag === 'input' || tag === 'textarea') ? String(el.value || '') : String(el.innerText || '');
+  return {{
+    tag: tag,
+    label: window.__hamunaLabel(el),
+    selector: window.__hamunaCssPathDeep(el) || undefined,
+    pasted: res.pasted,
+    insertedPlainText: res.insertedPlainText,
+    htmlIgnored: res.htmlIgnored,
+    lengthBefore: before.length,
+    lengthAfter: after.length,
+  }};
+}})()"#
+    )
+}
+
+/// Wheel/drag scrolling at a viewport point.
+///
+/// Distinct from `scroll_script`: that one finds *a* scroller and moves it by
+/// an offset. This one puts the wheel **at** a coordinate, which is the only
+/// way to scroll the pane a pointer is over — a two-pane layout (list +
+/// preview) has two scrollers and "the largest one" is a guess.
+///
+/// `mode`:
+///   `wheel`       — one trackpad motion of (`dx`, `dy`), same sign convention
+///                   as a real wheel (positive dy scrolls down).
+///   `wheelTo`     — wheel repeatedly (up to 20 motions) until the target
+///                   element is on screen, then stop. Bounded on purpose: an
+///                   infinite virtual feed would never reach a fixed element.
+///   `drag`        — press at the point, move by (`dx`, `dy`) in 8 steps, release.
+pub fn pointer_scroll_script(
+    x: f64,
+    y: f64,
+    mode: &str,
+    dx: i64,
+    dy: i64,
+    selector: &str,
+    text: &str,
+) -> String {
+    let mode = js_string(mode);
+    let sel = js_string(selector);
+    let txt = js_string(text);
+    format!(
+        r#"(() => {{
+  const x = {x};
+  const y = {y};
+  const dx = {dx};
+  const dy = {dy};
+  const mode = {mode};
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (!(x >= 0 && y >= 0 && x < vw && y < vh)) {{
+    throw new Error('Point (' + x + ', ' + y + ') is outside the viewport ' + vw + 'x' + vh + ' (client coordinates, CSS px).');
+  }}
+  if (mode === 'drag') {{
+    const hit = document.elementFromPoint(x, y);
+    if (!hit) throw new Error('Nothing is at (' + x + ', ' + y + ')');
+    const base = {{ bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true }};
+    const fire = (type, cx, cy, buttons) => {{
+      let ev;
+      try {{ ev = new PointerEvent(type, Object.assign({{}}, base, {{ clientX: cx, clientY: cy, buttons: buttons }})); }}
+      catch (e) {{ ev = new MouseEvent(type, Object.assign({{}}, base, {{ clientX: cx, clientY: cy, buttons: buttons }})); }}
+      hit.dispatchEvent(ev);
+      return ev;
+    }};
+    fire('pointerdown', x, y, 1);
+    hit.dispatchEvent(new MouseEvent('mousedown', Object.assign({{}}, base, {{ clientX: x, clientY: y, buttons: 1 }})));
+    const steps = 8;
+    for (let i = 1; i <= steps; i += 1) fire('pointermove', x + (dx * i) / steps, y + (dy * i) / steps, 1);
+    fire('pointerup', x + dx, y + dy, 0);
+    hit.dispatchEvent(new MouseEvent('mouseup', Object.assign({{}}, base, {{ clientX: x + dx, clientY: y + dy, buttons: 0 }})));
+    return {{ mode: mode, moved: true, x: x, y: y, dx: dx, dy: dy, tag: String(hit.tagName || '').toLowerCase() }};
+  }}
+  if (mode === 'wheelTo') {{
+    const el = window.__hamunaLocate({sel}, {txt});
+    const inView = () => {{
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw && r.width > 0 && r.height > 0;
+    }};
+    let rounds = 0;
+    while (!inView() && rounds < 20) {{
+      window.__hamunaWheelAt(x, y, dy);
+      rounds += 1;
+    }}
+    const r = el.getBoundingClientRect();
+    return {{
+      mode: mode, rounds: rounds, found: inView(),
+      top: Math.round(r.top), left: Math.round(r.left),
+      label: window.__hamunaLabel(el),
+    }};
+  }}
+  window.__hamunaWheelAt(x, y, dy, dx);
+  return {{ mode: mode, moved: true, x: x, y: y, dx: dx, dy: dy }};
+}})()"#,
+        x = x,
+        y = y,
+        dx = dx,
+        dy = dy,
+        mode = mode,
+        sel = sel,
+        txt = txt
     )
 }
 
@@ -2392,7 +2938,7 @@ mod tests {
         // page that still has an older helper version never gets the new
         // functions, because the installer is skipped once the marker
         // matches — so the helpers and the version must move together.
-        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 5"));
+        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 6"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-cursor"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-ripple"));
     }
@@ -2664,5 +3210,93 @@ mod tests {
         let script = upload_begin_script("input[type=file]", "", "a.mp4", "video/mp4");
         assert!(script.contains("Target is not a file input"), "{script}");
         assert!(script.contains("window.__hamunaUpload"), "{script}");
+    }
+
+    /// The role engine is injected once per document; the version gate is what
+    /// re-installs it after the helper set changes. A page that loaded with the
+    /// old block would otherwise be missing `__hamunaFindByRole` forever, and
+    /// every `loc=role:` call would fail on exactly the tabs the user keeps
+    /// open longest.
+    #[test]
+    fn helpers_carry_the_role_engine_and_the_bumped_version_gate() {
+        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 6)"));
+        for name in [
+            "__hamunaFindByRole",
+            "__hamunaRoleName",
+            "__hamunaImplicitRole",
+            "__hamunaHitTestPoint",
+            "__hamunaWheelAt",
+            "__hamunaPaste",
+        ] {
+            assert!(INSTALL_HELPERS.contains(name), "missing {name}");
+        }
+        // `[r]` (regex name) is deliberately not implemented; the error has to
+        // say so, or the agent reads a parse failure as "wrong role name".
+        assert!(INSTALL_HELPERS.contains("is not supported"), "{INSTALL_HELPERS}");
+    }
+
+    /// A coordinate that lands outside the viewport must fail loudly. Clamping
+    /// it would click whatever sits at the edge and look like the page ignored
+    /// the command.
+    #[test]
+    fn click_xy_rejects_points_outside_the_viewport() {
+        let script = click_xy_script(420.0, 260.0);
+        assert!(script.contains("const x = 420"), "{script}");
+        assert!(script.contains("const y = 260"), "{script}");
+        assert!(script.contains("is outside the viewport"), "{script}");
+        // The answer names what the point hit, so a guessed coordinate can be
+        // checked against the DOM instead of trusted.
+        assert!(script.contains("elementFromPoint"), "{script}");
+    }
+
+    /// Paste text and HTML are interpolated into JS string literals; a page
+    /// title or HTML snippet containing a quote must not terminate the literal.
+    #[test]
+    fn paste_script_embeds_text_and_html_safely() {
+        let script = paste_script("#title", "a\"; alert(1); //", Some("<p>a\"b</p>"));
+        assert!(!script.contains("a\"; alert(1); //"), "{script}");
+        assert!(script.contains(r#"a\"; alert(1); //"#), "{script}");
+        assert!(!script.contains("<p>a\"b</p>"), "{script}");
+        // A real paste event is the whole point: `fill` cannot reach a
+        // rich-text editor. The event itself is built by the injected helper.
+        assert!(script.contains("__hamunaPaste"), "{script}");
+        assert!(INSTALL_HELPERS.contains("ClipboardEvent"), "{INSTALL_HELPERS}");
+        assert!(INSTALL_HELPERS.contains("DataTransfer"), "{INSTALL_HELPERS}");
+    }
+
+    /// Each mode must do what it says: wheel one motion, wheelTo loop until the
+    /// target is on screen, drag press-move-release in steps. A drag that jumps
+    /// straight to the end position is read by canvas libs as a single click.
+    #[test]
+    fn pointer_scroll_modes_differ() {
+        let wheel = pointer_scroll_script(10.0, 20.0, "wheel", 0, 300, "", "");
+        assert!(wheel.contains("__hamunaWheelAt"), "{wheel}");
+
+        let wheel_to = pointer_scroll_script(10.0, 20.0, "wheelTo", 0, 300, "#chart", "");
+        assert!(wheel_to.contains("window.__hamunaLocate"), "{wheel_to}");
+        assert!(wheel_to.contains("rounds < 20"), "{wheel_to}");
+
+        let drag = pointer_scroll_script(10.0, 20.0, "drag", -200, 0, "", "");
+        assert!(drag.contains("pointerdown"), "{drag}");
+        assert!(drag.contains("const steps = 8"), "{drag}");
+        assert!(drag.contains("pointerup"), "{drag}");
+    }
+
+    /// Screenshot goes page → canvas → data URL in the renderer, then Rust
+    /// decodes and writes the PNG. It cannot use a native capture API: the
+    /// webview is an OS overlay and capturing the window from the GUI thread
+    /// would freeze the UI.
+    #[test]
+    fn screenshot_renders_to_a_data_url_and_honours_full_page() {
+        let viewport = screenshot_script(false);
+        assert!(viewport.contains("foreignObject"), "{viewport}");
+        assert!(viewport.contains("toDataURL"), "{viewport}");
+        assert!(viewport.contains("innerWidth"), "{viewport}");
+
+        let full = screenshot_script(true);
+        assert!(full.contains("scrollWidth"), "{full}");
+        assert!(full.contains("canvasWidth"), "{full}");
+        // A runaway page must not ask the renderer for a 50000 px canvas.
+        assert!(full.contains("8000"), "{full}");
     }
 }

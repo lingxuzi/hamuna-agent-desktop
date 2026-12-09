@@ -126,6 +126,11 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
         key === 'clear-goal' ||
         key === 'attention' ||
         key === 'create-attached' ||
+        // `scroll-at --drag`: a mode switch, never a value. Listing it here
+        // keeps a stray token after it (`--drag 300`) from being parsed as the
+        // flag's value, where `truthyCliFlag` would read "300" as false and
+        // silently downgrade the command to a wheel scroll.
+        key === 'drag' ||
         key === 'rollback'
       ) {
         flags[camelCase(key)] = key === 'create-attached'
@@ -351,7 +356,7 @@ Usage: hamuna <command> [options]
 
 Commands:
   mcp       Manage MCP tool servers
-  browser   Drive the app's embedded browser (search/open/snapshot/read/click/scroll/fill/upload/script/publish/submit/net/download/close)
+  browser   Drive the app's embedded browser (search/open/snapshot/read/click/click-xy/scroll/scroll-at/paste/fill/upload/screenshot/script/publish/submit/net/download/close)
   vision    Official image-understanding CLI tool
   media     Concatenate storyboard clips into one video (bundled ffmpeg)
   tts       Local text-to-speech (Kokoro, offline): voices / say
@@ -416,6 +421,13 @@ Examples:
   hamuna browser scroll --down 3                # mouse wheel: 3 notches down
   hamuna browser scroll --delta 800             # trackpad: 800 pixels
   hamuna browser scroll --to bottom             # jump to the end of the page
+  hamuna browser screenshot                     # save the viewport as a PNG; the image is 1:1 with click-xy coords
+  hamuna browser screenshot --all               # the whole scrollable page
+  hamuna browser click-xy --x 420 --y 260       # click a canvas/map point (client px, from a screenshot)
+  hamuna browser scroll-at --x 400 --y 500 --delta 300   # wheel the pane under that point
+  hamuna browser scroll-at --x 400 --y 500 --to "#chart" # wheel until that element is on screen
+  hamuna browser scroll-at --x 400 --y 500 --delta 300 --drag   # press-move-release (canvas pan)
+  hamuna browser paste --selector "#title" --value "标题"       # real paste (rich-text editors ignore fill)
   hamuna browser click --text "Sign in"
   hamuna browser dblclick --text "Untitled"      # rename-in-place / expand a row
   hamuna browser hover --text "More"             # open a hover-only menu
@@ -2714,6 +2726,88 @@ export function printBrowserResult(action: string, result: Record<string, unknow
     console.log(`✓ scrolled ${target} by ${moved > 0 ? '+' : ''}${moved}px (now at ${offset})`);
     if (data.atTop === true) console.log('  (at the top of the scroll area)');
     if (data.atBottom === true) console.log('  (at the bottom of the scroll area)');
+    return;
+  }
+
+  if (action === 'click-xy') {
+    const x = typeof data.x === 'number' ? data.x : 0;
+    const y = typeof data.y === 'number' ? data.y : 0;
+    const tag = typeof data.tag === 'string' && data.tag ? `<${data.tag}>` : '(element)';
+    const label = typeof data.label === 'string' && data.label ? ` "${data.label}"` : '';
+    // A point can land on a decorative layer that real clicks pass through
+    // (a mask over the real control, pointer-events:none). The event is still
+    // dispatched — the page just never acted on it — so say that here instead
+    // of letting the next step wonder why nothing happened.
+    const blocked = typeof data.blocked === 'string' && data.blocked
+      ? `\n  ⚠ an overlay is in the way (${data.blocked}) — the page may have ignored this click`
+      : '';
+    console.log(`✓ clicked ${tag}${label} at (${x}, ${y})${blocked}`);
+    if (typeof data.selector === 'string' && data.selector) console.log(`  ${data.selector}`);
+    return;
+  }
+
+  if (action === 'paste') {
+    const label = typeof data.label === 'string' && data.label ? data.label : '(the focused element)';
+    const after = typeof data.lengthAfter === 'number' ? data.lengthAfter : null;
+    const before = typeof data.lengthBefore === 'number' ? data.lengthBefore : null;
+    if (data.pasted !== true) {
+      console.log(`✗ the paste did not reach ${label} — nothing editable there`);
+      return;
+    }
+    const grew = before !== null && after !== null ? ` (${before} → ${after} chars)` : '';
+    console.log(`✓ pasted into ${label}${grew}`);
+    // Two fallbacks the caller must know about: no editor handled the paste
+    // (text was typed in, and rich-text boxes often ignore typed text), or the
+    // editor dropped the HTML and kept only the plain text.
+    if (data.insertedPlainText === true) {
+      console.log('  ⚠ no editor handled the paste; the text was typed in as a fallback — read the box back');
+    }
+    if (data.htmlIgnored === true) {
+      console.log('  ⚠ the editor ignored the HTML; only the plain text arrived');
+    }
+    return;
+  }
+
+  if (action === 'scroll-at') {
+    const mode = typeof data.mode === 'string' ? data.mode : 'wheel';
+    const x = typeof flags.x === 'string' ? flags.x : '?';
+    const y = typeof flags.y === 'string' ? flags.y : '?';
+    if (mode === 'wheelTo') {
+      const label = typeof data.label === 'string' && data.label ? data.label : '(target)';
+      const rounds = typeof data.rounds === 'number' ? data.rounds : 0;
+      const found = data.found === true;
+      // "not found" is not "no such element": the element exists, the point
+      // just never moved it on screen (wrong pane, or a virtual list that
+      // recycles it). Say which, so the next step is to move --x/--y, not to
+      // re-check the selector.
+      console.log(
+        found
+          ? `✓ wheeled ${label} into view after ${rounds} step${rounds === 1 ? '' : 's'}`
+          : `✗ ${label} never came on screen after ${rounds} steps — the point (${x}, ${y}) may not sit over its scroller`,
+      );
+      if (found && typeof data.top === 'number') console.log(`  at y=${data.top}`);
+      return;
+    }
+    const dy = typeof data.dy === 'number' ? data.dy : 0;
+    const dx = typeof data.dx === 'number' ? data.dx : 0;
+    if (mode === 'drag') {
+      console.log(`✓ dragged (${dx}, ${dy}) from (${x}, ${y})`);
+      return;
+    }
+    console.log(`✓ wheeled (${dx}, ${dy}) at (${x}, ${y})`);
+    return;
+  }
+
+  if (action === 'screenshot') {
+    const rel = typeof data.path === 'string' ? data.path : '';
+    const w = typeof data.width === 'number' ? data.width : 0;
+    const h = typeof data.height === 'number' ? data.height : 0;
+    console.log(`✓ saved ${w}x${h} screenshot → ${rel || '(unknown path)'}`);
+    if (data.fullPage === true) console.log('  (full page: the whole scrollable area)');
+    // The image is rendered at one pixel per CSS px, which is exactly the grid
+    // `click-xy` takes — that mapping is the whole reason the two verbs exist
+    // together, and it is not obvious from either one alone.
+    console.log('  a point in this image maps 1:1 to `hamuna browser click-xy --x <px> --y <py>`');
     return;
   }
 
@@ -5778,6 +5872,12 @@ export function buildRequestBody(
     // `--file` is repeatable → the parser never yields a boolean for it.
     assertStringFlag(flags.user, 'user');
     assertStringFlag(flags.platform, 'platform');
+    assertStringFlag(flags.x, 'x');
+    assertStringFlag(flags.y, 'y');
+    assertStringFlag(flags.dx, 'dx');
+    assertStringFlag(flags.mode, 'mode');
+    assertStringFlag(flags.html, 'html');
+    assertStringFlag(flags.to, 'to');
     const sessionId = typeof flags.session === 'string' ? flags.session : undefined;
     const base: Record<string, unknown> = sessionId ? { sessionId } : {};
     // `--workspace` names the browser profile to use **if a browser has to be
@@ -6193,6 +6293,124 @@ export function buildRequestBody(
       const pixels = (instruction === 'up' ? -1 : 1) * notches * WHEEL_NOTCH_PX;
       return { ...base, delta: pixels };
     }
+    // Pointer verbs. `click` / `scroll` address an ELEMENT; these address a
+    // POINT, which is the only handle a canvas, map, chart or split-pane
+    // editor gives you. Coordinates are client px from the viewport's
+    // top-left — the same grid a `screenshot` produces at device scale 1, so
+    // a point read off the image can be handed straight back here.
+    const pointFlag = (name: 'x' | 'y'): number => {
+      const raw = flags[name];
+      if (typeof raw !== 'string' || !raw.trim()) {
+        console.error(
+          `Error: browser ${action} requires --${name} <px> (client px from the viewport top-left).`,
+        );
+        process.exit(2);
+      }
+      const value = Number(raw.trim());
+      if (!Number.isFinite(value) || value < 0) {
+        console.error(`Error: browser ${action} --${name} must be a non-negative pixel number.`);
+        process.exit(2);
+      }
+      return value;
+    };
+    // `--delta` is shared with `scroll`, where the CLI converts notches to
+    // pixels before sending. Here it is already a pixel distance.
+    const pixelFlag = (name: 'delta' | 'dx'): number => {
+      const raw = flags[name];
+      if (raw === undefined) return 0;
+      if (typeof raw !== 'string' || !raw.trim()) {
+        console.error(`Error: browser ${action} --${name} needs a pixel number.`);
+        process.exit(2);
+      }
+      const value = Number(raw.trim());
+      if (!Number.isFinite(value) || !Number.isInteger(value)) {
+        console.error(`Error: browser ${action} --${name} must be a whole pixel number.`);
+        process.exit(2);
+      }
+      return value;
+    };
+
+    if (action === 'click-xy') {
+      return { ...base, x: pointFlag('x'), y: pointFlag('y') };
+    }
+
+    if (action === 'scroll-at') {
+      const x = pointFlag('x');
+      const y = pointFlag('y');
+      const drag = truthyCliFlag(flags.drag);
+      // `--to` is this verb's name for the target selector, matching
+      // `scroll --to <edge>`: same "where do I end up", different noun.
+      const rawTo = typeof flags.to === 'string' ? flags.to.trim() : '';
+      const selector =
+        rawTo || (typeof flags.selector === 'string' ? flags.selector.trim() : '');
+      const text = typeof flags.text === 'string' ? flags.text.trim() : '';
+      if (rawTo && typeof flags.selector === 'string' && flags.selector.trim()) {
+        console.error('Error: browser scroll-at accepts --to or --selector, not both.');
+        process.exit(2);
+      }
+      const hasTarget = Boolean(selector || text);
+      if (drag && hasTarget) {
+        console.error('Error: browser scroll-at --drag cannot be combined with a target.');
+        console.error('  A drag moves by --dx / --delta; a target wheels until that element is visible.');
+        process.exit(2);
+      }
+      const mode = drag ? 'drag' : hasTarget ? 'wheelTo' : 'wheel';
+      let dy = pixelFlag('delta');
+      const dx = pixelFlag('dx');
+      if (mode === 'wheelTo') {
+        // Zero would wheel 20 times and move nothing; default to one notch so
+        // `--to` alone does what it says.
+        if (dy === 0) dy = WHEEL_NOTCH_PX;
+      } else if (dy === 0 && dx === 0) {
+        console.error(`Error: browser scroll-at ${mode} requires --delta <dy> and/or --dx <dx>.`);
+        console.error('  Usage: hamuna browser scroll-at --x 400 --y 500 --delta 300');
+        process.exit(2);
+      }
+      return {
+        ...base,
+        x,
+        y,
+        mode,
+        delta: dy,
+        ...(dx ? { dx } : {}),
+        ...(selector ? { selector } : {}),
+        ...(text ? { text } : {}),
+      };
+    }
+
+    if (action === 'paste') {
+      const selector = typeof flags.selector === 'string' ? flags.selector.trim() : '';
+      if (!selector) {
+        console.error('Error: browser paste requires --selector <css> (an input, textarea or contenteditable).');
+        console.error('  Usage: hamuna browser paste --selector "#title" --value "标题"');
+        process.exit(2);
+      }
+      const html = typeof flags.html === 'string' ? flags.html : undefined;
+      // `--value-file` rides the same path as `fill`: rich-text copy is
+      // multi-line, and a newline in argv fails the approval tokenizer (see
+      // resolveFillValue).
+      const value = resolveFillValue(flags);
+      if (!value && !html) {
+        console.error('Error: browser paste requires --value <text>, --value-file, or --html.');
+        process.exit(2);
+      }
+      return {
+        ...base,
+        selector,
+        value,
+        ...(html ? { html } : {}),
+      };
+    }
+
+    if (action === 'screenshot') {
+      // `--all` mirrors `snapshot --all`: the whole scrollable page instead of
+      // the viewport. `--full` is accepted because it reads the same way and
+      // the parser already treats it as presence-only; silently ignoring it
+      // would hand back a viewport capture the caller thinks is full-page.
+      const fullPage = truthyCliFlag(flags.all) || truthyCliFlag(flags.full);
+      return { ...base, ...(fullPage ? { full: true } : {}) };
+    }
+
     if (action === 'press') {
       const key = typeof flags.key === 'string' ? flags.key.trim() : '';
       if (!key) {

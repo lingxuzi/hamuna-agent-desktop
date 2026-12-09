@@ -71,6 +71,77 @@ describe('hamuna CLI video-canvas routes', () => {
   });
 });
 
+describe('hamuna CLI browser pointer verbs', () => {
+  /** 用法错误走 `process.exit(2)`；测试里把它换成异常，否则会杀掉 runner。 */
+  const expectUsageExit = (fn: () => unknown) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    try {
+      expect(fn).toThrow('process.exit(2)');
+    } finally {
+      error.mockRestore();
+      exit.mockRestore();
+    }
+  };
+
+  it('click-xy sends the two client coordinates as numbers', () => {
+    expect(buildRequestBody('browser', 'click-xy', [], { x: '420', y: '260' })).toEqual({
+      x: 420,
+      y: 260,
+    });
+    // 缺一个坐标是用法错误：0 是合法坐标，不能靠默认值把缺失吞掉。
+    expectUsageExit(() => buildRequestBody('browser', 'click-xy', [], { x: '420' }));
+    expectUsageExit(() => buildRequestBody('browser', 'click-xy', [], { x: '-1', y: '2' }));
+  });
+
+  it('scroll-at infers the mode from the flags it was given', () => {
+    expect(
+      buildRequestBody('browser', 'scroll-at', [], { x: '400', y: '500', delta: '300' }),
+    ).toMatchObject({ x: 400, y: 500, mode: 'wheel', delta: 300 });
+    // wheelTo 不给 --delta 时默认滚一格：dy=0 会滚 20 轮却一动不动。
+    expect(
+      buildRequestBody('browser', 'scroll-at', [], { x: '400', y: '500', to: '#chart' }),
+    ).toMatchObject({ x: 400, y: 500, mode: 'wheelTo', delta: 100, selector: '#chart' });
+    expect(
+      buildRequestBody('browser', 'scroll-at', [], {
+        x: '400', y: '500', delta: '300', dx: '-200', drag: true,
+      }),
+    ).toMatchObject({ mode: 'drag', dx: -200, delta: 300 });
+  });
+
+  it('scroll-at rejects the shapes that would silently mean something else', () => {
+    // 没有位移的轮滚是空操作；拖动 + 目标既不是滚也不是拖。
+    expectUsageExit(() => buildRequestBody('browser', 'scroll-at', [], { x: '1', y: '1' }));
+    expectUsageExit(() =>
+      buildRequestBody('browser', 'scroll-at', [], {
+        x: '1', y: '1', delta: '10', drag: true, to: '#x',
+      }),
+    );
+  });
+
+  it('paste sends value, optional html, and reads --value-file for long copy', () => {
+    expect(
+      buildRequestBody('browser', 'paste', [], { selector: '#title', value: '标题' }),
+    ).toEqual({ selector: '#title', value: '标题' });
+    expect(
+      buildRequestBody('browser', 'paste', [], {
+        selector: '#editor', value: '正文', html: '<p>正文</p>',
+      }),
+    ).toEqual({ selector: '#editor', value: '正文', html: '<p>正文</p>' });
+    // 没有选择器 = 写到焦点元素上，那和 fill 的隐式目标一样容易写错地方。
+    expectUsageExit(() => buildRequestBody('browser', 'paste', [], { value: 'x' }));
+    expectUsageExit(() => buildRequestBody('browser', 'paste', [], { selector: '#e' }));
+  });
+
+  it('screenshot only sends --all, and accepts --full as the same thing', () => {
+    expect(buildRequestBody('browser', 'screenshot', [], {})).toEqual({});
+    expect(buildRequestBody('browser', 'screenshot', [], { all: true })).toEqual({ full: true });
+    expect(buildRequestBody('browser', 'screenshot', [], { full: true })).toEqual({ full: true });
+  });
+});
+
 describe('hamuna CLI browser snapshot / script', () => {
   it('routes both verbs that have no single admin endpoint', () => {
     expect(buildRoute('browser', 'snapshot', [])).toBe('browser/snapshot');

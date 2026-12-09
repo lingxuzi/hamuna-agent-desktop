@@ -118,7 +118,7 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
     const t = String(target ?? '').trim();
     if (!t) {
       throw new Error(
-        'A target is required: a CSS selector, `text=visible label`, or an @ref from snapshot().',
+        'A target is required: a CSS selector, `loc=role:…`, `xpath=…`, `text=visible label`, or an @ref from snapshot().',
       );
     }
     if (/^@\d+$/.test(t)) {
@@ -131,6 +131,9 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
       return { selector };
     }
     if (t.startsWith('text=')) return { text: t.slice(5) };
+    // Locators the page routes already understand (`loc=role:…`, `xpath=…`,
+    // `loc=css:…`) go through unchanged; only an @ref is translated to the
+    // CSS path cached from the latest snapshot.
     return { selector: t };
   }
 
@@ -280,6 +283,103 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
         ...targetPayload(target),
         ...(list.length === 1 ? { file: list[0] } : { files: list }),
       });
+    },
+
+    /**
+     * One real mouse click at a viewport point — client coordinates, CSS px
+     * from the top-left. For canvas apps, maps and chart canvases that expose
+     * no element to target. The result says what the point landed on, so a
+     * coordinate guessed from `screenshot()` is checked against the DOM.
+     */
+    async clickXY(x: number, y: number): Promise<Json> {
+      if (typeof x !== 'number' || typeof y !== 'number') {
+        throw new Error('clickXY(x, y) needs two numbers (client px from the viewport top-left)');
+      }
+      return action('browser/click-xy', { x, y });
+    },
+
+    /**
+     * Paste into an input, textarea or contenteditable the way a person does:
+     * one real `paste` event carrying `text` and, when given, `html`. Use this
+     * — not `fill` — for rich-text editors on publish pages (抖音's 作品描述,
+     * 小红书's title box): `fill` writes `textContent`, which those editors
+     * never see.
+     */
+    async paste(target: string, text: string, options: { html?: string } = {}): Promise<Json> {
+      return action('browser/paste', {
+        ...targetPayload(target),
+        value: String(text ?? ''),
+        ...(options.html ? { html: options.html } : {}),
+      });
+    },
+
+    /**
+     * Wheel or drag **at a point** — the pane under that point scrolls.
+     *
+     * `mode: 'wheel'` (default) does one motion of (`dx`, `dy`) at (x, y).
+     * `mode: 'wheelTo'` wheels until the element at `target` is on screen.
+     * `mode: 'drag'` presses at (x, y), moves by (`dx`, `dy`), releases
+     * (canvas panning).
+     */
+    async scrollAt(
+      x: number,
+      y: number,
+      options: {
+        mode?: 'wheel' | 'wheelTo' | 'drag';
+        target?: string;
+        dx?: number;
+        dy?: number;
+      } = {},
+    ): Promise<Json> {
+      if (typeof x !== 'number' || typeof y !== 'number') {
+        throw new Error('scrollAt(x, y, …) needs two numbers (client px from the viewport top-left)');
+      }
+      const mode = options.mode ?? 'wheel';
+      if (mode === 'wheelTo' && !options.target) {
+        throw new Error("scrollAt(…, { mode: 'wheelTo' }) needs a target selector or text=");
+      }
+      return action('browser/scroll-at', {
+        x,
+        y,
+        mode,
+        dx: Number(options.dx ?? 0),
+        delta: Number(options.dy ?? 0),
+        ...(options.target ? targetPayload(options.target) : {}),
+      });
+    },
+
+    /**
+     * Save a PNG of the page (or the whole scrollable document with `all`).
+     *
+     * Goes through Rust to a workspace-relative path and is then read with the
+     * caller's file tools — the bytes never enter the script's return value.
+     * Returns `{ path, width, height }`; failed after 15 s with
+     * `EGO_PAGE_RENDER_TOO_SLOW`-equivalent text so a giant page says so
+     * instead of hanging the whole script.
+     */
+    async screenshot(options: { all?: boolean; timeout?: number } = {}): Promise<Json> {
+      const budget = options.timeout ?? 15_000;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new Error(
+                `screenshot() gave up after ${budget}ms — this page is too heavy to render. ` +
+                  'Try snapshot() / read() for the content, or navigate closer to the area you need.',
+              ),
+            ),
+          budget,
+        );
+      });
+      try {
+        return await Promise.race([
+          action('browser/screenshot', options.all ? { full: true } : {}),
+          timeout,
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     },
 
     async tabs(): Promise<Json> {

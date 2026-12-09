@@ -97,4 +97,61 @@ describe('browser script', () => {
     expect(res.success).toBe(false);
     expect(res.error).toContain('boom');
   });
+
+  // 坐标与 locator 是 ego 脚本的核心卖点：一次进程里画布点和 DOM 目标混用。
+  // locator 必须原样透传（页面侧才认识 `loc=role:` / `xpath=`），不能被 CLI
+  // 当成 CSS 改写，否则富文本标题框永远定位不到。
+  it('clickXY / paste / scrollAt 走各自端点，locator 原样透传', async () => {
+    const { callApi, result } = run(
+      [
+        'await page.clickXY(420, 260);',
+        'await page.paste(`loc=role:textbox[name="标题"]`, "正文", { html: "<p>正文</p>" });',
+        'await page.scrollAt(400, 500, { mode: "drag", dx: -120, dy: 0 });',
+      ].join('\n'),
+      {},
+    );
+    await result;
+    const calls = (callApi as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+    const byRoute = (route: string) => calls.find((c) => c[0] === route)?.[1];
+
+    expect(byRoute('browser/click-xy')).toMatchObject({ x: 420, y: 260 });
+    expect(byRoute('browser/paste')).toMatchObject({
+      selector: 'loc=role:textbox[name="标题"]',
+      value: '正文',
+      html: '<p>正文</p>',
+    });
+    expect(byRoute('browser/scroll-at')).toMatchObject({ x: 400, y: 500, mode: 'drag', dx: -120 });
+  });
+
+  it('scrollAt 的 wheelTo 没有目标时直接报错，而不是空滚 20 轮', async () => {
+    const { result } = run("await page.scrollAt(10, 10, { mode: 'wheelTo' });", {});
+    const res = await result;
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('needs a target');
+  });
+
+  it('screenshot --all 只发 full，其余什么都不带', async () => {
+    const { callApi, result } = run('await page.screenshot({ all: true });', {});
+    await result;
+    const call = (callApi as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .find((c) => c[0] === 'browser/screenshot');
+    expect(call?.[1]).toMatchObject({ full: true });
+    expect(call?.[1]).not.toHaveProperty('selector');
+  });
+
+  // 巨型页面渲染可能把整个脚本挂死到总超时。截图有自己的预算，超时要说清
+  // 是「这一页太重」，而不是让 agent 以为脚本写错了。
+  it('screenshot 到达自己的预算就放弃，并说明页面太重', async () => {
+    const callApi = vi.fn(() => new Promise(() => {})) as unknown as BrowserCallApi;
+    const res = await runBrowserScript({
+      code: 'await page.screenshot({ timeout: 20 });',
+      timeoutMs: 5_000,
+      base: { sessionId: 'sess-1' },
+      callApi,
+      log: () => {},
+      sleep: () => Promise.resolve(),
+    });
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('gave up after 20ms');
+  });
 });

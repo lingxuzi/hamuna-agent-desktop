@@ -776,9 +776,25 @@ EOF
 ```
 
 `page` 上的方法：`snapshot({all, root})` / `read()` / `fields()` / `status()` / `eval(expr)` /
-`goto` / `newTab` / `click` / `fill` / `press` / `pressOn` / `selectOption` / `hover` /
-`dblclick` / `scroll` / `upload` / `tabs` / `selectTab` / `waitForSelector` / `waitForURL` /
-`waitForFunction` / `sleep`。`--timeout <秒>` 默认 180。
+`goto` / `newTab` / `click` / `clickXY(x, y)` / `fill` / `paste(target, text, {html})` /
+`press` / `pressOn` / `selectOption` / `hover` / `dblclick` / `scroll` / `scrollAt(x, y, {…})` /
+`upload` / `screenshot({all, timeout})` / `tabs` / `selectTab` / `waitForSelector` /
+`waitForURL` / `waitForFunction` / `sleep`。`--timeout <秒>` 默认 180。
+
+**目标怎么写**（`click` / `fill` / `paste` / `press` / `snapshot({root})` 都吃这几种）：
+
+| 形式 | 例子 | 什么时候用 |
+|------|------|-----------|
+| `@N` | `click('@3')` | 最近一次 `snapshot()` 里的编号，最省 token |
+| `text=` | `click('text=发布')` | 只有可见文字，且它唯一 |
+| `loc=role:` | `click('loc=role:button[name="发布"]')` | 无障碍角色 + 名字，抗 UI 改版（语雀/飞书这类组件库最稳） |
+| `xpath=` | `click('xpath=//div[@data-id="x"]')` | CSS 表达不了的上溯 / 兄弟关系 |
+| 纯 CSS | `click('#submit')` | 其余情况 |
+
+`loc=role:` 支持 `[name="…"]`（精确）、`[name*="…"]` / `[name^=]` / `[name$=]` / `[name~=]`（包含 /
+前缀 / 后缀 / 分词）、`[level=N]`（标题层级）、`[i]`（名字忽略大小写，`[s]` 恢复大小写敏感，默认敏感）。
+同一 role 命中多个时优先可见、且指针真能碰到的那个；还是多个就报错并列出候选，不会瞎点。
+找不到时会区分「整页没有这个 role」和「有这个 role 但名字不匹配」，别把两种都当选择器写错。
 
 `snapshot({ root })` 只走那一棵子树，编号仍是整页编号，可以直接喂给 `click` / `fill`。
 大后台页（作品管理、商品列表）先 `--root` 缩到一个面板再干活，能省掉大半 token。
@@ -803,6 +819,12 @@ hamuna browser scroll --up 2                     # 鼠标滚轮：往上 2 格
 hamuna browser scroll --delta 800                # 触摸板：连续位移 800 像素
 hamuna browser scroll --to bottom                # 直接跳到可滚动区域的底部
 hamuna browser scroll --selector "#feed"         # 把某个元素滚进视野
+hamuna browser scroll-at --x 400 --y 500 --delta 300   # 在那个坐标上滚（双栏、画布、地图：选哪条滚动条不再靠猜）
+hamuna browser scroll-at --x 400 --y 500 --to "#chart"  # 在那个坐标上滚，直到目标元素进视野
+hamuna browser scroll-at --x 400 --y 500 --delta 300 --drag  # 按住拖动（画布平移）
+hamuna browser screenshot                        # 把当前视口存成 PNG，返回工作区路径
+hamuna browser screenshot --all                  # 整页（整条可滚动区域）
+hamuna browser click-xy --x 420 --y 260          # 点一个坐标（从截图里量的点，直接喂回来）
 hamuna browser click --selector "#submit"        # 点 CSS 选择器命中的元素
 hamuna browser press --key Enter                 # 给当前焦点元素发一个按键（Enter / Tab / Escape / ArrowDown / Control+a）
 hamuna browser press --selector "#q" --key Control+a   # 指定目标（会先聚焦它）
@@ -812,6 +834,9 @@ hamuna browser dblclick --text "未命名"           # 双击：就地重命名 
 hamuna browser click --text "Sign in"            # 点可见文字匹配的元素
 hamuna browser fill --selector "#q" --value "hamuna"
 hamuna browser fill --selector "#desc" --value-file ops/assets/a.publish.txt  # 多行文本走文件
+hamuna browser paste --selector "#title" --value "标题"   # 富文本编辑器用 paste（fill 写 textContent，编辑器看不到）
+hamuna browser paste --selector "#editor" --value-file ops/assets/a.publish.txt  # 长文案走文件
+hamuna browser paste --selector "#editor" --html '<p>正文</p>'   # 要带格式时给 HTML（编辑器不收会明说）
 hamuna browser upload --selector "input[type=file]" --file ./cover.png  # 选文件（≤12 MiB 直传，更大走分片，上限 256 MiB）
 hamuna browser upload --selector "input[type=file]" --file ./1.png --file ./2.png  # 多图一次选入（图文，≤12 MiB/张）
 hamuna browser fields                            # 列出可见表单控件 / 按钮 + 每个的可用选择器
@@ -829,6 +854,16 @@ hamuna browser tabs                             # 列出当前打开的标签页
 hamuna browser select --tab 0                   # 把第 0 个标签页切到最前
 hamuna browser close                            # 用完就关：关掉本会话的全部浏览器
 ```
+
+**截图 ↔ 坐标点击是一对。** `screenshot` 的图按 1 像素 = 1 CSS px 输出（Rust 侧已经
+按 canvas 尺寸缩回去），所以图上量到的点就是 `click-xy --x --y` 的入参，不需要换算。
+`click-xy` 会回报那一坐标命中了什么元素；如果被遮罩挡住，会警告「页面可能没理会这次点击」。
+只用于画布 / 地图 / 图表这类没有可点元素的界面——有元素就老老实实用 `click`。
+
+**`paste` 和 `fill` 不是替代关系。** `fill` 写 `value` / `textContent`，对普通输入框正确；
+富文本编辑器（抖音/小红书的正文框）只认 `paste` 事件。`paste` 回报里
+`insertedPlainText: true` 表示没有编辑器接住粘贴、文字是打字兜底塞进去的，
+`htmlIgnored: true` 表示编辑器丢掉了 HTML 只留纯文本——这两种都要回读输入框确认。
 
 **`browser close` 的边界：**
 

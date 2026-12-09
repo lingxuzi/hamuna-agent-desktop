@@ -70,6 +70,16 @@ export interface BrowserActionPayload {
   delta?: number;
   /** Scroll destination for `scroll`: "top" or "bottom". */
   to?: string;
+  /** Client X (CSS px) for the pointer verbs: `click-xy`, `scroll-at`, `drag`. */
+  x?: number;
+  /** Client Y (CSS px) for the pointer verbs. */
+  y?: number;
+  /** `scroll-at` mode: `wheel` (default) | `wheelTo` | `drag`. */
+  mode?: string;
+  /** Structured HTML for `paste` (plain text still goes in `value`). */
+  html?: string;
+  /** Full-page capture for `screenshot` (`--all`). */
+  full?: boolean;
   /** Include off-screen nodes in a `snapshot` (`--all`). */
   fullPage?: boolean;
   /**
@@ -535,6 +545,141 @@ export async function handleBrowserClick(payload: BrowserActionPayload): Promise
     // Other candidates the text query matched, best first. Present only when
     // the click was made by text and more than one element matched.
     matches: Array.isArray(data.matches) && data.matches.length > 1 ? data.matches : undefined,
+  });
+}
+
+/**
+ * `hamuna browser click-xy --x <px> --y <px>`
+ *
+ * The pointer verb for pages with no element to target: canvas apps, maps,
+ * chart libraries, some editors. The point is a **client coordinate** (CSS
+ * pixels from the viewport's top-left), which is what a screenshot's pixel
+ * grid is in when the screenshot is taken at device scale 1.
+ *
+ * The response says what the point landed on, so a coordinate guessed from a
+ * screenshot is checked against the DOM instead of trusted.
+ */
+export async function handleBrowserClickXY(payload: BrowserActionPayload): Promise<AdminResponse> {
+  if (typeof payload.x !== 'number' || typeof payload.y !== 'number') {
+    return {
+      success: false,
+      error: 'click-xy needs both --x and --y (client px from the viewport top-left).',
+      suggestedCommand: 'hamuna browser click-xy --x 420 --y 260',
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/click-xy', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({
+    clicked: true,
+    x: data.x,
+    y: data.y,
+    tag: data.tag,
+    label: data.label,
+    selector: data.selector,
+    // Present when the point hit a control a real pointer could not reach
+    // (behind a mask, pointer-events:none) — the click still fired, but the
+    // page probably never acted on it.
+    blocked: data.blocked,
+  });
+}
+
+/**
+ * `hamuna browser paste --selector <css> --value <text> [--html <html>]`
+ *
+ * One real `paste` into an input, textarea or contenteditable. `fill` writes
+ * `textContent`, which a rich-text editor never sees; the publish boxes on
+ * 抖音 / 小红书 are exactly those editors, so their text has to arrive as a
+ * paste. `insertedPlainText: true` means no editor handled the paste and the
+ * text was typed in as a fallback — the box may or may not have accepted it;
+ * read the box back.
+ */
+export async function handleBrowserPaste(payload: BrowserActionPayload): Promise<AdminResponse> {
+  if (!payload.selector) {
+    return {
+      success: false,
+      error: 'paste needs --selector <css> (an input, textarea or contenteditable).',
+      suggestedCommand: 'hamuna browser paste --selector "#title" --value "标题"',
+    };
+  }
+  if (payload.value === undefined && !payload.html) {
+    return {
+      success: false,
+      error: 'paste needs --value <text> (and optionally --html).',
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/paste', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({
+    pasted: data.pasted === true,
+    insertedPlainText: data.insertedPlainText === true,
+    htmlIgnored: data.htmlIgnored === true,
+    tag: data.tag,
+    label: data.label,
+    selector: data.selector,
+    lengthBefore: data.lengthBefore,
+    lengthAfter: data.lengthAfter,
+  });
+}
+
+/**
+ * `hamuna browser scroll-at --x <px> --y <px> [--delta <dy>] [--dx <dx>] [--to <element>] [--drag]`
+ *
+ * Scrolls **at a point** instead of a viewport-wide offset: a two-pane layout
+ * has two scrollers and "the biggest one" is a guess. `--to` wheels until the
+ * named element is on screen; `--drag` presses, moves by the delta and
+ * releases (canvas panning).
+ */
+export async function handleBrowserScrollAt(payload: BrowserActionPayload): Promise<AdminResponse> {
+  if (typeof payload.x !== 'number' || typeof payload.y !== 'number') {
+    return {
+      success: false,
+      error: 'scroll-at needs --x and --y (client px from the viewport top-left).',
+      suggestedCommand: 'hamuna browser scroll-at --x 400 --y 500 --delta 300',
+    };
+  }
+  const mode = typeof payload.mode === 'string' ? payload.mode.trim().toLowerCase() : 'wheel';
+  if (!['wheel', 'wheels', 'wheelto', 'drag'].includes(mode)) {
+    return {
+      success: false,
+      error: `Unknown scroll-at mode '${mode}'. Use wheel (default), wheelTo, or drag.`,
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/scroll-at', 'POST', { ...payload, mode });
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({
+    mode: data.mode,
+    moved: data.moved,
+    found: data.found,
+    rounds: data.rounds,
+    top: data.top,
+    left: data.left,
+    label: data.label,
+    dx: data.dx,
+    dy: data.dy,
+  });
+}
+
+/**
+ * `hamuna browser screenshot [--all]`
+ *
+ * Captures the page as a PNG and saves it into the workspace temp dir.
+ * Returns the workspace-relative path. The bytes never come back through
+ * this response: a full-page PNG is megabytes of base64, which is what the
+ * large-payload red line exists to keep out of a response body.
+ */
+export async function handleBrowserScreenshot(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const { response, error } = await callBrowser('/api/browser/screenshot', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({
+    saved: true,
+    path: data.path,
+    width: data.width,
+    height: data.height,
+    fullPage: data.fullPage === true,
   });
 }
 
@@ -1205,8 +1350,16 @@ export async function handleBrowserAction(
       return handleBrowserLogin(payload);
     case 'click':
       return handleBrowserClick(payload);
+    case 'click-xy':
+      return handleBrowserClickXY(payload);
+    case 'paste':
+      return handleBrowserPaste(payload);
+    case 'screenshot':
+      return handleBrowserScreenshot(payload);
     case 'scroll':
       return handleBrowserScroll(payload);
+    case 'scroll-at':
+      return handleBrowserScrollAt(payload);
     case 'fill':
       return handleBrowserFill(payload);
     case 'press':
@@ -1232,7 +1385,7 @@ export async function handleBrowserAction(
     default:
       return {
         success: false,
-        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | snapshot | eval | search | click | press | select-option | hover | dblclick | scroll | fill | upload | fields | net | download | submit | publish | images | image-data | login.`,
+        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | snapshot | eval | search | click | click-xy | press | select-option | hover | dblclick | scroll | scroll-at | fill | paste | screenshot | upload | fields | net | download | submit | publish | images | image-data | login.`,
       };
   }
 }

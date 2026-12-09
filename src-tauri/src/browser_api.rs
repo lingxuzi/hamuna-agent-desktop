@@ -267,6 +267,28 @@ pub struct BrowserRequest {
     /// — the one thing that makes an unattended collection possible at all.
     #[serde(default)]
     pub workspace: String,
+    /// Client coordinates (CSS px, from the viewport's top-left) for the
+    /// pointer verbs: `click-xy`, `scroll-at`, `drag`.
+    ///
+    /// `Option` rather than 0, because 0 is a valid coordinate — a missing
+    /// point must fail loudly, not click the top-left corner.
+    #[serde(default)]
+    pub x: Option<f64>,
+    #[serde(default)]
+    pub y: Option<f64>,
+    /// Horizontal motion for `drag` (px, positive = right). `delta` is the
+    /// vertical motion for every mode.
+    #[serde(default)]
+    pub dx: i64,
+    /// `scroll-at` mode: `wheel` (default), `wheelTo`, or `drag`.
+    #[serde(default)]
+    pub mode: String,
+    /// Structured HTML for `paste`. Empty = plain text only.
+    #[serde(default)]
+    pub html: String,
+    /// Capture the page as a PNG for `screenshot`.
+    #[serde(default)]
+    pub full: bool,
     /// Substring filter for `net`. Empty means "every recorded request".
     ///
     /// Named `match` on the wire because that is what the agent types
@@ -2693,6 +2715,258 @@ fn emit_agent_action(session_id: &str, action: &str, label: &str, target: Option
         }),
     );
 }
+/// Client coordinates, or an error naming both fields.
+fn need_point(input: &BrowserRequest) -> Result<(f64, f64), String> {
+    match (input.x, input.y) {
+        (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok((x, y)),
+        _ => Err("A point is required: --x <px> --y <px> (client coordinates, CSS px from the viewport top-left)."
+            .to_string()),
+    }
+}
+
+/// `POST /api/browser/click-xy` — one real mouse click at a viewport point.
+///
+/// For pages with no element to target (canvas editors, maps, chart
+/// libraries). Shares `browser_click_handler`'s before/after effect report so
+/// "clicked" and "the click did nothing" stay distinguishable.
+pub async fn browser_click_xy_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let fail = |e: String| Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default());
+    let (x, y) = match need_point(&input) {
+        Ok(p) => p,
+        Err(e) => return fail(e),
+    };
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return fail(e),
+    };
+
+    let snapshot = browser_agent::page_snapshot_script();
+    let before = run_script(&label, &snapshot).await.ok();
+    let clicked = match run_script(&label, &browser_agent::click_xy_script(x, y)).await {
+        Ok(data) => data,
+        Err(e) => return fail(e),
+    };
+    tokio::time::sleep(CLICK_SETTLE).await;
+    let mut after = run_script(&label, &snapshot).await.ok();
+    if after.is_none() {
+        tokio::time::sleep(CLICK_NAV_RETRY).await;
+        after = run_script(&label, &snapshot).await.ok();
+    }
+
+    let action_label = clicked
+        .get("label")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let mut data = clicked;
+    attach_click_effect(&mut data, before.as_ref(), after.as_ref());
+    emit_agent_action(
+        &input.session_id,
+        "click-xy",
+        &action_label,
+        Some(&format!("({}, {})", x, y)),
+    );
+    Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+}
+
+/// `POST /api/browser/paste` — one real `paste` into an editable element.
+///
+/// `html` may be empty (plain text only). The response reports whether an
+/// editor handled the paste (`pasted`) or the text was typed in as a fallback
+/// (`insertedPlainText`), plus the text length before and after — the box's
+/// own length is what proves the editor took it.
+pub async fn browser_paste_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let fail = |e: String| Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default());
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return fail(e),
+    };
+    if input.selector.is_empty() && input.text.is_empty() {
+        return fail("paste needs a target: --selector <css> (an input, textarea or contenteditable).".to_string());
+    }
+    let html = Some(input.html.as_str()).filter(|h| !h.is_empty());
+    let script = browser_agent::paste_script(&input.selector, &input.value, html);
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            let target = data.get("label").and_then(|v| v.as_str()).unwrap_or_default();
+            emit_agent_action(
+                &input.session_id,
+                "paste",
+                target,
+                Some(if input.selector.is_empty() { &input.text } else { &input.selector }),
+            );
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => fail(e),
+    }
+}
+
+/// `POST /api/browser/scroll-at` — wheel or drag at a viewport point.
+///
+/// `mode` is `wheel` (default), `wheelTo` (wheel until the `selector`/`text`
+/// target is on screen) or `drag` (press → move by `delta`/`dx` → release).
+pub async fn browser_scroll_at_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let fail = |e: String| Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default());
+    let (x, y) = match need_point(&input) {
+        Ok(p) => p,
+        Err(e) => return fail(e),
+    };
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return fail(e),
+    };
+    let mode = input.mode.trim().to_ascii_lowercase();
+    let mode = match mode.as_str() {
+        "" | "wheel" | "wheels" => "wheel",
+        "wheelto" => "wheelTo",
+        "drag" => "drag",
+        other => return fail(format!("Unknown scroll-at mode '{other}'. Use wheel, wheelTo or drag.")),
+    };
+    if mode == "wheelTo" && input.selector.is_empty() && input.text.is_empty() {
+        return fail("wheelTo needs a selector or text to scroll until it is visible.".to_string());
+    }
+    // `delta` is the vertical motion; a drag with `dx` moves sideways.
+    let dx = input
+        .mode
+        .trim()
+        .to_ascii_lowercase()
+        .contains("drag")
+        .then_some(input.dx)
+        .unwrap_or(0);
+    let script = browser_agent::pointer_scroll_script(x, y, mode, dx, input.delta, &input.selector, &input.text);
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            let target = data
+                .get("label")
+                .and_then(|v| v.as_str())
+                .or_else(|| data.get("tag").and_then(|v| v.as_str()))
+                .unwrap_or_default();
+            emit_agent_action(&input.session_id, "scroll-at", target, Some(mode));
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => fail(e),
+    }
+}
+
+/// `POST /api/browser/screenshot` — capture the page as a PNG into the workspace.
+///
+/// The encoded PNG never travels inside the response: `eval` returns a string
+/// and a full-page capture is many megabytes of base64 on the IPC hop, which
+/// is the large-payload case the `/refs/:id` and `maybeSpill` machinery exists
+/// to avoid. It is written straight into `hamuna_files/temp/` and the agent
+/// gets the workspace-relative path, which its file tools can read.
+pub async fn browser_screenshot_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    use base64::Engine as _;
+    use image::ImageEncoder as _;
+
+    let fail = |e: String| Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default());
+    let (tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return fail(e),
+    };
+
+    let capture = match run_script(&label, &browser_agent::screenshot_script(input.full)).await {
+        Ok(data) => data,
+        Err(e) => return fail(e),
+    };
+    let data_url = match capture.get("dataUrl").and_then(|v| v.as_str()) {
+        Some(d) if !d.is_empty() => d,
+        _ => return fail("The page returned no image — the capture came back empty.".to_string()),
+    };
+    let b64 = match data_url.split_once("base64,") {
+        Some((_, rest)) => rest,
+        None => return fail("The page returned a malformed data URL.".to_string()),
+    };
+    let rgba = match base64::engine::general_purpose::STANDARD.decode(b64) {
+        Ok(bytes) => bytes,
+        Err(e) => return fail(format!("Could not decode the page image: {e}")),
+    };
+    let img = match image::load_from_memory(&rgba) {
+        Ok(img) => img,
+        Err(e) => return fail(format!("Could not read the page image: {e}")),
+    };
+    let canvas_w = capture
+        .get("canvasWidth")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(img.width() as u64);
+    let canvas_h = capture
+        .get("canvasHeight")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(img.height() as u64);
+    // The page may have drawn on a scaled canvas (device pixel ratio), so map
+    // every image pixel back to exactly one CSS pixel: the coordinates the
+    // agent reads off this file are the coordinates `click-xy` takes.
+    let scaled;
+    let img: &image::DynamicImage = if img.width() != canvas_w as u32 || img.height() != canvas_h as u32 {
+        scaled = img.resize_exact(canvas_w as u32, canvas_h as u32, image::imageops::FilterType::Triangle);
+        &scaled
+    } else {
+        &img
+    };
+    let rgba8 = img.to_rgba8();
+    let (width, height) = rgba8.dimensions();
+    let mut png = Vec::new();
+    if let Err(e) = image::codecs::png::PngEncoder::new(&mut png).write_image(
+        rgba8.as_raw(),
+        width,
+        height,
+        image::ColorType::Rgba8.into(),
+    ) {
+        return fail(format!("Could not encode the screenshot: {e}"));
+    }
+
+    let manager = match get_browser_manager() {
+        Some(m) => m,
+        None => return fail("Browser manager not initialized".to_string()),
+    };
+    let workspace = manager
+        .collector_by_id(&tab_id)
+        .await
+        .and_then(|s| s.workspace().map(str::to_string))
+        .or_else(|| Some(input.workspace.trim().to_string()).filter(|w| !w.is_empty()));
+    let Some(workspace) = workspace else {
+        return fail(
+            "This browser has no workspace recorded, so there is nowhere to save the image. Pass --workspace <path>."
+                .to_string(),
+        );
+    };
+    let workspace_root = match validate_workspace_root(&workspace) {
+        Ok(root) => root,
+        Err(e) => return fail(e),
+    };
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let relative = format!("hamuna_files/temp/screenshot-{stamp}.png");
+    let written = match write_workspace_file_no_follow(&workspace_root, &relative, &png) {
+        Ok(path) => path,
+        Err(e) => return fail(e),
+    };
+    ulog_info!(
+        "[browser] screenshot {}x{} → {} (workspace {})",
+        width,
+        height,
+        relative,
+        workspace
+    );
+    Json(
+        serde_json::to_value(BrowserResponse::ok(
+            serde_json::json!({
+                "path": relative,
+                "fullPath": written.to_string_lossy(),
+                "bytes": png.len(),
+                "width": width,
+                "height": height,
+                "fullPage": input.full,
+            }),
+            false,
+        ))
+        .unwrap_or_default(),
+    )
+}
+
+
 
 /// Run a built-in script in the webview identified by `label`, unwrapping the envelope.
 async fn run_script(label: &str, script: &str) -> Result<serde_json::Value, String> {

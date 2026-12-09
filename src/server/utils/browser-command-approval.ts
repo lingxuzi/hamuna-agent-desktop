@@ -41,6 +41,11 @@
  * has no platform id and no form submit; the plain "not allowlisted" path is
  * enough to make it prompt.
  *
+ * `screenshot` IS allowlisted even though it writes a file: the bytes are ones
+ * the page already rendered, it makes no new request, and the write is confined
+ * to the workspace temp dir. That is `read` plus a file, not `download` plus a
+ * file.
+ *
  * Known ceiling (product decision, not an oversight): `click` is auto-allowed,
  * so a click on a page whose button submits a form is technically a side
  * effect too. The product decision is "prompt only for the explicit submit
@@ -61,7 +66,7 @@
  *
  * `submit` and `publish` are intentionally absent — see the module doc.
  */
-export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'snapshot', 'search', 'click', 'press', 'select-option', 'hover', 'dblclick', 'scroll', 'fill', 'upload', 'fields', 'net'] as const;
+export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'snapshot', 'search', 'click', 'click-xy', 'press', 'select-option', 'hover', 'dblclick', 'scroll', 'scroll-at', 'fill', 'paste', 'upload', 'screenshot', 'fields', 'net'] as const;
 
 /**
  * The browser actions that need the user's explicit approval.
@@ -320,6 +325,19 @@ function isScrollShape(flags: Map<string, string | true>): boolean {
   return false;
 }
 
+/** A non-negative number, as the CLI reads `--x` / `--y` client coordinates. */
+function isPixelFlag(value: string | true | undefined): boolean {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const n = Number(value.trim());
+  return Number.isFinite(n) && n >= 0;
+}
+
+/** A whole number (signed: `--dx -200` drags left). */
+function isWholeNumber(value: string | true | undefined): boolean {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  return Number.isInteger(Number(value.trim()));
+}
+
 /**
  * Split `hamuna browser <action> …` into its action, its remaining
  * positionals, and its flags.
@@ -403,6 +421,101 @@ export function isBrowserCommandAutoAllowed(command: string): boolean {
       // leaves it. `hover` and `dblclick` exist so the agent stops faking
       // them with `eval`, which would prompt on every menu open.
       return rest.length === 0 && parseTargetFlags(flags, false) !== null;
+
+    case 'click-xy': {
+      // A pointer gesture at a point rather than an element — same class as
+      // `click`. Exactly one `--x` and one `--y`, both non-negative pixels.
+      if (rest.length !== 0 || flags.size !== 2) return false;
+      return isPixelFlag(flags.get('x')) && isPixelFlag(flags.get('y'));
+    }
+
+    case 'scroll-at': {
+      // Same class as `scroll`: it moves what the user sees, reaches nothing
+      // outside the page. The shape mirrors what the CLI accepts exactly —
+      // mirroring it is what keeps auto-allow from blessing a command that
+      // then dies at the CLI or, worse, silently becomes a different mode.
+      if (rest.length !== 0) return false;
+      if (!isPixelFlag(flags.get('x')) || !isPixelFlag(flags.get('y'))) return false;
+
+      const drag = flags.get('drag');
+      if (drag !== undefined && drag !== true) return false;
+      const to = flags.get('to');
+      const selector = flags.get('selector');
+      const text = flags.get('text');
+      for (const [key, value] of flags) {
+        if (key === 'x' || key === 'y' || key === 'drag') continue;
+        if (key === 'delta' || key === 'dx') {
+          if (!isWholeNumber(value)) return false;
+          continue;
+        }
+        if (key === 'to' || key === 'selector' || key === 'text') {
+          if (typeof value !== 'string' || !value.trim()) return false;
+          continue;
+        }
+        return false;
+      }
+      if (typeof to === 'string' && to.trim() && typeof selector === 'string' && selector.trim()) {
+        return false; // the CLI treats two targets as a usage error
+      }
+      const hasTarget =
+        (typeof to === 'string' && to.trim() !== '') ||
+        (typeof selector === 'string' && selector.trim() !== '') ||
+        (typeof text === 'string' && text.trim() !== '');
+      if (drag === true && hasTarget) return false;
+      if (!hasTarget) {
+        // wheel / drag need actual motion; the CLI rejects a zero move.
+        const dy = flags.get('delta');
+        const dx = flags.get('dx');
+        const moved =
+          (typeof dy === 'string' && Number(dy.trim()) !== 0) ||
+          (typeof dx === 'string' && Number(dx.trim()) !== 0);
+        if (!moved) return false;
+      }
+      return true;
+    }
+
+    case 'paste': {
+      // A real paste into an input / textarea / contenteditable: local form
+      // state, same class as `fill`. `--value-file` is a workspace read the
+      // CLI inlines, exactly like `fill --value-file`.
+      if (rest.length !== 0) return false;
+      let selector: string | undefined;
+      let value: string | undefined;
+      let valueFile: string | undefined;
+      let html: string | undefined;
+      for (const [key, flagValue] of flags) {
+        if (typeof flagValue !== 'string') return false;
+        if (key === 'selector') {
+          if (selector !== undefined) return false;
+          selector = flagValue;
+        } else if (key === 'value') {
+          if (value !== undefined) return false;
+          value = flagValue;
+        } else if (key === 'value-file') {
+          if (valueFile !== undefined) return false;
+          valueFile = flagValue;
+        } else if (key === 'html') {
+          if (html !== undefined) return false;
+          html = flagValue;
+        } else {
+          return false;
+        }
+      }
+      if (selector === undefined || !selector.trim()) return false;
+      if (value !== undefined && valueFile !== undefined) return false;
+      return Boolean(value?.length || valueFile?.trim() || html?.length);
+    }
+
+    case 'screenshot': {
+      // Captures pixels the page already rendered and writes them into the
+      // workspace temp dir — no new outbound request, unlike `download`.
+      if (rest.length !== 0) return false;
+      for (const [key, value] of flags) {
+        if ((key === 'all' || key === 'full') && value === true) continue;
+        return false;
+      }
+      return true;
+    }
 
     case 'press': {
       // A target is optional here (no target = the focused element), so the

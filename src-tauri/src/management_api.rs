@@ -236,6 +236,22 @@ pub async fn start_management_api() -> Result<u16, String> {
             post(crate::browser_api::browser_dblclick_handler),
         )
         .route(
+            "/api/browser/click-xy",
+            post(crate::browser_api::browser_click_xy_handler),
+        )
+        .route(
+            "/api/browser/paste",
+            post(crate::browser_api::browser_paste_handler),
+        )
+        .route(
+            "/api/browser/scroll-at",
+            post(crate::browser_api::browser_scroll_at_handler),
+        )
+        .route(
+            "/api/browser/screenshot",
+            post(crate::browser_api::browser_screenshot_handler),
+        )
+        .route(
             "/api/browser/publish-wait",
             post(crate::browser_api::browser_publish_wait_handler),
         )

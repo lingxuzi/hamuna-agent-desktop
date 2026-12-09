@@ -2483,7 +2483,12 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // together, so an agent answering "what needs me today" had to read the whole
 // ledger and re-derive it — differently each time. An installed CLI without
 // the flag has no aggregate view at all.
-const CLI_VERSION: &str = "89";
+// 90: `browser screenshot` / `click-xy` / `scroll-at` / `paste`. A CLI without
+// them cannot touch a canvas page (no element to target), and on 抖音/小红书
+// its only text path is `fill`, whose textContent write the rich-text editor
+// never sees. The verbs exist in the sidecar before the CLI learns them, so an
+// unbumped CLI silently keeps the old, wrong workflow.
+const CLI_VERSION: &str = "90";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2836,7 +2841,12 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 111: hamuna-cli documents `ops list --attention`. Without it, the agent's
 // answer to "what needs me" is a hand-rolled read of every collection — the
 // aggregate view exists in the CLI but nothing points at it.
-const SYSTEM_SKILLS_VERSION: &str = "117";
+// 118: hamuna-cli documents the pointer verbs and locator forms: `click-xy` /
+// `scroll-at` / `screenshot` / `paste`, plus `loc=role:…` / `xpath=` targets.
+// Without the doc an agent cannot act on a canvas page at all, and on the
+// publish boxes it keeps using `fill` — which writes textContent and is
+// invisible to the rich-text editors there, so the post goes out empty.
+const SYSTEM_SKILLS_VERSION: &str = "118";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at

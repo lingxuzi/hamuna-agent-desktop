@@ -254,6 +254,33 @@ describe('isBrowserApprovalRequiredCommand', () => {
     expect(isBrowserApprovalRequiredCommand('hamuna browser read\nhamuna browser submit')).toBe(false);
   });
 
+  // 指针动词和 click / scroll / fill 同一类：动作只发生在页面里，没有字节
+  // 离开，也没有外部可见后果。不放进白名单 = 每画布点一下就弹一次审批，
+  // agent 会退回去用 eval 绕过，而那才是真正该拦的东西。
+  it('allows the pointer verbs: click-xy / scroll-at / paste / screenshot', () => {
+    expect(isBrowserCommandAutoAllowed('hamuna browser click-xy --x 420 --y 260')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser scroll-at --x 400 --y 500 --delta 300')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser scroll-at --x 400 --y 500 --to "#chart"')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser scroll-at --x 400 --y 500 --delta -300 --drag')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser paste --selector "#title" --value "标题"')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser paste --selector "#e" --html "<p>正文</p>"')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser screenshot')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser screenshot --all')).toBe(true);
+  });
+
+  it('rejects the pointer-verb shapes the CLI itself would reject', () => {
+    // 放行 = 用户看不到审批弹窗；如果这条命令随后在 CLI exit(2)，agent 只拿到
+    // 一个它解释不了的失败，还会以为是页面问题。
+    expect(isBrowserCommandAutoAllowed('hamuna browser click-xy --x 420')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser click-xy --x a --y 2')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser scroll-at --x 1 --y 1')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser scroll-at --x 1 --y 1 --delta 10 --drag --to "#x"')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser scroll-at --x 1 --y 1 --delta 1.5')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser paste --value "x"')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser paste --selector "#e"')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser screenshot --output x.png')).toBe(false);
+  });
+
   it('gates publish, and never auto-allows it', () => {
     // Publishing is the same kind of side effect as submitting, so it must
     // never fall out of the gate — including for a platform the user granted
