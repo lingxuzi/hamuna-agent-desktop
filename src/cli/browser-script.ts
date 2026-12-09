@@ -160,8 +160,18 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
      * `click('@N')`. Prints the outline: that is the point of calling it, and
      * an agent that has to add `console.log(snap.text)` will forget.
      */
-    async snapshot(options: { all?: boolean } = {}): Promise<Json> {
-      const data = await action('browser/snapshot', options.all ? { fullPage: true } : {});
+    async snapshot(options: { all?: boolean; root?: string } = {}): Promise<Json> {
+      // A scoped snapshot walks only `root`'s subtree. Any target form works
+      // (`@12`, CSS, `text=`); `@N` resolves through this process's ref map,
+      // so the CLI sends the selector the routes already accept.
+      const scope = options.root ? targetPayload(options.root) : null;
+      if (options.root && scope?.text) {
+        log(`(note) snapshot root "${options.root}" is a text target; scoping needs a selector, showing the whole page`);
+      }
+      const data = await action('browser/snapshot', {
+        ...(options.all ? { fullPage: true } : {}),
+        ...(scope?.selector ? { root: scope.selector } : {}),
+      });
       refs.clear();
       const map = data.refs;
       if (map && typeof map === 'object' && !Array.isArray(map)) {

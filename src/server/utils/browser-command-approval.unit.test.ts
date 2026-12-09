@@ -125,6 +125,10 @@ describe('isBrowserCommandAutoAllowed', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser snapshot')).toBe(true);
     expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --all')).toBe(true);
     expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --json')).toBe(true);
+    // `--root` narrows the same walk to one subtree; it reads no more than the
+    // whole-page snapshot already does.
+    expect(isBrowserCommandAutoAllowed("hamuna browser snapshot --root '@12'")).toBe(true);
+    expect(isBrowserCommandAutoAllowed("hamuna browser snapshot --root '#dialog' --all")).toBe(true);
   });
 
   it('rejects a snapshot shape the CLI itself would reject', () => {
@@ -133,6 +137,9 @@ describe('isBrowserCommandAutoAllowed', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --all true')).toBe(false);
     expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --force')).toBe(false);
     expect(isBrowserCommandAutoAllowed('hamuna browser snapshot extra')).toBe(false);
+    // `--root` without a value names nothing to scope to.
+    expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --root')).toBe(false);
+    expect(isBrowserCommandAutoAllowed("hamuna browser snapshot --root ''")).toBe(false);
   });
 
   it('keeps script out of the auto-allow list — one approval per script', () => {

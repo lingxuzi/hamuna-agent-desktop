@@ -42,6 +42,8 @@ export interface BrowserActionPayload {
   text?: string;
   /** Value for `fill`, or the option to pick for `select-option`. */
   value?: string;
+  /** Limit a `snapshot` to this element's subtree (`@ref`, CSS, or a text= target). */
+  root?: string;
   /** Key for `press`: `Enter`, `Tab`, `ArrowDown`, `Control+a`, … */
   key?: string;
   /** Search query for `search`. */

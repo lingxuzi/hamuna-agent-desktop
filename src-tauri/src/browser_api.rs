@@ -254,6 +254,11 @@ pub struct BrowserRequest {
     /// buries the controls that are actually on screen.
     #[serde(default)]
     pub full_page: bool,
+    /// Limit a `snapshot` to the subtree of this element (a `>>>`-deep
+    /// selector): a ref from the previous snapshot, or a CSS path. Empty means
+    /// the whole document.
+    #[serde(default)]
+    pub root: String,
     /// Workspace whose browser profile the collector must use.
     ///
     /// Only read when the request has to *create* a browser (there is no panel
@@ -1369,7 +1374,7 @@ pub async fn browser_snapshot_handler(Json(input): Json<BrowserRequest>) -> Json
         Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     };
 
-    let script = browser_agent::snapshot_script(input.full_page);
+    let script = browser_agent::snapshot_script(input.full_page, &input.root);
     match run_script(&label, &script).await {
         Ok(data) => {
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())

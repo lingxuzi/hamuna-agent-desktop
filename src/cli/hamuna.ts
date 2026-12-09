@@ -404,6 +404,7 @@ Examples:
   hamuna browser close                          # close this session's browsers when done
   hamuna browser snapshot                       # what the agent can act on: @refs + labels (viewport only)
   hamuna browser snapshot --all                 # the same outline for the whole page
+  hamuna browser snapshot --root '#dialog'      # only that element's subtree (a dialog, a panel, an iframe)
   hamuna browser read                           # current page as markdown
   hamuna browser script --stdin <<'EOF'         # several actions per turn, top-level await
     await page.goto("https://example.com");
@@ -5910,7 +5911,26 @@ export function buildRequestBody(
     if (action === 'snapshot') {
       // `--all` includes off-screen nodes. Default is viewport-only: a long
       // feed's whole tree is thousands of tokens and buries what is on screen.
-      return { ...base, ...(truthyCliFlag(flags.all) ? { fullPage: true } : {}) };
+      // `--root @N` walks only that element's subtree — the cheapest way to
+      // spend the budget on the region the agent is about to act on.
+      if (flags.root !== undefined && typeof flags.root !== 'string') {
+        console.error('Error: --root needs a CSS selector value, e.g. --root "#dialog".');
+        process.exit(2);
+      }
+      const root = typeof flags.root === 'string' ? flags.root.trim() : '';
+      // Refs only exist inside `browser script`, where one process holds the
+      // snapshot that produced them. This command is a new process with no ref
+      // map, so an `@12` here would be a CSS selector that matches nothing.
+      if (/^@\d+$/.test(root)) {
+        console.error('Error: --root needs a CSS selector. @refs are only valid inside `hamuna browser script`,');
+        console.error("  e.g. `await page.snapshot({ root: '@12' })`.");
+        process.exit(2);
+      }
+      return {
+        ...base,
+        ...(truthyCliFlag(flags.all) ? { fullPage: true } : {}),
+        ...(root ? { root } : {}),
+      };
     }
     if (action === 'script') {
       // The script body is read HERE, not in the sidecar: it is user code that

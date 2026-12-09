@@ -1202,11 +1202,24 @@ pub fn page_snapshot_script() -> String {
 /// Only elements that resolve to a `>>>`-deep selector get a ref — a node
 /// inside a cross-origin frame is listed as a boundary marker instead, so the
 /// agent never receives a handle that silently resolves to the wrong element.
-pub fn snapshot_script(full_page: bool) -> String {
+///
+/// `root` narrows the walk to the subtree of one element (a `>>>`-deep
+/// selector, so a ref inside an iframe works too). Without it the walk covers
+/// the document, every open shadow root and every same-origin frame — on a
+/// creator backend that is a whole page of chrome the agent is not acting on.
+/// A root that sits outside the current viewport (including one whose box
+/// cannot be measured) falls back to the document: `snapshot()` reports the
+/// current screen, and swapping a full view for an empty one because the
+/// element is off-screen would read as "the page is empty". The header line
+/// says `root @N <role> "<name>"`, with the element's whole-page ref when it
+/// has one, so the agent can tell which region the refs below belong to.
+pub fn snapshot_script(full_page: bool, root: &str) -> String {
     let full = if full_page { "true" } else { "false" };
+    let root = js_string(root);
     format!(
         r#"{INSTALL_HELPERS} && (() => {{
   const FULL = {full};
+  const ROOT = {root};
   const MAX_NODES = 200;
   const MAX_CHARS = 8000;
   const MAX_VISITED = 5000;
@@ -1367,9 +1380,34 @@ pub fn snapshot_script(full_page: bool) -> String {
     for (const c of el.children) walk(c, childSuppress);
   }};
 
+  // The element a subtree snapshot was scoped to. Unshifted, not emitted: the
+  // node budget belongs to the nodes, and the header still tells the agent
+  // which region the refs below belong to. Every "cannot scope" path falls
+  // back to the whole document *with a note* — silently returning the full
+  // page would look like the subtree simply contained everything.
+  let rootNote = '';
+  if (ROOT) {{
+    try {{
+      const el = window.__hamunaFindBySelector(ROOT);
+      if (!el) {{
+        rootNote = '[root ' + ROOT + ' matches no element — showing the whole page]';
+      }} else if (!inViewport(el)) {{
+        rootNote = '[root ' + ROOT + ' is outside the viewport — showing the whole page]';
+      }} else {{
+        const selector = window.__hamunaCssPathDeep(el);
+        let id = '';
+        for (const [ref, sel] of Object.entries(refs)) {{
+          if (sel === selector) {{ id = ref; break; }}
+        }}
+        lines.unshift('root' + (id ? ' ' + id : '') + ' ' + describe(el));
+      }}
+    }} catch (e) {{ rootNote = '[root ' + ROOT + ' could not be resolved — showing the whole page]'; }}
+  }}
+
   if (document.documentElement) walk(document.documentElement, false);
 
   const notes = [];
+  if (rootNote) notes.push(rootNote);
   if (truncated) notes.push('[truncated at ' + lines.length + ' nodes — act on the refs listed, or narrow the page first]');
   if (offscreen > 0) notes.push('[more: ' + offscreen + ' elements outside the viewport — scroll or pass --all]');
   const body = lines.join('\n') + (notes.length ? '\n' + notes.join('\n') : '');
@@ -2369,8 +2407,9 @@ mod tests {
         for script in [
             page_state_script(),
             page_snapshot_script(),
-            snapshot_script(false),
-            snapshot_script(true),
+            snapshot_script(false, ""),
+            snapshot_script(true, ""),
+            snapshot_script(false, "#panel"),
             document_html_script(),
             fields_script(),
             click_script("button", ""),
@@ -2410,14 +2449,29 @@ mod tests {
     /// reach must say so rather than looking complete.
     #[test]
     fn snapshot_hands_out_refs_and_admits_boundaries() {
-        let visible = snapshot_script(false);
+        let visible = snapshot_script(false, "");
         assert!(visible.contains("refs[ref] = selector"), "{visible}");
         assert!(visible.contains("outside the viewport"), "{visible}");
         assert!(visible.contains("cross-origin"), "{visible}");
         assert!(visible.contains("const FULL = false"), "{visible}");
 
-        let full = snapshot_script(true);
+        let full = snapshot_script(true, "");
         assert!(full.contains("const FULL = true"), "{full}");
+    }
+
+    /// A subtree snapshot has to resolve its root through the SAME deep
+    /// finder the verbs use — a top-document `querySelector` would silently
+    /// snap the whole page instead whenever the ref points inside a frame or
+    /// open shadow root, and the agent would never know it got the wider view.
+    #[test]
+    fn subtree_snapshot_resolves_its_root_through_the_deep_finder() {
+        let scoped = snapshot_script(false, "#panel >>> button");
+        assert!(scoped.contains(r##"const ROOT = "#panel >>> button";"##), "{scoped}");
+        assert!(scoped.contains("window.__hamunaFindBySelector(ROOT)"), "{scoped}");
+        assert!(scoped.contains("if (!inViewport(el))"), "{scoped}");
+        // A root that cannot be used must SAY it fell back, not quietly
+        // return the whole page as if it were the subtree.
+        assert!(scoped.contains("showing the whole page"), "{scoped}");
     }
 
     /// Is `script` one expression rather than a statement list?

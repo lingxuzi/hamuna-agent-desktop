@@ -65,6 +65,32 @@ describe('browser script', () => {
     expect(lines.join('\n')).toContain('@2 button "发布"');
   });
 
+  // 子树快照的 ref 仍然必须解析成页面级 selector：Rust 侧用它找到根，
+  // 发一个 `@2` 过去只会是一条匹配不到任何元素的 CSS。
+  it('snapshot({ root }) 把 @N 解析成 selector 再发', async () => {
+    const { callApi, result } = run(
+      "await page.snapshot();\nawait page.snapshot({ root: '@2' });",
+      { 'browser/snapshot': SNAPSHOT },
+    );
+    await result;
+    const calls = (callApi as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .filter((c) => c[0] === 'browser/snapshot');
+    expect(calls[1]?.[1]).toMatchObject({ root: '#publish' });
+  });
+
+  // text= 目标没有 selector 可发；静默退化成整页会让人以为拿到了子树。
+  it('snapshot({ root: text=… }) 不发 root，并明说退回了整页', async () => {
+    const { callApi, lines, result } = run(
+      "await page.snapshot({ root: 'text=设置' });",
+      { 'browser/snapshot': SNAPSHOT },
+    );
+    await result;
+    const call = (callApi as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .find((c) => c[0] === 'browser/snapshot');
+    expect(call?.[1]).not.toHaveProperty('root');
+    expect(lines.join('\n')).toContain('showing the whole page');
+  });
+
   it('脚本抛错时带回原错误，success 为 false', async () => {
     const { result } = run("throw new Error('boom');", {});
     const res = await result;

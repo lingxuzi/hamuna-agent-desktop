@@ -374,11 +374,14 @@ export function isBrowserCommandAutoAllowed(command: string): boolean {
       // Read-only: a constant DOM walk that reports what the agent can act on.
       // It runs in-page like `eval`, but the script is fixed by the app and
       // touches nothing — keeping it out of the prompt is the point, or the
-      // agent goes back to reading whole pages as markdown. `--all` is the
-      // only flag, and it is presence-only.
+      // agent goes back to reading whole pages as markdown. `--all` is
+      // presence-only; `--root` only narrows the same read-only walk to one
+      // element's subtree, so it is inert too.
       if (rest.length !== 0) return false;
       for (const [key, value] of flags) {
-        if (key !== 'all' || value !== true) return false;
+        if (key === 'all' && value === true) continue;
+        if (key === 'root' && typeof value === 'string' && value.trim()) continue;
+        return false;
       }
       return true;
     }

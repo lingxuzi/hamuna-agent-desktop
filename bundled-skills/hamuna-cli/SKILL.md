@@ -762,6 +762,7 @@ hamuna im readme                                      # 拉 IM 工具完整文�
 ```bash
 hamuna browser snapshot            # 视口内可操作树（不需要审批）
 hamuna browser snapshot --all      # 含视口外节点（长列表才有必要，token 更贵）
+hamuna browser snapshot --root '#dialog'  # 只看这个元素的子树（弹窗 / 面板 / iframe 里那一块）
 
 hamuna browser script --stdin <<'EOF'
 await page.goto('https://example.com');
@@ -774,10 +775,14 @@ console.log(await page.eval('document.title'));
 EOF
 ```
 
-`page` 上的方法：`snapshot({all})` / `read()` / `fields()` / `status()` / `eval(expr)` /
+`page` 上的方法：`snapshot({all, root})` / `read()` / `fields()` / `status()` / `eval(expr)` /
 `goto` / `newTab` / `click` / `fill` / `press` / `pressOn` / `selectOption` / `hover` /
 `dblclick` / `scroll` / `upload` / `tabs` / `selectTab` / `waitForSelector` / `waitForURL` /
 `waitForFunction` / `sleep`。`--timeout <秒>` 默认 180。
+
+`snapshot({ root })` 只走那一棵子树，编号仍是整页编号，可以直接喂给 `click` / `fill`。
+大后台页（作品管理、商品列表）先 `--root` 缩到一个面板再干活，能省掉大半 token。
+`root` 必须能落成 CSS selector；原子命令是独立进程、没有 ref 映射，所以 `@N` 只能在 `page.snapshot({ root: '@12' })` 里用。`text=` 目标定位不到唯一根，会退回整页并在日志里说明。
 **`submit` / `publish` / `download` / `image-data` / `login` 不在 `page` 上**——它们各有
 独立的审批闸，必须单独调用，不能塞进脚本绕过。
 
@@ -789,7 +794,7 @@ hamuna browser search "tauri webview" --engine 360   # 换引擎（默认 bing.c
 hamuna browser open https://example.com          # 打开（面板不存在时自动创建并显示）
 hamuna browser status                            # 当前页 title / url / readyState
 hamuna browser read                              # 当前页正文，输出 Markdown
-hamuna browser snapshot                          # 可操作元素树 + @N 编号（只读，不审批；--all 含视口外）
+hamuna browser snapshot                          # 可操作元素树 + @N 编号（只读，不审批；--all 含视口外；--root @N 只看子树）
 hamuna browser script ./flow.js                  # 一个进程跑完多步（见上方"默认姿势"）
 hamuna browser eval --expr "document.title"      # 在页面里跑一个 JS 表达式，打印返回值
 cat probe.js | hamuna browser eval --stdin       # 表达式含引号/换行时走 stdin

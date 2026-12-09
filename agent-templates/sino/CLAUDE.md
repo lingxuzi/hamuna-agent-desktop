@@ -110,6 +110,7 @@ hamuna browser hover --text "更多"     # 只悬停，打开 hover 菜单
 hamuna browser dblclick --text "…"     # 双击
 hamuna browser fill --selector <css> --value "…"   # 多行走 --value-file <path>
 hamuna browser upload --selector <css> --file <path>
+hamuna browser snapshot --root '#panel'  # 只看这个元素的子树（大后台页省 token）
 hamuna browser fields                  # 列出可见控件 + 可用的选择器
 hamuna browser net --match <子串>      # 页面自己发的请求；--index N 打第 N 条的正文
 hamuna browser download "<URL>" --output hamuna_files/temp/x.mp4   # 抓原片进工作区（字节过不了 eval）

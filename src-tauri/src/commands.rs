@@ -2483,7 +2483,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // together, so an agent answering "what needs me today" had to read the whole
 // ledger and re-derive it — differently each time. An installed CLI without
 // the flag has no aggregate view at all.
-const CLI_VERSION: &str = "88";
+const CLI_VERSION: &str = "89";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2836,7 +2836,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 111: hamuna-cli documents `ops list --attention`. Without it, the agent's
 // answer to "what needs me" is a hand-rolled read of every collection — the
 // aggregate view exists in the CLI but nothing points at it.
-const SYSTEM_SKILLS_VERSION: &str = "116";
+const SYSTEM_SKILLS_VERSION: &str = "117";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
