@@ -240,10 +240,26 @@ describe('sino 方法论文件的出处', () => {
       'utf8',
     );
     expect(body).toMatch(/不许填进 `--hotness`/);
-    // 需求信号只有一个来源：观众在我们自己作品下面说的话。对标号作品的评论区
+    // 需求**线索**只有一个来源：观众在我们自己作品下面说的话。对标号作品的评论区
     // 只用来找意向客户（`origin: benchmark`，存 3 天），不能拿它当题材需求 ——
     // 那是别人的受众在别人的选题下说的话。
-    expect(body).toMatch(/需求信号只从观众在自己作品下面说的话里出/);
+    // 2026-12-09 起需求**验证**另走一条路（目标平台之外的公开检索），两者不许合并。
+    expect(body).toMatch(/需求线索只从观众在自己作品下面说的话里出/);
+    expect(body).toMatch(/需求\*\*验证\*\*/);
+  });
+
+  it('选题先归并低相关方向，再逐方向搜痛点', () => {
+    // 2026-12-09 定稿的顺序：热点 + 对标 → 2–3 个低相关方向 → 每个方向单独搜痛点 →
+    // 评分 → top1。颠倒成「先列题目再补需求证据」时，搜索只会变成替已选题写的辩护词。
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toMatch(/热点简报 \+ 对标 → 归并出 2–3 个低相关方向 → 每个方向单独做痛点搜索 → 打分 → 选出 top 1/);
+    expect(topic).toMatch(/方向之间相关性要低/);
+    expect(topic).toMatch(/人群处境或\s+痛点不同|人群处境或痛点不同/);
+    const batch = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
+      'utf8',
+    );
+    expect(batch).toMatch(/方向之间为什么必须低相关/);
   });
 
   it('不存在的东西不许被写成「有」—— 定时任务与 CLI flag 两处', () => {
@@ -291,9 +307,9 @@ describe('sino 方法论文件的出处', () => {
     // 三处都是「别的文档指过来，但这里没有」的断指针，修法是让断言钉在落点上：
     const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
 
-    // (a) 一次最多 3 条候选 —— candidate-batch.md 和 hotlist-sources.md 都写着
-    //     「硬约束在 SKILL.md」，这里必须真有。
-    expect(topic).toMatch(/一次最多 3 条/);
+    // (a) 一次最多 3 个方向 —— candidate-batch.md 和 hotlist-sources.md 都写着
+    //     「硬约束在 SKILL.md」，这里必须真有。2026-12-09 起候选的单位是方向（痛点不重复）。
+    expect(topic).toMatch(/一次最多 3 个方向/);
     // (b) 自我批判：三条候选不是全推给用户。
     expect(topic).toMatch(/自我批判/);
     expect(topic).toMatch(/默认只推 1 条/);
@@ -328,9 +344,13 @@ describe('sino 方法论文件的出处', () => {
     // 四档门（高 / 中 / 低 / 无）不许作为「判据表」回来 —— 它只允许出现在复盘那段历史里。
     expect(riding).not.toMatch(/^\| 关联度 \| 判据 \|/m);
     // SKILL.md 的硬门表也必须同步：关联度不许再占一行。
+    // 2026-12-09 起硬门是四道：第 1 道「需求」（H9）。关联度仍不许占一行 ——
+    // 需求门问的是「有没有证据证明有人在等」，和「这条热点跟我们像不像」不是一回事。
     const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
-    expect(topic).toMatch(/三道硬门/);
-    expect(topic).not.toMatch(/四道硬门/);
+    expect(topic).toMatch(/四道硬门/);
+    expect(topic).not.toMatch(/三道硬门/);
+    expect(topic).toMatch(/需求门：先证明有人在等这条内容/);
+    expect(topic).toMatch(/证据不取自目标发布平台/);
     expect(topic).toMatch(/关联度不是门，是排序维度/);
   });
 
@@ -750,6 +770,80 @@ describe('sino 方法论文件的出处', () => {
     // 语法选型表在 §0.3，讲解类先选语法再挑画风。
     expect(channels).toMatch(/### 0\.3 选题 → 语法 \/ 画风/);
     expect(channels).toMatch(/`y1 Kurzgesagt`/);
+  });
+
+  it('画风自己定：不问人，研究配方默认禁用，不自创方向', () => {
+    // 需求原话：「以后不需要问用户，Agent 自己判断」。
+    //
+    // 改回「挑两三个给人选」会静默地让无人值守整条链停在选题之后 —— 定时任务里
+    // 没人回答，会话一直等，台账上那条素材永远停在 draft。三种失败形状分别钉住：
+    // (a) 又把选择推给用户；(b) 研究配方被当成实做卡随便用，多场景成片崩；
+    // (c) 清单里没有就自己造一个方向，绕过 huashu 的三方向硬门。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    expect(channels).toMatch(/### 0\.3 选题 → 语法 \/ 画风（自己定，不问人）/);
+    expect(channels).toMatch(/画风由我自己定/);
+    expect(channels).not.toMatch(/挑两三个贴题的给人选/);
+    // 研究配方默认不用，启用要写两处理由 —— 不是「优先选实做卡」那种软约束。
+    expect(channels).toMatch(/\*\*研究配方（38–55）默认不用。\*\*/);
+    expect(channels).toMatch(/实做卡全部打不到题材时才允许启用/);
+    expect(channels).toMatch(/styleRationale/);
+    // 只从既有清单选，新方向要停 —— 三方向硬门在自动链里没法跑。
+    expect(channels).toMatch(/不发明新的风格方向/);
+    expect(channels).toMatch(/停下报人，说明题材/);
+
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/\*\*不问人\*\*/);
+    expect(skill).toMatch(/`styleRationale`/);
+    // plan 里的字段名是 grammar / styleCard，写 `style` 等于指一个不存在的字段。
+    expect(skill).not.toMatch(/写进 plan 的 `style`。/);
+  });
+
+  it('图文版式自己定：内部三个范式，只渲染选中的那个', () => {
+    // 同一个失败模式换了一层：图文的三方向门原版要把三个范式的封面并排给用户挑，
+    // 无人值守时照样卡在制作前。视频那层已经改成自选（§0.3），图文留在原地就等于
+    // 一半的产出还得等人。
+    //
+    // 三个候选不能省：huashu-design 的核心纪律是「三个不同范式的骨架」，只出一个
+    // 方案就会滑回 AI 模板味。省的是并排图和等待，不是候选本身。
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    expect(channels).toMatch(/\*\*三个方向在内部走完，不给人选。\*\*/);
+    expect(channels).toMatch(/候选必须落在不同气质/);
+    expect(channels).toMatch(/选题 → 范式（不问人）/);
+    // 表里八个首选范式必须和 design-styles.md 逐字一致 —— 写错名字等于指空气，
+    // 而 Agent 会照着这个名字去 HTML 里编一个不存在的版式。
+    const styles = readFileSync(
+      join(process.cwd(), 'bundled-skills/huashu-design/references/design-styles.md'),
+      'utf8',
+    );
+    for (const name of [
+      '标本志 Specimen Journal',
+      '贴纸本 Product Notebook',
+      '索引 Index Ink',
+      '长卷 Panorama Strip',
+      '日报 Daily Paper',
+      '集换卡 Trading Cards',
+      '留白 Blank & Vertical',
+      '信息图 Area Infographic',
+    ]) {
+      expect(channels, name).toContain(name);
+      expect(styles, name).toContain(name);
+    }
+    // 同分兜底借的是 huashu 的秒数轮盘，不是自己发明的抽签。
+    expect(channels).toMatch(/date \+%S/);
+    expect(channels).toMatch(/秒数轮盘/);
+    // 理由要落到 plan 里，否则下一轮看不到为什么选它。
+    expect(channels).toMatch(/写进 plan 的 `paradigm`/);
+
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/三个方向在内部想完、自己挑一个/);
+    expect(skill).not.toMatch(/按设计三方向门先出三个方向给人选/);
+    expect(skill).toMatch(/`paradigm`/);
   });
 
   it('封面文字本地合成：底图无字 + cover-text.mjs 叠字', () => {
