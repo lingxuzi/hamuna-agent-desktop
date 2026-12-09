@@ -95,6 +95,7 @@ import { patchAgentConfig, patchAgentProjectConfig, getAgentById } from '@/confi
 import { BrowserPanelContext } from '@/context/BrowserPanelContext';
 import { BROWSER_BLANK_URL } from '@/components/browserConstants';
 import { CUSTOM_EVENTS, isPendingSessionId } from '../../shared/constants';
+import { decideBrowserOpenRequest } from '../../shared/browserOpenRequest';
 import {
   IMAGE_UNDERSTANDING_TOOL_ID,
   OFFICIAL_TOOLS,
@@ -1228,6 +1229,14 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // it. A pending session id never matches: the agent only ever knows the
   // real (post-system_init) id, so a tab that has not been upgraded yet
   // cannot be addressed by the agent anyway.
+  //
+  // A request that arrives before that upgrade (any browser verb issued during
+  // the first turn) used to be dropped outright, and the user saw "no browser
+  // is open" although the panel was about to be theirs. Holding the last
+  // unmatched request and replaying it once this tab's id becomes the real one
+  // closes that window. The hold is single-slot and cleared on claim: a tab
+  // can only ever answer for its own id, so one lost event is the worst case.
+  const deferredBrowserOpenRef = useRef<string | null>(null);
   useEffect(() => {
     if (!isTauriEnvironment()) return;
     const ac = new AbortController();
@@ -1236,12 +1245,13 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
       'browser:agent-open-request',
       (event) => {
         const requested = event.payload?.sessionId;
-        if (!requested) return;
-        // The renderer and the Sidecar can be a beat apart on the session id
-        // upgrade (pending-<tabId> → real UUID). Only a real id can match, and
-        // only the tab that owns it may open the panel.
-        if (isPendingSessionId(requested)) return;
-        if (sessionIdRef.current !== requested) return;
+        const decision = decideBrowserOpenRequest(sessionIdRef.current, requested);
+        if (decision === 'drop') return;
+        if (decision === 'hold') {
+          deferredBrowserOpenRef.current = requested ?? null;
+          return;
+        }
+        deferredBrowserOpenRef.current = null;
         // The webview is an OS-level overlay that only exists while the panel
         // is visible, so the owning tab has to be in front — otherwise the
         // agent would drive a browser the user can't see.
@@ -1272,6 +1282,16 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
     return () => ac.abort();
   }, [isActive, tabId, startBrowserSplitTransitionIfNeeded]);
+
+  // Replay the request held by the listener above once this tab owns the id.
+  useEffect(() => {
+    const requested = deferredBrowserOpenRef.current;
+    if (!requested || isPendingSessionId(sessionId) || sessionId !== requested) return;
+    deferredBrowserOpenRef.current = null;
+    startBrowserSplitTransitionIfNeeded();
+    setBrowserUrl((prev) => prev ?? BROWSER_BLANK_URL);
+    setSplitActiveView('browser');
+  }, [sessionId, startBrowserSplitTransitionIfNeeded]);
 
   // Switch from browser preview to editor for a local HTML file.
   // Re-reads from disk to ensure editor shows the latest saved content

@@ -15,7 +15,7 @@ use axum::{extract::Query, Json};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
-use crate::browser::{eval_value, get_browser_manager, BROWSER_USER_AGENT};
+use crate::browser::{eval_value, get_browser_manager, BrowserManager, BROWSER_USER_AGENT};
 use crate::browser_agent;
 use crate::browser_throttle;
 use crate::logger::get_app_handle;
@@ -398,6 +398,27 @@ impl BrowserResponse {
 // Session resolution
 // ──────────────────────────────────────────────────────────
 
+/// A "no browser for this session" refusal, with the browser ids it *does*
+/// hold appended.
+///
+/// The message alone cannot be acted on from outside: the caller's next move
+/// depends on whether a tab exists under a different id (a stale binding —
+/// only a reopen helps) or nowhere at all (`open` will create one). Both cases
+/// used to read the same. The registry dump is capped — this string travels to
+/// the agent's context, and an idle app holds at most a handful of tabs.
+async fn browser_not_found_message(message: &str, manager: &BrowserManager) -> String {
+    let open = manager.bound_session_ids().await;
+    if open.is_empty() {
+        return format!(
+            "{message} No browser is bound to any session right now; `open` creates one."
+        );
+    }
+    format!(
+        "{message} Browsers currently bound to: {}.",
+        open.join(", ")
+    )
+}
+
 /// Resolve a Chat session id to a browser webview label.
 ///
 /// Falls back to "the only browser in use" when the session id is empty —
@@ -415,9 +436,13 @@ async fn resolve_browser(session_id: &str) -> Result<(String, String), String> {
             manager.touch_now(&found.0);
             return Ok(found);
         }
-        return Err(format!(
-            "No browser is open for session {}. Ask the user to open the browser panel, or run `hamuna browser open <url>` to open one."
-        , session_id));
+        return Err(browser_not_found_message(
+            &format!(
+                "No browser is open for session {session_id}. Ask the user to open the browser panel, or run `hamuna browser open <url>` to open one."
+            ),
+            manager,
+        )
+        .await);
     }
 
     // No session id: fall back to any live browser session.
@@ -465,10 +490,13 @@ async fn resolve_owner(session_id: &str) -> Result<String, String> {
         if let Some(owner) = manager.owner_for_session_id(session_id).await {
             return Ok(owner);
         }
-        return Err(format!(
-            "No browser is open for session {}. Ask the user to open the browser panel, or run `hamuna browser open <url>` to open one.",
-            session_id
-        ));
+        return Err(browser_not_found_message(
+            &format!(
+                "No browser is open for session {session_id}. Ask the user to open the browser panel, or run `hamuna browser open <url>` to open one."
+            ),
+            manager,
+        )
+        .await);
     }
 
     manager.any_owner().await.ok_or_else(|| {

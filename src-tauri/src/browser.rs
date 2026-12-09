@@ -1026,8 +1026,23 @@ impl BrowserManager {
         Some((chosen.0.clone(), chosen.1.webview_label.clone()))
     }
 
-    /// The most recently created browser tab, regardless of owner.
+    /// Every Chat session a live browser is bound to.
     ///
+    /// Feeds the "no browser for session X" refusal: the caller's next move
+    /// depends on whether the browser it expected exists under another id (a
+    /// stale binding) or nowhere at all (`open` will create one).
+    pub async fn bound_session_ids(&self) -> Vec<String> {
+        let sessions = self.sessions.lock().await;
+        let mut ids: Vec<String> = sessions
+            .values()
+            .filter_map(|session| session.session_id.clone())
+            .collect();
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+
+    /// The most recently created browser tab, regardless of owner.    ///
     /// Fallback for callers with no Chat session to address — the CLI's
     /// `status` command, and agents running outside a Chat (cron, IM).
     pub async fn any_session(&self) -> Option<(String, String)> {
