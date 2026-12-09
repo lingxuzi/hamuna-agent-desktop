@@ -1,13 +1,14 @@
 /**
  * 媒体运行时的使用侧（Node）。
  *
- * 载荷（python / wheels / chromium / playwright-core / Kokoro 模型）不随安装包分发
+ * 载荷（wheels / chromium / playwright-core / Kokoro 模型）不随安装包分发
  * —— 会撞 Windows NSIS 的 2GB 墙。由 Rust（`media_runtime.rs`）下载并原子发布到
  * `~/.hamuna/runtimes/media/<version>/`，这里只做三件事：
  *
  * 1. 解析载荷根：本地开发时 `Resources/media/` 存在就直接用
  *    （`npm run media:prepare` 产出的那份），否则取下载目录下的当前版本。
- * 2. 在载荷内建 Python venv（`<payload>/.venv`）并离线装 wheel。
+ * 2. 用 **App 自带的 Python**（不是载荷里的）在载荷内建 venv（`<payload>/.venv`），
+ *    离线装 wheel。
  * 3. 建完 venv 后导出音色清单 `voices.json`（前端 / CLI 都读它）。
  *
  * **没有拷贝、没有 symlink**：载荷本来就落在用户可写目录，直接原地使用。
@@ -22,7 +23,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { getHomeDirOrNull } from '../utils/platform';
-import { getBundledResourcePath } from '../utils/runtime';
+import { getBundledPythonBinDir, getBundledResourcePath } from '../utils/runtime';
 import { withFileLock } from '../utils/file-lock';
 import { spawn } from '../utils/subprocess';
 import mediaRuntimeLock from '../../shared/media-runtime.json';
@@ -47,6 +48,7 @@ export type MediaRuntimeStatus =
   | {
     ok: true;
     root: string;
+    /** 基础解释器（App 自带的那个），形如 `/path/python3` 或 `py -3.12`。 */
     python: string;
     venvPython: string;
     chrome: string;
@@ -57,7 +59,6 @@ export type MediaRuntimeStatus =
 
 interface MediaManifest {
   version: string;
-  pythonVersion: string;
   /** 载荷带了哪几份 requirements。逐字比对，配方变了就重建 venv。 */
   requirements: string[];
 }
@@ -70,10 +71,81 @@ function readManifest(dir: string): MediaManifest | null {
   }
 }
 
-/** 载荷内解释器路径（三平台）。 */
-function payloadPythonExe(root: string): string {
-  if (process.platform === 'win32') return join(root, 'python', 'python.exe');
-  return join(root, 'python', 'bin', 'python3');
+interface BasePython {
+  command: string;
+  prefixArgs: string[];
+  version: string;
+}
+
+/**
+ * 候选基础解释器（按优先级）。
+ *
+ * - **macOS**：App 随包的 python-build-standalone（`Resources/python-<arch>/`）。
+ *   系统 `/usr/bin/python3` 是 3.9，只作最后兜底。
+ * - **Windows**：官方安装器注册的 `py -3.12` launcher。**不要先用 `python`** ——
+ *   Microsoft Store 的 `python.exe` 别名会抢先命中，指向未安装的占位符。
+ * - **Linux**：系统 `python3`（App 不随包 Python）。
+ *
+ * 为什么载荷里不再带 Python：App 本来就有，再塞一份是 152MB 的重复。
+ */
+function basePythonCandidates(): { command: string; prefixArgs: string[] }[] {
+  if (process.platform === 'darwin') {
+    const binDir = getBundledPythonBinDir();
+    const bundled = binDir ? join(binDir, 'python3') : null;
+    return [
+      ...(bundled && existsSync(bundled) ? [{ command: bundled, prefixArgs: [] }] : []),
+      { command: 'python3', prefixArgs: [] },
+    ];
+  }
+  if (process.platform === 'win32') {
+    return [
+      { command: 'py', prefixArgs: ['-3.12'] },
+      { command: 'python', prefixArgs: [] },
+    ];
+  }
+  return [
+    { command: 'python3', prefixArgs: [] },
+    { command: 'python3.12', prefixArgs: [] },
+  ];
+}
+
+function pythonVersionHint(): string {
+  if (process.platform === 'darwin') return '请重新安装 HamunaAgent（安装包自带 Python 3.12）';
+  if (process.platform === 'win32') return '请重新运行 HamunaAgent 安装程序并勾选 Python 3.12';
+  return '请安装 python3.12（例如 sudo apt install python3.12）';
+}
+
+/**
+ * 解析可用的基础解释器。
+ *
+ * **必须 3.12.x**：wheelhouse 是按 cp312 打的（`pip download --python-version 3.12`），
+ * 3.11 / 3.13 装不上 numpy / onnxruntime 这些原生 wheel。提前探测一次，
+ * 比让用户在「下载完成」之后才看到 pip 报错便宜。
+ */
+export async function resolveBasePython(): Promise<BasePython | { error: string }> {
+  const tried: string[] = [];
+  for (const cand of basePythonCandidates()) {
+    const label = [cand.command, ...cand.prefixArgs].join(' ');
+    const probe = await runCaptured(cand.command, [...cand.prefixArgs, '-V'], { timeoutMs: 10_000 });
+    if (probe.code !== 0) {
+      tried.push(`${label}（不可用）`);
+      continue;
+    }
+    // Python 3.4+ 把 -V 写到 stdout；老版本和某些发行版写 stderr。两边都看。
+    const version = /Python (\d+\.\d+\.\d+)/.exec(probe.stdout + probe.stderr)?.[1];
+    if (!version) {
+      tried.push(`${label}（读不出版本）`);
+      continue;
+    }
+    if (!version.startsWith('3.12.')) {
+      tried.push(`${label} → ${version}`);
+      continue;
+    }
+    return { ...cand, version };
+  }
+  return {
+    error: `媒体运行时需要 Python 3.12，当前找到：${tried.join('；') || '无'}。${pythonVersionHint()}`,
+  };
 }
 
 export function venvPythonExe(venvDir: string): string {
@@ -85,10 +157,10 @@ export function venvPythonExe(venvDir: string): string {
 /**
  * 载荷内 headless Chrome 可执行文件。
  *
- * playwright 的目录名按平台变（`chrome-headless-shell-linux64` / `-mac-arm64` /
- * `-win64`），与其维护一张表，不如直接找可执行文件。打包脚本保留了
- * `chromium_headless_shell-<rev>/` 那层，所以布局是
- * `chromium/<rev>/<platform-dir>/chrome-headless-shell[.exe]`。
+ * playwright 的平台目录名按平台变（`chrome-headless-shell-linux64` / `-mac-arm64` /
+ * `-win64`），与其维护一张表，不如直接找可执行文件。载荷布局是
+ * `chromium_headless_shell-<rev>/<platform-dir>/chrome-headless-shell[.exe]` ——
+ * revision 那一层是 playwright 的查找键，不能剥掉。
  */
 function isDirectory(p: string): boolean {
   try {
@@ -99,12 +171,13 @@ function isDirectory(p: string): boolean {
 }
 
 export function bundledChromeExe(root: string): string | null {
-  const chromiumRoot = join(root, 'chromium');
-  if (!existsSync(chromiumRoot)) return null;
+  if (!existsSync(root)) return null;
   const exeName = process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell';
-  for (const shellDir of readdirSync(chromiumRoot)) {
-    const inner = join(chromiumRoot, shellDir);
-    // chromium/ 根下还有 DEPENDENCIES_VALIDATED 之类的文件，直接 readdir 会抛 ENOTDIR。
+  // 目录名必须是 `chromium_headless_shell-<rev>` —— playwright（Node 与 Python
+  // 两侧）靠它定位浏览器。这里不硬编码 revision，遍历找第一个匹配。
+  for (const shellDir of readdirSync(root)) {
+    if (!/^chromium_headless_shell-\d+$/.test(shellDir)) continue;
+    const inner = join(root, shellDir);
     if (!isDirectory(inner)) continue;
     const direct = join(inner, exeName);
     if (existsSync(direct)) return direct;
@@ -135,12 +208,8 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
     return { ok: false, stage: 'not-installed', error: '媒体运行时尚未下载' };
   }
 
-  const pythonExe = payloadPythonExe(root);
   const chromeExe = bundledChromeExe(root);
   const ttsScript = join(root, 'tts.py');
-  if (!existsSync(pythonExe)) {
-    return { ok: false, stage: 'python', error: `运行时 Python 缺失：${pythonExe}` };
-  }
   if (!chromeExe) {
     return { ok: false, stage: 'chromium', error: '运行时 headless Chrome 缺失' };
   }
@@ -153,20 +222,31 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
   const stampPath = join(root, '.venv.json');
   const voicesPath = join(root, 'voices.json');
 
-  const upToDate = (): boolean => {
-    if (!existsSync(venvPython) || !existsSync(voicesPath)) return false;
+  // 判据只含真正决定 venv 内容的两个量：载荷版本 + 配方。
+  // **不比对解释器路径**：venv 自带解释器副本，App 升级换了个 3.12.x 不影响已建好的 venv。
+  const readStamp = (): (MediaManifest & { basePythonCommand?: string }) | null => {
     try {
-      const stamp = JSON.parse(readFileSync(stampPath, 'utf8')) as MediaManifest;
-      return stamp.version === manifest.version
-        && stamp.pythonVersion === manifest.pythonVersion
-        && JSON.stringify(stamp.requirements) === JSON.stringify(manifest.requirements);
+      return JSON.parse(readFileSync(stampPath, 'utf8')) as MediaManifest & { basePythonCommand?: string };
     } catch {
-      return false;
+      return null;
     }
   };
 
+  const upToDate = (): boolean => {
+    if (!existsSync(venvPython) || !existsSync(voicesPath)) return false;
+    const stamp = readStamp();
+    return stamp?.version === manifest.version
+      && JSON.stringify(stamp?.requirements) === JSON.stringify(manifest.requirements);
+  };
+
   const ready = (reused: boolean): MediaRuntimeStatus => ({
-    ok: true, root, python: pythonExe, venvPython, chrome: chromeExe, ttsScript, reused,
+    ok: true,
+    root,
+    python: readStamp()?.basePythonCommand ?? venvPython,
+    venvPython,
+    chrome: chromeExe,
+    ttsScript,
+    reused,
   });
 
   if (upToDate()) return ready(true);
@@ -179,7 +259,9 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
       { lockPath: join(root, '.venv.lock'), timeoutMs: 120_000, staleMs: 300_000 },
       async () => {
         if (upToDate()) return ready(true);
-        return buildVenv(root, manifest, pythonExe, chromeExe, ttsScript, venvDir, stampPath, voicesPath);
+        const base = await resolveBasePython();
+        if ('error' in base) return { ok: false, stage: 'python', error: base.error };
+        return buildVenv(root, manifest, base, chromeExe, ttsScript, venvDir, stampPath, voicesPath);
       },
     );
   } catch (err) {
@@ -208,20 +290,24 @@ function runCaptured(
       ? setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, opts.timeoutMs)
       : null;
     const decoder = new TextDecoder();
-    (async () => {
+    const readStderr = (async () => {
       if (!child.stderr) return;
       for await (const chunk of child.stderr) {
         if (stderr.length < 16_000) stderr += decoder.decode(chunk, { stream: true });
       }
     })().catch(() => { /* stderr 读失败不影响退出码判定 */ });
-    (async () => {
+    const readStdout = (async () => {
       if (!child.stdout) return;
       for await (const chunk of child.stdout) {
         if (stdout.length < 64_000) stdout += decoder.decode(chunk, { stream: true });
       }
     })().catch(() => { /* stdout 读失败不影响退出码判定 */ });
+    // 必须等两个 reader 排空再 resolve。`exited` 由 close 事件 resolve，
+    // 而 `for await` 的收尾是另一条微任务链 —— 先 resolve 会让短输出（`python -V`
+    // 只有 12 字节）读成空串，版本探测静默失败。
     child.exited
-      .then((code) => {
+      .then(async (code) => {
+        await Promise.all([readStdout, readStderr]);
         if (timer) clearTimeout(timer);
         resolve({
           code: timedOut ? -1 : code,
@@ -239,7 +325,7 @@ function runCaptured(
 async function buildVenv(
   root: string,
   manifest: MediaManifest,
-  pythonExe: string,
+  base: BasePython,
   chromeExe: string,
   ttsScript: string,
   venvDir: string,
@@ -254,7 +340,7 @@ async function buildVenv(
     return { ok: false, stage: 'venv', error: err instanceof Error ? err.message : String(err) };
   }
 
-  const venv = await runCaptured(pythonExe, ['-m', 'venv', venvDir]);
+  const venv = await runCaptured(base.command, [...base.prefixArgs, '-m', 'venv', venvDir]);
   if (venv.code !== 0) {
     return { ok: false, stage: 'venv', error: `创建 venv 失败：${venv.stderr || `退出码 ${venv.code}`}` };
   }
@@ -286,13 +372,24 @@ async function buildVenv(
   try {
     writeFileSync(
       stampPath,
-      JSON.stringify({ ...manifest, builtAt: new Date().toISOString() }, null, 2) + '\n',
+      JSON.stringify({
+        ...manifest,
+        basePythonCommand: [base.command, ...base.prefixArgs].join(' '),
+        basePythonVersion: base.version,
+        builtAt: new Date().toISOString(),
+      }, null, 2) + '\n',
     );
   } catch (err) {
     return { ok: false, stage: 'stamp', error: err instanceof Error ? err.message : String(err) };
   }
   return {
-    ok: true, root, python: pythonExe, venvPython, chrome: chromeExe, ttsScript, reused: false,
+    ok: true,
+    root,
+    python: [base.command, ...base.prefixArgs].join(' '),
+    venvPython,
+    chrome: chromeExe,
+    ttsScript,
+    reused: false,
   };
 }
 
@@ -340,7 +437,7 @@ export async function synthesizeKokoro(input: {
   output: string;
 }): Promise<{ output: string; durationSeconds: number | null }> {
   const paths = getReadyMediaRuntime();
-  if (!paths) throw new Error('媒体运行时尚未就绪，请到 设置 → 视频渲染 下载');
+  if (!paths) throw new Error('媒体运行时尚未就绪，请到 设置 → 媒体运行时 下载');
   const timeoutMs = 60_000 + Math.ceil(input.text.length / 100) * 60_000;
   const run = await runCaptured(
     paths.venvPython,

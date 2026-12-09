@@ -102,9 +102,13 @@ function runPrepare() {
 }
 
 function assertPayload() {
-  for (const d of ['python', 'wheels', 'chromium', 'node_modules', 'kokoro']) {
+  for (const d of ['wheels', 'node_modules', 'kokoro']) {
     if (!existsSync(path.join(payloadDir, d))) fail(`载荷缺目录: ${d}`);
   }
+  // 浏览器目录名带 revision（playwright 按它定位），不能写成固定的 `chromium/`。
+  const hasChromium = existsSync(payloadDir)
+    && readdirSync(payloadDir).some((n) => /^chromium_headless_shell-\d+$/.test(n));
+  if (!hasChromium) fail('载荷缺 chromium_headless_shell-<rev> 目录');
   if (!existsSync(path.join(payloadDir, 'manifest.json'))) fail('载荷缺 manifest.json');
 }
 

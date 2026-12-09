@@ -8,13 +8,16 @@
  *
  * 载荷内容（全部离线，运行时不联网装任何东西）：
  *
- *   python/                       python-build-standalone 3.12
  *   wheels/                       离线 wheelhouse（清单见 scripts/media-runtime/requirements.txt）
- *   chromium/                     chromium_headless_shell-<rev>/<platform>/chrome-headless-shell
+ *   chromium_headless_shell-<rev>/  playwright 的浏览器查找键，目录名不能改（<platform>/chrome-headless-shell）
  *   node_modules/playwright-core  `xhs_render.mjs` 的驱动（14MB，纯 JS，跨平台通用）
- *   kokoro/                       kokoro-v1.0.onnx + voices-v1.0.bin
+ *   kokoro/                       kokoro-v1.0.int8.onnx + voices-v1.0.bin
  *   tts.py / requirements.txt     配音入口与依赖清单
  *   manifest.json                 客户端幂等判据
+ *
+ * **载荷里没有 Python 解释器**：venv 用 App 自带的那个建（macOS 随包
+ * `Resources/python-<arch>/`，Windows 由 NSIS 装官方 3.12，Linux 用系统 python3）。
+ * 载荷再塞一份是 152MB 的重复。
  *
  * **为什么按 triple 判幂等**：一台 macOS 可以交叉出 win32 包，宿主架构 ≠ 目标
  * 架构是常态。按宿主判会漏下目标那份，或者更糟 —— 把 arm64 的 Chromium 打进
@@ -45,13 +48,18 @@ const recipeDir = path.join(projectDir, 'scripts', 'media-runtime');
 // 在启动时报 revision 不匹配。
 const PLAYWRIGHT_CORE_VERSION = '1.63.0';
 
-// python-build-standalone：和 scripts/download_python_mac.sh 同一个 vendor。
-const PY_VERSION = '3.12.11';
-const PY_TAG = '20250918';
+// 载荷版本号的唯一权威是仓库里的锁文件 —— Rust、TypeScript 和这里都从它派生。
+const MEDIA_VERSION = JSON.parse(
+  readFileSync(path.join(projectDir, 'src', 'shared', 'media-runtime.json'), 'utf8'),
+).version;
 
 // Kokoro 模型不是 pip 包，是上游 release 的资产。
-const KOKORO_BASE = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0';
-const KOKORO_MODELS = ['kokoro-v1.0.onnx', 'voices-v1.0.bin'];
+// int8 量化：88MB，fp32 是 310MB。音质差别在配音这种用途上听不出来。
+// 允许构建机覆盖：GitHub release 资产会重定向到 objects.githubusercontent.com，
+// 部分地区直连不通（`fetch failed`），用镜像前缀（如 https://ghproxy.net/https://github.com/...）。
+const KOKORO_BASE = process.env.KOKORO_MODEL_BASE?.trim()
+  || 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0';
+const KOKORO_MODELS = ['kokoro-v1.0.int8.onnx', 'voices-v1.0.bin'];
 
 const REQUIREMENTS = ['requirements.txt'];
 
@@ -122,11 +130,29 @@ const requirementsDigest = crypto
 // ── 幂等短路 ────────────────────────────────────────────────────────────
 // 判据：manifest 存在 + 版本/triple/配方匹配 + 各目录非空。
 // 只判 manifest 不够 —— 中断的构建会留下「manifest 已写、目录半截」的状态。
+/**
+ * 浏览器目录名必须保留 `chromium_headless_shell-<rev>`。
+ *
+ * playwright（Python 与 Node 两侧都一样）按 `PLAYWRIGHT_BROWSERS_PATH` 下的
+ * 这个**目录名**定位浏览器：`<root>/chromium_headless_shell-<rev>/<platform>/`。
+ * 把 revision 层剥成 `chromium/` 会让 huashu 的四个 Python 脚本（裸
+ * `p.chromium.launch()`，没有任何 executablePath 覆盖）在出片时炸
+ * `Executable doesn't exist` —— 而且只在用户机器上炸。
+ */
+const CHROMIUM_DIR_RE = /^chromium_headless_shell-\d+$/;
+
+function chromiumDir() {
+  if (!existsSync(mediaDir)) return null;
+  return readdirSync(mediaDir).find((n) => CHROMIUM_DIR_RE.test(n)) ?? null;
+}
+
 function payloadDirsOk() {
-  for (const d of ['python', 'wheels', 'chromium', 'node_modules', 'kokoro']) {
+  for (const d of ['wheels', 'node_modules', 'kokoro']) {
     const p = path.join(mediaDir, d);
     if (!existsSync(p) || readdirSync(p).length === 0) return false;
   }
+  const c = chromiumDir();
+  if (!c || readdirSync(path.join(mediaDir, c)).length === 0) return false;
   if (!existsSync(path.join(mediaDir, 'node_modules', 'playwright-core'))) return false;
   if (!existsSync(path.join(mediaDir, 'tts.py'))) return false;
   return KOKORO_MODELS.every((f) => existsSync(path.join(mediaDir, 'kokoro', f)));
@@ -136,7 +162,7 @@ function upToDate() {
   if (!existsSync(manifestPath)) return false;
   let m;
   try { m = JSON.parse(readFileSync(manifestPath, 'utf8')); } catch { return false; }
-  if (m.pythonVersion !== PY_VERSION || m.triple !== triple) return false;
+  if (m.version !== MEDIA_VERSION || m.triple !== triple) return false;
   if (m.requirementsDigest !== requirementsDigest) return false;
   if (m.playwrightCoreVersion !== PLAYWRIGHT_CORE_VERSION) return false;
   return payloadDirsOk();
@@ -151,14 +177,18 @@ if (upToDate()) {
   process.exit(0);
 }
 
-console.log(`[media] 准备运行时（${triple}，python ${PY_VERSION}）...`);
+console.log(`[media] 准备运行时（${triple}，${MEDIA_VERSION}）...`);
 
 const tmpRoot = path.join(mediaDir, '.build-tmp');
 rmSync(tmpRoot, { recursive: true, force: true });
 mkdirSync(tmpRoot, { recursive: true });
 // 目标目录整体重建 —— 半截的 payload 比没有更危险（运行时 manifest 会误判）。
-for (const d of ['python', 'wheels', 'chromium', 'node_modules', 'kokoro']) {
+for (const d of ['wheels', 'chromium', 'node_modules', 'kokoro']) {
   rmSync(path.join(mediaDir, d), { recursive: true, force: true });
+}
+// 浏览器目录带 revision，名字不固定；连同旧的剥层布局 `chromium/` 一起清掉。
+for (const n of existsSync(mediaDir) ? readdirSync(mediaDir) : []) {
+  if (CHROMIUM_DIR_RE.test(n)) rmSync(path.join(mediaDir, n), { recursive: true, force: true });
 }
 for (const f of ['manifest.json', 'tts.py', 'requirements.txt', 'voices.json']) {
   rmSync(path.join(mediaDir, f), { force: true });
@@ -196,24 +226,7 @@ async function download(url, dest) {
   await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
 }
 
-// ── 1. Python ───────────────────────────────────────────────────────────
-// python-build-standalone 的 install_only 包：自带 pip，无需系统 Python。
-async function stagePython() {
-  console.log('[media] 下载 python-build-standalone...');
-  const tarball = `cpython-${PY_VERSION}+${PY_TAG}-${triple}-install_only.tar.gz`;
-  const url = `https://github.com/astral-sh/python-build-standalone/releases/download/${PY_TAG}/${encodeURIComponent(tarball)}`;
-  const tarPath = path.join(tmpRoot, 'python.tar.gz');
-  await download(url, tarPath);
-  const extractDir = path.join(tmpRoot, 'pyextract');
-  mkdirSync(extractDir, { recursive: true });
-  run('tar', ['-xzf', tarPath, '-C', extractDir]);
-  const pyDir = path.join(extractDir, 'python');
-  if (!existsSync(pyDir)) fail('python 归档里找不到 python/ 目录');
-  renameSync(pyDir, path.join(mediaDir, 'python'));
-  console.log('[media] python 就位');
-}
-
-// ── 2. playwright-core ──────────────────────────────────────────────────
+// ── 1. playwright-core ──────────────────────────────────────────────────
 // 只装这一个包：huashu-art-motion 的 Python 侧自己带 playwright wheel，
 // Node 侧只有 xhs_render.mjs 需要驱动。用临时 package.json 而不是在仓库根
 // npm install，避免把整个项目依赖拖进来。
@@ -232,7 +245,52 @@ function stageNodeModules() {
   console.log('[media] playwright-core 就位');
 }
 
+// ── 2. 离线 wheelhouse ──────────────────────────────────────────────────
+// 目标平台的 native wheel（numpy / onnxruntime / opencv）必须按 --platform 选，
+// 否则在 macOS 上为 Windows 包下到的是 .dylib。pip 用宿主解释器即可。
+function stageWheels() {
+  console.log('[media] 下载 wheelhouse...');
+  const wheelsDir = path.join(mediaDir, 'wheels');
+  mkdirSync(wheelsDir, { recursive: true });
+  const pip = process.platform === 'win32' ? 'python' : 'python3';
+  run(pip, [
+    '-m', 'pip', 'download',
+    '-r', path.join(recipeDir, 'requirements.txt'),
+    '-d', wheelsDir,
+    '--only-binary=:all:',
+    ...pyPlatforms.flatMap((p) => ['--platform', p]),
+    '--python-version', '3.12',
+  ], { cwd: recipeDir });
+  if (readdirSync(wheelsDir).length === 0) fail('wheelhouse 为空');
+  console.log(`[media] wheels 就位：${readdirSync(wheelsDir).length} 个`);
+}
+
 // ── 3. headless Chrome ──────────────────────────────────────────────────
+/**
+ * 从 wheelhouse 里的 playwright wheel 读出它期望的 headless-shell revision。
+ *
+ * huashu 的四个 Python 脚本全是裸 `p.chromium.launch()`，没有一个读
+ * `PLAYWRIGHT_CHROME` —— 它们只靠 `PLAYWRIGHT_BROWSERS_PATH` 下的
+ * `chromium_headless_shell-<rev>/` 目录名定位浏览器。revision 与 Node 侧
+ * playwright-core 下载的不一致，用户机器上就是 `Executable doesn't exist`，
+ * 而且只在真正出片时才炸。构建期先验，比发版后排查便宜。
+ */
+function pythonPlaywrightRevision() {
+  const wheelsDir = path.join(mediaDir, 'wheels');
+  const whl = readdirSync(wheelsDir).find((n) => /^playwright-\d/.test(n) && n.endsWith('.whl'));
+  if (!whl) fail('wheelhouse 里没有 playwright wheel');
+  const py = IS_WINDOWS ? 'python' : 'python3';
+  const script = [
+    'import json, sys, zipfile',
+    'z = zipfile.ZipFile(sys.argv[1])',
+    'd = json.loads(z.read("playwright/driver/package/browsers.json"))',
+    'print(next(b["revision"] for b in d["browsers"] if b["name"] == "chromium-headless-shell"))',
+  ].join('\n');
+  const r = spawnSync(py, ['-c', script, path.join(wheelsDir, whl)], { encoding: 'utf8' });
+  if (r.status !== 0) fail(`读 playwright wheel 失败：${r.stderr || r.error?.message}`);
+  return r.stdout.trim();
+}
+
 // 用 playwright-core 自己的 cli 安装，保证 revision 与 playwright-core 版本对齐
 // （用 `npx playwright install` 会装另一个版本的浏览器，启动时报 revision 不匹配）。
 function stageChromium() {
@@ -253,9 +311,16 @@ function stageChromium() {
   );
   const shellDir = readdirSync(browsersPath).find((n) => n.startsWith('chromium_headless_shell-'));
   if (!shellDir) fail('playwright 没有产出 chromium_headless_shell-* 目录');
-  // locales 48MB 里只有 en-US.pak 会被用到。保留整个
-  // `chromium_headless_shell-<rev>/` 层 —— 客户端靠 PLAYWRIGHT_BROWSERS_PATH
-  // 直接命中这个布局，剥掉 revision 层会让 playwright 找不到浏览器。
+  const expectedRev = pythonPlaywrightRevision();
+  if (shellDir !== `chromium_headless_shell-${expectedRev}`) {
+    fail(
+      `浏览器 revision 不一致：playwright-core 装了 ${shellDir}，`
+      + `Python playwright 期望 ${expectedRev}。`
+      + 'huashu 的 render.py / qa.py 只按目录名找浏览器，发出去必然 Executable doesn\'t exist。'
+      + '对齐两个 playwright 版本，或改用 Python playwright 的 cli 装浏览器。',
+    );
+  }
+  // locales 48MB 里只有 en-US.pak 会被用到。
   const inner = path.join(browsersPath, shellDir);
   for (const sub of readdirSync(inner)) {
     const locales = path.join(inner, sub, 'locales');
@@ -265,31 +330,13 @@ function stageChromium() {
       }
     }
   }
-  renameSync(inner, path.join(mediaDir, 'chromium'));
-  console.log('[media] chromium 就位');
+  // 整个 `chromium_headless_shell-<rev>/` 搬到载荷根 —— 目录名就是
+  // playwright 的查找键，不能改名、不能剥层。
+  renameSync(inner, path.join(mediaDir, shellDir));
+  console.log(`[media] chromium 就位（${shellDir}）`);
 }
 
-// ── 4. 离线 wheelhouse ──────────────────────────────────────────────────
-// 目标平台的 native wheel（numpy / onnxruntime / opencv）必须按 --platform 选，
-// 否则在 macOS 上为 Windows 包下到的是 .dylib。pip 用宿主解释器即可。
-function stageWheels() {
-  console.log('[media] 下载 wheelhouse...');
-  const wheelsDir = path.join(mediaDir, 'wheels');
-  mkdirSync(wheelsDir, { recursive: true });
-  const pip = process.platform === 'win32' ? 'python' : 'python3';
-  run(pip, [
-    '-m', 'pip', 'download',
-    '-r', path.join(recipeDir, 'requirements.txt'),
-    '-d', wheelsDir,
-    '--only-binary=:all:',
-    ...pyPlatforms.flatMap((p) => ['--platform', p]),
-    '--python-version', '3.12',
-  ], { cwd: recipeDir });
-  if (readdirSync(wheelsDir).length === 0) fail('wheelhouse 为空');
-  console.log(`[media] wheels 就位：${readdirSync(wheelsDir).length} 个`);
-}
-
-// ── 5. Kokoro 模型 ──────────────────────────────────────────────────────
+// ── 4. Kokoro 模型 ──────────────────────────────────────────────────────
 async function stageKokoro() {
   console.log('[media] 下载 Kokoro 语音模型...');
   const kokoroDir = path.join(mediaDir, 'kokoro');
@@ -300,13 +347,12 @@ async function stageKokoro() {
   console.log('[media] Kokoro 模型就位');
 }
 
-// ── 6. 配方文件 + manifest ──────────────────────────────────────────────
+// ── 5. 配方文件 + manifest ──────────────────────────────────────────────
 function stageRecipe() {
   copyFileSync(path.join(recipeDir, 'tts.py'), path.join(mediaDir, 'tts.py'));
   copyFileSync(path.join(recipeDir, 'requirements.txt'), path.join(mediaDir, 'requirements.txt'));
   const manifest = {
-    pythonVersion: PY_VERSION,
-    pythonTag: PY_TAG,
+    version: MEDIA_VERSION,
     playwrightCoreVersion: PLAYWRIGHT_CORE_VERSION,
     triple,
     requirements: REQUIREMENTS,
@@ -318,10 +364,9 @@ function stageRecipe() {
 }
 
 try {
-  await stagePython();
   stageNodeModules();
-  stageChromium();
   stageWheels();
+  stageChromium();
   await stageKokoro();
   stageRecipe();
   rmSync(tmpRoot, { recursive: true, force: true });

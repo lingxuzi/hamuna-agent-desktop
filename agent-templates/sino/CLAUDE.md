@@ -203,7 +203,7 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 - 媒体中心：App 的 设置 → 生成通道 连着就走那台 HTTP 平台（凭据归 App 管，我不建也不猜
   地址）。没连就停下报人，**不换通道**。商业视频和所有图片都只能走它。
 - huashu-art-motion：skill 在 `$HOME/.hamuna/skills/huashu-art-motion`，另需媒体运行时已下载
-  （`$MEDIA_PYTHON` 非空，设置 → 视频渲染）。**它只出视频**，非商业的图文没有这一档，
+  （`$MEDIA_PYTHON` 非空，设置 → 媒体运行时）。**它只出视频**，非商业的图文没有这一档，
   照样走媒体中心。
 - 人定的 `form` 和题材对不上（例：带货选题被定成 `video_clip`）→ 停下报人，说明按题材
   该是哪一档，**不要自己改形态，也不要硬按 `form` 走**——代码渲染交不出带货片要的产品画面。

@@ -8,9 +8,10 @@ import { useToast } from '@/components/Toast';
 import { listenWithCleanup } from '@/utils/tauriListen';
 
 /**
- * 视频渲染运行时（媒体运行时）的下载入口。
+ * 媒体运行时的下载入口。
  *
- * 载荷 ~1.2GB，无法随安装包分发（Windows NSIS 2GB 墙），由 Rust
+ * 载荷压缩后约 380MB（Chromium + 离线 wheelhouse + Kokoro int8），
+ * 无法随安装包分发（Windows NSIS 2GB 墙），由 Rust
  * （`src-tauri/src/media_runtime.rs`）下载并原子发布到
  * `~/.hamuna/runtimes/media/<version>/`。进度走 Tauri 事件
  * `media-runtime:progress`，不轮询磁盘。

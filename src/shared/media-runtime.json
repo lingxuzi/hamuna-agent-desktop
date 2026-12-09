@@ -1,4 +1,10 @@
 {
-  "version": "1.0.0-r1",
-  "artifacts": {}
+  "version": "1.0.0-r2",
+  "artifacts": {
+    "win32-x64": {
+      "sha256": "4275be81676132a2ce4463811e77c9fa2c0f0f9656d39a30cae40d757bf70514",
+      "sizeBytes": 370650094,
+      "unpackedBytes": 549460318
+    }
+  }
 }

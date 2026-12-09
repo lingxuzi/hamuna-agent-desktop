@@ -5962,8 +5962,8 @@ export function buildClaudeSessionEnv(
   // Future: may replace self-built sessionState tracking for more accurate turn boundary detection.
   env.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1';
 
-  // 媒体运行时定位（按需下载：Python + Playwright + headless Chrome + Kokoro，
-  // 见 src/server/media/runtime.ts）。
+  // 媒体运行时定位（按需下载：Playwright + headless Chrome + Kokoro，
+  // 见 src/server/media/runtime.ts）。载荷**不含 Python**，venv 用 App 自带的建。
   //
   // 无条件设路径，不判存在：载荷由 sidecar 启动时的后台任务准备
   // （`ensureMediaRuntime`），一个在它之前就起来的会话不会因此永久丢掉这些变量。
@@ -5975,13 +5975,21 @@ export function buildClaudeSessionEnv(
   // - `PLAYWRIGHT_BROWSERS_PATH` playwright 自己读，指向载荷根即可命中
   //   `chromium_headless_shell-<rev>/` 布局（打包脚本保留了这层）
   // - `PLAYWRIGHT_CHROME` 本项目自有变量，`xhs_render.mjs` 用它直连 headless shell
+  //   （huashu 的 Python 脚本不读它，走的是上面的 `PLAYWRIGHT_BROWSERS_PATH`）
+  // - `PLAYWRIGHT_MCP_*` 给 `@playwright/mcp`：MCP 自带的 playwright 与载荷不是同
+  //   版本，靠 revision 目录名会找不到浏览器，所以直接给可执行文件路径。载荷里只有
+  //   headless shell，只能无头。
   const mediaRuntimeRoot = getMediaRuntimeRoot();
   if (mediaRuntimeRoot) {
     env.MEDIA_RUNTIME_HOME = mediaRuntimeRoot;
     env.MEDIA_PYTHON = venvPythonExe(join(mediaRuntimeRoot, '.venv'));
     env.PLAYWRIGHT_BROWSERS_PATH = mediaRuntimeRoot;
     const chrome = bundledChromeExe(mediaRuntimeRoot);
-    if (chrome) env.PLAYWRIGHT_CHROME = chrome;
+    if (chrome) {
+      env.PLAYWRIGHT_CHROME = chrome;
+      env.PLAYWRIGHT_MCP_EXECUTABLE_PATH = chrome;
+    }
+    env.PLAYWRIGHT_MCP_HEADLESS = '1';
   }
   // HuggingFace 镜像：SDK 子进程里任何 python / 脚本读 HF 都会走它，所以
   // **有值时绝不覆盖** —— 用户自己设了 HF_ENDPOINT（企业内网镜像、代理网关）时，

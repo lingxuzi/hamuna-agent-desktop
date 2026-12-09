@@ -52,7 +52,7 @@ huashu-art-motion 是随 App 带的 system skill，在 `$HOME/.hamuna/skills/hua
 ```bash
 S=$HOME/.hamuna/skills/huashu-art-motion
 ls "$S/SKILL.md"                          # 不在就停下报人，不要 git clone / 不要 pip install
-[ -n "$MEDIA_PYTHON" ] || echo "媒体运行时未下载"   # 空就去 设置 → 视频渲染 下载，别退回系统 python
+[ -n "$MEDIA_PYTHON" ] || echo "媒体运行时未下载"   # 空就去 设置 → 媒体运行时 下载，别退回系统 python
 ```
 
 - **画幅只从 `topic.formAspect` 映射**，不新增任何推断（`05-OPS.md` 红线）：
@@ -519,7 +519,7 @@ Node 移植）。这些不要试：
 | 情况 | 怎么办 |
 |---|---|
 | 媒体中心没连 | 报人「去 设置 → 生成通道 连一下」，停在这一步。**不要换通道，不要降级成自己拼** |
-| `video_clip` 但 `$MEDIA_PYTHON` 为空 / skill 不在 | 报人「去 设置 → 视频渲染 下载媒体运行时」，停。**不要换成媒体中心**，也不要退回系统 python（风格和产物都不同） |
+| `video_clip` 但 `$MEDIA_PYTHON` 为空 / skill 不在 | 报人「去 设置 → 媒体运行时 下载媒体运行时」，停。**不要换成媒体中心**，也不要退回系统 python（风格和产物都不同） |
 | 调用报错（余额不足 / 参数不合法 / 超时） | 重试**最多一次**；还失败就报人，带原始错误。余额不足可以说「去媒体中心看积分」，但不要替用户充值 |
 | 生成出来主体变形 / 产品认不出 | 加死锚点重跑，**需要重跑问一句再跑**（每张都是时间和钱），见 `visual-director.md` 第七节 |
 

@@ -1,6 +1,6 @@
 //! 媒体运行时的按需下载 / 校验 / 解包。
 //!
-//! 载荷（python / wheels / chromium / playwright-core / Kokoro 模型）不随安装包分发 ——
+//! 载荷（wheels / chromium / playwright-core / Kokoro 模型）不随安装包分发 ——
 //! 塞进 `bundle.resources` 会让 Windows 安装器超过 2GB（`makensis` 是 32 位进程，
 //! mmap 输出文件时直接 `internal compiler error #12345`）。首次使用时从 R2 下载到
 //! `~/.hamuna/runtimes/media/<version>/`。
@@ -13,8 +13,8 @@
 //! **谁负责什么**：Rust 负责下载 → sha256 → 解包 → 原子发布；Python venv 的
 //! 构建留在 Node（`src/server/media/runtime.ts`），它要读 `requirements.txt`。
 //!
-//! `.tar.zst` 而不是 zip：载荷里有 1049 个 symlink（python 的 `bin/python3`、
-//! `node_modules/.bin/*`），zip 各解压器对 symlink 的处理不一致。
+//! `.tar.zst` 而不是 zip：载荷里有 symlink（`node_modules/.bin/*`、wheel 里的
+//! 平台目录等），zip 各解压器对 symlink 的处理不一致。
 //!
 //! ---
 //! 对齐的既有实现（行为照抄，别重新发明）：
@@ -51,7 +51,7 @@ const PREFERRED_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const DIRECT_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// 条目数上限。实测 payload ~4.5 万条目（python 树 + 418 个 wheels + chromium），
+/// 条目数上限。实测 payload 数万条目（几百个 wheels + chromium 的文件树），
 /// 20 万留足余量，同时挡住「头部撒谎的小归档解出天文数字文件」。
 const MAX_ARCHIVE_ENTRIES: usize = 200_000;
 /// 解包总字节上限的兜底倍数（锁文件没写 unpackedBytes 时用）。

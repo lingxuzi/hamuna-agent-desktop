@@ -2836,7 +2836,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 111: hamuna-cli documents `ops list --attention`. Without it, the agent's
 // answer to "what needs me" is a hand-rolled read of every collection — the
 // aggregate view exists in the CLI but nothing points at it.
-const SYSTEM_SKILLS_VERSION: &str = "113";
+const SYSTEM_SKILLS_VERSION: &str = "114";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3613,8 +3613,13 @@ mod system_skills_tests {
         // moved for one without the other leaves the pair half-updated.
         // 84 adds `ops list --attention`; 111 documents it.
         // 86 adds `tts say` / `tts voices` (built-in Kokoro); 113 documents them.
+        // 114 fixes the media-runtime pointer in huashu-art-motion / hamuna-cli:
+        // the settings entry is now 「媒体运行时」 (not 「视频渲染」), and the
+        // payload no longer ships a Python interpreter — it uses the App's own
+        // 3.12. Stale text sends users to a menu that doesn't exist and teaches
+        // the agent to explain `$MEDIA_PYTHON` as pointing at a payload Python.
         assert_eq!(CLI_VERSION, "86");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "113");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "114");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

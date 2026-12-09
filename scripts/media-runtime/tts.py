@@ -48,7 +48,7 @@ def _load_kokoro():
 
     root = _payload_root()
     return Kokoro(
-        os.path.join(root, "kokoro", "kokoro-v1.0.onnx"),
+        os.path.join(root, "kokoro", "kokoro-v1.0.int8.onnx"),
         os.path.join(root, "kokoro", "voices-v1.0.bin"),
     )
 

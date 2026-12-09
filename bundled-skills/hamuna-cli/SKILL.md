@@ -551,7 +551,7 @@ hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --segment shot3.mp4 
 
 ### 配音（tts）
 
-内置 Kokoro，**离线**，不联网、不花钱。第一次用前确认用户已在 **设置 → 视频渲染** 下载媒体运行时
+内置 Kokoro，**离线**，不联网、不花钱。第一次用前确认用户已在 **设置 → 媒体运行时** 下载媒体运行时
 （没下载时命令会直接说「去设置页下载」，不是报错堆栈）。
 
 ```bash

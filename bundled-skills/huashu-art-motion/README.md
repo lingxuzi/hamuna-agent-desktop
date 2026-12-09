@@ -141,7 +141,7 @@ huashu-art-motion/
     └── font_subset.py ...   # 字体子集、绿幕抠图
 ```
 
-依赖：ffmpeg（出片与拆解）、本 App 的媒体运行时（Python 3.12 + Playwright Chromium，在 设置 → 视频渲染 里下载，离线）。`$MEDIA_PYTHON` 指向运行时 venv 的解释器。试一下：
+依赖：ffmpeg（出片与拆解）、本 App 的媒体运行时（Playwright Chromium + 离线 wheelhouse，Python 用 App 自带的 3.12，在 设置 → 媒体运行时 里下载，离线）。`$MEDIA_PYTHON` 指向运行时 venv 的解释器。试一下：
 
 ```sh
 cd huashu-art-motion

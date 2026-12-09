@@ -90,7 +90,7 @@ function resolvePlaywright() {
   } catch {
     die(
       '找不到 playwright-core。它随媒体运行时发出（~/.hamuna/runtimes/media/<version>/node_modules）。' +
-        '先让 App 把媒体运行时建起来（设置 → 视频渲染），或用 MEDIA_RUNTIME_HOME=<载荷根> 指过去。',
+        '先让 App 把媒体运行时建起来（设置 → 媒体运行时），或用 MEDIA_RUNTIME_HOME=<载荷根> 指过去。',
     );
   }
 }

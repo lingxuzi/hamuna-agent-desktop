@@ -68,6 +68,8 @@ import {
 import { isTauriEnvironment } from '@/utils/browserMock';
 import { listenWithCleanup } from '@/utils/tauriListen';
 import { workspacePathsEqual } from '../../shared/workspacePath';
+import { SINO_TEMPLATE_ID } from '../../shared/ops';
+import { toggleMcpServerEnabled } from './services/mcpService';
 import { normalizeUiLanguage, type SupportedLocale, type UiLanguage } from '../../shared/i18n';
 import { removeProviderFromProxySettingsScope } from '../../shared/proxyScope';
 
@@ -834,6 +836,13 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
         if (project.hidden) {
             metadataPatch.hidden = false;
             metadataPatch.hiddenAt = undefined;
+        }
+        if (options.templateId === SINO_TEMPLATE_ID) {
+            // Sino 的图文出图 / 视频出片要 Playwright MCP。有效集合是
+            // 「工作区 ∩ 全局」（getEffectiveMcpServers），两边都得开；
+            // toggleMcpServerEnabled 是幂等的，已开不会重复写盘。
+            metadataPatch.mcpEnabledServers = ['playwright'];
+            await toggleMcpServerEnabled('playwright', true);
         }
         if (Object.keys(metadataPatch).length > 0) {
             const updated = await patchProjectService(project.id, metadataPatch);

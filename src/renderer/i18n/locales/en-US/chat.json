@@ -1756,7 +1756,7 @@
       "ttsVoice": "Voiceover",
       "ttsVoiceHint": "Used for narration. Built-in Kokoro, generated offline.",
       "ttsVoiceAuto": "Automatic (first available voice)",
-      "ttsVoiceMissing": "Built-in voice isn't ready yet: download the media runtime in Settings → Video Rendering."
+      "ttsVoiceMissing": "Built-in voice isn't ready yet: download the media runtime in Settings → Media runtime."
     },
     "back": "Back to direction",
     "platformBadge": {

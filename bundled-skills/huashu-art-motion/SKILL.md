@@ -125,9 +125,9 @@ E=<项目>/代码工程
 "$MEDIA_PYTHON" scripts/analyze/breakdown.py --video 参考.mp4 --out 拆解/                               # 拆解地图
 ```
 
-字体在 `scripts/engine/lib/fonts/`（woff，各字体许可见同目录 `LICENSES.md`）。依赖：ffmpeg（出片与拆解）、本 App 的媒体运行时（Python 3.12 + Playwright Chromium，在 设置 → 视频渲染 里下载，离线，不需要联网装任何东西）。
+字体在 `scripts/engine/lib/fonts/`（woff，各字体许可见同目录 `LICENSES.md`）。依赖：ffmpeg（出片与拆解）、本 App 的媒体运行时（Playwright Chromium + 离线 wheelhouse，Python 用 App 自带的 3.12，在 设置 → 媒体运行时 里下载，离线，不需要联网装任何东西）。
 
-`$MEDIA_PYTHON` 是运行时注入的环境变量，指向媒体运行时 venv 里的解释器；`$PLAYWRIGHT_BROWSERS_PATH` / `$PLAYWRIGHT_CHROME` 也已注入，`render.py` 无需再 `playwright install`。若 `$MEDIA_PYTHON` 为空，先让用户到 设置 → 视频渲染 下载运行时，不要退回系统 python。
+`$MEDIA_PYTHON` 是运行时注入的环境变量，指向媒体运行时 venv 里的解释器；`$PLAYWRIGHT_BROWSERS_PATH` / `$PLAYWRIGHT_CHROME` 也已注入，`render.py` 无需再 `playwright install`。若 `$MEDIA_PYTHON` 为空，先让用户到 设置 → 媒体运行时 下载运行时，不要退回系统 python。
 
 ## 验收
 

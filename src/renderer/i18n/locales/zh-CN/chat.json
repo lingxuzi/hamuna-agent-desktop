@@ -1756,7 +1756,7 @@
       "ttsVoice": "配音音色",
       "ttsVoiceHint": "成片口播用它。内置 Kokoro，离线生成，不联网。",
       "ttsVoiceAuto": "自动（第一个可用音色）",
-      "ttsVoiceMissing": "内置语音还没就绪：到 设置 → 视频渲染 下载媒体运行时。"
+      "ttsVoiceMissing": "内置语音还没就绪：到 设置 → 媒体运行时 下载媒体运行时。"
     },
     "back": "返回方向",
     "platformBadge": {

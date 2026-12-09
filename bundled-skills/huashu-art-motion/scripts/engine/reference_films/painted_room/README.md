@@ -16,7 +16,7 @@
 
 ## 跑起来
 
-需要本 App 的媒体运行时（Python 3.12 + Playwright Chromium，设置 → 视频渲染 下载，离线；`$MEDIA_PYTHON` 指向其 venv 解释器），渲整片另需 `ffmpeg`。
+需要本 App 的媒体运行时（Playwright Chromium + 离线 wheelhouse，Python 用 App 自带的 3.12，设置 → 媒体运行时 下载，离线；`$MEDIA_PYTHON` 指向其 venv 解释器），渲整片另需 `ffmpeg`。
 
 ```sh
 "$MEDIA_PYTHON" render.py --stills                 # 每种画法一张，写到 out/

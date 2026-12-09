@@ -16,7 +16,7 @@
       "shortcuts": "Shortcuts",
       "about": "About",
       "videoCanvas": "Generation",
-      "videoRuntime": "Rendering"
+      "videoRuntime": "Media runtime"
     }
   },
   "accounts": {
@@ -2057,14 +2057,14 @@
     "introDesc": "Sign in and authorize in your browser. Once connected, this page shows your available credits, running tasks and recent work."
   },
   "videoRuntime": {
-    "title": "Video rendering runtime",
-    "sizeNote": "Video generation needs a {{size}} runtime download the first time.",
+    "title": "Media runtime",
+    "sizeNote": "Image rendering and local voice-over need a one-time {{size}} runtime download.",
     "download": "Download",
     "downloading": "Downloading",
     "extracting": "Extracting",
     "preparing": "Preparing",
     "ready": "Ready",
-    "unsupported": "Video rendering is not supported on this platform yet.",
+    "unsupported": "The media runtime is not supported on this platform yet.",
     "failed": "Could not prepare the runtime"
   }
 }

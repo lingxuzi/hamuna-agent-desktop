@@ -1028,7 +1028,7 @@ export async function handleTtsVoices(): Promise<AdminResponse> {
   if (!getReadyMediaRuntime()) {
     return {
       success: false,
-      error: '内置语音需要媒体运行时，请到 设置 → 视频渲染 下载',
+      error: '内置语音需要媒体运行时，请到 设置 → 媒体运行时 下载',
       data: { status: 'runtime-missing' },
     };
   }
@@ -1057,7 +1057,7 @@ export async function handleTtsSay(payload: {
   if (!paths) {
     return {
       success: false,
-      error: '内置语音需要媒体运行时，请到 设置 → 视频渲染 下载',
+      error: '内置语音需要媒体运行时，请到 设置 → 媒体运行时 下载',
       data: { status: 'runtime-missing' },
     };
   }

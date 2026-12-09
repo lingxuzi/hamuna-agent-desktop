@@ -2153,7 +2153,7 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'media/concat') return await api.handleMediaConcat(payload as { workspace?: string; segments?: unknown; output?: unknown });
 
   // 内置配音（Kokoro，离线）—— 音色清单 + 合成。运行时没装时两个 handler 都会
-  // 回一句「去 设置 → 视频渲染 下载」，不是抛异常。
+  // 回一句「去 设置 → 媒体运行时 下载」，不是抛异常。
   if (route === 'tts/voices') return await api.handleTtsVoices();
   if (route === 'tts/say') return await api.handleTtsSay(payload as Parameters<typeof api.handleTtsSay>[0]);
 
@@ -10293,7 +10293,7 @@ description: >
           console.log(`[media] 运行时就绪（${s.reused ? '复用' : '新建'}）：${s.root}`);
         } else if (s.stage === 'not-installed') {
           // 载荷按需下载，这是默认状态，不是故障（release 构建本就不打 info）。
-          console.log('[media] 运行时未安装（设置 → 视频渲染 可下载）');
+          console.log('[media] 运行时未安装（设置 → 媒体运行时 可下载）');
         } else {
           console.warn(`[media] 运行时准备失败 [${s.stage}]：${s.error}`);
         }
