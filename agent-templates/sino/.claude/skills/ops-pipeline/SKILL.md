@@ -25,6 +25,20 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 
 不是每次都从 intake 开头。大多数时候是从当前台账状态进入循环中段：有到点要发的就发，有 ready 没排的就排，有选题待做的就做，有数据待复盘的就复盘。
 
+## 每轮开跑前：清过期拆解产物
+
+对标拆解会留两类中间产物，都在工作区里：
+
+| 路径 | 是什么 |
+|---|---|
+| `ops/refs/<platform>-<workId>/` | 纯文字拆解包（timeline / shots / 复刻提示词） |
+| `hamuna_files/temp/benchv/` | 原片与抽帧 |
+
+**每轮开跑先删 mtime 超过 7 天的目录。** 原片和帧是别人的版权素材，7 天是兜底上限，
+拆完当场就该删；文字包过期后也清 —— 旧拆解的方法论会和新规则漂移，留着只会误导下一轮。
+删之前确认目录里的结论已经落进台账（`ops add rule` 或 `topic --source benchmark`），
+没落的先落再删。
+
 ## 每一轮是一张 run
 
 `runs` 记的是**这一轮看过什么、定下什么、停在哪**。它不替代任何一段，只把「当初为什么

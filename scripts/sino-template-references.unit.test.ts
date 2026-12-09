@@ -1448,4 +1448,75 @@ describe('sino 方法论文件的出处', () => {
     );
     expect(identity).toMatch(/别人的内容\s*\n?\s*不点赞不收藏/);
   });
+
+  it('拆解产物 7 天后清掉 —— 清理范围与触发时机都钉住', () => {
+    // 用户原话（2026-12-09）：「拆解内容产生的文件拆解完毕后定时清除」。
+    // 拍板：「全部 7 天后定时清」。清理点选在**每轮开跑前**，不是拆解完立刻删 ——
+    // 拆解结论落进台账之前就把包删了，这一轮的取证就没了复核材料。
+    //
+    // 两个目录必须都列出来：只清 `ops/refs/` 会留下几百 MB 原片和抽帧，
+    // 只清 `benchv/` 会留下文字包。两处都是别人的版权素材，TTL 是兜底。
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).toMatch(/## 每轮开跑前：清过期拆解产物/);
+    expect(pipeline).toMatch(/mtime 超过 7 天/);
+    expect(pipeline).toContain('ops/refs/');
+    expect(pipeline).toContain('hamuna_files/temp/benchv/');
+    // 「删之前确认结论已落进台账」是这条规则的安全前提，不是可选提示。
+    expect(pipeline).toMatch(/确认目录里的结论已经落进台账/);
+  });
+
+  it('出内容脚本先于生成 —— 无人值守时用门代替人确认', () => {
+    // 用户原话（2026-12-09）：「生成任何内容前都必须先出内容脚本」。
+    // 冲突点：`settings.autoRun` / 定时任务 / IM 轮次里没有人回答「确认」。
+    // 拍板：「Agent 自审，过合规门即进」—— 不新增第四种状态，而是把确认人从人换成门。
+    //
+    // 三件事都容易在改动里退化：脚本退成占位（「这里讲三个点」）、
+    // 无人值守分支退成「跳过门直接做」、自审结论不写进汇报（下一轮无法复核）。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/脚本定稿前不许\s*\n?\s*生成任何图片/);
+    expect(skill).toMatch(/不许写「这里讲三个点」这种占位/);
+    expect(skill).toMatch(/脚本过两道门：合规关 \+ 去 AI 味门/);
+    // 无人值守不是跳过门，是把确认人从「人」换成「门」——这两句一起才算完整规则。
+    expect(skill).toMatch(/无人值守/);
+    expect(skill).toMatch(/这不是跳过门，是把确认人从「人」换成「门」/);
+    expect(skill).toMatch(/自审通过、依据哪几条/);
+  });
+
+  it('去 AI 味先过保真层 —— 词表降为候选，不许机械替换', () => {
+    // 用户原话（2026-12-09）：「整合 shuorenhua 这个 skill 去内容脚本 AI 味」。
+    // shuorenhua v2.8.0 的核心恰恰是**反对按词表替换**：删「首先 / 值得注意的是」
+    // 这类词经常顺带删掉事实、条件、责任归属。
+    //
+    // 所以不是新增第三套规则，而是把保真判据升到词表之前，词表降为候选。
+    // 「冲突时保真层赢」这一句少了，两份规则就变成平级，Agent 会按命中次数改稿。
+    const gate = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'),
+      'utf8',
+    );
+    expect(gate).toMatch(/## 第一层：保真（先于词表）/);
+    expect(gate).toMatch(/shuorenhua/);
+    expect(gate).toMatch(/这一层是判据，词表是候选/);
+    expect(gate).toMatch(/不许按词表机械替换/);
+    expect(gate).toMatch(/与上面的保真层冲突时，保真层赢/);
+  });
+
+  it('取证通道有优先级，且取证失败 ≠ 没有需求', () => {
+    // H9b 真跑（2026-12-09）暴露的失败形状：取证通道全断时，最省事的写法是
+    // 「这个方向没有需求」—— 那是把工具问题记成选题问题，后果相反：
+    // 前者换个通道还能补，后者等于永久毙掉一个方向。
+    //
+    // 通道优先级也必须写死，否则 Agent 会拿最容易的一条（搜索引擎通用结果）
+    // 凑数，而百科 / 媒体转述根本不算用户原话。
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toMatch(/通道有优先级，按顺序试/);
+    expect(topic).toMatch(/取不全|取证做不完/);
+    expect(topic).toMatch(/没有需求.*是错的|写「没有需求」是错的/);
+    expect(topic).toMatch(/标「未取证」/);
+    // 线索（观众主动说）不等于需求验证，candidate-batch 里也要有一遍。
+    const batch = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
+      'utf8',
+    );
+    expect(batch).toMatch(/线索.*不是需求\*\*验证\*\*/);
+  });
 });
