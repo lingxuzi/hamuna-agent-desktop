@@ -37,9 +37,14 @@ use tauri::{AppHandle, Emitter};
 use crate::utils::file_lock::{with_file_lock_blocking, FileLockOptions};
 use crate::{ulog_info, ulog_warn};
 
+// 默认必须是**能解析的**主机。自定义域 `download.agent.hamuna.club` 目前没有 DNS
+// 记录（权威 NS 返回 NXDOMAIN），指向它等于让每个用户的「下载」按钮直接解析失败。
+// r2.dev 是同一个 bucket 的公网入口，updater（`updater.rs::get_updater_base_url`）
+// 和 `.env.example` 已经用它 —— 三处必须一致，否则发出去的包请求不到已发布的载荷。
+// 自建分发时用构建期 `DOWNLOAD_HOST` 覆盖。注意它同时是下载白名单，改这里等于改信任源。
 const DOWNLOAD_HOST: &str = match option_env!("DOWNLOAD_HOST") {
     Some(v) => v,
-    None => "download.agent.hamuna.club",
+    None => "pub-2d5b7e0153e94f999bdfea020fb31629.r2.dev",
 };
 const DOWNLOAD_PATH_PREFIX: &str = "/runtimes/media/";
 
@@ -991,6 +996,26 @@ mod tests {
             normalize_link_target(Path::new(""), Path::new("library/x")),
             Some(PathBuf::from("library/x"))
         );
+    }
+
+    /// 载荷发布了、客户端却请求不到 = 白传。
+    ///
+    /// 2026-12 的实测故障：默认主机 `download.agent.hamuna.club` 在权威 NS 上是
+    /// NXDOMAIN（发布脚本却已把 353MB 传到 r2.dev），用户点下载直接解析失败。
+    /// 这条断言只钉「别再指回那个死域名」+「下载地址能过白名单」，
+    /// 不钉具体主机 —— 自建分发用构建期 `DOWNLOAD_HOST` 覆盖是合法用法。
+    #[test]
+    fn download_host_is_not_the_dead_custom_domain() {
+        assert_ne!(
+            DOWNLOAD_HOST, "download.agent.hamuna.club",
+            "该自定义域无 DNS 记录，请求必然失败"
+        );
+        let url = download_url("win32-x64");
+        assert!(
+            validate_download_url(&url).is_ok(),
+            "download_url 产出的地址必须能通过自己的白名单: {url}"
+        );
+        assert!(url.starts_with("https://"));
     }
 
     #[test]
