@@ -3,7 +3,7 @@
  *
  * 重点不是像素，而是两条「失败时静默」的契约：
  *  1. 进度来自 Tauri 事件，不是轮询 —— 事件里的 percent 必须渲染出来。
- *  2. 下载成功后必须再打一次 `/api/admin/lemo/runtime/ensure`。漏掉它时 UI 会
+ *  2. 下载成功后必须再打一次 `/api/admin/media/runtime/ensure`。漏掉它时 UI 会
  *     显示「已就绪」但 venv 还没建，用户渲染第一条片子才炸。
  */
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -41,7 +41,7 @@ const NOT_INSTALLED = {
 const INSTALLED = {
   ...NOT_INSTALLED,
   state: 'installed' as const,
-  installPath: '/home/u/.hamuna/runtimes/lemo/2.0.0-r1',
+  installPath: '/home/u/.hamuna/runtimes/media/2.0.0-r1',
   installedAt: '2026-12-08T00:00:00Z',
 };
 
@@ -55,7 +55,7 @@ function renderSection() {
 
 function emit(payload: unknown) {
   act(() => {
-    mocks.listeners.get('lemo-runtime:progress')?.({ payload });
+    mocks.listeners.get('media-runtime:progress')?.({ payload });
   });
 }
 
@@ -78,8 +78,8 @@ describe('VideoRuntimeSection', () => {
   it('下载：进度事件渲染百分比，成功后触发 ensure 并转为已就绪', async () => {
     let finishInstall: (value: unknown) => void = () => {};
     mocks.invoke.mockImplementation((cmd: string) => {
-      if (cmd === 'cmd_lemo_runtime_status') return Promise.resolve(NOT_INSTALLED);
-      if (cmd === 'cmd_lemo_runtime_install') {
+      if (cmd === 'cmd_media_runtime_status') return Promise.resolve(NOT_INSTALLED);
+      if (cmd === 'cmd_media_runtime_install') {
         return new Promise((resolve) => { finishInstall = resolve; });
       }
       return Promise.resolve(null);
@@ -88,7 +88,7 @@ describe('VideoRuntimeSection', () => {
     renderSection();
     await userEvent.click(await screen.findByRole('button', { name: '下载' }));
 
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('cmd_lemo_runtime_install'));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith('cmd_media_runtime_install'));
     emit({
       phase: 'downloading',
       version: '2.0.0-r1',
@@ -103,7 +103,7 @@ describe('VideoRuntimeSection', () => {
     await act(async () => { finishInstall(INSTALLED); });
 
     await waitFor(() =>
-      expect(mocks.apiPostJson).toHaveBeenCalledWith('/api/admin/lemo/runtime/ensure', {}),
+      expect(mocks.apiPostJson).toHaveBeenCalledWith('/api/admin/media/runtime/ensure', {}),
     );
     // 卡片状态 + 成功 toast 各一条，用 findAll 避免撞名。
     expect((await screen.findAllByText('已就绪')).length).toBeGreaterThan(0);

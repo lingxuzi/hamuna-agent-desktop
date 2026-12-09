@@ -353,6 +353,7 @@ Commands:
   browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit/net/download/close)
   vision    Official image-understanding CLI tool
   media     Concatenate storyboard clips into one video (bundled ffmpeg)
+  tts       Local text-to-speech (Kokoro, offline): voices / say
   tool      Manage registered CLI tools (Lab-gated; enable in Settings first)
   model     Manage model providers
   agent     Manage agents & channels (+ 'agent show <id>' for effective defaults)
@@ -392,6 +393,8 @@ Examples:
   hamuna vision readme
   hamuna vision analyze --image hamuna_files/screenshot.png --prompt "Summarize the UI state"
   hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --out final.mp4
+  hamuna tts voices                              # list built-in Kokoro voices
+  hamuna tts say --text "开场白" --out hamuna_files/vo.wav
   hamuna browser search "tauri webview"         # search through the embedded browser
   hamuna browser open https://example.com        # drive the app's embedded browser
   hamuna browser open https://example.com --new-tab   # open it in a new tab
@@ -6993,6 +6996,25 @@ export function buildRequestBody(
     return {
       segments: Array.isArray(flags.segment) ? flags.segment : (flags.segment ? [flags.segment] : []),
       output: firstFlagValue(flags.out),
+      ...(typeof flags.workspace === 'string' && flags.workspace.trim() ? { workspace: flags.workspace.trim() } : {}),
+    };
+  }
+
+  // `tts say` — 文本 + 音色 → wav。`--voice` 省略时后端取运营设置 `ttsVoice`，
+  // 再退到运行时第一个音色；`--out` 省略时落在 `<工作区>/hamuna_files/generated_audio/`。
+  // `tts voices` 没有请求体（只读清单）。
+  if (group === 'tts') {
+    if (action === 'voices') return {};
+    const text = firstFlagValue(flags.text) ?? rest[0] ?? '';
+    if (!text.trim()) {
+      console.error('Error: tts say requires --text.');
+      console.error('  Usage: hamuna tts say --text "..." [--voice zf_xiaobei] [--out hamuna_files/vo.wav]');
+      process.exit(3);
+    }
+    return {
+      text,
+      ...(typeof flags.voice === 'string' && flags.voice.trim() ? { voice: flags.voice.trim() } : {}),
+      ...(firstFlagValue(flags.out) ? { output: firstFlagValue(flags.out) } : {}),
       ...(typeof flags.workspace === 'string' && flags.workspace.trim() ? { workspace: flags.workspace.trim() } : {}),
     };
   }

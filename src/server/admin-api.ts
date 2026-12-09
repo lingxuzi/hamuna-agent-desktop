@@ -1007,19 +1007,105 @@ export async function handleVisionReadme(): Promise<AdminResponse> {
 }
 
 /**
- * lemo 运行时下载完成后建 venv（`~/.hamuna/runtimes/lemo/<v>/library/.venv`）。
+ * 媒体运行时下载完成后建 venv（`~/.hamuna/runtimes/media/<v>/.venv`）。
  *
  * 为什么需要这个端点：下载/解包由 Rust 完成，而 venv 构建在 Node。用户点完
- * 「下载」时 sidecar 早就在跑了，启动时那次 `ensureLemoRuntime()` 已经错过 ——
- * 不给触发口就只能让用户重启 App 才能渲染。
+ * 「下载」时 sidecar 早就在跑了，启动时那次 `ensureMediaRuntime()` 已经错过 ——
+ * 不给触发口就只能让用户重启 App 才能出片 / 配音。
  */
-export async function handleLemoRuntimeEnsure(): Promise<AdminResponse> {
-  const { ensureLemoRuntime } = await import('./lemo/runtime');
-  const status = await ensureLemoRuntime();
+export async function handleMediaRuntimeEnsure(): Promise<AdminResponse> {
+  const { ensureMediaRuntime } = await import('./media/runtime');
+  const status = await ensureMediaRuntime();
   if (!status.ok) {
-    return { success: false, error: status.error };
+    return { success: false, error: status.error, data: { status: status.stage } };
   }
   return { success: true, data: status };
+}
+
+/** 内置 TTS（Kokoro）的音色清单。运行时没装时给一条可执行的提示。 */
+export async function handleTtsVoices(): Promise<AdminResponse> {
+  const { getReadyMediaRuntime, listMediaVoices } = await import('./media/runtime');
+  if (!getReadyMediaRuntime()) {
+    return {
+      success: false,
+      error: '内置语音需要媒体运行时，请到 设置 → 视频渲染 下载',
+      data: { status: 'runtime-missing' },
+    };
+  }
+  return { success: true, data: { voices: listMediaVoices() } };
+}
+
+/**
+ * 本地配音（Kokoro，离线）。
+ *
+ * 音色优先级：显式 `--voice` > 工作区运营设置 `ttsVoice` > 运行时默认音色。
+ * 设置只能由用户在运营面板改（`OpsActor::User`），所以这里只读不写。
+ */
+export async function handleTtsSay(payload: {
+  workspace?: string;
+  text?: unknown;
+  voice?: unknown;
+  output?: unknown;
+}): Promise<AdminResponse> {
+  const text = typeof payload.text === 'string' ? payload.text.trim() : '';
+  if (!text) {
+    return { success: false, error: '缺配音文本（--text）' };
+  }
+
+  const { getReadyMediaRuntime, listMediaVoices, synthesizeKokoro } = await import('./media/runtime');
+  const paths = getReadyMediaRuntime();
+  if (!paths) {
+    return {
+      success: false,
+      error: '内置语音需要媒体运行时，请到 设置 → 视频渲染 下载',
+      data: { status: 'runtime-missing' },
+    };
+  }
+
+  const workspacePath = opsWorkspacePath(payload);
+  let voice = typeof payload.voice === 'string' ? payload.voice.trim() : '';
+  if (!voice) {
+    // 读「生效设置」而不是 ops/read 的原始字段：缺省合并只在 Rust 一处实现。
+    const settingsResp = await managementApi('/api/ops/settings', 'POST', { workspace: workspacePath });
+    const settings = settingsResp.ok
+      ? (settingsResp.data as { settings?: { ttsVoice?: string } } | undefined)?.settings
+      : undefined;
+    voice = settings?.ttsVoice?.trim() || '';
+  }
+  if (!voice) {
+    voice = listMediaVoices()[0]?.id ?? '';
+  }
+  if (!voice) {
+    return { success: false, error: '运行时没有可用音色，请重新下载媒体运行时' };
+  }
+
+  try {
+    const workspaceReal = realpathSync(workspacePath);
+    const output = typeof payload.output === 'string' ? payload.output.trim() : '';
+    const candidate = output
+      ? (isAbsolute(output) || win32.isAbsolute(output) ? output : resolve(workspaceReal, output))
+      : join(workspaceReal, 'hamuna_files', 'generated_audio', `tts-${Date.now()}.wav`);
+    const outputDir = dirname(candidate);
+    mkdirSync(outputDir, { recursive: true });
+    const outputDirReal = realpathSync(outputDir);
+    const relOut = relative(workspaceReal, outputDirReal);
+    if (relOut.startsWith('..') || isAbsolute(relOut)) {
+      return { success: false, error: `输出必须落在当前工作区内: ${output}` };
+    }
+    const outputReal = join(outputDirReal, basename(candidate));
+
+    const result = await synthesizeKokoro({ text, voice, output: outputReal });
+    return {
+      success: true,
+      data: {
+        ...result,
+        voice,
+        output: relative(workspaceReal, result.output).split(sep).join('/'),
+      },
+    };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 export async function handleVisionAnalyze(payload: {
@@ -2569,6 +2655,25 @@ Examples:
   hamuna ops add run --goal "Find a reusable night scene" --sampledAt 2026-12-02T09:10:00+08:00 --run-source '{"url":"https://...","metric":"5633 赞"}'
   hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300`,
 
+  tts: `hamuna tts — Local text-to-speech (Kokoro, offline)
+
+Commands:
+  voices                      List built-in voices (id / label / language)
+  say --text <text>           Synthesize a wav file
+      [--voice <id>]          Default: the workspace ops setting ttsVoice,
+                              then the first available voice
+      [--out <path>]          Default: <workspace>/hamuna_files/generated_audio/tts-<ts>.wav
+      [--workspace <dir>]     Resolve --out against this workspace
+
+Notes:
+  - Fully offline, runs through the media runtime's venv. If the runtime is not
+    installed yet, download it in Settings → Video Rendering first.
+  - Voices are the same list the ops panel shows, so any id from \`voices\` works.
+
+Examples:
+  hamuna tts voices
+  hamuna tts say --text "开场白" --out hamuna_files/vo.wav
+  hamuna tts say --text "欢迎回来" --voice zf_xiaobei`,
   plugin: `hamuna plugin — Manage OpenClaw channel plugins (IM adapters from npm)
 
 Commands:

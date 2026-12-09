@@ -47,8 +47,8 @@ beforeEach(() => {
   process.env.USERPROFILE = tempHome;
 
   BUNDLE_ROOT.value = join(tempHome, 'bundle', 'bundled-plugins');
-  mkdirSync(join(BUNDLE_ROOT.value, 'lemo-opuscar'), { recursive: true });
-  writeFileSync(join(BUNDLE_ROOT.value, 'lemo-opuscar', 'plugin.json'), '{}');
+  mkdirSync(join(BUNDLE_ROOT.value, 'demo-plugin'), { recursive: true });
+  writeFileSync(join(BUNDLE_ROOT.value, 'demo-plugin', 'plugin.json'), '{}');
 });
 
 afterEach(() => {
@@ -64,17 +64,17 @@ describe('uninstallPlugin — bundled plugin guard', () => {
   it('refuses when the entry is flagged builtin, and leaves the bundle intact', async () => {
     writeUserConfig({
       plugins: [{
-        id: 'lemo-opuscar@bundled',
-        name: 'lemo-opuscar',
+        id: 'demo-plugin@bundled',
+        name: 'demo-plugin',
         source: 'local',
-        installPath: join(BUNDLE_ROOT.value!, 'lemo-opuscar'),
+        installPath: join(BUNDLE_ROOT.value!, 'demo-plugin'),
         installedAt: '2026-01-01T00:00:00.000Z',
         builtin: true,
       }],
-      enabledPlugins: { 'lemo-opuscar@bundled': true },
+      enabledPlugins: { 'demo-plugin@bundled': true },
     });
 
-    const err = await uninstallPlugin('lemo-opuscar@bundled').then(
+    const err = await uninstallPlugin('demo-plugin@bundled').then(
       () => null,
       (e: unknown) => e,
     );
@@ -82,7 +82,7 @@ describe('uninstallPlugin — bundled plugin guard', () => {
     expect(err).toBeInstanceOf(PluginStoreError);
     expect((err as PluginStoreError).code).toBe('BUNDLED_PLUGIN');
     // The whole point: the directory inside the app bundle still exists.
-    expect(existsSync(join(BUNDLE_ROOT.value!, 'lemo-opuscar', 'plugin.json'))).toBe(true);
+    expect(existsSync(join(BUNDLE_ROOT.value!, 'demo-plugin', 'plugin.json'))).toBe(true);
   });
 
   it('refuses by path when the builtin flag was stripped from config.json', async () => {
@@ -90,19 +90,19 @@ describe('uninstallPlugin — bundled plugin guard', () => {
     // turn a bundle path into a deletable one.
     writeUserConfig({
       plugins: [{
-        id: 'lemo-opuscar@bundled',
-        name: 'lemo-opuscar',
+        id: 'demo-plugin@bundled',
+        name: 'demo-plugin',
         source: 'local',
-        installPath: join(BUNDLE_ROOT.value!, 'lemo-opuscar'),
+        installPath: join(BUNDLE_ROOT.value!, 'demo-plugin'),
         installedAt: '2026-01-01T00:00:00.000Z',
       }],
       enabledPlugins: {},
     });
 
-    await expect(uninstallPlugin('lemo-opuscar@bundled')).rejects.toMatchObject({
+    await expect(uninstallPlugin('demo-plugin@bundled')).rejects.toMatchObject({
       code: 'BUNDLED_PLUGIN',
     });
-    expect(existsSync(join(BUNDLE_ROOT.value!, 'lemo-opuscar', 'plugin.json'))).toBe(true);
+    expect(existsSync(join(BUNDLE_ROOT.value!, 'demo-plugin', 'plugin.json'))).toBe(true);
   });
 
   it('still uninstalls a plugin outside the bundle', async () => {

@@ -1061,12 +1061,22 @@ pub struct OpsSettings {
     /// 评论采集的范围。没有它「自动抓评论」就是一个没有刻度的开关。
     #[serde(default)]
     pub comment_scan: OpsCommentScan,
+    /// 配音音色（Kokoro 的 voice id，如 `zf_xiaobei`）。空串 = 用运行时的第一个
+    /// 可用音色，所以这里不强制非空 —— 但**必须**带 `serde(default)`：漏了它，
+    /// 老台账（没有这个字段）会整份反序列化失败。
+    #[serde(default = "default_tts_voice")]
+    pub tts_voice: String,
     #[serde(default)]
     pub updated_at: String,
 }
 
 fn default_true() -> bool {
     true
+}
+
+/// 默认音色：中文女声，音色清单里稳定存在的一个。
+fn default_tts_voice() -> String {
+    "zf_xiaobei".to_string()
 }
 
 /// 一轮评论采集看多少。
@@ -2020,6 +2030,7 @@ fn workspace_settings(state: &OpsState, global_auto_run: bool) -> OpsSettings {
             auto_review: true,
             auto_fetch_comments: false,
             comment_scan: OpsCommentScan::default(),
+            tts_voice: default_tts_voice(),
             updated_at: String::new(),
         },
     }
@@ -3895,6 +3906,7 @@ mod tests {
             auto_review: true,
             auto_fetch_comments: false,
             comment_scan: OpsCommentScan::default(),
+            tts_voice: default_tts_voice(),
             updated_at: String::new(),
         };
         assert!(bare.agent_may_set_form());
@@ -3916,6 +3928,7 @@ mod tests {
                 auto_review: true,
                 auto_fetch_comments: false,
                 comment_scan: OpsCommentScan::default(),
+                tts_voice: default_tts_voice(),
                 updated_at: String::new(),
             }
         };

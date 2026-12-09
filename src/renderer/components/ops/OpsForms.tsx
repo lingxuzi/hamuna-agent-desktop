@@ -244,8 +244,8 @@ export function TopicForm({
  *
  * 两个视频档的区别在**内容是不是商业内容**，不在素材：
  * `video_aigc` 走媒体中心生成画面（带货 / 种草 / 广告 / 短剧，按秒计积分），
- * `video_clip` 走随包的 lemo 代码渲染（科普 / 原理 / 数据 / 档案剪辑，不花积分；
- * 有档案素材就剪档案，没有就纯渲染）。人按选题性质选，Agent 不替他换档。
+ * `video_clip` 走随 App 带的 huashu-art-motion 代码渲染（科普 / 原理 / 数据 / 档案剪辑，
+ * 不花积分；有素材就满幅用素材，没有就纯渲染）。人按选题性质选，Agent 不替他换档。
  */
 const FORM_OPTIONS: readonly OpsContentForm[] = [
   'image_text',
@@ -259,7 +259,7 @@ const FORM_OPTIONS: readonly OpsContentForm[] = [
  * 哪些形态要问画幅。
  *
  * 纯文字没有画面，问画幅就是废动作——多一个必答项就多一次无意义的选择。
- * 视频类两档都问：lemo 的 `--size` 就是从这里映射的，猜错一次整支片子重出。
+ * 视频类两档都问：render.py 的 `--width/--height` 就是从这里映射的，猜错一次整支片子重出。
  */
 const FORM_NEEDS_ASPECT: readonly OpsContentForm[] = [
   'image_text',

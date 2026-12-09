@@ -478,13 +478,13 @@ describe('sino 方法论文件的出处', () => {
   });
 
   it('生成通道按商业性定，MCP 兜底整条删掉', () => {
-    // 曾经有三条路并存：媒体中心（默认）、MCP 工具（媒体中心没连时兜底）、lemo（按题材）。
+    // 曾经有三条路并存：媒体中心（默认）、MCP 工具（媒体中心没连时兜底）、代码渲染（按题材）。
     // 前两条的后果是静默的：计费口径分裂（MCP 的费用跑到面板看不见的地方）、产物落点
     // 不同（`$VC download --out ops/assets/` 那条规则不成立）。
     //
     // 现在只剩两条通道，判据是**内容是不是商业内容**，不是「哪条顺手」：
-    // lemo 的风格与指南是 CC-BY-NC-4.0，商业内容用它就是侵权；反过来媒体中心按张按秒
-    // 扣积分，做纯知识内容既贵又画不像。这条测试钉住这个判据和它的两条硬约束。
+    // 带货片要真实产品画面，代码渲染交不出；反过来媒体中心按张按秒扣积分，做纯知识
+    // 内容既贵又画不像。这条测试钉住这个判据和它的两条硬约束。
     const channels = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
@@ -496,12 +496,15 @@ describe('sino 方法论文件的出处', () => {
     // (2) 判据落在商业性上，且说清为什么不是偏好问题（侵权 + 成本）。
     expect(channels).toMatch(/先判形态，视频再判商业性/);
     expect(channels).toMatch(/这条内容是不是商业内容/);
-    expect(channels).toMatch(/商业内容用 lemo 就是侵权/);
+    expect(channels).toMatch(/带货片要的是真实产品画面/);
+    // 代码渲染的许可证是 MIT —— 旧的 CC-BY-NC 门禁不许再被写回来。
+    expect(channels).toMatch(/huashu-art-motion 是 \*\*MIT\*\*/);
+    expect(channels).not.toMatch(/CC-BY-NC/);
     // (3) 未连接时停下报人，不换通道。
     expect(channels).toMatch(/媒体中心没连就停，不要换通道/);
-    // (4) 两条通道各自的硬约束：商业只走媒体中心、非商业只走 lemo，互为禁区。
+    // (4) 两条通道各自的硬约束：商业只走媒体中心、非商业只走 huashu-art-motion，互为禁区。
     expect(channels).toMatch(/商业视频只能走媒体中心/);
-    expect(channels).toMatch(/非商业视频只能走 lemo/);
+    expect(channels).toMatch(/非商业视频只能走 huashu-art-motion/);
     // (5) form 与商业性冲突时停下报人，不许自己改形态、也不许硬按 form 走。
     expect(channels).toMatch(/停下报人/);
     expect(channels).toMatch(/不要硬按 `form` 走/);
@@ -521,8 +524,8 @@ describe('sino 方法论文件的出处', () => {
     const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
     expect(claude).not.toMatch(/回落到会话里的 `mcp__\*` 生成工具/);
     expect(claude).toMatch(/通道先看形态，视频再按商业性分/);
-    // lemo 只出视频 —— 少了这条，Agent 会拿「非商业」当理由把图文也塞给 lemo。
-    expect(claude).toMatch(/lemo 只出视频/);
+    // 它只出视频 —— 少了这条，Agent 会拿「非商业」当理由把图文也塞给它。
+    expect(claude).toMatch(/它只出视频/);
 
     // 生图也扣积分 —— 旧口径「图文一分钱不花在生成上」会让 Agent 不看余额就开做。
     const rules = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
@@ -670,28 +673,28 @@ describe('sino 方法论文件的出处', () => {
     expect(script).not.toMatch(/\.config\/video-canvas\.json/);
   });
 
-  it('video_clip 有真通道 —— 走 lemo，不再写「做不了」', () => {
+  it('video_clip 有真通道 —— 走 huashu-art-motion，不再写「做不了」', () => {
     // 这一档曾经被硬关掉：整条链路里没有任何剪辑能力，文档写着能做、面板给得出
     // 选项，Agent 走到「剪」那一步必然断，然后自己编一个替代。关掉是对的。
     //
-    // 现在随包带了 lemo-opuscar。它收两种活：有真实档案素材就剪档案（Edit &
-    // Documentary 那 8 个风格），没有就纯代码渲染（其余 14 个分类）—— 后者很关键，
-    // 早先的写法把这一档钉死在「必须有档案素材」，于是「科普：为什么天是蓝的」
-    // 这类选题在台账里无家可归（video_aigc 是商业通道不能走）。
+    // 现在随 App 带了 huashu-art-motion。它收两种活：有真实素材就满幅用素材
+    // （Vox 调查桌），没有就纯代码渲染 —— 后者很关键，早先的写法把这一档钉死在
+    // 「必须有档案素材」，于是「科普：为什么天是蓝的」这类选题在台账里无家可归
+    // （video_aigc 是商业通道不能走）。
     //
     // 这条测试钉住三处一致：skill 写了怎么做、rules 认这一档、面板给得出选项。
     // 任何一处退回去（比如把面板选项删了、或文档又写「暂不支持」），这里就红。
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(skill).not.toMatch(/`video_clip` 现在做不了/);
     expect(skill).not.toMatch(/`video_clip`.*暂不支持/);
-    expect(skill).toMatch(/`video_clip` 走 lemo/);
-    expect(skill).toMatch(/Edit & Documentary/);
+    expect(skill).toMatch(/`video_clip` 走 huashu-art-motion/);
+    expect(skill).toMatch(/Vox/);
     // 两种活都要写出来：有档案剪档案，没有就纯代码渲染。
     expect(skill).toMatch(/\| `video_clip` \| 非商业视频/);
     expect(skill).toMatch(/纯代码渲染/);
     // plan schema 里要有它 —— 没有 schema 就等于「不给它写 plan」。
     // materialRef 必须可选：纯代码渲染的片子没有档案素材可填。
-    expect(skill).toMatch(/\*\*`video_clip`\*\*：`style`/);
+    expect(skill).toMatch(/\*\*`video_clip`\*\*：`grammar`/);
     expect(skill).toMatch(/materialRef\?/);
     // 不许自己换档：缺素材报人，不改成 video_aigc。
     expect(skill).toMatch(/不要自己改成 `video_aigc`|不要拿生成画面顶替/);
@@ -708,7 +711,7 @@ describe('sino 方法论文件的出处', () => {
     const options = forms.match(/const FORM_OPTIONS[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
     expect(options).not.toBe('');
     expect(options).toContain('video_clip');
-    // 视频档要问画幅 —— lemo 的 --size 就是从这里映射的。
+    // 视频档要问画幅 —— render.py 的 --width/--height 就是从这里映射的。
     const aspectForms = forms.match(/const FORM_NEEDS_ASPECT[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
     expect(aspectForms).toContain('video_clip');
   });
@@ -716,7 +719,7 @@ describe('sino 方法论文件的出处', () => {
   it('通道路由表按商业性分流，画幅只从 formAspect 映射', () => {
     // 判据是**内容是不是商业内容**，不是「哪条工具顺手」。曾经按「讲清楚一件事」
     // 这类题材分流，而 `form` 又另说一套，两套判据打架时 Agent 会拿 `video_aigc`
-    // 走 lemo，产出一支风格完全不同、而且对商业内容来说**侵权**的片子。
+    // 走代码渲染，产出一支风格完全不同的片子。
     //
     // 现在的契约：`form` 和商业性必须对得上（`video_aigc`↔商业、`video_clip`↔非商业），
     // 对不上就停下报人 —— 既不许自己改形态，也不许硬按 `form` 走。
@@ -732,18 +735,21 @@ describe('sino 方法论文件的出处', () => {
     expect(channels).toMatch(/`video_clip`/);
     // form 与商业性的映射写死，冲突时的动作写死。
     expect(channels).toMatch(/`video_aigc` \| \*\*媒体中心视频/);
-    expect(channels).toMatch(/`video_clip` \| \*\*lemo/);
+    expect(channels).toMatch(/`video_clip` \| \*\*huashu-art-motion/);
     // 画幅映射三档齐全，且明说只认 formAspect。
-    expect(channels).toMatch(/`9:16` \| `1080x1920`/);
-    expect(channels).toMatch(/`1:1` \| `1080x1080`/);
-    expect(channels).toMatch(/`16:9` \| `1920x1080`/);
+    expect(channels).toMatch(/`9:16` \| `1080` × `1920`/);
+    expect(channels).toMatch(/`1:1` \| `1080` × `1080`/);
+    expect(channels).toMatch(/`16:9` \| `1920` × `1080`/);
     expect(channels).toMatch(/画幅只从 `topic\.formAspect` 映射/);
-    // NC 限制必须如实写成「没有机械约束」，不许写「已强制」。
-    expect(channels).toMatch(/CC-BY-NC-4\.0/);
+    // 商业性没有机械约束（台账没有这个字段），不许写成「已强制」。
     expect(channels).toMatch(/没有机械约束/);
     expect(channels).not.toMatch(/已强制/);
-    // ✦ 风格要 Codex 出图，本 App 不保证装 —— 文档得说用不了。
-    expect(channels).toMatch(/needs.*image-generation|✦/);
+    // 研究配方不是实做档、要出现人就要 AI 生帧 —— 这两条是选画风时的真实边界。
+    expect(channels).toMatch(/研究配方不是实做档/);
+    expect(channels).toMatch(/要出现人就要 AI 生帧/);
+    // 语法选型表在 §0.3，讲解类先选语法再挑画风。
+    expect(channels).toMatch(/### 0\.3 选题 → 语法 \/ 画风/);
+    expect(channels).toMatch(/`y1 Kurzgesagt`/);
   });
 
   it('封面文字本地合成：底图无字 + cover-text.mjs 叠字', () => {
@@ -828,8 +834,8 @@ describe('sino 方法论文件的出处', () => {
     expect(script).toMatch(/BASE_W/);
     // 长卷分页宽可覆盖。
     expect(script).toMatch(/--width/);
-    // 它必须能从 lemo 运行时找到 playwright-core —— 那是「零新增依赖」的全部依据。
-    expect(script).toMatch(/LEMO_OPUSCAR_HOME/);
+    // 它必须能从媒体运行时找到 playwright-core —— 那是「零新增依赖」的全部依据。
+    expect(script).toMatch(/MEDIA_RUNTIME_HOME/);
     expect(script).toMatch(/playwright-core/);
   });
 
@@ -1307,5 +1313,45 @@ describe('sino 方法论文件的出处', () => {
     }
     // 「读不到」与「真的没人问价」必须分开报。
     expect(review).toMatch(/读不到的如实说|采集失败和真的没人问价是两件事/);
+  });
+
+  it('发布后完整消费再自互动 —— 例外只覆盖自己刚发布的那一条', () => {
+    // 用户原话（2026-12-08）：「内容发布完成后，老老实实看完刚发布的内容
+    // （视频等到播放结束，图文看完所有内容），然后自己点赞，收藏。」
+    //
+    // 这条要求推翻了原来四处「只读，不互动」的绝对写法。推翻的边界必须同时钉住：
+    // 下一次改文档的人如果只看到「可以点赞」，把「只给自己这条」漏掉，就等于放开
+    // 给对标号和别人的内容点赞 —— 那是最容易触发平台风控的方向。
+    //
+    // 另外三件事都是静默失败：视频没播完不算消费；点赞 / 收藏是开关，重复点会取消；
+    // 无人值守时 `browser eval` 的审批没人点，硬做会卡到超时。
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toMatch(/## 9\. 完整消费 \+ 自互动/);
+    expect(publish).toMatch(/播到自然结束/);
+    expect(publish).toMatch(/SINO_WATCHED/);
+    expect(publish).toMatch(/正文读完、所有图看完/);
+    expect(publish).toMatch(/先读后写/);
+    expect(publish).toMatch(/再点一次，会把赞取消/);
+    expect(publish).toMatch(/跳过.*unattended/);
+    expect(publish).toMatch(/互动失败不改发布状态/);
+
+    // 例外边界：自己账号、刚发布、那一条。三份常驻文件都要写，Agent 读到哪份
+    // 取决于加载顺序；少一处就会出现「这份说可以、那份说不行」。
+    const ops = readFileSync(
+      join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'),
+      'utf8',
+    );
+    expect(ops).toMatch(/唯一例外是自己账号刚发布的那一条/);
+    expect(ops).toMatch(/别人的内容永远不点赞不收藏/);
+
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toMatch(/唯一例外是自己账号\*\*刚发布的那一条\*\*/);
+    expect(claude).toMatch(/别人的内容永远不点赞不收藏/);
+
+    const identity = readFileSync(
+      join(process.cwd(), 'agent-templates/sino/.claude/rules/01-IDENTITY.md'),
+      'utf8',
+    );
+    expect(identity).toMatch(/别人的内容\s*\n?\s*不点赞不收藏/);
   });
 });

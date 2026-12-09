@@ -227,9 +227,9 @@ describe('选题开工', () => {
   });
 
   it('剪辑已有素材那一档在面板上可选，且要问画幅', async () => {
-    // 这一档以前被撤掉，因为整条链路没有剪辑能力。现在有 lemo 的
-    // Edit & Documentary 风格接它，所以必须能选到 —— 少一档就是让
-    // 「用档案影像剪一支」的选题做不了。
+    // 这一档以前被撤掉，因为整条链路没有剪辑能力。现在有 huashu-art-motion
+    // 的代码渲染接它，所以必须能选到 —— 少一档就是让「用档案影像剪一支」
+    // 的选题做不了。
     const user = userEvent.setup();
     mocks.invoke.mockResolvedValue(stateWithIdeaTopic('douyin'));
     renderPanel();

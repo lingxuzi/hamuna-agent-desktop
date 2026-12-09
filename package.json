@@ -34,7 +34,7 @@
     "build:bridge": "node scripts/esbuild-bundle.mjs bridge",
     "build:cli": "node scripts/esbuild-bundle.mjs cli",
     "build:tsx-runtime": "node scripts/setup-tsx-runtime.mjs",
-    "lemo:prepare": "node scripts/prepare_lemo_runtime.mjs",
+    "media:prepare": "node scripts/prepare_media_runtime.mjs",
     "server": "node --import tsx/esm src/server/index.ts",
     "start": "npm run build:web && npm run server",
     "tauri": "tauri",

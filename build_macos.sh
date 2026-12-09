@@ -412,18 +412,18 @@ echo -e "${GREEN}✓ externalBin 签名完成 (${EXTBIN_SIGNED_COUNT} 个文件)
 echo ""
 
 # ========================================
-# 签名随包 lemo 运行时（chromium + python）
+# 签名随包媒体运行时（chromium + python）
 # ========================================
-# `resources/lemo/` 里的 Mach-O 不签就公证失败，且失败信息很晚才出现（notarize 阶段）。
+# `resources/media/` 里的 Mach-O 不签就公证失败，且失败信息很晚才出现（notarize 阶段）。
 # 目录里绝大多数是数据文件（.pak / .whl / .py / 字体），逐个 codesign 会浪费几分钟，
 # 所以先按 `file` 判类型，只签 Mach-O。用 `-type f` 天然跳过 symlink ——
 # 签名一个链接会把链接替换成实体文件，破坏 venv 结构。
-LEMO_DIR="${PROJECT_DIR}/src-tauri/resources/lemo"
-LEMO_SIGNED_COUNT=0
-LEMO_FAILED_COUNT=0
+MEDIA_DIR="${PROJECT_DIR}/src-tauri/resources/media"
+MEDIA_SIGNED_COUNT=0
+MEDIA_FAILED_COUNT=0
 
-if [ -d "$LEMO_DIR" ]; then
-    echo -e "  ${CYAN}签名 lemo 运行时原生二进制 (chromium / python)...${NC}"
+if [ -d "$MEDIA_DIR" ]; then
+    echo -e "  ${CYAN}签名媒体运行时原生二进制 (chromium / python)...${NC}"
     while IFS= read -r binary; do
         # `file` 在 Mach-O universal / thin 上都输出 "Mach-O"。
         if ! file -b "$binary" | grep -q "Mach-O"; then
@@ -432,25 +432,25 @@ if [ -d "$LEMO_DIR" ]; then
         if codesign --force --options runtime --timestamp \
             --entitlements "${PROJECT_DIR}/src-tauri/Entitlements.plist" \
             --sign "$APPLE_SIGNING_IDENTITY" "$binary" 2>/dev/null; then
-            ((LEMO_SIGNED_COUNT++))
+            ((MEDIA_SIGNED_COUNT++))
         else
-            echo -e "    ${YELLOW}警告: 签名失败 - ${binary#"$LEMO_DIR"/}${NC}"
-            ((LEMO_FAILED_COUNT++))
+            echo -e "    ${YELLOW}警告: 签名失败 - ${binary#"$MEDIA_DIR"/}${NC}"
+            ((MEDIA_FAILED_COUNT++))
         fi
-    done < <(find "$LEMO_DIR" -type f \( -path "*/chromium/*" -o -path "*/python/*" \))
+    done < <(find "$MEDIA_DIR" -type f \( -path "*/chromium/*" -o -path "*/python/*" \))
 
-    if [ $LEMO_FAILED_COUNT -gt 0 ]; then
-        echo -e "${RED}错误: lemo 原生二进制签名失败 (${LEMO_FAILED_COUNT} 个)，公证必定失败${NC}"
+    if [ $MEDIA_FAILED_COUNT -gt 0 ]; then
+        echo -e "${RED}错误: 媒体运行时原生二进制签名失败 (${MEDIA_FAILED_COUNT} 个)，公证必定失败${NC}"
         exit 1
     fi
-    if [ $LEMO_SIGNED_COUNT -eq 0 ]; then
-        echo -e "${RED}错误: 未签名任何 lemo 二进制 —— resources/lemo 可能没准备好${NC}"
-        echo -e "${YELLOW}  先跑 node scripts/prepare_lemo_runtime.mjs${NC}"
+    if [ $MEDIA_SIGNED_COUNT -eq 0 ]; then
+        echo -e "${RED}错误: 未签名任何媒体运行时二进制 —— resources/media 可能没准备好${NC}"
+        echo -e "${YELLOW}  先跑 node scripts/prepare_media_runtime.mjs${NC}"
         exit 1
     fi
-    echo -e "${GREEN}✓ lemo 签名完成 (${LEMO_SIGNED_COUNT} 个文件)${NC}"
+    echo -e "${GREEN}✓ 媒体运行时签名完成 (${MEDIA_SIGNED_COUNT} 个文件)${NC}"
 else
-    echo -e "${YELLOW}  跳过 lemo 签名：resources/lemo 不存在（旧构建或未准备资源）${NC}"
+    echo -e "${YELLOW}  跳过媒体运行时签名：resources/media 不存在（旧构建或未准备资源）${NC}"
 fi
 echo ""
 

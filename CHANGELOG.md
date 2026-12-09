@@ -36,12 +36,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Widget 本地视频从 base64 data: URL 改为**流式播放**（用户报"对话区域太卡"）：大视频 base64 膨胀 ~33% 且整段塞进 postMessage 会卡渲染线程——改为 finalize 时把本地 `<img>`/`<video>` src 重写为 `hamuna://widget-media/<绝对路径>`（Windows 为 `http://hamuna.localhost/...`），Rust `attachment_protocol` 新增 `widget-media` 路由**支持 HTTP Range 请求（206 Partial Content）**，WebView 渐进缓冲/可拖动进度条，HTML 里不再有巨型 base64。路径经 `validate_external_open_path`（canonicalize + home/tmp 前缀）校验 + 媒体扩展名白名单（防 AI 生成 HTML 任意读文件）；浏览器 dev 模式无 `hamuna://` 协议，保留 base64 fallback。沙箱 CSP `img-src`/`media-src` 补 `hamuna:` + `http://hamuna.localhost`。
 
 ### Changed
-- 视频渲染（lemo-opuscar）运行时**不再随安装包分发**，改为首次使用时在 设置 → 视频渲染 里下载（约 700MB，落到 `~/.hamuna/runtimes/lemo/<version>/`）。原因是这份 1.2GB 载荷把 NSIS 安装包推过 2GB，而 makensis 是 32 位进程，Windows 打包直接 `mmapping file is out of range` 失败。下载走 Rust（代理感知、流式 sha256 校验、原子 rename 发布），校验根是仓库内的 `src/shared/lemo-runtime.json`；venv 仍由 sidecar 在下完后构建。此前 lemo 从未随任何已发布版本出货，不受影响。
+- **移除 lemo-opuscar，视频渲染改由随 App 带的 `huashu-art-motion` 承担。** lemo 的插件、SKILL、风格库（CC-BY-NC-4.0）与三档语音配方全部下线；它留下的「按需下载运行时」基础设施保留，载荷重组为一个通用的**媒体运行时**（`~/.hamuna/runtimes/media/<version>/`，约 600MB，设置 → 视频渲染 下载一次）。不随安装包分发的原因没变：载荷把 NSIS 安装包推过 2GB，而 `makensis` 是 32 位进程，Windows 打包直接 `mmapping file is out of range` 失败。下载走 Rust（代理感知、流式 sha256 校验、tar 逐条拒路径逃逸、原子 rename 发布），校验根是仓库内的 `src/shared/media-runtime.json`；venv 由 sidecar 在下完后离线构建。许可证结论随之改变：huashu-art-motion 是 MIT，sino 原先「商业内容用 lemo 即侵权」的门禁不再成立，商业 / 非商业的分流保留，但理由换成「代码渲染交不出真实产品画面」。
+- 设置分区「视频渲染」由 lemo 专用改为通用媒体运行时；会话向 SDK 子进程注入 `MEDIA_RUNTIME_HOME` / `MEDIA_PYTHON` / `PLAYWRIGHT_BROWSERS_PATH` / `PLAYWRIGHT_CHROME`，`xhs_render.mjs` 的图文渲染与 huashu-art-motion 的视频渲染共用同一份 Chromium，不新增依赖。
 - 内置 npm 插件安装默认走国内镜像 `registry.npmmirror.com`（阿里官方 npm 镜像），加速大陆 Windows/macOS 用户下载；用户已通过 `npm_config_registry` 环境变量或 `~/.npmrc` 显式指定 registry（如公司内网源）时尊重用户配置不覆盖。系统 npm 安装分支不动（归属用户自身环境）。
 - 消息页 Markdown 媒体渲染：指向图片（png/jpg/gif/webp/svg/avif/bmp）或视频（mp4/webm/ogg/mov/m4v）的链接直接渲染为 `<img>` / `<video controls>`，不再只是超链接；同一行 2 个以上媒体用响应式 grid 排列（`grid-cols-2 sm:grid-cols-3`）。raw HTML `<video>`/`<audio>`（rehype-raw）也放行并带控件。
 - 本地图片/视频路径渲染：绝对本地路径（`/…`、`C:\…`、`~/…` 自动展开家目录）与工作区相对路径（`docs/a.png`）在消息 Markdown 中直接渲染为图片/视频（经 Rust `cmd_workspace_*` 读取 blob，符合工作区文件 IO 红线）；读取失败回退为可点击链接。Windows 盘符路径的冒号在预处理层做百分号编码（micromark 会把 `C:` 当非法 URI scheme 而把整个 destination 解析为空 href）。
 
 ### Added
+- **内置 Kokoro 本地配音。** 媒体运行时里带 `kokoro-v1.0.onnx` + `voices-v1.0.bin` 和一层薄封装 `tts.py`（文本 + 音色 → wav），完全离线，不联网、不花积分。音色名的首字母编码语言（`z`→中文、`a`→美式英语、`j`→日语…），音色清单由 sidecar 建完 venv 后跑一次 `--list-voices` 写成 `<payload>/voices.json`，是前端和 CLI 共用的唯一来源。
+- `hamuna tts say --text "…" [--voice X] [--out path]` 与 `hamuna tts voices`。`--voice` 优先级：命令行 > 工作区运营设置 `ttsVoice` > 默认。运行时未下载时报「去 设置 → 视频渲染 下载」，不崩。
+- 运营面板设置页新增「配音音色」选择器（`OpsSettingsPane`，`CustomSelect` 从 `GET /api/admin/tts/voices` 拉选项，写盘走 `opsUpsert({ kind: 'settings', ttsVoice })`）。`ttsVoice` 在 TS 与 Rust 两侧的 `OpsSettings` 同时声明 —— `merge_patch` 会静默丢弃未声明的字段，只加一侧等于没加。
 - 新增 3 个 RSS 策展新闻工具 (`get_news` / `news_sync_status` / `news_list_sources`)，挂在 `easy-tdx` MCP server 内 (现有 stock-datasource 一并暴露，共 22 个工具)。12 行业 (ai/semi/robot/auto/energy/bio/space/security/tech/consumer/macro/science) / ~108 个 tier-1 一手源；`main()` 启动时 daemon thread 后台 fire-and-forget 同步到 `~/.easy_tdx/news.db`。redline 关键词（赌博/加密/色情 ~26 个）入库前过滤；TTL 7 天滚动。
 
 ---

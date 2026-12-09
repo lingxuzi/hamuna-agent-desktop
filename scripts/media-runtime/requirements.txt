@@ -1,0 +1,17 @@
+# 媒体运行时的 Python 依赖（离线 wheelhouse 的唯一来源）。
+#
+# 变更这份清单 MUST 同时把 src/shared/media-runtime.json 的 version `-rN` +1：
+# 客户端按 manifest 里的清单逐字比对决定要不要重建 venv，版本不动会拿到旧 wheel。
+# 前六项是媒体运行时自身的（渲染 / 配音）；后四项是 huashu-art-motion 的脚本
+# 直接 import 的（`film_gate.py` 用 cv2、`font_subset.py` 用 fontTools、
+# `koubo.py` 用 requests、`synth_艺术史速通.py` 用 scipy）—— 少一个就是
+# 运行时「下载成功但脚本一跑就 ImportError」，所以在载荷里一次备齐。
+playwright==1.63.0
+numpy
+pillow
+opencv-python-headless
+kokoro-onnx==0.6.1
+soundfile
+fonttools
+requests
+scipy

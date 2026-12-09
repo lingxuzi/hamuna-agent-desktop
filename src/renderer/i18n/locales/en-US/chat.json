@@ -1752,7 +1752,11 @@
         "commentsPerWork": "Comments per post",
         "intervalHours": "Hours between runs"
       },
-      "inherited": "Still using the global default. Changing any field switches this workspace to its own settings."
+      "inherited": "Still using the global default. Changing any field switches this workspace to its own settings.",
+      "ttsVoice": "Voiceover",
+      "ttsVoiceHint": "Used for narration. Built-in Kokoro, generated offline.",
+      "ttsVoiceAuto": "Automatic (first available voice)",
+      "ttsVoiceMissing": "Built-in voice isn't ready yet: download the media runtime in Settings → Video Rendering."
     },
     "back": "Back to direction",
     "platformBadge": {

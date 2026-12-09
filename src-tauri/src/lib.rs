@@ -24,7 +24,7 @@ pub mod im;
 pub mod inbox;
 mod keyed_lifecycle;
 pub mod legacy_upgrade;
-pub mod lemo_runtime;
+pub mod media_runtime;
 mod litellm_cache;
 pub mod local_http;
 pub mod logger;
@@ -447,8 +447,8 @@ pub fn run() {
             managed_codex::cmd_managed_codex_login_status,
             managed_codex::cmd_managed_codex_login,
             managed_codex::cmd_managed_codex_logout,
-            lemo_runtime::cmd_lemo_runtime_status,
-            lemo_runtime::cmd_lemo_runtime_install,
+            media_runtime::cmd_media_runtime_status,
+            media_runtime::cmd_media_runtime_install,
             grok_auth::cmd_grok_auth_status,
             grok_auth::cmd_grok_login_start,
             grok_auth::cmd_grok_login_status,

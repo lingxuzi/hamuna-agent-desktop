@@ -549,6 +549,22 @@ hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --segment shot3.mp4 
 - **音轨必须全有或全无**。混拼会让音画在无声片段处错位；带音轨的统一用 seedance 出，默片的统一用 agnes。
 - 输出是重编码后的 H.264/AAC，不是原样拼接 —— 这是为了能统一不同模型的产物。
 
+### 配音（tts）
+
+内置 Kokoro，**离线**，不联网、不花钱。第一次用前确认用户已在 **设置 → 视频渲染** 下载媒体运行时
+（没下载时命令会直接说「去设置页下载」，不是报错堆栈）。
+
+```bash
+hamuna tts voices                                    # 列音色：id / label / 语言
+hamuna tts say --text "开场白" --out hamuna_files/vo.wav
+hamuna tts say --text "欢迎回来" --voice zf_xiaobei  # 不传 --out 时落在 hamuna_files/generated_audio/
+```
+
+- 音色 id 与运营面板「设置 → 配音音色」是同一份清单。
+- 不传 `--voice` 时用工作区运营设置里的音色，再退到第一个可用音色。
+- 输出是 wav。做片时先 `tts say` 出配音，再交给 `media concat` 或 huashu-art-motion 的
+  `render.py --audio` 混进成片。
+
 ### 任务中心（task / thought）
 
 ```bash

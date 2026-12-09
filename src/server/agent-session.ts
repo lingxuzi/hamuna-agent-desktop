@@ -12,7 +12,7 @@ import {
 import { decidePlaywrightBashTransform, decideScriptFileBashTransform } from './utils/playwright-bash-redirect';
 import { registerBridge as registerBridgeInRegistry, unregisterBridge as unregisterBridgeInRegistry, type UpstreamBridgeConfig } from './openai-bridge/bridge-registry';
 import { getScriptDir, getBundledNodeDir, getSystemNodeDirs } from './utils/runtime';
-import { getLemoRuntimeRoot, bundledChromeExe } from './lemo/runtime';
+import { getMediaRuntimeRoot, venvPythonExe, bundledChromeExe } from './media/runtime';
 import { evaluateSkillReload, type SkillReloadResult } from './utils/skill-reload';
 
 // Re-exported for sidecar API callers (index.ts) that want the pure result
@@ -5962,27 +5962,30 @@ export function buildClaudeSessionEnv(
   // Future: may replace self-built sessionState tracking for more accurate turn boundary detection.
   env.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1';
 
-  // lemo-opuscar 运行时定位（按需下载的代码渲染出片通道，见 src/server/lemo/runtime.ts）。
-  // 只注入 lemo 自己读的两个变量，**不动 PATH 上的 python**：lemo 一律用
-  // `$LIB/.venv/bin/python` 显式调用，把随包 Python 塞进 PATH 会让别处的
-  // `python3` 悄悄换成我们的 3.12，属于跨工具副作用。
-  // PLAYWRIGHT_CHROME 是 lemo 自有变量（core/render/browser.mjs），playwright
-  // 本身不读它，不影响其它 Playwright 用法。
-  // 无条件设路径，不判存在：库由 sidecar 启动时的后台任务建（`ensureLemoRuntime`），
-  // 一个在它之前就起来的会话不会因此永久丢掉这个变量。库真不在时 SKILL.md 会
-  // 先 `ls` 一下再动手，不会拿着空路径去渲染。
-  // 两个变量都从同一个载荷根派生（包内开发副本 / `~/.hamuna/runtimes/lemo/<v>/`）。
-  const lemoRuntimeRoot = getLemoRuntimeRoot();
-  if (lemoRuntimeRoot) {
-    env.LEMO_OPUSCAR_HOME = resolve(lemoRuntimeRoot, 'library');
-    const chrome = bundledChromeExe(lemoRuntimeRoot);
+  // 媒体运行时定位（按需下载：Python + Playwright + headless Chrome + Kokoro，
+  // 见 src/server/media/runtime.ts）。
+  //
+  // 无条件设路径，不判存在：载荷由 sidecar 启动时的后台任务准备
+  // （`ensureMediaRuntime`），一个在它之前就起来的会话不会因此永久丢掉这些变量。
+  // 载荷真不在时 SKILL.md 会先检查 `$MEDIA_RUNTIME_HOME` 再动手。
+  //
+  // 变量分工：
+  // - `MEDIA_RUNTIME_HOME` 载荷根，SKILL 判断「运行时装没装」的唯一依据
+  // - `MEDIA_PYTHON` 装了依赖的 venv 解释器；脚本一律显式用它，避免依赖 PATH 顺序
+  // - `PLAYWRIGHT_BROWSERS_PATH` playwright 自己读，指向载荷根即可命中
+  //   `chromium_headless_shell-<rev>/` 布局（打包脚本保留了这层）
+  // - `PLAYWRIGHT_CHROME` 本项目自有变量，`xhs_render.mjs` 用它直连 headless shell
+  const mediaRuntimeRoot = getMediaRuntimeRoot();
+  if (mediaRuntimeRoot) {
+    env.MEDIA_RUNTIME_HOME = mediaRuntimeRoot;
+    env.MEDIA_PYTHON = venvPythonExe(join(mediaRuntimeRoot, '.venv'));
+    env.PLAYWRIGHT_BROWSERS_PATH = mediaRuntimeRoot;
+    const chrome = bundledChromeExe(mediaRuntimeRoot);
     if (chrome) env.PLAYWRIGHT_CHROME = chrome;
   }
-  // HuggingFace 镜像。lemo 的 `core/tts/asr_check.py` 是唯一需要联网下载资产的一步
-  // （Whisper `small` ≈480MB），`huggingface.co` 在国内经常拿不到。这不是 lemo 专属
-  // 变量：SDK 子进程里任何 python / 脚本读 HF 都会走它，所以**有值时绝不覆盖** ——
-  // 用户自己设了 HF_ENDPOINT（企业内网镜像、代理网关）时，我们的默认值不该顶掉它。
-  // process.env 已在上面 spread 进 env，这里只看 env 自己。
+  // HuggingFace 镜像：SDK 子进程里任何 python / 脚本读 HF 都会走它，所以
+  // **有值时绝不覆盖** —— 用户自己设了 HF_ENDPOINT（企业内网镜像、代理网关）时，
+  // 我们的默认值不该顶掉它。process.env 已在上面 spread 进 env，这里只看 env 自己。
   if (!env.HF_ENDPOINT) env.HF_ENDPOINT = 'https://hf-mirror.com';
 
   // Resolve provider identity before setting provider-management env vars:

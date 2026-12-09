@@ -118,14 +118,14 @@ describe('Windows workspace path identity for server config helpers', () => {
     writeJson(join(scratch, '.hamuna', 'config.json'), {
       agents: [{ id: 'agent-1', name: 'Agent', enabled: true, workspacePath: 'C:\\Users\\Me\\Project' }],
       plugins: [
-        { id: 'lemo-opuscar@bundled', name: 'lemo-opuscar', source: 'local', installPath: '/x' },
+        { id: 'demo-plugin@bundled', name: 'demo-plugin', source: 'local', installPath: '/x' },
         { id: 'other@local', name: 'other', source: 'local', installPath: '/y' },
       ],
-      enabledPlugins: { 'lemo-opuscar@bundled': true, 'other@local': false },
+      enabledPlugins: { 'demo-plugin@bundled': true, 'other@local': false },
     });
 
     expect(getDefaultEnabledPluginIdsForWorkspace('c:/users/me/project/'))
-      .toEqual(['lemo-opuscar@bundled']);
+      .toEqual(['demo-plugin@bundled']);
   });
 
   it('respects an explicit empty list — the user turned them all off', () => {
@@ -137,8 +137,8 @@ describe('Windows workspace path identity for server config helpers', () => {
         workspacePath: 'C:\\Users\\Me\\Project',
         enabledPluginIds: [],
       }],
-      plugins: [{ id: 'lemo-opuscar@bundled', name: 'lemo', source: 'local', installPath: '/x' }],
-      enabledPlugins: { 'lemo-opuscar@bundled': true },
+      plugins: [{ id: 'demo-plugin@bundled', name: 'demo', source: 'local', installPath: '/x' }],
+      enabledPlugins: { 'demo-plugin@bundled': true },
     });
 
     expect(getDefaultEnabledPluginIdsForWorkspace('c:/users/me/project/')).toEqual([]);

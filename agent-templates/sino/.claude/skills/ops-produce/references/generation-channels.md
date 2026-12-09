@@ -10,129 +10,131 @@
 ## 〇、先判形态，视频再判商业性
 
 通道由**产物形状**决定；只有视频这一种形状有两条通道，图片和长文各只有一条。
-视频走哪条，看**这条内容是不是商业内容** —— 这不是偏好问题：lemo 的风格与指南是
-**CC-BY-NC-4.0**，商业内容用 lemo 就是侵权（§0.2）；反过来媒体中心按秒扣积分，
-拿它做纯讲解既贵又画不像。
+视频走哪条，看**这条内容是不是商业内容** —— 这不是偏好问题：带货片要的是真实产品画面，
+代码渲染交不出；反过来媒体中心按秒扣积分，拿它做纯讲解既贵又画不像。
 
 | `form` | 通道 | 产物 |
 |---|---|---|
 | `image_text` / `image_only` | **huashu-design HTML 排版 → `xhs_render.mjs` 出图（§3.9）**。**图文不出「正常 AI 图」** —— 交付物是有设计感的多图卡片，文字和版式是主体。真实素材取自 `ops/materials/`；AI 生图只在缺必要画面时补，且**必须带参考图** | 逐张 PNG（封面 + 内页），画布由 `formAspect` 定 |
 | `text_only` | 不调生成，直接写 | 长文 |
 | `video_aigc` | **媒体中心视频（§三）** | 逐镜生成 → `hamuna media concat` 拼接 |
-| `video_clip` | **lemo（§0.1）** | 一次出成片，不拼接。**有档案素材就剪档案，没有就纯代码渲染** |
+| `video_clip` | **huashu-art-motion（§0.1）** | 一次出成片。**有真实素材就满幅用素材，没有就纯代码渲染** |
 
 视频的商业性判据落在**题材**上，不落在「哪条通道顺手」上：
 
 | 题材 | 例 | 通道 |
 |---|---|---|
 | **商业** | 带货、种草、品牌广告、短剧、甲方交付 | `video_aigc` → 媒体中心 |
-| **非商业** | 知识讲解、科普、真实视频讲解、数据可视化、档案剪辑 | `video_clip` → lemo |
+| **非商业** | 知识讲解、科普、真实视频讲解、数据可视化、档案剪辑 | `video_clip` → huashu-art-motion |
 
 判据来自 `topic.note` / `direction.brief` 里写的内容；判不出来就问人「这条是商用吗」，
 别自己挑一档。
 
 **已经定下的 `form` 和题材对不上**（例：带货选题被定成 `video_clip`）→ **停下报人**，
-说明冲突在哪、按题材应该是哪一档，让人拍板。不要硬按 `form` 走（那等于用 lemo 做商业内容），
-也不要顺手改 `form` —— 就算开了「允许 Agent 自动定形态」，这里也是用户可能正因为这个冲突
-才发现自己选错了档的时候。
+说明冲突在哪、按题材应该是哪一档，让人拍板。不要硬按 `form` 走 —— 代码渲染交不出带货片
+要的真实产品画面，做出来用户不会认；也不要顺手改 `form` —— 就算开了「允许 Agent 自动定形态」，
+这里也是用户可能正因为这个冲突才发现自己选错了档的时候。
 
 配套两条硬约束：
 
-- **商业视频只能走媒体中心。** 没连就停下报人，不许改用别的生成工具，更不许拿 lemo
-  顶替 —— 那不只是产物不同，是**侵权**。
-- **非商业视频只能走 lemo。** 不能因为「媒体中心更顺手」就换过去：那一档要的是讲清楚，
-  AIGC 生成的画面只会把讲解变成配图集。
+- **商业视频只能走媒体中心。** 没连就停下报人，不许改用别的生成工具，也不许拿
+  huashu-art-motion 顶替 —— 代码画的示意图替代不了真实产品画面。
+- **非商业视频只能走 huashu-art-motion。** 不能因为「媒体中心更顺手」就换过去：那一档要的是
+  讲清楚，AIGC 生成的画面只会把讲解变成配图集，而且按秒扣积分。
 
 形态还没定、或视频题材看不出商业性 → 停下报人，不要自己挑一档。
 
-### 0.1 lemo 通道怎么调
+### 0.1 huashu-art-motion 通道怎么调
 
-lemo 是随包带的插件（`lemo-opuscar`），库在 `$HOME/.hamuna/lemo/library`。完整用法看
-`bundled-plugins/lemo-opuscar/skills/lemo-opuscar/SKILL.md`，这里只记 ops 这一侧要守的：
+huashu-art-motion 是随 App 带的 system skill，在 `$HOME/.hamuna/skills/huashu-art-motion`。
+完整用法看它的 `SKILL.md`，这里只记 ops 这一侧要守的：
 
 ```bash
-LIB=$HOME/.hamuna/lemo/library
-ls "$LIB/AGENTS.md"          # 不在就停下报人，不要 git clone / 不要跑 setup.sh
-cd "$LIB" && node core/render/video.mjs "<项目绝对路径>" --out "<项目>/out/video.mp4" --size <WxH>
+S=$HOME/.hamuna/skills/huashu-art-motion
+ls "$S/SKILL.md"                          # 不在就停下报人，不要 git clone / 不要 pip install
+[ -n "$MEDIA_PYTHON" ] || echo "媒体运行时未下载"   # 空就去 设置 → 视频渲染 下载，别退回系统 python
 ```
 
 - **画幅只从 `topic.formAspect` 映射**，不新增任何推断（`05-OPS.md` 红线）：
 
-  | `formAspect` | `--size` |
+  | `formAspect` | 宽 × 高 |
   |---|---|
-  | `9:16` | `1080x1920` |
-  | `1:1` | `1080x1080` |
-  | `16:9` | `1920x1080` |
+  | `9:16` | `1080` × `1920` |
+  | `1:1` | `1080` × `1080` |
+  | `16:9` | `1920` × `1080` |
 
   `formAspect` 为空 → 停，报人「先在面板上选画幅」。视频类形态也**不许**自己定画幅。
-- **风格怎么选见 §0.3**。从 `$LIB/styles/README.md` 里查，不要凭记忆写风格名。用户没说
-  风格时挑两三个贴题的给人选，别自己定死。风格清单很长（99 个），**不要抄进 plan**，
-  只写选中的那个文件夹名。
-- **`style.json` 里 `"needs": ["image-generation"]` 的风格用不了**（`styles/README.md`
-  里名字后面带 ✦ 的那些）。它们要用 Codex CLI 出图，本 App 不保证装。遇到就换一个不带 ✦
-  的风格，并说明为什么换。
-- **lemo 出的片子不花积分**，但也不走媒体中心 —— 不要为了「统一账单」把 `video_clip`
-  硬塞回媒体中心。
-- lemo 的 `mux.sh` 要 `sh`。Windows 上没有可用的 `sh` 就报「lemo 通道不可用」，
-  **不要退化成媒体中心**（风格完全不同，用户会以为拿到的是 lemo 的片子）。
-- **`mux.sh` 只认 ffmpeg ≥ 7。** 报 `needs ffmpeg 7 or newer` 不是音频有问题，是
-  PATH 上排到了系统那份旧 ffmpeg（Ubuntu 24.04 自带 6.1）。随包那份是 master 构建，
-  已在 PATH 上 —— 报这句就把随包的排到前面，不要拿旧 ffmpeg 硬转（两次 loudnorm
-  的增益目标对不上，成片音量会差好几 dB）。
+  整片模式给 `render.py --width/--height`，参数化片段写进 spec 的 `width` / `height`。
+- **画风怎么选见 §0.3**。讲解类从 `references/09-视频动画语法.md` 的选型表里挑语法，艺术风格从
+  `references/风格配方/INDEX.md` 里挑卡，都不要凭记忆写名字。用户没说画风时挑两三个贴题的给人选，
+  别自己定死。清单很长，**不要抄进 plan**，只写选中的语法名或卡名。
+- **有真实素材就满幅用素材**（`MD.cover` 这类），代码只负责标注和运镜；没有素材才纯代码画。
+- **skill 自己的交付门禁照跑**：`storyboard_lint.py` → `qa.py` → `deliver.py`。`deliver.py`
+  红灯不出片，照它打印的修法改完重渲，别绕过。
+- **huashu-art-motion 出的片子不花积分**，但也不走媒体中心 —— 不要为了「统一账单」把
+  `video_clip` 硬塞回媒体中心。
+- 镜与镜拼接用 `ffmpeg -f concat`，随包的 ffmpeg 已在 PATH 上。报找不到 ffmpeg 是 PATH 问题，
+  **不要退化成媒体中心**（画风完全不同，用户会以为拿到的是同一支片）。
 
-### 0.2 许可证限制：只做非商业选题
+### 0.2 许可证与素材边界
 
-lemo 的风格与指南是 **CC-BY-NC-4.0**，只能用于非商业用途。台账里没有商业 / 非商业字段，
-所以这条**没有机械约束**，判断依据只有 `topic.note` / `direction.brief` 里写的内容。
+huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角色示范素材只限演示用，
+不能进商业成片）。代码渲染本身没有用途限制。
+
+剩下的边界只有两条：
+
+- 示范片、样例 spec、风格样片里的构图和角色**不能原样进成片**（skill 自己的红线，也是版权边界）。
+- 用户给的真实素材按用户授权的范围用；没有授权就只用代码画的示意图。
+
+台账里没有商业 / 非商业字段，所以商业性**没有机械约束**，判断依据只有 `topic.note` /
+`direction.brief` 里写的内容。
 
 - 看得出来是商用（带货、品牌广告、付费课程、甲方交付）→ **停下报人**：`video_clip` 这一档
-  没有可用的通道，请人决定是改形态（`video_aigc` 走媒体中心）还是放弃。**这个改动由人拍板**，
+  交不出要的产物，请人决定是改形态（`video_aigc` 走媒体中心）还是放弃。**这个改动由人拍板**，
   就算有「自动定形态」授权也不要顺手改 —— 那是在用户不知情时替他做了商业决策。
 - 看不出来 → 问人一句「这条是商用吗」，别自己假定。
 - 拿不准又联系不上人 → 停在 plan 阶段报人，不要先生成再补问。
 
-### 0.3 选题 → 风格
+### 0.3 选题 → 语法 / 画风
 
-99 个风格按**选题要讲什么**归并成十组。这张表是起点不是判据：同一个选题落在两组之间时，
-读那两组候选的 `style.json` 里 `uses` 再定。
+讲解类先选**语法**（`references/09-视频动画语法.md` 的选型表），艺术风格才走
+`references/风格配方/INDEX.md`。下表是起点不是判据：落在两行之间时，读那两份语法的
+「起手必查」再定。
 
-| 选题在讲什么 | 首选分类 | 代表 slug |
+| 选题在讲什么 | 首选语法 | 备选 |
 |---|---|---|
-| 原理 / 机制（东西怎么运作） | 线稿图解 | `teardown` `hardcore-info` `precise-mechanism` |
-| 流程 / 操作教程 | 速写板书 + 线稿图解 | `marker-paper` `ipad-sketch` `instruction-manual` |
-| 数学 / 物理概念 | 速写板书 + 发光线条 | `chalkboard` `sketchnote` `oscilloscope-math` |
-| 科学 / 自然科普 | 绘画插画 + 仪器实证 | `colored-pencil` `watercolor` `microscope` |
-| 数据 / 对比 / 趋势 | 数据地图 | `dataviz` `data-physical` `spreadsheet` |
-| 地理 / 城市 / 网络 | 数据地图 | `map-explainer` `transit-map` `white-model` |
-| 历史 / 档案 / 实物考证 | 仪器实证 + 剪辑纪实 | `archive-lighttable` `newsreel` `vintage-collage` |
-| 抽象方法论 / 框架 | 平面排版 | `swiss-motion` `bauhaus-shapes` `pictogram-motion` |
-| 产品 / 硬件发布 | 立体微缩 + 线稿图解 | `glass-product` `teardown` `blueprint` |
-| 文化 / 传统 / 节日 | 传统工艺 | `ink-wash` `papercut-red` `ukiyoe` |
+| 原理 / 机制（东西怎么运作） | `y1 Kurzgesagt` 扁平科普 | `t1 3b1b`（有公式要推导时） |
+| 数学 / 物理推导 | `t1 3b1b` | `y3 白板手绘` |
+| 流程 / 步骤 / 推理链 | `y3 白板手绘` | `t1 3b1b` |
+| 数据 / 对比 / 趋势 | `t3 财经图表` | `y5 动态文字` |
+| 新闻 / 事件 / 历史（有截图、原话） | `y2 Vox 拼贴` | `y3 白板手绘` |
+| 个人经历 / 翻车 / 笑点 | `y4 storytime` | — |
+| 清单 / 几个阶段 / 一句金句 | `y5 动态文字` | — |
+| 产品 / 界面展示 | `t2 keynote UI` | `y5 动态文字` |
+| 文化 / 艺术 / 传统题材 | `风格配方/` 里的实做卡（如 `17_ink` `20_dunhuang` `34_shadowpuppet`） | 对应的 `y` 语法 |
 
-**`video_clip` 收两种活**，按手里有没有档案素材分：
+**`video_clip` 收两种活**，按手里有没有真实素材分：
 
-- 有真实档案影像 / 老照片 / 文档 → 从**剪辑纪实**那 8 个里挑（这批风格要素材，`STYLE.md`
-  的 `demo/tools/` 才有 `footage.py` 这类登记脚本）。
-- 没有素材，讲的是原理 / 数据 / 概念 → 走上面表里任意一组，**纯代码渲染，不吃素材**。
-  `scenes[]` 里 `materialRef` 留空，用 `onScreenText` + `narration` 撑内容。
-
-这张表里不出现的风格也能选（比如做游戏主题内容挑 `pixel-rpg`），表只覆盖最常见的十类。
+- 有真实档案影像 / 老照片 / 文档 / 产品截图 → **素材满幅放**，用 `y2 Vox` 那种调查桌把素材串起来，
+  代码只负责标注和运镜。
+- 没有素材，讲的是原理 / 数据 / 概念 → **纯代码渲染，不吃素材**，按上表选语法。
 
 **三条淘汰规则，先过再挑：**
 
-1. `style.json` 里 `"needs": ["image-generation"]` 的用不了 —— 就是 `styles/README.md`
-   名字后面带 ✦ 的 3 个（`comic-history` / `manga-panels` / `text-flash-cuts`）。它们要
-   外部出图工具，本 App 不保证装。选中了就换，并说明为什么换。
-2. `my-style` 不是风格，是用户自建风格的模板（`uses` 写的是「Use one / Use two」）。跳过。
-3. `flow-field` 只在**有阈值可比**的流量上讲得通（季风、洋流、洪水水位）。拿它讲抽象概念
-   （「复利的力量」）会得到一屏没有意义的乱线 —— 换 `dataviz` 或 `swiss-motion`。
+1. **研究配方不是实做档。** `风格配方/INDEX.md` 里 38–55 标的是「研究配方；有单场景原型」，
+   没过 16 号协议的质量等级。做正式片优先选实做卡；一定要用研究卡，先在单场景上验证，
+   别把卡名当成已经能用的场景。
+2. **画面里要出现人就要 AI 生帧。** 没有生图能力时只出手和背影（`references/角色精细度.md`），
+   不用通用代码小人顶替。
+3. **蓝紫渐变、深紫星空、霓虹青紫**会被 `deliver.py` 判红灯（占全片 30% 以上不出片）。
+   选色板时避开，题材本身要蓝紫才用 `--allow-blue-purple "理由"` 降黄。
 
 ## 一、通道只有两条，没有第三条
 
 | 通道 | 怎么算开着 | 谁用 |
 |---|---|---|
 | 媒体中心（video-canvas） | App 的 设置 → 生成通道 已连接 | 商业内容的全部图片与视频（含 `image_text` / `image_only` / `video_aigc`） |
-| lemo（随包插件） | `$HOME/.hamuna/lemo/library/AGENTS.md` 存在 | 非商业内容的 `video_clip` |
+| huashu-art-motion（随 App 带的 skill） | `$HOME/.hamuna/skills/huashu-art-motion/SKILL.md` 存在，且 `$MEDIA_PYTHON` 非空 | 非商业内容的 `video_clip` |
 
 **媒体中心没连就停，不要换通道。** 报人「video-canvas 未连接，去 设置 → 生成通道 连接」，
 然后停在这一步。会话里装了什么 `mcp__*` 生成工具都不作数 —— 这条流水线的生成一律走
@@ -504,8 +506,9 @@ node "$HD/scripts/xhs_render.mjs" "ops/assets/$ASSET_ID/cards.html" \
 
 #### huashu-design 里跑不了的部分
 
-随包的 huashu-design 有一批 `.py` 脚本要 Python 版 playwright，lemo 的 venv 里没有。
-**能用的只有 `scripts/xhs_render.mjs`**（本项目的 Node 移植）。这些不要试：
+随包的 huashu-design 有一批 `.py` 脚本要 Python 版 playwright。媒体运行时里有 playwright 和
+Chromium，但这些脚本没在它下面验证过。**能用的只有 `scripts/xhs_render.mjs`**（本项目的
+Node 移植）。这些不要试：
 `polish.py shot`（逐屏打磨截图）、`design_lint.py check`（通用体检）、`offline.py`（内联 CDN）、
 `export_deck_*.mjs`（deck 导出，要 pdf-lib / pptxgenjs，本 App 没装）。
 
@@ -516,7 +519,7 @@ node "$HD/scripts/xhs_render.mjs" "ops/assets/$ASSET_ID/cards.html" \
 | 情况 | 怎么办 |
 |---|---|
 | 媒体中心没连 | 报人「去 设置 → 生成通道 连一下」，停在这一步。**不要换通道，不要降级成自己拼** |
-| `video_clip` 但 lemo 库不在 | 报人「lemo 通道不可用」，停。**不要换成媒体中心**（风格完全不同） |
+| `video_clip` 但 `$MEDIA_PYTHON` 为空 / skill 不在 | 报人「去 设置 → 视频渲染 下载媒体运行时」，停。**不要换成媒体中心**，也不要退回系统 python（风格和产物都不同） |
 | 调用报错（余额不足 / 参数不合法 / 超时） | 重试**最多一次**；还失败就报人，带原始错误。余额不足可以说「去媒体中心看积分」，但不要替用户充值 |
 | 生成出来主体变形 / 产品认不出 | 加死锚点重跑，**需要重跑问一句再跑**（每张都是时间和钱），见 `visual-director.md` 第七节 |
 
@@ -526,7 +529,7 @@ node "$HD/scripts/xhs_render.mjs" "ops/assets/$ASSET_ID/cards.html" \
 ## 五、产物落盘
 
 1. 媒体中心通道直接 `$VC download "$TASK_ID" --out "ops/assets/$ASSET_ID"`，图片和视频同一句；
-   lemo 通道由 `--out` 指到同一个目录。**产物只能落在 `ops/assets/<assetId>/`**，文件名带角色
+   huashu-art-motion 通道的 `deliver.py --out` 指到同一个目录。**产物只能落在 `ops/assets/<assetId>/`**，文件名带角色
    （`cover.png` / `shot-01.mp4` / `vo.mp3`）。
 2. 台账里图片走 `--image`，成片走 `--video` —— **两者不同列**，别把视频塞进 `--image`。
 3. 源物料的路径记进 `--source-ref`，下一轮才知道这条成品用了哪批原图。

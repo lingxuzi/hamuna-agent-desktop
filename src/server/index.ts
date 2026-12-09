@@ -104,8 +104,7 @@ import {
   getPluginDetail,
   PluginStoreError,
 } from './plugins/store';
-import { seedBundledPlugins } from './plugins/bundled-seed';
-import { ensureLemoRuntime } from './lemo/runtime';
+import { ensureMediaRuntime } from './media/runtime';
 import { handleQrCodeAssetRoute } from './routes/qr-code-asset';
 
 type SpaceSkillExportPackage = {
@@ -2007,8 +2006,12 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'mcp/oauth/status') return await api.handleMcpOAuthStatus(payload as Parameters<typeof api.handleMcpOAuthStatus>[0]);
   if (route === 'mcp/oauth/revoke') return await api.handleMcpOAuthRevoke(payload as Parameters<typeof api.handleMcpOAuthRevoke>[0]);
 
-  // lemo 运行时：Rust 负责下载/解包，这里负责下载后建 venv
-  if (route === 'lemo/runtime/ensure') return await api.handleLemoRuntimeEnsure();
+  // 媒体运行时：Rust 负责下载/解包，这里负责下载后建 venv
+  if (route === 'media/runtime/ensure') return await api.handleMediaRuntimeEnsure();
+
+  // 内置 TTS（Kokoro，离线）
+  if (route === 'tts/say') return await api.handleTtsSay(payload as Parameters<typeof api.handleTtsSay>[0]);
+  if (route === 'tts/voices') return await api.handleTtsVoices();
 
   // CLI tool registry commands (PRD 0.2.36)
   if (route === 'tool/list') return api.handleToolList();
@@ -2148,6 +2151,11 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   // 视频拼接 —— 分镜生成是 N 个独立文件，成片要接起来。媒体中心不给拼接，
   // 这一步在本机用随包 ffmpeg 做（`media/concat`，见 admin-api handleMediaConcat）。
   if (route === 'media/concat') return await api.handleMediaConcat(payload as { workspace?: string; segments?: unknown; output?: unknown });
+
+  // 内置配音（Kokoro，离线）—— 音色清单 + 合成。运行时没装时两个 handler 都会
+  // 回一句「去 设置 → 视频渲染 下载」，不是抛异常。
+  if (route === 'tts/voices') return await api.handleTtsVoices();
+  if (route === 'tts/say') return await api.handleTtsSay(payload as Parameters<typeof api.handleTtsSay>[0]);
 
   // Task Center — thoughts + tasks (v0.1.69)
   if (route === 'task/list') return await api.handleTaskList(payload as Parameters<typeof api.handleTaskList>[0]);
@@ -10276,28 +10284,21 @@ description: >
       }
 
       ensurePluginsDirs();
-      // Register the plugins that ship inside the installer (lemo-opuscar).
-      // Must run after ensurePluginsDirs (the data dir must exist) and before
-      // initializeAgent — the SDK reads Options.plugins at session start, so a
-      // row written after that point wouldn't be visible until the next boot.
-      seedBundledPlugins();
-      // Build ~/.hamuna/lemo (copy library, link node_modules, make the venv)
-      // in the background. It is a one-time 20–30s job; awaiting it here would
-      // push the ready signal that far out on first launch, and the SDK only
-      // needs the env vars (which are resolved per session) when a film is
-      // actually rendered. If a film is asked for before it finishes, the
-      // skill tells the user to retry — never a silent fallback to AIGC.
-      void ensureLemoRuntime().then((s) => {
+      // Build the media runtime venv in the background. It is a one-time
+      // 20–30s job; awaiting it here would push the ready signal that far out
+      // on first launch, and the SDK only needs the env vars (which are
+      // resolved per session) when a film / dubbing is actually requested.
+      void ensureMediaRuntime().then((s) => {
         if (s.ok) {
-          console.log(`[lemo] 运行时就绪（${s.reused ? '复用' : '新建'}）：${s.library}`);
+          console.log(`[media] 运行时就绪（${s.reused ? '复用' : '新建'}）：${s.root}`);
         } else if (s.stage === 'not-installed') {
-          // 载荷改为按需下载后这是默认状态，不是故障（release 构建本就不打 info）。
-          console.log('[lemo] 运行时未安装（设置 → 视频渲染 可下载）');
+          // 载荷按需下载，这是默认状态，不是故障（release 构建本就不打 info）。
+          console.log('[media] 运行时未安装（设置 → 视频渲染 可下载）');
         } else {
-          console.warn(`[lemo] 运行时准备失败 [${s.stage}]：${s.error}`);
+          console.warn(`[media] 运行时准备失败 [${s.stage}]：${s.error}`);
         }
       }).catch((err) => {
-        console.warn('[lemo] 运行时准备异常:', err);
+        console.warn('[media] 运行时准备异常:', err);
       });
       emitDeferredPhaseDone('skill-seed');
 

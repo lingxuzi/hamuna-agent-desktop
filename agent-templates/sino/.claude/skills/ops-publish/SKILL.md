@@ -3,6 +3,7 @@ name: ops-publish
 description: >-
   发布。把到点的 ready 素材在浏览器里投出去，再回创作者后台回读核实：
   核实到了置 published，核实不了置 unverified。
+  核实之后完整消费一遍成品，再给自己点赞、收藏（只在有人看着时做）。
   用户在 Chat 里说「发出去」「这条到点了」，或者刚点完「开工」、这一轮要一路做到发布时，
   用这个 skill。发布只有一条合法通道：`hamuna browser publish`。
 ---
@@ -426,7 +427,132 @@ node .claude/skills/ops-publish/references/publish-lock.mjs release --asset-id a
 `release` 返回 `ok: false, reason: notOwner` 说明租约已经过期并被别人接管了 —— 别人的锁不删
 是正确行为。这时先去看那条素材现在被别人发到哪一步了，别再动手。
 
-## 9. 定复盘时间
+## 9. 完整消费 + 自互动
+
+**只在第 8 步置成 `published` 之后做。** `unverified` 时手上没有确切的作品页，做不了也不该做。
+这一步的产物只有两样：互动记录写进 `--note`，以及一个判断 —— 这条成品到底能不能正常消费。
+
+### 先判该不该做
+
+| 条件 | 做不做 |
+|---|---|
+| `surface:` 是 `user can see it` | 做 —— 第一步的 `browser eval` 会弹审批，有人才点得到 |
+| 无人值守（定时任务 / IM / `autoRun`） | **跳过**，`--note` 写 `self-engage: skipped (unattended)` |
+| 已经是 `published` 的历史作品 | **不补** —— 例外只覆盖发布那一轮的那一条 |
+
+### 拿到作品页
+
+点赞和收藏按钮只在公开作品页上，创作者后台的作品管理页没有。抖音用第 8 步回读到的
+作品 id 拼：
+
+- 视频：`https://www.douyin.com/video/<platform-work-id>`
+- 图文：`https://www.douyin.com/note/<platform-work-id>`
+
+`browser publish` 输出的 `url` 多半是后台落地页，先用 `browser status` 看域名，落在
+`creator.douyin.com` 就按上面的规则自己拼作品页。别的平台从后台作品列表点进公开页，
+把真实 URL 记进 `memory/topics/<平台>.md`。**不要猜 URL。**
+
+```bash
+hamuna browser open "<作品页>"
+hamuna browser status    # 确认落在公开页，不是后台
+```
+
+### 视频：播到自然结束
+
+一次 `eval` 把播放和进度挂到页面标题上。之后用 `browser status`（不弹审批）轮询，
+不再反复 `eval`：
+
+```bash
+hamuna browser eval --expr "(()=>{const v=document.querySelector('video');if(!v)return 'no-video';v.muted=true;v.play();const d=Number.isFinite(v.duration)?v.duration:-1;const t=setInterval(()=>{document.title=v.ended?'SINO_WATCHED '+d:'SINO_WATCH '+v.currentTime.toFixed(1)+'/'+d;if(v.ended)clearInterval(t)},1000);return d})()"
+```
+
+- 返回 `no-video` → 这不是视频作品，按图文流程走。
+- 返回 `-1` / `Infinity` → 直播或异常页，**停**，报人。
+- 返回正常时长 → 每 10–15 秒跑一次 `hamuna browser status`，读 `title`：
+
+| title | 意思 |
+|---|---|
+| `SINO_WATCH <k>/<d>` | 播到第 k 秒，继续等 |
+| `SINO_WATCHED <d>` | 播完了，做完了 |
+| 标题里没有 `SINO_` | 被页面自己的脚本覆盖了。重新跑一次上面那条 `eval`，别当成播完 |
+| 60 秒后 `currentTime` 还没动 | 自动播放被拒。`hamuna browser click --selector 'video'` 点一下播放器再等 |
+| 超过 `duration + 60` 秒还没结束 | **停**，报「视频播不完」，不点赞 |
+
+`play()` 被拒时 muted 已经设好，通常点一次播放器就能起来。点了还不动就是真播不了。
+
+### 图文：正文读完、所有图看完
+
+```bash
+hamuna browser read                    # 正文全文
+hamuna browser scroll --to bottom      # 把图都滚出来
+hamuna browser eval --expr "(()=>{const imgs=[...document.querySelectorAll('img')].filter(x=>x.naturalWidth>=300);return {count:imgs.length,alts:imgs.map(x=>x.alt)}})()"
+```
+
+对照 `ops/assets/<assetId>/` 里的成品：
+
+- 正文与导出的文案一致（平台自动补的话题、换行差异不算）。缺段、截断 → 成品坏了。
+- 图片张数 = 素材里的图片数，且没有加载失败的破图。少了 → 成品坏了。
+
+**成品坏了就不互动。** 把「播放失败 / 缺图 / 正文截断」写进 `--note` 报给人，点赞收藏都不做 ——
+给一条坏内容点赞，等于替它背书。
+
+### 点赞：先读后写
+
+点赞是开关。已经点过还再点一次，会把赞取消。
+
+```bash
+# 1. 读当前状态
+hamuna browser eval --expr "(()=>{const b=document.querySelector('[data-e2e=\"video-player-digg\"]');if(!b)return null;return {pressed:b.getAttribute('aria-pressed'),active:b.className.includes('active')}})()"
+
+# 2. 只有明确「没点过」才点
+hamuna browser click --selector '[data-e2e="video-player-digg"]'
+
+# 3. 回读确认
+hamuna browser eval --expr "(()=>{const b=document.querySelector('[data-e2e=\"video-player-digg\"]');return b?b.getAttribute('aria-pressed'):null})()"
+```
+
+- 返回 `null`（找不到按钮）或读不到状态 → **不点**，`--note` 写 `self-engage: like-state-unknown`。
+- `data-e2e` 比哈希 class 稳，但仍然会随改版变。找不到就 `hamuna browser fields` 现场找，
+  别照抄旧选择器硬点。
+
+### 收藏：开分享面板再点
+
+收藏在分享面板里，面板是异步渲染的，分两步：
+
+```bash
+hamuna browser click --selector '[data-e2e="video-player-share"]'   # 打开分享面板
+hamuna browser fields                                               # 确认「收藏」真的出来了
+hamuna browser click --selector '[data-e2e="video-player-collect"]' # 点收藏
+```
+
+- 点开面板后先 `fields` 看一遍，**面板没渲染出来就点，等于点在空气上**。
+- 收藏同样是开关。先看按钮文案 / 选中态，已经是「已收藏」就不再点。
+- 点完回读一次，确认变成「已收藏」/ 选中态，再关面板。
+
+### 把证据写进 note
+
+互动结果要能被复盘看见。先读当前 `note`，拼上这一次再写回（`--note` 是整字段覆盖）：
+
+```bash
+hamuna ops list asset --json    # 找到这条，读出当前 note
+hamuna ops update asset --id asset-1a2b3c4d \
+  --note "<原 note> · self-engage: watched 62/62s · liked · saved"
+```
+
+写什么：视频 `watched <实际秒数>/<总时长>s`，图文 `read <图数> images`，互动结果
+`liked` / `saved` / `like-state-unknown` / `skipped (unattended)` / `skipped (broken)`。
+
+**互动失败不改发布状态。** 第 8 步已经核实过 `published` 的，不会因为点赞没点成退回
+`unverified` —— 发布和自互动是两件事。失败就写进 note，下一轮也不用补。
+
+### 风控边界
+
+- 只做一次。不要重试到「点上为止」—— 重试最容易把已经点上的赞又取消掉。
+- 不补赞历史作品，不拿别的账号点，不在别人的内容上试手。
+- 发布后立刻自赞自藏本来就是平台最容易识别的模式；同一账号连续多条都这样，权重会掉。
+  这条是用户明确要的初始互动，照做，但不要扩大范围。
+
+## 10. 定复盘时间
 
 **发布不是终点，复盘才是。** 没有 `publishedAt` 的素材不会进复盘队列 —— 复盘时间是从
 它推出来的，不是另存一个字段：
@@ -454,6 +580,7 @@ node .claude/skills/ops-publish/references/publish-lock.mjs release --asset-id a
 
 - **不要用 `click` / `submit` 点发布按钮**，只有 `browser publish` 是发布。
 - **没有回读证据不写 `published`。**
+- **不给别人的内容点赞、收藏**，也不补赞自己更早的作品。自互动只覆盖刚发布的那一条。
 - 不在登录失效时重试、不自己登录、不碰账号设置。
 - 不改 `ops/state.json`（`05-OPS.md`）。
 - 不在同一轮里发第二条：平台限流和重复内容判定都在你这边。

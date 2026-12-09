@@ -2483,7 +2483,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // together, so an agent answering "what needs me today" had to read the whole
 // ledger and re-derive it — differently each time. An installed CLI without
 // the flag has no aggregate view at all.
-const CLI_VERSION: &str = "85";
+const CLI_VERSION: &str = "86";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2812,9 +2812,9 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // video. ffmpeg now ships inside the app, so the doc has to name the verb.
 // 106: huashu-design — new bundled skill. Design-driven image+text content
 // (小红书 1242×1660 cards, decks, infographics) rendered to PNG inside the app.
-// Its Python renderers all need python playwright, which the bundled lemo venv
-// does not have; `scripts/xhs_render.mjs` is the Node port that runs on the
-// playwright-core + chromium already shipped with lemo, so no new dependency
+// Its Python renderers all need python playwright, which the media runtime's
+// venv does not have; `scripts/xhs_render.mjs` is the Node port that runs on
+// the playwright-core + chromium already in the media runtime, so no new dependency
 // is added. Ships without this bump = the skill never seeds on installed
 // machines (version unchanged means the seed pass is skipped).
 // 107: hamuna-cli documents the benchmark-origin clue (`--origin benchmark`
@@ -2836,7 +2836,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 111: hamuna-cli documents `ops list --attention`. Without it, the agent's
 // answer to "what needs me" is a hand-rolled read of every collection — the
 // aggregate view exists in the CLI but nothing points at it.
-const SYSTEM_SKILLS_VERSION: &str = "112";
+const SYSTEM_SKILLS_VERSION: &str = "113";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3612,8 +3612,9 @@ mod system_skills_tests {
         // CLI bundle and the skill doc ship independently, and a stamp that
         // moved for one without the other leaves the pair half-updated.
         // 84 adds `ops list --attention`; 111 documents it.
-        assert_eq!(CLI_VERSION, "84");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "111");
+        // 86 adds `tts say` / `tts voices` (built-in Kokoro); 113 documents them.
+        assert_eq!(CLI_VERSION, "86");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "113");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

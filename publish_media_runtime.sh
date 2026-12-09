@@ -1,11 +1,11 @@
 #!/bin/bash
-# 把 lemo 运行时归档发布到 Cloudflare R2。
+# 把 媒体运行时归档发布到 Cloudflare R2。
 #
 # 与 publish_release.sh 分离：运行时产物独立于 App 版本，发错/漏发时可以
 # 单独重发，不用重打一个 700MB 的安装包。
 #
-# 与 publish_managed_codex_runtime.sh 的区别：**没有签名段**。lemo 的信任根
-# 是仓库内的 src/shared/lemo-runtime.json（编译期进产物），所以这里只负责
+# 与 publish_managed_codex_runtime.sh 的区别：**没有签名段**。媒体运行时的信任根
+# 是仓库内的 src/shared/media-runtime.json（编译期进产物），所以这里只负责
 # 「把已验证的字节原样搬上去，并回读确认」。
 #
 # 最关键的一条：上传前 MUST 校验本地产物的 sha256/sizeBytes 与锁文件逐字节一致。
@@ -16,10 +16,10 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${PROJECT_DIR}/.env"
-LOCK_FILE="${PROJECT_DIR}/src/shared/lemo-runtime.json"
+LOCK_FILE="${PROJECT_DIR}/src/shared/media-runtime.json"
 # R2_BUCKET / DOWNLOAD_BASE_URL 在 `source .env` 之后才解析（见 [2/6]）：
 # 提前求值会让 .env 里的值永远不生效，回读校验打到一个本机解析不到的域名上。
-DEFAULT_OUT_DIR="${PROJECT_DIR}/dist/lemo"
+DEFAULT_OUT_DIR="${PROJECT_DIR}/dist/media"
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; CYAN='\033[0;36m'; NC='\033[0m'
 
@@ -33,13 +33,13 @@ RCLONE_CONFIG=""
 
 usage() {
     cat <<EOF
-用法: ./publish_lemo_runtime.sh [options]
+用法: ./publish_media_runtime.sh [options]
 
-上传到: ${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}/runtimes/lemo/<version>/
+上传到: ${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}/runtimes/media/<version>/
 
 选项:
   --platforms LIST      逗号分隔的平台键；默认 = 锁文件里的全部条目
-  --out DIR             本地产物目录。默认 dist/lemo
+  --out DIR             本地产物目录。默认 dist/media
   --force-republish     允许覆盖远端已存在的同一版本文件
   -y, --yes             跳过交互确认
   --no-purge            跳过 Cloudflare CDN 缓存清除
@@ -87,11 +87,11 @@ if [ -z "$PLATFORMS" ]; then
     PLATFORMS=$(node -e 'const l=require(process.argv[1]);process.stdout.write(Object.keys(l.artifacts).join(","))' "$LOCK_FILE")
 fi
 if [ -z "$PLATFORMS" ]; then
-    echo -e "${RED}错误: 锁文件里没有任何产物条目 —— 先跑 scripts/package_lemo_runtime.mjs${NC}"; exit 1
+    echo -e "${RED}错误: 锁文件里没有任何产物条目 —— 先跑 scripts/package_media_runtime.mjs${NC}"; exit 1
 fi
 
 echo ""
-echo -e "${CYAN}lemo 运行时发布${NC}  version=${BLUE}${VERSION}${NC}  platforms=${BLUE}${PLATFORMS}${NC}"
+echo -e "${CYAN}媒体运行时发布${NC}  version=${BLUE}${VERSION}${NC}  platforms=${BLUE}${PLATFORMS}${NC}"
 echo ""
 
 echo -e "${BLUE}[1/6] 校验本地产物与锁文件一致...${NC}"
@@ -99,7 +99,7 @@ IFS=',' read -r -a PLATFORM_ARRAY <<< "$PLATFORMS"
 for p in "${PLATFORM_ARRAY[@]}"; do
     file="${OUT_DIR}/${p}.tar.zst"
     if [ ! -f "$file" ]; then
-        echo -e "${RED}错误: 缺产物 ${file}（先跑 node scripts/package_lemo_runtime.mjs --platform ${p}）${NC}"; exit 1
+        echo -e "${RED}错误: 缺产物 ${file}（先跑 node scripts/package_media_runtime.mjs --platform ${p}）${NC}"; exit 1
     fi
     expected_sha=$(node -e 'const l=require(process.argv[1]);const a=l.artifacts[process.argv[2]];if(!a){process.exit(3)}process.stdout.write(a.sha256)' "$LOCK_FILE" "$p") || {
         echo -e "${RED}错误: 锁文件里没有 ${p} 的条目${NC}"; exit 1; }
@@ -131,8 +131,8 @@ echo -e "${GREEN}✓${NC}"
 # 旧默认 hamuna-releases 是 2026 年改桶前的残留，S3 会直接回 NoSuchBucket。
 R2_BUCKET="${R2_BUCKET:-hamuna-agent}"
 DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}"
-R2_TARGET="r2:${R2_BUCKET}/runtimes/lemo/${VERSION}/"
-PUBLIC_BASE_URL="${DOWNLOAD_BASE_URL}/runtimes/lemo/${VERSION}"
+R2_TARGET="r2:${R2_BUCKET}/runtimes/media/${VERSION}/"
+PUBLIC_BASE_URL="${DOWNLOAD_BASE_URL}/runtimes/media/${VERSION}"
 
 if [ "$FORCE_REPUBLISH" -ne 1 ]; then
     echo -e "${BLUE}[3/6] 确认远端未占用...${NC}"

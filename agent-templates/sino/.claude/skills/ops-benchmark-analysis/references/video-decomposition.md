@@ -182,7 +182,7 @@ mkdir -p ops/refs/<platform>-<workId>/video/shots
 | production method | `form` | 理由 |
 |---|---|---|
 | `ai_video` / `avatar` / `cg_3d` / `anim_2d` / `stop_motion` | `video_aigc` | 画面要重新生成，走媒体中心 |
-| `code_render` / `screen_capture` / `still_motion` / `static_hold` | `video_clip` | lemo 代码渲染，不花积分 |
+| `code_render` / `screen_capture` / `still_motion` / `static_hold` | `video_clip` | huashu-art-motion 代码渲染，不花积分 |
 | `live_action` / `film_footage` | **停下问人** | 可以重拍，也可以生成 —— 这一步人定，别自己挑 |
 
 **一条视频里不同镜头可以是不同通道**，拆解包按通道分批（见第五节「复刻概要」）。

@@ -1,17 +1,17 @@
-//! lemo-opuscar 运行时的按需下载 / 校验 / 解包。
+//! 媒体运行时的按需下载 / 校验 / 解包。
 //!
-//! **为什么不再随安装包**：载荷约 1.2GB（library / python / wheels / chromium），
-//! 塞进 `bundle.resources` 后 Windows 安装器超过 2GB —— `makensis` 是 32 位进程，
-//! mmap 输出文件时直接 `internal compiler error #12345`。改成首次使用时从
-//! R2 下载到 `~/.hamuna/runtimes/lemo/<version>/`。
+//! 载荷（python / wheels / chromium / playwright-core / Kokoro 模型）不随安装包分发 ——
+//! 塞进 `bundle.resources` 会让 Windows 安装器超过 2GB（`makensis` 是 32 位进程，
+//! mmap 输出文件时直接 `internal compiler error #12345`）。首次使用时从 R2 下载到
+//! `~/.hamuna/runtimes/media/<version>/`。
 //!
 //! **信任模型与 Managed Codex 不同**：不做 minisign、不拉远端 manifest。载荷是
 //! 上游固定 tag + 我们构建脚本的确定性产物，摘要全部在构建期算好钉在
-//! `src/shared/lemo-runtime.json`（build.rs 烘进 `HAMUNA_LEMO_RUNTIME_*`）。
+//! `src/shared/media-runtime.json`（build.rs 烘进 `HAMUNA_MEDIA_RUNTIME_*`）。
 //! 远端 manifest 是「运行时可变内容」的必需品，这里没有那个需求。
 //!
 //! **谁负责什么**：Rust 负责下载 → sha256 → 解包 → 原子发布；Python venv 的
-//! 构建留在 Node（`src/server/lemo/runtime.ts`），它要读三档 requirements。
+//! 构建留在 Node（`src/server/media/runtime.ts`），它要读 `requirements.txt`。
 //!
 //! `.tar.zst` 而不是 zip：载荷里有 1049 个 symlink（python 的 `bin/python3`、
 //! `node_modules/.bin/*`），zip 各解压器对 symlink 的处理不一致。
@@ -41,10 +41,10 @@ const DOWNLOAD_HOST: &str = match option_env!("DOWNLOAD_HOST") {
     Some(v) => v,
     None => "download.agent.hamuna.club",
 };
-const DOWNLOAD_PATH_PREFIX: &str = "/runtimes/lemo/";
+const DOWNLOAD_PATH_PREFIX: &str = "/runtimes/media/";
 
-const RUNTIME_VERSION: &str = env!("HAMUNA_LEMO_RUNTIME_VERSION");
-const RUNTIME_ARTIFACTS_JSON: &str = env!("HAMUNA_LEMO_RUNTIME_ARTIFACTS");
+const RUNTIME_VERSION: &str = env!("HAMUNA_MEDIA_RUNTIME_VERSION");
+const RUNTIME_ARTIFACTS_JSON: &str = env!("HAMUNA_MEDIA_RUNTIME_ARTIFACTS");
 
 /// 700MB 在百兆宽带上 ~1min。给够余量，但别无限等：卡死的连接必须能失败。
 const PREFERRED_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
@@ -59,24 +59,24 @@ const UNPACKED_BYTES_FALLBACK_FACTOR: u64 = 8;
 /// 进度事件节流：percent 变化且距上次 ≥200ms 才发（上限 5 次/秒）。
 const PROGRESS_THROTTLE: Duration = Duration::from_millis(200);
 
-const EVENT_PROGRESS: &str = "lemo-runtime:progress";
+const EVENT_PROGRESS: &str = "media-runtime:progress";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct LemoArtifact {
+struct MediaArtifact {
     sha256: String,
     size_bytes: u64,
     #[serde(default)]
     unpacked_bytes: u64,
 }
 
-fn artifacts() -> &'static HashMap<String, LemoArtifact> {
-    static ARTIFACTS: OnceLock<HashMap<String, LemoArtifact>> = OnceLock::new();
+fn artifacts() -> &'static HashMap<String, MediaArtifact> {
+    static ARTIFACTS: OnceLock<HashMap<String, MediaArtifact>> = OnceLock::new();
     ARTIFACTS.get_or_init(|| {
         serde_json::from_str(RUNTIME_ARTIFACTS_JSON).unwrap_or_else(|e| {
             // build.rs 已经把 JSON 序列化过一次，这里解析失败说明 build.rs 被改坏了。
             // 不能 panic（那会把整个 App 打死），退化成「没有可下载产物」。
-            ulog_warn!("[lemo-runtime] 无法解析构建期 artifacts 表: {}", e);
+            ulog_warn!("[media-runtime] 无法解析构建期 artifacts 表: {}", e);
             HashMap::new()
         })
     })
@@ -95,8 +95,8 @@ fn platform_key() -> Option<&'static str> {
 
 fn runtime_root() -> Result<PathBuf, String> {
     crate::app_dirs::hamuna_data_dir()
-        .map(|d| d.join("runtimes").join("lemo"))
-        .ok_or_else(|| "[lemo-runtime] 无法解析 ~/.hamuna 目录".to_string())
+        .map(|d| d.join("runtimes").join("media"))
+        .ok_or_else(|| "[media-runtime] 无法解析 ~/.hamuna 目录".to_string())
 }
 
 fn target_dir(root: &Path) -> PathBuf {
@@ -116,7 +116,7 @@ fn download_url(platform: &str) -> String {
 
 fn validate_download_url(raw: &str) -> Result<(), String> {
     let parsed =
-        reqwest::Url::parse(raw).map_err(|e| format!("[lemo-runtime] 非法下载地址: {e}"))?;
+        reqwest::Url::parse(raw).map_err(|e| format!("[media-runtime] 非法下载地址: {e}"))?;
     if parsed.scheme() != "https"
         || parsed.host_str() != Some(DOWNLOAD_HOST)
         || !parsed.path().starts_with(DOWNLOAD_PATH_PREFIX)
@@ -124,7 +124,7 @@ fn validate_download_url(raw: &str) -> Result<(), String> {
         || parsed.password().is_some()
         || parsed.fragment().is_some()
     {
-        return Err(format!("[lemo-runtime] 下载地址不在白名单内: {raw}"));
+        return Err(format!("[media-runtime] 下载地址不在白名单内: {raw}"));
     }
     Ok(())
 }
@@ -133,8 +133,8 @@ fn validate_download_url(raw: &str) -> Result<(), String> {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct LemoRuntimeStatus {
-    /// 本构建期望的载荷版本（`lemo-runtime.json` 的 version）。
+pub struct MediaRuntimeStatus {
+    /// 本构建期望的载荷版本（`media-runtime.json` 的 version）。
     pub version: String,
     /// `None` = 当前 OS/ARCH 不在支持矩阵里。
     pub platform: Option<String>,
@@ -148,7 +148,7 @@ pub struct LemoRuntimeStatus {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct LemoInstallProgress {
+struct MediaInstallProgress {
     phase: String,
     version: String,
     platform: String,
@@ -190,9 +190,9 @@ fn read_marker(target: &Path) -> Option<InstalledMarker> {
     serde_json::from_str(&raw).ok()
 }
 
-/// 已装判据：marker 与当前 version/platform/sha 全等，且 `library/` 真的在。
+/// 已装判据：marker 与当前 version/platform/sha 全等，且 `manifest.json` 真的在。
 /// 只判目录存在不够 —— 半截解包会留下空目录树。
-fn installed_state(root: &Path, platform: &str, artifact: &LemoArtifact) -> Option<InstalledMarker> {
+fn installed_state(root: &Path, platform: &str, artifact: &MediaArtifact) -> Option<InstalledMarker> {
     let target = target_dir(root);
     let marker = read_marker(&target)?;
     if marker.version != RUNTIME_VERSION
@@ -202,13 +202,13 @@ fn installed_state(root: &Path, platform: &str, artifact: &LemoArtifact) -> Opti
     {
         return None;
     }
-    if !target.join("library").is_dir() {
+    if !target.join("manifest.json").is_file() {
         return None;
     }
     Some(marker)
 }
 
-fn status_from_disk() -> LemoRuntimeStatus {
+fn status_from_disk() -> MediaRuntimeStatus {
     let platform = platform_key().map(str::to_string);
     let artifact = platform
         .as_deref()
@@ -234,7 +234,7 @@ fn status_from_disk() -> LemoRuntimeStatus {
         ),
         _ => None,
     };
-    LemoRuntimeStatus {
+    MediaRuntimeStatus {
         version: RUNTIME_VERSION.to_string(),
         platform,
         state: state.to_string(),
@@ -251,28 +251,28 @@ fn status_from_disk() -> LemoRuntimeStatus {
 // ===== 命令 =====
 
 #[tauri::command]
-pub async fn cmd_lemo_runtime_status() -> Result<LemoRuntimeStatus, String> {
+pub async fn cmd_media_runtime_status() -> Result<MediaRuntimeStatus, String> {
     Ok(status_from_disk())
 }
 
 #[tauri::command]
-pub async fn cmd_lemo_runtime_install(app: AppHandle) -> Result<LemoRuntimeStatus, String> {
+pub async fn cmd_media_runtime_install(app: AppHandle) -> Result<MediaRuntimeStatus, String> {
     let platform = platform_key()
         .ok_or_else(|| {
             format!(
-                "[lemo-runtime] 不支持 {}-{}",
+                "[media-runtime] 不支持 {}-{}",
                 std::env::consts::OS,
                 std::env::consts::ARCH
             )
         })?
         .to_string();
     let artifact = artifacts().get(&platform).cloned().ok_or_else(|| {
-        format!("[lemo-runtime] {platform} 在 v{RUNTIME_VERSION} 还没有已发布的载荷")
+        format!("[media-runtime] {platform} 在 v{RUNTIME_VERSION} 还没有已发布的载荷")
     })?;
     let root = runtime_root()?;
 
     if !begin_install() {
-        return Err("[lemo-runtime] 已有一个安装在进行".to_string());
+        return Err("[media-runtime] 已有一个安装在进行".to_string());
     }
 
     let runtime_handle = tokio::runtime::Handle::current();
@@ -297,7 +297,7 @@ pub async fn cmd_lemo_runtime_install(app: AppHandle) -> Result<LemoRuntimeStatu
         Ok(Err(err)) => {
             emit_progress(
                 &app,
-                &LemoInstallProgress {
+                &MediaInstallProgress {
                     phase: "error".to_string(),
                     version: RUNTIME_VERSION.to_string(),
                     platform,
@@ -309,7 +309,7 @@ pub async fn cmd_lemo_runtime_install(app: AppHandle) -> Result<LemoRuntimeStatu
             );
             Err(err)
         }
-        Err(join_err) => Err(format!("[lemo-runtime] 安装任务异常退出: {join_err}")),
+        Err(join_err) => Err(format!("[media-runtime] 安装任务异常退出: {join_err}")),
     }
 }
 
@@ -317,15 +317,15 @@ fn install_locked(
     runtime_handle: &tokio::runtime::Handle,
     root: &Path,
     platform: &str,
-    artifact: &LemoArtifact,
+    artifact: &MediaArtifact,
     app: &AppHandle,
 ) -> Result<(), String> {
     fs::create_dir_all(root)
-        .map_err(|e| format!("[lemo-runtime] 无法创建 {}: {e}", root.display()))?;
+        .map_err(|e| format!("[media-runtime] 无法创建 {}: {e}", root.display()))?;
 
     if installed_state(root, platform, artifact).is_some() {
         ulog_info!(
-            "[lemo-runtime] 已安装 v{} ({platform})，跳过",
+            "[media-runtime] 已安装 v{} ({platform})，跳过",
             RUNTIME_VERSION
         );
         return Ok(());
@@ -361,13 +361,13 @@ fn install_locked(
 
     match outcome {
         Ok(business) => business,
-        Err(lock_err) => Err(format!("[lemo-runtime] 获取安装锁失败: {lock_err}")),
+        Err(lock_err) => Err(format!("[media-runtime] 获取安装锁失败: {lock_err}")),
     }
 }
 
 // ===== 下载 =====
 
-fn emit_progress(app: &AppHandle, payload: &LemoInstallProgress) {
+fn emit_progress(app: &AppHandle, payload: &MediaInstallProgress) {
     let _ = app.emit(EVENT_PROGRESS, payload.clone());
 }
 
@@ -403,7 +403,7 @@ impl ProgressThrottle {
         self.last_at = Instant::now();
         emit_progress(
             &self.app,
-            &LemoInstallProgress {
+            &MediaInstallProgress {
                 phase: "downloading".to_string(),
                 version: RUNTIME_VERSION.to_string(),
                 platform: self.platform.clone(),
@@ -418,7 +418,7 @@ impl ProgressThrottle {
     fn phase(&self, phase: &str) {
         emit_progress(
             &self.app,
-            &LemoInstallProgress {
+            &MediaInstallProgress {
                 phase: phase.to_string(),
                 version: RUNTIME_VERSION.to_string(),
                 platform: self.platform.clone(),
@@ -439,7 +439,7 @@ fn external_http_client(timeout: Duration) -> Result<reqwest::Client, String> {
         .timeout(timeout)
         .connect_timeout(CONNECT_TIMEOUT);
     crate::proxy_config::build_client_with_proxy(builder)
-        .map_err(|e| format!("[lemo-runtime] 构建 HTTP 客户端失败: {e}"))
+        .map_err(|e| format!("[media-runtime] 构建 HTTP 客户端失败: {e}"))
 }
 
 #[allow(clippy::disallowed_methods)]
@@ -450,7 +450,7 @@ fn direct_http_client(timeout: Duration) -> Result<reqwest::Client, String> {
         .timeout(timeout)
         .connect_timeout(CONNECT_TIMEOUT)
         .build()
-        .map_err(|e| format!("[lemo-runtime] 构建直连客户端失败: {e}"))
+        .map_err(|e| format!("[media-runtime] 构建直连客户端失败: {e}"))
 }
 
 async fn download_to_file(
@@ -458,7 +458,7 @@ async fn download_to_file(
     url: &str,
     path: &Path,
     timeout: Duration,
-    artifact: &LemoArtifact,
+    artifact: &MediaArtifact,
     throttle: &mut ProgressThrottle,
 ) -> Result<(), String> {
     validate_download_url(url)?;
@@ -467,56 +467,56 @@ async fn download_to_file(
             .get(url)
             .send()
             .await
-            .map_err(|e| format!("[lemo-runtime] 请求失败: {e}"))?
+            .map_err(|e| format!("[media-runtime] 请求失败: {e}"))?
             .error_for_status()
-            .map_err(|e| format!("[lemo-runtime] 下载失败: {e}"))?;
+            .map_err(|e| format!("[media-runtime] 下载失败: {e}"))?;
         // CDN 会给 Content-Length；给了就必须和锁文件一致，尽早失败，别下完 700MB 才发现。
         if let Some(len) = resp.content_length() {
             if len != artifact.size_bytes {
                 return Err(format!(
-                    "[lemo-runtime] 远端体积 {} 与锁文件 {} 不一致",
+                    "[media-runtime] 远端体积 {} 与锁文件 {} 不一致",
                     len, artifact.size_bytes
                 ));
             }
         }
         let mut file = File::create(path)
-            .map_err(|e| format!("[lemo-runtime] 无法创建 {}: {e}", path.display()))?;
+            .map_err(|e| format!("[media-runtime] 无法创建 {}: {e}", path.display()))?;
         let mut hasher = Sha256::new();
         let mut total = 0u64;
         throttle.downloading(0);
         while let Some(chunk) = resp
             .chunk()
             .await
-            .map_err(|e| format!("[lemo-runtime] 读取响应失败: {e}"))?
+            .map_err(|e| format!("[media-runtime] 读取响应失败: {e}"))?
         {
             total += chunk.len() as u64;
             if total > artifact.size_bytes {
-                return Err("[lemo-runtime] 下载体积超出锁文件上限".to_string());
+                return Err("[media-runtime] 下载体积超出锁文件上限".to_string());
             }
             hasher.update(&chunk);
             file.write_all(&chunk)
-                .map_err(|e| format!("[lemo-runtime] 写盘失败: {e}"))?;
+                .map_err(|e| format!("[media-runtime] 写盘失败: {e}"))?;
             throttle.downloading(total);
         }
         file.sync_all()
-            .map_err(|e| format!("[lemo-runtime] fsync 失败: {e}"))?;
+            .map_err(|e| format!("[media-runtime] fsync 失败: {e}"))?;
         if total != artifact.size_bytes {
             return Err(format!(
-                "[lemo-runtime] 下载体积 {} 与锁文件 {} 不一致",
+                "[media-runtime] 下载体积 {} 与锁文件 {} 不一致",
                 total, artifact.size_bytes
             ));
         }
         let actual = format!("{:x}", hasher.finalize());
         if actual != artifact.sha256 {
             return Err(format!(
-                "[lemo-runtime] sha256 不匹配：期望 {}，实得 {actual}",
+                "[media-runtime] sha256 不匹配：期望 {}，实得 {actual}",
                 artifact.sha256
             ));
         }
         Ok(())
     })
     .await
-    .map_err(|_| "[lemo-runtime] 下载超时".to_string())?
+    .map_err(|_| "[media-runtime] 下载超时".to_string())?
 }
 
 /// 下载（首选代理 → 直连回退）→ 解包到 staging → 原子 rename 发布。
@@ -525,7 +525,7 @@ fn download_and_publish(
     runtime_handle: &tokio::runtime::Handle,
     root: &Path,
     platform: &str,
-    artifact: &LemoArtifact,
+    artifact: &MediaArtifact,
     throttle: &mut ProgressThrottle,
 ) -> Result<(), String> {
     let url = download_url(platform);
@@ -546,7 +546,7 @@ fn download_and_publish(
                 {
                     Ok(()) => return Ok(()),
                     Err(e) => {
-                        ulog_warn!("[lemo-runtime] 代理链路下载失败，改直连重试: {e}");
+                        ulog_warn!("[media-runtime] 代理链路下载失败，改直连重试: {e}");
                         Some(e)
                     }
                 },
@@ -594,7 +594,7 @@ fn download_and_publish(
         serde_json::to_vec_pretty(&marker).unwrap_or_default(),
     ) {
         let _ = remove_any(&staging);
-        return Err(format!("[lemo-runtime] 写安装标记失败: {err}"));
+        return Err(format!("[media-runtime] 写安装标记失败: {err}"));
     }
 
     // 原子发布：staging 与 target 同父目录，同卷 rename 是瞬间的。
@@ -605,13 +605,13 @@ fn download_and_publish(
         if let Err(err) = remove_any(&target) {
             let _ = remove_any(&staging);
             return Err(format!(
-                "[lemo-runtime] 替换旧版本目录失败（可能被占用）: {err}"
+                "[media-runtime] 替换旧版本目录失败（可能被占用）: {err}"
             ));
         }
     }
     if let Err(err) = fs::rename(&staging, &target) {
         let _ = remove_any(&staging);
-        return Err(format!("[lemo-runtime] 发布安装目录失败: {err}"));
+        return Err(format!("[media-runtime] 发布安装目录失败: {err}"));
     }
 
     // 旧版本清理：只留当前。删不掉（Windows 句柄占用）就留着，下次再试。
@@ -622,14 +622,14 @@ fn download_and_publish(
                 continue;
             }
             if remove_any(&entry.path()).is_err() {
-                ulog_warn!("[lemo-runtime] 旧版本目录清理失败: {name}");
+                ulog_warn!("[media-runtime] 旧版本目录清理失败: {name}");
             }
         }
     }
 
     throttle.phase("installed");
     ulog_info!(
-        "[lemo-runtime] 已安装 v{} ({platform}) → {}",
+        "[media-runtime] 已安装 v{} ({platform}) → {}",
         RUNTIME_VERSION,
         target.display()
     );
@@ -752,7 +752,7 @@ fn normalize_link_target(base_rel: &Path, target: &Path) -> Option<PathBuf> {
     Some(stack.iter().collect::<PathBuf>())
 }
 
-fn unpacked_limit(artifact: &LemoArtifact) -> u64 {
+fn unpacked_limit(artifact: &MediaArtifact) -> u64 {
     if artifact.unpacked_bytes > 0 {
         artifact.unpacked_bytes
     } else {
@@ -772,7 +772,7 @@ struct PendingLink {
     is_symlink: bool,
 }
 
-fn extract_archive(archive: &Path, staging: &Path, artifact: &LemoArtifact) -> Result<(), String> {
+fn extract_archive(archive: &Path, staging: &Path, artifact: &MediaArtifact) -> Result<(), String> {
     fs::create_dir_all(staging)
         .map_err(|e| format!("无法创建暂存目录 {}: {e}", staging.display()))?;
 
@@ -889,8 +889,8 @@ fn extract_archive(archive: &Path, staging: &Path, artifact: &LemoArtifact) -> R
         create_link(&link, &resolved, &dest)?;
     }
 
-    if !staging.join("library").is_dir() {
-        return Err("归档里没有 library/ 目录 —— 载荷布局与预期不符".to_string());
+    if !staging.join("manifest.json").is_file() {
+        return Err("归档里没有 manifest.json —— 载荷布局与预期不符".to_string());
     }
     Ok(())
 }
@@ -928,7 +928,7 @@ fn create_link(link: &PendingLink, resolved: &Path, dest: &Path) -> Result<(), S
     }
     if is_dir {
         ulog_warn!(
-            "[lemo-runtime] 无法创建目录链接，已跳过: {}",
+            "[media-runtime] 无法创建目录链接，已跳过: {}",
             dest.display()
         );
         return Ok(());

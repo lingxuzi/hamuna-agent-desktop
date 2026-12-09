@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * 把 lemo-opuscar 运行时载荷打成可发布的 `.tar.zst`，并回写
- * `src/shared/lemo-runtime.json`（客户端信任的唯一权威）。
+ * 把 媒体运行时载荷打成可发布的 `.tar.zst`，并回写
+ * `src/shared/media-runtime.json`（客户端信任的唯一权威）。
  *
  * 用法：
- *   node scripts/package_lemo_runtime.mjs --platform darwin-arm64
- *   node scripts/package_lemo_runtime.mjs --platform win32-x64 --force
+ *   node scripts/package_media_runtime.mjs --platform darwin-arm64
+ *   node scripts/package_media_runtime.mjs --platform win32-x64 --force
  *
  * 为什么是 `.tar.zst` 而不是 zip：载荷里有上千个 symlink（python 的
  * `bin/python3 → python3.12`、`node_modules/.bin/*`、chromium 框架链接），
@@ -30,10 +30,10 @@ import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 
 const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-let payloadDir = path.join(projectDir, 'src-tauri', 'resources', 'lemo');
-const lockPath = path.join(projectDir, 'src', 'shared', 'lemo-runtime.json');
+let payloadDir = path.join(projectDir, 'src-tauri', 'resources', 'media');
+const lockPath = path.join(projectDir, 'src', 'shared', 'media-runtime.json');
 
-/** 平台键是客户端 `platform_key()`（`src-tauri/src/lemo_runtime.rs`）的唯一对端，必须逐字一致。 */
+/** 平台键是客户端 `platform_key()`（`src-tauri/src/media_runtime.rs`）的唯一对端，必须逐字一致。 */
 const PLATFORMS = {
   'darwin-arm64': 'aarch64-apple-darwin',
   'darwin-x64': 'x86_64-apple-darwin',
@@ -43,13 +43,13 @@ const PLATFORMS = {
 };
 
 function usage(msg) {
-  if (msg) console.error(`[lemo-pkg] ${msg}`);
-  console.error(`[lemo-pkg] 用法: --platform <${Object.keys(PLATFORMS).join('|')}> [--out <dir>] [--payload <dir>] [--level N] [--force]`);
+  if (msg) console.error(`[media-pkg] ${msg}`);
+  console.error(`[media-pkg] 用法: --platform <${Object.keys(PLATFORMS).join('|')}> [--out <dir>] [--payload <dir>] [--level N] [--force]`);
   process.exit(2);
 }
 
 function parseArgs(argv) {
-  const out = { out: path.join(projectDir, 'dist', 'lemo'), level: 3, force: false, platform: null, payload: null };
+  const out = { out: path.join(projectDir, 'dist', 'media'), level: 3, force: false, platform: null, payload: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--platform') out.platform = argv[++i];
@@ -72,7 +72,7 @@ const triple = PLATFORMS[args.platform];
 if (args.payload) payloadDir = args.payload;
 
 function fail(msg) {
-  console.error(`[lemo-pkg] ${msg}`);
+  console.error(`[media-pkg] ${msg}`);
   process.exit(1);
 }
 
@@ -90,8 +90,8 @@ function excluded(relPosix) {
 }
 
 function runPrepare() {
-  console.log(`[lemo-pkg] 准备载荷（${triple}）...`);
-  const child = spawn(process.execPath, [path.join(projectDir, 'scripts', 'prepare_lemo_runtime.mjs')], {
+  console.log(`[media-pkg] 准备载荷（${triple}）...`);
+  const child = spawn(process.execPath, [path.join(projectDir, 'scripts', 'prepare_media_runtime.mjs')], {
     stdio: 'inherit',
     env: { ...process.env, TAURI_ENV_TARGET_TRIPLE: triple },
   });
@@ -102,7 +102,7 @@ function runPrepare() {
 }
 
 function assertPayload() {
-  for (const d of ['library', 'python', 'wheels', 'chromium']) {
+  for (const d of ['python', 'wheels', 'chromium', 'node_modules', 'kokoro']) {
     if (!existsSync(path.join(payloadDir, d))) fail(`载荷缺目录: ${d}`);
   }
   if (!existsSync(path.join(payloadDir, 'manifest.json'))) fail('载荷缺 manifest.json');
@@ -174,7 +174,7 @@ async function main() {
   assertPayload();
 
   const { bytes: unpackedBytes, files } = measureUnpacked();
-  console.log(`[lemo-pkg] 解包体积 ${(unpackedBytes / 1024 ** 3).toFixed(2)} GB（${files} 个文件）`);
+  console.log(`[media-pkg] 解包体积 ${(unpackedBytes / 1024 ** 3).toFixed(2)} GB（${files} 个文件）`);
 
   mkdirSync(args.out, { recursive: true });
   const finalPath = path.join(args.out, `${args.platform}.tar.zst`);
@@ -184,7 +184,7 @@ async function main() {
 
   const sizeBytes = statSync(tmpPath).size;
   const digest = await sha256(tmpPath);
-  console.log(`[lemo-pkg] ${path.basename(finalPath)}: ${(sizeBytes / 1024 ** 2).toFixed(1)} MB, sha256 ${digest}`);
+  console.log(`[media-pkg] ${path.basename(finalPath)}: ${(sizeBytes / 1024 ** 2).toFixed(1)} MB, sha256 ${digest}`);
 
   const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
   const prev = lock.artifacts?.[args.platform];
@@ -205,8 +205,8 @@ async function main() {
   lock.artifacts = Object.fromEntries(Object.entries(lock.artifacts).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
 
-  console.log(`[lemo-pkg] 产物: ${finalPath}`);
-  console.log(`[lemo-pkg] 锁文件: ${path.relative(projectDir, lockPath)}（version ${lock.version}）`);
+  console.log(`[media-pkg] 产物: ${finalPath}`);
+  console.log(`[media-pkg] 锁文件: ${path.relative(projectDir, lockPath)}（version ${lock.version}）`);
 }
 
 try {

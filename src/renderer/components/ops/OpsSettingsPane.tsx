@@ -8,12 +8,21 @@
 //  3. **数字输入不边打边写。** 清空输入框的那一瞬间 `Number('') === 0`，边打
 //     边写会把「作品数」写成 0 再写回来；只在 blur / 回车时提交，且拒非法值。
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { OpsCommentScan, OpsSettings } from '../../../shared/ops';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
+import CustomSelect, { type SelectOption } from '@/components/CustomSelect';
+import { useTabApiOptional } from '@/context/TabContext';
+
+/** `GET /api/admin/tts/voices` 的音色条目（Kokoro）。 */
+interface TtsVoice {
+  id: string;
+  label: string;
+  lang: string;
+}
 
 /** 三个刻度的合法区间。0 或负数没有意义，过大的值只是白白多跑采集。 */
 const SCAN_LIMITS: Record<keyof OpsCommentScan, { min: number; max: number }> = {
@@ -33,6 +42,30 @@ export interface OpsSettingsPaneProps {
 export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsPaneProps) {
   const { t } = useTranslation('chat');
   const toast = useToastOptional();
+  const tabApi = useTabApiOptional();
+
+  // 音色清单来自媒体运行时的 venv（`tts.py --list-voices` 的缓存），运行时没
+  // 下载时是空的 —— 这时把选择器压成禁用态并说明去哪儿装，而不是让用户对着
+  // 一个空下拉框猜。`apiGet` 是 TabProvider 里 memo 过的稳定引用，可作依赖。
+  const [voices, setVoices] = useState<TtsVoice[]>([]);
+  const [voicesUnavailable, setVoicesUnavailable] = useState(false);
+  const apiGet = tabApi?.apiGet;
+  useEffect(() => {
+    if (!apiGet) return;
+    let cancelled = false;
+    void apiGet<{ success: boolean; data?: { voices?: TtsVoice[] } }>('/api/admin/tts/voices')
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success && res.data?.voices?.length) setVoices(res.data.voices);
+        else setVoicesUnavailable(true);
+      })
+      .catch(() => {
+        if (!cancelled) setVoicesUnavailable(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiGet]);
 
   const write = useCallback(
     async (patch: Partial<OpsSettings>) => {
@@ -44,6 +77,13 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
     },
     [workspace, toast, t],
   );
+
+  // 空串 = 跟随运行时第一个可用音色（后端同一条优先级），显式列出来，别让
+  // 用户以为「没选」是坏了。
+  const voiceOptions: SelectOption[] = [
+    { value: '', label: t('ops.settings.ttsVoiceAuto') },
+    ...voices.map((v) => ({ value: v.id, label: v.label })),
+  ];
 
   return (
     <section className="ops-card ops-c-settings">
@@ -115,6 +155,23 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
             onCommit={(next) => void write({ commentScan: { ...settings.commentScan, intervalHours: next } })}
           />
         </div>
+      </div>
+
+      {/* 配音音色不属于自动化授权，单列一块 —— 塞进上面那份清单会被读成
+          「第五个开关」。 */}
+      <div className="ops-settings-voice" data-enabled={!voicesUnavailable}>
+        <h3>{t('ops.settings.ttsVoice')}</h3>
+        <CustomSelect
+          value={settings.ttsVoice}
+          options={voiceOptions}
+          onChange={(next) => void write({ ttsVoice: next })}
+          ariaLabel={t('ops.settings.ttsVoice')}
+          disabled={voicesUnavailable}
+          placeholder={voicesUnavailable ? t('ops.settings.ttsVoiceMissing') : undefined}
+        />
+        <small>
+          {voicesUnavailable ? t('ops.settings.ttsVoiceMissing') : t('ops.settings.ttsVoiceHint')}
+        </small>
       </div>
     </section>
   );

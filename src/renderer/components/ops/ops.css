@@ -2689,7 +2689,8 @@
   background: var(--paper-elevated);
 }
 
-.ops-settings-scan h3 {
+.ops-settings-scan h3,
+.ops-settings-voice h3 {
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 600;
@@ -2700,6 +2701,21 @@
 /* 关着时整块压暗：刻度调了也不生效，不能看起来像能用。 */
 .ops-settings-scan[data-enabled='false'] {
   opacity: 0.45;
+}
+
+/* 配音音色：运行时没下载时同样压暗（选择器禁用 + 一句去哪儿装）。 */
+.ops-settings-voice {
+  margin-top: 16px;
+}
+.ops-settings-voice[data-enabled='false'] {
+  opacity: 0.45;
+}
+.ops-settings-voice small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-muted);
 }
 
 /* 账号名：就地可改。有边框的输入框而不是「看起来像文字」的无边框——

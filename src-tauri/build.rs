@@ -12,11 +12,11 @@ const SPACE_BUILD_ENV_KEYS: &[&str] = &[
     "HAMUNA_SPACE_CLIENT_ID",
 ];
 const MANAGED_CODEX_RUNTIME_LOCK_PATH: &str = "../src/shared/managed-codex-runtime.json";
-const LEMO_RUNTIME_LOCK_PATH: &str = "../src/shared/lemo-runtime.json";
+const MEDIA_RUNTIME_LOCK_PATH: &str = "../src/shared/media-runtime.json";
 
 fn main() {
     expose_managed_codex_runtime_lock();
-    expose_lemo_runtime_lock();
+    expose_media_runtime_lock();
     expose_space_build_env();
     refresh_system_skills_const();
     // Layer A+: managed_codex.rs uses option_env!() for these. Without the
@@ -92,48 +92,48 @@ fn expose_managed_codex_runtime_lock() {
     println!("cargo:rustc-env=HAMUNA_MANAGED_CODEX_RUNTIME_SET={runtime_set}");
 }
 
-/// lemo 运行时锁文件（`src/shared/lemo-runtime.json`）→ 编译期 env。
+/// 媒体运行时锁文件（`src/shared/media-runtime.json`）→ 编译期 env。
 ///
 /// 与 Managed Codex 那套的差别：**不自带签名/远端 manifest**，也没有"runtime set"
 /// 概念 —— 载荷只随 App 版本变，sha256 全部在构建期算好钉在锁文件里就够了。
-/// `artifacts` 整表一起 emit，平台键的判断只存在 `lemo_runtime.rs` 一处
+/// `artifacts` 整表一起 emit，平台键的判断只存在 `media_runtime.rs` 一处
 /// （build script 是独立 crate，拿不到那里的 cfg 映射）。
 ///
 /// 表为空 / 缺当前平台都**不是编译错误**：那意味着「这个平台还没发布产物」，
 /// 由运行期返回 `unsupported`。让编译期 panic 会因为一台只在 macOS 上打过包的
 /// 机器就直接掐死 Linux 构建。
-fn expose_lemo_runtime_lock() {
+fn expose_media_runtime_lock() {
     let manifest_dir = env::var_os("CARGO_MANIFEST_DIR")
         .map(PathBuf::from)
         .expect("CARGO_MANIFEST_DIR is required");
-    let lock_path = manifest_dir.join(LEMO_RUNTIME_LOCK_PATH);
+    let lock_path = manifest_dir.join(MEDIA_RUNTIME_LOCK_PATH);
     println!("cargo:rerun-if-changed={}", lock_path.display());
 
     let content = fs::read_to_string(&lock_path).unwrap_or_else(|error| {
         panic!(
-            "Failed to read lemo runtime lock {}: {error}",
+            "Failed to read media runtime lock {}: {error}",
             lock_path.display()
         )
     });
     let lock: serde_json::Value = serde_json::from_str(&content).unwrap_or_else(|error| {
         panic!(
-            "Invalid lemo runtime lock {}: {error}",
+            "Invalid media runtime lock {}: {error}",
             lock_path.display()
         )
     });
-    let version = required_runtime_lock_string(&lock, "version", &lock_path, "lemo");
+    let version = required_runtime_lock_string(&lock, "version", &lock_path, "media");
     if !is_canonical_runtime_version(version) {
-        panic!("lemo runtime version must be canonical semver without surrounding whitespace: {version:?}");
+        panic!("media runtime version must be canonical semver without surrounding whitespace: {version:?}");
     }
     let artifacts = lock
         .get("artifacts")
         .cloned()
         .unwrap_or_else(|| serde_json::Value::Object(Default::default()));
     let artifacts_json = serde_json::to_string(&artifacts)
-        .expect("lemo runtime artifacts must serialize");
+        .expect("media runtime artifacts must serialize");
 
-    println!("cargo:rustc-env=HAMUNA_LEMO_RUNTIME_VERSION={version}");
-    println!("cargo:rustc-env=HAMUNA_LEMO_RUNTIME_ARTIFACTS={artifacts_json}");
+    println!("cargo:rustc-env=HAMUNA_MEDIA_RUNTIME_VERSION={version}");
+    println!("cargo:rustc-env=HAMUNA_MEDIA_RUNTIME_ARTIFACTS={artifacts_json}");
 }
 
 fn is_canonical_runtime_version(version: &str) -> bool {

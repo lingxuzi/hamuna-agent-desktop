@@ -2,8 +2,8 @@
 name: ops-produce
 description: >-
   素材制作。把一条选题变成可以直接投放的成品：按人选的形态出正文 / 脚本、封面、配图、
-  视频（真实产品实拍走媒体中心 AIGC 生成；知识讲解 / 数据 / 风格化概念片走 lemo 代码渲染；
-  用真实档案影像剪一支走 lemo 的剪辑纪实风格），边做边更新台账里的 progress，完成时置 ready。
+  视频（真实产品实拍走媒体中心 AIGC 生成；知识讲解 / 数据 / 风格化概念片走 huashu-art-motion
+  代码渲染；用真实档案影像剪一支也走它），边做边更新台账里的 progress，完成时置 ready。
   当用户说「把这条做出来」「写个稿子」「配张封面」「继续做那条」时用这个 skill。
 ---
 
@@ -83,31 +83,31 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 | `image_only` | 只发图 | 图片 |
 | `text_only` | 纯文字 / 文章 | 长文 |
 | `video_aigc` | 按产品 AIGC 生成画面 | 生成画面 → 视频文件（音轨见第 6 步，不一定有） |
-| `video_clip` | 非商业视频：有档案素材就剪档案，没有就纯代码渲染 | lemo 一次出成片 |
+| `video_clip` | 非商业视频：有素材就满幅用素材，没有就纯代码渲染 | huashu-art-motion 一次出成片 |
 
-### `video_clip` 走 lemo
+### `video_clip` 走 huashu-art-motion
 
-这一档收两种非商业视频，**区别在手里有没有真实档案素材**，不在题材：
+这一档收两种非商业视频，**区别在手里有没有真实素材**，不在题材：
 
-| 手里的东西 | 走哪批风格 | 例子 |
+| 手里的东西 | 怎么画 | 例子 |
 |---|---|---|
-| 档案影像 / 老照片 / 文档 | `Edit & Documentary`（剪辑纪实）那 8 个 | 品牌史、事件还原、实物考证 |
-| 什么都没有，要把一件事讲清楚 | 其余 14 个分类任意挑 | 科普、原理、数据、方法论 |
+| 档案影像 / 老照片 / 文档 / 产品截图 | 素材满幅放，用 `y2 Vox` 那种调查桌串起来，代码只做标注和运镜 | 品牌史、事件还原、实物考证 |
+| 什么都没有，要把一件事讲清楚 | 按 §0.3 选语法（`y1` 科普 / `t1` 推导 / `y3` 白板 / `t3` 图表…），纯代码画 | 科普、原理、数据、方法论 |
 
 不是「把用户已有的成片剪短」—— 那不在这一档。
 
 做法：
 
-1. 先看 `ops/materials/`（`--note` 是判据）。有可用档案素材就按素材拍片；没有就照选题
+1. 先看 `ops/materials/`（`--note` 是判据）。有可用素材就按素材拍片；没有就照选题
    写纯代码渲染的 plan，**不要拿生成画面顶替真实产品**（那是 `video_aigc` 的活，且要钱）。
-2. 按 `references/generation-channels.md` §0.3 的选题→风格表挑一个贴题的，把文件夹名
-   写进 plan 的 `style`。有档案素材时从剪辑纪实里挑，它们 `demo/tools/` 有 `footage.py`
-   这类登记脚本可以拷进项目用。
-3. 从该风格的 `STYLE.md` 拿画幅、时长、节奏、素材要求。
-4. 按 `references/generation-channels.md` §0.1 跑 lemo 出片，`--size` 只从 `formAspect` 映射。
+2. 按 `references/generation-channels.md` §0.3 挑一个语法写进 plan 的 `grammar`；要艺术风格
+   再挑一张风格卡写进 `styleCard`。都从 skill 的清单里查，不凭记忆写。
+3. 照 skill 的流程走：写镜头表 → `storyboard_lint.py` 过 lint → 逐镜出片 → 拼接 →
+   `qa.py` → `deliver.py`。红灯不交付，照它打印的修法改完重渲。
+4. 画幅只从 `formAspect` 映射（§0.1）。
 
 **不许自己找替代**：拿图拼成视频、用生成画面顶替真实档案、改成交付一批图片 —— 那等于
-让人以为拿到了 lemo 的片子。台账上这一档要么按 lemo 真做出来，要么报人停下。
+让人以为拿到了代码渲染的片子。台账上这一档要么按 huashu-art-motion 真做出来，要么报人停下。
 
 改形态要授权：没开「允许 Agent 自动定形态」时只有人能改（形态是付费授权凭据），
 开了也不要拿它当「随便改」的许可 —— 前面那条规矩照旧：判不准就问人。
@@ -168,7 +168,7 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 - **`image_only`**：`images[]`（`{prompt, text_on_image?, composition?}`，≥1）、`caption?`、`hashtags?`
 - **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`estimatedWordCount`、`cta`
 - **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?}`，≥1）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
-- **`video_clip`**：`style`（lemo 风格文件夹名）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有档案素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
+- **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
 
 `steps` 之外的字段不要加——下游渲染和检查只认这个 schema。
 
@@ -205,8 +205,8 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 ### `video_aigc`
 
-**`video_aigc` 是商业内容的通道，只有媒体中心一条路。** 没有「换成 lemo 更划算」这条路：
-lemo 的风格与指南是 CC-BY-NC-4.0，商业内容用它就是侵权；产物形态也不同。
+**`video_aigc` 是商业内容的通道，只有媒体中心一条路。** 没有「换成 huashu-art-motion 更划算」
+这条路：带货片要真实产品画面，代码渲染交不出；产物形态也不同。
 形态本身是人定的（缺省）或我按授权定的，但**通道由题材的商业性决定**，不由「哪条顺手」
 决定 —— 判据和完整对照表在 `generation-channels.md` §〇。
 
@@ -248,10 +248,10 @@ lemo 的风格与指南是 CC-BY-NC-4.0，商业内容用它就是侵权；产�
 3. **写 plan**：`scenes[]` 每项写 `durationSec` + `onScreenText` / `narration`；有档案素材
    再加 `materialRef`（原件路径）。`aspectRatio` 由人定，照 `topic.formAspect`。
 4. **过合规关**：同上，文字部分先审。
-5. **出片**：按 `references/generation-channels.md` §0.1 跑 lemo。`--size` 从 `formAspect`
-   映射，`$LIB/styles/README.md` 里的 ✦ 风格（要 Codex 出图）用不了，换一个。
-6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。lemo 不花积分，
-   但 `mux.sh` 要 `sh`，Windows 上跑不了就报「lemo 通道不可用」，**不要退化成媒体中心**。
+5. **出片**：按 `references/generation-channels.md` §0.1 跑 huashu-art-motion。画幅从 `formAspect`
+   映射；研究配方（38–55）不是实做档，做正式片优先选实做卡。
+6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。huashu-art-motion 不花积分；
+   报找不到 ffmpeg 是 PATH 问题，**不要退化成媒体中心**。
 
 ## 产物放哪
 

@@ -55,7 +55,6 @@
       "../src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64": "hosted-mcps/agnes-video-25-mcp-x64",
       "../src/shared": "shared",
       "../bundled-skills": "bundled-skills",
-      "../bundled-plugins": "bundled-plugins",
       "../bundled-agents": "bundled-agents",
       "../bundled-prompts": "bundled-prompts",
       "../bundled-miniapps": "bundled-miniapps",

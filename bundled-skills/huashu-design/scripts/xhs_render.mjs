@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // 小红书图文 HTML → 逐张 PNG。`xhs_render.py` 的 Node 版，只依赖 App 自带的
-// playwright-core + chromium（lemo 运行时里那两个），不需要用户装 Python / Playwright。
+// playwright-core + chromium（媒体运行时里那两个），不需要用户装 Python / Playwright。
 //
 // 为什么要有这一版：随包的 huashu-design 里所有 `.py` 渲染脚本（`xhs_render.py` /
 // `design_lint.py` / `polish.py`）都 `from playwright.sync_api import ...`，而
-// `~/.hamuna/lemo/venv` 里没有 python playwright，离线 wheelhouse 也没有。做到
+// 媒体运行时的 venv 里不装 Python 侧的 playwright 驱动给这里用。做到
 // 「App 里能直接出图」只有两条路：往 wheelhouse 塞 python playwright（还要处理
 // 浏览器 revision 对齐、三平台构建），或者用已经在包里的 Node 版。后者零新增依赖。
 //
@@ -74,14 +74,14 @@ function parseArgs(argv) {
 
 /**
  * 找随包的 playwright-core。App 注入的 `PLAYWRIGHT_CHROME` 已经指向 chromium，
- * 这里只需要它的模块；从 `~/.hamuna/lemo/library` 反推，dev 下退回 require.resolve。
+ * 这里只需要它的模块；从 `$MEDIA_RUNTIME_HOME` 反推，dev 下退回 require.resolve。
  */
 function resolvePlaywright() {
   const require = createRequire(import.meta.url);
   const bases = [];
-  const lib = process.env.LEMO_OPUSCAR_HOME;
-  if (lib) bases.push(join(lib, 'node_modules', 'playwright-core'));
-  bases.push(join(homedir(), '.hamuna', 'lemo', 'library', 'node_modules', 'playwright-core'));
+  const runtime = process.env.MEDIA_RUNTIME_HOME;
+  if (runtime) bases.push(join(runtime, 'node_modules', 'playwright-core'));
+  bases.push(join(homedir(), '.hamuna', 'runtimes', 'media', 'node_modules', 'playwright-core'));
   for (const b of bases) {
     if (existsSync(b)) return require(b);
   }
@@ -89,8 +89,8 @@ function resolvePlaywright() {
     return require('playwright-core');
   } catch {
     die(
-      '找不到 playwright-core。它随 lemo 运行时发出（~/.hamuna/lemo/library/node_modules）。' +
-        '先让 App 把 lemo 运行时建起来，或用 LEMO_OPUSCAR_HOME=<library 路径> 指过去。',
+      '找不到 playwright-core。它随媒体运行时发出（~/.hamuna/runtimes/media/<version>/node_modules）。' +
+        '先让 App 把媒体运行时建起来（设置 → 视频渲染），或用 MEDIA_RUNTIME_HOME=<载荷根> 指过去。',
     );
   }
 }

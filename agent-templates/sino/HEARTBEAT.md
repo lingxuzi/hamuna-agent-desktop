@@ -46,6 +46,8 @@ hamuna browser list
    - 对照 `memory/YYYY-MM-DD.md`：今天已经报过"已提交 / 待最终确认 / 发布动作失败"的同一条，**这轮不再重试**，直接跳过（等用户处理，或等明天）。
    - `hamuna browser publish --platform <id> --text "发布"`。**这是唯一通道**，不要 `browser open` 发布页再手填 —— 那条路绕过审批、不留记录。
    - 发完回读创作者后台的作品列表核对；核对逻辑见 `05-OPS.md` 的「状态机」一节。真在列表里读到这一条才 `--status published`，否则 `--status unverified`。
+   - 发布后的完整消费 + 自互动只在上面判到 `user can see it` 时做（`ops-publish` 第 9 步）；
+     无人值守那一路跳过，`--note` 写 `self-engage: skipped (unattended)`。
    - **`--published-at` 写真实的发布时间**，不是点击时刻。复盘时间按它推（+24h / +72h / +7d），写错这条就永远不会被复盘。
 
 用户明确说过"发""发布""帮我发这条"的，按当时指令走，不等心跳窗口。

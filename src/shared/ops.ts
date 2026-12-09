@@ -825,6 +825,8 @@ export interface OpsSettings {
   autoFetchComments: boolean;
   /** 评论采集的范围。 */
   commentScan: OpsCommentScan;
+  /** 配音音色（Kokoro voice id，如 `zf_xiaobei`）。空串 = 用运行时第一个可用音色。 */
+  ttsVoice: string;
   updatedAt: string;
 }
 

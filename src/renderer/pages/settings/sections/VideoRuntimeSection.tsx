@@ -8,18 +8,18 @@ import { useToast } from '@/components/Toast';
 import { listenWithCleanup } from '@/utils/tauriListen';
 
 /**
- * 视频渲染运行时（lemo-opuscar）的下载入口。
+ * 视频渲染运行时（媒体运行时）的下载入口。
  *
  * 载荷 ~1.2GB，无法随安装包分发（Windows NSIS 2GB 墙），由 Rust
- * （`src-tauri/src/lemo_runtime.rs`）下载并原子发布到
- * `~/.hamuna/runtimes/lemo/<version>/`。进度走 Tauri 事件
- * `lemo-runtime:progress`，不轮询磁盘。
+ * （`src-tauri/src/media_runtime.rs`）下载并原子发布到
+ * `~/.hamuna/runtimes/media/<version>/`。进度走 Tauri 事件
+ * `media-runtime:progress`，不轮询磁盘。
  *
- * 下载完成后必须再打一次 `/api/admin/lemo/runtime/ensure`：Rust 只管解包，
+ * 下载完成后必须再打一次 `/api/admin/media/runtime/ensure`：Rust 只管解包，
  * Python venv 是 Node 建的，而 sidecar 启动时那次 ensure 早于下载。
  */
 
-interface LemoRuntimeStatus {
+interface MediaRuntimeStatus {
   version: string;
   platform: string | null;
   state: 'not-installed' | 'installed' | 'unsupported';
@@ -29,7 +29,7 @@ interface LemoRuntimeStatus {
   installedAt: string | null;
 }
 
-interface LemoProgress {
+interface MediaProgress {
   phase: 'downloading' | 'extracting' | 'installed' | 'error';
   version: string;
   platform: string;
@@ -49,7 +49,7 @@ function formatGb(bytes: number | null): string {
 export function VideoRuntimeSection() {
   const { t } = useTranslation('settings');
   const toast = useToast();
-  const [status, setStatus] = useState<LemoRuntimeStatus | null>(null);
+  const [status, setStatus] = useState<MediaRuntimeStatus | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [percent, setPercent] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function VideoRuntimeSection() {
   // 进度事件：Rust 已做过 200ms + percent 变化节流，这里直接落 state。
   useEffect(() => {
     const ac = new AbortController();
-    void listenWithCleanup<LemoProgress>('lemo-runtime:progress', (event) => {
+    void listenWithCleanup<MediaProgress>('media-runtime:progress', (event) => {
       if (!mounted.current) return;
       const p = event.payload;
       if (p.phase === 'downloading') {
@@ -80,7 +80,7 @@ export function VideoRuntimeSection() {
   }, []);
 
   useEffect(() => {
-    invoke<LemoRuntimeStatus>('cmd_lemo_runtime_status')
+    invoke<MediaRuntimeStatus>('cmd_media_runtime_status')
       .then((s) => { if (mounted.current) setStatus(s); })
       .catch((err) => { if (mounted.current) setError(err instanceof Error ? err.message : String(err)); });
   }, []);
@@ -90,13 +90,13 @@ export function VideoRuntimeSection() {
     setPercent(0);
     setPhase('downloading');
     try {
-      const s = await invoke<LemoRuntimeStatus>('cmd_lemo_runtime_install');
+      const s = await invoke<MediaRuntimeStatus>('cmd_media_runtime_install');
       if (!mounted.current) return;
       setStatus(s);
       // Rust 侧已解包完成；venv 还得 Node 建，否则用户要重启 App 才能用。
       setPhase('preparing');
       const ensured = await apiPostJson<{ success: boolean; error?: string }>(
-        '/api/admin/lemo/runtime/ensure',
+        '/api/admin/media/runtime/ensure',
         {},
       );
       if (!mounted.current) return;
