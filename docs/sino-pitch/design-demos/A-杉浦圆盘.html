@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Sino · 方向 A（杉浦圆盘）</title>
+<style>
+  :root {
+    --paper:#FAF6EE; --paper-2:#F2EADB; --ink:#1C1612; --ink-2:#6F6156;
+    --moss:#2E6F5E; --moss-l:#3D8A75; --clay:#C26D3A; --seal:#BD1E1E;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; background:#8a8578; }
+  .slide {
+    width:1920px; height:1080px; background:var(--paper); color:var(--ink);
+    position:relative; overflow:hidden; margin:0 auto 40px;
+    font-family:"Noto Serif SC","Noto Serif CJK SC",serif;
+    display:flex;
+  }
+  .mono { font-family:"JetBrains Mono",monospace; font-variant-numeric:tabular-nums; }
+
+  /* ---------- 页 1：封面 ---------- */
+  .s1 { padding:0; }
+  .s1 .disc-wrap { position:absolute; left:110px; top:60px; width:960px; height:960px; }
+  .s1 .copy { position:absolute; left:1090px; top:190px; width:700px; }
+  .s1 h1 { font-size:104px; line-height:1.06; margin:0 0 34px; letter-spacing:-.01em; font-weight:900; }
+  .s1 h1 em { font-style:normal; color:var(--moss); }
+  .s1 .lede { font-size:28px; line-height:1.76; color:var(--ink-2); margin:0 0 46px; max-width:668px; }
+  .s1 .rule { width:96px; height:3px; background:var(--seal); margin:0 0 30px; }
+  .s1 .meta { font-size:20px; color:var(--ink-2); line-height:2.0; }
+  .s1 .meta b { font-weight:700; color:var(--ink); }
+  .s1 .legend { margin-top:56px; display:flex; gap:38px; font-size:18px; color:#8A8274; letter-spacing:.04em; }
+  .s1 .foot { position:absolute; left:110px; bottom:52px; font-size:19px; color:#736759; letter-spacing:.02em; }
+  .s1 .src { position:absolute; right:110px; bottom:52px; font-size:17px; color:#8A8274; }
+
+  /* ---------- 页 2：单位经济 ---------- */
+  .s2 { padding:96px 110px 0; display:block; }
+  .s2 .kicker { font-size:20px; letter-spacing:.14em; color:var(--clay); margin-bottom:22px; }
+  .s2 h2 { font-size:52px; line-height:1.34; margin:0 0 76px; font-weight:700; max-width:1400px; letter-spacing:-.005em; }
+  .s2 h2 span { color:var(--moss); }
+  .eq { display:grid; grid-template-columns:repeat(4,1fr); gap:0; align-items:stretch; }
+  .eq > div { padding:0 42px 0 0; position:relative; }
+  .eq > div + div { padding-left:42px; border-left:1px solid rgba(28,22,18,.12); }
+  .eq .lab { font-size:19px; color:var(--ink-2); margin-bottom:16px; }
+  .eq .num { font-size:82px; line-height:1; letter-spacing:-.03em; }
+  .eq .num small { font-size:26px; font-weight:400; letter-spacing:0; margin-left:6px; }
+  .eq .num.seal { color:var(--seal); }
+  .eq .num.moss { color:var(--moss); }
+  .eq .note { font-size:17px; color:#736759; margin-top:16px; line-height:1.6; }
+  .bars { margin-top:104px; }
+  .bars .cap { font-size:22px; color:var(--ink-2); margin-bottom:20px; }
+  .stack { display:flex; height:96px; border:1px solid #C8BCA5; }
+  .stack .seg { display:flex; align-items:center; justify-content:center; font-size:21px; font-weight:700; }
+  .stack .v { background:var(--clay); color:#FAF6EE; }
+  .stack .i { background:var(--moss); color:#FAF6EE; }
+  .stack .p { background:#E8DCCF; color:var(--ink); }
+  .stack .p span { font-weight:400; color:#6B6355; margin-left:14px; }
+  .axis { display:flex; justify-content:space-between; font-size:18px; color:#8A8274; margin-top:14px; }
+  .s2 .foot { position:absolute; left:110px; bottom:52px; font-size:17px; color:#8A8274; line-height:1.9; }
+</style>
+</head>
+<body>
+
+<!-- ============ 页 1 ============ -->
+<section class="slide s1">
+  <div class="disc-wrap">
+    <svg id="disc" width="960" height="960" viewBox="0 0 960 960"></svg>
+  </div>
+
+  <div class="copy">
+    <div class="rule"></div>
+    <h1>一条链，<br>跑到底。</h1>
+    <p class="lede">Sino 是装在桌面端的运营智能体。物料、对标、热点、选题、制作、排期、发布、复盘，八段串成一条闭环，跑在用户自己的电脑上。</p>
+    <div class="meta">
+      <b>一个模板</b> 服务 <b>二十个账号</b><br>
+      边际成本只有算力
+    </div>
+    <div class="legend"><span>外环　八段闭环</span><span>中环　成本构成</span><span>圆心　单客定价</span></div>
+  </div>
+
+  <div class="foot">Sino · 运营智能体</div>
+  <div class="src mono">2026.12</div>
+</section>
+
+<!-- ============ 页 2 ============ -->
+<section class="slide s2">
+  <div class="kicker">单位经济</div>
+  <h2>一个账号每周两条 90 秒 AIGC 视频、五条图文，<br><span>一个月变动成本约 1,380 元。</span></h2>
+
+  <div class="eq">
+    <div>
+      <div class="lab">视频生成</div>
+      <div class="num mono seal">912<small>元 / 月</small></div>
+      <div class="note">每周 2 条 90 秒<br>0.9 元/秒，含 30% 重做</div>
+    </div>
+    <div>
+      <div class="lab">图文生成</div>
+      <div class="num mono">468<small>元 / 月</small></div>
+      <div class="note">每周 5 条 × 3 张<br>共 65 张，8 积分/张</div>
+    </div>
+    <div>
+      <div class="lab">月均变动成本</div>
+      <div class="num mono seal">1,380<small>元</small></div>
+      <div class="note">不含人力与带宽</div>
+    </div>
+    <div>
+      <div class="lab">定价</div>
+      <div class="num mono moss">4,980<small>元 / 月</small></div>
+      <div class="note">毛利率 72%</div>
+    </div>
+  </div>
+
+  <div class="bars">
+    <div class="cap">收入构成</div>
+    <div class="stack">
+      <div class="seg v mono" style="width:18.3%">912</div>
+      <div class="seg i mono" style="width:9.4%">468</div>
+      <div class="seg p mono" style="width:72.3%">3,600<span>毛利</span></div>
+    </div>
+    <div class="axis"><span>　　　　　　　　　　变动成本 1,380 元（27.7%）</span><span>4,980 元 / 月</span></div>
+  </div>
+
+  <div class="foot">
+    成本依据：媒体中心实测计费，AIGC 视频 1 积分/秒、图片 8 积分/张，1 积分 = 0.9 元。<br>
+    假设：废片率 30%；图文每条 3 张图；月按 4.33 周计。
+  </div>
+</section>
+
+<script>
+(function () {
+  const svg = document.getElementById('disc');
+  const cx = 470, cy = 490;
+  const R_OUT = 404, R_IN = 332;     // 外环：八段
+  const R2_OUT = 310, R2_IN = 240;   // 中环：成本构成
+  const R3_OUT = 218, R3_IN = 128;   // 内环：定价
+  const SEGMENTS = ['物料','对标','热点','选题','制作','排期','发布','复盘'];
+  const NS = 'http://www.w3.org/2000/svg';
+
+  function el(tag, attrs, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function pt(r, deg) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  }
+  function arc(rOut, rIn, a0, a1) {
+    const [x0,y0] = pt(rOut, a0), [x1,y1] = pt(rOut, a1);
+    const [x2,y2] = pt(rIn,  a1), [x3,y3] = pt(rIn,  a0);
+    const large = (a1 - a0) > 180 ? 1 : 0;
+    return `M${x0} ${y0} A${rOut} ${rOut} 0 ${large} 1 ${x1} ${y1}
+            L${x2} ${y2} A${rIn} ${rIn} 0 ${large} 0 ${x3} ${y3} Z`;
+  }
+
+  // 外环：八段，每段 45°，留 1.6° 缝
+  const GAP = 1.8;
+  SEGMENTS.forEach((name, i) => {
+    const a0 = i * 45 + GAP / 2, a1 = (i + 1) * 45 - GAP / 2;
+    svg.appendChild(el('path', {
+      d: arc(R_OUT, R_IN, a0, a1),
+      fill: i === 4 ? '#2E6F5E' : '#EDE3D2'
+    }));
+    const mid = (a0 + a1) / 2;
+    const [tx, ty] = pt((R_OUT + R_IN) / 2, mid);
+    const t = el('text', {
+      x: tx, y: ty + 9, 'text-anchor': 'middle',
+      'font-family': '"Noto Serif SC",serif', 'font-size': 27,
+      'font-weight': 700, fill: i === 4 ? '#FAF6EE' : '#6F6156'
+    }, name);
+    svg.appendChild(t);
+  });
+
+  // 中环：成本构成（视频 66% / 图文 34%）
+  const costSegs = [
+    { name: '视频', share: 0.66, fill: '#C26D3A', text: '#FAF6EE' },
+    { name: '图文', share: 0.34, fill: '#3D8A75', text: '#FAF6EE' }
+  ];
+  let cursor = 0;
+  costSegs.forEach(s => {
+    const a0 = cursor * 360 + GAP / 2;
+    const a1 = (cursor + s.share) * 360 - GAP / 2;
+    svg.appendChild(el('path', { d: arc(R2_OUT, R2_IN, a0, a1), fill: s.fill }));
+    const mid = (a0 + a1) / 2;
+    const [tx, ty] = pt((R2_OUT + R2_IN) / 2, mid);
+    svg.appendChild(el('text', {
+      x: tx, y: ty + 7, 'text-anchor': 'middle',
+      'font-family': '"Noto Serif SC",serif', 'font-size': 24,
+      'font-weight': 700, fill: s.text
+    }, s.name));
+    cursor += s.share;
+  });
+
+  // 内环：定价（实心圆盘；arc 起止同角画不出整圆）
+  svg.appendChild(el('circle', { cx, cy, r: R3_OUT, fill: '#1C1612' }));
+  svg.appendChild(el('text', {
+    x: cx, y: cy - 58, 'text-anchor': 'middle',
+    'font-family': '"JetBrains Mono",monospace', 'font-size': 76,
+    'font-weight': 700, fill: '#FAF6EE', 'letter-spacing': '-3'
+  }, '4,980'));
+  svg.appendChild(el('text', {
+    x: cx, y: cy - 20, 'text-anchor': 'middle',
+    'font-family': '"Noto Serif SC",serif', 'font-size': 21,
+    fill: '#A9A093'
+  }, '元 / 月 · 单账号'));
+  svg.appendChild(el('text', {
+    x: cx, y: cy + 62, 'text-anchor': 'middle',
+    'font-family': '"Noto Serif SC",serif', 'font-size': 30,
+    'font-weight': 900, fill: '#FAF6EE'
+  }, '一条链'));
+
+  // 环的图例，落在圆盘下方
+
+
+})();
+</script>
+</body>
+</html>

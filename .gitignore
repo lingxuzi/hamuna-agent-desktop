@@ -102,7 +102,18 @@ coverage/
 # Misc
 /rclone.exe
 *.pem
+*.key
+*.p12
+*.pfx
 *.local
+# 随包 skill 目录不再各带 .gitignore；凭据/本地产物规则统一在根。
+__pycache__/
+.venv/
+_private/
+_archive/
+.huashu/
+media.local.json
+.last-update-check
 
 .agent/
 /.claude/

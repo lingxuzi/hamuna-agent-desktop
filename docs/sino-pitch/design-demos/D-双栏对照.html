@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Sino · 方向 D（双栏对照）</title>
+<style>
+  :root{ --paper:#FAF6EE; --ink:#1C1612; --mute:#6F6156; --line:#E0D6C8; --moss:#22594C; --clay:#C26D3A; --cream:#FAF6EE; }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:#8f8b80;}
+  .slide{
+    width:1920px;height:1080px;background:var(--paper);color:var(--ink);
+    position:relative;overflow:hidden;margin:0 auto 40px;
+    font-family:"Noto Serif SC",serif;
+  }
+  .mono{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;}
+
+  /* ---- 页 1：对照 ---- */
+  .s1{display:flex;}
+  .half{width:50%;padding:118px 88px 118px;display:flex;flex-direction:column;justify-content:center;}
+  .half.right{background:var(--moss);color:var(--cream);}
+  .half .k{font-size:19px;letter-spacing:.16em;margin-bottom:48px;}
+  .half.left .k{color:var(--mute);}
+  .half.right .k{color:#9EB8AC;}
+  .half h2{font-size:52px;line-height:1.3;margin:0 0 24px;font-weight:900;letter-spacing:-.01em;}
+  .half .st{font-size:22px;line-height:1.7;margin:0 0 54px;}
+  .half.left .st{color:var(--mute);}
+  .half.right .st{color:#B9CCC3;}
+  .rows{list-style:none;margin:0;padding:0;}
+  .rows li{display:grid;grid-template-columns:56px 1fr;gap:20px;
+           padding:38px 0;border-top:1px solid;align-items:baseline;}
+  .half.left .rows li{border-color:var(--line);}
+  .half.right .rows li{border-color:#3C6154;}
+  .rows li .i{font-size:17px;letter-spacing:.08em;}
+  .half.left .rows li .i{color:#A8A196;}
+  .half.right .rows li .i{color:#7FA093;}
+  .rows li .t{font-size:26px;line-height:1.55;}
+  .rows li .t b{font-weight:900;}
+  .half.right .rows li .t b{color:#fff;}
+
+  /* ---- 页 2：三个价位 ---- */
+  .s2{padding:76px 96px 0;display:flex;flex-direction:column;}
+  .s2 .k{font-size:18px;letter-spacing:.16em;color:var(--mute);margin-bottom:20px;}
+  .s2 h2{font-size:44px;line-height:1.34;margin:0 0 44px;font-weight:400;max-width:1520px;letter-spacing:-.005em;}
+  .s2 h2 b{font-weight:900;}
+  .tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;}
+  .tier{border:1px solid var(--line);padding:32px 34px 32px;display:flex;flex-direction:column;background:#FFFCF7;}
+  .tier.mid{background:var(--moss);color:var(--cream);border-color:var(--moss);}
+  .tier .nm{font-size:24px;font-weight:900;margin-bottom:8px;}
+  .tier .ds{font-size:18px;line-height:1.62;margin-bottom:26px;min-height:58px;}
+  .tier:not(.mid) .ds{color:var(--mute);}
+  .tier.mid .ds{color:#B9CCC3;}
+  .tier .pr{font-size:62px;line-height:1;letter-spacing:-.04em;margin-bottom:4px;}
+  .tier .pr small{font-size:19px;font-weight:400;letter-spacing:0;margin-left:7px;}
+  .tier .yr{font-size:16px;margin-bottom:24px;}
+  .tier:not(.mid) .yr{color:var(--mute);}
+  .tier.mid .yr{color:#9EB8AC;}
+  .tier ul{list-style:none;margin:0 0 20px;padding:0;flex:1;}
+  .tier ul li{font-size:18px;line-height:1.5;padding:9px 0;border-top:1px solid;}
+  .tier:not(.mid) ul li{border-color:var(--line);}
+  .tier.mid ul li{border-color:#3C6154;}
+  .tier .gm{font-size:16px;padding-top:14px;border-top:1px solid;}
+  .tier:not(.mid) .gm{border-color:var(--line);color:var(--mute);}
+  .tier.mid .gm{border-color:#3C6154;color:#B9CCC3;}
+  .s2 .src{margin-top:26px;font-size:15px;color:var(--mute);line-height:1.8;}
+</style>
+</head>
+<body>
+
+<section class="slide s1">
+  <div class="half left">
+    <div class="k">代运营公司</div>
+    <h2>人服务客户</h2>
+    <p class="st">每多一个账号，就要多一个人。</p>
+    <ul class="rows">
+      <li><span class="i mono">01</span><span class="t">一个运营管 <b>3–5 个号</b>，排期靠表格</span></li>
+      <li><span class="i mono">02</span><span class="t">选题靠经验，<b>没有留存</b>，人走了就断了</span></li>
+      <li><span class="i mono">03</span><span class="t">素材散在群里和网盘，<b>找不到版本</b></span></li>
+      <li><span class="i mono">04</span><span class="t">「发了」由人汇报，<b>没有回读</b></span></li>
+      <li><span class="i mono">05</span><span class="t">收入随人头线性增长，<b>人力吃掉大部分毛利</b></span></li>
+    </ul>
+  </div>
+
+  <div class="half right">
+    <div class="k">SINO</div>
+    <h2>模板服务账号</h2>
+    <p class="st">同一套模板，服务二十个账号。</p>
+    <ul class="rows">
+      <li><span class="i mono">01</span><span class="t">一个模板管 <b>不限账号数</b>，排期落在台账</span></li>
+      <li><span class="i mono">02</span><span class="t">复盘沉淀成 <b>规则</b>，带样本量和有效期</span></li>
+      <li><span class="i mono">03</span><span class="t">物料与成品 <b>分两个集合</b>，路径可追</span></li>
+      <li><span class="i mono">04</span><span class="t">回读到 <b>作品 id</b> 才算发布，读不到标「待核实」</span></li>
+      <li><span class="i mono">05</span><span class="t">第 <b>21</b> 个账号的成本，和第 <b>2</b> 个一样</span></li>
+    </ul>
+  </div>
+
+</section>
+
+<section class="slide s2">
+  <div class="k">价格体系</div>
+  <h2>一个账号 <b>4,980 元</b>。账号越多，单账号越便宜，<br>因为模板复用，<b>边际成本只有算力</b>。</h2>
+
+  <div class="tiers">
+    <div class="tier">
+      <div class="nm">单账号</div>
+      <div class="ds">一个人从零起号，需要一个稳定的内容流水线。</div>
+      <div class="pr mono">4,980<small>元/月</small></div>
+      <div class="yr">年付 49,800 元（省两个月）</div>
+      <ul>
+        <li>每周 2 条 90 秒 AIGC 视频</li>
+        <li>每周 5 条图文</li>
+        <li>1 个平台账号</li>
+        <li>选题 / 排期 / 发布 / 复盘全流程</li>
+        <li>台账本地存储</li>
+      </ul>
+      <div class="gm">毛利率 72%</div>
+    </div>
+
+    <div class="tier mid">
+      <div class="nm">多账号 · 3 个起</div>
+      <div class="ds">一个团队做矩阵，要的是同一套打法复制到多个号。</div>
+      <div class="pr mono">3,980<small>元/账号/月</small></div>
+      <div class="yr">3 个账号合计 11,940 元/月</div>
+      <ul>
+        <li>每账号每周 2 条视频 + 5 条图文</li>
+        <li>3 个平台账号</li>
+        <li>跨账号选题去重</li>
+        <li>统一台账、统一复盘</li>
+        <li>规则跨账号共享</li>
+      </ul>
+      <div class="gm">单账号成本 1,380 元，毛利率 65%</div>
+    </div>
+
+    <div class="tier">
+      <div class="nm">私有部署</div>
+      <div class="ds">机构或 MCN，内容与数据都不能出本地。</div>
+      <div class="pr mono">面议</div>
+      <div class="yr">按账号数与自定义模型计费</div>
+      <ul>
+        <li>无限账号</li>
+        <li>本地模型接入</li>
+        <li>自定义生成通道</li>
+        <li>账号与规则完全隔离</li>
+        <li>专属部署与培训</li>
+      </ul>
+      <div class="gm">按项目报价</div>
+    </div>
+  </div>
+
+  <div class="src">
+    所有价格含 AIGC 生成额度（视频 8 条/月、图片 65 张/月）。超出部分按 0.9 元/秒、7.2 元/张另计。<br>
+    成本依据：媒体中心实测计费；假设废片率 30%、月按 4.33 周计。
+  </div>
+</section>
+
+</body>
+</html>

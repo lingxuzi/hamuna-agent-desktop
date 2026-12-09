@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Sino · 方向 B（Vignelli 网格）</title>
+<style>
+  :root{ --paper:#FAF6EE; --ink:#1C1612; --mute:#6F6156; --line:#E0D6C8; --moss:#2E6F5E; --clay:#C26D3A; }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:#9a968e;}
+  .slide{
+    width:1920px;height:1080px;background:var(--paper);color:var(--ink);
+    position:relative;overflow:hidden;margin:0 auto 40px;
+    font-family:"Noto Serif SC",serif;padding:0 96px;
+  }
+  .mono{font-family:"JetBrains Mono",monospace;font-variant-numeric:tabular-nums;}
+
+  /* ---- 页 1 ---- */
+  .s1{display:flex;flex-direction:column;justify-content:center;}
+  .s1 .tag{font-size:19px;letter-spacing:.16em;color:var(--mute);margin-bottom:54px;}
+  .s1 h1{font-size:150px;line-height:.98;margin:0;letter-spacing:-.045em;font-weight:900;}
+  .s1 h1 .thin{font-weight:400;color:var(--mute);}
+  .s1 .subwrap{margin-top:70px;display:grid;grid-template-columns:repeat(12,1fr);gap:24px;align-items:start;}
+  .s1 .subwrap p{grid-column:1 / span 6;font-size:25px;line-height:1.75;color:var(--mute);margin:0;}
+  .s1 .fig{grid-column:9 / span 4;justify-self:end;text-align:right;}
+  .s1 .fig{border-top:1px solid var(--line);padding-top:22px;align-self:start;}
+  .s1 .fig .n{font-size:112px;line-height:1;letter-spacing:-.04em;}
+  .s1 .fig .l{font-size:19px;color:var(--mute);margin-top:14px;line-height:1.7;}
+  .s1 .bot{position:absolute;left:96px;right:96px;bottom:64px;display:flex;justify-content:space-between;font-size:17px;color:var(--mute);letter-spacing:.04em;}
+
+  /* ---- 页 2 ---- */
+  .s2{padding-top:88px;display:block;}
+  .s2 .action{font-size:44px;line-height:1.42;margin:0 0 66px;font-weight:400;grid-column:1/span 10;letter-spacing:-.005em;}
+  .s2 .action b{font-weight:900;}
+  .grid12{display:grid;grid-template-columns:repeat(12,1fr);gap:24px;}
+  .stat{border-top:2px solid var(--ink);padding-top:22px;}
+  .stat .k{font-size:18px;color:var(--mute);margin-bottom:18px;}
+  .stat .v{font-size:64px;line-height:1;letter-spacing:-.03em;}
+  .stat .u{font-size:20px;font-weight:400;letter-spacing:0;margin-left:4px;color:var(--mute);}
+  .stat .n{font-size:17px;color:var(--mute);margin-top:18px;line-height:1.7;}
+  .stat.c1{grid-column:1/span 3;}
+  .stat.c2{grid-column:4/span 3;}
+  .stat.c3{grid-column:7/span 3;}
+  .stat.c4{grid-column:10/span 3;}
+  .stat.hi .v{color:var(--moss);}
+  .stat.warn{border-top-color:var(--clay);}
+  .stat.warn .v{color:var(--clay);}
+
+  /* 单位经济表 */
+  .tblcap{font-size:19px;color:var(--mute);letter-spacing:.06em;margin-top:56px;padding-bottom:12px;border-bottom:1px solid var(--line);}
+  .tbl{}
+  .tbl .row{display:grid;grid-template-columns:2.4fr 1fr 1fr 1.2fr;gap:24px;
+            padding:16px 0;border-bottom:1px solid var(--line);align-items:baseline;}
+  .tbl .head{font-size:17px;color:var(--mute);letter-spacing:.08em;padding-bottom:14px;}
+  .tbl .name{font-size:22px;}
+  .tbl .num{font-size:26px;text-align:right;}
+  .tbl .tot .name,.tbl .tot .num{font-weight:900;font-size:27px;}
+  .tbl .tot .num{color:var(--moss);}
+  .s2 .src{position:absolute;left:96px;right:96px;bottom:40px;font-size:16px;color:var(--mute);line-height:1.9;border-top:1px solid var(--line);padding-top:16px;}
+</style>
+</head>
+<body>
+
+<section class="slide s1">
+  <div class="tag">SINO · 运营智能体</div>
+  <h1>一条链，<br><span class="thin">跑到底。</span></h1>
+
+  <div class="subwrap">
+    <p>物料、对标、热点、选题、制作、排期、发布、复盘。八段串成一条闭环，跑在用户自己的电脑上。一个模板服务二十个账号，边际成本只有算力。</p>
+    <div class="fig">
+      <div class="n mono">0.9</div>
+      <div class="l">元 / 秒<br>AIGC 视频成本价</div>
+    </div>
+  </div>
+
+  <div class="bot">
+    <span>融资材料 · 2026.12</span>
+    <span>单位经济与产品结构</span>
+  </div>
+</section>
+
+<section class="slide s2">
+  <div class="grid12">
+    <h2 class="action">一个账号每周<b>两条 90 秒视频、五条图文</b>，<br>一个月变动成本 <b>1,380 元</b>，卖 <b>4,980 元</b>。</h2>
+  </div>
+
+  <div class="grid12">
+    <div class="stat c1">
+      <div class="k">视频生成</div>
+      <div class="v mono">912<span class="u">元/月</span></div>
+      <div class="n">每周 2 条 × 90 秒<br>0.9 元/秒，含 30% 重做</div>
+    </div>
+    <div class="stat c2">
+      <div class="k">图文生成</div>
+      <div class="v mono">468<span class="u">元/月</span></div>
+      <div class="n">每周 5 条 × 3 张<br>8 积分/张，共 65 张</div>
+    </div>
+    <div class="stat c3">
+      <div class="k">变动成本合计</div>
+      <div class="v mono">1,380<span class="u">元</span></div>
+      <div class="n">占售价 27.7%<br>不含人力</div>
+    </div>
+    <div class="stat c4 hi">
+      <div class="k">单客月费</div>
+      <div class="v mono">4,980<span class="u">元</span></div>
+      <div class="n">毛利率 72%<br>毛利 3,600 元</div>
+    </div>
+  </div>
+
+  <div class="tblcap">一档套餐 · 一个账号 · 每月</div>
+  <div class="tbl">
+    <div class="row head"><div>成本项</div><div style="text-align:right">每单位</div><div style="text-align:right">每月数量</div><div style="text-align:right">小计</div></div>
+    <div class="row"><div class="name">AIGC 视频（90 秒）</div><div class="num mono" style="text-align:right">81 元</div><div class="num mono" style="text-align:right">8 条</div><div class="num mono" style="text-align:right">701 元</div></div>
+    <div class="row"><div class="name">视频废片重做（30%）</div><div class="num mono" style="text-align:right">24 元</div><div class="num mono" style="text-align:right">8 次</div><div class="num mono" style="text-align:right">210 元</div></div>
+    <div class="row"><div class="name">封面与配图</div><div class="num mono" style="text-align:right">7.2 元</div><div class="num mono" style="text-align:right">65 张</div><div class="num mono" style="text-align:right">468 元</div></div>
+    <div class="row tot"><div class="name">每月变动成本</div><div class="num mono" style="text-align:right">—</div><div class="num mono" style="text-align:right">—</div><div class="num mono" style="text-align:right">1,380 元</div></div>
+  </div>
+
+  <div class="src">
+    成本依据：媒体中心实测计费，AIGC 视频 1 积分/秒、图片 8 积分/张，1 积分 = 0.9 元。<br>
+    假设：废片率 30%（视频按秒重生成）；月按 4.33 周计；不含 LLM 文本与带宽。
+  </div>
+</section>
+
+</body>
+</html>
