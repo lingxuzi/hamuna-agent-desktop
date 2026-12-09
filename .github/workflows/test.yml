@@ -28,6 +28,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # node-gyp builds better-sqlite3 from source on every `npm ci`. The
+      # runner image's Python is a moving target (3.15 there breaks gyp with
+      # "Completion callback never invoked"), and a native addon failure is
+      # an environment problem, not a code regression — pin it so the gate
+      # fails only for reasons the code caused.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
