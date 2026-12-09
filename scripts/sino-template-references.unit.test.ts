@@ -1511,6 +1511,11 @@ describe('sino 方法论文件的出处', () => {
 
     const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(produce).toMatch(/写完的第一件事是跑 `shuorenhua`/);
+
+    // 选题是最早被人看见的字：标题进面板、角度定开头钩子。落库前先过同一道门。
+    const topicSkill = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topicSkill).toMatch(/## 标题和角度先过 shuorenhua，再落库/);
+    expect(topicSkill).toMatch(/`~\/.hamuna\/skills\/shuorenhua`/);
     expect(produce).toMatch(/ops\/assets\/<assetId>\.copy\.md/);
 
     const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');

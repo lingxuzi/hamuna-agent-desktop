@@ -763,7 +763,8 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 | 1 | `ops-pipeline/SKILL.md`「每轮开跑前：清过期拆解产物」：`ops/refs/` 与 `hamuna_files/temp/benchv/` 两处，mtime > 7 天即删，删前确认结论已进台账 | 清理点选**每轮开跑前**而不是拆完立刻删：结论落台账之前删包，这一轮取证就失去复核材料。两个目录都列，是因为只清一处会漏掉另一半（文字包 / 原片与抽帧），而原片和帧是别人的版权素材，TTL 是兜底 |
 | 2 | `ops-produce/SKILL.md`「先规划，再动手」：脚本定稿前不许生成任何图片 / 视频 / 音频；脚本过合规关 + 去 AI 味门；无人值守分支自审两道门即进，并把「依据哪几条」写进汇报 | 脚本先行是**花钱前**的唯一闸门 —— 图片按张、视频按秒计费，文字改一遍不花钱。无人值守本条与「等人确认」直接冲突，解法是把确认人从「人」换成「门」，而不是新开一条免检通道 |
 | 3 | `ops-produce/references/ai-flavor-gate.md` 新增「第一层：真的跑一遍 shuorenhua」+ 原保真判据降为「第二层」；词表是候选；冲突时保真层赢 | shuorenhua 的核心是**反对按词表机械替换**（删「首先 / 值得注意的是」会顺带删事实、条件、责任归属）。第一版只把它的判据抄进文件、没写「去开 agent 执行」—— 用户 2026-12-09 随后收紧：「要真的调用 shuorenhua skill 优化内容文案，包括最终 publish 上传的标题和正文部分」。所以加第一层（开 agent 跑 `~/.hamuna/skills/shuorenhua`、产出即定稿、不再自己润），保真层留作验收器 |
-| 4 | `ops/assets/<assetId>.copy.md` 为文案基稿（`ops-produce` 过完 shuorenhua 写下标题 / 正文 / 话题 / 口播，发布时逐字取）；格式与字节口径在 `ops-publish/references/copy-consistency.md`；`ops-publish` 第 5 步写明哪个框送哪一轮、话题不送、「最终发布稿」节回写 | 三种内容（脚本念的、卡片印的、平台框里的）各写各的，改一处漏两处；平台上的字复盘读不到。抖音标题框按**字节**计（0/20，汉字占 3），`copy.md` 量过的长度和框里能放下的不是一个数 —— 截断要回 produce 改，不在发布现场改 |
+| 4 | `ops-topic/SKILL.md`「标题和角度先过 shuorenhua，再落库」：草稿 → 跑 shuorenhua → `ops add topic`；标题 / 角度原样交回就照草稿落库；落库后改标题回这里 `ops update topic`，不在 produce 另起 | 选题是整个流水线上最早被人看见的字：标题进面板，角度定 produce 的开头钩子。produce 从 `topic.title` 起 `copy.md`，选题不过门，下游就是把一个有 AI 腔的题目翻译成一篇稿子 |
+| 5 | `ops/assets/<assetId>.copy.md` 为文案基稿（`ops-produce` 过完 shuorenhua 写下标题 / 正文 / 话题 / 口播，发布时逐字取）；格式与字节口径在 `ops-publish/references/copy-consistency.md`；`ops-publish` 第 5 步写明哪个框送哪一轮、话题不送、「最终发布稿」节回写 | 三种内容（脚本念的、卡片印的、平台框里的）各写各的，改一处漏两处；平台上的字复盘读不到。抖音标题框按**字节**计（0/20，汉字占 3），`copy.md` 量过的长度和框里能放下的不是一个数 —— 截断要回 produce 改，不在发布现场改 |
 
 **App 侧强制清理（A，2026-12-09 补）**：TTL 不再只靠 Agent 记得。
 
