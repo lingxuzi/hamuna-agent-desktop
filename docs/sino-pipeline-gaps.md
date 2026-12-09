@@ -63,6 +63,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **G32** | 对标拆解到「能改写成一句 `--angle`」就停，没有承接进 produce；图文爆款没有下载与版式拆解流程 | 🚧 进行中（2026-12-09，图文流程与 produce 承接已落，真跑未验） | 用户 2026-12-09 提出：图文直接下载分析，视频下载逆向拆解后按账号方向改写重生成。视频侧已有（`browser download` + `frames.mjs` + `video-decomposition.md`），其方法论来源就是 **rea-video**（`JuneYaooo/rea-video`）的四步 pipeline，已内化、不额外装 skill。图文流程已补进 `work-deconstruction.md` 第七节，`ops-produce` 已承接「可借」骨架。红线：只取骨架，字节不复用。**剩下真跑验证**（需 App + 登录态）。详见下方 G32 条目。 |
 | **G33** | 拆解产物没有 TTL，脚本与 AI 味规则两处断链 | 🚧 进行中（2026-12-09，文档闭合 + App 侧强制清理已落，真跑未验） | 用户 2026-12-09 提出三件事：① 拆解产物定时清 ② 生成前必须先出内容脚本 ③ 整合 shuorenhua 去 AI 味。落点：`ops-pipeline` 加 7 天 TTL 清理节 + `ops_store.rs::read_state` 顺带 `gc_benchmark_refs`（不再只靠 Agent 记得）；`ops-produce` 加「脚本定稿前不许生成」+ 无人值守自审；`ai-flavor-gate.md` 加保真层并优先于词表。详见下方 G33 条目。 |
 | **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「新开一轮需要检查旧轮次是否完成，如果未完成必须询问用户是否要 drop 还是继续」。判据只能落在 `conclusion` + `blockedOn`（run 没有 status 字段）。落点：`ops-pipeline`「每一轮是一张 run」新增三路分支（补写 / 问人 / 无人值守不新开不作废）+ 「作废不是 `remove run`」；sino `CLAUDE.md` 加同一道闸。详见下方 G34 条目。 |
+| **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
 
@@ -822,6 +823,44 @@ run」会同时误伤两种正常情况 —— 一轮扫完确实没有值得做
 **回归护栏**：`scripts/sino-template-references.unit.test.ts` 新增 2 条断言（68 tests）。
 
 **残留**：只做了文档闭合，没有在真台账上撞到一次「上一轮烂尾」的场景验证 Agent 会停下来问。
+
+### G35 · 对标爆款评论区的「需求」进选题 🚧 进行中（2026-12-09，文档闭合、真跑未验）
+
+**用户原话**：「选题逻辑再加一条，分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，
+把需求也沉淀成新选题的参考项」。
+
+**为什么这是个真缺口**：采集链路其实已经在了 —— `ops-review` 的采集脚本早就把评论判成
+`howto` / `topic`，`clue` 也有 `origin: benchmark` 和 3 天 TTL，`ops-topic` 也读 `intent=topic`
+线索。真正拦人的是一条**旧红线**：「对标号评论区的文字唯一用途是找意向客户」。
+
+**故障模式**：这条红线散在 5 处（`ops-review` / `ops-benchmark-analysis` 的 SKILL、
+`data-collection.md` / `viral-patterns.md`、`05-OPS.md`）。Agent 读到任何一处，都会在有需求
+线索时按「这不是获客，别用」处理 —— 需求采集在脚本层发生了，在判断层被静默丢掉。
+而「需求」恰恰是选题最强的输入：受众直接说出想看什么，不用再猜。
+
+**修法：单点定义 + 其余引用**（防止 5 处再漂移）：
+
+| 文件 | 改法 |
+|---|---|
+| `ops-review/SKILL.md`「自动抓评论」 | **唯一权威**：评论只有两种用法 —— 找意向客户（`price` / `where`）、找内容需求（`topic` / `howto`），各自落 `clues`；「需求不是客户」「没有第三种用途」 |
+| `ops-benchmark-analysis/SKILL.md` | 从「唯一例外：找意向客户」改为「评论区文字可以做两件事」，指向 `ops-review` 不另立一套 |
+| `references/data-collection.md` / `viral-patterns.md` / `analysis-templates.md` | 可得性与裁剪段落改为「只读来判需求 / 获客，不做内容拆解」，保留「评论文字不进结论」的边界 |
+| `ops-topic/SKILL.md` 来源 2 | 改为「评论区线索（需求）」：`intent=topic` + `intent=howto`、`origin: benchmark`、落点 `--source benchmark` + `--ref` 作品链接 + `--note` 抄原话与评论 id、**3 天后被 App 清掉**所以当轮就判 |
+| `05-OPS.md` / sino `CLAUDE.md` | 红线改为「用途只有两种」，禁止项补「拿留言反推『什么内容会爆』」 |
+
+**为什么不加新集合 / 新字段**：`clue` 的 `intent=topic` 本来就是「想看这个题材」，
+`origin: benchmark` + 3 天 TTL 也已存在。加一层「需求线索」集合等于把同一个信号存两遍，
+还会让 3 天清理覆盖不到。零新概念。
+
+**边界照旧**：评论文字仍不参与内容拆解（「什么内容会爆」只看互动**数**）。问价的人和点题的
+人是两拨人，但都不是点赞的人 —— 拿留言反推爆款规律仍然是错的。
+
+**回归护栏**：`scripts/sino-template-references.unit.test.ts` 更新
+`评论只读来判需求 / 获客` 一组断言（70 tests 全绿），并钉住「唯一用途是找意向客户」
+不许再出现。
+
+**残留**：只做了文档闭合。真跑验证（采集到一条 `intent=topic` 的 benchmark 线索 → 当轮
+落成 `source=benchmark` 选题）需要 App 运行 + 抖音登录态，本机不可达。
 ---
 
 ## 阶段 4 · Produce（制作）

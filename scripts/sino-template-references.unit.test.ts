@@ -1354,33 +1354,37 @@ describe('sino 方法论文件的出处', () => {
     expect(analysis).toMatch(/读 5 条的评论区是为了捞线索，进台账的选题仍最多 3 条/);
   });
 
-  it('评论只读来获客，不做内容拆解 —— 两种用途落两个集合', () => {
+  it('评论只读来判需求 / 获客，不做内容拆解 —— 两类用语落两个集合', () => {
     // 模板里曾经有两种互斥说法：`ops-benchmark-analysis` 写「评论区不读，那是别人的数据」，
     // 而 `ops-review` 写「可以读来找意向客户」。真正的问题不是「读不读」，而是
-    // **两个用途被写成了同一件事**。现在统一成：
+    // **用途被写成了同一件事**。现在统一成两种用途：
     //   - 内容拆解（什么内容会爆）只用互动**数**
-    //   - 获客（谁想买）只用评论**文字**
-    //   - 两边的落点分别是 `rules` / `topics` 和 `clues`，不许混
+    //   - 获客（谁想买）与判需求（想看什么）只用评论**文字**
+    //   - 两边落点分别是 `rules` / `topics` 和 `clues`，不许混
     //
-    // 谁哪天再把「不读评论」写成绝对红线，这里就会红 —— 因为那会把获客这条链也一起关掉。
+    // 2026-12-09 用户要求把「需求」也沉淀成选题来源。如果有人把这里改回
+    // 「唯一用途是找意向客户」，需求线索那条链会被静默关掉，这里就会红。
     const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
     expect(analysis).toMatch(/评论区的文字不进这一节的结论/);
-    expect(analysis).toMatch(/唯一例外：找意向客户/);
-    expect(analysis).toMatch(/不许拿获客线索|反推/);
+    expect(analysis).toMatch(/评论区文字可以做两件事：找意向客户、找内容需求/);
+    expect(analysis).toMatch(/需求不是客户/);
+    expect(analysis).toMatch(/不许拿这些线索反推/);
 
     const dataCollection = readFileSync(
       join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'),
       'utf8',
     );
-    expect(dataCollection).toMatch(/只读来获客，不做内容拆解/);
-    expect(dataCollection).toMatch(/两种用途落在两个集合里，不能混/);
+    expect(dataCollection).toMatch(/只读来判需求 \/ 获客，不做内容拆解/);
+    expect(dataCollection).toMatch(/两类用语落在不同集合，不能混/);
+    expect(dataCollection).toMatch(/需求线索被采纳就落成 `topic`/);
 
     const viral = readFileSync(
       join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'),
       'utf8',
     );
     expect(viral).toMatch(/评论正文不参与内容拆解/);
-    expect(viral).toMatch(/唯一用途是找意向客户/);
+    expect(viral).toMatch(/只用来找意向客户 \/ 内容需求/);
+    expect(viral).toMatch(/两类用语落不同集合/);
   });
 
   it('采集平台范围按已登录平台逐个试，五种平台明确标「不支持 / 未核」', () => {
@@ -1593,5 +1597,44 @@ describe('开新轮之前的收尾闸', () => {
 
     const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
     expect(claude).toMatch(/不是 `ops remove run`/);
+  });
+});
+
+describe('对标评论区的需求进选题', () => {
+  // 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，
+  // 把需求也沉淀成新选题的参考项」。
+  //
+  // 这条改动的陷阱在于「用途」这句话散在五处（05-OPS 红线、sino CLAUDE.md、
+  // ops-review、ops-benchmark-analysis 及其两个 reference）。只改一处，其余四处仍然
+  // 写着「只有一种用途：找意向客户」，Agent 读到哪句就按哪句做，行为随读取顺序漂移。
+  it('评论文字两种用途定义在 ops-review，别处引用不另立', () => {
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toContain('只有两种用法');
+    expect(review).toContain('需求不是客户');
+    // 保留原来的边界：不能拿留言反推爆款原因。
+    expect(review).toContain('没有第三种用法');
+
+    const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(analysis).toContain('评论区文字可以做两件事');
+    expect(analysis).toContain('需求不是客户');
+  });
+
+  it('需求线索落成选题，而不是留在 clues 里过期', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    // howto 也算需求：问「怎么用」的人，要的是能解决这个问题的内容。
+    expect(topic).toContain('`intent=howto`');
+    expect(topic).toContain('需求是选题最强的输入');
+    expect(topic).toContain('3 天后被 App 清掉');
+
+    // 红线文件与自动加载层不能还写着「只有一种用途」。
+    const rules = readFileSync(
+      join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'),
+      'utf8',
+    );
+    expect(rules).toContain('只有两种用途');
+    expect(rules).not.toContain('只有一种用途');
+
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('找内容需求');
   });
 });

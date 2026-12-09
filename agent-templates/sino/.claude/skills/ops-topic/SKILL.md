@@ -92,11 +92,16 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 
 1. **热点简报**。拿 `ops-signal` 给的候选当方向的原料；方向定了之后，逐条过四道硬门和七维打分。简报里已经标
    「不提（风险门）」的，不要重新捞回来硬做，除非你有新的证据推翻原判断——推翻时把证据写进 `--note`。
-2. **评论区线索**。`ops list clue --status new --json` 里 `intent=topic` 的条目，是观众
-   直接告诉你的需求。线索状态只有 `new` / `qualified` / `archived` 三档，**没有 `used`**，
-   写别的值会被 store 拒。**离开 `new` 是人的判断，我不标** —— `qualified`（值得跟进）
-   和 `archived`（处理完了）都由人在面板上点，store 会拒绝 Agent 写这两个值。
-   我把这条线索用进了哪条选题，写进选题的 `--note`，不要改线索状态。
+2. **评论区线索（需求）**。`ops list clue --status new --json` 里 `intent=topic` 与
+   `intent=howto` 的条目，是观众直接告诉你的需求 —— **包括对标号爆款作品下的**
+   （`origin: benchmark`）。需求是选题最强的输入：受众已经说出想要什么，不用再猜。
+   一条真实需求能撑起一个方向（「有没有适合小厨房的」= 一个受众处境），不是一条标签。
+   线索状态只有 `new` / `qualified` / `archived` 三档，**没有 `used`**，写别的值会被 store 拒。
+   **离开 `new` 是人的判断，我不标** —— `qualified`（值得跟进）和 `archived`（处理完了）
+   都由人在面板上点，store 会拒绝 Agent 写这两个值。
+   我采纳了哪条需求就落成选题：`--source benchmark`（对标评论区来的）、`--ref` 用那条作品链接、
+   `--note` 抄原话与评论 id，不改线索状态。**线索 3 天后被 App 清掉**（`origin: benchmark` 且
+   `status: new`），所以采到当轮就判，别攒着等下一轮。
 3. **对标拆解**。扫对标账号最近发了什么，找能借的角度。拆法见 `ops-benchmark-analysis`。
    那边拆解时会顺手落「最近爆款清单」（`source=benchmark` 且 `sourceRefs` 里有 `kind=work`），
    直接拿来当方向的原料 —— 那是具体的钩子、封面、开头，不是抽象规律。
