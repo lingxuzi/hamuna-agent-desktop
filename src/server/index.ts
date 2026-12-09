@@ -724,7 +724,7 @@ import {
   updateSessionMetadata,
   getAttachmentPath,
 } from './SessionStore';
-import { decodeProviderEnvSnapshot, findAgentByWorkspacePath, findProvider, getAllMcpServers, getEffectiveMcpServers, getEnabledMcpServerIds, isProviderDisabled, loadConfig, resolveImProviderRouting, resolveProviderEnv, resolveWorkspaceConfig } from './utils/admin-config';
+import { decodeProviderEnvSnapshot, findAgentByWorkspacePath, findProvider, getAllMcpServers, getEffectiveMcpServers, getEnabledMcpServerIds, isProviderDisabled, loadConfig, resolveBuiltinSelectionForSnapshot, resolveImProviderRouting, resolveProviderEnv, resolveWorkspaceConfig } from './utils/admin-config';
 import { snapshotForOwnedSession } from './utils/session-snapshot';
 import { bindOwnedSnapshotToRuntimeIdentity } from './utils/session-materialization';
 import {
@@ -3320,6 +3320,14 @@ async function main() {
           const overrideRuntimeSource = overrideRuntimeType === 'builtin'
             ? undefined
             : (liveRuntimeIdentity.runtimeSource ?? 'system-cli');
+          // 自动化会话没有前端 payload 补 provider：Agent 未显式指定 provider 时，
+          // 运行时实际用的是 config.defaultProviderId + provider.primaryModel。只抄
+          // AgentConfig 会让快照出生为「自有配置但 provider 空」，恢复时落回
+          // subscription/default，再被渲染器用当前 Tab 的选择覆写 → 跨 provider
+          // 历史边界。复用运行时权威解析，让快照记录「真正会跑的」provider/model。
+          const resolvedBuiltinSelection = taskAgent
+            ? resolveBuiltinSelectionForSnapshot(agentDir, overrideRuntimeType)
+            : undefined;
           const agentSnapshot: Partial<SessionMetadata> = taskAgent
             ? snapshotForOwnedSession(taskAgent, {
                 runtimeOverride: overrideRuntimeType,
@@ -3327,6 +3335,14 @@ async function main() {
                 managedCodexProviderReady: overrideRuntimeSource === 'managed-provider'
                   ? true
                   : managedCodexReady,
+                ...(resolvedBuiltinSelection
+                  ? {
+                      resolvedBuiltinSelection: {
+                        providerId: resolvedBuiltinSelection.providerId,
+                        model: resolvedBuiltinSelection.model,
+                      },
+                    }
+                  : {}),
               })
             : {};
           const taskSnapshot = bindOwnedSnapshotToRuntimeIdentity(agentSnapshot, liveRuntimeIdentity);

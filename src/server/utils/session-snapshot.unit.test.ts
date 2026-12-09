@@ -237,3 +237,65 @@ describe('snapshotForOwnedSession — reasoning effort capture (#324)', () => {
     });
   });
 });
+
+// 回归：自动化会话（cron `new_session`）没有前端 payload 补 provider。Agent 未显式
+// 指定 provider 时，运行时用的是 config.defaultProviderId + provider.primaryModel；
+// 快照若只抄 AgentConfig 就会出生为「configSnapshotAt 有、provider 空」，恢复时
+// 落回 subscription/default，随后被渲染器用当前 Tab 的选择覆写 → 跨 provider 历史
+// 边界（旧 transcript 丢弃 + AskUserQuestion 卡片随事件 id 一起消失）。
+describe('snapshotForOwnedSession — resolvedBuiltinSelection (automation provider freeze)', () => {
+  it('Agent 未指定 provider 时冻结运行时解析出的 defaultProviderId + primaryModel', () => {
+    const snap = snapshotForOwnedSession(makeAgent({}), {
+      resolvedBuiltinSelection: { providerId: 'custom-abc', model: 'my-model' },
+    });
+
+    expect(snap.providerId).toBe('custom-abc');
+    expect(snap.model).toBe('my-model');
+    expect(snap.providerRoute).toEqual({
+      kind: 'provider',
+      providerId: 'custom-abc',
+      model: 'my-model',
+    });
+    expect(snap.providerEnvJson).toBeUndefined();
+    expect(snap.configSnapshotAt).toBeTruthy();
+  });
+
+  it('Agent 显式指定的 provider 优先，model 用解析结果补 provider.primaryModel 兜底', () => {
+    const snap = snapshotForOwnedSession(makeAgent({ providerId: 'agent-p', model: 'agent-m' }), {
+      resolvedBuiltinSelection: { providerId: 'other-p', model: 'agent-m' },
+    });
+
+    expect(snap.providerId).toBe('agent-p');
+    expect(snap.model).toBe('agent-m');
+  });
+
+  it('Agent 有 provider 但没有 model → 用解析出的 model', () => {
+    const snap = snapshotForOwnedSession(makeAgent({ providerId: 'agent-p' }), {
+      resolvedBuiltinSelection: { providerId: 'agent-p', model: 'primary-model' },
+    });
+
+    expect(snap.providerId).toBe('agent-p');
+    expect(snap.model).toBe('primary-model');
+    expect(snap.providerRoute).toMatchObject({ providerId: 'agent-p', model: 'primary-model' });
+  });
+
+  it('external runtime 忽略 builtin 解析结果', () => {
+    const snap = snapshotForOwnedSession(makeAgent({
+      runtime: 'codex',
+      runtimeConfig: { model: 'gpt-5.2-codex' },
+    }), {
+      resolvedBuiltinSelection: { providerId: 'custom-abc', model: 'my-model' },
+    });
+
+    expect(snap.providerId).toBeUndefined();
+    expect(snap.providerRoute).toBeUndefined();
+    expect(snap.model).toBe('gpt-5.2-codex');
+  });
+
+  it('不传解析结果时行为不变（回归）', () => {
+    const snap = snapshotForOwnedSession(makeAgent({}));
+    expect(snap.providerId).toBeUndefined();
+    expect(snap.model).toBeUndefined();
+    expect(snap.providerRoute).toBeUndefined();
+  });
+});

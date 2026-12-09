@@ -131,7 +131,7 @@ import {
   type SessionMaterializationScenario,
 } from './utils/session-materialization';
 import { isManagedCodexProviderReady } from './utils/managed-codex-readiness';
-import { canonicalizeManagedProviderEnv, findAgentByWorkspacePath, getDefaultEnabledOfficialToolIdsForWorkspace, getEffectiveOfficialToolIdsForSession, isCliToolRegistryEnabled, loadConfig as loadAdminConfig, providersForRouteResolution } from './utils/admin-config';
+import { canonicalizeManagedProviderEnv, findAgentByWorkspacePath, getDefaultEnabledOfficialToolIdsForWorkspace, getEffectiveOfficialToolIdsForSession, isCliToolRegistryEnabled, loadConfig as loadAdminConfig, providersForRouteResolution, resolveBuiltinSelectionForSnapshot } from './utils/admin-config';
 import type { AgentConfig } from '../shared/types/agent';
 import { broadcast as broadcastSse, broadcastLive, flushPendingLiveEvents } from './sse';
 import { participatesInLiveRestore } from '../shared/liveRevision';
@@ -380,6 +380,7 @@ import {
   shouldApplyConfigUpdate,
   configState,
 } from './builtin-session/config';
+import { resolveSdkSystemInitSessionId } from './builtin-session/session-identity';
 import {
   addCurrentSessionUuid,
   addLiveSessionUuid,
@@ -1402,10 +1403,21 @@ const imTextBlockIndices = new Set<number>();
 
 const childToolToParent: Map<string, string> = new Map();
 let sessionId = randomUUID();
+// 跨 provider 历史边界后要用的全新 SDK transcript id。
+//
+// 边界只否定了「旧 SDK transcript 能否续写」，没有否定 app Session 身份。
+// sessionId 是 owner（Tab / Rust port 注册表 / SessionStore / SSE 路由）持有的
+// 身份键，sidecar 单方面改名会让所有带新 id 的事件被前端当作 stale 丢弃
+// （AskUserQuestion 卡片收不到、侧边栏多出一条）。因此这里只换 SDK 侧的对话，
+// app 身份保持不变，新 id 在 system_init 时写进 SessionMetadata.sdkSessionId
+// （resume 决策本来就优先用它，见 utils/builtin-session-resume.ts）。
+let pendingFreshSdkTranscriptId: string | undefined;
 publishCurrentSessionEnv();
 
 function setCurrentSessionId(next: string): void {
   if (sessionId !== next) {
+    // 待用的 SDK transcript id 属于上一个 app session，换 session 必须丢弃
+    pendingFreshSdkTranscriptId = undefined;
     flushPendingLiveEvents();
     resetBuiltinLiveRevision();
   }
@@ -3145,18 +3157,24 @@ export function getSessionProviderId(): string | null {
   return configState.currentProviderEnv?.providerId ?? SUBSCRIPTION_PROVIDER_ID;
 }
 
+/**
+ * 跨 provider 历史边界：放弃旧 SDK transcript，但保留 app Session 身份。
+ *
+ * 旧实现在这里 `setCurrentSessionId(randomUUID())` 铸造新 session —— 那是把
+ * 「SDK 对话身份」和「app Session 身份」当成同一个东西。sessionId 是 owner 持有的
+ * 身份键：renderer tab 绑定它、Rust 维护 session→port 注册表、SessionStore 用它索引。
+ * sidecar 单方面改名后，SDK 后续事件全部带新 id，前端 tab 判为 stale 丢弃，
+ * AskUserQuestion 卡片永远不出现；用户从侧边栏点开那条新会话又起第二个 sidecar，
+ * 1 session : 2 sidecars，pending 提问彻底搁浅。
+ *
+ * 正确做法：只换 SDK 侧 transcript id（`pendingFreshSdkTranscriptId`），
+ * app 侧的 messages / 持久化游标 / messageSequence 全部沿用 —— 边界否定的是
+ * 「能否续写旧 SDK 对话」，不是「这是不是同一个会话」。
+ */
 function resetForProviderHistoryBoundary(): void {
-  const previousSessionId = sessionId;
   setPendingProviderHistoryBoundaryReset(false);
+  pendingFreshSdkTranscriptId = randomUUID();
   sessionRegistered = false;
-  setCurrentSessionId(randomUUID());
-  hasInitialPrompt = false;
-  resetSessionMaterializationState({ allowLazySessionMaterialization: true });
-  clearMessages();
-  resetTranscriptPersistenceForSession(previousSessionId);
-  clearCurrentSessionUuids();
-  clearLiveSessionUuids();
-  setMessageSequence(0);
   pendingResumeSessionAt = undefined;
   setPendingReloadAnchor(undefined);
   setSystemInitInfo(null);
@@ -4799,14 +4817,21 @@ function createMetadataForSessionId(
   origin?: SessionOrigin,
 ) {
   const agent = findAgentByWorkspacePath(agentDir) as AgentConfig | undefined;
+  const runtime = getCurrentRuntimeType();
   const meta = createMaterializedSessionMetadata({
     agentDir,
     sessionId: targetSessionId,
     scenario,
     agent,
-    runtimeOverride: getCurrentRuntimeType(),
+    runtimeOverride: runtime,
     managedCodexProviderReady: isManagedCodexProviderReady(loadAdminConfig()),
-    fallbackRuntime: getCurrentRuntimeType(),
+    // 懒建档（含 cron/task 的 metadata 失踪重建）没有前端 payload 补 provider，
+    // 必须冻结运行时真正会用的 defaultProviderId + primaryModel，否则快照出生
+    // 为 provider 空 → 恢复落回 subscription/default → 被当前 Tab 覆写。
+    resolvedBuiltinSelection: agent && !isLiveFollowScenario(scenario)
+      ? resolveBuiltinSelectionForSnapshot(agentDir, runtime)
+      : undefined,
+    fallbackRuntime: runtime,
     title,
     origin,
   });
@@ -4875,15 +4900,15 @@ async function persistSessionMetadataForAdmittedMessage(
   }
 }
 
-function isUuidSessionId(value: string | null | undefined): value is string {
-  return typeof value === 'string'
-    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-}
-
 export async function ensureSessionMetadataForSdkSystemInit(nextSystemInit: SystemInitInfo): Promise<string> {
   const sdkSessionId = nextSystemInit.session_id;
   const previousSessionId = sessionId;
-  const targetSessionId = isUuidSessionId(sdkSessionId) ? sdkSessionId : previousSessionId;
+  // 真实 UUID 身份由 owner 持有，sidecar 不得改名（改了就丢 SSE / 多出侧边栏会话）。
+  // 只有 pending 占位符 / 旧非 UUID id 才采纳 SDK 铸造的 UUID。
+  const targetSessionId = resolveSdkSystemInitSessionId({
+    appSessionId: previousSessionId,
+    sdkSessionId,
+  });
   const previousMeta = getSessionMetadata(previousSessionId);
   const targetMeta = getSessionMetadata(targetSessionId);
 
@@ -4945,6 +4970,10 @@ export async function ensureSessionMetadataForSdkSystemInit(nextSystemInit: Syst
   }
 
   setLazySessionMaterializationAllowed(false);
+  if (pendingFreshSdkTranscriptId && pendingFreshSdkTranscriptId === sdkSessionId) {
+    // 新 SDK transcript id 已落进 SessionMetadata.sdkSessionId，后续 resume 走 metadata。
+    pendingFreshSdkTranscriptId = undefined;
+  }
   return targetSessionId;
 }
 
@@ -10675,8 +10704,11 @@ async function startStreamingSession(preWarm = false): Promise<void> {
       }
     } else {
       resumeFrom = undefined;
-      // For new sessions, ensure SDK gets a valid UUID
-      effectiveSdkSessionId = UUID_RE.test(sessionId) ? sessionId : randomUUID();
+      // For new sessions, ensure SDK gets a valid UUID.
+      // 跨 provider 历史边界时 app sessionId 不变，SDK 侧改用边界重置时铸造的新 id，
+      // 否则 `{ sessionId: <旧 id> }` 会撞上已存在的 transcript（"already in use"）或续写旧对话。
+      effectiveSdkSessionId = pendingFreshSdkTranscriptId
+        ?? (UUID_RE.test(sessionId) ? sessionId : randomUUID());
     }
     // sessionRegistered 不在此处修改 — 等待 system_init 确认
 

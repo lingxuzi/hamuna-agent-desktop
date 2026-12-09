@@ -1388,6 +1388,12 @@ export interface WorkspaceResolvedConfig {
   mcpServers: McpServerDefinition[];
   enabledOfficialToolIds: OfficialToolId[];
   providerEnv: ResolvedProviderEnv | undefined;
+  /** 本次解析实际采用的 runtime（session → agent → provider 推断）。 */
+  runtime: RuntimeType;
+  /** 解析后的 builtin provider id（session → agent → config.defaultProviderId）。
+   *  会话快照需要它把「运行时实际会用的 provider」一起冻结；只暴露
+   *  providerRoute 会丢掉 provider 被禁用的 route-less 情形。 */
+  providerId: string | undefined;
   providerRoute: ProviderRoute | undefined;
   model: string | undefined;
   permissionMode: string;
@@ -1645,5 +1651,29 @@ export function resolveWorkspaceConfig(
     );
   }
 
-  return { mcpServers, enabledOfficialToolIds, providerEnv, providerRoute, model, permissionMode, reasoningEffort };
+  return { mcpServers, enabledOfficialToolIds, runtime: resolvedRuntime, providerId, providerEnv, providerRoute, model, permissionMode, reasoningEffort };
+}
+
+/**
+ * 出生快照要冻结的 builtin provider/model —— 「运行时实际会用」的那一对。
+ *
+ * 运行时优先级是 session.providerId → agent.providerId → config.defaultProviderId，
+ * model 缺省时取 provider.primaryModel。Agent 两项都可能为空，只抄 AgentConfig
+ * 建出来的快照就会是「有 configSnapshotAt、provider 空」：恢复时 owned 分支只信
+ * 快照 → 落回 subscription/default → 再被渲染器用当前 Tab 的选择覆写 → 跨
+ * provider 历史边界（旧 transcript 连同 AskUserQuestion 事件一起失效）。
+ *
+ * 没有前端 payload 的建档（cron / task / metadata 失踪后的懒建档）必须走这里。
+ * `runtime` 是调用方当前要跑的 runtime；解析结果 runtime 不一致时（例如 Agent
+ * 存的是 codex 但本次显式以 builtin 启动）返回 undefined —— model 语义不同，
+ * 不能混用。
+ */
+export function resolveBuiltinSelectionForSnapshot(
+  agentDir: string,
+  runtime: RuntimeType,
+): { providerId?: string; model?: string } | undefined {
+  if (runtime !== 'builtin') return undefined;
+  const resolved = resolveWorkspaceConfig(agentDir, null, { includeMcp: false });
+  if (resolved.runtime !== 'builtin') return undefined;
+  return { providerId: resolved.providerId, model: resolved.model };
 }

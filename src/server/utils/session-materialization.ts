@@ -3,7 +3,7 @@ import type { RuntimeSource, RuntimeType } from '../../shared/types/runtime';
 import { originFromMaterializationScenario } from '../../shared/session-origin';
 import type { SessionOrigin } from '../../shared/session-origin';
 import { createSessionMetadata, type SessionMetadata } from '../types/session';
-import { snapshotForImSession, snapshotForOwnedSession } from './session-snapshot';
+import { snapshotForImSession, snapshotForOwnedSession, type SessionSnapshotRuntimeOptions } from './session-snapshot';
 
 export type SessionMaterializationScenario = 'desktop' | 'cron' | 'im' | 'agent-channel' | 'registeredAgent';
 
@@ -14,7 +14,7 @@ export function isLiveFollowScenario(scenario: SessionMaterializationScenario): 
 export function snapshotForMaterializedSession(
   agent: AgentConfig,
   scenario: SessionMaterializationScenario,
-  options?: { runtimeOverride?: RuntimeType; runtimeSourceOverride?: RuntimeSource; managedCodexProviderReady?: boolean },
+  options?: SessionSnapshotRuntimeOptions,
 ): Partial<SessionMetadata> {
   return isLiveFollowScenario(scenario)
     ? snapshotForImSession(agent, options)
@@ -42,6 +42,8 @@ export function createMaterializedSessionMetadata(params: {
   runtimeOverride?: RuntimeType;
   runtimeSourceOverride?: RuntimeSource;
   managedCodexProviderReady?: boolean;
+  /** 见 `SessionSnapshotRuntimeOptions.resolvedBuiltinSelection`。 */
+  resolvedBuiltinSelection?: { providerId?: string; model?: string };
   fallbackRuntime?: RuntimeType;
   title?: string;
   origin?: SessionOrigin;
@@ -51,6 +53,7 @@ export function createMaterializedSessionMetadata(params: {
         runtimeOverride: params.runtimeOverride,
         runtimeSourceOverride: params.runtimeSourceOverride,
         managedCodexProviderReady: params.managedCodexProviderReady,
+        resolvedBuiltinSelection: params.resolvedBuiltinSelection,
       })
     : undefined;
   const meta = createSessionMetadata(params.agentDir, snapshot);

@@ -83,7 +83,7 @@ export type OwnedSessionSnapshot = Pick<
  * `runtimeSessionId` is left absent — it is filled in by the runtime on first
  * `session/new` / thread creation.
  */
-interface SessionSnapshotRuntimeOptions {
+export interface SessionSnapshotRuntimeOptions {
   /**
    * Runtime the session is being materialized for. Used when a caller creates a
    * session as part of a runtime switch before the AgentConfig patch is written.
@@ -99,6 +99,22 @@ interface SessionSnapshotRuntimeOptions {
    * helpers stay pure and do not read config.json themselves.
    */
   managedCodexProviderReady?: boolean;
+  /**
+   * 运行时真正会用的 builtin provider/model，由调用方用 `resolveWorkspaceConfig`
+   * 解析后传入（本 helper 保持不读 config.json）。
+   *
+   * 为什么需要：AgentConfig 可以完全不指定 provider —— 此时运行时用的是
+   * `config.defaultProviderId` + 该 provider 的 `primaryModel`。没有前端
+   * payload 的自动化会话（cron / task）只从 Agent 抄快照，就会出生为
+   * 「configSnapshotAt 存在但 provider/model 为空」：恢复时 `resolveSessionConfig`
+   * 的 owned 分支只信快照 → 落回 subscription/default，随后渲染器用当前 Tab
+   * 的选择把它覆写 → 跨 provider 历史边界（旧 transcript 被丢弃、AskUserQuestion
+   * 卡片随事件 id 一起消失）。带上这层兜底，快照才与「真正运行的」一致。
+   */
+  resolvedBuiltinSelection?: {
+    providerId?: string;
+    model?: string;
+  };
 }
 
 function agentForSnapshotRuntime(
@@ -222,12 +238,20 @@ export function snapshotForOwnedSession(
   const runtime = snapshotAgent.runtime ?? 'builtin';
   const isExternal = runtime !== 'builtin';
   const hasStaleManagedProviderId = snapshotAgent.providerId === CODEX_SUBSCRIPTION_PROVIDER_ID;
+  const resolvedSelection = !isExternal && !hasStaleManagedProviderId
+    ? options?.resolvedBuiltinSelection
+    : undefined;
+  // Agent 显式指定的 provider 优先；缺省时才落回运行时解析出的全局兜底。
+  // model 反过来用解析结果优先：它已经包含 provider.primaryModel 兜底
+  // （agent.model 为空时运行时也会取 primaryModel）。
   const builtinProviderId = !isExternal && !hasStaleManagedProviderId
-    ? snapshotAgent.providerId
+    ? (snapshotAgent.providerId ?? resolvedSelection?.providerId)
     : undefined;
   const model = isExternal
     ? coerceModelForRuntime(snapshotAgent.runtimeConfig?.model, runtime)
-    : (hasStaleManagedProviderId ? undefined : snapshotAgent.model);
+    : (hasStaleManagedProviderId
+      ? undefined
+      : (resolvedSelection?.model ?? snapshotAgent.model));
   const providerRoute: ProviderRoute | undefined = builtinProviderId && model
     ? createConcreteProviderRoute(builtinProviderId, model)
     : undefined;
