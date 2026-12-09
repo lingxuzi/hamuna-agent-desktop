@@ -416,7 +416,12 @@ Examples:
   hamuna browser scroll --delta 800             # trackpad: 800 pixels
   hamuna browser scroll --to bottom             # jump to the end of the page
   hamuna browser click --text "Sign in"
+  hamuna browser dblclick --text "Untitled"      # rename-in-place / expand a row
+  hamuna browser hover --text "More"             # open a hover-only menu
   hamuna browser fill --selector "#q" --value "hamuna"
+  hamuna browser press --key Enter               # key to the focused element (Control+a, Tab, Escape…)
+  hamuna browser press --selector "#q" --key Control+a
+  hamuna browser select-option --selector "#city" --value "北京"   # native <select>
   hamuna browser fill --selector "#desc" --value-file ops/assets/a.publish.txt  # multi-line text
   hamuna browser upload --selector "input[type=file]" --file ./cover.png
   hamuna browser upload --selector "input[type=file]" --file ./1.png --file ./2.png  # 多图一次选入（图文）
@@ -2612,6 +2617,39 @@ export function printBrowserResult(action: string, result: Record<string, unknow
     const index = typeof data.index === 'number' ? data.index : 0;
     const url = typeof data.url === 'string' && data.url ? data.url : '';
     console.log(`✓ selected tab ${index}${url ? ` (${url})` : ''}`);
+    return;
+  }
+
+  if (action === 'press') {
+    const key = typeof data.pressed === 'string' ? data.pressed : '(key)';
+    const label = typeof data.label === 'string' && data.label ? ` on ${data.label}` : '';
+    // `defaultPrevented` separates "the page handled it" from "nothing
+    // listens here" — without it a no-op key looks like a broken page.
+    const consumed = data.defaultPrevented === true ? ' (the page handled it)' : '';
+    console.log(`✓ pressed ${key}${label}${consumed}`);
+    return;
+  }
+
+  if (action === 'select-option') {
+    const text = typeof data.selected === 'string' && data.selected ? data.selected : '(unlabeled)';
+    const label = typeof data.label === 'string' && data.label ? ` in ${data.label}` : '';
+    const detail = [
+      typeof data.value === 'string' ? `value=${data.value}` : '',
+      typeof data.index === 'number' ? `index ${data.index}` : '',
+    ].filter(Boolean);
+    console.log(`✓ selected "${text}"${label}${detail.length ? ` (${detail.join(', ')})` : ''}`);
+    return;
+  }
+
+  if (action === 'hover') {
+    const label = typeof data.label === 'string' && data.label ? data.label : '(unlabeled)';
+    console.log(`✓ hovering ${label}`);
+    return;
+  }
+
+  if (action === 'dblclick') {
+    const label = typeof data.label === 'string' && data.label ? data.label : '(unlabeled)';
+    console.log(`✓ double-clicked ${label}`);
     return;
   }
 
@@ -6135,7 +6173,44 @@ export function buildRequestBody(
       const pixels = (instruction === 'up' ? -1 : 1) * notches * WHEEL_NOTCH_PX;
       return { ...base, delta: pixels };
     }
-    if (action === 'click' || action === 'fill' || action === 'submit') {
+    if (action === 'press') {
+      const key = typeof flags.key === 'string' ? flags.key.trim() : '';
+      if (!key) {
+        console.error('Error: browser press requires --key <Enter|Tab|Escape|ArrowDown|Control+a> .');
+        console.error('  Usage: hamuna browser press --key Enter');
+        console.error('         hamuna browser press --selector "#q" --key Control+a');
+        process.exit(2);
+      }
+      const selector = typeof flags.selector === 'string' ? flags.selector : undefined;
+      const text = typeof flags.text === 'string' ? flags.text : undefined;
+      return {
+        ...base,
+        key,
+        ...(selector ? { selector } : {}),
+        ...(text ? { text } : {}),
+      };
+    }
+    if (action === 'select-option') {
+      const selector = typeof flags.selector === 'string' ? flags.selector : undefined;
+      const text = typeof flags.text === 'string' ? flags.text : undefined;
+      if (!selector && !text) {
+        console.error('Error: browser select-option requires --selector <css> or --text <visible label>.');
+        process.exit(2);
+      }
+      const value = typeof flags.value === 'string' ? flags.value.trim() : '';
+      if (!value) {
+        console.error('Error: browser select-option requires --value <option value or visible label>.');
+        console.error('  Usage: hamuna browser select-option --selector "#city" --value "北京"');
+        process.exit(2);
+      }
+      return {
+        ...base,
+        ...(selector ? { selector } : {}),
+        ...(text ? { text } : {}),
+        value,
+      };
+    }
+    if (action === 'click' || action === 'hover' || action === 'dblclick' || action === 'fill' || action === 'submit') {
       const selector = typeof flags.selector === 'string' ? flags.selector : undefined;
       const text = typeof flags.text === 'string' ? flags.text : undefined;
       if (!selector && !text) {

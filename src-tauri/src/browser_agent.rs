@@ -33,8 +33,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 4) {
-    window.__hamunaAgentHelpers = 4;
+  if (window.__hamunaAgentHelpers !== 5) {
+    window.__hamunaAgentHelpers = 5;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -485,6 +485,49 @@ const INSTALL_HELPERS: &str = r#"
       return '';
     };
 
+    // ── Pointer helpers ───────────────────────────────────────
+    // Where a real pointer would land on this element, in the realm that owns
+    // it: scroll it in first, then take the centre. Shared by the verbs that
+    // need coordinates but do not click (hover, press, dblclick) so they agree
+    // with `click` about which point of the element to aim at.
+    const __hamunaCenter = (el) => {
+      try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch (e) { /* detached */ }
+      const r = el.getBoundingClientRect();
+      return {
+        view: __hamunaOwnerWindow(el),
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2,
+      };
+    };
+
+    // One press/release pair at the centre of the element, in the order a real
+    // mouse produces. `detail` is the click count: 1 for a single press, 2
+    // for the second press of a double click. Component libraries that
+    // branch on it (dblclick-to-edit grids, drag handles) only react when
+    // the count advances, which is why `click` cannot be reused for it.
+    const __hamunaPress = (el, detail) => {
+      const c = __hamunaCenter(el);
+      const view = c.view;
+      const fire = (type, Ctor, buttons) => {
+        let ev;
+        try {
+          ev = new Ctor(type, { bubbles: true, cancelable: true, composed: true, view, clientX: c.x, clientY: c.y, button: 0, buttons, detail });
+        } catch (e) {
+          ev = new view.MouseEvent(type, { bubbles: true, cancelable: true, composed: true, view, clientX: c.x, clientY: c.y, button: 0, detail });
+        }
+        el.dispatchEvent(ev);
+      };
+      const P = view.PointerEvent || view.MouseEvent;
+      fire('pointerdown', P, 1);
+      fire('mousedown', view.MouseEvent, 1);
+      if (typeof el.focus === 'function') { try { el.focus(); } catch (e) { } }
+      fire('pointerup', P, 0);
+      fire('mouseup', view.MouseEvent, 0);
+      return c;
+    };
+
+    window.__hamunaCenter = __hamunaCenter;
+    window.__hamunaPress = __hamunaPress;
     window.__hamunaLocate = (selector, text) => __hamunaLocateDetailed(selector, text).el;
     window.__hamunaLocateDetailed = __hamunaLocateDetailed;
     window.__hamunaBlocked = __hamunaBlocked;
@@ -730,6 +773,237 @@ pub fn click_script(selector: &str, text: &str) -> String {
     id: el.id || undefined,
     selector: window.__hamunaCssPathDeep(el) || undefined,
     matches: hit.matches,
+  }};
+}})()"
+    )
+}
+
+/// Fire one keyboard event on an element (or the focused one).
+///
+/// WHY IT IS A SEPARATE VERB
+/// -------------------------
+/// A search box that only submits on Enter, a combobox that opens on
+/// ArrowDown, a modal that closes on Escape — none of them react to `click`
+/// or `fill`, and `eval` cannot synthesize them under the approval policy
+/// without the agent quietly becoming a page-mutating escape hatch. This is
+/// the narrow, auditable version: one key, optional modifiers, nothing else.
+///
+/// `key` accepts the names a real keyboard reports (`Enter`, `Tab`, `Escape`,
+/// `ArrowDown`, `Backspace`, single characters) and `Modifier+key` forms
+/// (`Control+a`, `Shift+Tab`, `Meta+Enter`). An empty `selector`/`text` means
+/// "the currently focused element" — the natural target after a `click` on a
+/// textbox.
+///
+/// The events are dispatched on the element and bubble, so page-level
+/// listeners see them. `defaultPrevented` on keydown suppresses keypress,
+/// matching what a real keyboard does.
+pub fn press_script(selector: &str, text: &str, key: &str) -> String {
+    let sel = js_string(selector);
+    let txt = js_string(text);
+    let spec = js_string(key);
+    let has_target = !selector.is_empty() || !text.is_empty();
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  const spec = {spec};
+  const el = {has_target}
+    ? window.__hamunaLocate({sel}, {txt})
+    : (document.activeElement || document.body);
+  const view = window.__hamunaOwnerWindow(el);
+
+  // `Control+a` — the last segment is the key, everything before it is a
+  // modifier. Unknown segments are rejected rather than ignored: silently
+  // dropping `Cntrl` would send an unmodified key and look like the page
+  // ignored the shortcut.
+  const parts = String(spec || '').split('+').map((s) => s.trim()).filter(Boolean);
+  if (!parts.length) throw new Error('press needs a key (Enter, Tab, Escape, ArrowDown, Control+a, …)');
+  const rawKey = parts.pop();
+  const mods = {{ alt: false, ctrl: false, meta: false, shift: false }};
+  for (const m of parts) {{
+    const k = m.toLowerCase();
+    if (k === 'alt' || k === 'option') mods.alt = true;
+    else if (k === 'ctrl' || k === 'control') mods.ctrl = true;
+    else if (k === 'meta' || k === 'cmd' || k === 'command') mods.meta = true;
+    else if (k === 'shift') mods.shift = true;
+    else throw new Error('Unknown modifier: ' + m + ' (use Control / Shift / Alt / Meta)');
+  }}
+  const ALIASES = {{
+    esc: 'Escape', space: ' ', spacebar: ' ', return: 'Enter',
+    del: 'Delete', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
+    pageup: 'PageUp', pagedown: 'PageDown',
+  }};
+  const key = ALIASES[rawKey.toLowerCase()] || rawKey;
+  // keyCode is what older handlers actually read (`event.which` in jQuery).
+  const CODES = {{
+    Enter: 13, Tab: 9, Escape: 27, Backspace: 8, Delete: 46,
+    ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
+    Home: 36, End: 35, PageUp: 33, PageDown: 34, ' ': 32,
+  }};
+  const keyCode = CODES[key] || (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
+  const code = key === ' ' ? 'Space'
+    : /^[a-zA-Z]$/.test(key) ? 'Key' + key.toUpperCase()
+    : /^[0-9]$/.test(key) ? 'Digit' + key
+    : CODES[key] ? key : '';
+  const printable = key.length === 1 && !mods.ctrl && !mods.meta && !mods.alt;
+
+  if (typeof el.focus === 'function') {{ try {{ el.focus(); }} catch (e) {{ /* detached */ }} }}
+  const fire = (type, charCode) => {{
+    const init = {{
+      key: key, code: code, keyCode: keyCode, which: keyCode, charCode: charCode || 0,
+      altKey: mods.alt, ctrlKey: mods.ctrl, metaKey: mods.meta, shiftKey: mods.shift,
+      bubbles: true, cancelable: true, composed: true,
+    }};
+    let ev;
+    try {{ ev = new view.KeyboardEvent(type, init); }}
+    catch (e) {{ ev = new KeyboardEvent(type, init); }}
+    el.dispatchEvent(ev);
+    return ev;
+  }};
+  const down = fire('keydown', 0);
+  // A page that handled keydown (e.g. Enter-to-submit) must not also see a
+  // text-producing keypress — real keyboards skip it too.
+  if (!down.defaultPrevented && printable) fire('keypress', key.charCodeAt(0));
+  fire('keyup', 0);
+  if (el !== document.body) window.__hamunaFlash(el);
+  return {{
+    key: key,
+    target: el.tagName.toLowerCase(),
+    label: el === document.body ? undefined : window.__hamunaLabel(el),
+    selector: el === document.body ? undefined : (window.__hamunaCssPathDeep(el) || undefined),
+    defaultPrevented: down.defaultPrevented,
+  }};
+}})()"
+    )
+}
+
+/// Choose an option in a native `<select>`.
+///
+/// A `<select>` cannot be driven with `click`: the real dropdown is OS UI that
+/// no synthetic event opens, and the synthetic list items are not rendered in
+/// the DOM. Setting `selectedIndex` and dispatching `input` + `change` is the
+/// only path React / Vue controlled selects listen to.
+///
+/// Matching order is value → visible label (exact) → visible label (contains),
+/// so both `--value bj` and `--value "北京"` work. Custom dropdowns built from
+/// `<div role=option>` are deliberately rejected: they need `click`, and
+/// pretending to support them here would pick nothing.
+pub fn select_option_script(selector: &str, text: &str, value: &str) -> String {
+    let sel = js_string(selector);
+    let txt = js_string(text);
+    let val = js_string(value);
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  const el = window.__hamunaLocate({sel}, {txt});
+  const tag = el.tagName.toLowerCase();
+  if (tag !== 'select') {{
+    throw new Error('Not a native <select> (tag=' + tag + ') — for a custom dropdown run snapshot, then click its option');
+  }}
+  const want = String({val}).trim();
+  if (!want) throw new Error('select needs a value (option value or visible label)');
+  const norm = (s) => String(s == null ? '' : s).trim();
+  const opts = Array.from(el.options || []);
+  let idx = opts.findIndex((o) => norm(o.value) === want);
+  if (idx < 0) idx = opts.findIndex((o) => norm(o.text || o.label) === want);
+  if (idx < 0) idx = opts.findIndex((o) => norm(o.text || o.label).indexOf(want) !== -1);
+  if (idx < 0) {{
+    throw new Error('No <option> matches ' + want + '. Options: '
+      + opts.slice(0, 20).map((o) => norm(o.text || o.label)).join(' | '));
+  }}
+  const chosen = opts[idx];
+  const view = window.__hamunaOwnerWindow(el);
+  el.selectedIndex = idx;
+  el.dispatchEvent(new view.Event('input', {{ bubbles: true }}));
+  el.dispatchEvent(new view.Event('change', {{ bubbles: true }}));
+  window.__hamunaFlash(el);
+  return {{
+    tag: tag,
+    label: window.__hamunaLabel(el),
+    value: chosen.value,
+    text: norm(chosen.text || chosen.label),
+    index: idx,
+  }};
+}})()"
+    )
+}
+
+/// Move the pointer onto an element without pressing it.
+///
+/// Menus, tooltips and reveal-on-hover controls open on `mouseover` /
+/// `mouseenter`; `click` skips that state entirely. The sequence fires the
+/// bubbling pair and the non-bubbling pair separately (the spec distinguishes
+/// them, and component libraries listen to one or the other) followed by a
+/// move, which is what dismisses any previously hovered item.
+///
+/// A hover that opens a timed menu keeps its timer running after the eval
+/// returns — the agent should follow with `waitForSelector`, not a fixed
+/// sleep, before acting on what appeared.
+pub fn hover_script(selector: &str, text: &str) -> String {
+    let sel = js_string(selector);
+    let txt = js_string(text);
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  const el = window.__hamunaLocate({sel}, {txt});
+  const c = window.__hamunaCenter(el);
+  const view = c.view;
+  const P = view.PointerEvent || view.MouseEvent;
+  const fire = (type, Ctor, bubbles) => {{
+    let ev;
+    try {{
+      ev = new Ctor(type, {{ bubbles: bubbles, cancelable: true, composed: true, view, clientX: c.x, clientY: c.y, button: 0 }});
+    }} catch (e) {{
+      ev = new view.MouseEvent(type, {{ bubbles: bubbles, cancelable: true, composed: true, view, clientX: c.x, clientY: c.y }});
+    }}
+    el.dispatchEvent(ev);
+  }};
+  fire('pointerover', P, true);
+  fire('mouseover', view.MouseEvent, true);
+  fire('pointerenter', P, false);
+  fire('mouseenter', view.MouseEvent, false);
+  fire('pointermove', P, true);
+  fire('mousemove', view.MouseEvent, true);
+  window.__hamunaFlash(el);
+  return {{
+    tag: el.tagName.toLowerCase(),
+    label: window.__hamunaLabel(el),
+    selector: window.__hamunaCssPathDeep(el) || undefined,
+  }};
+}})()"
+    )
+}
+
+/// Double-click: two press/release pairs with an advancing `detail` count,
+/// followed by a `dblclick`.
+///
+/// The browser's own `dblclick` is derived from native clicks, so it never
+/// appears for synthetic ones; dispatching it explicitly is the only way to
+/// drive handlers that listen for it (rename-in-place, expand a row, open a
+/// file). `detail` advances 1 → 2 because libraries that count clicks ignore
+/// a second click that arrives as `detail: 1`.
+pub fn dblclick_script(selector: &str, text: &str) -> String {
+    let sel = js_string(selector);
+    let txt = js_string(text);
+    format!(
+        "{INSTALL_HELPERS} && (() => {{
+  const el = window.__hamunaLocate({sel}, {txt});
+  const c = window.__hamunaPress(el, 1);
+  const view = c.view;
+  const fire = (type, detail) => {{
+    let ev;
+    try {{
+      ev = new view.MouseEvent(type, {{ bubbles: true, cancelable: true, composed: true, view, clientX: c.x, clientY: c.y, button: 0, detail: detail }});
+    }} catch (e) {{
+      ev = new view.MouseEvent(type, {{ bubbles: true, cancelable: true, view, clientX: c.x, clientY: c.y, detail: detail }});
+    }}
+    el.dispatchEvent(ev);
+  }};
+  fire('click', 1);
+  window.__hamunaPress(el, 2);
+  fire('click', 2);
+  fire('dblclick', 2);
+  window.__hamunaFlash(el);
+  return {{
+    tag: el.tagName.toLowerCase(),
+    label: window.__hamunaLabel(el),
+    selector: window.__hamunaCssPathDeep(el) || undefined,
   }};
 }})()"
     )
@@ -1992,6 +2266,32 @@ mod tests {
         assert!(script.contains("keyCode: 13"), "{script}");
     }
 
+    /// Keys reach pages through `keydown`, but legacy handlers read
+    /// `keyCode` / `which`, and Enter-to-submit is the common case this verb
+    /// exists for. A script that only sets `key` would look right and do
+    /// nothing on exactly those forms.
+    #[test]
+    fn press_sends_a_real_key_event() {
+        let script = press_script("", "", "Enter");
+        assert!(script.contains("KeyboardEvent"), "{script}");
+        assert!(script.contains("keyCode: keyCode"), "{script}");
+        assert!(script.contains("Enter: 13"), "{script}");
+        // No target means the focused element, not a page-wide guess.
+        assert!(script.contains("document.activeElement"), "{script}");
+    }
+
+    /// A double click a page can recognise needs the count to advance; two
+    /// plain `click` events with the same detail are what libraries filter
+    /// out. `dblclick` itself never comes from synthetic clicks, so it must
+    /// be dispatched by name.
+    #[test]
+    fn dblclick_advances_the_click_count_and_fires_dblclick() {
+        let script = dblclick_script("", "Rename");
+        assert!(script.contains("__hamunaPress(el, 1)"), "{script}");
+        assert!(script.contains("__hamunaPress(el, 2)"), "{script}");
+        assert!(script.contains("'dblclick'"), "{script}");
+    }
+
     /// Text lookup finds buttons, but a textbox has no text to find — its
     /// "text" is its value, and an empty textbox has none. Without matching
     /// the placeholder / aria-label there is no way to say "the 作品描述 box".
@@ -2049,11 +2349,12 @@ mod tests {
 
     #[test]
     fn action_visuals_ride_the_helper_version() {
-        // The pointer + ripple replaced the old flash-only outline. A page
-        // that still has helper version 3 keeps the old look forever, because
-        // the installer is skipped once the marker matches — so the visuals
-        // and the version must move together.
-        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 4"));
+        // The pointer + ripple replaced the old flash-only outline, and the
+        // keyboard / hover / double-click helpers were added on top of it. A
+        // page that still has an older helper version never gets the new
+        // functions, because the installer is skipped once the marker
+        // matches — so the helpers and the version must move together.
+        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 5"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-cursor"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-ripple"));
     }
@@ -2073,6 +2374,11 @@ mod tests {
             document_html_script(),
             fields_script(),
             click_script("button", ""),
+            press_script("", "", "Enter"),
+            press_script("#q", "", "Control+a"),
+            select_option_script("select", "", "bj"),
+            hover_script("a", ""),
+            dblclick_script("", "Rename"),
             publish_wait_script("button", "发布"),
             publish_verdict_script(),
             fill_script("input", "", "hello"),

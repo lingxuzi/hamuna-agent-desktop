@@ -775,8 +775,9 @@ EOF
 ```
 
 `page` 上的方法：`snapshot({all})` / `read()` / `fields()` / `status()` / `eval(expr)` /
-`goto` / `newTab` / `click` / `fill` / `scroll` / `upload` / `tabs` / `selectTab` /
-`waitForSelector` / `waitForURL` / `waitForFunction` / `sleep`。`--timeout <秒>` 默认 180。
+`goto` / `newTab` / `click` / `fill` / `press` / `pressOn` / `selectOption` / `hover` /
+`dblclick` / `scroll` / `upload` / `tabs` / `selectTab` / `waitForSelector` / `waitForURL` /
+`waitForFunction` / `sleep`。`--timeout <秒>` 默认 180。
 **`submit` / `publish` / `download` / `image-data` / `login` 不在 `page` 上**——它们各有
 独立的审批闸，必须单独调用，不能塞进脚本绕过。
 
@@ -798,6 +799,11 @@ hamuna browser scroll --delta 800                # 触摸板：连续位移 800 
 hamuna browser scroll --to bottom                # 直接跳到可滚动区域的底部
 hamuna browser scroll --selector "#feed"         # 把某个元素滚进视野
 hamuna browser click --selector "#submit"        # 点 CSS 选择器命中的元素
+hamuna browser press --key Enter                 # 给当前焦点元素发一个按键（Enter / Tab / Escape / ArrowDown / Control+a）
+hamuna browser press --selector "#q" --key Control+a   # 指定目标（会先聚焦它）
+hamuna browser select-option --selector "#city" --value "北京"   # 原生 <select>（自定义下拉用 snapshot + click）
+hamuna browser hover --text "更多"                # 只悬停不点击：打开 hover 才出现的菜单 / 提示
+hamuna browser dblclick --text "未命名"           # 双击：就地重命名 / 展开行 / 打开
 hamuna browser click --text "Sign in"            # 点可见文字匹配的元素
 hamuna browser fill --selector "#q" --value "hamuna"
 hamuna browser fill --selector "#desc" --value-file ops/assets/a.publish.txt  # 多行文本走文件

@@ -40,8 +40,10 @@ export interface BrowserActionPayload {
   selector?: string;
   /** Visible text of the target element (used when `selector` is empty). */
   text?: string;
-  /** Value for `fill`. */
+  /** Value for `fill`, or the option to pick for `select-option`. */
   value?: string;
+  /** Key for `press`: `Enter`, `Tab`, `ArrowDown`, `Control+a`, … */
+  key?: string;
   /** Search query for `search`. */
   query?: string;
   /** Search engine for `search` ("bing" | "360" | "baidu"). Defaults to bing. */
@@ -612,6 +614,98 @@ export async function handleBrowserFill(payload: BrowserActionPayload): Promise<
 }
 
 /**
+ * `hamuna browser press` — one key to the focused element (or a named target).
+ *
+ * No target is the normal shape: the agent clicks / fills a textbox first,
+ * then presses Enter to submit it. `defaultPrevented` tells it whether the
+ * page consumed the key, so "nothing happened" can be distinguished from
+ * "the page handled it and decided to do nothing".
+ */
+export async function handleBrowserPress(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const key = typeof payload.key === 'string' ? payload.key.trim() : '';
+  if (!key) {
+    return {
+      success: false,
+      error: 'A key is required: pass --key <Enter|Tab|Escape|ArrowDown|Control+a>.',
+      suggestedCommand: 'hamuna browser press --key Enter',
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/press', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({
+    pressed: key,
+    tag: data.tag,
+    label: data.label,
+    selector: data.selector,
+    defaultPrevented: data.defaultPrevented === true,
+  });
+}
+
+/**
+ * `hamuna browser select-option` — pick an option in a native `<select>`.
+ *
+ * Custom dropdowns are rejected by the page script rather than silently
+ * selecting nothing; the suggestion is to snapshot and click the option.
+ */
+export async function handleBrowserSelectOption(
+  payload: BrowserActionPayload,
+): Promise<AdminResponse> {
+  if (!payload.selector && !payload.text) {
+    return {
+      success: false,
+      error: 'A target is required: pass --selector <css> or --text <visible label>.',
+    };
+  }
+  if (typeof payload.value !== 'string' || !payload.value.trim()) {
+    return {
+      success: false,
+      error: 'An option is required: pass --value <option value or visible label>.',
+      suggestedCommand: 'hamuna browser select-option --selector "#city" --value "北京"',
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/select-option', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({
+    selected: data.text,
+    value: data.value,
+    label: data.label,
+    index: data.index,
+  });
+}
+
+/** `hamuna browser hover` — open hover-only UI (menus, tooltips). */
+export async function handleBrowserHover(payload: BrowserActionPayload): Promise<AdminResponse> {
+  if (!payload.selector && !payload.text) {
+    return {
+      success: false,
+      error: 'A target is required: pass --selector <css> or --text <visible label>.',
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/hover', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({ hovered: true, tag: data.tag, label: data.label, selector: data.selector });
+}
+
+/** `hamuna browser dblclick` — rename-in-place, expand a row, open a file. */
+export async function handleBrowserDblclick(
+  payload: BrowserActionPayload,
+): Promise<AdminResponse> {
+  if (!payload.selector && !payload.text) {
+    return {
+      success: false,
+      error: 'A target is required: pass --selector <css> or --text <visible label>.',
+    };
+  }
+  const { response, error } = await callBrowser('/api/browser/dblclick', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({ doubleClicked: true, tag: data.tag, label: data.label, selector: data.selector });
+}
+
+/**
  * `hamuna browser fields` — the page's visible form fields and buttons, each
  * with a CSS selector that resolves to it.
  *
@@ -1113,6 +1207,14 @@ export async function handleBrowserAction(
       return handleBrowserScroll(payload);
     case 'fill':
       return handleBrowserFill(payload);
+    case 'press':
+      return handleBrowserPress(payload);
+    case 'select-option':
+      return handleBrowserSelectOption(payload);
+    case 'hover':
+      return handleBrowserHover(payload);
+    case 'dblclick':
+      return handleBrowserDblclick(payload);
     case 'upload':
       return handleBrowserUpload(payload);
     case 'fields':
@@ -1128,7 +1230,7 @@ export async function handleBrowserAction(
     default:
       return {
         success: false,
-        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | snapshot | eval | search | click | scroll | fill | upload | fields | net | download | submit | publish | images | image-data | login.`,
+        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | snapshot | eval | search | click | press | select-option | hover | dblclick | scroll | fill | upload | fields | net | download | submit | publish | images | image-data | login.`,
       };
   }
 }

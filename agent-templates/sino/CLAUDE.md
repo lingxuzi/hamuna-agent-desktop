@@ -104,6 +104,10 @@ hamuna browser eval --expr "<js>"      # 页面里跑一条同步表达式，返
 cat probe.js | hamuna browser eval --stdin   # 含引号换行时走 stdin
 hamuna browser scroll --down 3         # --up N / --delta 800 / --to bottom / --selector <css>
 hamuna browser click --selector <css>  # 或 --text "<可见文字>"
+hamuna browser press --key Enter       # 给焦点元素发键（--selector/--text 可指定目标；支持 Control+a 这类组合）
+hamuna browser select-option --selector "#city" --value "北京"   # 原生下拉框
+hamuna browser hover --text "更多"     # 只悬停，打开 hover 菜单
+hamuna browser dblclick --text "…"     # 双击
 hamuna browser fill --selector <css> --value "…"   # 多行走 --value-file <path>
 hamuna browser upload --selector <css> --file <path>
 hamuna browser fields                  # 列出可见控件 + 可用的选择器

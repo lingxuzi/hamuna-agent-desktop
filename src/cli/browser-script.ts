@@ -217,6 +217,39 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
       return action('browser/fill', { ...targetPayload(target), value: String(value) });
     },
 
+    /**
+     * Send one key to the element that currently has focus. The common shape
+     * is `fill(...)` then `press('Enter')` — a search box that submits on
+     * Enter has no button to click.
+     */
+    async press(key: string): Promise<Json> {
+      const hit = await action('browser/press', { key: String(key) });
+      if (hit.defaultPrevented === false) {
+        log(`(warning) press ${key}: nothing on the page consumed the key`);
+      }
+      return hit;
+    },
+
+    /** Send one key to a specific target (it is focused first). */
+    async pressOn(target: string, key: string): Promise<Json> {
+      return action('browser/press', { ...targetPayload(target), key: String(key) });
+    },
+
+    /** Pick an option in a native `<select>`, by value or visible label. */
+    async selectOption(target: string, value: string): Promise<Json> {
+      return action('browser/select-option', { ...targetPayload(target), value: String(value) });
+    },
+
+    /** Move the pointer onto a target so hover-only menus open. */
+    async hover(target: string): Promise<Json> {
+      return action('browser/hover', targetPayload(target));
+    },
+
+    /** Double-click a target (rename-in-place, expand, open). */
+    async dblclick(target: string): Promise<Json> {
+      return action('browser/dblclick', targetPayload(target));
+    },
+
     async scroll(options: {
       /** Trackpad pixels (positive = down). */
       delta?: number;

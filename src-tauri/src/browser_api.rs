@@ -198,9 +198,12 @@ pub struct BrowserRequest {
     /// Visible text of the target element (used when `selector` is empty).
     #[serde(default)]
     pub text: String,
-    /// Value for `fill`.
+    /// Value for `fill`, or the option to pick for `select-option`.
     #[serde(default)]
     pub value: String,
+    /// Key for `press`: `Enter`, `Tab`, `ArrowDown`, `Control+a`, …
+    #[serde(default)]
+    pub key: String,
     /// Search query for `search`.
     #[serde(default)]
     pub query: String,
@@ -2134,6 +2137,141 @@ pub async fn browser_fill_handler(Json(input): Json<BrowserRequest>) -> Json<ser
             emit_agent_action(
                 &input.session_id,
                 "fill",
+                target,
+                Some(if input.selector.is_empty() {
+                    &input.text
+                } else {
+                    &input.selector
+                }),
+            );
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
+/// `POST /api/browser/press` — send one key (optionally with modifiers) to an
+/// element, or to whatever is focused when no target is given.
+pub async fn browser_press_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    if input.key.trim().is_empty() {
+        return Json(
+            serde_json::to_value(BrowserResponse::err(
+                "press needs a key: Enter, Tab, Escape, ArrowDown, Control+a, …".to_string(),
+            ))
+            .unwrap_or_default(),
+        );
+    }
+
+    let script = browser_agent::press_script(&input.selector, &input.text, &input.key);
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            let target = data
+                .get("label")
+                .and_then(|v| v.as_str())
+                .unwrap_or(&input.key);
+            emit_agent_action(
+                &input.session_id,
+                "press",
+                target,
+                Some(if input.selector.is_empty() {
+                    &input.text
+                } else {
+                    &input.selector
+                }),
+            );
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
+/// `POST /api/browser/select-option` — pick an option in a native `<select>`.
+pub async fn browser_select_option_handler(
+    Json(input): Json<BrowserRequest>,
+) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let script = browser_agent::select_option_script(&input.selector, &input.text, &input.value);
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            let target = data
+                .get("label")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            emit_agent_action(
+                &input.session_id,
+                "select-option",
+                target,
+                Some(if input.selector.is_empty() {
+                    &input.text
+                } else {
+                    &input.selector
+                }),
+            );
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
+/// `POST /api/browser/hover` — move the pointer onto an element without
+/// pressing it (menus and tooltips open on hover, never on click).
+pub async fn browser_hover_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let script = browser_agent::hover_script(&input.selector, &input.text);
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            let target = data
+                .get("label")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            emit_agent_action(
+                &input.session_id,
+                "hover",
+                target,
+                Some(if input.selector.is_empty() {
+                    &input.text
+                } else {
+                    &input.selector
+                }),
+            );
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
+/// `POST /api/browser/dblclick` — two advancing presses plus a `dblclick`.
+pub async fn browser_dblclick_handler(
+    Json(input): Json<BrowserRequest>,
+) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let script = browser_agent::dblclick_script(&input.selector, &input.text);
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            let target = data
+                .get("label")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            emit_agent_action(
+                &input.session_id,
+                "dblclick",
                 target,
                 Some(if input.selector.is_empty() {
                     &input.text

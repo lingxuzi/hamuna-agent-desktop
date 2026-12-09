@@ -61,7 +61,7 @@
  *
  * `submit` and `publish` are intentionally absent — see the module doc.
  */
-export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'snapshot', 'search', 'click', 'scroll', 'fill', 'upload', 'fields', 'net'] as const;
+export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'snapshot', 'search', 'click', 'press', 'select-option', 'hover', 'dblclick', 'scroll', 'fill', 'upload', 'fields', 'net'] as const;
 
 /**
  * The browser actions that need the user's explicit approval.
@@ -394,7 +394,45 @@ export function isBrowserCommandAutoAllowed(command: string): boolean {
     }
 
     case 'click':
+    case 'hover':
+    case 'dblclick':
+      // Same class as `click`: a pointer gesture inside the page, no data
+      // leaves it. `hover` and `dblclick` exist so the agent stops faking
+      // them with `eval`, which would prompt on every menu open.
       return rest.length === 0 && parseTargetFlags(flags, false) !== null;
+
+    case 'press': {
+      // A target is optional here (no target = the focused element), so the
+      // shape is: at most one of selector/text, exactly one `--key`.
+      if (rest.length !== 0) return false;
+      let key: string | undefined;
+      const targetFlags = new Map<string, string | true>();
+      for (const [flag, value] of flags) {
+        if (flag === 'key') {
+          if (typeof value !== 'string' || !value.trim() || key !== undefined) return false;
+          key = value;
+        } else {
+          targetFlags.set(flag, value);
+        }
+      }
+      if (key === undefined) return false;
+      if (targetFlags.size === 0) return true;
+      return parseTargetFlags(targetFlags, false) !== null;
+    }
+
+    case 'select-option': {
+      // A `<select>` change is local form state: it can flip a shipping method
+      // or a publish destination, but nothing leaves the page until `submit` /
+      // `publish`, which keep their own gates.
+      if (rest.length !== 0) return false;
+      const targetFlags = parseTargetFlags(flags, true);
+      return (
+        targetFlags !== null &&
+        targetFlags.valueFile === undefined &&
+        typeof targetFlags.value === 'string' &&
+        targetFlags.value.trim() !== ''
+      );
+    }
 
     case 'scroll':
       // Scrolling moves what the user sees but reaches nothing outside the
