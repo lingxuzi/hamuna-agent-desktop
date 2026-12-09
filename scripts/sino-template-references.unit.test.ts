@@ -1571,8 +1571,12 @@ describe('开新轮之前的收尾闸', () => {
     expect(pipeline).toContain('不知道，有人在');
     expect(pipeline).toContain('**停下问人**');
 
-    // 无人值守没人可问。这里不许自选「作废」—— 那是替人丢掉一轮。
-    expect(pipeline).toMatch(/不新开也不作废/);
+    // 无人值守从不新开 run，所以这一档没有「叠着开」的问题；它的 run 结束时也回写结论，
+    // 不会在下次有人会话时被这道闸拦下。
+    expect(pipeline).toContain('无人值守这一档根本不进入上面两步');
+    expect(pipeline).toMatch(/结束时照常回写 `conclusion`/);
+    // 续跑覆盖 sources 会抹掉「当初为什么这么选」，那是 run 存在的理由。
+    expect(pipeline).toMatch(/续跑不碰 `sources`/);
 
     // 自动加载的那一层也得有这条闸，否则只在跑一轮时才读到 skill。
     const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
