@@ -2169,6 +2169,13 @@ Commands:
   status                     Show the current page (title / url / readyState)
   open <url>                 Navigate to a URL (opens the browser panel if needed)
   read                       Read the current page as markdown
+  snapshot                   The actionable elements of the viewport as a
+                             compact outline, each with an @N ref (--all
+                             includes off-screen nodes). Read-only
+  script <file> | --stdin    Run several actions in ONE process: top-level
+                             await works, page.click('@N') uses the latest
+                             snapshot's refs, waitForSelector / waitForURL
+                             replace fixed sleeps. Asks for approval once
   eval --expr <js>           Run one JS expression in the page, print its value
                              (--stdin reads the expression from stdin; the
                              expression must be a single synchronous expression)
@@ -2219,13 +2226,18 @@ Options:
   --min-followers <n>        bench-find: 粉丝数门槛（默认 1000000）
   --min-likes <n>            bench-find: 最近 N 条点赞均值门槛（默认 500）
   --sample-size <n>          bench-find: 算均值的作品条数（默认 10）
+  --all                      snapshot: include off-screen nodes (costlier)
+  --file <path>              script: read the script from this file
+  --timeout <seconds>        script: whole-script ceiling (default 180)
   --json                     Machine-readable output
 
 Notes:
   The browser panel is shared with the user — the Agent drives the very
   window the user is looking at. Navigation, clicking and filling are
   automatic; 'submit' asks the user for approval first, because it is an
-  externally-visible action (an order, a post, a message).
+  externally-visible action (an order, a post, a message). 'script' asks once
+  for the whole script, and its page API does NOT expose submit / publish /
+  download — those stay separate verbs behind their own gates.
 
   'search' runs in that same window: the engine's result page is rendered by
   a real browser (JS runs, bot challenges resolve) and the user's cookies

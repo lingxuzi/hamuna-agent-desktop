@@ -28,6 +28,7 @@ import {
   type BrowserBounds,
 } from '@/components/browserConstants';
 import { useBrowserOverlayGuard } from '@/hooks/useBrowserOverlayGuard';
+import { isTauriEnvironment } from '@/utils/browserMock';
 import { useToast } from '@/components/Toast';
 import Tip from '@/components/Tip';
 
@@ -171,6 +172,49 @@ export default function BrowserPanel({
 
   const onBrowserCreatedRef = useRef(onBrowserCreated);
   useEffect(() => { onBrowserCreatedRef.current = onBrowserCreated; }, [onBrowserCreated]);
+
+  // ── Agent action indicator ──
+  //
+  // Rust emits `browser:agent-action` after every successful agent-driven
+  // action. Tool calls are invisible to the user, so without this the page
+  // simply changes by itself — and a click that landed on the wrong element
+  // is indistinguishable from a broken app. Transient by design: it names the
+  // action for a moment, then gets out of the way.
+  const [agentAction, setAgentAction] = useState<{ action: string; label: string } | null>(null);
+  const agentActionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!sessionId || !isTauriEnvironment()) return;
+    const ac = new AbortController();
+    void listenWithCleanup<{ sessionId?: string; action?: string; label?: string }>(
+      'browser:agent-action',
+      (event) => {
+        const payload = event.payload;
+        if (!payload || payload.sessionId !== sessionId) return;
+        const actionName = typeof payload.action === 'string' ? payload.action : '';
+        if (!actionName) return;
+        setAgentAction({
+          action: actionName,
+          label: typeof payload.label === 'string' ? payload.label : '',
+        });
+        // A new action replaces the old one and restarts the clock: during a
+        // script the panel gets one event per step, and the label should
+        // always describe the step that just ran.
+        if (agentActionTimerRef.current) clearTimeout(agentActionTimerRef.current);
+        agentActionTimerRef.current = setTimeout(() => {
+          agentActionTimerRef.current = null;
+          setAgentAction(null);
+        }, 2500);
+      },
+      ac.signal,
+    );
+    return () => {
+      ac.abort();
+      if (agentActionTimerRef.current) {
+        clearTimeout(agentActionTimerRef.current);
+        agentActionTimerRef.current = null;
+      }
+    };
+  }, [sessionId]);
 
   // Mount-tracking ref to gate post-resolve setState in async chains, guarding
   // the close→reopen race where an unmounted instance's create promise still
@@ -636,6 +680,12 @@ export default function BrowserPanel({
     }
   };
 
+  const agentActionVerb = agentAction
+    ? t(`browserPanel.agentAction.${agentAction.action}`, {
+        defaultValue: t('browserPanel.agentAction.act'),
+      })
+    : '';
+
   return (
     <div className="flex h-full flex-col">
       {/* Tab strip — one native webview per tab, frontmost one on screen */}
@@ -761,6 +811,23 @@ export default function BrowserPanel({
             <X className="h-3.5 w-3.5" />
           </button>
         </Tip>
+
+        {/* Agent action pill — overlays the URL bar for a couple of seconds.
+            `pointer-events-none`: it must never take a click away from the
+            toolbar under it. */}
+        {agentAction && (
+          <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 flex h-6 max-w-[60%] -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full bg-[var(--ink)] px-2.5 text-xs text-[var(--paper)] shadow-md">
+            <Loader2 className="h-3 w-3 flex-shrink-0 animate-spin" />
+            <span className="truncate">
+              {agentAction.label
+                ? t('browserPanel.agentAction.withTarget', {
+                    verb: agentActionVerb,
+                    target: agentAction.label,
+                  })
+                : t('browserPanel.agentAction.alone', { verb: agentActionVerb })}
+            </span>
+          </div>
+        )}
 
         {/* Loading progress indicator */}
         {isLoading && (

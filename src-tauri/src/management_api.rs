@@ -208,6 +208,10 @@ pub async fn start_management_api() -> Result<u16, String> {
             post(crate::browser_api::browser_read_handler),
         )
         .route(
+            "/api/browser/snapshot",
+            post(crate::browser_api::browser_snapshot_handler),
+        )
+        .route(
             "/api/browser/eval",
             post(crate::browser_api::browser_eval_handler),
         )

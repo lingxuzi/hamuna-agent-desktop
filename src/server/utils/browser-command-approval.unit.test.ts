@@ -121,6 +121,26 @@ describe('isBrowserCommandAutoAllowed', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser net extra')).toBe(false);
   });
 
+  it('allows snapshot: a fixed read-only walk that reports what can be acted on', () => {
+    expect(isBrowserCommandAutoAllowed('hamuna browser snapshot')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --all')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --json')).toBe(true);
+  });
+
+  it('rejects a snapshot shape the CLI itself would reject', () => {
+    // `--all` is presence-only; a value means the flag map is not what the CLI
+    // will see, so the shape check refuses rather than guessing.
+    expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --all true')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser snapshot --force')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser snapshot extra')).toBe(false);
+  });
+
+  it('keeps script out of the auto-allow list — one approval per script', () => {
+    expect(isBrowserCommandAutoAllowed('hamuna browser script ./flow.js')).toBe(false);
+    // Heredoc form carries newlines, which the tokenizer refuses outright.
+    expect(isBrowserCommandAutoAllowed("hamuna browser script --stdin <<'EOF'\nawait page.snapshot();\nEOF")).toBe(false);
+  });
+
   it('rejects a click or fill with no target', () => {
     expect(isBrowserCommandAutoAllowed('hamuna browser click')).toBe(false);
     expect(isBrowserCommandAutoAllowed('hamuna browser fill --value "x"')).toBe(false);

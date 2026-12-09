@@ -39,6 +39,7 @@ const {
   handleBrowserNet,
   handleBrowserPublish,
   handleBrowserScroll,
+  handleBrowserSnapshot,
 } = await import('./browser-api');
 
 describe('browser workspace plumbing', () => {
@@ -279,6 +280,53 @@ describe('browser net', () => {
     const res = await handleBrowserAction('net', { match: 'aweme/post' });
     expect(res.success).toBe(true);
     expect(managementApi.mock.calls[0][0]).toBe('/api/browser/net');
+  });
+});
+
+describe('browser snapshot', () => {
+  beforeEach(() => {
+    managementApi.mockReset();
+    managementApi.mockResolvedValue({
+      ok: true,
+      data: {
+        url: 'https://example.com/editor',
+        title: 'Editor',
+        text: 'url https://example.com/editor — Editor\n@1 textbox "标题"\n@2 button "发布"',
+        count: 2,
+        offscreen: 7,
+        truncated: false,
+        refs: { '@1': '#title', '@2': '#publish' },
+      },
+    });
+  });
+
+  // text 是给模型读的，refs 是给脚本解析 `@N` 的。两者必须一起回来 ——
+  // 只有 text，agent 拿到编号也无从点击；只有 refs，agent 不知道编号是什么。
+  it('把 text 和 refs 一起带回来，不做 markdown 转换', async () => {
+    const res = await handleBrowserSnapshot({});
+    expect(res.success).toBe(true);
+    const [path, method] = managementApi.mock.calls[0];
+    expect(path).toBe('/api/browser/snapshot');
+    expect(method).toBe('POST');
+    expect(res.data).toMatchObject({
+      count: 2,
+      offscreen: 7,
+      refs: { '@1': '#title', '@2': '#publish' },
+    });
+    expect((res.data as Record<string, unknown>)?.text).toContain('@2 button');
+  });
+
+  it('--all 走 full_page（Rust 的字段名），不是 fullPage', async () => {
+    await handleBrowserSnapshot({ fullPage: true });
+    const body = managementApi.mock.calls[0][2];
+    expect(body.full_page).toBe(true);
+    expect(body).not.toHaveProperty('fullPage');
+  });
+
+  it('dispatch 认识 snapshot —— CLI 的 browser/snapshot 路由必须落到这里', async () => {
+    const res = await handleBrowserAction('snapshot', {});
+    expect(res.success).toBe(true);
+    expect(managementApi.mock.calls[0][0]).toBe('/api/browser/snapshot');
   });
 });
 

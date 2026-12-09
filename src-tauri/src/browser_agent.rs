@@ -33,8 +33,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 2) {
-    window.__hamunaAgentHelpers = 2;
+  if (window.__hamunaAgentHelpers !== 3) {
+    window.__hamunaAgentHelpers = 3;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -78,6 +78,37 @@ const INSTALL_HELPERS: &str = r#"
     };
     const __hamunaAttr = (el, name) => {
       try { return el.getAttribute(name); } catch (e) { return null; }
+    };
+
+    // Draw a short-lived outline around the element the agent is about to
+    // touch. Purely cosmetic: every step is guarded so a page that blocks
+    // fixed-position overlays (CSP style-src does not apply to inline style
+    // attributes, but a `pointer-events: none` removal still can fail on a
+    // detached document) never turns a working click into an error.
+    //
+    // `position: fixed` resolves against the viewport of the document the
+    // box is appended to — which is exactly the space `getBoundingClientRect`
+    // reported, including inside a same-origin frame.
+    const __hamunaFlash = (el) => {
+      try {
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (!r || r.width <= 0 || r.height <= 0) return;
+        const doc = el.ownerDocument || document;
+        const host = doc.body || doc.documentElement;
+        if (!host) return;
+        const box = doc.createElement('div');
+        box.setAttribute('data-hamuna-flash', '');
+        box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;'
+          + 'left:' + (r.left - 3) + 'px;top:' + (r.top - 3) + 'px;'
+          + 'width:' + (r.width + 6) + 'px;height:' + (r.height + 6) + 'px;'
+          + 'border:2px solid #4f8cff;border-radius:6px;'
+          + 'box-shadow:0 0 0 4px rgba(79,140,255,0.25);opacity:1;'
+          + 'transition:opacity 0.9s ease-out;';
+        host.appendChild(box);
+        setTimeout(() => { box.style.opacity = '0'; }, 350);
+        setTimeout(() => { try { box.remove(); } catch (e) { /* detached */ } }, 1400);
+      } catch (e) { /* cosmetic only */ }
     };
 
     // ── The deep tree ─────────────────────────────────────────
@@ -377,6 +408,8 @@ const INSTALL_HELPERS: &str = r#"
     window.__hamunaLabel = __hamunaLabel;
     window.__hamunaOwnerWindow = __hamunaOwnerWindow;
     window.__hamunaFileInputCount = __hamunaFileInputCount;
+    window.__hamunaFrameDoc = __hamunaFrameDoc;
+    window.__hamunaFlash = __hamunaFlash;
   }
   return true;
 })()
@@ -604,6 +637,7 @@ pub fn click_script(selector: &str, text: &str) -> String {
   fire('pointerup', P, 0);
   fire('mouseup', view.MouseEvent, 0);
   el.click();
+  window.__hamunaFlash(el);
   return {{
     tag,
     label: hit.label,
@@ -787,6 +821,211 @@ pub fn page_snapshot_script() -> String {
     )
 }
 
+/// A compact, actionable outline of the page: every visible interactive
+/// element gets a `@N` ref, and headings / leaf text give enough context to
+/// tell the controls apart.
+///
+/// WHY THIS EXISTS
+/// ---------------
+/// `read` returns the whole document as markdown — good for reading an
+/// article, useless for acting: it says "发布" appears in the text, not which
+/// element to click. So the agent guessed with `click --text`, and a guess on
+/// a toolbar wrapper hit the wrong node. `fields` covers form controls only.
+/// This is the missing "here is what you can act on" view, and the `@N` refs
+/// are the stable handles the agent quotes back to `click` / `fill`.
+///
+/// Viewport-only by default: a full-page dump of a long feed costs thousands
+/// of tokens and buries the controls that are actually on screen. `--all`
+/// widens it; the trailing `[more: N …]` line tells the agent what it is
+/// missing either way.
+///
+/// Only elements that resolve to a `>>>`-deep selector get a ref — a node
+/// inside a cross-origin frame is listed as a boundary marker instead, so the
+/// agent never receives a handle that silently resolves to the wrong element.
+pub fn snapshot_script(full_page: bool) -> String {
+    let full = if full_page { "true" } else { "false" };
+    format!(
+        r#"{INSTALL_HELPERS} && (() => {{
+  const FULL = {full};
+  const MAX_NODES = 200;
+  const MAX_CHARS = 8000;
+  const MAX_VISITED = 5000;
+  const INTERACTIVE = 'a,button,input,textarea,select,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=combobox],[role=menuitem],[role=option],[contenteditable],[onclick]';
+  const SKIP = {{ script: 1, style: 1, noscript: 1, template: 1, svg: 1, head: 1, meta: 1, link: 1, option: 1 }};
+  const TEXT_TAGS = {{ p: 1, li: 1, td: 1, th: 1, dd: 1, dt: 1, blockquote: 1, figcaption: 1, caption: 1, label: 1, div: 1, span: 1, em: 1, b: 1, strong: 1, small: 1, time: 1 }};
+
+  const lines = [];
+  const refs = {{}};
+  let chars = 0;
+  let refCount = 0;
+  let offscreen = 0;
+  let visited = 0;
+  let truncated = false;
+
+  const clean = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+  const q = (v, max) => JSON.stringify(clean(v, max));
+
+  const emit = (line) => {{
+    if (lines.length >= MAX_NODES || chars + line.length > MAX_CHARS) {{ truncated = true; return; }}
+    lines.push(line);
+    chars += line.length + 1;
+  }};
+
+  const styleHidden = (el) => {{
+    try {{
+      const st = window.__hamunaOwnerWindow(el).getComputedStyle(el);
+      return st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0';
+    }} catch (e) {{ return false; }}
+  }};
+
+  const inViewport = (el) => {{
+    if (FULL) return true;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const win = window.__hamunaOwnerWindow(el);
+    return r.bottom > 0 && r.top < win.innerHeight && r.right > 0 && r.left < win.innerWidth;
+  }};
+
+  const roleOf = (el) => {{
+    const tag = el.tagName.toLowerCase();
+    const role = String(el.getAttribute('role') || '').toLowerCase();
+    if (role) return role;
+    if (tag === 'a') return 'link';
+    if (tag === 'button' || tag === 'summary') return 'button';
+    if (tag === 'select') return 'combobox';
+    if (tag === 'textarea') return 'textbox';
+    if (el.isContentEditable) return 'editable';
+    if (tag === 'input') {{
+      const t = String(el.getAttribute('type') || '').toLowerCase();
+      if (t === 'checkbox') return 'checkbox';
+      if (t === 'radio') return 'radio';
+      if (t === 'file') return 'file';
+      if (t === 'submit' || t === 'button' || t === 'reset') return 'button';
+      return 'textbox';
+    }}
+    return 'clickable';
+  }};
+
+  // The name a human would use to recognize the control. `__hamunaLabel`
+  // answers with the VALUE for inputs — empty for the textbox the agent most
+  // needs to find — so fields fall back to placeholder / name.
+  const nameOf = (el) => {{
+    const aria = clean(el.getAttribute('aria-label'), 80);
+    if (aria) return aria;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'input' || tag === 'textarea') {{
+      const ph = clean(el.getAttribute('placeholder') || el.getAttribute('aria-placeholder'), 80);
+      const nm = clean(el.getAttribute('name'), 80);
+      const t = String(el.getAttribute('type') || '').toLowerCase();
+      if (t === 'checkbox' || t === 'radio' || t === 'file' || t === 'submit' || t === 'button') {{
+        return nm || ph || clean(el.value, 80);
+      }}
+      return ph || nm || clean(el.value, 80);
+    }}
+    return window.__hamunaLabel(el);
+  }};
+
+  const describe = (el) => {{
+    const tag = el.tagName.toLowerCase();
+    const role = roleOf(el);
+    let out = role + ' ' + q(nameOf(el), 80);
+    if (tag === 'input' || tag === 'textarea') {{
+      if (role === 'checkbox' || role === 'radio') {{
+        out += el.checked ? ' checked' : ' unchecked';
+      }} else if (role !== 'file') {{
+        const v = clean(el.value, 40);
+        if (v) out += ' value=' + q(v, 40);
+      }}
+    }} else if (tag === 'select') {{
+      const opt = el.options && el.options[el.selectedIndex];
+      out += ' value=' + q(opt ? opt.textContent : '', 40);
+    }}
+    if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') out += ' disabled';
+    return out;
+  }};
+
+  // `suppress` = an ancestor already owns this subtree's text (an interactive
+  // label, a heading). Without it every button's inner spans would print the
+  // same words again, and the budget would be spent on repetition.
+  const walk = (el, suppress) => {{
+    if (!el || el.nodeType !== 1) return;
+    if (visited >= MAX_VISITED) {{ truncated = true; return; }}
+    visited += 1;
+    const tag = el.tagName.toLowerCase();
+    if (SKIP[tag] || el.hidden === true) return;
+    if (tag === 'input' && String(el.getAttribute('type') || '').toLowerCase() === 'hidden') return;
+    if (styleHidden(el)) return;
+
+    let interactive = false;
+    try {{ interactive = el.matches(INTERACTIVE); }} catch (e) {{ interactive = false; }}
+
+    if (interactive) {{
+      if (window.__hamunaVisible(el)) {{
+        if (!inViewport(el)) {{
+          offscreen += 1;
+        }} else {{
+          const selector = window.__hamunaCssPathDeep(el);
+          if (selector) {{
+            refCount += 1;
+            const ref = '@' + refCount;
+            refs[ref] = selector;
+            emit(ref + ' ' + describe(el));
+          }} else {{
+            emit(describe(el));
+          }}
+        }}
+      }}
+    }} else if (!suppress) {{
+      if (tag === 'img') {{
+        const alt = clean(el.getAttribute('alt'), 80);
+        if (alt) emit('img ' + q(alt, 80));
+      }} else if (/^h[1-6]$/.test(tag)) {{
+        const t = clean(el.textContent, 120);
+        if (t) emit('heading ' + q(t, 120));
+      }} else if (el.children.length === 0 && TEXT_TAGS[tag]) {{
+        const t = clean(el.textContent, 120);
+        if (t) emit('text ' + q(t, 120));
+      }}
+    }}
+
+    const childSuppress = suppress || interactive || /^h[1-6]$/.test(tag);
+
+    if (el.shadowRoot) {{
+      for (const c of el.shadowRoot.children) walk(c, childSuppress);
+    }}
+
+    if (tag === 'iframe' || tag === 'frame') {{
+      const doc = window.__hamunaFrameDoc(el);
+      if (doc && doc.documentElement) {{
+        walk(doc.documentElement, childSuppress);
+      }} else if (window.__hamunaVisible(el)) {{
+        emit('[iframe: cross-origin — its content cannot be read]');
+      }}
+      return;
+    }}
+
+    for (const c of el.children) walk(c, childSuppress);
+  }};
+
+  if (document.documentElement) walk(document.documentElement, false);
+
+  const notes = [];
+  if (truncated) notes.push('[truncated at ' + lines.length + ' nodes — act on the refs listed, or narrow the page first]');
+  if (offscreen > 0) notes.push('[more: ' + offscreen + ' elements outside the viewport — scroll or pass --all]');
+  const body = lines.join('\n') + (notes.length ? '\n' + notes.join('\n') : '');
+  return {{
+    url: location.href,
+    title: document.title || '',
+    count: refCount,
+    offscreen,
+    truncated,
+    refs,
+    text: 'url ' + location.href + (document.title ? ' — ' + document.title : '') + '\n' + body,
+  }};
+}})()"#
+    )
+}
+
 /// Fill an input / textarea / contenteditable element.
 ///
 /// Dispatches `input` and `change` events so frameworks with controlled
@@ -820,6 +1059,7 @@ pub fn fill_script(selector: &str, text: &str, value: &str) -> String {
   }}
   el.dispatchEvent(new view.Event('input', {{ bubbles: true }}));
   el.dispatchEvent(new view.Event('change', {{ bubbles: true }}));
+  window.__hamunaFlash(el);
   return {{ tag, label: window.__hamunaLabel(el) }};
 }})()"
     )
@@ -1731,6 +1971,8 @@ mod tests {
         for script in [
             page_state_script(),
             page_snapshot_script(),
+            snapshot_script(false),
+            snapshot_script(true),
             document_html_script(),
             fields_script(),
             click_script("button", ""),
@@ -1758,6 +2000,21 @@ mod tests {
             // A Promise would serialize to `{}` — the scripts stay synchronous.
             assert!(!script.contains("await"), "{script}");
         }
+    }
+
+    /// The snapshot is the agent's action view: every actionable element must
+    /// come back with a ref the next `click` can use, and anything it cannot
+    /// reach must say so rather than looking complete.
+    #[test]
+    fn snapshot_hands_out_refs_and_admits_boundaries() {
+        let visible = snapshot_script(false);
+        assert!(visible.contains("refs[ref] = selector"), "{visible}");
+        assert!(visible.contains("outside the viewport"), "{visible}");
+        assert!(visible.contains("cross-origin"), "{visible}");
+        assert!(visible.contains("const FULL = false"), "{visible}");
+
+        let full = snapshot_script(true);
+        assert!(full.contains("const FULL = true"), "{full}");
     }
 
     /// Is `script` one expression rather than a statement list?

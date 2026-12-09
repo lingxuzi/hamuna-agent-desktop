@@ -66,6 +66,8 @@ export interface BrowserActionPayload {
   delta?: number;
   /** Scroll destination for `scroll`: "top" or "bottom". */
   to?: string;
+  /** Include off-screen nodes in a `snapshot` (`--all`). */
+  fullPage?: boolean;
   /**
    * Workspace whose browser profile to use **when a browser has to be
    * created** for this request.
@@ -275,6 +277,7 @@ async function callBrowser(
     if (typeof payload.tab === 'number') body.tab = payload.tab;
     if (typeof payload.delta === 'number') body.delta = payload.delta;
     if (payload.newTab) body.new_tab = true;
+    if (payload.fullPage) body.full_page = true;
     // Multi-file upload: an array does not survive the string filter above.
     // POST only, like `file` — paths do not belong in a logged query string.
     if (method === 'POST' && Array.isArray(payload.files) && payload.files.length) {
@@ -435,6 +438,31 @@ export async function handleBrowserRead(payload: BrowserActionPayload): Promise<
   return ok({
     markdown: html ? htmlToMarkdown(html) : '',
     url: typeof response.url === 'string' ? response.url : '',
+  });
+}
+
+/**
+ * `hamuna browser snapshot` — the actionable outline of the page.
+ *
+ * Unlike `read`, this is NOT markdown: it is a compact list where every
+ * visible interactive element carries an `@N` ref, and `refs` maps each ref to
+ * the `>>>`-deep selector the click / fill verbs accept. That ref map is what
+ * lets the script runner say `click('@3')` without a second lookup round.
+ */
+export async function handleBrowserSnapshot(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const { response, error } = await callBrowser('/api/browser/snapshot', 'POST', payload);
+  if (error) return error;
+  const data = payloadOf(response);
+  return ok({
+    url: typeof data.url === 'string' ? data.url : '',
+    title: typeof data.title === 'string' ? data.title : '',
+    text: typeof data.text === 'string' ? data.text : '',
+    count: typeof data.count === 'number' ? data.count : 0,
+    offscreen: typeof data.offscreen === 'number' ? data.offscreen : 0,
+    truncated: data.truncated === true,
+    refs: data.refs && typeof data.refs === 'object' && !Array.isArray(data.refs)
+      ? data.refs
+      : {},
   });
 }
 
@@ -1067,6 +1095,8 @@ export async function handleBrowserAction(
       return handleBrowserClose(payload);
     case 'read':
       return handleBrowserRead(payload);
+    case 'snapshot':
+      return handleBrowserSnapshot(payload);
     case 'eval':
       return handleBrowserEval(payload);
     case 'search':
@@ -1098,7 +1128,7 @@ export async function handleBrowserAction(
     default:
       return {
         success: false,
-        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | eval | search | click | scroll | fill | upload | fields | net | download | submit | publish | images | image-data | login.`,
+        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | snapshot | eval | search | click | scroll | fill | upload | fields | net | download | submit | publish | images | image-data | login.`,
       };
   }
 }

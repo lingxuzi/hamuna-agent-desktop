@@ -2483,7 +2483,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // together, so an agent answering "what needs me today" had to read the whole
 // ledger and re-derive it — differently each time. An installed CLI without
 // the flag has no aggregate view at all.
-const CLI_VERSION: &str = "86";
+const CLI_VERSION: &str = "87";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2836,7 +2836,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 111: hamuna-cli documents `ops list --attention`. Without it, the agent's
 // answer to "what needs me" is a hand-rolled read of every collection — the
 // aggregate view exists in the CLI but nothing points at it.
-const SYSTEM_SKILLS_VERSION: &str = "114";
+const SYSTEM_SKILLS_VERSION: &str = "115";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3618,8 +3618,13 @@ mod system_skills_tests {
         // payload no longer ships a Python interpreter — it uses the App's own
         // 3.12. Stale text sends users to a menu that doesn't exist and teaches
         // the agent to explain `$MEDIA_PYTHON` as pointing at a payload Python.
-        assert_eq!(CLI_VERSION, "86");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "114");
+        // 87 adds `browser snapshot` / `browser script`; 115 documents them.
+        // The pair moves together because the installed CLI must know the verbs
+        // before the skill can recommend them — a skill that teaches verbs the
+        // CLI bundle on disk does not have sends every agent into "unknown
+        // command" and back to one-command-per-turn browsing.
+        assert_eq!(CLI_VERSION, "87");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "115");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

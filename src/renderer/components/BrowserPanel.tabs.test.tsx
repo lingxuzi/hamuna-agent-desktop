@@ -41,6 +41,9 @@ vi.mock('@/utils/tauriListen', () => ({
 
 vi.mock('@/utils/openExternal', () => ({ openExternal: vi.fn() }));
 
+// The agent-action listener gates on this; jsdom is otherwise "not Tauri".
+vi.mock('@/utils/browserMock', () => ({ isTauriEnvironment: () => true }));
+
 vi.mock('@/hooks/useBrowserOverlayGuard', () => ({
   useBrowserOverlayGuard: () => false,
 }));
@@ -146,6 +149,27 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe('BrowserPanel agent action pill', () => {
+  // The pill is the only visible trace of what the agent is doing — the page
+  // just changes by itself otherwise. It must also ignore other sessions'
+  // events, or a second Chat's browsing shows up in this panel's toolbar.
+  it('names the action for the owning session only', async () => {
+    const { container } = render(<BrowserPanel {...panelProps({ sessionId: 'sess-1' })} />);
+    await flush();
+    const emit = listeners.get('browser:agent-action');
+    expect(emit).toBeDefined();
+
+    act(() => emit!({ payload: { sessionId: 'other', action: 'click', label: 'Publish' } }));
+    await flush();
+    expect(container.textContent).not.toContain(i18n.t('browserPanel.agentAction.click', { ns: 'app' }));
+
+    act(() => emit!({ payload: { sessionId: 'sess-1', action: 'click', label: 'Publish' } }));
+    await flush();
+    expect(container.textContent).toContain(i18n.t('browserPanel.agentAction.click', { ns: 'app' }));
+    expect(container.textContent).toContain('Publish');
+  });
 });
 
 describe('BrowserPanel tab strip', () => {

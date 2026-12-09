@@ -245,6 +245,12 @@ pub struct BrowserRequest {
     /// offset is relative to wherever the page currently is.
     #[serde(default)]
     pub to: String,
+    /// Include off-screen nodes in a `snapshot` (the CLI's `--all`).
+    ///
+    /// Default false: a long feed's whole tree costs thousands of tokens and
+    /// buries the controls that are actually on screen.
+    #[serde(default)]
+    pub full_page: bool,
     /// Workspace whose browser profile the collector must use.
     ///
     /// Only read when the request has to *create* a browser (there is no panel
@@ -743,6 +749,7 @@ pub async fn browser_navigate_handler(
     };
 
     navigate_and_wait(&label, webview, parsed).await;
+    emit_agent_action(&input.session_id, "navigate", &url, None);
 
     Json(
         serde_json::to_value(BrowserResponse::ok(
@@ -1346,6 +1353,28 @@ pub async fn browser_read_handler(Json(input): Json<BrowserRequest>) -> Json<ser
     }
 }
 
+/// `POST /api/browser/snapshot` — the actionable outline of the page.
+///
+/// Read-only, so it resolves leniently like `read` / `fields`: the agent may
+/// inspect the browser it is about to use. The response's `text` is what the
+/// agent sees; `refs` maps each `@N` back to the `>>>`-deep selector the
+/// click / fill handlers accept, and the CLI's script runner resolves refs
+/// through it.
+pub async fn browser_snapshot_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let (_tab_id, label) = match resolve_browser(&input.session_id).await {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let script = browser_agent::snapshot_script(input.full_page);
+    match run_script(&label, &script).await {
+        Ok(data) => {
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
+        Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
 /// `POST /api/browser/publish-wait` — poll until the submit control can be
 /// clicked, and report what it is waiting on.
 ///
@@ -1900,8 +1929,24 @@ pub async fn browser_click_handler(Json(input): Json<BrowserRequest>) -> Json<se
         after = run_script(&label, &snapshot).await.ok();
     }
 
+    let action_label = clicked
+        .get("label")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let action_target = clicked
+        .get("selector")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
     let mut data = clicked;
     attach_click_effect(&mut data, before.as_ref(), after.as_ref());
+    emit_agent_action(
+        &input.session_id,
+        "click",
+        &action_label,
+        action_target.as_deref(),
+    );
     Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
 }
 
@@ -2061,6 +2106,11 @@ pub async fn browser_scroll_handler(Json(input): Json<BrowserRequest>) -> Json<s
     let script = browser_agent::scroll_script(input.delta, to, &input.selector, &input.text);
     match run_script(&label, &script).await {
         Ok(data) => {
+            let target = data
+                .get("target")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            emit_agent_action(&input.session_id, "scroll", target, None);
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
@@ -2077,6 +2127,20 @@ pub async fn browser_fill_handler(Json(input): Json<BrowserRequest>) -> Json<ser
     let script = browser_agent::fill_script(&input.selector, &input.text, &input.value);
     match run_script(&label, &script).await {
         Ok(data) => {
+            let target = data
+                .get("label")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            emit_agent_action(
+                &input.session_id,
+                "fill",
+                target,
+                Some(if input.selector.is_empty() {
+                    &input.text
+                } else {
+                    &input.selector
+                }),
+            );
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
@@ -2120,7 +2184,16 @@ pub async fn browser_upload_handler(Json(input): Json<BrowserRequest>) -> Json<s
         .filter(|p| !p.is_empty())
         .collect();
     if !multi.is_empty() {
-        return upload_many(&label, &input.selector, &input.text, &multi).await;
+        let result = upload_many(&label, &input.selector, &input.text, &multi).await;
+        if result.0.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+            emit_agent_action(
+                &input.session_id,
+                "upload",
+                &format!("{} files", multi.len()),
+                Some(&input.selector),
+            );
+        }
+        return result;
     }
 
     let raw = input.file.trim();
@@ -2181,6 +2254,12 @@ pub async fn browser_upload_handler(Json(input): Json<BrowserRequest>) -> Json<s
         );
         return match run_script(&label, &script).await {
             Ok(data) => {
+                emit_agent_action(
+                    &input.session_id,
+                    "upload",
+                    &file_name,
+                    Some(&input.selector),
+                );
                 Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
             }
             Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
@@ -2188,7 +2267,15 @@ pub async fn browser_upload_handler(Json(input): Json<BrowserRequest>) -> Json<s
     }
 
     match upload_chunked(&label, &input.selector, &input.text, &file_name, mime, &bytes).await {
-        Ok(data) => Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default()),
+        Ok(data) => {
+            emit_agent_action(
+                &input.session_id,
+                "upload",
+                &file_name,
+                Some(&input.selector),
+            );
+            Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
+        }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     }
 }
@@ -2321,6 +2408,11 @@ pub async fn browser_submit_handler(Json(input): Json<BrowserRequest>) -> Json<s
     let script = browser_agent::submit_script(&input.selector, &input.text);
     match run_script(&label, &script).await {
         Ok(data) => {
+            let target = data
+                .get("label")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            emit_agent_action(&input.session_id, "submit", target, None);
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
@@ -2432,6 +2524,32 @@ pub async fn browser_login_handler(Json(input): Json<BrowserRequest>) -> Json<se
 // ──────────────────────────────────────────────────────────
 // Shared execution
 // ──────────────────────────────────────────────────────────
+
+/// Tell the renderer what the agent just did, so the user can see it.
+///
+/// The embedded browser is a live window the user watches, but an OS-level
+/// webview has no cursor: a programmatic click looks identical to the page
+/// moving on its own. The renderer draws a short chip from this event and the
+/// in-page `__hamunaFlash` outline marks the element itself.
+///
+/// Best-effort by design: no app handle, an empty session id (cron / IM), or
+/// a closed panel must never turn a successful action into a failed command.
+fn emit_agent_action(session_id: &str, action: &str, label: &str, target: Option<&str>) {
+    if session_id.is_empty() {
+        return;
+    }
+    let Some(app) = get_app_handle() else { return };
+    use tauri::Emitter;
+    let _ = app.emit(
+        "browser:agent-action",
+        serde_json::json!({
+            "sessionId": session_id,
+            "action": action,
+            "label": label,
+            "target": target.filter(|t| !t.is_empty()),
+        }),
+    );
+}
 
 /// Run a built-in script in the webview identified by `label`, unwrapping the envelope.
 async fn run_script(label: &str, script: &str) -> Result<serde_json::Value, String> {

@@ -201,7 +201,18 @@
     "newTab": "新标签页",
     "closeTab": "关闭标签页",
     "noBounds": "浏览器面板尚未显示",
-    "blankHint": "在上方地址栏输入网址或粘贴链接"
+    "blankHint": "在上方地址栏输入网址或粘贴链接",
+    "agentAction": {
+      "withTarget": "Agent · {{verb}}「{{target}}」",
+      "alone": "Agent · {{verb}}",
+      "act": "操作中",
+      "navigate": "正在打开",
+      "click": "正在点击",
+      "fill": "正在填写",
+      "scroll": "正在滚动",
+      "submit": "正在提交",
+      "upload": "正在上传"
+    }
   },
   "imagePreview": {
     "zoomOut": "缩小",

@@ -743,12 +743,53 @@ hamuna im readme                                      # 拉 IM 工具完整文�
   每个遗留的 webview 都是一整个浏览器进程，还押着那个工作区的数据目录。
 - **发布不走隐藏通道**：`browser publish` 必须在有面板的会话里发，让人能看见授权链
 
+**默认姿势：先 `snapshot`，再 `script` 一次跑完。**
+
+`snapshot` 是只读的（不弹审批），返回当前视口里的**可操作元素树**，每个能点的东西
+带一个 `@N` 编号，`refs` 里同时给出它对应的选择器：
+
+```
+@1 textbox "搜索" 
+@2 button "发布"
+@3 link "作品管理"
+```
+
+`script` 把多步动作塞进**一个进程、一次审批**：脚本按函数体写，顶层 `await` 可用，
+`page.click('@3')` 直接引用最近一次 `snapshot()` 的编号（重新 snapshot 或换页后编号失效，
+会直接报错而不是点错元素）。等页面优先用 `waitForSelector` / `waitForURL`，
+别用固定 `sleep`。
+
+```bash
+hamuna browser snapshot            # 视口内可操作树（不需要审批）
+hamuna browser snapshot --all      # 含视口外节点（长列表才有必要，token 更贵）
+
+hamuna browser script --stdin <<'EOF'
+await page.goto('https://example.com');
+await page.waitForSelector('#q');
+await page.snapshot();
+await page.fill('@1', 'hamuna');
+await page.click('@2');
+await page.waitForURL('/result');
+console.log(await page.eval('document.title'));
+EOF
+```
+
+`page` 上的方法：`snapshot({all})` / `read()` / `fields()` / `status()` / `eval(expr)` /
+`goto` / `newTab` / `click` / `fill` / `scroll` / `upload` / `tabs` / `selectTab` /
+`waitForSelector` / `waitForURL` / `waitForFunction` / `sleep`。`--timeout <秒>` 默认 180。
+**`submit` / `publish` / `download` / `image-data` / `login` 不在 `page` 上**——它们各有
+独立的审批闸，必须单独调用，不能塞进脚本绕过。
+
+单步调试 / 一次性动作仍可用下面的原子命令：
+
 ```bash
 hamuna browser search "tauri webview child"        # 搜索，返回标题/链接/摘要
 hamuna browser search "tauri webview" --engine 360   # 换引擎（默认 bing.cn）
 hamuna browser open https://example.com          # 打开（面板不存在时自动创建并显示）
 hamuna browser status                            # 当前页 title / url / readyState
 hamuna browser read                              # 当前页正文，输出 Markdown
+hamuna browser snapshot                          # 可操作元素树 + @N 编号（只读，不审批；--all 含视口外）
+hamuna browser script ./flow.js                  # 一个进程跑完多步（见上方"默认姿势"）
 hamuna browser eval --expr "document.title"      # 在页面里跑一个 JS 表达式，打印返回值
 cat probe.js | hamuna browser eval --stdin       # 表达式含引号/换行时走 stdin
 hamuna browser scroll --down 3                   # 鼠标滚轮：往下 3 格

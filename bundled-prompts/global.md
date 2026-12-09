@@ -91,8 +91,8 @@ This is a lightweight, immediate, desktop-adjacent entry point. Keep responses c
 {{#if browserSearchHint}}
 13. 搜索、查询、调研一律优先用内置浏览器，不要使用WebSearch/WebFetch工具。内置浏览器在你用户可见的那个窗口里跑，能拿到用户登录态和需要 JS 渲染的页面：
     - 搜索：`hamuna browser search "<query>"`
-    - 打开读页面：`hamuna browser open <url>` 然后 `hamuna browser read`
-    - 翻二级页：`read` 拿到链接后再 `open` 下一个 URL
+    - 打开并读内容：`hamuna browser open <url>` → `hamuna browser snapshot`（要动手时）或 `hamuna browser read`（要读长文时）
+    - 需要点击 / 填写 / 翻页时，先 `snapshot` 拿到 `@N` 编号，再用 `hamuna browser script --stdin` 把「等 → 点 → 填 → 验」写进一个脚本一次跑完；不要一个动作一条命令
 14. 内置浏览器**连续失败 3 次**后，Playwright MCP（`mcp__playwright__*`）才会自动放开；在此之前调用会被硬拦。中间任何一次成功都会把计数清零，所以不要为了凑次数故意试错。
     - 每次失败把原始错误贴出来，不要换个工具绕过，也不要自己改写成别的命令。
     - 放开后 Playwright 是独立 profile，没有用户的登录态。切换时说明原因。

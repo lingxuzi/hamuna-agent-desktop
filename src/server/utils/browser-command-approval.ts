@@ -61,7 +61,7 @@
  *
  * `submit` and `publish` are intentionally absent — see the module doc.
  */
-export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'search', 'click', 'scroll', 'fill', 'upload', 'fields', 'net'] as const;
+export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'snapshot', 'search', 'click', 'scroll', 'fill', 'upload', 'fields', 'net'] as const;
 
 /**
  * The browser actions that need the user's explicit approval.
@@ -369,6 +369,19 @@ export function isBrowserCommandAutoAllowed(command: string): boolean {
     case 'read':
     case 'fields':
       return rest.length === 0 && flags.size === 0;
+
+    case 'snapshot': {
+      // Read-only: a constant DOM walk that reports what the agent can act on.
+      // It runs in-page like `eval`, but the script is fixed by the app and
+      // touches nothing — keeping it out of the prompt is the point, or the
+      // agent goes back to reading whole pages as markdown. `--all` is the
+      // only flag, and it is presence-only.
+      if (rest.length !== 0) return false;
+      for (const [key, value] of flags) {
+        if (key !== 'all' || value !== true) return false;
+      }
+      return true;
+    }
 
     case 'open':
     case 'navigate': {

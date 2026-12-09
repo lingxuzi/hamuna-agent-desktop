@@ -16,6 +16,7 @@
  * is then read as JS and rejected as a syntax error. Same outcome under node.
  */
 
+import { runBrowserScript } from './browser-script';
 import { collectAttention } from '../shared/ops-attention';
 import { ruleFreshness } from '../shared/ops-freshness';
 import {
@@ -350,7 +351,7 @@ Usage: hamuna <command> [options]
 
 Commands:
   mcp       Manage MCP tool servers
-  browser   Drive the app's embedded browser (search/open/read/click/scroll/fill/upload/publish/submit/net/download/close)
+  browser   Drive the app's embedded browser (search/open/snapshot/read/click/scroll/fill/upload/script/publish/submit/net/download/close)
   vision    Official image-understanding CLI tool
   media     Concatenate storyboard clips into one video (bundled ffmpeg)
   tts       Local text-to-speech (Kokoro, offline): voices / say
@@ -401,7 +402,14 @@ Examples:
   hamuna browser tabs                           # list the open tabs
   hamuna browser select --tab 0                 # bring tab 0 to the front
   hamuna browser close                          # close this session's browsers when done
+  hamuna browser snapshot                       # what the agent can act on: @refs + labels (viewport only)
+  hamuna browser snapshot --all                 # the same outline for the whole page
   hamuna browser read                           # current page as markdown
+  hamuna browser script --stdin <<'EOF'         # several actions per turn, top-level await
+    await page.goto("https://example.com");
+    await page.waitForSelector("h1");
+    await page.snapshot();
+  EOF
   hamuna browser eval --expr "document.title"   # run one JS expression, print its value
   hamuna browser eval --stdin < probe.js        # same, for expressions with quotes/newlines
   hamuna browser scroll --down 3                # mouse wheel: 3 notches down
@@ -2420,6 +2428,15 @@ export function printBrowserResult(action: string, result: Record<string, unknow
   if (action === 'read') {
     const markdown = typeof data.markdown === 'string' ? data.markdown : '';
     console.log(markdown.trim() || '(page had no readable content)');
+    return;
+  }
+
+  if (action === 'snapshot') {
+    // `text` already is the agent-facing view: one line per actionable element
+    // with its `@N` ref. `refs` stays out of the printed output — it is the
+    // script runner's lookup table, not something a model needs to see twice.
+    const text = typeof data.text === 'string' ? data.text : '';
+    console.log(text.trim() || '(the page has no actionable elements)');
     return;
   }
 
@@ -4534,6 +4551,45 @@ async function main(): Promise<void> {
       return;
     }
 
+    // `browser script` 同理：脚本在本进程里跑，每一步都打 browser/*，
+    // 没有 /api/admin/browser/script 这条路由。一次进程 = 一次审批 = 多步动作。
+    if (group === 'browser' && action === 'script') {
+      const scriptBody = body as {
+        sessionId?: string;
+        workspace?: string;
+        script: string;
+        timeoutSeconds: number;
+      };
+      const base: Record<string, unknown> = {};
+      if (scriptBody.sessionId) base.sessionId = scriptBody.sessionId;
+      if (scriptBody.workspace) base.workspace = scriptBody.workspace;
+      const scriptResult = await runBrowserScript({
+        code: scriptBody.script,
+        timeoutMs: scriptBody.timeoutSeconds * 1000,
+        base,
+        callApi,
+        // In `--json` mode stdout must stay parseable: the script's `log()`
+        // lines (including the snapshot outline) go to stderr instead.
+        log: (line) => (jsonMode ? console.error(line) : console.log(line)),
+        sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+      });
+      if (jsonMode) {
+        console.log(JSON.stringify(scriptResult, null, 2));
+      } else if (scriptResult.success) {
+        // Only print when the script returned something. Its own `log()`
+        // lines already went to stdout, and a bare `return` should not
+        // produce a stray `undefined`.
+        const value = scriptResult.data;
+        if (value !== undefined && value !== null) {
+          console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
+        }
+      } else {
+        console.error(`Error: ${scriptResult.error ?? 'browser script failed'}`);
+      }
+      if (!scriptResult.success) process.exit(1);
+      return;
+    }
+
     // `task update` notification merge (issue #205 cross-review): Rust
     // `TaskStore::update` REPLACES `notification` wholesale when the field
     // is present, so a partial CLI patch like `--notificationDesktop false`
@@ -4815,6 +4871,10 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   // buildRoute，这里返回一个显式标记，任何走到这里的分支都说明拦漏了。
   if (group === 'browser' && action === 'bench-find') {
     return 'browser/bench-find';
+  }
+  // `browser script` 同上：脚本在 CLI 进程里跑，多次调 browser/*，没有单条路由。
+  if (group === 'browser' && action === 'script') {
+    return 'browser/script';
   }
   return `${group}/${action}`;
 }
@@ -5808,6 +5868,68 @@ export function buildRequestBody(
     }
     if (action === 'read') {
       return base;
+    }
+    if (action === 'snapshot') {
+      // `--all` includes off-screen nodes. Default is viewport-only: a long
+      // feed's whole tree is thousands of tokens and buries what is on screen.
+      return { ...base, ...(truthyCliFlag(flags.all) ? { fullPage: true } : {}) };
+    }
+    if (action === 'script') {
+      // The script body is read HERE, not in the sidecar: it is user code that
+      // must run in this process (see browser-script.ts for why), and the
+      // approval prompt should show the code the CLI is about to execute.
+      assertStringFlag(flags.timeout, 'timeout');
+      const fileFlag = Array.isArray(flags.file) ? flags.file[0] : flags.file;
+      assertStringFlag(fileFlag, 'file');
+      const file = (typeof fileFlag === 'string' ? fileFlag : rest[0] ?? '').trim();
+      const fromStdin = truthyCliFlag(flags.stdin);
+      if (file && fromStdin) {
+        console.error('Error: browser script accepts a file path or --stdin, not both.');
+        process.exit(2);
+      }
+      if (!file && !fromStdin) {
+        console.error('Error: browser script needs a script file or --stdin.');
+        console.error('  Usage: hamuna browser script ./flow.js');
+        console.error("         hamuna browser script --stdin <<'EOF'");
+        console.error('         await page.goto("https://example.com");');
+        console.error('         await page.snapshot();');
+        console.error('         EOF');
+        process.exit(2);
+      }
+      let code = '';
+      try {
+        const fs = require('fs') as typeof import('fs');
+        if (file) {
+          const pathMod = require('path') as typeof import('path');
+          code = fs.readFileSync(
+            pathMod.isAbsolute(file) ? file : pathMod.resolve(process.cwd(), file),
+            'utf-8',
+          );
+        } else {
+          code = fs.readFileSync(0, 'utf-8');
+        }
+      } catch (err) {
+        console.error(
+          `Error: failed to read the script: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        process.exit(1);
+      }
+      if (!code.trim()) {
+        console.error('Error: the script is empty.');
+        process.exit(2);
+      }
+      let timeoutSeconds = 180;
+      if (flags.timeout !== undefined) {
+        const n = Number(String(flags.timeout).trim());
+        // Below 5 s a login + navigation flow cannot finish; above 30 min a
+        // wedged script outlives the turn and the agent never learns it hung.
+        if (!Number.isFinite(n) || n < 5 || n > 1800) {
+          console.error('Error: browser script --timeout must be 5–1800 seconds.');
+          process.exit(2);
+        }
+        timeoutSeconds = Math.floor(n);
+      }
+      return { ...base, script: code, timeoutSeconds };
     }
     if (action === 'eval') {
       assertStringFlag(flags.expr, 'expr');

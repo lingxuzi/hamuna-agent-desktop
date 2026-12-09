@@ -71,6 +71,44 @@ describe('hamuna CLI video-canvas routes', () => {
   });
 });
 
+describe('hamuna CLI browser snapshot / script', () => {
+  it('routes both verbs that have no single admin endpoint', () => {
+    expect(buildRoute('browser', 'snapshot', [])).toBe('browser/snapshot');
+    // `script` runs in the CLI process and calls browser/* step by step; a
+    // route that looked like a real endpoint would send it to a 404 handler.
+    expect(buildRoute('browser', 'script', ['./flow.js'])).toBe('browser/script');
+  });
+
+  it('leaves the viewport default alone and only sends full_page for --all', () => {
+    expect(buildRequestBody('browser', 'snapshot', [], {})).toEqual({});
+    expect(buildRequestBody('browser', 'snapshot', [], { all: true })).toEqual({ fullPage: true });
+    expect(
+      buildRequestBody('browser', 'snapshot', [], { all: true, session: 'sess-1' }),
+    ).toEqual({ sessionId: 'sess-1', fullPage: true });
+  });
+
+  it('reads the script body from a file and defaults the timeout to 180s', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hamuna-browser-script-'));
+    try {
+      const file = join(dir, 'flow.js');
+      writeFileSync(file, "await page.goto('https://example.com');\n", 'utf-8');
+      expect(buildRequestBody('browser', 'script', [file], {})).toEqual({
+        script: "await page.goto('https://example.com');\n",
+        timeoutSeconds: 180,
+      });
+      expect(
+        buildRequestBody('browser', 'script', [file], { timeout: '30', session: 'sess-1' }),
+      ).toEqual({
+        sessionId: 'sess-1',
+        script: "await page.goto('https://example.com');\n",
+        timeoutSeconds: 30,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('hamuna CLI Space issue contracts', () => {
   it('advertises the modern Space Issue entry without the stale legacy issue alias', () => {
     expect(TOP_HELP).toContain('space     Discover Cloud Goals and manage Space Issues/attachments');

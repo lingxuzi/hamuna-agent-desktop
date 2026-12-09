@@ -201,7 +201,18 @@
     "newTab": "New tab",
     "closeTab": "Close tab",
     "noBounds": "The browser panel is not on screen yet",
-    "blankHint": "Enter a URL or paste a link in the address bar above"
+    "blankHint": "Enter a URL or paste a link in the address bar above",
+    "agentAction": {
+      "withTarget": "Agent · {{verb}} {{target}}",
+      "alone": "Agent · {{verb}}",
+      "act": "acting",
+      "navigate": "opening",
+      "click": "clicking",
+      "fill": "filling",
+      "scroll": "scrolling",
+      "submit": "submitting",
+      "upload": "uploading"
+    }
   },
   "imagePreview": {
     "zoomOut": "Zoom out",
