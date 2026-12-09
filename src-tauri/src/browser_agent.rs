@@ -33,8 +33,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 3) {
-    window.__hamunaAgentHelpers = 3;
+  if (window.__hamunaAgentHelpers !== 4) {
+    window.__hamunaAgentHelpers = 4;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -80,34 +80,120 @@ const INSTALL_HELPERS: &str = r#"
       try { return el.getAttribute(name); } catch (e) { return null; }
     };
 
-    // Draw a short-lived outline around the element the agent is about to
-    // touch. Purely cosmetic: every step is guarded so a page that blocks
-    // fixed-position overlays (CSP style-src does not apply to inline style
-    // attributes, but a `pointer-events: none` removal still can fail on a
-    // detached document) never turns a working click into an error.
+    // ── Action visuals ────────────────────────────────────────
+    // A pointer slides to the target, a ripple fires where it lands, and a
+    // short-lived outline marks the element. Purely cosmetic: every step is
+    // guarded, because a page that blocks fixed-position overlays must never
+    // turn a working click into an error.
     //
     // `position: fixed` resolves against the viewport of the document the
-    // box is appended to — which is exactly the space `getBoundingClientRect`
-    // reported, including inside a same-origin frame.
+    // node is appended to — exactly the space `getBoundingClientRect` reports,
+    // including inside a same-origin frame — so the pointer travels in the
+    // same coordinate space as the element it aims at.
+    const __hamunaReduceMotion = (doc) => {
+      try {
+        const win = (doc && doc.defaultView) || window;
+        return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch (e) { return false; }
+    };
+
+    // One pointer per document, reused across actions. A fresh node per
+    // action would always slide in from the same corner; keeping it makes a
+    // sequence read as a trail from the previous target to the next.
+    const __hamunaCursor = (doc, x, y, instant) => {
+      try {
+        const host = doc.body || doc.documentElement;
+        if (!host) return;
+        let cur = doc.querySelector('[data-hamuna-cursor]');
+        if (!cur) {
+          cur = doc.createElement('div');
+          cur.setAttribute('data-hamuna-cursor', '');
+          cur.style.cssText = 'position:fixed;left:0;top:0;width:20px;height:20px;'
+            + 'z-index:2147483647;pointer-events:none;'
+            + 'transition:transform 0.22s cubic-bezier(0.2,0.7,0.3,1);'
+            // Off-screen start: the first action slides in instead of
+            // materialising mid-page.
+            + 'transform:translate(-40px,-30px);'
+            + 'filter:drop-shadow(0 1px 2px rgba(0,0,0,0.4));';
+          cur.innerHTML = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">'
+            + '<path d="M2 1.5 L2 16.2 L6.4 12 L9.2 18.2 L12.3 16.7 L9.6 10.6 L15.2 10.6 Z" '
+            + 'fill="white" stroke="black" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+          host.appendChild(cur);
+        }
+        if (instant) cur.style.transition = 'none';
+        cur.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      } catch (e) { /* cosmetic only */ }
+    };
+
+    const __hamunaRipple = (doc, x, y, delay, instant) => {
+      const start = () => {
+        try {
+          const win = (doc && doc.defaultView) || window;
+          const host = doc.body || doc.documentElement;
+          if (!host) return;
+          const dot = doc.createElement('div');
+          dot.setAttribute('data-hamuna-ripple', '');
+          dot.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483646;'
+            + 'left:' + (x - 18) + 'px;top:' + (y - 18) + 'px;width:36px;height:36px;'
+            + 'border-radius:50%;border:2px solid #4f8cff;'
+            + 'box-shadow:0 0 0 6px rgba(79,140,255,0.18);'
+            + 'opacity:0.9;transform:scale(0.35);'
+            + 'transition:transform 0.45s ease-out,opacity 0.45s ease-out;';
+          host.appendChild(dot);
+          // Two frames: the first commits the initial style, the second
+          // starts the transition from it. A single frame is often collapsed.
+          win.requestAnimationFrame(() => {
+            win.requestAnimationFrame(() => {
+              dot.style.transform = 'scale(1.5)';
+              dot.style.opacity = '0';
+            });
+          });
+          setTimeout(() => { try { dot.remove(); } catch (e) { /* detached */ } }, 700);
+        } catch (e) { /* cosmetic only */ }
+      };
+      if (instant) start(); else setTimeout(start, delay);
+    };
+
     const __hamunaFlash = (el) => {
       try {
         if (!el) return;
         const r = el.getBoundingClientRect();
         if (!r || r.width <= 0 || r.height <= 0) return;
         const doc = el.ownerDocument || document;
+        const win = (doc && doc.defaultView) || window;
+        const cx = Math.round(r.left + r.width / 2);
+        const cy = Math.round(r.top + r.height / 2);
+        // An element scrolled out of view has no on-screen point to aim at;
+        // pointing at a clamped coordinate would show the user a lie.
+        if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) return;
         const host = doc.body || doc.documentElement;
         if (!host) return;
-        const box = doc.createElement('div');
-        box.setAttribute('data-hamuna-flash', '');
-        box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;'
-          + 'left:' + (r.left - 3) + 'px;top:' + (r.top - 3) + 'px;'
-          + 'width:' + (r.width + 6) + 'px;height:' + (r.height + 6) + 'px;'
-          + 'border:2px solid #4f8cff;border-radius:6px;'
-          + 'box-shadow:0 0 0 4px rgba(79,140,255,0.25);opacity:1;'
-          + 'transition:opacity 0.9s ease-out;';
-        host.appendChild(box);
-        setTimeout(() => { box.style.opacity = '0'; }, 350);
-        setTimeout(() => { try { box.remove(); } catch (e) { /* detached */ } }, 1400);
+        const instant = __hamunaReduceMotion(doc);
+        // The action has already happened by the time this runs — the agent
+        // clicks, then reports. The animation is a replay, so it starts
+        // immediately rather than waiting for anything.
+        __hamunaCursor(doc, cx, cy, instant);
+        __hamunaRipple(doc, cx, cy, instant ? 0 : 230, instant);
+        // The outline lands with the pointer, so the eye follows "here" and
+        // then sees "this whole control". Drawn later than the pointer by
+        // design: a box that precedes the arrival reads as the old flash.
+        const drawBox = () => {
+          try {
+            const box = doc.createElement('div');
+            box.setAttribute('data-hamuna-flash', '');
+            box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;'
+              + 'left:' + (r.left - 3) + 'px;top:' + (r.top - 3) + 'px;'
+              + 'width:' + (r.width + 6) + 'px;height:' + (r.height + 6) + 'px;'
+              + 'border:2px solid #4f8cff;border-radius:6px;'
+              + 'box-shadow:0 0 0 4px rgba(79,140,255,0.2);opacity:' + (instant ? '1' : '0') + ';'
+              + 'transition:opacity 0.18s ease-out;';
+            host.appendChild(box);
+            if (!instant) win.requestAnimationFrame(() => { box.style.opacity = '1'; });
+            setTimeout(() => { box.style.opacity = '0'; }, 700);
+            setTimeout(() => { try { box.remove(); } catch (e) { /* detached */ } }, 1200);
+          } catch (e) { /* cosmetic only */ }
+        };
+        if (instant) drawBox(); else setTimeout(drawBox, 200);
       } catch (e) { /* cosmetic only */ }
     };
 
@@ -1959,6 +2045,17 @@ mod tests {
         let commit = upload_commit_script("input[type=file]", "");
         assert_eq!(commit.matches("'change'").count(), 1, "{commit}");
         assert!(commit.contains("input.files.length"), "{commit}");
+    }
+
+    #[test]
+    fn action_visuals_ride_the_helper_version() {
+        // The pointer + ripple replaced the old flash-only outline. A page
+        // that still has helper version 3 keeps the old look forever, because
+        // the installer is skipped once the marker matches — so the visuals
+        // and the version must move together.
+        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 4"));
+        assert!(INSTALL_HELPERS.contains("data-hamuna-cursor"));
+        assert!(INSTALL_HELPERS.contains("data-hamuna-ripple"));
     }
 
     #[test]
