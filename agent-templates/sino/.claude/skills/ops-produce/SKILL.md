@@ -164,11 +164,11 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 各 `form` 的 `steps` 形状固定，内容自由发挥：
 
-- **`image_text`**：`title`、`body`（分段）、`hashtags`、`images[]`（每张 `{role: cover|illustration, prompt, text_on_image?, composition?}`，role=cover 恰好 1 张）、`cta`
-- **`image_only`**：`images[]`（`{prompt, text_on_image?, composition?}`，≥1）、`caption?`、`hashtags?`
+- **`image_text`**：`title`、`body`（分段）、`hashtags`、`images[]`（每张 `{role: cover|illustration, prompt, text_on_image?, composition?}`，role=cover 恰好 1 张）、`paradigm`（选中的版式范式名）、`styleRationale`（为什么选它、另两个候选为什么没选）、`cta`
+- **`image_only`**：`images[]`（`{prompt, text_on_image?, composition?}`，≥1）、`paradigm`、`styleRationale`、`caption?`、`hashtags?`
 - **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`estimatedWordCount`、`cta`
 - **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?}`，≥1）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
-- **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
+- **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`styleRationale`（为什么选这个语法；用了卡再写为什么选它；启用研究配方必须写明实做卡为何都不行）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
 
 `steps` 之外的字段不要加——下游渲染和检查只认这个 schema。
 
@@ -183,8 +183,10 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 1. 文案：`copy-frameworks.md` 选框架 → `copy-structure-templates.md` 搭结构 → `hook-title-formulas.md` 拟标题/钩子 → `hashtag-strategy.md` 配话题。平台口径看 `platform-profiles.md`。
 2. **先定一组图怎么排**：几张、每张讲什么、哪张是封面、字放哪。画幅**只用 `topic.formAspect`**（9:16 → 1080×1920，1:1 → 1080×1080，16:9 → 1920×1080），不要自己挑。
 3. **排版走 `huashu-design`**（随包 system skill，`~/.hamuna/skills/huashu-design`）：
-   读它的 `references/modules/xiaohongshu.md`，按设计三方向门先出三个方向给人选，
-   选定后写成 `.xhs-page` 的 HTML。**这一步不花积分。**
+   读它的 `references/modules/xiaohongshu.md`。**三个方向在内部想完、自己挑一个** ——
+   按 `generation-channels.md` §3.9 的「选题 → 范式」表打分，只渲染选中的那个；
+   另两个各写一句为什么没选，和选中理由一起进 plan 的 `styleRationale`。
+   写成 `.xhs-page` 的 HTML。**这一步不花积分。**
 4. **画面从哪来**：`ops/materials/` 里的真实产品 / 场景原件优先（看不到就用 `$VC` 上传拿素材 id
    当参考图）；纯氛围 / 纹理 / 图解本来就用 CSS + SVG 自己画。**AI 生图只在缺一张必须有的
    真实画面时补，且必须带参考图**；画面里不许有字。
@@ -243,8 +245,9 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 1. **先看手里有没有档案素材**。读 `ops/materials/`，按 `note` 挑。有就走档案剪辑；
    没有就走纯代码渲染，`materialRef` 留空 —— 不要为了「看起来像剪辑」硬塞无关素材。
-2. **选风格**：按 `generation-channels.md` §0.3 的选题→风格表挑，写进 plan 的 `style`。
-   用户没指定就给两三个选。
+2. **选风格**：按 `generation-channels.md` §0.3 自己定语法，必要时再加一张风格卡，写进
+   plan 的 `grammar` / `styleCard`，理由写进 `styleRationale`。**不问人** —— 研究配方
+   默认不用，只有实做卡全打不到时才启用，并在 `styleRationale` 里写明理由。
 3. **写 plan**：`scenes[]` 每项写 `durationSec` + `onScreenText` / `narration`；有档案素材
    再加 `materialRef`（原件路径）。`aspectRatio` 由人定，照 `topic.formAspect`。
 4. **过合规关**：同上，文字部分先审。
