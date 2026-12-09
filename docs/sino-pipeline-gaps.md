@@ -60,8 +60,8 @@ signal（热点）是 topic 的输入，排在其前。
 | **R1** | 复盘的取数路径是「读页面文字」，数字是约数；各平台端点清单没落到文档 | 🚧 进行中 | 端点路径已从参考实现抄进 `ops-review/references/platform-metrics.md`，`analyticsUrl` 已填进 5 个平台规格（抖音 / 小红书 / 快手 / 视频号 / B 站）；**本机 webview 未复测**（App 未运行）。详见下方 R1 条目。 |
 | **R2** | 复盘的互动率 / 爆款组 / 提升倍数全靠 Agent 心算，结论没有分母 | 🚧 进行中 | 确定性算分层已落成 `ops-review/references/scoring.mjs`（去重 / 分组 / 爆款组 / 样本量门），方法论在 `references/scoring-and-benchmarks.md`；**未用真实复盘数据验证**，面板也没接这层指标。详见下方 R2 条目。 |
 | **G20** | 采完不关浏览器：agent 侧根本没有 close 入口 | ✅ 已闭合（2026-12-05） | 三层都缺：CLI 无 `close` 动词、Sidecar 无 `close` 分支、Rust Management API 无 `/api/browser/close`。唯一的兜底是 idle reaper，而它**只收隐藏采集器**（面板永不回收、被板子接管的采集器也不回收）。详见下方 G20 条目。 |
-| **G32** | 对标拆解到「能改写成一句 `--angle`」就停，没有承接进 produce；图文爆款没有下载与版式拆解流程 | ⬜ 未开始 | 用户 2026-12-09 提出：图文直接下载分析，视频下载逆向拆解后按账号方向改写重生成。视频侧已有（`browser download` + `frames.mjs` + `video-decomposition.md`），其方法论来源就是 **rea-video**（`JuneYaooo/rea-video`）的四步 pipeline，已内化、不额外装 skill；图片下载技术已支持（任意 public https + referer），缺文档流程。红线：只取骨架，字节不复用。**前置：H9 真跑**（用户拍板顺序）。详见下方 G32 条目。 |
-| **G33** | 拆解产物没有 TTL，脚本与 AI 味规则两处断链 | 🚧 进行中（2026-12-09，文档闭合、真跑未验） | 用户 2026-12-09 提出三件事：① 拆解产物定时清 ② 生成前必须先出内容脚本 ③ 整合 shuorenhua 去 AI 味。落点：`ops-pipeline` 加 7 天 TTL 清理节；`ops-produce` 加「脚本定稿前不许生成」+ 无人值守自审；`ai-flavor-gate.md` 加保真层并优先于词表。详见下方 G33 条目。 |
+| **G32** | 对标拆解到「能改写成一句 `--angle`」就停，没有承接进 produce；图文爆款没有下载与版式拆解流程 | 🚧 进行中（2026-12-09，图文流程与 produce 承接已落，真跑未验） | 用户 2026-12-09 提出：图文直接下载分析，视频下载逆向拆解后按账号方向改写重生成。视频侧已有（`browser download` + `frames.mjs` + `video-decomposition.md`），其方法论来源就是 **rea-video**（`JuneYaooo/rea-video`）的四步 pipeline，已内化、不额外装 skill。图文流程已补进 `work-deconstruction.md` 第七节，`ops-produce` 已承接「可借」骨架。红线：只取骨架，字节不复用。**剩下真跑验证**（需 App + 登录态）。详见下方 G32 条目。 |
+| **G33** | 拆解产物没有 TTL，脚本与 AI 味规则两处断链 | 🚧 进行中（2026-12-09，文档闭合 + App 侧强制清理已落，真跑未验） | 用户 2026-12-09 提出三件事：① 拆解产物定时清 ② 生成前必须先出内容脚本 ③ 整合 shuorenhua 去 AI 味。落点：`ops-pipeline` 加 7 天 TTL 清理节 + `ops_store.rs::read_state` 顺带 `gc_benchmark_refs`（不再只靠 Agent 记得）；`ops-produce` 加「脚本定稿前不许生成」+ 无人值守自审；`ai-flavor-gate.md` 加保真层并优先于词表。详见下方 G33 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
 
@@ -715,7 +715,7 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 **验证方式**：在 App 运行、抖音 / 小红书登录态在的情况下重跑同一轮，三个方向里至少一个
 能拿到两条独立证据（含用户原话），且 `--note` 三样齐全。拿不到就说明通道设计还是错的。
 
-### G32 · 对标爆款从「拆解」承接进「改写重生成」⬜ 未开始（2026-12-09）
+### G32 · 对标爆款从「拆解」承接进「改写重生成」🚧 进行中（2026-12-09，文档闭合、真跑未验）
 
 **用户原话**：「选题还可以直接改写对标账号内容，加入对标账号爆款内容提取，包括图文 + 视频。
 图文直接可以下载分析，视频下载后可以直接使用 re-video skill 逆向拆解然后根据账号方向进行
@@ -727,24 +727,26 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 |---|---|
 | 视频爆款下载 + 抽帧 + 镜头级拆解 | ✅ 已有：`browser download` + `frames.mjs` + `video-decomposition.md`（G30） |
 | 拆解结论落台账 | ✅ 已有：`ops add topic --source benchmark`，`--note` 五段卡片（「可借 / 不可借」） |
-| 图文作品下载 + 版式拆解 | ⬜ **缺**。技术上 `browser download` 支持任意 public https（带 referer 解防盗链），抖音 `aweme/detail` 的 `images[]` 就是图源；缺的是文档流程与产物格式 |
-| 拆解 → produce 的承接 | ⬜ **缺**。现在拆到「能改写成一句 `--angle`」就停；produce 从 topic 出发，不引用拆解骨架 |
+| 图文作品下载 + 版式拆解 | ✅ 2026-12-09 补进 `work-deconstruction.md` 第七节：`aweme/detail` 的 `images[]` → 逐张 `browser download`；拆封面 / 版式骨架 / 文案分段 / 信息节奏四层；产物 `ops/refs/<platform>-<workId>/` 只留文字包，**原图拆完即删** |
+| 拆解 → produce 的承接 | ✅ 2026-12-09 `ops-produce`「先规划」节：`topic.note` 有「可借」时 plan 必须写明借了哪条骨架、换掉了什么；没有就从零起 |
 | `rea-video` skill（用户原话写作 re-video） | ✅ **已内化，不额外安装**。`video-decomposition.md` 的方法论来源就是 rea-video 的四步 pipeline（GitHub `JuneYaooo/rea-video`，Apache-2.0），已随 skill 分发；再装一份外部 skill 会形成两套 taxonomy |
 
 **红线（不因这个需求放宽）**：只取骨架（镜数 / 切点 / 构图关系 / 信息节奏 / 版式描述），
 **字节不复用**（原片像素、音轨、BGM、字幕字体、他人实拍片段一律不带）。用户 2026-12-09
 已确认取这一档。结构照搬 + 全部重生成不构成搬运；像素级相似才是。
 
-**要做的最小改动**（前置 H9 / H9b 闭合后）：
+**已落地**（2026-12-09）：
 
-1. `work-deconstruction.md` 补「图文作品」一节：`aweme/detail` → `images[]` 批量
-   `browser download`；拆封面大字、版式骨架、文案分段；产物仍落 `ops/refs/`。
-2. `ops-produce/SKILL.md` 的「先规划」节加一句：topic 的 `--note` 有「可借」时，plan 必须
-   写明借了哪条骨架、换了什么；没有可借就明说。
+1. `work-deconstruction.md` 第七节「图文作品：下载原图，只拆版式」：`aweme/detail` → `images[]`
+   批量 `browser download`；拆封面 / 版式骨架 / 文案分段 / 信息节奏四层；产物 `ops/refs/<platform>-<workId>/`
+   只留文字包，原图拆完立刻删。原第七、八节顺延为八、九。
+2. `ops-produce/SKILL.md`「先规划」节：`topic.note` 有「可借」时，plan 必须写明借了哪条骨架、
+   换了什么；没有可借就明说「从零起」。
 3. 不新增字段、不新增 skill：`--note` 与 plan 的 `styleRationale` 已经能承载。
 
-**验证**：拆一条图文爆款 → 出一篇同骨架、全新画面与文案的图文；拆一条视频爆款 →
-出一支同节奏、全新画面的片。两条都不允许出现原片的像素或音轨。
+**残留**：只做了文档闭合，**没有真跑**「拆一条 → 出一篇」。验证脚本仍然是：拆一条图文爆款 →
+出一篇同骨架、全新画面与文案的图文；拆一条视频爆款 → 出一支同节奏、全新画面的片。
+两条都不允许出现原片的像素或音轨。真跑需要 App 运行 + 抖音登录态，本机当前不可达。
 
 ### G33 · 拆解产物 TTL、脚本先行、去 AI 味保真层 🚧 进行中（2026-12-09，文档闭合、真跑未验）
 
@@ -760,15 +762,28 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 | 2 | `ops-produce/SKILL.md`「先规划，再动手」：脚本定稿前不许生成任何图片 / 视频 / 音频；脚本过合规关 + 去 AI 味门；无人值守分支自审两道门即进，并把「依据哪几条」写进汇报 | 脚本先行是**花钱前**的唯一闸门 —— 图片按张、视频按秒计费，文字改一遍不花钱。无人值守本条与「等人确认」直接冲突，解法是把确认人从「人」换成「门」，而不是新开一条免检通道 |
 | 3 | `ops-produce/references/ai-flavor-gate.md` 新增「第一层：保真（先于词表）」，来源 shuorenhua v2.8.0；词表降为候选；冲突时保真层赢 | shuorenhua 的核心恰恰是**反对按词表机械替换**：删「首先 / 值得注意的是」经常顺带删掉事实、条件、责任归属。原文件以词表为主，直接叠加会形成两套互斥判据，所以把保真升为第一层、词表降为候选，而不是新增第三套规则 |
 
-**回归护栏**：`scripts/sino-template-references.unit.test.ts` 新增 4 条断言（64 tests）。
+**App 侧强制清理（A，2026-12-09 补）**：TTL 不再只靠 Agent 记得。
+
+| 落点 | 说明 |
+|---|---|
+| `src-tauri/src/ops_store.rs::read_state` | 读台账时先跑 `gc_benchmark_refs(workspace_root)`，再读 state。挂在读路径而不是建 cron，理由同 `prune_stale_benchmark_clues`：面板刷新、`hamuna ops list` 都会走到这里；而 cron 要跑一整轮 AI 才做一次 `rm` |
+| `BENCHMARK_REF_TTL_DAYS = 7` | 与 `ops-pipeline/SKILL.md` 里的「7 天」是同一个数，由契约测试钉住双向一致 |
+| 清理范围 | `ops/refs/` 与 `hamuna_files/temp/benchv/` 下 mtime 超过 TTL 的条目；`symlink_metadata` + `is_symlink()` 跳过链接，不跟随 |
+| 可测内核 | `gc_benchmark_refs_before(workspace_root, cutoff)`，cutoff 由测试给（Rust std 改不了 mtime，不为一条删除规则引依赖） |
+
+**回归护栏**：`scripts/sino-template-references.unit.test.ts` 新增 6 条断言（66 tests：
+TTL 文案 / 脚本先行 / 保真层 / 取证通道 / 图文流程 / Rust 与文档同数），另有 2 条 Rust 单测
+（`gc_removes_expired_ref_dirs_only` / `gc_skips_symlinks`）。
+
+**B 的机检（不是真跑）**：用脏 plan 样例喂 `content-guard.mjs`，命中 api-key / internal-path /
+env-name 三条 BLOCK，退出码 7；干净样例退出码 0。这只证明机器判据有效，**不证明** Agent 在
+`autoRun` 轮次里会真的先出脚本、真的自审 —— 那需要 App 运行 + 一条无人值守轮次。
 
 **残留 / 未验**：
 
 - 三处规则只做了文档闭合，**没有真跑一轮**验证 Agent 会照做（尤其「无人值守自审」需要一条
   `autoRun` 轮次实测）。
-- 7 天 TTL 依赖 Agent 每轮主动执行，**没有定时任务强制**。要真正保证清掉，后续需要在
-  `ops-pipeline` 之前加一条 App 侧 cron，或在 store 建资产时顺带清 —— 待定，不在这轮。
-- 与 G32 的关系：G32 会把更多图文产物写进 `ops/refs/`，那时 TTL 更需要自动化。
+- 与 G32 的关系：G32 会把更多图文产物写进 `ops/refs/`，TTL 清理已覆盖该目录，无需再加一处。
 ---
 
 ## 阶段 4 · Produce（制作）

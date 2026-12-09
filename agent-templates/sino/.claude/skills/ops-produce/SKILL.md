@@ -127,6 +127,9 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 拿去排版。
 
 - 读 `topic.note` / `topic.angle`，在 `03-USER.md` 里确认受众和口吻（用户没写就用中性口吻，不自作主张加人设）。
+- `topic.note` 里有对标拆解的「可借」时，plan 必须写明借了哪条骨架、换掉了什么；没有可借就明说
+  「从零起」。借的是骨架，字节不借 —— 判据见
+  `../ops-benchmark-analysis/references/work-deconstruction.md` 第四节（视频）与第七节（图文）。
 - 按 `form` 出一份 plan，写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
 - **脚本过两道门：合规关 + 去 AI 味门**，都过了才往下走。见下面「合规关跑两次」与
   `references/ai-flavor-gate.md` —— 不过就自己改，改到过为止。

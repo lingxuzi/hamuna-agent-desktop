@@ -1519,4 +1519,41 @@ describe('sino 方法论文件的出处', () => {
     );
     expect(batch).toMatch(/线索.*不是需求\*\*验证\*\*/);
   });
+
+  it('图文爆款能下载原图并拆版式，产物只留文字包', () => {
+    // 用户原话（2026-12-09）：「图文直接可以下载分析」。
+    // 视频侧已有 video-decomposition.md；图文缺的是「从哪拿图源」和
+    // 「拆完之后留什么」。两处都缺的话，Agent 会拿作品卡缩略图猜版式。
+    const doc = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/work-deconstruction.md'),
+      'utf8',
+    );
+    expect(doc).toMatch(/## 七、图文作品：下载原图，只拆版式/);
+    expect(doc).toMatch(/aweme\/detail/);
+    expect(doc).toMatch(/images\[\]/);
+    // 产物只留文字：原图是别人的版权素材，留在工作区等于留一份可被误用的副本。
+    expect(doc).toMatch(/原图拆完立刻删/);
+    expect(doc).toMatch(/ops\/refs\/<platform>-<workId>\//);
+
+    // produce 必须承接拆解结论：借了哪条骨架要写进 plan，否则「拆解」和
+    // 「制作」仍是两条互不相干的链。
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toMatch(/借了哪条骨架/);
+  });
+
+  it('Rust 的拆解产物 TTL 与 skill 文档是同一个数', () => {
+    // App 侧在 `read_state` 里清 `ops/refs/` 与 `hamuna_files/temp/benchv/`，
+    // 用的是 ops_store.rs 的 BENCHMARK_REF_TTL_DAYS；skill 文档写的是 7 天。
+    // 两边漂移时，Agent 以为 7 天、App 按另一个数删，取证材料会提前消失。
+    const rust = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+    const ttl = rust.match(/BENCHMARK_REF_TTL_DAYS: i64 = (\d+)/);
+    expect(ttl, 'ops_store.rs 里找不到拆解产物 TTL 常量').not.toBeNull();
+
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).toContain(`mtime 超过 ${ttl![1]} 天`);
+
+    // 两个目录 App 侧都覆盖，缺一个就会剩下一半产物。
+    expect(rust).toContain('"ops/refs"');
+    expect(rust).toContain('"hamuna_files/temp/benchv"');
+  });
 });

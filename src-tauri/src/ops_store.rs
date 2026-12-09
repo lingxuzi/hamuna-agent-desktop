@@ -17,7 +17,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use tauri::Emitter;
@@ -1122,6 +1122,10 @@ fn default_interval_hours() -> u32 {
 /// 和留档的（`archived`）是人做出的判断，不能按时间抹掉。
 pub const BENCHMARK_CLUE_TTL_DAYS: i64 = 3;
 
+/// 对标拆解中间产物的兜底寿命。`ops-pipeline/SKILL.md`「每轮开跑前：清过期
+/// 拆解产物」里的 7 天是同一个数 —— 改一处必须改另一处。
+pub const BENCHMARK_REF_TTL_DAYS: i64 = 7;
+
 impl OpsSettings {
     /// 形态授权：窄授权，或宽授权蕴含。
     pub fn agent_may_set_form(&self) -> bool {
@@ -1733,6 +1737,10 @@ fn resolve_ops_paths(workspace_root: &Path) -> Result<OpsPaths, String> {
 /// **写回失败不让读失败**：合并是修补，磁盘只读 / 锁被长期占用时读到的仍是
 /// 可用的台账，报错反而把用户挡在门外。
 pub fn read_state(workspace_root: &Path) -> Result<OpsState, String> {
+    // 先做一次拆解产物的过期清理。挂在读路径而不是建定时任务，理由同
+    // `prune_stale_benchmark_clues`：面板刷新、`hamuna ops list` 都会走到这里，
+    // 而定时任务要跑一整轮 AI 才做一次 `rm`。
+    gc_benchmark_refs(workspace_root);
     let paths = resolve_ops_paths(workspace_root)?;
     let (state, merged) = read_state_at(&paths.state)?;
     if !merged {
@@ -2813,6 +2821,72 @@ fn prune_stale_benchmark_clues(state: &mut OpsState) -> bool {
         }
     });
     state.clues.len() != before
+}
+
+/// 清掉过期的拆解中间产物。
+///
+/// 两处：`ops/refs/<platform>-<workId>/`（文字拆解包）与
+/// `hamuna_files/temp/benchv/`（原片与抽帧）。原片是别人的版权素材，
+/// 留着既占空间也是风险 —— 7 天是兜底上限，正常拆完当场就该删。
+///
+/// 判据用**目录自身 mtime**，不递归取最新子项：拆解是一次性写入，写完
+/// 那一刻目录 mtime 就是最后一次被碰的时间；真要说偏差，也只是多留几天。
+///
+/// symlink 一律跳过。`remove_dir_all` 对链接本身会报错，但更根本的是：
+/// 跟随删除会把工作区外的东西删掉。
+///
+/// 失败只记日志。清理是维护动作，不能因为它失败让台账读不出来 —— 和
+/// `read_state` 里合并写回失败的处理一样。
+fn gc_benchmark_refs(workspace_root: &Path) {
+    let Some(cutoff) = SystemTime::now()
+        .checked_sub(Duration::from_secs(BENCHMARK_REF_TTL_DAYS as u64 * 86_400))
+    else {
+        return;
+    };
+    gc_benchmark_refs_before(workspace_root, cutoff);
+}
+
+/// `gc_benchmark_refs` 的可测内核：cutoff 由调用方给，测试才不用改文件的
+/// mtime（Rust std 改不了 mtime，为一条删除规则加个依赖不划算）。
+fn gc_benchmark_refs_before(workspace_root: &Path, cutoff: SystemTime) {
+    const REF_DIRS: [&str; 2] = ["ops/refs", "hamuna_files/temp/benchv"];
+
+    for relative in REF_DIRS {
+        // 目录不存在（还没拆过）就走开，这是常态，不是错误。
+        let Ok(dir) = resolve_inside_workspace(workspace_root, relative) else {
+            continue;
+        };
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            let Ok(modified) = meta.modified() else {
+                continue;
+            };
+            if modified >= cutoff {
+                continue;
+            }
+            let result = if meta.is_dir() {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+            if let Err(e) = result {
+                crate::ulog_warn!(
+                    "[ops-store] 清理过期拆解产物失败 {}: {}",
+                    path.display(),
+                    e
+                );
+            }
+        }
+    }
 }
 
 /// 删除一条记录。找不到就报错——静默成功会让调用方以为删掉了。
@@ -5537,6 +5611,54 @@ mod tests {
         assert!(err.contains("verifiedd"), "错误要点名写错的值: {}", err);
         assert!(err.contains("author_report"), "错误要列出可选值: {}", err);
         let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn gc_removes_expired_ref_dirs_only() {
+        // 拆解产物按 7 天兜底清理。测三件事：过期的删、没过期的不动、
+        // symlink 不跟随。cutoff 由测试给，所以不用改文件 mtime。
+        let ws = make_test_workspace("ops_gc");
+        let refs = ws.join("ops").join("refs");
+        let benchv = ws.join("hamuna_files").join("temp").join("benchv");
+        fs::create_dir_all(refs.join("douyin-123")).unwrap();
+        fs::write(refs.join("douyin-123").join("timeline.md"), "x").unwrap();
+        fs::create_dir_all(&benchv).unwrap();
+        fs::write(benchv.join("raw.mp4"), "x").unwrap();
+
+        // cutoff 在未来：所有条目都算过期。
+        gc_benchmark_refs_before(&ws, SystemTime::now() + Duration::from_secs(60));
+        assert!(!refs.join("douyin-123").exists(), "过期拆解包应被删掉");
+        assert!(!benchv.join("raw.mp4").exists(), "过期原片应被删掉");
+        // 两处父目录本身留着：下次拆解还要往这里写。
+        assert!(refs.exists());
+        assert!(benchv.exists());
+
+        // cutoff 在过去：全都不该动。
+        fs::create_dir_all(refs.join("douyin-456")).unwrap();
+        gc_benchmark_refs_before(&ws, SystemTime::now() - Duration::from_secs(60));
+        assert!(refs.join("douyin-456").exists(), "没过期的不能删");
+
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn gc_skips_symlinks() {
+        // 跟随链接删除会把工作区外的东西删掉，所以 symlink 一律跳过。
+        #[cfg(unix)]
+        {
+            let ws = make_test_workspace("ops_gc_symlink");
+            let refs = ws.join("ops").join("refs");
+            fs::create_dir_all(&refs).unwrap();
+            let outside = ws.join("outside");
+            fs::create_dir_all(&outside).unwrap();
+            std::os::unix::fs::symlink(&outside, refs.join("evil-link")).unwrap();
+
+            gc_benchmark_refs_before(&ws, SystemTime::now() + Duration::from_secs(60));
+            assert!(refs.join("evil-link").exists(), "symlink 本身不该被删");
+            assert!(outside.exists(), "symlink 指向的目录绝不能被删");
+
+            let _ = fs::remove_dir_all(&ws);
+        }
     }
 }
 
