@@ -1557,3 +1557,37 @@ describe('sino 方法论文件的出处', () => {
     expect(rust).toContain('"hamuna_files/temp/benchv"');
   });
 });
+
+describe('开新轮之前的收尾闸', () => {
+  // 用户 2026-12-09：新开一轮前必须检查上一轮收没收尾，没收尾要问人 drop 还是继续。
+  //
+  // run 没有 status 字段，终态就是 `conclusion` + `blockedOn`。所以判据只能写成
+  // 「两个都空 = 烂尾」—— 写「状态的值为 xx」这类判据，Agent 会自己发明一个字段。
+  it('上一轮没收尾时先停下问人，不叠着开', () => {
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).toContain('开新轮之前先看上一条收没收尾');
+    expect(pipeline).toMatch(/`conclusion` 与 `blockedOn` 都空/);
+    // 有人在场：必须问，不能自己选。
+    expect(pipeline).toContain('不知道，有人在');
+    expect(pipeline).toContain('**停下问人**');
+
+    // 无人值守没人可问。这里不许自选「作废」—— 那是替人丢掉一轮。
+    expect(pipeline).toMatch(/不新开也不作废/);
+
+    // 自动加载的那一层也得有这条闸，否则只在跑一轮时才读到 skill。
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('开新轮之前先看上一条收没收尾');
+  });
+
+  it('作废是回写 conclusion，不是删 run', () => {
+    // `ops remove run` 不校验引用：选题的 runId 会指向一个不存在的轮次，
+    // 那条选题就从面板的轮次视图里消失，而台账本身看不出异常。
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).toContain('不要 `ops remove run`');
+    expect(pipeline).toMatch(/--conclusion "作废/);
+    expect(pipeline).toContain('面板轮次视图里空一块');
+
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toMatch(/不是 `ops remove run`/);
+  });
+});
