@@ -173,6 +173,26 @@ upgrade_npm() {
     rm -rf "$tmp_dir"
 }
 
+# Extract a .zip without assuming `unzip` exists.
+#
+# Git Bash on windows-latest ships no unzip (CI died with exit 127 here), but
+# Windows 10+ and macOS both ship bsdtar, which reads zip natively. GNU tar
+# does not, and exits non-zero — so on Linux we fall back to unzip first.
+# Failing loudly matters: a silent miss leaves an empty cache dir that
+# check_existing later accepts.
+extract_zip() {
+    local zipfile="$1"
+    local dest="$2"
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -q "$zipfile" -d "$dest"
+    elif tar -xf "$zipfile" -C "$dest" 2>/dev/null; then
+        :
+    else
+        log_error "解压失败：本机既没有 unzip，tar 也读不了这个 zip（$zipfile）"
+        return 1
+    fi
+}
+
 # Check if a staged/cache tree contains the expected Node.js version and arch.
 # Usage: check_existing <dir> <platform> [expected_arch]
 #   platform: darwin | linux | win
@@ -468,7 +488,7 @@ download_windows() {
     curl -sL "$url" -o "${tmp_dir}/${zipfile}"
 
     log_info "Extracting..."
-    unzip -q "${tmp_dir}/${zipfile}" -d "$tmp_dir"
+    extract_zip "${tmp_dir}/${zipfile}" "$tmp_dir"
 
     local extracted_dir="${tmp_dir}/node-v${NODE_VERSION}-win-${arch}"
     rm -rf "$cache_dir"
