@@ -330,6 +330,8 @@ export function applyModelUpdate(
       aliasEnvChanged: false,
     };
   }
+  // 模型改了，endpoint 没变：比的是同一个 provider 下 oldModel → model 两条 history identity。
+  // provider 自己的 model 别名 / 路由可能把它映射到别家，所以要按模型比，不能因为 endpoint 相同就放过。
   const crossesProviderHistoryBoundary = !canResumeAcrossBuiltinProviderHistory({
     currentProviderEnv,
     currentModel: oldModel,

@@ -3170,10 +3170,29 @@ export function getSessionProviderId(): string | null {
  * 正确做法：只换 SDK 侧 transcript id（`pendingFreshSdkTranscriptId`），
  * app 侧的 messages / 持久化游标 / messageSequence 全部沿用 —— 边界否定的是
  * 「能否续写旧 SDK 对话」，不是「这是不是同一个会话」。
+ *
+ * 2026-12-09 13:57 的「在 tab 里聊天却凭空多出一个对话」正是这里漏的：
+ * sidecar 以 subscription 起（`currentProviderEnv` 从未被写过），用户第一次
+ * 发送带 custom provider / 在会话内改 model → 边界成立。这里仍强行设 fresh +
+ * 新 id，pre-warm 随即以 `{ sessionId: <新 id> }` 起，system_init 带回新 id →
+ * `pendingFreshSdkTranscriptId` 被消费、SessionMetadata.sdkSessionId 改写成另一段
+ * 对话。前端仍绑旧 sessionId，新 id 的事件全按 stale 丢弃（那张 tab 此后工具
+ * 卡片全部消失）。语义上这只是「换 transcript」，用户看到的是「换了一个会话」。
+ *
+ * `currentProviderEnv === undefined` 时 SDK 一直走 Anthropic 默认（resume 由
+ * metadata.sdkSessionId 决定，与 provider 无关），根本无法续写出不通的 transcript
+ * —— 此时边界只是执行身份变化，什么都不该换。测试见
+ * `builtin-session/provider-boundary.integration.test.ts`。
  */
-function resetForProviderHistoryBoundary(): void {
+export function resetForProviderHistoryBoundary(): void {
   setPendingProviderHistoryBoundaryReset(false);
-  pendingFreshSdkTranscriptId = randomUUID();
+  // 只在「旧 transcript 来自某个 provider」时才需要换：此时旧 transcript 在别家
+  // endpoint 上，resume 过去续写不通。旧 transcript 在 Anthropic 默认端点
+  // （currentProviderEnv undefined）时，新 provider 拿到的是同一份 Anthropic 形状
+  // 的历史，续写合法 —— 换了反而把用户正在看的对话切成另一条。
+  if (configState.currentProviderEnv !== undefined) {
+    pendingFreshSdkTranscriptId = randomUUID();
+  }
   sessionRegistered = false;
   pendingResumeSessionAt = undefined;
   setPendingReloadAnchor(undefined);
