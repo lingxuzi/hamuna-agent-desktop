@@ -34,12 +34,13 @@
 ### 第 0 步：找到并筛出候选
 
 ```bash
-# 1) 作品列表页（7 日内的作品都在第一屏或第二屏）
-hamuna browser open <该号主页作品列表 URL>
+# 1) 作品列表页（7 日内的作品都在第一屏或第二屏）。入口是台账里的 profileUrl
+hamuna browser open <benchmark.profileUrl>
 hamuna browser read                      # 拿标题、发布时间、约数互动量
 
-# 2) 逐条进详情页拿精确数（约数算倍数够用，精确数更好）
-hamuna browser open https://www.douyin.com/video/<id>
+# 2) 逐条点进详情页拿精确数（约数算倍数够用，精确数更好）。
+#    在列表上点封面，不拿 id 拼 /video/
+hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match 'aweme/detail' --index 0
 ```
 
@@ -76,8 +77,8 @@ hamuna browser net --match 'aweme/detail' --index 0
 ### 第 3 步：decompose —— 抽帧 + 逐镜判读
 
 ```bash
-# 1) 下原片（每条弹一次审批）
-hamuna browser open https://www.douyin.com/video/<id>
+# 1) 下原片（每条弹一次审批）。先在这个作品页上，从列表点进去，不拼 /video/
+hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match 'aweme/detail' --index 0 | jq -r '.video.download_addr.url_list[0]'
 hamuna browser download "<上一步的 URL>" --output hamuna_files/temp/benchv/<id>.mp4
 

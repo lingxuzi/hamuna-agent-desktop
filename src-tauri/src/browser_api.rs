@@ -723,6 +723,31 @@ pub async fn browser_close_handler(Json(input): Json<BrowserRequest>) -> Json<se
         }
     }
 
+    // A collector parked in the board slot is the only thing `close` refuses
+    // to touch — right when the user pulled the page in to type a login into
+    // it. But the gate is ownership-blind: collapsing the board does not
+    // release the slot (`board_visible` stays true), and nothing ever re-parks
+    // the current tab, so a collector the agent opened and the user only
+    // glanced at never goes idle and the ten-minute reaper can never reach it.
+    // Whichever session's page is parked there, giving a browser back is a
+    // release, not a claim: take it out of the slot first, then close it like
+    // any other tab. The board window itself stays — that one is the user's.
+    if closed.is_empty() && skipped.len() == 1 {
+        if let Some((tab_id, session)) = manager.board_collector().await {
+            crate::collector_board::release_current(&app, &manager, None).await;
+            let url = manager.url_of(&tab_id).unwrap_or_default();
+            if manager.close_tab(&app, &tab_id).await.is_some() {
+                closed.push(serde_json::json!({
+                    "url": url,
+                    "surface": "collector",
+                    "from": "board",
+                    "session": session.session_id(),
+                }));
+                skipped.clear();
+            }
+        }
+    }
+
     ulog_info!(
         "[browser] closed {} browser tab(s) for session {} ({} kept)",
         closed.len(),
@@ -1961,7 +1986,7 @@ fn default_download_relative(target: &reqwest::Url) -> String {
 /// Deliberately absent: any retry of the click itself. Retrying inside the
 /// verb would hide the failure the response is meant to surface.
 pub async fn browser_click_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
-    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+    let (tab_id, label) = match resolve_browser_strict(&input.session_id).await {
         Ok(found) => found,
         Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     };
@@ -1969,7 +1994,12 @@ pub async fn browser_click_handler(Json(input): Json<BrowserRequest>) -> Json<se
     let snapshot = browser_agent::page_snapshot_script();
     let before = run_script(&label, &snapshot).await.ok();
 
-    let script = browser_agent::click_script(&input.selector, &input.text);
+    // Human pacing first, then a gesture that travels, hovers, presses and
+    // releases over a few hundred ms. Both halves matter: the wait spaces the
+    // Agent's clicks out, the gesture gives the page a pointer trail with a
+    // held-down pause. See `browser_throttle` and `human_click_script`.
+    browser_throttle::wait_for_gesture(&tab_id).await;
+    let script = browser_agent::human_click_script(&input.selector, &input.text);
     let clicked = match run_script(&label, &script).await {
         Ok(data) => data,
         Err(e) => {
@@ -2280,12 +2310,13 @@ pub async fn browser_select_option_handler(
 /// `POST /api/browser/hover` — move the pointer onto an element without
 /// pressing it (menus and tooltips open on hover, never on click).
 pub async fn browser_hover_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
-    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+    let (tab_id, label) = match resolve_browser_strict(&input.session_id).await {
         Ok(found) => found,
         Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     };
 
-    let script = browser_agent::hover_script(&input.selector, &input.text);
+    browser_throttle::wait_for_gesture(&tab_id).await;
+    let script = browser_agent::human_hover_script(&input.selector, &input.text);
     match run_script(&label, &script).await {
         Ok(data) => {
             let target = data
@@ -2763,14 +2794,15 @@ pub async fn browser_click_xy_handler(Json(input): Json<BrowserRequest>) -> Json
         Ok(p) => p,
         Err(e) => return fail(e),
     };
-    let (_tab_id, label) = match resolve_browser_strict(&input.session_id).await {
+    let (tab_id, label) = match resolve_browser_strict(&input.session_id).await {
         Ok(found) => found,
         Err(e) => return fail(e),
     };
 
     let snapshot = browser_agent::page_snapshot_script();
     let before = run_script(&label, &snapshot).await.ok();
-    let clicked = match run_script(&label, &browser_agent::click_xy_script(x, y)).await {
+    browser_throttle::wait_for_gesture(&tab_id).await;
+    let clicked = match run_script(&label, &browser_agent::human_click_xy_script(x, y)).await {
         Ok(data) => data,
         Err(e) => return fail(e),
     };

@@ -803,7 +803,42 @@ export interface OpsCommentScan {
   commentsPerWork: number;
   /** 每隔几小时跑一次。 */
   intervalHours: number;
+  /**
+   * 只看该号**最近多少天**发布的作品。
+   *
+   * 与获客线索的保鲜期（`OPS_BENCHMARK_CLUE_TTL_DAYS`）是两件事：那个管线索留
+   * 多久，这个管哪些作品进候选池。置顶半年的老爆款评论区早没人看了。
+   */
+  windowDays: number;
 }
+
+/** 评论采集三个刻度 + 窗口天数的合法区间。面板与脚本共用同一份。 */
+export const OPS_COMMENT_SCAN_LIMITS: Record<keyof OpsCommentScan, { min: number; max: number }> = {
+  benchmarkWorks: { min: 1, max: 20 },
+  commentsPerWork: { min: 1, max: 100 },
+  intervalHours: { min: 1, max: 168 },
+  windowDays: { min: 1, max: 90 },
+};
+
+/** 判线索用的模型。两个字段都是 id，不是配置本身。 */
+export interface OpsModelRef {
+  /** provider id。空串 = 跟会话用同一个 provider。 */
+  providerId: string;
+  /** 模型 id。空串 = 用该 provider 的 primary model。 */
+  model: string;
+}
+
+/**
+ * `clueHints` 的缺省值：给判线索模型看的**提示**，不是正则。
+ *
+ * 写成逗号分隔的短句，人能在面板里直接改。模型读完整句意判，所以
+ * 「这锅子几个钱」「哪儿能搞到」这种不在词表里的说法也能认出来。
+ */
+export const OPS_DEFAULT_CLUE_HINTS =
+  '问价格、问有没有优惠、问在哪买、问怎么买；' +
+  '问怎么用、尺寸多大、质量怎么样；' +
+  '点题想看什么内容、求教程、求测评。' +
+  '「哈哈」「好看」「学到了」这类纯围观不算。';
 
 /**
  * 工作区级的运营自动化设置。**单例**，形状同 {@link OpsStyle}：固定 id
@@ -825,6 +860,10 @@ export interface OpsSettings {
   autoFetchComments: boolean;
   /** 评论采集的范围。 */
   commentScan: OpsCommentScan;
+  /** 判线索用的模型。`null` = 跟会话用同一个 provider。只存 id，不存密钥。 */
+  opsModel: OpsModelRef | null;
+  /** 判线索的提示词（见 `OPS_DEFAULT_CLUE_HINTS`）。空串 = 用缺省。 */
+  clueHints: string;
   /** 配音音色（Kokoro voice id，如 `zf_xiaobei`）。空串 = 用运行时第一个可用音色。 */
   ttsVoice: string;
   updatedAt: string;

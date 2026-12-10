@@ -3,7 +3,8 @@ name: ops-publish
 description: >-
   发布。把到点的 ready 素材在浏览器里投出去，再回创作者后台回读核实：
   核实到了置 published，核实不了置 unverified。
-  核实之后完整消费一遍成品，再给自己点赞、收藏（只在有人看着时做）。
+  核实之后从首页搜索进作品页，完整消费一遍成品，再给自己点赞、收藏、留一条评论钩子
+  （只在有人看着时做；仅自己可见的作品做不了这一步）。
   用户在 Chat 里说「发出去」「这条到点了」，或者刚点完「开工」、这一轮要一路做到发布时，
   用这个 skill。发布只有一条合法通道：`hamuna browser publish`。
 ---
@@ -104,11 +105,13 @@ hamuna platforms douyin --json                                  # 这个平台�
 ## 2. 打开发布页
 
 ```bash
-hamuna browser open <规格里的 publishUrl>
+hamuna browser open <creatorHomeUrl>          # 后台首页，不是拼出来的 publishUrl
+hamuna browser fields                         # 找发布入口，菜单名以它列出来的为准
+hamuna browser click --text "<发布入口>"
 ```
 
-规格里没有 `publishUrl` → 从 `creatorHomeUrl` 进去，用 `hamuna browser fields` 找发布入口，
-找到后把实际路径记进 `memory/topics/<平台>.md`，下一轮就不用再找。
+`publishUrl` 只有在平台规格里标了「实测 <日期>」时才能直接 `open`；标「未实测」的按没核实
+处理，照样点进去。走通一次就把路径记进 `memory/topics/<平台>.md`，下一轮照着点。
 
 ## 3. 摸清这一页
 
@@ -134,17 +137,53 @@ hamuna browser upload --selector "<file input 的选择器>" --file <工作区�
 
 - 重复 `--file` = 一次多选。**必须一次传完**：页面在最后一次 `change` 时读整个
   `FileList` 才开始上传，分几次传会让它反复重扫、可能把前面的图重复上传。
-- 抖音图文是**「发布图文」标签页**，不是默认的视频上传页。`browser click --text "发布图文"`
-  **点不动**（它匹配的是可见文本节点，但那个 tab 被判定成不可见），要用选择器：
-  `hamuna browser click --selector ".tab-item-BcCLTS:nth-of-type(2)"`。切成功后页面文案会从
-  「点击上传 或直接将视频文件拖入此区域」变成「…将图片文件拖入此区域」。
+- 抖音图文是**「发布图文」标签页**，不是默认的视频上传页。**两条路都能到，先试第一条**
+  （2026-12-10 实测）：
+
+  ```bash
+  # 路 A：后台首页「作品发布」卡片，文字要传完整标签，短标签匹配不上
+  hamuna browser click --text "发布图文 支持常用图片格式"
+  #   → /creator-micro/content/upload?default-tab=3
+
+  # 路 B：已经在 upload 页（默认是视频 tab）时切 tab
+  hamuna browser click --selector ".tab-item-BcCLTS:nth-of-type(2)"
+  ```
+
+  切成功后页面文案会从「点击上传 或直接将视频文件拖入此区域」变成「…将图片文件拖入此区域」。
   再往它的 file input 里传图。传完回读「已添加 N 张图片」确认张数，别假设「传了就对」。
+  传图后 URL 会跳到 `/creator-micro/content/post/image?…&media_type=image` —— 那是真正的
+  图文编辑页，**上传页和编辑页是两个页面**。
 - 12 MiB 以内的文件直接内联进页面；更大的走**分片**（每片 8 MiB，页面自己拼成
   一个文件），硬上限 **256 MiB**。多图只走内联这条路，**单张都不得超过 12 MiB**。
   视频一次只有一个 —— 别把视频混进多图那批。
 - 图片格式按规格里的 `imageFormats`，视频按 `videoFormats`。
 - **能不能投视频看规格的 `mediaKinds`**：里面有 `video` 才能传（抖音现在可以）。
   没有就是这一条通道还没打通 —— 别试，报给用户。
+
+### 封面：图文页可以单独传，不占配图位
+
+2026-12-10 实测：图文编辑页顶部「封面设置」的缩略图点下去，会跳到**独立的封面向导页**
+（`/creator-micro/content/publish/poster/?enter_from=publish_media&type=image`），不是弹窗：
+
+```bash
+# 点封面缩略图（真正的可点元素是 .cover-aR0IPJ，外层 .content-upload-kVVDpn 点了没反应）
+hamuna browser eval --expr "(()=>{const c=document.querySelector('.cover-aR0IPJ');c.id='sino-cover-thumb';return 'ok'})()"
+hamuna browser click --selector "#sino-cover-thumb"
+```
+
+| Tab | 干什么 | 什么时候用 |
+|---|---|---|
+| 选择封面 | 从已上传的图里挑一张，上下滑动选裁切区域 | 封面就在配图里（默认第一张） |
+| 上传封面 | **单独传一张封面图，不占配图张数** | 封面要专门做一张，或配图里没有合适的 |
+
+「添加文字」tab 能在封面上叠字 —— **不要用**。字应该在图里（`ops-produce` 的
+`cover-text.mjs` 合成），发布页叠的字不进 `ops/assets/`，下一轮复盘看不到、也复用不了。
+
+底部「确定 / 取消」。点「取消」回到编辑页，**已填的标题和正文不会丢**（SPA 内存保留，实测）。
+
+**封面用哪张、字写什么，是 `ops-produce` 的事**（`../ops-produce/references/visual-director.md`
+的「一眼就懂」三问）。发布这一步只核对：成品第一张是不是要当封面的那张；不是就单独上传
+那张封面。
 
 ## 5. 写文案
 
@@ -178,52 +217,156 @@ hamuna browser upload --selector "<file input 的选择器>" --file <工作区�
 **`limits.maxTitleLength` 现在指的是标题框那 20 字**，不是描述框。描述框的 1000 字对应
 `maxBodyLength`。
 
-描述框是富文本 `contenteditable`，不是 input —— `browser fill` 对它无效，要用 `eval`：
+两个框都能 `browser fill`（2026-12-10 实测，填完都回读过原文）：
 
 ```bash
-hamuna browser eval --expr "(()=>{const ed=document.querySelector('[contenteditable]');ed.focus();const s=getSelection();s.selectAllChildren(ed);s.deleteFromDocument();document.execCommand('insertText',false,'<正文>');return ed.textContent})()"
+hamuna browser fill --selector 'input[placeholder="添加作品标题"]' --value "<标题>"
+hamuna browser fill --selector '[contenteditable=true].zone-container' --value "<正文>"
 ```
 
-标题框是普通 input，可以 `browser fill`：
+描述框的 `fill` 曾经无效（2026-12-04 那版要把 `execCommand('insertText')` 写进 `eval`），
+现在是好的。**但 `fill` 是追加，不是替换** —— 框里已有字时再 `fill`，新字接在后面
+（2026-12-10 实测，134 字 = 旧的 + 新的）。要整段重写先清空：
 
 ```bash
-hamuna browser fill --selector 'input[placeholder=\"添加作品标题\"]' --value "<标题>"
+# 清空：getSelection().selectAllChildren(ed) 对这个编辑器无效 —— 实测清完再插入，
+# 正文从 248 字长到 303 字，等于又追加了一份。必须走 execCommand('selectAll')。
+hamuna browser eval --expr "(()=>{const ed=document.querySelector('[contenteditable=true]');ed.focus();document.execCommand('selectAll');return getSelection().toString().length})()"
 ```
+
+返回原文字数，**非 0 才说明真的全选上了**（0 = 没选中，接着 insert 就是追加）。
+
+清空 + 重写一步做完：
+
+```bash
+hamuna browser eval --expr "(()=>{const ed=document.querySelector('[contenteditable=true]');ed.focus();document.execCommand('selectAll');document.execCommand('insertText',false,'<正文>');return ed.innerText.length})()"
+```
+
+**先试 `fill`，回读不到再退回这条 `eval` + `execCommand`。** `browser press --key Backspace`
+清不掉 —— Backspace 不在 CLI 允许的键位表里，命令直接报错。
 
 **换行**在 `insertText` 里用 `\n` 会变成软换行，平台照样认；要多段就用多个 `ace-line`
 —— 实测不必要，正文一段到底也能发。
 
-填完必须回读（`browser eval` 读 `textContent`），`fill` / `execCommand` 失败都是静默的。
+填完必须回读（`browser eval` 读 `innerText` / `value`），`fill` 失败是静默的。
 读不回来 → 换选择器重填，不要接着点发布。
+
+**发布设置里的可见性单选，`click --text` 点不动。** 那三个选项是
+`<label><input type="checkbox">公开</label>` 这种结构，文字节点是裸 `span`，匹配器认不出来：
+
+```bash
+# 先给它挂一个 id，再按选择器点（点 label 就会切换它的 input）
+hamuna browser eval --expr "(()=>{const s=[...document.querySelectorAll('span')].find(x=>(x.innerText||'').trim()==='仅自己可见');s.closest('label').id='sino-vis-private';return 'ok'})()"
+hamuna browser scroll --selector "#sino-vis-private"     # 它在页面下方，视口外点不到
+hamuna browser click --selector "#sino-vis-private"
+```
+
+回读判据：`[...document.querySelectorAll('label')].map(x=>[x.innerText.trim(), x.dataset.checked])`，
+目标那一项必须是 `true`。
 
 ### 话题：写进简介，但纯文本 `#` 不算话题
 
-抖音的话题挂在简介正文里，**但不是把 `#xxx` 当普通文字打进去就行**。实测（2026-12-04）：
+抖音的话题挂在简介正文里，**但不是把 `#xxx` 当普通文字打进去就行**。实测（2026-12-04，
+2026-12-10 复核）：
 
 - 用 `fill` / `execCommand('insertText')` 打进 `#露营` 之后，编辑器里是**普通文本 span**，
-  不是话题实体 —— 平台不认，发出去就是一个带井号的字。
-- 真正的话题实体在 DOM 里是 `<div data-mention="#">…</div>`。只有两种办法能产生它：
-  1. 点推荐话题标签（`.semi-tag-content`，编辑器下方「推荐」那一排）；
-  2. 点工具栏的 `#添加话题` 按钮（`.toolbar-button-spPS4r`），再输入关键词从联想里选。
+  平台不认，发出去就是一个带井号的字。
+- 真正的话题实体是**带蓝底的 span**：`<span style="background: rgba(1,118,247,0.12); cursor: pointer;">#露营装备</span>`。
+  两条产生路径，产出的 DOM 不一样：
+  1. 点推荐话题标签（`.semi-tag-content`，编辑器下方「推荐」那一排）→ 外面多一层
+     `<div data-mention="#">`；
+  2. 点工具栏 `#添加话题`（`.toolbar-button-spPS4r`），输入关键词从联想里选 → **只有蓝底 span，
+     没有 `data-mention` 包装**。
+
+**所以回读不能数 `[data-mention]`** —— 走路径 2 会数出 0，看着像没点上，其实点上了。数蓝底 span：
+
+```bash
+hamuna browser eval --expr "[...document.querySelectorAll('[contenteditable=true] span')].filter(e=>e.style.cursor==='pointer').map(e=>e.textContent)"
+```
+
+返回 `["#露营装备","#露营"]` 这种数组，长度就是话题数。
 
 所以流程是：**先用 `fill` 把正文写完，再逐个点话题**。
 
 ```bash
 # 推荐话题直接点
 hamuna browser eval --expr "(()=>{const t=[...document.querySelectorAll('.semi-tag-content')].find(e=>e.textContent.trim()==='#露营');t.click();return t.textContent})()"
-
-# 回读：数 data-mention 个数，这才是「真话题」
-hamuna browser eval --expr "document.querySelector('[contenteditable]').querySelectorAll('[data-mention]').length"
 ```
+
+### 按热度挑话题：联想列表带播放量，但不排序
+
+`#添加话题` 的联想列表**每条带播放量**（2026-12-10 实测），这是选词唯一的热度来源：
+
+```text
+#露营              746.9亿
+#露营装备           84.4亿
+#露营美食           65.8亿
+#露营帐篷           34.1亿
+#露营烧烤地点推荐     59.3亿
+#露营车改装         46.2亿
+```
+
+结构：容器 `.mention-suggest-F02Ddw`，每项 `.tag-dVUDkJ`，名字 `[class*=view-name]`，
+热度 `[class*=view-count]`。
+
+**平台给的是相关度排序，不是热度排序**（746.9 → 84.4 → 65.8 → 34.1 → **59.3 回升**）。
+要「适配里热度最高的几条」，得自己按热度排。
+
+**联想列表存活很短**（两条命令之间就关了），必须一个 `eval` 里读完：
+
+```bash
+# 一次拿全部：词 + 热度
+hamuna browser eval --expr "[...document.querySelectorAll('.mention-suggest-F02Ddw .tag-dVUDkJ')].map(e=>({t:(e.querySelector('[class*=view-name]')||{}).textContent,c:(e.querySelector('[class*=view-count]')||{}).textContent}))"
+```
+
+输入关键词：先点 `#添加话题`，再 `document.execCommand('insertText', false, '<关键词>')`。
+**两步之间不超过 1 秒**，否则联想已经关了，列表读出来是空的。
+
+**纯热度 top3 是个陷阱**：最高热的话题往往最泛（`#露营` 746 亿），小号发进大池子直接
+被淹。配比按 `../ops-produce/references/hashtag-strategy.md` 的层级走，不是按热度取前三。
+
+**取 top3 的具体做法**：
+
+1. 用这条内容的**核心词**做关键词（「露营装备」，不是标题原文「周末去露营带什么」）；
+2. 读联想 10 条，按 `view-count` 降序排；
+3. **跳过和核心词完全相同的那个**（`#露营` 746 亿）—— 太泛，你的内容在池子里找不到；
+4. 剩下的取前 3，同义的只留一个（`#露营车` 和 `#露营车改装` 留一个）。
+
+**单位陷阱**：抖音联想给的是**播放量**（`746.9亿`），`hashtag-strategy.md` 的层级框架说的是
+**参与量 / 内容数**（`50万+`）。两个口径差着数量级，**不要拿「84.4亿 < 50万」去比**。
+层级只用来判断泛 / 中 / 垂直，具体数字以联想列表为准。
 
 - 个数按 `limits.topicMaxCount`（抖音 5 个）。超了平台会截断，被截掉的那个等于白写。
 - 选词跟内容对得上，**不要拿热门标签硬蹭** —— 话题和内容不匹配的推送，完播率会把它按下去。
 - 别在话题里堆同义词（`#露营 #露营装备 #露营好物` 里前两个基本同义）。
 
-### 背景音乐：图文也能加，必须先选再发
+### 扩展信息区：从上到下五项
 
-**抖音的「发布图文」页有音乐入口**，不加就是静音图文，完播和停留都吃亏。这是**发布这一步
-必须做的动作**，不是可选项。
+图文编辑页下方「扩展信息」固定五项，顺序不变（2026-12-10 实测）。必填的只有音乐：
+
+| 项 | 必填 | 说明 |
+|---|---|---|
+| 合集 | 否 | 有系列才挂 |
+| 自主声明 | 否 | 商业推广等内容才选 |
+| **选择音乐** | **是**（图文） | 见下 |
+| 添加标签 → 位置 | 否 | 这里只有地点标签，见下 |
+| 关联热点 | **必搜** | 拿搜索词搜热榜，top3 里有就挂、没有就放弃，见下 |
+
+音乐 / 位置 / 热点填什么，**在 `ops-produce` 定稿时就写进 `copy.md` 的 `## 发布设置` 节**
+（格式见 `references/copy-consistency.md`）。发布这一步只照着填，不在页面上现挑 ——
+现挑等于拿平台曝光入口赌运气。
+
+### 背景音乐：图文必选，视频看有没有原声
+
+先判形态，再决定加不加：
+
+| 这一条是什么 | BGM |
+|---|---|
+| 图文 / 纯图片 | **必选**。不加就是静音图文，完播和停留都吃亏 |
+| 视频，自带原声 / 口播 | **不加**。叠一条 BGM 会盖掉原声，观众听不清在讲什么 |
+| 视频，没有音轨（AIGC 生成的画面） | **加**。不加是无声视频 |
+
+「内容不带 BGM」指的是**成品文件本身没有音轨**，不是文案里没提音乐。图文永远按「必选」走。
 
 真机走通过（2026-12-04，抖音创作者中心），下面是当时的路径。**类名带哈希后缀，会随平台
 发版变** —— 用 `browser eval` 按可见文字定位，不要照抄下面这些 class：
@@ -266,8 +409,88 @@ hamuna browser eval --expr "document.querySelector('.container-JngpiB')?.textCon
 商业音乐版权风险极高（见 `../ops-produce/references/compliance-gate.md` 的「版权音乐」节），
 而且抖音对非曲库音频有单独的识别和限流。
 
-**选不到合适的曲子怎么办**：宁可不加，也不拿一条明显不搭的凑。在交接里说一句
-「这条没找到合适的 BGM，先静音发了」，让用户知道这一条少了什么。
+**选不到合适的曲子怎么办**：**换分类继续找，不许静音发。** 要加 BGM 的形态（图文 / 视频无音轨）
+只有「加到一条」这一个结果，没有「不加」的退路：
+
+| 试 | 分类 |
+|---|---|
+| 1 | 纯音乐（人声最少，图文首选） |
+| 2 | 卡点 / 推荐 / 流行 |
+| 3 | 热门榜 / 飙升榜 |
+
+纯音乐一整页都挑不出跟内容搭的，说明是风格判断没定准，不是曲库没有 —— 先回去看
+`## 发布设置` 写的风格词是不是太窄（「温柔钢琴」比「温柔」难对上）。仍挑不出就按
+**「节奏跟正文语气不打架」**这条最低线选一条，并在交接里写明选的是哪首、为什么不是最贴的。
+
+**静音发图文是明确禁止的** —— 平台把无音轨图文按低质处理，完播和停留都吃亏，而且发出去
+再补音乐只能删稿重发。
+
+### 添加标签：图文页里只有「位置」
+
+2026-12-10 实测：图文发布页的「添加标签」展开后只有「位置」一项（合集和自主声明是独立
+两栏）。它不是内容分类标签，是**地点**：
+
+```bash
+# 点「添加标签」，位置搜索框才出现（input.semi-input，页面上第二个半输入框，placeholder 为空）
+hamuna browser eval --expr "(()=>{const c=[...document.querySelectorAll('.content-obt4oA')].find(e=>(e.innerText||'').includes('输入相关位置'));c.click();return 'ok'})()"
+```
+
+**只在内容有明确地理落点时填**（实体店、某个景区、某场线下活动）。纯线上内容不填 ——
+挂一个假位置，平台会按那个城市推给不相干的人。
+
+**别去别处找「内容标签」**：这个页面没有商品 / 游戏 / 分类标签位。抖音的内容分类由描述框
+里的 `#话题` 承担（见上一节），和这里的「位置」是两套东西。
+
+### 关联热点：必搜一次，搜不到就放弃
+
+**每条发布都要走一遍，不能跳过。** 热榜几小时一刷，写死在 `copy.md` 里的热词第二天就过期，
+所以 `## 发布设置` 里给的是**搜索词**，不是热词 —— 现场拿它去搜。
+
+做法：拿搜索词过滤热榜 → 按热度取 top3 → 有结果就挂热度最高的那一条 → 一条都没有就放弃。
+
+| 结构 | 选择器 |
+|---|---|
+| 下拉项 | `.semi-select-option` |
+| 热点词 | `.select-word` |
+| 热度 | `.hot-count`（形如 `1043.1万在看`） |
+| 框内过滤输入 | `.semi-select` 里的 `input.semi-input`（placeholder 为空） |
+
+```bash
+# 1. 点开（按「点击输入热点词」定位，页面上只有这一个）
+hamuna browser eval --expr "(()=>{const s=[...document.querySelectorAll('.semi-select')].find(e=>(e.innerText||'').includes('热点词'));s.click();return 'ok'})()"
+
+# 2. 输入搜索词过滤（select 会替换掉框里原有内容）
+hamuna browser eval --expr "(()=>{const s=[...document.querySelectorAll('.semi-select')].find(e=>(e.innerText||'').includes('热点词'));const i=s.querySelector('input');i.focus();i.select();document.execCommand('insertText',false,'<搜索词>');return 'ok'})()"
+
+# 3. 读过滤结果（默认全榜 50 多条，过滤后可能 0 条）
+hamuna browser eval --expr "(()=>{const os=[...document.querySelectorAll('.semi-select-option')];return os.map(o=>o.innerText.replace(/\n/g,' ')).join(' | ')||'NONE'})()"
+```
+
+**判据**：返回 `NONE` = 这个搜索词今天没有对应热点 → **放弃，不挂**，在交接里写一句
+「今天热榜没有和「<搜索词>」对得上的词，这条没关联热点」。返回若干条 → 按 `.hot-count`
+降序排，选**第一条**（平台是单选，见下）。
+
+2026-12-10 实测对照：搜「露营」→ **0 条**；搜「英伟达」→ 4 条（443.0 万 / 1043.1 万 /
+443.2 万 / 451.8 万在看）。过滤本身是好的，0 条就是真的没有。
+
+**单选，选了清不掉。** 框的类是 `semi-select-single`，只能挂一个词；再选一条是**替换**，
+但没有清空入口 —— 想变回「不关联」，常规手段做不到。所以：
+
+- 点之前先把 top3 看清楚，确认选哪一条再点。
+- 选错了就再选一条对的替换，别去找清空按钮（没有）。
+- 真要完全清掉，只能刷新页面重填表单（内容会丢，代价很大）。
+
+**关闭下拉**：点标题框。下拉挂在 portal 里，点 body / 派发 Escape 都关不掉。
+
+```bash
+hamuna browser eval --expr "(()=>{const t=document.querySelector('input[placeholder=\"添加作品标题\"]');t.focus();t.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));return 'ok'})()"
+```
+
+**红线：搜到才挂，搜不到不硬蹭。** 别为了多一个曝光入口，从全榜里挑一个热度高但和内容
+无关的词 —— 平台会把它推给完全不相关的人群，完播率比不关联更差。
+
+`ops-signal` 扫到的热点是**选题**的输入；这里的热点词是**发布时**拿内容去对热榜。两件事：
+选题阶段定的是「这条要不要蹭某个热点」，发布阶段做的是「今天热榜上有没有对得上的词」。
 
 ## 6. 发布前三关
 
@@ -276,7 +499,7 @@ hamuna browser eval --expr "document.querySelector('.container-JngpiB')?.textCon
 
 | 关 | 查什么 | 不过怎么办 |
 |---|---|---|
-| 一、完整性 | 该有的都有：正文、封面 / 配图（张数按 `limits.maxImages`）、话题（`#` 写进简介）、**背景音乐**（图文也要选，见第 5 步）、格式硬要求 | 补齐再发 |
+| 一、完整性 | 该有的都有：正文、封面 / 配图（张数按 `limits.maxImages`）、话题（`#` 写进简介）、**背景音乐**（图文必选；视频看有没有原声，见第 5 步）、格式硬要求。**封面走「一眼就懂」三问**（`../ops-produce/references/visual-director.md`）：缩到 200px 读得出主标题、读完知道这条讲什么、底图和字说同一件事。**关联热点必搜一次**（搜到才挂、搜不到放弃，见第 5 步）；位置是可选，`## 发布设置` 没写就不填 | 补齐再发 |
 | 二、合规 | 规则在 `../ops-produce/references/compliance-gate.md`。文案在 plan 阶段已经过了一遍，这里补**画面本身**：首帧、封面实际渲染出来的字、字幕、素材实际用了哪一批。再跑一遍 `../ops-produce/references/content-guard.mjs` 扫内部设置泄露：`node …/content-guard.mjs --file ops/assets/<id>.plan.json`，同时把最终文案拼进去 | 改掉再发；改不动就停。脚本退出码 7 = BLOCK 命中，**不发** |
 | 三、原创度与版权 | 洗稿特征、引用出处、素材授权、品牌商标 | 补引用 / 换素材 / 重写 |
 
@@ -327,8 +550,9 @@ node .claude/skills/ops-publish/references/publish-lock.mjs renew --asset-id ass
 领到租约只说明没有别的会话正在发，不代表平台上没有这一条。上一次发布可能发成功了但台账没写上
 （会话崩了、回读超时），这时再发就是重复。
 
-在创作者后台的作品列表里按**标题前 12 字**找一遍（`hamuna browser open <规格里的 workListUrl>`
-再 `hamuna browser read`，或 `browser net` 读列表接口）：
+在创作者后台的作品列表里按**标题前 12 字**找一遍（从 `creatorHomeUrl` 点进作品管理页，
+再 `hamuna browser read`，或 `browser net` 读列表接口。**别直接 `open <workListUrl>`** ——
+那是没实测的深层路由，打开是空页，会把「列表读不到」误判成「平台上没有这条」）：
 
 | 读到什么 | 怎么办 |
 |---|---|
@@ -350,6 +574,16 @@ hamuna browser publish --platform douyin --text "发布"
 1. 审批 —— 用户在设置里给这个平台开了「允许自动发布」才不弹；没开就会弹给用户点
 2. 范围 —— 当前页面必须在 `creator.douyin.com` 域内，否则直接拒
 3. 平台 id —— 拼错的 id 当场报错
+4. **有人在看** —— `browser status` 的 `surface:` 不是 `panel (user can see it)` 时直接拒
+   （`autoRun` 开着才放行）。实测原文（2026-12-10）：
+
+   ```text
+   Error: Publishing needs the user to be watching this page — take the collecting
+   browser over onto the collector board first.
+   ```
+
+   **这不是失败，也不是重试能过的。** 什么都还没提交，素材留在 `ready`。把这句话原样
+   报给用户：「到点了，需要你把这一条亮出来（托盘 → 采集器）」。
 
 **不要用 `browser click --text "发布"` 代替。** `click` 走的是自动放行名单，不弹审批、
 不留审批记录，等于绕过上面三道闸。这条路是被明确封掉的，不是还没做。
@@ -384,7 +618,8 @@ hamuna browser publish --platform douyin --text "发布"
 点了按钮不等于发出去了。回作品列表页看：
 
 ```bash
-hamuna browser open <规格里的 workListUrl>
+hamuna browser open <creatorHomeUrl>        # 后台首页，不是拼出来的 workListUrl
+hamuna browser click --text "<作品列表入口>"  # 菜单名以 `browser fields` 列出来的为准
 hamuna browser read
 ```
 
@@ -459,23 +694,35 @@ node .claude/skills/ops-publish/references/publish-lock.mjs release --asset-id a
 | `surface:` 是 `user can see it` | 做 —— 第一步的 `browser eval` 会弹审批，有人才点得到 |
 | 无人值守（定时任务 / IM / `autoRun`） | **跳过**，`--note` 写 `self-engage: skipped (unattended)` |
 | 已经是 `published` 的历史作品 | **不补** —— 例外只覆盖发布那一轮的那一条 |
+| 这条是「仅自己可见」发的 | **跳过**，`--note` 写 `self-engage: skipped (private post has no like/save entry)` |
 
-### 拿到作品页
+### 拿到作品页：从首页搜索进去
 
-点赞和收藏按钮只在公开作品页上，创作者后台的作品管理页没有。抖音用第 8 步回读到的
-作品 id 拼：
+**唯一入口是平台首页的搜索框**：搜这条作品的标题，在结果里点进去。进去的是观众看到的
+那一页，点赞 / 收藏 / 评论都在。
 
-- 视频：`https://www.douyin.com/video/<platform-work-id>`
-- 图文：`https://www.douyin.com/note/<platform-work-id>`
+不走另外两条：
 
-`browser publish` 输出的 `url` 多半是后台落地页，先用 `browser status` 看域名，落在
-`creator.douyin.com` 就按上面的规则自己拼作品页。别的平台从后台作品列表点进公开页，
-把真实 URL 记进 `memory/topics/<平台>.md`。**不要猜 URL。**
+- 创作者后台的作品管理页没有点赞 / 收藏按钮。
+- 从后台点封面跳的是 `www.douyin.com/user/self?modal_id=<id>`，而个人主页只列**公开**作品，
+  `modal_id` 会被 SPA 改成别的公开作品的 id，落到根本不是要验收的那一条。
+- 不拿作品 id 拼 `https://www.douyin.com/video/<id>`：拼出来的地址进不了登录态下的详情页，
+  页面不加载播放器，`eval` 拿不到 `video` 元素。
 
 ```bash
-hamuna browser open "<作品页>"
-hamuna browser status    # 确认落在公开页，不是后台
+hamuna browser open <平台首页>
+hamuna browser click --selector '<搜索框>'
+hamuna browser fill --selector '<搜索框>' --value "<作品标题>"
+hamuna browser press --key Enter
+hamuna browser status    # 确认落在公开页（www.douyin.com），不是后台
 ```
+
+> **2026-12-10 部分实测。** 私密帖子不进搜索索引，那条走不通。当天又发了一条公开测试帖，
+> **首页搜索也没搜到刚发的那条**（多次下拉无结果，作者主页的作品网格里同样没有）——
+> 刚过审的新作品有一段时间进不了搜索索引。评论钩子那一步就是在这条公开帖上试的（失败原因见上）。
+> 下次公开发布时：先确认搜索结果里真的能找到，找到就把搜索框 / 结果项选择器补进
+> `memory/topics/douyin.md` 和本 skill；**搜不到也不能改回拼 id 深链**——把「搜索暂未收录」
+> 报给用户，问一句「要不要我先用作品页看完」，别自己换入口还不说。
 
 ### 视频：播到自然结束
 
@@ -549,6 +796,34 @@ hamuna browser click --selector '[data-e2e="video-player-collect"]' # 点收藏
 - 收藏同样是开关。先看按钮文案 / 选中态，已经是「已收藏」就不再点。
 - 点完回读一次，确认变成「已收藏」/ 选中态，再关面板。
 
+### 评论钩子：自己给评论区起个头
+
+点完赞和收藏，在自己这条作品下留**一条**评论。作用是让评论区不是空的、给观众一个接话的口子。
+
+- **跟内容相关**，写提问或补充信息。例：这条讲折叠桌承重，评论写「你们露营最常把桌子架在哪？
+  草地还是硬地？」—— 能让人接话。
+- **不写空话**：「沙发」「第一条」「欢迎关注」这类没有信息量的不算钩子，写了等于没写。
+- **只留一条**，不刷、不连发、不回复自己。
+- 评论内容**不能和正文矛盾**，也不能承诺正文里没有的东西（价格、赠品、时效）。
+- 这一步同样受「仅自己可见做不了」限制 —— 私密作品没有评论区。
+
+**2026-12-10 公测试帖实测：点赞、收藏都点上了，评论没发出去。** 抖音详情页在窄视口下
+（面板 / 采集器板宽 692 左右）右侧评论栏 `.ayyuDOMc` 是 `display:none`：评论编辑器宽度为 0、
+点不动也拿不到焦点。把它强推成固定浮层后能把字写进草稿（草稿里读得到全文），但发送控件是
+一个无 `role`、无文案的 `svg` 图标，合成点击、`browser click`、回车都不触发提交，评论区一直是
+「暂无评论」。这一段是现场状态，**先按下面探一次，别照抄选择器**；探到的情况和它不一样，
+按实际结构处理。
+
+```bash
+# 先探：评论输入区有没有真实尺寸
+hamuna browser eval --expr "(()=>{const i=document.querySelector('.comment-input-inner-container');const r=i&&i.getBoundingClientRect();return r&&[r.width,r.height]})()"
+```
+
+读不到尺寸（`[0,0]`）→ 不做，`--note` 写 `comment: failed (comment pane collapsed at this viewport)`，
+把拟好的评论写进 note，交给人发或者等宽视口的一轮再试。**只试一次，不连点。**
+
+回读判据：`.comment-mainContent` 的文字里出现自己那条（「暂无评论」消失）。
+
 ### 把证据写进 note
 
 互动结果要能被复盘看见。先读当前 `note`，拼上这一次再写回（`--note` 是整字段覆盖）：
@@ -560,7 +835,8 @@ hamuna ops update asset --id asset-1a2b3c4d \
 ```
 
 写什么：视频 `watched <实际秒数>/<总时长>s`，图文 `read <图数> images`，互动结果
-`liked` / `saved` / `like-state-unknown` / `skipped (unattended)` / `skipped (broken)`。
+`liked` / `saved` / `commented` / `like-state-unknown` / `comment: failed` /
+`skipped (unattended)` / `skipped (broken)` / `skipped (private post has no like/save entry)`。
 
 **互动失败不改发布状态。** 第 8 步已经核实过 `published` 的，不会因为点赞没点成退回
 `unverified` —— 发布和自互动是两件事。失败就写进 note，下一轮也不用补。
@@ -569,7 +845,8 @@ hamuna ops update asset --id asset-1a2b3c4d \
 
 - 只做一次。不要重试到「点上为止」—— 重试最容易把已经点上的赞又取消掉。
 - 不补赞历史作品，不拿别的账号点，不在别人的内容上试手。
-- 发布后立刻自赞自藏本来就是平台最容易识别的模式；同一账号连续多条都这样，权重会掉。
+- 评论只留一条，不刷、不连发、不回复自己。
+- 发布后立刻自赞自藏自评本来就是平台最容易识别的模式；同一账号连续多条都这样，权重会掉。
   这条是用户明确要的初始互动，照做，但不要扩大范围。
 
 ## 10. 定复盘时间

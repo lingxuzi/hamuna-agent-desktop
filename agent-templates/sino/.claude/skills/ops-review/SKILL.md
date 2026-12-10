@@ -208,13 +208,18 @@ hamuna ops list --json | node .claude/skills/ops-review/references/scoring.mjs
 
 所以标准流程是：
 
-1. **先自己读** —— 打开数据页，用 `browser net` 读页面自己取回的 JSON，**不要用
+1. **先自己读** —— 从后台首页点进数据页，用 `browser net` 读页面自己取回的 JSON，**不要用
    `browser read` 从页面文字里抠数字**：
    ```bash
-   hamuna browser open <analyticsUrl>          # `hamuna platforms <id> --json`
+   hamuna browser open <creatorHomeUrl>        # `hamuna platforms <id> --json`
+   hamuna browser fields                       # 找「数据 / 看板」入口，菜单名以它列出来的为准
+   hamuna browser click --text "<数据入口>"     # 点进去，不拼深链
+   hamuna browser status                       # 确认真进去了：URL 变了、不是首页
    hamuna browser net --match '<端点关键字>'
    hamuna browser net --match '<端点关键字>' --index 0
    ```
+   **拼出来的数据页深链不许直接 `open`**（`05-OPS.md`「访问运营数据：从后台点进去，不拼 URL」）：
+   本机没验过的深层路由给的是空页，`net` 记不到请求，容易被当成「这号没数据」。
    **每个平台的具体端点、字段映射、已知限制见 `references/platform-metrics.md`。**
    读之前先看那份文件的「读之前必须对上的现象」—— `200 0b` 是请求被拒，不是没数据。
    **采完关掉：`hamuna browser close`。** 自动回收只覆盖隐藏采集器闲置十分钟那一种。
@@ -320,7 +325,11 @@ hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
 | 「自动抓评论」（`settings.autoFetchComments`） | 开 → 建任务并启动 | 关 → 任务被停 |
 | 每号作品数（`commentScan.benchmarkWorks`，默认 5） | 每个对标号看**爆款 top N** 条作品的评论区 | — |
 | 每条评论数（`commentScan.commentsPerWork`） | 每条作品看前多少条评论 | — |
+| 近期窗口（`commentScan.windowDays`，1–90） | 只看该号最近多少天发布的作品 | — |
 | 频率（`commentScan.intervalHours`，1–168） | 每隔几小时跑一次 | — |
+
+四格与判线索模型都读 `hamuna ops settings` 的输出，**不要写死 30 / 5 / 20** —— 用户随时会在
+面板上改。输出里空着（`-`）说明这一格还没设过，按设置页显示的值算。
 
 ### 取哪几条作品的评论区
 
@@ -330,47 +339,63 @@ hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
 排序依据是**相对倍数**，不是绝对互动量：
 
 ```
-倍数 = 这条的互动量 ÷ 该号最近 30 天所有作品互动量的中位数
+倍数 = 这条的互动量 ÷ 该号最近 windowDays 天所有作品互动量的中位数
 ```
 
 为什么不用绝对值：抖音精确互动数被风控拒绝（`aweme/post` 返回 refusal），DOM 上只有
 「1.2w」这种约数。**约数 ÷ 约数比倍数可以，约数比绝对值就是比谁粉丝多。** 这也是
 `ops-benchmark-analysis` 判爆款的同一个判据（`viral-patterns.md` 第一节），两边口径必须一致。
 
-**近 30 天窗口内作品不足 10 条就放弃排序**，如实报「样本不足，未出 top N」，不要拿 3 条
+**窗口内作品不足 10 条就放弃排序**，如实报「样本不足，未出 top N」，不要拿 3 条
 作品的中位数去判爆款 —— 分母太小，任何一条都是「3 倍」。
 
 三步走，不要跳：
 
 1. **作品列表粗筛。** 打开对标号主页，DOM 上读每条的互动**约数**和发布时间，按约数倒序
    粗排，取前 `benchmarkWorks × 2` 条当候选池。这一步只为省时间，不当最终排序。
-2. **进详情页拿 DOM。** 从候选池里按粗排顺序逐条打开作品页（`hamuna browser open <作品URL>`），
+2. **进详情页拿 DOM。** 从候选池里按粗排顺序，在主页作品列表上一条条点封面进详情页
+   （`browser click --text "<标题前 12 字>"`；点不开就 `browser fields` 找封面控件的 selector），
    在详情页重新读互动数。**详情页的 DOM 比列表页全**，评论总数也只在这里有。
+   **不许拿作品 id 拼 `/video/<id>` 直接 open** —— 拼出来的地址进不了登录态下的详情页，
+   评论接口也不会发，采到的空结果会被当成「这条没人评论」。
 3. **算倍数取 top N，再下拉读评论。** 对 detail 页拿到的数算相对倍数，取前 `benchmarkWorks`
    条，下拉评论区读前 `commentsPerWork` 条。
 
 **置顶作品按窗口判，不按「置顶」判。** 置顶常常是几个月前的老爆款 —— 它的评论区是半年前
-的，人早就不在看这一条了，进去也只是一份过期名单。所以：**置顶且发布时间在 30 天窗口外的，
-直接不进候选池**（它本来也不该进「近 30 天」这个分母和分子）；窗口内的置顶正常参与排序。
+的，人早就不在看这一条了，进去也只是一份过期名单。所以：**置顶且发布时间在 `windowDays`
+窗口外的，直接不进候选池**（它本来也不该进这个分母和分子）；窗口内的置顶正常参与排序。
 **别为了「这个号最近爆过」把窗口外的老爆款捞回来** —— 那是给名单掺水。
 
 ### 解析与判意图：跑脚本，不手挑
 
 **评论体的解析和 `--intent` 判定交给脚本。** 上一步下拉评论区时页面会发出评论接口请求，
-把它取出来喂进去：
+把它取出来喂进去。判意图用的是运营面板「判线索的模型」——先读设置，把它的 id 和
+「判线索用的说法」一起传进去：
 
 ```bash
+hamuna ops settings --json > /tmp/ops-settings.json
+# 取 opsModel.providerId / opsModel.model / clueHints 三个字段，拼成下面的参数。
+# opsModel 为 null = 面板上选的是「跟当前对话相同」→ 按 settings.defaultProviderId 补全。
+MODEL="<providerId>/<model>"
+HINTS="<clueHints 原文>"
+
 hamuna browser net --match comment --index 0 --json > /tmp/c0.json
 hamuna browser net --match comment --index 1 --json > /tmp/c1.json   # 滚动加载会发多次
 node .claude/skills/ops-review/references/scan-comments.mjs \
-  --platform douyin --file /tmp/c0.json --file /tmp/c1.json
+  --platform douyin --model "$MODEL" --hints "$HINTS" \
+  --file /tmp/c0.json --file /tmp/c1.json
 ```
 
 输出 `{ comments, stats, intentCounts }`。`comments` 里每条已经带好 `id` / `authorName` /
 `content` / `intent` / `likeCount` / `parentId`，照它逐条 `hamuna ops add clue` 就行。
 `--platform` 只认 `douyin` / `xiaohongshu`，别的平台脚本没有形状表。
 
-**为什么不让 Agent 自己判意图**：同一句「这个多少钱」，这一轮判 `price`、下一轮判 `other`，
+**判意图交给模型，不交给词表。** 正则是词表，观众换个说法（「这锅子几个钱」「哪儿能搞到」）
+就漏；模型读整句，提示词就是面板上那栏说法。模型调用失败（没 key、超时、输出不是 JSON）
+时脚本会打一行 `[classify] model path failed…` 并退回关键词规则 —— **看到这行要在结果里报
+一句「这轮是关键词判的」，别当成模型判的**。
+
+**为什么不让我自己一条条判**：同一句「这个多少钱」，这一轮判 `price`、下一轮判 `other`，
 名单的可信度就没了。脚本跑一次，同一份响应体永远给同一个答案。
 
 三个必须看住的字段：
@@ -412,7 +437,9 @@ hamuna ops list account --json    # loginState: success / expired / unknown
 **作品列表从主页读，不从搜索结果页读。** 抖音主页作品流在 `/aweme/post/`；小红书从主页
 作品列表读。搜索结果页的「最新」可能隔了好几周，混进来会把中位数算歪。
 
-**只记有意向的，不是所有评论都记。** 判据是这条评论在**要一件商品 / 要一个答案**：
+**只记有意向的，不是所有评论都记。** 判据是这条评论在**要一件商品 / 要一个答案**。
+下面这张表是五档的**口径**（写进 `--intent` 时的含义），判哪档由上一步的模型负责 ——
+它读的是面板那栏说法，不是这张表：
 
 | `--intent` | 什么话算 |
 |---|---|

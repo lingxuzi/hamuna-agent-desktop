@@ -48,6 +48,11 @@ export const SINO_COMMENT_SCAN_CRON = '0 11 * * *';
 export const SINO_COMMENT_SCAN_PROMPT =
   '读 .claude/skills/ops-review/SKILL.md 的「自动抓评论」一节，按它执行。';
 
+/**
+ * 评论采集任务的规格。`opsModel` 不是常量 —— 它在设置里选，所以这里只建一个
+ * **基线**（不带 provider），由 `syncSinoCommentScanTask` 每次对齐时把当前的
+ * `providerId/model` 写进去。换了模型，下一次对齐就跟着换。
+ */
 export const SINO_COMMENT_SCAN_SPEC: SinoTaskSpec = {
   name: SINO_COMMENT_SCAN_TASK_NAME,
   cron: SINO_COMMENT_SCAN_CRON,

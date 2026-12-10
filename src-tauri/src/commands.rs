@@ -2488,7 +2488,10 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // its only text path is `fill`, whose textContent write the rich-text editor
 // never sees. The verbs exist in the sidecar before the CLI learns them, so an
 // unbumped CLI silently keeps the old, wrong workflow.
-const CLI_VERSION: &str = "90";
+// 91: `ops settings` now prints `opsModel` and `commentScan.windowDays`. Both feed
+// sino's comment scan; an old CLI printing neither makes the agent assume defaults
+// for settings the user changed in the panel.
+const CLI_VERSION: &str = "91";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2846,7 +2849,12 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // Without the doc an agent cannot act on a canvas page at all, and on the
 // publish boxes it keeps using `fill` — which writes textContent and is
 // invisible to the rich-text editors there, so the post goes out empty.
-const SYSTEM_SKILLS_VERSION: &str = "118";
+// 119: sino ops-review — comment intent now goes to the model the panel picks
+// (`opsModel` + `clueHints`), and the scan window reads `commentScan.windowDays`.
+// An installed doc that still says "the script regex-classifies" tells the agent
+// keyword rules are the verdict; new phrasings ("这锅子几个钱") then silently fall
+// out of the buyer list.
+const SYSTEM_SKILLS_VERSION: &str = "119";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at

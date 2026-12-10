@@ -49,10 +49,11 @@ Beav 有六层，本项目把第六层「碎片」（临时想法）去掉，留
 
 ### 前三层怎么读
 
-单条作品页（`/video/<id>`）打开后，页面自己会请求 `aweme/detail`，响应里这些字段够用：
+单条作品页打开后，页面自己会请求 `aweme/detail`，响应里这些字段够用。
+进详情页的方式是**在主页作品列表上点这一条**，不是拿 id 拼 `/video/`：
 
 ```bash
-hamuna browser open https://www.douyin.com/video/<id>
+hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match 'aweme/detail' --index 0
 ```
 
@@ -147,8 +148,8 @@ Beav 的「形式迁移理解」分三档（形式 / 主题与知识点 / 人设
 两步，因为字节过不了 `eval` / `net` 那条同步表达式通道：
 
 ```bash
-# 1) 先停在那个作品页，读它自己发过的详情请求
-hamuna browser open https://www.douyin.com/video/<id>
+# 1) 先停在那个作品页（从主页作品列表点进去），读它自己发过的详情请求
+hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match 'aweme/detail' --index 0 | jq -r '.video.download_addr.url_list[0]'
 
 # 2) 把地址交给 download，落到工作区临时目录
@@ -170,7 +171,8 @@ hamuna browser download "<上一步的 URL>" --output hamuna_files/temp/benchv/<
 图文作品（抖音的 note）同样走 `aweme/detail`，图源在 `images[]` 里：
 
 ```bash
-hamuna browser open https://www.douyin.com/note/<id>
+# 同样从主页作品列表点开这条图文，不拿 id 拼 /note/
+hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match 'aweme/detail' --index 0 | jq -r '.images[].url_list[0]'
 ```
 

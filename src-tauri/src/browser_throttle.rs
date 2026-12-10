@@ -25,6 +25,18 @@
 //
 // The decision logic is a pure function (`throttle_delay_ms`) with the clock
 // and the jitter seed passed in, so it is testable without sleeping.
+//
+// WHAT *IS* THROTTLED NOW: POINTER GESTURES IN BURSTS
+// ---------------------------------------------------
+// The original rule above ("click/fill lag reads as a broken UI") still holds
+// for a human's own clicks — they come through the user, not through this
+// code. The Agent's clicks are different: it can fire ten of them in two
+// seconds, and a site that scores interaction cadence sees exactly that burst
+// shape. The first few gestures of a stretch stay instant (the user watching
+// the panel must not see lag); only a *burst* — more than
+// `GESTURE_BURST_FREE` gestures within `GESTURE_BURST_WINDOW_MS` — pays
+// `human_delay_ms`, which also scales with the gap that closed the burst so
+// the cadence never settles onto a beat a page could key on.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -139,9 +151,160 @@ pub fn record_navigation(host: &str) {
     lock_hits().insert(host.to_string(), now_ms());
 }
 
+// ── Gesture pacing ────────────────────────────────────────────────────────
+
+/// Gestures allowed inside one window before the stretch counts as a burst.
+/// Four is roughly what a person does on one screen in two seconds (open a
+/// card, back, next card); the fifth in that window is already machine-fast.
+const GESTURE_BURST_FREE: u32 = 4;
+
+/// Window the count is kept over.
+const GESTURE_BURST_WINDOW_MS: u64 = 2_500;
+
+/// Longest a burst may be slowed before the user starts reading it as a
+/// broken interface. The scaling below still produces long gaps for a real
+/// burst of twenty — the cap is what keeps a long collection run from feeling
+/// stuck.
+const GESTURE_BURST_CAP_MS: u64 = 1_500;
+
+fn fnv1a(bytes: &[u8], mut hash: u64) -> u64 {
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+/// How long the next gesture must wait so that its cadence reads as human.
+///
+/// `recent` = gestures from this caller inside the burst window, oldest first
+/// (their timestamps *start*). The first `GESTURE_BURST_FREE` are free; from
+/// then on every gap is at least `40ms + 8ms × burst size + time since the
+/// previous gesture (≤300ms)`, jittered by up to
+/// 40% in either direction, and never longer than the cap. The base grows with
+/// the burst so a long stretch *decelerates* — a constant interval, even with
+/// jitter, is still a metronome once a page can see ten of them.
+///
+/// Depends on the previous gesture's timestamp so a stalled page load widens
+/// the interval too: a gap is only widened, never narrowed below the base, so
+/// a late start cannot accidentally make the next one look tighter.
+pub fn human_delay_ms(recent: &[u64], now_ms: u64, seed: u64) -> u64 {
+    // Counted inside the function rather than trusting the caller's window:
+    // the shape is "N gestures within GESTURE_BURST_WINDOW_MS", and a test
+    // that has to hand-filter first is a test of the caller, not of this.
+    let in_window: Vec<u64> = recent
+        .iter()
+        .copied()
+        .filter(|t| now_ms.saturating_sub(*t) <= GESTURE_BURST_WINDOW_MS)
+        .collect();
+    if in_window.len() < GESTURE_BURST_FREE as usize {
+        return 0;
+    }
+    // Gap to the most recent gesture, including a slot reserved for a gesture
+    // that has not landed yet: that slot is this actor's own, and a pending
+    // wait is exactly the pace the next one must not undercut.
+    let since_prev = now_ms.saturating_sub(in_window.iter().copied().max().unwrap_or(now_ms));
+    // Never shorten a gap a human would already take — only widen it. The
+    // desired pace grows with the burst so a long stretch decelerates instead
+    // of holding one visible period.
+    let natural = 40 + 8 * in_window.len() as u64;
+    let remaining = natural.saturating_sub(since_prev);
+    if remaining == 0 {
+        return 0;
+    }
+    let jitter = (seed % 81) as i64 - 40; // ±40%
+    let scaled = ((remaining as i64 * (100 + jitter)) / 100).max(0) as u64;
+    scaled.min(GESTURE_BURST_CAP_MS)
+}
+
+/// Last gesture timestamps per caller (session id). Keyed per session, not
+/// per host: the tell is one *actor* clicking fast, across tabs included.
+fn gestures() -> &'static Mutex<HashMap<String, Vec<u64>>> {
+    static GESTURES: OnceLock<Mutex<HashMap<String, Vec<u64>>>> = OnceLock::new();
+    GESTURES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Pace the pointer gesture that is about to happen in `key`, then record it.
+///
+/// Returns the actual wait in milliseconds. Timestamps are recorded *before*
+/// the sleep at the moment the gesture will land, so a concurrent gesture in
+/// the same session measures from the landing and cannot slip in beside it.
+pub async fn wait_for_gesture(key: &str) {
+    let now = now_ms();
+    let delay = {
+        let mut map = gestures()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let recent = map.entry(key.to_string()).or_default();
+        // A reserved future slot is this actor's own pending gesture: it must
+        // stay counted, or a burst would spend its whole allowance again on
+        // every call and never slow down. Only *past* slots age out.
+        recent.retain(|t| *t > now || now.saturating_sub(*t) <= GESTURE_BURST_WINDOW_MS);
+        let seed = fnv1a(key.as_bytes(), fnv1a(&now.to_le_bytes(), 0xcbf2_9ce4_8422_2325));
+        let delay = human_delay_ms(recent, now, seed);
+        recent.push(now.saturating_add(delay));
+        delay
+    };
+    if delay > 0 {
+        tokio::time::sleep(Duration::from_millis(delay)).await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_burst_below_the_free_allowance_is_not_delayed() {
+        // Three gestures: the fourth has not happened yet, so nothing to pace.
+        let recent: Vec<u64> = (0..3).map(|i| 10_000 + i * 300).collect();
+        assert_eq!(human_delay_ms(&recent, 10_900, 7), 0);
+    }
+
+    #[test]
+    fn a_gap_wider_than_a_human_pace_is_left_alone() {
+        // Four gestures inside the window is a person clicking, not a burst:
+        // natural 72ms, and the next arrives 100ms later.
+        let recent: Vec<u64> = (0..4).map(|i| 10_000 + i * 100).collect();
+        assert_eq!(human_delay_ms(&recent, 10_400, 40), 0);
+    }
+
+    #[test]
+    fn a_long_pause_resets_the_pace() {
+        let recent: Vec<u64> = (0..8).map(|i| 10_000 + i * 100).collect();
+        // Last gesture 3s ago: outside the 2.5s window, so only the earlier
+        // ones are visible and they are below the free allowance again.
+        assert_eq!(human_delay_ms(&recent, 10_800 + 3_000, 40), 0);
+    }
+
+    #[test]
+    fn the_fifth_gesture_of_a_burst_waits() {
+        let recent: Vec<u64> = (0..5).map(|i| 10_000 + i * 300).collect();
+        // natural = 40 + 40 = 80ms, arrived 50ms after the last → 30ms left;
+        // seed 40 → +0%, so exactly 30.
+        assert_eq!(human_delay_ms(&recent, 11_250, 40), 30);
+    }
+
+    #[test]
+    fn the_wait_scales_with_the_burst_size() {
+        let short: Vec<u64> = (0..6).map(|i| 10_000 + i * 100).collect();
+        let long: Vec<u64> = (0..12).map(|i| 10_000 + i * 100).collect();
+        assert!(human_delay_ms(&long, 11_100, 40) > human_delay_ms(&short, 10_500, 40));
+    }
+
+    #[test]
+    fn the_wait_is_jittered_around_the_base() {
+        let recent: Vec<u64> = (0..5).map(|i| 10_000 + i * 300).collect();
+        let low = human_delay_ms(&recent, 11_200, 0);
+        let high = human_delay_ms(&recent, 11_200, 80);
+        assert!(low < high, "{low} !< {high}");
+    }
+
+    #[test]
+    fn the_wait_is_capped() {
+        let recent: Vec<u64> = (0..200).map(|i| 10_000 + i).collect();
+        assert_eq!(human_delay_ms(&recent, 10_200, 80), GESTURE_BURST_CAP_MS);
+    }
 
     #[test]
     fn first_navigation_to_a_host_is_not_delayed() {

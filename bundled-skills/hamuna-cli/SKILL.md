@@ -285,7 +285,7 @@ hamuna ops list                                   # 全量台账（方向 / 选�
 hamuna ops list topic                             # 只看某一类
 hamuna ops list --attention                       # 只列「现在卡在人那儿」的：待采纳修订 / 待升级规则 / 待开工选题 / 待回复问价 / 待回读核实 / 制作失败 / 停住的轮次
 hamuna ops list --attention --json                # 同上，结构化；`data.attention` 是派生列表，不进台账
-hamuna ops settings --json                        # 本工作区生效设置（autoRun / 自动复盘 / 抓评论）
+hamuna ops settings --json                        # 本工作区生效设置（autoRun / 自动复盘 / 抓评论 / 判线索模型 opsModel + clueHints + commentScan.windowDays）
 hamuna ops add topic --title "标题" --platform douyin --run-id run-1a2b3c4d --angle "专业解读：这一点没人说清" --tag 热点 --ref "https://www.douyin.com/video/xxxxxxxx" --source hotspot
 hamuna ops update topic --id topic-1a2b3c4d --status produced
 hamuna ops remove topic --id topic-1a2b3c4d
@@ -464,6 +464,7 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 - 用户问「今天做什么」「有哪些选题」「素材到哪了」「上次那条数据怎么样」→ `ops list`（要结构化数据就加 `--json`）
 - 要知道这个工作区的号叫什么、登录态如何 → `ops list account`（**先读再发**：发到哪个号取决于这个）
 - 要判这一轮能不能无人值守发布 → `ops settings --json` 里 `settings.autoRun`
+- 判评论 / 线索的意图要用哪个模型 → `ops settings --json` 里 `settings.opsModel`（`null` = 跟会话默认 provider），提示词在 `settings.clueHints`，回看窗口在 `settings.commentScan.windowDays`
 - 要落地一条新选题 / 新素材 / 一条复盘 / 一条经验 → 对应的 `ops add`
 - 要记下「这一轮看了什么、定下什么、停在哪」→ 先 `ops add run` 拿 id，再用 `--run-id` 把选题挂上去
 - 改状态、补数据、记反思 → `ops update --id <id>`，**只传这次真要改的字段**

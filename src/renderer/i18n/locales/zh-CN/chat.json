@@ -1737,6 +1737,17 @@
       "title": "自动化设置",
       "scope": "仅本工作区",
       "scopeHint": "这里只定这个工作区跑不跑、跑多勤。授权到号、授权到内容，不授权到这台机器。",
+      "group": {
+        "publish": "发布",
+        "publishHint": "Agent 做完内容之后谁来发、要你点头哪几步。",
+        "review": "复盘",
+        "reviewHint": "发布之后怎么读数据、沉淀成下一轮的规则。",
+        "clues": "线索",
+        "cluesHint": "从对标爆款的公开评论里找有购买意向的人，以及采集范围。",
+        "analysis": "分析",
+        "analysisHint": "判线索交给哪个模型、按什么说法判。",
+        "outputTitle": "成片"
+      },
       "agentMaySetForm": "自动定形态",
       "agentMaySetFormHint": "制定选题时由 Agent 自己选形态和画幅，不用停在面板上等你选。形态决定这一轮要不要花积分生成，所以默认关闭。",
       "agentMaySetFormImplied": "已随「自动运营」一起打开：选题要能自己定形态，那条流程才走得下去。",
@@ -1750,7 +1761,13 @@
         "title": "评论采集范围",
         "benchmarkWorks": "每个号看几条爆款",
         "commentsPerWork": "每条看多少评论",
-        "intervalHours": "每隔几小时跑一次"
+        "intervalHours": "每隔几小时跑一次",
+        "windowDays": "只看最近多少天",
+        "opsModel": "判线索的模型",
+        "opsModelHint": "抓到的评论交给它判「问价 / 问在哪买 / 点题」。只存 provider 和模型名，密钥仍留在全局配置里。",
+        "opsModelAuto": "跟当前对话相同",
+        "clueHints": "判线索用的说法",
+        "clueHintsHint": "写成你认得的说法，用逗号或分号隔开。模型按整句意思判，不在列表里的说法也能认出来；「哈哈」「好看」这类纯围观不算。"
       },
       "inherited": "这一份还是全局默认。改动任意一项后，就以本工作区自己的设置为准。",
       "ttsVoice": "配音音色",

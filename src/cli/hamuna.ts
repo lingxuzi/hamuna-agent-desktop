@@ -4406,7 +4406,15 @@ function printOpsSettings(settings: Record<string, unknown>): void {
   console.log(
     `  commentScan         top ${String(scan.benchmarkWorks ?? '-')} viral posts × ` +
       `${String(scan.commentsPerWork ?? '-')} comments, every ` +
-      `${String(scan.intervalHours ?? '-')}h`,
+      `${String(scan.intervalHours ?? '-')}h, posts from last ` +
+      `${String(scan.windowDays ?? '-')} days`,
+  );
+  // 判线索模型只打 id：密钥在全局配置里，台账/输出都不带。空 = 跟会话同 provider。
+  const opsModel = settings.opsModel as { providerId?: string; model?: string } | null | undefined;
+  console.log(
+    `  opsModel            ${
+      opsModel?.providerId ? `${opsModel.providerId}/${opsModel.model ?? '-'}` : '(same as chat)'
+    }`,
   );
 }
 

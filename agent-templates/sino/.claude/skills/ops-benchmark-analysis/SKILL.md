@@ -44,8 +44,9 @@ hamuna ops list direction --json   # 我们的方向 —— 差异化的对照�
 `hamuna browser bench-find --platform douyin --profile-url <主页URL> --json`：它读的是渲染后的
 DOM（带工作区登录态），不直连平台接口，所以不会被限流；发布日期从作品 id 推，置顶自动剔除。
 
-别的平台或手写探测：`hamuna browser open <主页URL>` → `scroll` → `browser eval` 结构化读，
-只读公开页。登录态可以用，但只读不互动。
+别的平台或手写探测：`hamuna browser open <主页URL>`（台账里的 `profileUrl` / `bench-find`
+结果，不是从 uid 拼的）→ `scroll` → `browser eval` 结构化读，只读公开页。
+登录态可以用，但只读不互动。**作品详情页从主页列表点进去，不拼 `/video/<id>`。**
 
 UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browser net --match <接口片段> --index 0`
 读页面自己取回的 JSON（记录在页面内存里，导航一次就没了 —— 顺序是先 open、等加载完、再 net）。

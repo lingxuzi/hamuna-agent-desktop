@@ -117,6 +117,8 @@ export const updateCronTaskFields = (
     endConditions?: CronEndConditions;
     notifyEnabled?: boolean;
     model?: string;
+    /** 任务自己的 provider。与 `model` 成对；空串 = 切回跟 Agent 走。 */
+    providerId?: string;
     permissionMode?: string;
     delivery?: CronDelivery;
     clearDelivery?: boolean;

@@ -195,6 +195,9 @@ pub async fn cmd_update_cron_task_fields(
     end_conditions: Option<EndConditions>,
     notify_enabled: Option<bool>,
     model: Option<String>,
+    // 判线索那类「任务自己的 provider」：换模型就得连 provider 一起换，
+    // 否则模型名在新 provider 家不存在，任务每次跑都失败。空串 = 切回跟 Agent 走。
+    provider_id: Option<String>,
     permission_mode: Option<String>,
     delivery: Option<CronDelivery>,
     clear_delivery: Option<bool>,
@@ -236,6 +239,9 @@ pub async fn cmd_update_cron_task_fields(
     }
     if let Some(m) = model {
         patch.insert("model".to_string(), serde_json::Value::String(m));
+    }
+    if let Some(p) = provider_id {
+        patch.insert("providerId".to_string(), serde_json::Value::String(p));
     }
     if let Some(pm) = permission_mode {
         patch.insert("permissionMode".to_string(), serde_json::Value::String(pm));

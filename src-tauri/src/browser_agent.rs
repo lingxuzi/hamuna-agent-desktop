@@ -2,9 +2,19 @@
 //
 // Every script here is a self-contained JS EXPRESSION (WebView2's
 // `ExecuteScript` and WKWebView's `evaluateJavaScript` both take an
-// expression, not a statement list — no `await`, no multi-statement body).
-// `browser::eval_in_webview` wraps each one in a try/catch envelope, because
-// Windows silently drops uncaught script exceptions.
+// expression, not a statement list). `browser::eval_in_webview` wraps each one
+// in a try/catch envelope, because Windows silently drops uncaught script
+// exceptions.
+//
+// Async entry points (click / hover) return a Promise and the transport awaits
+// it: WebKit GTK's `run_javascript`, WKWebView's `evaluateJavaScript` and
+// WebView2's `ExecuteScript` all deliver the settled value. That is what makes
+// a human-paced gesture possible *in one script* — a move, a hover, a press
+// and a release spread over a few hundred milliseconds, each a separate event
+// the page can timestamp. The one catch is `wrap_eval_script` stringifies with
+// `JSON.stringify`, so an async entry must return the *plain* result value (a
+// string), never an object.
+
 //
 // Selector matching supports both forms the CLI accepts:
 //   - CSS selector      → `document.querySelector(sel)`
@@ -2760,9 +2770,314 @@ fn js_string_array(values: &[&str]) -> String {
     format!("[{}]", items.join(", "))
 }
 
+// ──────────────────────────────────────────────────────────
+// Human-paced pointer path
+// ──────────────────────────────────────────────────────────
+//
+// A synthetic click that fires `pointerdown` → `mouseup` in the same
+// millisecond is shaped like nothing a hand does. Two things give it away:
+// the cursor never travelled to the target first (no leading `mousemove` /
+// `mouseover`, which hover menus and custom dropdowns listen for), and the
+// whole press lasts zero time. Sites that watch interaction cadence — the
+// douyin creator backend is one — read that pattern as automation and start
+// rate-limiting the account.
+//
+// Every pointer verb now goes through `__hamunaHumanGesture`:
+//   1. a multi-step move from where the cursor last was, each step a real
+//      `pointermove`/`mousemove`, with a slight bow so the path is not a ruler
+//      line,
+//   2. a short hover dwell, then over/enter at the target,
+//   3. press, a held-down pause, release, then the click,
+//   4. a small post-click dwell so the next move starts a believable distance
+//      away rather than from the previous click's face.
+//
+// Where "the cursor last was" comes from: a synthetic event cannot read the
+// OS cursor, so the gesture is the source of truth. Its landing point is kept
+// on `window`, and a fresh document starts from a fixed off-center corner —
+// a straight line out of (0,0) is itself a machine tell.
+
+/// Landing point of the last gesture in this document. A new navigation is a
+/// new `window`, so the trail restarts from there.
+const CURSOR_KEY: &str = "__hamunaCursor";
+
+/// JS definitions every human-paced gesture opens with.
+///
+/// The post-click dwell lives here rather than in Rust on purpose: macOS and
+/// Windows throttle JS timers in the WebView's hidden collector to about one
+/// tick per second, so paying the dwell in the page (under the site's own
+/// clock) costs a verb a few hundred milliseconds instead of, worst case, a
+/// minute.
+fn human_gesture_helpers() -> String {
+    format!(
+        r#"    const VIEW = window.__hamunaOwnerWindow(el);
+    const CURSOR = {cursor_key};
+    const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+    const sleep = (ms) => new Promise((resolve) => VIEW.setTimeout(resolve, ms));
+    const fire = (target, type, x, y, buttons) => {{
+      const init = {{ bubbles: true, cancelable: true, composed: true, view: VIEW, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons: buttons, detail: 1 }};
+      let ev;
+      try {{
+        const isPointer = type.indexOf('pointer') === 0;
+        const Ctor = isPointer ? (VIEW.PointerEvent || VIEW.MouseEvent) : VIEW.MouseEvent;
+        ev = new Ctor(type, isPointer
+          ? Object.assign({{ pointerId: 1, pointerType: 'mouse', isPrimary: true }}, init)
+          : init);
+      }} catch (e) {{ ev = new VIEW.MouseEvent(type, init); }}
+      target.dispatchEvent(ev);
+    }};
+    const cursorStart = () => {{
+      const last = window[CURSOR];
+      if (last && isFinite(last.x) && isFinite(last.y)) return last;
+      return {{ x: Math.round(VIEW.innerWidth * rand(15, 30) / 100), y: Math.round(VIEW.innerHeight * rand(15, 30) / 100) }};
+    }};
+    const markCursor = (x, y) => {{ window[CURSOR] = {{ x: x, y: y }}; }};
+    // Travel from the last landing to (X, Y) in small steps. The sin*bow arc
+    // keeps the path from being a ruler line: both the shape and the per-step
+    // timing are things a cadence-watching page can measure.
+    const travelTo = async (X, Y) => {{
+      const from = cursorStart();
+      const dx = X - from.x;
+      const dy = Y - from.y;
+      const dist = Math.hypot(dx, dy);
+      const steps = Math.max(4, Math.min(28, Math.round(dist / rand(24, 48))));
+      const bow = rand(-Math.ceil(steps / 3) * 6, Math.ceil(steps / 3) * 6);
+      for (let i = 1; i <= steps; i += 1) {{
+        const t = i / steps;
+        const arc = Math.sin(t * Math.PI) * bow;
+        const px = from.x + dx * t + (dy / (dist || 1)) * arc;
+        const py = from.y + dy * t - (dx / (dist || 1)) * arc;
+        fire(VIEW.document, 'pointermove', px, py, 0);
+        fire(VIEW.document, 'mousemove', px, py, 0);
+        if (i < steps) await sleep(rand(10, 22));
+      }}
+    }};
+"#,
+        cursor_key = js_string(CURSOR_KEY),
+    )
+}
+
+/// Move the cursor to (x, y) with a human trail. `browser hover` exposes it so
+/// a hover menu opens the way it does for a hand, instead of via a lone
+/// `mouseover` at coordinates the pointer never actually occupied.
+pub fn human_move_script(x: f64, y: f64) -> String {
+    format!(
+        r#"(() => {{
+  const X = {x};
+  const Y = {y};
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (!(X >= 0 && Y >= 0 && X < vw && Y < vh)) {{
+    throw new Error('Point (' + X + ', ' + Y + ') is outside the viewport ' + vw + 'x' + vh + ' (client coordinates, CSS px).');
+  }}
+  const el = document.elementFromPoint(X, Y) || document.documentElement;
+  return (async () => {{
+{helpers}
+    await travelTo(X, Y);
+    markCursor(X, Y);
+    return JSON.stringify({{ x: X, y: Y, tag: String(el.tagName || '').toLowerCase() }});
+  }})().then((s) => s, (e) => {{ throw e; }});
+}})()"#,
+        helpers = human_gesture_helpers(),
+        x = x,
+        y = y
+    )
+}
+
+/// Full human-paced click on the element `__hamunaLocateDetailed` resolves.
+///
+/// Returns a JSON *string*: the transport's `wrap_eval_script` stringifies the
+/// awaited value, so an object would arrive as `"[object Object]"`.
+pub fn human_click_script(selector: &str, text: &str) -> String {
+    format!(
+        r#"{INSTALL_HELPERS} && (() => {{
+  const hit = window.__hamunaLocateDetailed({sel}, {txt});
+  const el = hit.el;
+  el.scrollIntoView({{ block: 'center', inline: 'center' }});
+  return (async () => {{
+{helpers}
+    const r = el.getBoundingClientRect();
+    // Land off dead-center: a hand aiming at a button rarely hits its middle.
+    const X = r.left + r.width * rand(38, 62) / 100;
+    const Y = r.top + r.height * rand(38, 62) / 100;
+    await travelTo(X, Y);
+    await sleep(rand(60, 180));
+    fire(el, 'pointerover', X, Y, 0);
+    fire(el, 'mouseover', X, Y, 0);
+    fire(el, 'pointerenter', X, Y, 0);
+    fire(el, 'mouseenter', X, Y, 0);
+    fire(el, 'pointerdown', X, Y, 1);
+    fire(el, 'mousedown', X, Y, 1);
+    if (typeof el.focus === 'function') {{ try {{ el.focus(); }} catch (e) {{}} }}
+    await sleep(rand(45, 140));
+    fire(el, 'pointerup', X, Y, 0);
+    fire(el, 'mouseup', X, Y, 0);
+    el.click();
+    markCursor(X, Y);
+    window.__hamunaFlash(el);
+    await sleep(rand(120, 320));
+    return JSON.stringify({{
+      tag: el.tagName.toLowerCase(),
+      label: hit.label,
+      id: el.id || undefined,
+      selector: window.__hamunaCssPathDeep(el) || undefined,
+      matches: hit.matches,
+    }});
+  }})().then((s) => s, (e) => {{ throw e; }});
+}})()"#,
+        sel = js_string(selector),
+        txt = js_string(text),
+        helpers = human_gesture_helpers()
+    )
+}
+
+/// Human-paced click at a viewport point (the canvas-editor verb). Same
+/// gesture as `human_click_script`, only the target is found by hit-testing
+/// the coordinate — the point is a CSS pixel, so a scroll between snapshot
+/// and click lands on a different element, which is why the point is
+/// re-hit-tested here and reported back.
+pub fn human_click_xy_script(x: f64, y: f64) -> String {
+    format!(
+        r#"(() => {{
+  const X = {x};
+  const Y = {y};
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (!(X >= 0 && Y >= 0 && X < vw && Y < vh)) {{
+    throw new Error('Point (' + X + ', ' + Y + ') is outside the viewport ' + vw + 'x' + vh + ' (client coordinates, CSS px).');
+  }}
+  const el = document.elementFromPoint(X, Y);
+  if (!el) throw new Error('Nothing is at (' + X + ', ' + Y + ')');
+  let blocked = '';
+  try {{ blocked = window.__hamunaBlocked(el) || ''; }} catch (e) {{ blocked = ''; }}
+  return (async () => {{
+{helpers}
+    await travelTo(X, Y);
+    await sleep(rand(60, 180));
+    fire(el, 'pointerdown', X, Y, 1);
+    fire(el, 'mousedown', X, Y, 1);
+    if (typeof el.focus === 'function') {{ try {{ el.focus(); }} catch (e) {{}} }}
+    await sleep(rand(45, 140));
+    fire(el, 'pointerup', X, Y, 0);
+    fire(el, 'mouseup', X, Y, 0);
+    fire(el, 'click', X, Y, 0);
+    markCursor(X, Y);
+    await sleep(rand(120, 320));
+    return JSON.stringify({{
+      x: X, y: Y,
+      tag: String(el.tagName || '').toLowerCase(),
+      label: (function () {{ try {{ return window.__hamunaLabel(el); }} catch (e) {{ return ''; }} }})(),
+      selector: (function () {{ try {{ return window.__hamunaCssPathDeep(el) || undefined; }} catch (e) {{ return undefined; }} }})(),
+      blocked: blocked || undefined,
+    }});
+  }})().then((s) => s, (e) => {{ throw e; }});
+}})()"#,
+        helpers = human_gesture_helpers(),
+        x = x,
+        y = y
+    )
+}
+
+/// Human-paced hover: travel to the element and stop before pressing.
+///
+/// The travel is the point — a `mouseover` at coordinates the pointer never
+/// occupied wakes hover menus on some sites and looks like a scripted probe on
+/// others. Landing off-center matches `human_click_script` so a click that
+/// follows a hover does not jump.
+pub fn human_hover_script(selector: &str, text: &str) -> String {
+    format!(
+        r#"{{INSTALL_HELPERS}} && (() => {{
+  const hit = window.__hamunaLocateDetailed({sel}, {txt});
+  const el = hit.el;
+  el.scrollIntoView({{ block: 'center', inline: 'center' }});
+  return (async () => {{
+{helpers}
+    const r = el.getBoundingClientRect();
+    const X = r.left + r.width * rand(38, 62) / 100;
+    const Y = r.top + r.height * rand(38, 62) / 100;
+    await travelTo(X, Y);
+    fire(el, 'pointerover', X, Y, 0);
+    fire(el, 'mouseover', X, Y, 0);
+    fire(el, 'pointerenter', X, Y, 0);
+    fire(el, 'mouseenter', X, Y, 0);
+    fire(el, 'pointermove', X, Y, 0);
+    fire(el, 'mousemove', X, Y, 0);
+    markCursor(X, Y);
+    await sleep(rand(80, 200));
+    return JSON.stringify({{
+      tag: el.tagName.toLowerCase(),
+      label: hit.label,
+      id: el.id || undefined,
+      selector: window.__hamunaCssPathDeep(el) || undefined,
+      matches: hit.matches,
+    }});
+  }})().then((s) => s, (e) => {{ throw e; }});
+}})()"#,
+        sel = js_string(selector),
+        txt = js_string(text),
+        helpers = human_gesture_helpers()
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The human-paced verbs hand the transport a Promise, so their resolved
+    /// value must be a JSON *string* — `wrap_eval_script` does
+    /// `JSON.stringify(value)`, and an object would arrive as
+    /// `"[object Object]"` with every field silently lost.
+    #[test]
+    fn human_gesture_scripts_resolve_to_a_string() {
+        for script in [
+            human_click_script("#publish", ""),
+            human_click_xy_script(10.0, 20.0),
+            human_hover_script("", "更多"),
+            human_move_script(30.0, 40.0),
+        ] {
+            assert!(
+                script.contains("JSON.stringify({"),
+                "script must stringify its own result:\n{script}"
+            );
+            assert!(
+                script.contains(".then((s) => s, (e) => { throw e; })"),
+                "a rejected inner promise must reach the outer try/catch \
+                 (uncaught rejections are dropped on Windows):\n{script}"
+            );
+        }
+    }
+
+    /// The point of the gesture is the trail: a press with no leading move is
+    /// exactly the synthetic shape this path exists to avoid.
+    #[test]
+    fn human_gestures_emit_a_move_trail_before_pressing() {
+        // Skip the shared helpers block: it *defines* `fire(…)` with every
+        // event name in it, so string order only means anything past it.
+        // Each script's own tail: elements are located differently (select, a
+        // point, hover), so the trail is checked from that script's first
+        // `await travelTo` rather than a shared element-lookup snippet.
+        for (script, presses) in [
+            (human_click_script("#a", ""), true),
+            (human_click_xy_script(5.0, 5.0), true),
+            (human_hover_script("#a", ""), false),
+        ] {
+            let body = &script[script.find("const travelTo = async").expect("body")..];
+            if presses {
+                let move_at = body.find("fire(VIEW.document, 'mousemove'").expect("move trail");
+                let press_at = body.find("fire(el, 'mousedown'").expect("mousedown");
+                assert!(move_at < press_at, "mousedown must follow the movetrail");
+            } else {
+                assert!(!body.contains("fire(el, 'mousedown'"), "hover must not press");
+            }
+        }
+    }
+
+    #[test]
+    fn human_click_script_installs_the_locate_helpers() {
+        // `__hamunaLocateDetailed` lives in INSTALL_HELPERS; a fresh document
+        // (navigation) has no helpers until a script installs them.
+        let script = human_click_script("#a", "");
+        assert!(script.starts_with(&INSTALL_HELPERS[..80.min(INSTALL_HELPERS.len())]));
+    }
 
     #[test]
     fn js_string_escapes_quotes_and_newlines() {

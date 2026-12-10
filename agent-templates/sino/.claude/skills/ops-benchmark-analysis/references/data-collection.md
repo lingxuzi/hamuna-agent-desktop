@@ -11,11 +11,12 @@
 
 ## 本项目的取数层
 
-台账里的对标账号一律用内嵌浏览器读：
+台账里的对标账号一律用内嵌浏览器读。**入口是台账里记着的 `profileUrl`**（用户给的或
+`bench-find` 找出来的），不是拿 uid 拼的主页地址：
 
 ```bash
-hamuna browser open <主页URL>   # 打开的是 App 内嵌 webview，用户看得见，过程透明
-hamuna browser read              # 把当前页读成 markdown
+hamuna browser open <benchmark.profileUrl>   # 打开的是 App 内嵌 webview，用户看得见，过程透明
+hamuna browser read                          # 把当前页读成 markdown
 ```
 
 - **登录态可以用**：公开主页、平台公开的达人榜 / 对标榜页。榜是平台给所有人看的，只是要登录才给看。
@@ -35,9 +36,9 @@ hamuna browser read              # 把当前页读成 markdown
   缓冲。所以作品列表、点赞数、发布日期一律读渲染后的 DOM：
 
 ```bash
-hamuna browser open https://www.douyin.com/user/<sec_uid>   # 进作者主页
-hamuna browser scroll --down 10                              # 触发懒加载，一次约 +10 张卡片
-hamuna browser eval --stdin < probe.js                       # 结构化读卡片（见下）
+hamuna browser open <benchmark.profileUrl>   # 进作者主页（台账记录 / bench-find 结果）
+hamuna browser scroll --down 10              # 触发懒加载，一次约 +10 张卡片
+hamuna browser eval --stdin < probe.js       # 结构化读卡片（见下）
 ```
 
   整条采集流程已经封装成 `hamuna browser bench-find --platform douyin --profile-url <url> --json`，
@@ -49,7 +50,8 @@ hamuna browser eval --stdin < probe.js                       # 结构化读卡�
   此时才用 `net`：
 
 ```bash
-hamuna browser open https://www.douyin.com/video/<id>        # 单条作品页
+# 在主页作品列表上点开这一条（封面 / 标题），不拿 id 拼 /video/
+hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match 'aweme/detail'                     # 找到那条 detail 请求
 hamuna browser net --match 'aweme/detail' --index 0           # 读它的正文（statistics）
 ```

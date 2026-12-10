@@ -202,9 +202,14 @@ export interface SocialPlatformSpec {
    * 数据页 —— 复盘读表现数据。
    *
    * **它只是一个入口，不是取数方式。** 上面渲染的数字是约数，精确值只在页面
-   * 自己发出的 JSON 响应里，所以正确的用法是 `browser open <analyticsUrl>` 之后
-   * `browser net --match <端点>` 读响应，不是 `browser read` 解析 markdown。
-   * 具体端点见 `ops-review/references/platform-metrics.md`。
+   * 自己发出的 JSON 响应里，所以进去之后要 `browser net --match <端点>` 读响应，
+   * 不是 `browser read` 解析 markdown。具体端点见
+   * `ops-review/references/platform-metrics.md`。
+   *
+   * **这一格的值在「实测」之前不要直接 `browser open`。** 深层路由靠页面内的登录态
+   * 和路由状态才成立，没验过的地址打开是空页、`net` 记不到请求，容易被当成「没数据」。
+   * 未实测时从 `creatorHomeUrl` 点进去（见 `05-OPS.md`「访问运营数据：从后台点进去，
+   * 不拼 URL」）。
    *
    * 缺 = 未核实。
    */
@@ -321,10 +326,13 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     benchmarkEntry:
       'https://www.douyin.com/search/{关键词} →「筛选」面板→「对标账号」（榜单要登录态才给看）',
     source:
-      '限制值来自抖音开放平台文档；publishUrl / workListUrl / analyticsUrl 路径来自参考实现，' +
-      '本机未实测（analyticsUrl 与端点清单见 `ops-review/references/platform-metrics.md`）。' +
+      '限制值来自抖音开放平台文档；publishUrl / workListUrl / analyticsUrl 三条路径' +
+      '本机实测 2026-12-10（从 creatorHomeUrl 点进去，未拼深链）：发布图文落到 ' +
+      '`content/upload?default-tab=3`，作品管理落到 `content/manage`，数据中心落到 ' +
+      '`data-center/operation`。端点清单与逐条字段见 ' +
+      '`ops-review/references/platform-metrics.md`。' +
       '对标账号入口实测自 2026-09-15 的搜索页筛选面板。',
-    verifiedAt: '2026-12-01',
+    verifiedAt: '2026-12-10',
   },
   {
     id: 'xiaohongshu',

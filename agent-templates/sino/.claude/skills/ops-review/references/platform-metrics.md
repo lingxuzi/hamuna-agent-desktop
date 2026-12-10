@@ -28,8 +28,32 @@
 ## 通用步骤（所有平台一样）
 
 ```bash
-# 1. 打开平台的数据页（App 必须在运行；采集器用的是这个工作区的登录态）
-hamuna browser open <analyticsUrl>          # 值来自 `hamuna platforms <id> --json`
+# 1. 从后台首页点进数据页（App 必须在运行；采集器用的是这个工作区的登录态）
+#    起点是 creatorHomeUrl，不是拼出来的 analyticsUrl —— 理由见 05-OPS.md
+#    「访问运营数据：从后台点进去，不拼 URL」
+hamuna browser open <creatorHomeUrl>        # 值来自 `hamuna platforms <id> --json`
+hamuna browser fields                       # 找数据 / 看板入口，菜单名以它列出来的为准
+hamuna browser click --text "<数据入口>"
+hamuna browser status                       # 确认真的换页了，不是还停在首页
+```
+
+`click --text` 只认「可点元素 + 完整可见文字」两件事同时成立，报
+`No visible element matches text` 不代表页面上没这东西：
+
+- 文字对但元素不是按钮 / 链接 / `li` → 用 `--selector`。
+- 文字只匹配到标签的一半（`发布图文` 实际是 `发布图文 支持常用图片格式`）→ 传完整标签。
+- 元素在视口外 → 先 `scroll --selector <容器>` 再点。
+
+抖音后台左侧导航是 `li[role=menuitem]`，**有稳定 id，直接用 id 点**：
+
+| 菜单 | 选择器 |
+|---|---|
+| 首页 | `#douyin-creator-master-menu-nav-home` |
+| 内容管理 | `#douyin-creator-master-menu-nav-content` |
+| 数据中心 | `#douyin-creator-master-menu-nav-data-center` |
+| 收入变现 | `#douyin-creator-master-menu-nav-cash` |
+
+```bash
 
 # 2. 先不带 match 看一眼页面都发了什么，找端点。第一次摸页面才这么做，
 #    之后一定带上 match —— 一页几十条埋点噪音。
@@ -60,53 +84,140 @@ hamuna browser net --match '<端点关键字>' --index 0
 ### 抖音 · 数据看板（粉丝趋势 / 日指标）
 
 - 页面：`https://creator.douyin.com/creator-micro/data-center/operation`
-- 端点：`POST /janus/douyin/creator/data/overview/dashboard`
-- 状态：**未实测（2026-12-01）** — 端点来自 MatrixMedia 的 Chromium 实测
+- 端点：`/janus/douyin/creator/data/overview/dashboard`（兄弟端点 `…/dashboard/fans?recent_days=7`）
+- 状态：**实测 2026-12-10**
+
+点进去的路（左侧导航是 `li[role=menuitem]`，`click --text` 认不出来，必须用 id）：
 
 ```bash
-hamuna browser open https://creator.douyin.com/creator-micro/data-center/operation
-hamuna browser net --match 'overview/dashboard'
-hamuna browser net --match 'overview/dashboard' --index 0
+hamuna browser open https://creator.douyin.com/          # creatorHomeUrl
+hamuna browser click --selector "#douyin-creator-master-menu-nav-data-center"
+hamuna browser status                                     # 应落到 /creator-micro/data-center/operation
+hamuna browser net --match "overview/dashboard"
+hamuna browser net --match "overview/dashboard" --index 0 # 注意：index 是「过滤后」的序号
 ```
 
-响应里 `metrics[]`，每项 `english_metric_name` + `metric_value` + `trends[]`：
+`--index` 数的是 `--match` 之后那一列的第几条，不是全量列表的序号。给错序号会读到隔壁的
+JS bundle 正文，看着像「端点返回了压缩过的代码」。
 
-| `english_metric_name` | 对应复盘字段 | 口径 |
-|---|---|---|
-| `total_fans_cnt` | （账号粉丝存量，不是 `--followers`） | 存量快照 |
-| `net_fans_cnt` | — | **日增量**，按区间求和才是这周涨的粉 |
-| `digg_cnt` | `--likes` | |
-| `comment_cnt` | `--comments` | |
-| `share_count` | `--shares` | |
-| `play_cnt`（看板口径以实际为准） | `--views` | |
-| 收藏 | — | **抖音看板没有收藏指标**，`--saves` 不传 |
+响应 `{"metrics":[{english_metric_name, metric_name, metric_value, trends[]}], status_code, status_msg}`。
+2026-12-10 一次实际返回的 13 项：
 
-**已知限制（实测自 MatrixMedia，本机未复验）**：
+| `english_metric_name` | 页面叫法 | 对应复盘字段 | 口径 |
+|---|---|---|---|
+| `play_cnt` | 播放量 | `--views` | 区间内账号总播放（不是单条） |
+| `digg_cnt` | 作品点赞 | — | |
+| `comment_cnt` | 作品评论 | — | |
+| `share_count` | 作品分享 | — | |
+| `net_fans_cnt` | 净增粉丝 | `--followers`（账号级） | **日增量**，`trends[]` 求和才是区间涨粉 |
+| `cancel_fans_cnt` | 取关粉丝 | — | 老清单里没有这一项 |
+| `total_fans_cnt` | 粉丝 | — | 存量快照，不是涨粉 |
+| `completion_rate_5s` | 5秒完播率 | `--completionRate`（账号级） | **0–1 小数**；这是「5 秒留存」，不是逐条完播率 |
+| `bounce_rate_2s` | 2秒跳出率 | — | 0–1 小数 |
+| `avg_view_second` | 平均播放时长 | — | 秒 |
+| `cover_click_ratio` | 封面点击率 | — | 0–1 小数 |
+| `homepage_view_cnt` | 主页访问 | — | |
+| `publish_cnt` | 投稿量 | — | |
+| 收藏 | — | — | **抖音看板没有收藏指标**，账号级 `--saves` 不传 |
 
-- **T+1 结算**：当天数据查不到，`end_date` 传今天会报 `status_code=5 参数不合法`
+`trends[]` 每项是 `{date_time: "YYYYMMDD", value, douyin_value, xigua_value, yumme_value, change_rate?}`。
+`value` 是三个来源（抖音 / 西瓜 / 其他）的合计，**逐条复盘要的是单条不是合计，别拿这个顶**。
+
+**已知限制**：
+
+- **T+1 结算**：当天数据查不到（`2026-12-10` 读到的窗口是 `12-03~12-09`）
 - 日明细窗口固定约**最近 37 天**，更长区间被截断
 - 超出窗口的历史**无法回溯** → 想要趋势只能靠每天采集、本地累积；
   **这也意味着「补历史数」是做不到的，没数据就空着**
 
 ### 抖音 · 作品列表（逐条精确数据）
 
-- 页面：`https://creator.douyin.com/creator-micro/content/manage`（作品管理）
+- 页面：`https://creator.douyin.com/creator-micro/content/manage`（内容管理 → 作品）
 - 端点：`GET /janus/douyin/creator/pc/work_list?status=0&count=12&max_cursor=<游标>`
-- 状态：**未实测（2026-12-01）**
+  （页面实际还会带 `scene=star_atlas&creator_pc_work_manage_version=1`）
+- 状态：**实测 2026-12-10**
 
-响应 `items[].metrics`：
+**这一页 `browser snapshot` 就够，不用 `net`。** 逐条的播放 / 点赞 / 评论 / 分享 / 收藏 /
+完播率 / 2 秒跳出率 / 吸粉量都直接渲染在列表行里：
 
-| 字段 | 对应复盘字段 |
+```bash
+hamuna browser open https://creator.douyin.com/          # creatorHomeUrl
+hamuna browser click --selector "#douyin-creator-master-menu-nav-content"
+hamuna browser status                                     # 应落到 /creator-micro/content/manage
+hamuna browser snapshot                                   # 逐条数据全在里面
+```
+
+```text
+text "播放" 35 | "点赞" 2 | "评论" 0 | "分享" 0 | "收藏" 0
+text "完播率" 5.41% | "2秒跳出率" 38.46% | "吸粉量" 0
+```
+
+**视频行和图文行给的指标不是同一套**（2026-12 起）：
+
+| 行类型 | 列表里给的 |
 |---|---|
-| `view_count` | `--views`（精确播放） |
-| `like_count` | `--likes` |
-| `comment_count` | `--comments` |
-| `share_count` | `--shares` |
-| `favorite_count` | `--saves` |
-| **`subscribe_count`** | **`--followers`（这条作品带来的涨粉，正是台账要的「净增」口径）** |
+| 视频 | 播放 / 点赞 / 评论 / 分享 / 收藏 / **完播率** / **2秒跳出率** / 吸粉量 |
+| 图文 | 播放 / 点赞 / 评论 / 分享 / 收藏 / **划走率** / **文案展开率** / **平均浏览图片数** / 吸粉量 |
+
+图文的「划走率」和视频的「2 秒跳出率」不是同一个数，图文的 `completion_rate` 是「图文看完率」。
+**两者不能并排比较**，也不要把图文的「平均浏览图片数」当成完播。
+
+要更细的字段（下面这份）就走 `net`。响应里**有两套并列结构，别只看一套**：
+
+| 结构 | 内容 |
+|---|---|
+| `aweme_list[]` | `aweme_id` / `desc` / `create_time`（epoch 秒）/ `statistics`（只有 6 项）/ `status`（`is_private` / `in_reviewing` / `reviewed` / `is_prohibited`） |
+| `items[]` | `id` / `create_time` / `description` / `type`（1=图文, 2=视频）/ `visibility` / `review` / **`metrics`（25–29 项，复盘要的全在这）** |
+
+`items[].metrics`（2026-12-10 实测）：
+
+| 字段 | 对应复盘字段 | 口径 |
+|---|---|---|
+| `view_count` | `--views` | 精确播放 |
+| `like_count` | `--likes` | |
+| `comment_count` | `--comments` | |
+| `share_count` | `--shares` | |
+| `favorite_count` | `--saves` | |
+| `subscribe_count` | `--followers` | **这条作品带来的涨粉**，台账要的「净增」口径 |
+| `unsubscribe_count` | — | 取关 |
+| `completion_rate` | `--completionRate` | 0–1 小数（`0.054054` = 5.41%）；**视频=完播率，图文=图文看完率** |
+| `completion_rate_5s` | — | 5 秒留存 |
+| `bounce_rate_2s` | — | 2 秒跳出率 |
+| `avg_view_second` | — | 平均播放时长（秒） |
+| `avg_view_proportion` | — | 平均观看进度 |
+| `description_completion_rate` / `description_spread_rate` | — | 图文专属：文案展开率 |
+| `image_avg_view_count` | — | 图文专属：平均浏览图片数 |
+| `cover_show` / `cover_click_rate` | — | **口径不明，别当曝光量**（实测 `cover_show` 小于 `view_count`，不可能是曝光） |
+| `dislike_count` / `dislike_rate` / `download_count` / `danmaku_count` / `fan_view_proportion` / `homepage_visit_count` | — | 不进统一口径 |
+
+`aweme_list[].statistics` 只有 `play_count` / `digg_count` / `comment_count` / `share_count` /
+`collect_count` / `forward_count` —— **没有完播率、没有涨粉**。要复盘就取 `items[].metrics`。
 
 游标分页：`has_more` + `max_cursor`。**翻页 = 页面自己发请求**，
 所以要在页面上点「下一页 / 滚动」，再对每条响应做 `net --index`。
+
+### 抖音 · 评论区
+
+- 页面：`https://creator.douyin.com/creator-micro/interactive/comment`
+- 入口：后台首页「互动管理 → 作品评论」→「评论管理」按钮
+- 端点：`GET /web/api/third_party/aweme/api/comment/read/aweme/v1/web/comment/list/select/?aweme_id=<作品id>&cursor=0&count=10`
+- 状态：**实测 2026-12-10**
+
+```bash
+hamuna browser open https://creator.douyin.com/          # creatorHomeUrl
+hamuna browser click --text "评论管理"                    # 首页互动管理卡片里的按钮
+hamuna browser status                                     # 应落到 /creator-micro/interactive/comment
+hamuna browser net --match "comment/list/select"
+```
+
+评论按作品拉：`aweme_id` 是必带的查询参数，**所以要先把作品 id 拿到**（见上一节的
+`items[].id`），再在页面上点「选择作品」换目标。`cursor` 分页、`count` 默认 10。
+
+页面结构（2026-12-10）：顶部一条作品选择器 + 评论列表，右侧有 `搜索评论关键词` 输入框和
+`选择作品` 按钮。**只读**：不回复、不点赞、不置顶（`05-OPS.md` 红线）。
+
+页面上另有一条 `GET /aweme/v1/creator/comment/info?aid=2906`（95 字节），是评论总数之类的
+汇总，不是评论正文。
 
 ### 曝光量（`--impressions`）：单作品这一层还没有端点
 
@@ -117,11 +228,17 @@ hamuna browser net --match 'overview/dashboard' --index 0
 `overview/dashboard` 是日指标（见上一节），不是单作品的；`work_list` 的
 `items[].metrics` 里也没有曝光字段。
 
+2026-12-10 把 `work_list` 的 `items[].metrics` 25–29 项逐项过了一遍，唯一名字像曝光的只有
+`cover_show`。但实测 `cover_show=6` 而 `view_count=59`，**曝光不可能小于播放**，
+所以它不是曝光量，口径未明。
+
 要采就现场找，按「核实一次」那套流程：
 
 ```bash
-# 打开某一条作品的数据详情页，不是作品列表页
-hamuna browser open https://creator.douyin.com/creator-micro/data-center/content
+# 从内容管理页点某一条作品进去，不是拿 id 拼深链
+hamuna browser open https://creator.douyin.com/       # creatorHomeUrl
+hamuna browser click --selector "#douyin-creator-master-menu-nav-content"
+hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match '<端点关键字>'
 ```
 
@@ -225,7 +342,8 @@ hamuna browser net --match '<端点关键字>'
 
 平台改版是常态，清单会腐化。第一次用某个平台、或隔了很久再用，先跑这三步：
 
-1. `hamuna browser open <analyticsUrl>`，等页面渲染出数字；
+1. `hamuna browser open <creatorHomeUrl>` → `browser fields` 找数据入口 → `browser click`
+   点进去，等页面渲染出数字；
 2. `hamuna browser net`（不带 match），看端点清单里有没有本文件写的那个；
 3. 有 → `--index 0` 读正文，对照本文件的字段表核对一遍；对不上就**当场改本文件**，
    把「未实测」改成「实测 <日期>」并写下真实字段。

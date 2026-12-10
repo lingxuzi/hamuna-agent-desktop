@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // 方法论是从**别的仓库**搬进来的，出处必须留在文件里。
@@ -996,10 +996,37 @@ describe('sino 方法论文件的出处', () => {
     expect(publish).toMatch(/不要下载外部音乐/);
     // 选完要回读确认 —— 没确认就点发布等于静音发出去，而且查不出来。
     expect(publish).toMatch(/没确认选上[\s\S]{0,40}静音/);
+    // 用户 2026-12-10 拍板：「图文必须加」。曲库挑不出贴的就换分类再挑，
+    // 不存在「宁可不加」这条退路 —— 那句旧兜底会让 agent 遇到难挑的题材时直接静音发。
+    expect(publish).toMatch(/换分类继续找，不许静音发/);
+    expect(publish).not.toMatch(/宁可不加/);
     // 话题写进简介正文，个数按平台上限。
     expect(publish).toMatch(/topicMaxCount/);
     // 完整性关必须把 BGM 列进去，否则前面写了也只是一段散文。
     expect(publish).toMatch(/一、完整性[\s\S]{0,160}背景音乐/);
+  });
+
+  it('关联热点必搜一次：搜到 top3 就挂，搜不到就放弃 —— 不许跳过，也不许硬蹭', () => {
+    // 用户原话（2026-12-10）：「发布也要加入热点词」「先根据内容搜索，找到 top3 的，
+    // 如果没有则放弃」。
+    //
+    // 两条相反的失败方式都要挡住：① 完全跳过这一步（写成「可选 / 默认不填」）；
+    // ② 为了多一个曝光入口，从全榜里挑一个热度高但无关的词 —— 会被推给不相关人群，
+    // 完播率比不关联更差。
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toMatch(/每条发布都要走一遍/);
+    expect(publish).toMatch(/搜不到就放弃/);
+    expect(publish).toMatch(/NONE/);
+    // 平台是单选且没有清空入口 —— 不写清楚，agent 会先随便点一条再想改，改不回来。
+    expect(publish).toMatch(/单选，选了清不掉/);
+    expect(publish).not.toMatch(/关联热点 \| 否 \|/);
+
+    // 发布设置里存的是搜索词不是热词：热榜几小时一刷，写死的词第二天就过期。
+    const copy = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/copy-consistency.md'), 'utf8');
+    expect(copy).toMatch(/热点搜索词/);
+    expect(copy).not.toMatch(/关联热点：不关联/);
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toMatch(/热点搜索词/);
   });
 
   it('复盘有定时任务，且范围是最近三个 run —— 单条数据得不出规律', () => {
@@ -1345,7 +1372,8 @@ describe('sino 方法论文件的出处', () => {
     const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
     expect(review).toMatch(/按互动量取爆款 top N|爆款 top N/);
     // 排序依据是相对倍数（同号 30 天中位数做分母），不是跨账号比绝对值。
-    expect(review).toMatch(/倍数 = 这条的互动量 ÷ 该号最近 30 天/);
+    // 分母窗口是设置里的 `windowDays`（默认 30），不再写死。
+    expect(review).toMatch(/倍数 = 这条的互动量 ÷ 该号最近 windowDays 天/);
     // 「约数可以算倍数，但必须标口径」—— 不标的话下一轮会当精确结论继承。
     const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
     expect(analysis).toMatch(/约数可以算倍数，但不许跨账号比绝对值/);
@@ -1648,6 +1676,23 @@ describe('对标评论区的需求进选题', () => {
     expect(analysis).toContain('需求不是客户');
   });
 
+  it('发布后自互动：从首页搜索进、看完、点赞收藏、留一条评论钩子', () => {
+    // 用户 2026-12-10 拍板：入口必须是首页搜索（观众视角那一页），并且要留评论钩子。
+    // 后台点封面跳的是个人主页，私密作品还不在里面 —— 那条路走不到点赞收藏。
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toMatch(/唯一入口是平台首页的搜索框/);
+    expect(publish).toMatch(/### 评论钩子/);
+    expect(publish).toMatch(/不写空话/);
+    expect(publish).not.toMatch(/从作品管理列表里点这一条\s*\n?\s*的标题进公开页/);
+
+    const rules = readFileSync(
+      join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'),
+      'utf8',
+    );
+    expect(rules).toMatch(/留一条评论钩子/);
+    expect(rules).toMatch(/仅自己可见的作品做不了这一步/);
+  });
+
   it('需求线索落成选题，而不是留在 clues 里过期', () => {
     const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
     // howto 也算需求：问「怎么用」的人，要的是能解决这个问题的内容。
@@ -1665,5 +1710,72 @@ describe('对标评论区的需求进选题', () => {
 
     const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
     expect(claude).toContain('找内容需求');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 访问运营数据只能点进去，不许拼 URL（用户 2026-12-10）
+//
+// 拼出来的深链（`/video/<id>`、`/creator-micro/...`）本机没验过。SPA 的深层路由靠页面里的
+// 登录态和内部路由状态才成立，直接 open 往往给一个空页，`browser net` 记不到任何请求。
+// 于是「没采到」被读成「这号没数据」，台账上落一个 0 —— 比空着坏得多，而且不报错。
+//
+// 这条测试盯的是文档里的**命令示例**：Agent 学的是例子。例子写错了，红线写十遍也没用。
+// 只认 `hamuna browser open <目标>` 这种真实调用；正文里提到 `browser open` 这个词不算。
+const DEEP_ROUTE_MARKERS = [
+  '/creator-micro/', // 抖音创作者后台的深层路由
+  '/data-center/', // 抖音数据看板 / 单作品数据
+  '/video/', // 作品详情页（从 id 拼出来的那种）
+  '/note/', // 小红书笔记详情
+  '/user/', // 平台账号主页（应由 bench-find / profileUrl 给出，不是拿 uid 拼）
+  '/article/manage', // 快手作品管理
+  '/statistics/', // 小红书数据页
+];
+
+const BROWSER_OPEN_CALL = /hamuna browser open\s+["'`]?(https?:\/\/[^\s"'`]+|<[^>]+>)/;
+
+function markdownFiles(root: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.md')) out.push(full);
+    }
+  };
+  walk(root);
+  return out.sort();
+}
+
+describe('访问运营数据只能从后台点进去', () => {
+  const root = join(process.cwd(), 'agent-templates/sino');
+
+  it('sino 文档里没有 `browser open <深链>` 的示例', () => {
+    const files = markdownFiles(root);
+    // 非空断言：目录写错时下面的循环空跑，测试会假绿。
+    expect(files.length).toBeGreaterThan(20);
+
+    const violations: string[] = [];
+    for (const file of files) {
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .forEach((line, index) => {
+          const match = BROWSER_OPEN_CALL.exec(line);
+          if (!match) return;
+          const marker = DEEP_ROUTE_MARKERS.find((m) => match[1].includes(m));
+          if (!marker) return;
+          violations.push(`${relative(process.cwd(), file)}:${index + 1} ${marker} → ${line.trim()}`);
+        });
+    }
+
+    expect(
+      violations,
+      `这些地方要改成从 creatorHomeUrl / profileUrl 点进去（见 05-OPS.md「复盘与评论：从后台点进去，不拼 URL」）:\n${violations.join('\n')}`,
+    ).toEqual([]);
+  });
+
+  it('红线文件里写着这条规则', () => {
+    const rules = readFileSync(join(root, '.claude/rules/05-OPS.md'), 'utf8');
+    expect(rules).toContain('从后台点进去，不拼 URL');
   });
 });

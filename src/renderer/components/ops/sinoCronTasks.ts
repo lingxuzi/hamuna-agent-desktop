@@ -17,6 +17,14 @@ export interface SinoTaskSpec {
   name: string;
   /** 标准 cron 表达式。 */
   cron: string;
+  /**
+   * 这条任务自己的 provider（`opsModel`）。**只给确实需要单独模型的用**：
+   * 判线索要一个便宜、快的分类模型，跟会话用的那家可能不是同一个。
+   * 缺省（不填）= 跟工作区的 Agent 走。
+   */
+  providerId?: string;
+  /** 与 `providerId` 成对。 */
+  model?: string;
   /** 只指路不抄正文：正文留在 SKILL.md，模板升级时跟着同步。 */
   prompt: string;
 }
@@ -74,6 +82,9 @@ export function buildTaskConfig(spec: SinoTaskSpec, input: BuildTaskConfigInput)
     // 需要写文件的步骤上被自己的权限挡住。
     schedule,
     name: spec.name,
+    // 空串 = 跟 Agent 走。只在 spec 真的点名了模型时才写 —— 写 `undefined`
+    // 和不写等价，但显式区分让读代码的人知道这是有意的缺省。
+    ...(spec.providerId && spec.model ? { providerId: spec.providerId, model: spec.model } : {}),
   };
 }
 

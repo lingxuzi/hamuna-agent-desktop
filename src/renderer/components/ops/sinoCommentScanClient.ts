@@ -4,7 +4,7 @@
 // 小时，这里负责把任务也改掉 —— 否则那个旋钮只是个装饰，采集还是按旧节奏跑，
 // 而面板上看不出任何异常。
 
-import type { OpsSettings } from '../../../shared/ops';
+import type { OpsModelRef, OpsSettings } from '../../../shared/ops';
 import { ensureWorkspaceTask, stopWorkspaceTaskByName, type EnsureTaskResult } from './sinoTaskEnsure';
 import { SINO_COMMENT_SCAN_SPEC, commentScanSchedule } from './sinoDailyReview';
 
@@ -16,14 +16,23 @@ import { SINO_COMMENT_SCAN_SPEC, commentScanSchedule } from './sinoDailyReview';
  */
 export async function syncSinoCommentScanTask(
   workspacePath: string,
-  settings: Pick<OpsSettings, 'autoFetchComments' | 'commentScan'>,
+  settings: Pick<OpsSettings, 'autoFetchComments' | 'commentScan' | 'opsModel'>,
+  /** 设置里选的是「跟当前对话相同」时，用它补全出实际要写的 provider/model。 */
+  chatProvider: OpsModelRef | null,
 ): Promise<EnsureTaskResult | { action: 'disabled'; taskId: null }> {
   if (!settings.autoFetchComments) {
     await stopWorkspaceTaskByName(SINO_COMMENT_SCAN_SPEC.name, workspacePath);
     return { action: 'disabled', taskId: null };
   }
+  // `opsModel` 为 null = 面板上「跟当前对话相同」。任务**不能**真的「跟当前对话」——
+  // 定时任务跑在独立 session 里，没有当前对话可跟。所以要取会话默认 provider 写实。
+  // 两个都取不到（没配默认）就不写覆盖，让任务沿用自己的缺省。
+  const resolved = settings.opsModel ?? chatProvider;
   return ensureWorkspaceTask(
-    SINO_COMMENT_SCAN_SPEC,
+    {
+      ...SINO_COMMENT_SCAN_SPEC,
+      ...(resolved ? { providerId: resolved.providerId, model: resolved.model } : {}),
+    },
     workspacePath,
     commentScanSchedule(settings.commentScan.intervalHours),
   );

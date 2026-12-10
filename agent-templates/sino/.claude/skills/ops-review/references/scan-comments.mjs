@@ -10,10 +10,15 @@
 // 由 `ops-review/SKILL.md` 的「自动抓评论」编排；这里只管两件事：
 //
 //   1. 把平台原始响应的评论节点归一化成稳定字段（id / 作者 / 正文 / 时间 / 点赞 / 父评论）
-//   2. 按 5 档 `--intent` 判意图，把「哈哈」「学到了」这类围观滤掉
+//   2. 用 `classify.mjs` 判意图：给了 `--model` 就用模型判（设置里选的 provider/model），
+//      没给就退回 `INTENT_RULES` 正则
 //
-// 为什么分开：归一化与判定是纯函数，可以离线跑测试；浏览器编排要真机、要登录态，
-// 混在一起就没法回归了。这和 `scoring.mjs` 只吃台账、不碰网络是同一个理由。
+// 为什么判意图交给模型：正则是词表，观众换个说法（「这锅子几个钱」「哪儿能搞到」）
+// 就漏。模型读整句意思，提示词就是面板上「判线索用的说法」那一栏。
+// 那栏空着时用下面的 `INTENT_RULES` —— 它成了模型的提示源，不再单独当判据。
+//
+// 为什么分开：归一化是纯函数，可以离线跑测试；判意图要模型、要网络；浏览器编排要
+// 真机、要登录态。混在一起就没法回归了。这和 `scoring.mjs` 只吃台账、不碰网络是同一个理由。
 //
 // ⚠️ **字段名未在本机实测。** 下面每个平台的候选链来自真实响应体的已知形状
 // （小红书那条来自 Easel `xhs_comment.py` 的 `_norm_comment`，已在那边真机跑过；
@@ -32,56 +37,7 @@
 
 import { readFile } from 'node:fs/promises';
 
-// ── 意图判据 ──────────────────────────────────────────────────────────
-//
-// 搬自 Easel `comment_insights.py` 的 `_DEMAND_RE`，按本项目的 5 档拆开。
-// Easel 那一版是一锅「有需求」；这里要分 price / where / howto / topic / other，
-// 因为面板上四档分开统计，混成一档就等于把「多少钱」和「想看你讲这个」算成同一件事。
-//
-// 顺序有意义：**先判贵的、具体的，再判泛的**。「这个多少钱在哪买」同时命中 price 和
-// where，归 price —— 问价的人已经过了「要不要」这一步，是最强信号。
-// `other` 不是兜底垃圾筐：只有**带产品指代**的才进（见 `_PRODUCT_HINT_RE`），
-// 否则「好看」也会被归进 other，名单就废了。
-const INTENT_RULES = [
-  {
-    intent: 'price',
-    // 「多少钱」「什么价」「有优惠吗」「几块」「打折」
-    re: /多少钱|什么价|价格|有优惠|优惠吗|几块|多少米|折扣|打折|贵吗|便宜吗|报价/,
-  },
-  {
-    intent: 'where',
-    // 「在哪买」「哪里买」「求链接」「店铺」「怎么买」「有链接吗」
-    re: /在哪买|哪里买|哪买|求链接|链接吗|要链接|店铺|怎么买|哪里能买|哪儿买|上架|购买|下单|淘宝|拼多多|橱窗/,
-  },
-  {
-    intent: 'howto',
-    // 「怎么用」「能装多少」「适合我吗」「尺寸」「效果怎么样」
-    re: /怎么用|如何使用|怎么装|能装多少|适合我吗|适合.*吗|尺寸|多大|效果怎么样|好用吗|质量怎么样|耐用吗/,
-  },
-  {
-    intent: 'topic',
-    // 「想看」「求教程」「出个视频」「讲讲」
-    re: /想看|求教程|出个视频|出期|讲讲|讲一下|能不能做一期|做个视频|测评一下|测一下/,
-  },
-];
-
-/** `other` 的准入：评论要冲着**产品**来，不是冲着内容来。 */
-const _PRODUCT_HINT_RE = /这个|这款|这件|这套|同款|你们家|你家|你店里|产品|商品/;
-
-/** 纯围观。命中这些且没有更强的意图 → 直接丢。 */
-const _NOISE_RE = /^(哈+|呵+|笑死|好看|学到了|收藏了|马住|已阅|谢谢|感谢|支持|加油|太棒了|厉害|绝了|赞|顶|第一|沙发)[！!。.~～\s]*$/;
-
-/** 判一条评论的意图。返回 5 档之一，或 `null` = 不记。 */
-export function classifyIntent(text) {
-  const content = String(text || '').trim();
-  if (!content) return null;
-  if (_NOISE_RE.test(content)) return null;
-  for (const rule of INTENT_RULES) {
-    if (rule.re.test(content)) return rule.intent;
-  }
-  // 没有命中具体档：只有当它在说产品时才进 other。
-  return _PRODUCT_HINT_RE.test(content) ? 'other' : null;
-}
+import { classifyIntents, opsModelFromArgs } from './classify.mjs';
 
 // ── 平台形状 ──────────────────────────────────────────────────────────
 //
@@ -209,7 +165,7 @@ function collectNodes(body, shape) {
  * @param {string} platform 平台 id
  * @returns {{comments: ScannedComment[], stats: ScanStats}}
  */
-export function parseComments(body, platform) {
+export function parseComments(body, platform, kicker) {
   const shape = PLATFORM_SHAPES[platform];
   if (!shape) {
     return { comments: [], stats: { total: 0, kept: 0, droppedNoId: 0, droppedNoIntent: 0 } };
@@ -249,12 +205,6 @@ export function parseComments(body, platform) {
     seen.add(id);
 
     const content = String(pick(node, shape.fields.content) ?? '').trim();
-    const intent = classifyIntent(content);
-    if (!intent) {
-      droppedNoIntent += 1;
-      continue;
-    }
-
     const likes = pick(node, shape.fields.likeCount);
     const createdAt = pick(node, shape.fields.createdAt);
     comments.push({
@@ -262,7 +212,8 @@ export function parseComments(body, platform) {
       platform,
       authorName: String(pick(node, shape.fields.authorName) ?? '').trim(),
       content,
-      intent,
+      /* intent 先留空，由调用方统一填（模型路要批处理，正则路是纯函数）。 */
+      intent: null,
       // 读不到就是 null，不是 0 —— 0 会被算成「没人赞」。
       likeCount: likes === undefined ? null : Number(likes) || null,
       // 平台给的是秒或毫秒时间戳，原样留着；格式化成日期是展示层的事。
@@ -273,11 +224,24 @@ export function parseComments(body, platform) {
     });
   }
 
+  // 判意图：给了模型就批量问一次，否则正则。`null` 的是围观，不记。
+  const kickerCfg = kicker ?? null;
+  const intents = classifyIntents(comments.map((c) => c.content), kickerCfg);
+  const kept = [];
+  for (let i = 0; i < comments.length; i += 1) {
+    if (intents[i]) {
+      comments[i].intent = intents[i];
+      kept.push(comments[i]);
+    } else {
+      droppedNoIntent += 1;
+    }
+  }
+
   return {
-    comments,
+    comments: kept,
     stats: {
       total: nodes.length,
-      kept: comments.length,
+      kept: kept.length,
       droppedNoId,
       droppedNoIntent,
     },
@@ -300,14 +264,19 @@ async function readStdin() {
 async function main() {
   const args = process.argv.slice(2);
   let platform = null;
+  let model = null;
+  let hints = '';
   const files = [];
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--platform') platform = args[++i];
     else if (arg === '--file') files.push(args[++i]);
+    // 判线索的模型，来自 `hamuna ops settings --json` 的 `opsModel`（`provider/model`）。
+    else if (arg === '--model') model = args[++i];
+    else if (arg === '--hints') hints = args[++i] ?? '';
     else if (arg === '-h' || arg === '--help') {
       console.log(
-        'usage: scan-comments.mjs --platform <douyin|xiaohongshu> [--file body.json ...]\n' +
+        'usage: scan-comments.mjs --platform <douyin|xiaohongshu> [--model provider/model] [--hints text] [--file body.json ...]\n' +
           '       hamuna browser net --match comment --index 0 --json | scan-comments.mjs --platform douyin\n' +
           '\nOutput: JSON { comments, stats, intentCounts }. Comments without a platform id or\n' +
           'without a buy/ask intent are dropped and counted in stats.',
@@ -315,6 +284,9 @@ async function main() {
       return;
     } else die(`unknown argument: ${arg}`);
   }
+
+  // `null` = 设置里没选模型 → 正则路（classify.mjs 的 INTENT_RULES）。
+  const kickerCfg = opsModelFromArgs(model, hints);
 
   // 一页可能加载多轮评论（滚动触发），所以允许多个 --file，合并去重。
   const bodies = [];
@@ -365,7 +337,7 @@ async function main() {
     }
     detected = resolved;
 
-    const { comments, stats } = parseComments(body, resolved);
+    const { comments, stats } = parseComments(body, resolved, kickerCfg);
     allStats.total += stats.total;
     allStats.droppedNoId += stats.droppedNoId;
     allStats.droppedNoIntent += stats.droppedNoIntent;

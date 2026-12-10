@@ -1737,6 +1737,17 @@
       "title": "Automation",
       "scope": "This workspace only",
       "scopeHint": "What this workspace does on its own, and how often. Tied to the account and the content, not to this machine.",
+      "group": {
+        "publish": "Publishing",
+        "publishHint": "Who sends the finished work out, and which steps wait for you.",
+        "review": "Review",
+        "reviewHint": "How published work is read afterwards, and turned into rules for the next round.",
+        "clues": "Leads",
+        "cluesHint": "Finding buyers-to-be in public comments on benchmark hits, and how far to collect.",
+        "analysis": "Analysis",
+        "analysisHint": "Which model judges clues, and what it looks for.",
+        "outputTitle": "Output"
+      },
       "agentMaySetForm": "Auto-pick the form",
       "agentMaySetFormHint": "The agent picks the form and aspect ratio when planning a topic instead of stopping for you to choose. A form decides whether this round spends credits, so it is off by default.",
       "agentMaySetFormImplied": "On because Auto-run is on: the pipeline cannot get past topic planning without it.",
@@ -1750,7 +1761,13 @@
         "title": "Comment scan range",
         "benchmarkWorks": "Top posts per account",
         "commentsPerWork": "Comments per post",
-        "intervalHours": "Hours between runs"
+        "intervalHours": "Hours between runs",
+        "windowDays": "Only posts from the last N days",
+        "opsModel": "Clue classifier model",
+        "opsModelHint": "The model that reads fetched comments and labels them (price / where / topic). Only the provider and model id are stored; the key stays in global config.",
+        "opsModelAuto": "Same as this chat",
+        "clueHints": "What counts as a clue",
+        "clueHintsHint": "Phrase it the way you would say it, separated by commas or semicolons. The model judges the whole sentence, so phrasings outside the list still count; pure reactions like \"haha\" do not."
       },
       "inherited": "Still using the global default. Changing any field switches this workspace to its own settings.",
       "ttsVoice": "Voiceover",

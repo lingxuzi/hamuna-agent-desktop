@@ -32,6 +32,12 @@ export type EnsureTaskResult =
  * 只改设置不碰任务的话，那个旋钮就是个装饰。判定用 `scheduleMatches`：
  * 不等才 update，相等一个 IPC 都不打。
  *
+ * 任务自己的 provider / model（`spec.providerId` / `spec.model`）同样对齐：
+ * 设置里换了判线索的模型，已有任务要跟着换，否则「换了模型」只在面板上生效，
+ * 实际跑的定时任务还用它第一次创建时的那一家 —— 这种不报错的漂移最难查。
+ * 想切回「跟 Agent 走」时传空串（Rust 侧空串 = 清掉覆盖），这里用 `null` 表示
+ * 「不关心」、`''` 表示「显式清空」。
+ *
  * 抛错而不是静默吞掉：调用方需要决定要不要告诉用户。任务不存在时
  * 那条定时流程永远不会跑，而这件事本身没有任何其他地方会暴露出来。
  */
@@ -44,6 +50,14 @@ export async function ensureWorkspaceTask(
   const existing = findTaskByName(tasks, spec.name);
 
   if (existing) {
+    // 模型覆盖只在 spec 点名时对齐；spec 没点名 -> 不碰现有任务的模型。
+    const desiredProvider = spec.providerId ?? null;
+    const modelDrifted =
+      desiredProvider !== null
+      && ((existing.providerId ?? '') !== desiredProvider || (existing.model ?? '') !== (spec.model ?? ''));
+    if (modelDrifted) {
+      await updateCronTaskFields(existing.id, { providerId: desiredProvider, model: spec.model });
+    }
     if (schedule && !scheduleMatches(existing.schedule, schedule)) {
       // Rust 侧自会处理「跑着就先停再起」，这里不再手工 start。
       const updated = await updateCronTaskFields(existing.id, { schedule });

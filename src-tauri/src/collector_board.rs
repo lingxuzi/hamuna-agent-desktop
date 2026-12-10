@@ -213,7 +213,7 @@ async fn move_into_board(
 ///
 /// The idle timer restarts here: the collector is invisible again, so "nobody
 /// has touched this in ten minutes" has to start over.
-async fn release_current(
+pub(crate) async fn release_current(
     app: &AppHandle,
     manager: &Arc<BrowserManager>,
     keep: Option<&str>,

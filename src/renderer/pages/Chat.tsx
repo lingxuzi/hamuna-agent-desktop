@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Bot, Globe, History, Loader2, Plus, PanelRightOpen, RotateCcw, TerminalSquare, Waypoints, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bot, Globe, History, Loader2, Plus, PanelRightOpen, LayoutDashboard, RotateCcw, TerminalSquare, Waypoints, X } from 'lucide-react';
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -118,7 +118,8 @@ import {
   type RuntimeBackedProviderIdentity,
   type ProviderExecutionIntent,
 } from '../../shared/providerExecution';
-import { SINO_TEMPLATE_ID, type OpsSettings } from '../../shared/ops';
+import { SINO_TEMPLATE_ID, type OpsModelRef, type OpsSettings } from '../../shared/ops';
+import { getEffectivePrimaryModel } from '../../shared/config-types';
 import type { SessionOrigin } from '../../shared/session-origin';
 import type { CapabilityInitialSelect } from '../../shared/skillsTypes';
 import {
@@ -300,12 +301,17 @@ async function syncSinoAutoRunOnce(agentDir: string, settings: OpsSettings): Pro
  */
 const SINO_COMMENT_SCAN_SYNCED = new Set<string>();
 
-async function syncSinoCommentScanOnce(agentDir: string, settings: OpsSettings): Promise<void> {
-  const key = `${normalizeWorkspacePathIdentity(agentDir)}::${settings.autoFetchComments}::${settings.commentScan.intervalHours}`;
+async function syncSinoCommentScanOnce(
+  agentDir: string,
+  settings: OpsSettings,
+  /** 设置没选模型时用来补全：这个会话实际使用的 provider + 主模型。 */
+  chatProvider: OpsModelRef | null,
+): Promise<void> {
+  const key = `${normalizeWorkspacePathIdentity(agentDir)}::${settings.autoFetchComments}::${settings.commentScan.intervalHours}::${settings.opsModel?.providerId ?? ''}/${settings.opsModel?.model ?? ''}::${chatProvider?.providerId ?? ''}/${chatProvider?.model ?? ''}`;
   if (SINO_COMMENT_SCAN_SYNCED.has(key)) return;
   SINO_COMMENT_SCAN_SYNCED.add(key);
   try {
-    await syncSinoCommentScanTask(agentDir, settings);
+    await syncSinoCommentScanTask(agentDir, settings, chatProvider);
   } catch (err) {
     SINO_COMMENT_SCAN_SYNCED.delete(key);
     console.error('[Chat] Failed to sync sino-comment-scan task:', err);
@@ -662,6 +668,15 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     && currentProject.templateId === SINO_TEMPLATE_ID;
   // AgentConfig is source of truth for AI settings, Project is fallback for non-agent workspaces
   const currentAgent = currentProject?.agentId ? getAgentById(config, currentProject.agentId) : undefined;
+  // 「跟当前对话相同」要落成具体 provider/model：定时任务没有「当前对话」可跟。
+  // 用回调而不是直接取变量：那两处对齐挂在 mount / `ops:changed` 的 effect 里，
+  // effect 闭包捕获的是挂载那一刻的值；config 异步加载完之前调用会拿到旧 provider。
+  const readChatProvider = useCallback((): OpsModelRef | null => {
+    const providerId = currentAgent?.providerId ?? currentProject?.providerId ?? config.defaultProviderId;
+    const provider = providerId ? providers.find((p) => p.id === providerId) : undefined;
+    const model = provider ? (currentAgent?.model || getEffectivePrimaryModel(provider, config.providerPrimaryModels)) : '';
+    return providerId && model ? { providerId, model } : null;
+  }, [currentAgent, currentProject, config.defaultProviderId, config.providerPrimaryModels, providers]);
   // Local provider state: snapshot from AgentConfig (priority) or Project at creation.
   // Prevents cross-tab pollution when another tab patches the shared project.
   const [selectedProviderId, setSelectedProviderId] = useState<string | undefined>(
@@ -1100,7 +1115,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
         const settings = await readOpsSettings(agentDir);
         void syncSinoAutoRunOnce(agentDir, settings);
         void ensureSinoDailyReviewOnce(agentDir, settings);
-        void syncSinoCommentScanOnce(agentDir, settings);
+        void syncSinoCommentScanOnce(agentDir, settings, readChatProvider());
       } catch (err) {
         // 设置读不出来 = 不知道这个工作区该不该跑。不猜，留给下次挂载重试。
         console.error('[Chat] Failed to read ops settings:', err);
@@ -1120,7 +1135,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
             const settings = await readOpsSettings(agentDir);
             void syncSinoAutoRunOnce(agentDir, settings);
             void ensureSinoDailyReviewOnce(agentDir, settings);
-            void syncSinoCommentScanOnce(agentDir, settings);
+            void syncSinoCommentScanOnce(agentDir, settings, readChatProvider());
           } catch (err) {
             console.error('[Chat] Failed to re-read ops settings:', err);
           }
@@ -1203,7 +1218,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     };
     // `config.ops?.autoRun` 不再是依赖：授权已经降到工作区台账，面板拨开关走
     // `ops:changed`（上面那条监听），全局那份只在迁移时读一次。
-  }, [isActive, isSinoWorkspace, currentProject, agentDir, fileService]);
+  }, [isActive, isSinoWorkspace, currentProject, agentDir, fileService, readChatProvider]);
 
   const handleBrowserCreateFailed = useCallback(() => {
     setBrowserUrl(null);
@@ -5603,6 +5618,29 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
               <Waypoints className={`h-3.5 w-3.5 flex-shrink-0 ${knowledgeExtracting && !knowledgePanelOpen ? 'animate-pulse' : ''}`} />
               {!splitFile && <span>{t('shell.header.knowledgeDashboardShort')}</span>}
             </button>
+            {/* Operations ledger — sino template only. Same shape as the
+                knowledge-dashboard toggle beside it: both open a work surface
+                that floats over the chat, and the header is where the user
+                looks for those. Gated on `isSinoWorkspace` because other
+                templates never write `ops/state.json`; it stays available in
+                the narrow layout unlike the directory-panel tools, since the
+                cold-start wizard has no other entry point there. */}
+            {isSinoWorkspace && (
+              <button
+                type="button"
+                onClick={handleOpenOps}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-sm font-medium transition-colors ${
+                  opsOpen
+                    ? 'bg-[var(--paper-inset)] text-[var(--ink)]'
+                    : 'text-[var(--ink-muted)] hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]'
+                }`}
+                title={t('workspaceFiles.directory.ops')}
+                aria-pressed={opsOpen}
+              >
+                <LayoutDashboard className="h-3.5 w-3.5 flex-shrink-0" />
+                {!splitFile && <span>{t('workspaceFiles.directory.ops')}</span>}
+              </button>
+            )}
           </div>
         </div>
 
@@ -6003,9 +6041,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
               onOpenTerminal={isSplitViewEnabled && !isNarrowLayout ? handleOpenTerminal : undefined}
               terminalAlive={terminalAlive}
               onOpenBrowser={isSplitViewEnabled && !isNarrowLayout ? handleOpenBrowser : undefined}
-              onOpenOps={
-                isSplitViewEnabled && !isNarrowLayout && isSinoWorkspace ? handleOpenOps : undefined
-              }
             />
           </div>
         </>

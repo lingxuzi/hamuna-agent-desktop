@@ -1061,6 +1061,19 @@ pub struct OpsSettings {
     /// 评论采集的范围。没有它「自动抓评论」就是一个没有刻度的开关。
     #[serde(default)]
     pub comment_scan: OpsCommentScan,
+    /// 判线索用的模型。`null`（或空 provider） = 跟会话用同一个 provider。
+    ///
+    /// 只存**引用**（provider id + model id），不存 baseUrl / apiKey：那份密钥
+    /// 住在 `~/.hamuna/config.json`，台账会被 git 同步、会被人拷走，密钥进来
+    /// 就等于带出去了。
+    #[serde(default)]
+    pub ops_model: Option<OpsModelRef>,
+    /// 给判线索模型看的提示词：我们认为哪些话是在问价 / 问在哪买 / 点题。
+    ///
+    /// 它是**提示**，不是正则。写成词表是让人能直接改，判不判得出来由模型读
+    /// 完整句意决定 —— 退回到字面匹配就失去换模型的意义了。
+    #[serde(default)]
+    pub clue_hints: String,
     /// 配音音色（Kokoro 的 voice id，如 `zf_xiaobei`）。空串 = 用运行时的第一个
     /// 可用音色，所以这里不强制非空 —— 但**必须**带 `serde(default)`：漏了它，
     /// 老台账（没有这个字段）会整份反序列化失败。
@@ -1072,6 +1085,18 @@ pub struct OpsSettings {
 
 fn default_true() -> bool {
     true
+}
+
+/// 判线索用的模型引用。两个字段都是 id，不是配置本身。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsModelRef {
+    /// provider id，如 `custom-1795411164697-71lz4k7`。空 = 跟会话。
+    #[serde(default)]
+    pub provider_id: String,
+    /// 模型 id，如 `hamuna-coding`。空 = 用该 provider 的 primary model。
+    #[serde(default)]
+    pub model: String,
 }
 
 /// 默认音色：中文女声，音色清单里稳定存在的一个。
@@ -1095,6 +1120,13 @@ pub struct OpsCommentScan {
     /// 每隔几小时跑一次。
     #[serde(default = "default_interval_hours")]
     pub interval_hours: u32,
+    /// 只看这个号**最近多少天**发布的作品。
+    ///
+    /// 跟保鲜期 `BENCHMARK_CLUE_TTL_DAYS` 是两件事：那个管「线索留多久」，
+    /// 这个管「该号哪些作品值得进候选池」。置顶的半年老爆款评论区早没人看了，
+    /// 采来只是一份过期名单。
+    #[serde(default = "default_scan_window_days")]
+    pub window_days: u32,
 }
 
 impl Default for OpsCommentScan {
@@ -1103,6 +1135,7 @@ impl Default for OpsCommentScan {
             benchmark_works: default_benchmark_works(),
             comments_per_work: default_comments_per_work(),
             interval_hours: default_interval_hours(),
+            window_days: default_scan_window_days(),
         }
     }
 }
@@ -1115,6 +1148,9 @@ fn default_comments_per_work() -> u32 {
 }
 fn default_interval_hours() -> u32 {
     24
+}
+fn default_scan_window_days() -> u32 {
+    30
 }
 
 /// 获客线索的保鲜期。**只对 `origin = benchmark` 且仍是 `new` 的线索生效**：
@@ -2038,6 +2074,11 @@ fn workspace_settings(state: &OpsState, global_auto_run: bool) -> OpsSettings {
             auto_review: true,
             auto_fetch_comments: false,
             comment_scan: OpsCommentScan::default(),
+            // 没选模型 = 跟会话用同一个 provider。缺省不把「当前 provider id」
+            // 抄进来：那份是会话的属性，抄一份进来等于在台账里冻住一个快照，
+            // 用户换 provider 后台账还指着旧的那个。
+            ops_model: None,
+            clue_hints: String::new(),
             tts_voice: default_tts_voice(),
             updated_at: String::new(),
         },
@@ -3980,6 +4021,8 @@ mod tests {
             auto_review: true,
             auto_fetch_comments: false,
             comment_scan: OpsCommentScan::default(),
+            ops_model: None,
+            clue_hints: String::new(),
             tts_voice: default_tts_voice(),
             updated_at: String::new(),
         };
@@ -4002,6 +4045,8 @@ mod tests {
                 auto_review: true,
                 auto_fetch_comments: false,
                 comment_scan: OpsCommentScan::default(),
+                ops_model: None,
+                clue_hints: String::new(),
                 tts_voice: default_tts_voice(),
                 updated_at: String::new(),
             }

@@ -44,10 +44,12 @@ hamuna ops list direction --json   # 方向在哪（对标必须方向相近）
    - 平台对标榜入口：`hamuna platforms <id> --json` 里的 `benchmarkEntry`。
      **它不一定是个 URL** —— 有的平台没有独立的榜页，这一格填的是「打开哪 + 点哪里」。
      这一格有值 = 已核实，照着走，别再从 `creatorHomeUrl` 重新摸索；
-     **没值**（缺 = 未核实）才从 `creatorHomeUrl` 出发，用 `hamuna browser open <URL>`
-     + `hamuna browser read` 现场找入口，找到把实际路径记进 `memory/topics/<平台>.md`，
-     下次直接用。（`benchmarkEntry` 是编译期常量，现场找到的入口**写不回去**——
-     能落笔的只有 `memory/topics/<平台>.md`，那就把路径写细。）
+     **没值**（缺 = 未核实）才从 `creatorHomeUrl` 出发，用 `hamuna browser fields`
+     看有哪些入口、`hamuna browser click` 点进去，找到把实际路径记进
+     `memory/topics/<平台>.md`，下次直接用。（`benchmarkEntry` 是编译期常量，现场找到的
+     入口**写不回去** —— 能落笔的只有 `memory/topics/<平台>.md`，那就把路径写细。）
+     **别拿榜单的地址规律自己拼一个 `browser open`** —— 见 `05-OPS.md`「复盘与评论：
+     从后台点进去，不拼 URL」。
      抖音那一格是「搜索页 →「筛选」面板 →「对标账号」」这种形状（榜单要登录态才给看）；
      **具体地址以 `benchmarkEntry` 里写的为准** —— 抖音换壳频繁，skill 里抄的地址会过期。
    - 公开搜索：「<品类> + <人群> 攻略 小红书」「<支柱关键词> 博主」这类。
@@ -77,7 +79,8 @@ hamuna ops list direction --json   # 方向在哪（对标必须方向相近）
    **`null` 不是 0。** 主页没返回作品流时（登录墙 / 这个号不触发）工具写「未知」并判不通过，
    「没读到」不等于「没发过」。
 
-   别的平台没有这条命令：`hamuna browser open <主页URL>` → `hamuna browser read`，
+   别的平台没有这条命令：`hamuna browser open <主页URL>`（`bench-find` 的结果、用户给的
+   链接，或搜索结果点进去落地的那一页，不是从 uid 拼的）→ `hamuna browser read`，
    看这个人做什么品类、人群像不像、更新频率。抖音主页的作品流在 `/aweme/post/`，
    严格按发布倒序；搜索结果页的「最新」可能隔几周，别拿它算节奏。
 4. **体检这个号还活着没有** —— 三条门槛判的是「规模够不够、内容还有没有人看」，
