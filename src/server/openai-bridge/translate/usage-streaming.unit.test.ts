@@ -18,6 +18,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { StreamTranslator } from './stream';
 import { ResponsesStreamTranslator } from './stream-responses';
 import { handleStreamResponse, handleResponsesStreamResponse } from '../handler';
+import { STREAM_IDLE_TIMEOUT_MS, StreamIdleTimeoutError } from '../stream-idle';
 import type { OpenAIStreamChunk } from '../types/openai';
 import type { AnthropicStreamEvent, AnthropicUsage } from '../types/anthropic';
 import type { ResponsesStreamEvent } from '../types/openai-responses';
@@ -208,18 +209,18 @@ async function readAllAnthropicEvents(body: ReadableStream<Uint8Array>): Promise
   return events;
 }
 
-describe('stream body liveness ownership (issue #458)', () => {
+// 2026-12-10 起 bridge 自己持有 stream body 的空闲边界（20s 无上游字节即
+// abort 上游 + 让下游报错，交给 SDK 重试）。此前 issue #458 的契约是
+// "body 活性全权交给 Session 看门狗"，实测代价是上游静默时一轮挂 8 分钟、
+// 死 socket 还留在连接池里被后续请求复用 —— 这条契约已被推翻。
+describe('stream body idle timeout', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('keeps a Chat Completions stream alive across more than 60 seconds without bytes', async () => {
+  it('aborts a Chat Completions stream that goes silent for 20s', async () => {
     vi.useFakeTimers();
-    const enc = new TextEncoder();
-    let source!: ReadableStreamDefaultController<Uint8Array>;
-    const upstreamBody = new ReadableStream<Uint8Array>({
-      start(controller) { source = controller; },
-    });
+    const upstreamBody = new ReadableStream<Uint8Array>({ start() { /* 永不 enqueue */ } });
     const upstreamAbort = new AbortController();
     const out = handleStreamResponse(
       new Response(upstreamBody, { headers: { 'content-type': 'text/event-stream' } }),
@@ -233,29 +234,17 @@ describe('stream body liveness ownership (issue #458)', () => {
     );
     const reading = readAllAnthropicEvents(out.body!);
 
-    await vi.advanceTimersByTimeAsync(61_000);
+    await vi.advanceTimersByTimeAsync(STREAM_IDLE_TIMEOUT_MS - 1_000);
     expect(upstreamAbort.signal.aborted).toBe(false);
 
-    source.enqueue(enc.encode(
-      sseFrame(chunk({ choices: [{ index: 0, delta: { content: 'continued after silence' }, finish_reason: null }] }))
-      + sseFrame(chunk({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: null }))
-      + sseFrame(chunk({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } }))
-      + 'data: [DONE]\n\n',
-    ));
-    const events = await reading;
-    const text = events.flatMap((event) => event.type === 'content_block_delta'
-      && event.delta.type === 'text_delta' ? [event.delta.text] : []).join('');
-    expect(text).toContain('continued after silence');
-    expect(events.some((event) => event.type === 'message_stop')).toBe(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(upstreamAbort.signal.aborted).toBe(true);
+    await expect(reading).rejects.toBeInstanceOf(StreamIdleTimeoutError);
   });
 
-  it('keeps a Responses stream alive across more than 60 seconds without bytes', async () => {
+  it('aborts a Responses stream that goes silent for 20s', async () => {
     vi.useFakeTimers();
-    const enc = new TextEncoder();
-    let source!: ReadableStreamDefaultController<Uint8Array>;
-    const upstreamBody = new ReadableStream<Uint8Array>({
-      start(controller) { source = controller; },
-    });
+    const upstreamBody = new ReadableStream<Uint8Array>({ start() { /* 永不 enqueue */ } });
     const upstreamAbort = new AbortController();
     const out = handleResponsesStreamResponse(
       new Response(upstreamBody, { headers: { 'content-type': 'text/event-stream' } }),
@@ -267,24 +256,12 @@ describe('stream body liveness ownership (issue #458)', () => {
     );
     const reading = readAllAnthropicEvents(out.body!);
 
-    await vi.advanceTimersByTimeAsync(61_000);
+    await vi.advanceTimersByTimeAsync(STREAM_IDLE_TIMEOUT_MS - 1_000);
     expect(upstreamAbort.signal.aborted).toBe(false);
 
-    source.enqueue(enc.encode(
-      sseFrame({ type: 'response.output_text.delta', delta: 'continued after silence' })
-      + sseFrame({
-        type: 'response.completed',
-        response: {
-          status: 'completed',
-          usage: { input_tokens: 10, output_tokens: 2, total_tokens: 12 },
-        },
-      }),
-    ));
-    const events = await reading;
-    const text = events.flatMap((event) => event.type === 'content_block_delta'
-      && event.delta.type === 'text_delta' ? [event.delta.text] : []).join('');
-    expect(text).toContain('continued after silence');
-    expect(events.some((event) => event.type === 'message_stop')).toBe(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(upstreamAbort.signal.aborted).toBe(true);
+    await expect(reading).rejects.toBeInstanceOf(StreamIdleTimeoutError);
   });
 
   it('still aborts the upstream transport when the downstream cancels', async () => {

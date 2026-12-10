@@ -22,6 +22,7 @@ import { translateError } from './translate/errors';
 import { SSEParser } from './utils/sse-parser';
 import { formatSSE } from './utils/sse-writer';
 import { buildPromptCacheKey, hashForLog } from './prompt-cache';
+import { readWithIdleTimeout, STREAM_IDLE_TIMEOUT_MS, StreamIdleTimeoutError } from './stream-idle';
 import {
   getProxyForProviderUrl,
   getProxyForUrl as resolveGlobalProxyForUrl,
@@ -595,10 +596,10 @@ export function createBridgeHandler(config: BridgeConfig): BridgeHandler {
       bearer: string,
     ): Promise<UpstreamAttemptResult> => {
       // The AbortController spans the entire stream so downstream cancellation
-      // and protocol terminal cleanup can release the upstream transport. Only
-      // the pre-headers phase is time-bounded here; stream-body liveness belongs
-      // to the Session turn watchdog, which has the turn/suspension context the
-      // bridge does not.
+      // and protocol terminal cleanup can release the upstream transport. The
+      // pre-headers phase is time-bounded here; once bytes flow, the stream
+      // handler owns a 20s idle bound (stream-idle.ts) and the Session turn
+      // watchdog remains the outer bound on turn liveness.
       const controller = new AbortController();
       let didHeadersTimeout = false;
       const headersTimer = setTimeout(
@@ -917,8 +918,9 @@ export function createBridgeHandler(config: BridgeConfig): BridgeHandler {
       // Hand off lifecycle ownership to the stream handler — it owns:
       //  - controller (so stream.cancel() can abort upstream fetch)
       //  - request.signal listener cleanup
-      // Stream-body liveness is intentionally not inferred from byte cadence;
-      // the Session inactivity watchdog owns true turn liveness.
+      // Stream-body liveness: 20s with no upstream bytes aborts the transport
+      // (stream-idle.ts). The Session inactivity watchdog stays as the outer
+      // bound for turn-level liveness.
       return isResponses
         ? handleResponsesStreamResponse(upstreamResp, anthropicReq.model, log, controller, request.signal, onDownstreamAbort)
         : handleStreamResponse(upstreamResp, anthropicReq.model, translateReasoning, log, thoughtSignatureCache, controller, request.signal, onDownstreamAbort);
@@ -1166,7 +1168,12 @@ export function handleStreamResponse(
   const guarded = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
-        const { done, value } = await reader.read();
+        // 20s 没有上游字节 = 上游静默（TCP 可能没断，见 stream-idle.ts）。abort
+        // 上游把连接从 undici 池里销毁，下游报错交给 SDK 既有重试；否则这一轮
+        // 会一直挂到 10 分钟看门狗，死连接还会被下个请求复用继续卡。
+        const { done, value } = await readWithIdleTimeout(reader, STREAM_IDLE_TIMEOUT_MS, () => {
+          try { upstreamController.abort(new StreamIdleTimeoutError(STREAM_IDLE_TIMEOUT_MS)); } catch { /* ignore */ }
+        });
         if (done) {
           try { controller.close(); } catch { /* ignore */ }
           logStreamEnd('transport_eof');
@@ -1384,7 +1391,10 @@ export function handleResponsesStreamResponse(
   const guarded = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
-        const { done, value } = await reader.read();
+        // 同 handleStreamResponse：20s 无上游字节即判定上游静默。
+        const { done, value } = await readWithIdleTimeout(reader, STREAM_IDLE_TIMEOUT_MS, () => {
+          try { upstreamController.abort(new StreamIdleTimeoutError(STREAM_IDLE_TIMEOUT_MS)); } catch { /* ignore */ }
+        });
         if (done) {
           try { controller.close(); } catch { /* ignore */ }
           logStreamEnd('transport_eof');
