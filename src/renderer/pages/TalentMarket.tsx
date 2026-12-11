@@ -24,7 +24,7 @@ import { useWorkspaceSelection } from '@/context/WorkspaceSelectionContext';
 import { readOpsState, useOpsState } from '@/components/ops/useOpsState';
 import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
 import { DEFAULT_WORKSPACE_ICON } from '@/assets/workspace-icons';
-import { isProjectVisibleToUser } from '@/config/types';
+import { isProjectActiveForUser } from '@/config/types';
 import type { Project } from '@/config/types';
 import type { AgentConfig } from '../../shared/types/agent';
 import type { OpsDirection, OpsState } from '../../shared/ops';
@@ -100,7 +100,7 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
 
     const roster = useMemo<RosterEntry[]>(() => {
         const agents = config.agents ?? [];
-        const visible = projects.filter(isProjectVisibleToUser);
+        const visible = projects.filter(isProjectActiveForUser);
         const entries: RosterEntry[] = [];
         for (const agent of agents) {
             const project = visible.find(p => p.agentId === agent.id) ?? null;
