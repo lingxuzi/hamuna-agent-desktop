@@ -28,13 +28,17 @@ const PRODUCT_NAME: &str = "HamunaAgent";
 
 /// CLI subcommands that trigger CLI mode
 ///
-/// Keep this list in sync with the command groups in `src/cli/hamuna.ts` TOP_HELP.
-/// Missing commands silently take the GUI launch path, which looks like "my command
-/// was ignored" to a terminal user — the exact failure mode this whole CLI was
-/// designed to avoid for AI callers.
+/// Keep this list in sync with the command groups in `src/cli/hamuna.ts` —
+/// TOP_HELP's list plus every `group === '<name>'` literal. Missing commands
+/// silently take the GUI launch path (the app focuses its window and exits 0
+/// with no output), which looks like "my command was ignored" to a terminal
+/// user — the exact failure mode this whole CLI was designed to avoid for AI
+/// callers. The unit tests below fail if a group is added without an entry
+/// here, so the drift can't silently come back.
 const CLI_COMMANDS: &[&str] = &[
-    "mcp", "vision", "model", "agent", "runtime", "config", "status", "reload", "version", "cron",
-    "goal", "plugin", "skill", "task", "thought", "im", "session", "widget", "space",
+    "mcp", "browser", "vision", "media", "tts", "model", "agent", "runtime", "config", "status",
+    "reload", "version", "cron", "goal", "plugin", "cc-plugin", "skill", "task", "thought", "im",
+    "session", "widget", "space", "platforms", "video-canvas", "vc", "issue", "help",
     // Issue #194 — `hamuna diagnose runtime <type>` sugar. Without this, the
     // packaged Tauri binary launches the GUI when invoked with just `diagnose ...`.
     // `runtime diagnose <type>` still works via the "runtime" entry above.
@@ -396,5 +400,87 @@ mod tests {
             found.ends_with("Resources/nodejs/bin/node"),
             "resolved the wrong file: {found:?}"
         );
+    }
+
+    /// The command groups `hamuna.ts` actually accepts, parsed from its source
+    /// so the list can't drift: TOP_HELP's command rows plus every
+    /// `group === '<name>'` comparison (that is where `platforms`, `vc`,
+    /// `cc-plugin` … live — commands documented in the skill but absent from
+    /// TOP_HELP).
+    fn cli_groups_in_source() -> Vec<String> {
+        let ts = include_str!("../../src/cli/hamuna.ts");
+        let mut groups = Vec::new();
+
+        let start = ts
+            .find("const TOP_HELP = `")
+            .expect("TOP_HELP block not found in hamuna.ts")
+            + "const TOP_HELP = `".len();
+        let end = start
+            + ts[start..]
+                .find("`;")
+                .expect("unterminated TOP_HELP block in hamuna.ts");
+        for line in ts[start..end].lines() {
+            let Some(rest) = line.strip_prefix("  ") else {
+                continue;
+            };
+            // Reject deeper indentation and flag rows (`--help  …`).
+            if rest.starts_with(' ') || !rest.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                continue;
+            }
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .collect();
+            // A command row continues with the description column.
+            if rest[name.len()..].starts_with("  ") {
+                groups.push(name);
+            }
+        }
+
+        for (idx, _) in ts.match_indices("group === '") {
+            let rest = &ts[idx + "group === '".len()..];
+            if let Some(end) = rest.find('\'') {
+                groups.push(rest[..end].to_string());
+            }
+        }
+        groups.sort();
+        groups.dedup();
+        groups
+    }
+
+    /// Every group the CLI script accepts must enter CLI mode through the
+    /// packaged binary. `browser open` shipped broken because the list had
+    /// `status` but not `browser`: `hamuna browser status` matched the `status`
+    /// entry by accident and worked, while `hamuna browser open <url>` launched
+    /// the GUI instead — exit 0, no output, no browser panel. The accidental
+    /// match is what hid the bug, so the check is per-group, not per-command.
+    #[test]
+    fn every_cli_group_enters_cli_mode() {
+        let missing: Vec<String> = cli_groups_in_source()
+            .into_iter()
+            .filter(|g| !CLI_COMMANDS.contains(&g.as_str()))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "these hamuna.ts groups would silently launch the GUI instead of \
+             the CLI: {missing:?} — add them to CLI_COMMANDS"
+        );
+    }
+
+    /// The regression itself: the agent's exact command must be CLI mode, and
+    /// the group must not depend on a word that happens to sit in the list
+    /// (that accident is why `browser status` worked and `browser open` did
+    /// not).
+    #[test]
+    fn browser_open_is_cli_mode_regardless_of_url() {
+        for url in [
+            "https://example.com",
+            "https://www.douyin.com/search/%E8%B5%B7%E5%8F%B7",
+        ] {
+            let args = ["browser", "open", url].map(String::from).to_vec();
+            assert!(is_cli_mode(&args), "`hamuna browser open {url}` must be CLI mode");
+        }
+        assert!(is_cli_mode(&["browser".to_string()]));
+        assert!(is_cli_mode(&["platforms".to_string()]));
     }
 }
