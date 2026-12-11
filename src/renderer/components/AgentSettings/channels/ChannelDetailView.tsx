@@ -1161,7 +1161,7 @@ export default function ChannelDetailView({
                                                                 disabled
                                                                     ? 'cursor-not-allowed text-[var(--ink-muted)] opacity-40'
                                                                     : selected
-                                                                        ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                                                                        ? 'bg-[var(--button-primary-bg)] text-[var(--button-primary-text)]'
                                                                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                                                             }`}
                                                         >

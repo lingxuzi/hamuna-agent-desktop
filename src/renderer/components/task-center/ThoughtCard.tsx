@@ -504,7 +504,7 @@ export function ThoughtCard({
           <div
             className={`flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
               selected
-                ? 'border-[var(--accent-warm)] bg-[var(--accent-warm)] text-[var(--on-accent)]'
+                ? 'border-[var(--accent-warm)] bg-[var(--button-primary-bg)] text-[var(--button-primary-text)]'
                 : 'border-[var(--line-strong)] bg-[var(--paper-elevated)] text-transparent'
             }`}
           >
@@ -548,7 +548,7 @@ export function ThoughtCard({
             type="button"
             onClick={() => void handleSave()}
             disabled={busy}
-            className="rounded-[var(--radius-md)] bg-[var(--accent-warm)] px-2.5 py-1 text-sm font-medium text-[var(--on-accent)] hover:bg-[var(--accent-warm-hover)]"
+            className="rounded-[var(--radius-md)] bg-[var(--button-primary-bg)] px-2.5 py-1 text-sm font-medium text-[var(--button-primary-text)] hover:bg-[var(--accent-warm-hover)]"
           >
             {t('common.save')}
           </button>

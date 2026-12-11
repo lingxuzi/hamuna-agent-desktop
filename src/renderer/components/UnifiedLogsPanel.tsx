@@ -408,7 +408,7 @@ export function UnifiedLogsPanel({ sseLogs, isVisible, onClose, onClearAll }: Un
                                     key={value}
                                     onClick={() => setFilter(value)}
                                     className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${filter === value
-                                        ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                                        ? 'bg-[var(--button-primary-bg)] text-[var(--button-primary-text)]'
                                         : 'bg-[var(--paper-inset)] text-[var(--ink-muted)] hover:bg-[var(--line)]'
                                         }`}
                                 >

@@ -199,7 +199,7 @@ export function VideoCanvasSection() {
                   type="button"
                   disabled={busy !== null || waiting || (needsUrlInput && !urlValue.trim())}
                   onClick={() => void handleConnect()}
-                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-medium text-[var(--on-accent)] transition-colors hover:opacity-90 disabled:opacity-60"
+                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-[var(--button-primary-bg)] px-4 text-sm font-medium text-[var(--button-primary-text)] transition-colors hover:opacity-90 disabled:opacity-60"
                 >
                   <PlugZap size={16} aria-hidden="true" />
                   {waiting ? t('videoCanvas.waiting') : t('videoCanvas.connect')}

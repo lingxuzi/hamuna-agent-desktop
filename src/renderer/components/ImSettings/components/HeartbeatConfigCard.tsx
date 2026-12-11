@@ -276,7 +276,7 @@ export default function HeartbeatConfigCard({
                                             onClick={() => selectPreset(preset.value)}
                                             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                                                 config.intervalMinutes === preset.value
-                                                    ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                                                    ? 'bg-[var(--button-primary-bg)] text-[var(--button-primary-text)]'
                                                     : 'bg-[var(--paper-inset)] text-[var(--ink-secondary)] hover:bg-[var(--ink-faint)]'
                                             }`}
                                         >
@@ -297,7 +297,7 @@ export default function HeartbeatConfigCard({
                                             onKeyDown={handleCustomKeyDown}
                                             className={`w-20 rounded-lg border px-2 py-1.5 text-xs ${
                                                 isCustomInterval
-                                                    ? 'border-[var(--accent)] bg-[var(--accent)]/10'
+                                                    ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]/10'
                                                     : 'border-[var(--line)] bg-[var(--paper)]'
                                             } text-[var(--ink)] placeholder:text-[var(--ink-faint)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]`}
                                         />

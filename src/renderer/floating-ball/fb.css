@@ -657,7 +657,7 @@ html.fb-transparent #root {
   transition: background 150ms, color 150ms;
 }
 .fbw-inputrow .send svg { width: 16px; height: 16px; }
-.fbw-inputrow .send.ready { background: var(--accent); color: var(--on-accent); }
+.fbw-inputrow .send.ready { background: var(--button-primary-bg); color: var(--button-primary-text); }
 .fbw-inputrow .send.ready:hover { background: var(--button-primary-bg-hover); }
 /* 运行中：发送钮变停止钮（与主对话框同语义） */
 .fbw-inputrow .send.stop { background: var(--button-dark-bg); color: var(--button-dark-text); }
@@ -793,8 +793,8 @@ html.fb-transparent #root {
   margin-top: 6px;
   font-size: var(--text-sm, 14px);
   font-weight: 600;
-  color: var(--on-accent);
-  background: var(--accent);
+  color: var(--button-primary-text);
+  background: var(--button-primary-bg);
   border: none;
   border-radius: 8px;
   padding: 5px 12px;

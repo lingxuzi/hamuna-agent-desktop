@@ -226,7 +226,7 @@ export default function BugReportOverlay({
                                 title={getSubmitTitle()}
                                 className={`rounded-lg p-2 transition-colors ${
                                     canSubmit
-                                        ? 'bg-[var(--accent)] text-[var(--on-accent)] hover:bg-[var(--accent-warm-hover)]'
+                                        ? 'bg-[var(--button-primary-bg)] text-[var(--button-primary-text)] hover:bg-[var(--button-primary-bg-hover)]'
                                         : 'bg-[var(--ink-muted)]/15 text-[var(--ink-muted)]/40'
                                 }`}
                             >

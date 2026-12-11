@@ -270,7 +270,7 @@ export function AskUserQuestionPrompt({ request, onSubmit, onCancel }: AskUserQu
                                     aria-pressed={isSelected}
                                     className={`w-full text-left px-4 py-3 rounded-lg border transition-all
                                         ${isSelected
-                                            ? 'border-[var(--accent)] bg-[var(--accent)]/8 ring-1 ring-[var(--accent)]/25'
+                                            ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]/8 ring-1 ring-[var(--accent)]/25'
                                             : 'border-[var(--line-subtle)] bg-[var(--paper)] hover:border-[var(--line)] hover:bg-[var(--paper-inset)]'
                                         }
                                         disabled:opacity-50 disabled:cursor-not-allowed`}
@@ -279,11 +279,11 @@ export function AskUserQuestionPrompt({ request, onSubmit, onCancel }: AskUserQu
                                         <div className={`mt-0.5 flex-shrink-0 size-5 border-2 flex items-center justify-center
                                             ${currentQuestion.multiSelect ? 'rounded-md' : 'rounded-full'}
                                             ${isSelected
-                                                ? 'border-[var(--accent)] bg-[var(--accent)]'
+                                                ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]'
                                                 : 'border-[var(--line)]'
                                             }`}
                                         >
-                                            {isSelected && <Check className="size-3 text-[var(--on-accent)]" />}
+                                            {isSelected && <Check className="size-3 text-[var(--button-primary-text)]" />}
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2">
@@ -349,7 +349,7 @@ export function AskUserQuestionPrompt({ request, onSubmit, onCancel }: AskUserQu
                     <div
                         className={`w-full text-left px-4 py-3 rounded-lg border transition-all
                             ${isCustomSelected
-                                ? 'border-[var(--accent)] bg-[var(--accent)]/8 ring-1 ring-[var(--accent)]/25'
+                                ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]/8 ring-1 ring-[var(--accent)]/25'
                                 : 'border-[var(--line-subtle)] bg-[var(--paper)] hover:border-[var(--line)]'
                             }`}
                     >
@@ -362,11 +362,11 @@ export function AskUserQuestionPrompt({ request, onSubmit, onCancel }: AskUserQu
                                 <div className={`size-5 border-2 flex items-center justify-center
                                     ${currentQuestion.multiSelect ? 'rounded-md' : 'rounded-full'}
                                     ${isCustomSelected
-                                        ? 'border-[var(--accent)] bg-[var(--accent)]'
+                                        ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]'
                                         : 'border-[var(--line)]'
                                     }`}
                                 >
-                                    {isCustomSelected && <Check className="size-3 text-[var(--on-accent)]" />}
+                                    {isCustomSelected && <Check className="size-3 text-[var(--button-primary-text)]" />}
                                 </div>
                             </button>
                             <input
@@ -451,7 +451,7 @@ export function AskUserQuestionPrompt({ request, onSubmit, onCancel }: AskUserQu
                                 onClick={handleSubmit}
                                 disabled={!allAnswered || isSubmitting}
                                 className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium rounded-lg
-                                    text-[var(--on-accent)] bg-[var(--accent)] hover:bg-[var(--accent-warm-hover)]
+                                    text-[var(--button-primary-text)] bg-[var(--button-primary-bg)] hover:bg-[var(--button-primary-bg-hover)]
                                     transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 <Check className="size-3.5" />

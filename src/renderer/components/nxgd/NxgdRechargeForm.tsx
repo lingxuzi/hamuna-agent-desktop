@@ -160,7 +160,7 @@ export default function NxgdRechargeForm({
             disabled={paying}
             className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
               mode === 'preset' && amount === preset
-                ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]/10 text-[var(--accent)]'
                 : 'border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-inset)]'
             }`}
           >
@@ -173,7 +173,7 @@ export default function NxgdRechargeForm({
           disabled={paying}
           className={`rounded-lg border px-2 py-2 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
             mode === 'custom'
-              ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+              ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]/10 text-[var(--accent)]'
               : 'border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-inset)]'
           }`}
         >

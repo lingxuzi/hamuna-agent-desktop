@@ -588,16 +588,16 @@ const SkillDetailPanel = forwardRef<SkillDetailPanelRef, SkillDetailPanelProps>(
                                                 onClick={() => { if (isEditing) setInvocationMode(option.value as 'both' | 'userOnly' | 'modelOnly'); else handleEdit(); }}
                                                 className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
                                                     invocationMode === option.value
-                                                        ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                                                        ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]/10 text-[var(--accent)]'
                                                         : 'border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:border-[var(--ink-muted)]/50'
                                                 } ${!isEditing ? 'opacity-70' : ''}`}
                                             >
                                                 <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${
                                                     invocationMode === option.value
-                                                        ? 'border-[var(--accent)] bg-[var(--accent)]'
+                                                        ? 'border-[var(--button-primary-bg)] bg-[var(--button-primary-bg)]'
                                                         : 'border-[var(--ink-muted)]/50'
                                                 }`}>
-                                                    {invocationMode === option.value && <Check className="h-2.5 w-2.5 text-[var(--on-accent)]" />}
+                                                    {invocationMode === option.value && <Check className="h-2.5 w-2.5 text-[var(--button-primary-text)]" />}
                                                 </span>
                                                 <span>{option.label}</span>
                                             </button>

@@ -610,14 +610,16 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* 主操作：主题暖色实心。文字用 --on-accent（主题给的高对比前景），不是
-   写死白色 —— 换主题后强调色会变，白字未必还过 AA。 */
+/* 主操作：实心按钮统一用 --button-primary-bg / --button-primary-text。
+   规范（buttonSolidForeground.unit.test.ts）：实心按钮前景一律白色，背景
+   只用 button-* token。不要改回 accent + on-accent —— 那一对是给浅色填充上
+   的深色文字用的，白字在 accent 上会掉出 AA（dark 段 #d4803f 仅 3.2:1）。 */
 .ops-act.solid {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
 }
 .ops-act.solid:hover {
-  background: color-mix(in srgb, var(--accent) 86%, #000);
+  background: var(--button-primary-bg-hover);
 }
 .ops-act:active {
   transform: scale(0.97);
@@ -804,8 +806,8 @@
   display: inline-flex;
   align-items: center;
   border-radius: var(--theme-radius-full);
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
   font-size: 12px;
   font-weight: 500;
   /* 设计稿 `.peak-tag`（mt.css:250）没有单独行高，继承 1.5 → 18px；写 1
@@ -2866,11 +2868,11 @@
 }
 /* 「去登录」是这一页真正要人做的事：唯一一颗实心钮。 */
 .ops-acc-act[data-tone='solid'] {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
 }
 .ops-acc-act[data-tone='solid']:hover {
-  background: color-mix(in srgb, var(--accent) 86%, #000);
+  background: var(--button-primary-bg-hover);
 }
 
 /* ── 登录接管：整个面板让给浏览器 ──────────────────────────

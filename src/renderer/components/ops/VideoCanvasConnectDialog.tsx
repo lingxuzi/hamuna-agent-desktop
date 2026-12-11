@@ -107,7 +107,7 @@ function ConnectForm({
             type="button"
             onClick={() => onConfirm(trimmed)}
             disabled={busy || !trimmed}
-            className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--on-accent)] hover:opacity-90 disabled:opacity-50"
+            className="rounded-lg bg-[var(--button-primary-bg)] px-4 py-2 text-sm font-medium text-[var(--button-primary-text)] hover:opacity-90 disabled:opacity-50"
           >
             {busy ? t('ops.channel.connecting') : t('ops.channel.authorize')}
           </button>
