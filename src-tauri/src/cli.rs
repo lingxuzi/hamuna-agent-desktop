@@ -94,8 +94,18 @@ pub fn run(args: &[String]) -> i32 {
         }
     };
 
-    // 3. Discover the Global Sidecar port from the port file
-    let port = discover_sidecar_port();
+    // 3. Sidecar port: the owning Sidecar already injects HAMUNA_PORT (its own
+    //    per-tab port). Honoring it is REQUIRED — overwriting it with the
+    //    global port file sends every Chat-side CLI request to the Global
+    //    Sidecar, whose session context belongs to global-scope: `browser
+    //    open` then asks the renderer for a session the Chat tab does not
+    //    own (dropped), times out into a collector, and that collector gets
+    //    global-scope's browser profile instead of the workspace's
+    //    (2026-12-11 实战). The port file is only the terminal fallback.
+    let port = pick_cli_port(
+        std::env::var("HAMUNA_PORT").ok(),
+        discover_sidecar_port(),
+    );
 
     // 4. Spawn Node.js on the CLI script with all original args.
     // NOTE: Intentionally using raw Command::new instead of process_cmd::new().
@@ -289,6 +299,21 @@ fn find_cli_script() -> Option<PathBuf> {
 /// Read the Global Sidecar port from ~/.hamuna/sidecar.port.
 /// This file is written by sidecar.rs when the Global Sidecar starts.
 /// Validates the port is a valid u16 to guard against stale/corrupt files.
+/// Which Sidecar port the forwarded CLI request must target.
+///
+/// Inherited (from the owning Sidecar's subprocess env) wins over discovered
+/// (the global port file): inside a Chat the inherited port is the tab's own
+/// Sidecar, and that Sidecar is the one holding this session's browser and
+/// workspace. The file is what a terminal `hamuna …` has, where no Sidecar
+/// spawned us. A blank inherited value is the same as absent — the file is
+/// still the answer.
+fn pick_cli_port(inherited: Option<String>, discovered: Option<String>) -> Option<String> {
+    inherited
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+        .or(discovered)
+}
+
 fn discover_sidecar_port() -> Option<String> {
     let home = dirs::home_dir()?;
     let port_file = home.join(".hamuna").join("sidecar.port");
@@ -465,6 +490,37 @@ mod tests {
             "these hamuna.ts groups would silently launch the GUI instead of \
              the CLI: {missing:?} — add them to CLI_COMMANDS"
         );
+    }
+
+    /// The owning Sidecar's per-tab port must win over the global port file.
+    /// Shipping the reverse made every Chat-side `browser open` target the
+    /// Global Sidecar: the open request carried global-scope's session id
+    /// (the Chat tab dropped it, then the 15 s fallback created a collector
+    /// in global-scope's browser profile instead of the workspace's).
+    #[test]
+    fn inherited_sidecar_port_wins_over_port_file() {
+        assert_eq!(
+            pick_cli_port(Some("31417".to_string()), Some("31415".to_string())),
+            Some("31417".to_string())
+        );
+    }
+
+    /// A terminal `hamuna …` has no inherited port; the file must still work.
+    /// Blank inherits are absent, not a port.
+    #[test]
+    fn blank_inherited_port_falls_back_to_port_file() {
+        for blank in ["", "   ", "\n"] {
+            assert_eq!(
+                pick_cli_port(Some(blank.to_string()), Some("31415".to_string())),
+                Some("31415".to_string()),
+                "blank inherited {blank:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_port_anywhere_is_none() {
+        assert_eq!(pick_cli_port(None, None), None);
     }
 
     /// The regression itself: the agent's exact command must be CLI mode, and
