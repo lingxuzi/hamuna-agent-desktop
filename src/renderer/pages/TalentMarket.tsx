@@ -93,6 +93,9 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
     const { t } = useTranslation(['launcher', 'settings']);
     const { config, providers, projects } = useConfig();
     const { workspace: selectedWorkspace } = useWorkspaceSelection();
+    // 右栏两块面板共用同一份台账快照：一次读取 + 一个 ops:changed 监听，
+    // 不是各读一次（同一工作区两次 invoke + 两个事件订阅）。
+    const { state: ops, loading: opsLoading } = useOpsState(selectedWorkspace?.path ?? null);
 
     const [filter, setFilter] = useState<FilterKey>('all');
     const [drawerEntry, setDrawerEntry] = useState<RosterEntry | null>(null);
@@ -286,8 +289,8 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
                         />
                     </section>
 
-                    <DirectionPanel />
-                    <RunsPanel />
+                    <DirectionPanel ops={ops} opsLoading={opsLoading} />
+                    <RunsPanel ops={ops} opsLoading={opsLoading} />
                 </aside>
             </div>
 
@@ -436,11 +439,11 @@ function QuickAction({ icon, label, disabled, onClick }: QuickActionProps) {
 }
 
 /** 右栏「运营方向」：当前工作区台账里的方向记录（真实字段，没有就明说没有）。 */
-function DirectionPanel() {
+function DirectionPanel({ ops, opsLoading }: { ops: OpsState; opsLoading: boolean }) {
     const { t } = useTranslation('launcher');
     const { workspace } = useWorkspaceSelection();
-    const { state, loading } = useOpsState(workspace?.path ?? null);
-    const direction = state.directions?.[0] ?? null;
+    const loading = opsLoading;
+    const direction = ops.directions?.[0] ?? null;
 
     return (
         <section>
@@ -489,11 +492,10 @@ function DirectionPanel() {
 }
 
 /** 右栏「最近的轮次」：台账里的 run 记录。未采样的轮次按产品自己的未完成态显示。 */
-function RunsPanel() {
+function RunsPanel({ ops, opsLoading }: { ops: OpsState; opsLoading: boolean }) {
     const { t } = useTranslation('launcher');
-    const { workspace } = useWorkspaceSelection();
-    const { state, loading } = useOpsState(workspace?.path ?? null);
-    const runs = (state.runs ?? []).slice(0, 3);
+    const loading = opsLoading;
+    const runs = (ops.runs ?? []).slice(0, 3);
 
     return (
         <section>
