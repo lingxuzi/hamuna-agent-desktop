@@ -43,7 +43,41 @@ if ! git diff --quiet; then
     exit 1
 fi
 
-git fetch origin master
+# 远端 master 上 package.json 的版本号。
+remote_version() {
+    git show FETCH_HEAD:package.json \
+        | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).version'
+}
+
+# 同版本已由先完成的平台回写时，这次回写就是重复动作：版本号与 tag 都已在
+# 仓库里，产物版本也一致，直接成功退出。三个平台同时触发时都会从同一个 base
+# bump 到同一个 patch 版本，所以「远端已经是本版本」是并发的正常形态，不是
+# 「构建期间有更晚的发布」。
+idempotent_if_already_released() {
+    git fetch origin master
+    local remote
+    remote="$(remote_version)"
+    if [ "$remote" = "$VERSION" ]; then
+        if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "v${VERSION} 已由先完成的发布回写并打 tag，跳过重复回写。"
+            exit 0
+        fi
+        # 先到者已 bump 但 tag 尚未落地（推送前崩溃/仍在推）。把 tag 指向那个
+        # 已发布的版本提交——不是本次构建自己的 commit，两者内容相同。
+        echo "v${VERSION} 已在 master 但缺 tag ${TAG}，补推 tag。"
+        git tag -f "$TAG" FETCH_HEAD
+        # 同值的并发补推是 no-op；只有真失败（权限/网络）才报错。
+        if ! git push origin "refs/tags/${TAG}" \
+            && ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::补推 tag ${TAG} 失败"
+            exit 1
+        fi
+        exit 0
+    fi
+}
+
+idempotent_if_already_released
+
 if ! git rebase origin/master; then
     git rebase --abort || true
     echo "::error::版本号回写与远端 master 冲突（构建期间版本文件被改过），需人工处理"
@@ -57,4 +91,10 @@ if [ "$HEAD_VERSION" != "$VERSION" ]; then
 fi
 
 git tag -f "$TAG"
-git push --atomic origin "HEAD:master" "refs/tags/${TAG}"
+# --atomic：master 与 tag 要么都落地要么都不。推送被拒说明并发平台抢先
+# 落地了同一版本（或更晚版本）——重新走一遍幂等判断再定夺，而不是直接红。
+if ! git push --atomic origin "HEAD:master" "refs/tags/${TAG}"; then
+    idempotent_if_already_released
+    echo "::error::推送被拒，且远端 master 并非 ${VERSION} —— 需人工处理"
+    exit 1
+fi
