@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { delimiter, join, resolve } from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +33,23 @@ describe('buildClaudeSessionEnv npm prefix isolation', () => {
     expect(env.PREFIX).toBeUndefined();
     expect(env.HAMUNA_NPM_GLOBAL_PREFIX).toBe(prefix);
     expect(pathValue.split(delimiter)).toContain(binDir);
+  });
+
+  /// Claude Code 默认把会话临时文件放在 %TEMP%\claude；Windows 清理/安全软件
+  /// 会在会话运行期间删掉它，之后每个 Bash 调用都 EPERM。必须指到应用自有目录，
+  /// 且目录要在 spawn 前就存在（SDK 自己不建）。
+  it('points Claude Code temp files at the app-owned tmp dir', () => {
+    const home = mkdtempSync(join(tmpdir(), 'hamuna-tmpdir-'));
+    try {
+      vi.stubEnv(process.platform === 'win32' ? 'USERPROFILE' : 'HOME', home);
+
+      const env = buildClaudeSessionEnv();
+
+      expect(env.CLAUDE_CODE_TMPDIR).toBe(join(home, '.hamuna', 'tmp'));
+      expect(existsSync(env.CLAUDE_CODE_TMPDIR!)).toBe(true);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 

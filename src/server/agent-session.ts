@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { homedir } from 'os';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { createRequire } from 'module';
@@ -6093,6 +6094,24 @@ export function buildClaudeSessionEnv(
     env.HAMUNA_PORT = String(sidecarPort);
   }
   env.HAMUNA_SESSION_ID = sessionId;
+
+  // Claude Code keeps per-session temp files (Bash tool `tasks/*.output`,
+  // screenshots, …) under %TEMP%\claude. Windows disk cleanup / Storage Sense
+  // and security software may delete that tree at any time, after which every
+  // Bash call fails with `EPERM: ... tasks\<id>.output` (2026-12-11 实战:
+  // the mino session's tasks dir was emptied while the app was running).
+  // CLAUDE_CODE_TMPDIR is the documented override — point it at our own
+  // directory so nothing outside the app owns that state.
+  {
+    const claudeTmp = join(homedir(), '.hamuna', 'tmp');
+    try {
+      ensureDirSync(claudeTmp);
+      env.CLAUDE_CODE_TMPDIR = claudeTmp;
+    } catch {
+      // A creation failure must not break session spawn; the SDK will report
+      // a clearer error than we can if the directory truly is unusable.
+    }
+  }
 
   // Windows: Set CLAUDE_CODE_GIT_BASH_PATH so SDK finds git-bash directly
   // without relying on which("git") in PATH (which may be stale after NSIS install).
