@@ -6,9 +6,13 @@
 
 .DESCRIPTION
     视频拼接（`hamuna media concat`）是产品能力，不能依赖用户系统装 ffmpeg ——
-    这是本项目红线。来源是 BtbN/FFmpeg-Builds 的 win64 gpl 构建：该 release
-    根目录有 checksums.sha256，可校验；ffmpeg 与 ffprobe 在同一个归档里，
-    一次下载装两个文件。
+    这是本项目红线。来源是 FFmpeg-Builds 的 win64 gpl 构建；ffmpeg 与 ffprobe
+    在同一个归档里，一次下载装两个文件。
+
+    归档名从 release API 解析（真名形如 `ffmpeg-N-129786-g3166f4523b-win64-gpl.zip`），
+    不再依赖 `ffmpeg-master-latest-win64-gpl.zip` 别名 —— 该别名上游会时有时无
+    （2026-12-10 实测 404）。校验值优先取 asset 的 `digest` 字段，缺失时退回
+    release 的 checksums.sha256 精确匹配；两条路都拿不到就 fail-closed。
 
     许可证：gpl 构建含 libx264（H.264 编码必需）。脚本会把归档里的 LICENSE
     抽到 binaries\FFMPEG-LICENSE.txt，但那只是本地参考 —— binaries\ 被 gitignore，
@@ -34,9 +38,11 @@ $ScriptDir   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectDir  = Split-Path -Parent $ScriptDir
 $BinariesDir = Join-Path $ProjectDir "src-tauri\binaries"
 
+# 只认 master 构建的 `-gpl.zip`：`-gpl-shared.zip` 依赖外部 DLL，`-gpl-8.1.zip`
+# 之类的版本后缀变体不是 latest 默认构建，都不匹配。
 switch ($Target) {
-    "x86_64-pc-windows-msvc"  { $Asset = "ffmpeg-master-latest-win64-gpl.zip" }
-    "aarch64-pc-windows-msvc" { $Asset = "ffmpeg-master-latest-winarm64-gpl.zip" }
+    "x86_64-pc-windows-msvc"  { $AssetPattern = '^ffmpeg-.*-win64-gpl\.zip$' }
+    "aarch64-pc-windows-msvc" { $AssetPattern = '^ffmpeg-.*-winarm64-gpl\.zip$' }
     default {
         Write-Host "[ffmpeg] 不支持的 target: $Target" -ForegroundColor Red
         exit 1
@@ -100,8 +106,25 @@ $TmpDir = Join-Path ([System.IO.Path]::GetTempPath()) "hamuna-ffmpeg-$(Get-Rando
 New-Item -ItemType Directory -Path $TmpDir -Force | Out-Null
 
 try {
-    $ArchivePath   = Join-Path $TmpDir $Asset
     $ChecksumsPath = Join-Path $TmpDir "checksums.sha256"
+
+    Write-Info "解析 latest release 的 assets..."
+    try {
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest" -Headers @{ 'User-Agent' = 'hamuna-build' } -TimeoutSec 120 -ErrorAction Stop
+        # 不能叫 $asset：PowerShell 变量名不区分大小写，`$Asset = $asset.name`
+        # 会把它覆盖成字符串，后面的 .size / .digest 全变空。
+        $assetInfo = $release.assets | Where-Object { $_.name -match $AssetPattern } | Select-Object -First 1
+    } catch {
+        Write-Err "查询 GitHub release 失败: $($_.Exception.Message)"
+        exit 1
+    }
+    if (-not $assetInfo) {
+        Write-Err "release $($release.tag_name) 里没有匹配 $AssetPattern 的归档"
+        exit 1
+    }
+    $Asset = $assetInfo.name
+    $ArchivePath = Join-Path $TmpDir $Asset
+    Write-Info "选中 $Asset（$([math]::Round($assetInfo.size / 1MB))MB）"
 
     Write-Info "下载 $Asset（约 200MB）..."
     $oldProgress = $ProgressPreference
@@ -119,12 +142,18 @@ try {
 
     Write-Info "校验 SHA-256..."
     $expected = $null
-    foreach ($line in Get-Content $ChecksumsPath) {
-        $parts = $line -split '\s+'
-        if ($parts.Count -ge 2 -and $parts[1] -eq $Asset) { $expected = $parts[0].ToLower(); break }
+    if ($assetInfo.digest -match '^sha256:([a-f0-9]{64})$') {
+        $expected = $Matches[1].ToLower()
+        Write-Info "  来源: release asset digest"
+    } else {
+        foreach ($line in Get-Content $ChecksumsPath) {
+            $parts = $line -split '\s+'
+            if ($parts.Count -ge 2 -and $parts[1] -eq $Asset) { $expected = $parts[0].ToLower(); break }
+        }
+        if ($expected) { Write-Info "  来源: checksums.sha256" }
     }
     if ($expected -notmatch '^[a-f0-9]{64}$') {
-        Write-Err "checksums.sha256 里找不到 $Asset 的有效哈希"
+        Write-Err "release asset digest 与 checksums.sha256 里都找不到 $Asset 的有效哈希"
         exit 1
     }
     $actual = (Get-FileHash $ArchivePath -Algorithm SHA256).Hash.ToLower()

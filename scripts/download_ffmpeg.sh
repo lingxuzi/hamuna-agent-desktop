@@ -76,16 +76,16 @@ fi
 case "$TARGET" in
     aarch64-apple-darwin)      SOURCE="riedl"; RIDEL_PLATFORM="macos/arm64"; EXE_SUFFIX="" ;;
     x86_64-apple-darwin)       SOURCE="riedl"; RIDEL_PLATFORM="macos/amd64"; EXE_SUFFIX="" ;;
-    x86_64-unknown-linux-gnu)  SOURCE="btbn";  BTBN_ASSET="ffmpeg-master-latest-linux64-gpl.tar.xz"; EXE_SUFFIX="" ;;
-    aarch64-unknown-linux-gnu) SOURCE="btbn";  BTBN_ASSET="ffmpeg-master-latest-linuxarm64-gpl.tar.xz"; EXE_SUFFIX="" ;;
+    x86_64-unknown-linux-gnu)  SOURCE="btbn";  BTBN_PATTERN='-linux64-gpl\.tar\.xz$'; EXE_SUFFIX="" ;;
+    aarch64-unknown-linux-gnu) SOURCE="btbn";  BTBN_PATTERN='-linuxarm64-gpl\.tar\.xz$'; EXE_SUFFIX="" ;;
     # Windows 两个架构都走 BtbN。
     #
     # 一度想用 gyan.dev essentials（106MB/个，BtbN 的 win64 是 173MB/个），
     # 2026-12-04 实测否掉了：gyan 单连接 ~11KB/s，119MB 要三小时，构建脚本
     # 不可用；BtbN 走 GitHub CDN 实测 18MB/s，11 秒下完。体积小 39% 换三小时
     # 等待不划算。两者都是 GPL 构建、都含 libx264。
-    x86_64-pc-windows-msvc)    SOURCE="btbn";  BTBN_ASSET="ffmpeg-master-latest-win64-gpl.zip"; EXE_SUFFIX=".exe" ;;
-    aarch64-pc-windows-msvc)   SOURCE="btbn";  BTBN_ASSET="ffmpeg-master-latest-winarm64-gpl.zip"; EXE_SUFFIX=".exe" ;;
+    x86_64-pc-windows-msvc)    SOURCE="btbn";  BTBN_PATTERN='-win64-gpl\.zip$'; EXE_SUFFIX=".exe" ;;
+    aarch64-pc-windows-msvc)   SOURCE="btbn";  BTBN_PATTERN='-winarm64-gpl\.zip$'; EXE_SUFFIX=".exe" ;;
     *) log_error "不支持的 target triple: $TARGET"; exit 1 ;;
 esac
 
@@ -110,7 +110,7 @@ fi
 case "$SOURCE" in
     riedl) command -v unzip &>/dev/null || { log_error "缺少必需工具: unzip"; exit 1; } ;;
     btbn)
-        if [[ "$BTBN_ASSET" == *.zip ]]; then
+        if [[ "$BTBN_PATTERN" == *zip* ]]; then
             command -v unzip &>/dev/null || { log_error "缺少必需工具: unzip"; exit 1; }
         else
             command -v tar &>/dev/null || { log_error "缺少必需工具: tar"; exit 1; }
@@ -226,7 +226,26 @@ if [[ "$SOURCE" == "riedl" ]]; then
     done
 else
     # BtbN：release 根目录的 checksums.sha256 覆盖同批所有资产。
+    #
+    # 归档名不再写死 `ffmpeg-master-latest-<plat>-gpl.*` 别名：上游会时有时无
+    # （2026-12-10 实测别名 URL 404）。checksums 每行是 `<sha256>  <真名>`，
+    # 按平台模式挑出当前 master 构建的唯一一行，名字和校验值一并拿到；
+    # 挑不到就 fail-closed，绝不下载一个不知道校验值的 165MB 二进制。
     base="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/latest/download"
+    checksums=$(curl -fsSL --retry 3 --retry-delay 2 --max-time 120 \
+        "${base}/checksums.sha256" 2>/dev/null || true)
+    # 模式经 env 传给 awk 而非 `-v p=...`：awk 的 -v 会吃掉单反斜杠（`\.` → `.`
+    # 并打 warning），文件名后缀里的字面点就不能保证只匹配点。
+    line=$(echo "$checksums" | BTBN_PATTERN="$BTBN_PATTERN" awk '$2 ~ ENVIRON["BTBN_PATTERN"] {print; exit}')
+    BTBN_ASSET=$(echo "$line" | awk '{print $2}')
+    expected=$(echo "$line" | awk '{print $1}')
+    if [[ -z "$BTBN_ASSET" || ! "$expected" =~ ^[a-fA-F0-9]{64}$ ]]; then
+        log_error "checksums.sha256 里找不到匹配 ${BTBN_PATTERN} 的归档"
+        log_error "  上游可能再次改了命名，见 https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases"
+        exit 1
+    fi
+    log_info "选中 ${BTBN_ASSET}"
+
     log_info "下载 ${BTBN_ASSET}..."
     if ! curl -fsSL --retry 3 --retry-delay 2 --max-time 900 \
             -o "${TMP_DIR}/${BTBN_ASSET}" "${base}/${BTBN_ASSET}"; then
@@ -234,13 +253,6 @@ else
         exit 1
     fi
 
-    checksums=$(curl -fsSL --retry 3 --retry-delay 2 --max-time 120 \
-        "${base}/checksums.sha256" 2>/dev/null || true)
-    expected=$(echo "$checksums" | awk -v f="$BTBN_ASSET" '$2 == f {print $1}')
-    if [[ ! "$expected" =~ ^[a-fA-F0-9]{64}$ ]]; then
-        log_error "checksums.sha256 里找不到 ${BTBN_ASSET} 的有效哈希"
-        exit 1
-    fi
     actual=$(sha256_of "${TMP_DIR}/${BTBN_ASSET}")
     if [[ "$expected" != "$actual" ]]; then
         log_error "SHA-256 不匹配！期望 $expected，实得 $actual"
