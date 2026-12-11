@@ -13,10 +13,12 @@ import { describe, expect, it } from 'vitest';
 // 只能盯「有出处行 + 出处指向一个已登记的上游」：**「源文件还在不在」这一半在这儿断不了** ——
 // Easel / Beav 都不在本仓库里，本地 CI 看不见它们。源文件的存在性靠人同步时确认。
 //
-// 上游目前有四个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
+// 上游目前有五个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
 // 候选批产与排序）、MatrixMedia（各平台创作者后台的取数端点 —— 本地参考仓库
 // `~/Projects/referer/MatrixMedia`）、rea-video（视频逐镜拆解与复刻 —— GitHub 公开仓库
-// https://github.com/JuneYaooo/rea-video）。**新增上游时，要么在这里登记，要么别搬** ——
+// https://github.com/JuneYaooo/rea-video）、用户沉淀（sino 工作区 `memory/topics/`
+// 里产品拥有者给的运营规范 —— `launch-standard.md` 的出处，2026-12-11 起）。
+// **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
 // MatrixMedia 是**本地参考仓库**，不在本仓库里也不在 CI 上 —— 和 Easel / Beav / rea-video
@@ -64,11 +66,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / 用户沉淀）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|用户沉淀/);
     }
   });
 
@@ -80,6 +82,7 @@ describe('sino 方法论文件的出处', () => {
       'ops-benchmark-analysis/references/work-deconstruction.md',
       'ops-benchmark-analysis/references/video-decomposition.md',
       'ops-benchmark/references/account-health.md',
+      'ops-direction/references/launch-standard.md',
       'ops-signal/references/hot-riding.md',
       'ops-signal/references/hotlist-sources.md',
       'ops-topic/references/candidate-batch.md',
@@ -87,7 +90,9 @@ describe('sino 方法论文件的出处', () => {
       'ops-review/references/platform-metrics.md',
       'ops-review/references/scoring-and-benchmarks.md',
     ]) {
-      expect(files.some((file) => file.endsWith(expected)), expected).toBe(true);
+      // join() 用平台分隔符：Windows 上是 `\`，写死 `/` 会让这条断言在 Windows
+      // 上永远为 false（2026-12-11 实测），把「文件在不在」的守卫变成常红噪音。
+      expect(files.some((file) => file.endsWith(join(expected))), expected).toBe(true);
     }
   });
 
@@ -97,7 +102,8 @@ describe('sino 方法论文件的出处', () => {
     // 忘了另一处，Agent 读到哪份取决于 glob 顺序，两条互相矛盾的判据同时成立。
     const files = referenceFiles();
     for (const name of ['hot-riding.md', 'hotlist-sources.md']) {
-      const holders = files.filter((file) => file.endsWith(`/${name}`));
+      // 同上：分隔符用平台自己的，别写死 `/`。
+      const holders = files.filter((file) => file.endsWith(join(name)));
       expect(holders, name).toHaveLength(1);
       expect(holders[0], name).toContain('ops-signal');
     }
@@ -1175,17 +1181,22 @@ describe('sino 方法论文件的出处', () => {
     }
   });
 
-  it('对标准入只有三条线，且热度只认点赞', () => {
-    // 需求原话（2026-12-03 改）：「最近十条平均播放 > 500，粉丝 > 100 万」。
-    // 抖音实测 statistics.play_count 恒为 0，播放量读不到 —— 门槛落成「最近 10 条
-    // 点赞均值 ≥500」。这是准入判据，和拆解用的 30 天窗口（viral-patterns.md）
-    // 是两件事，别合成一个。
+  it('对标准入按起号三层筛，bench-find 只是初筛，热度只认点赞', () => {
+    // 口径演进：2026-12-03 的「粉丝 > 100 万」是给**参考标杆**设的；2026-12-11 产品
+    // 拥有者给的 `起号通用标准` 明确「不找赛道最大的号」，学习对象是粉丝 10–100 万、
+    // 最近 30 天有爆款、爆款-平销比健康的号。最终判据只有一处：
+    // `launch-standard.md` 第三节 5（三层筛）。bench-find 降为候选初筛工具。
+    //
+    // 抖音实测 statistics.play_count 恒为 0，播放量读不到 —— 热度只认点赞。
+    // 准入判据和拆解用的 30 天窗口（viral-patterns.md）是两件事，别合成一个。
     const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
     expect(bench).toContain('hamuna browser bench-find');
-    expect(bench).toMatch(/粉丝排名/);
-    expect(bench).toMatch(/前 3/);
-    expect(bench).toMatch(/≥100 万/);
-    expect(bench).toMatch(/≥500/);
+    // 起号期调参：不能照默认值跑（默认 100 万会把 10–100 万的号滤掉）。
+    expect(bench).toMatch(/--top-fans 20/);
+    expect(bench).toMatch(/--min-followers 100000/);
+    expect(bench).toMatch(/候选初筛/);
+    // 指向唯一判据（相对路径，跨 skill）。
+    expect(bench).toMatch(/\.\.\/ops-direction\/references\/launch-standard\.md/);
     // 样本不足和点赞不达标必须分开报 —— 合成一个「没通过」就分不清「没法判」和「判了不行」。
     expect(bench).toMatch(/样本不足/);
     // 红线：点赞均值不许被当成播放量说。文档里只允许出现「禁止这样写」的那句，
@@ -1195,10 +1206,21 @@ describe('sino 方法论文件的出处', () => {
     expect(bench).toMatch(/play_count/);
 
     const launch = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
-    expect(launch).toMatch(/粉丝排名/);
-    expect(launch).toMatch(/≥100 万/);
-    expect(launch).toMatch(/最近 10 条点赞均值/);
+    expect(launch).toMatch(/10–100 万/);
+    expect(launch).toMatch(/不找赛道最大的号/);
+    expect(launch).toMatch(/三层筛/);
     expect(launch).toMatch(/点赞是唯一可算的热度量/);
+
+    // 标准本体钉住：三层筛、60/25/15、置顶、封面硬指标 —— 少一条就是有人「精简」掉了。
+    const standard = readFileSync(
+      join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'),
+      'utf8',
+    );
+    expect(standard).toMatch(/三层筛/);
+    expect(standard).toMatch(/60\/25\/15/);
+    expect(standard).toMatch(/强钩子置顶/);
+    expect(standard).toMatch(/对比度 ≥7:1/);
+    expect(standard).toMatch(/封面中部文字 = 标题前 15 字/);
   });
 
   it('不许再教 Agent 回填 benchmarkEntry —— 那是编译期常量，没有写者', () => {

@@ -57,18 +57,23 @@ hamuna ops list direction --json   # 方向在哪（对标必须方向相近）
 3. **量三件事** —— 抖音用一条命令跑完，不要手工 `open` + `read` + `net`：
 
    ```bash
-   hamuna browser bench-find "野生菌" --workspace <本工作区>
+   # 起号期按 launch-standard 的口径调参（默认值 100 万是为「参考标杆」设的，
+   # 会把 10–100 万可学习的号全滤掉）：
+   hamuna browser bench-find "野生菌" \
+     --top-fans 20 --min-followers 100000 --sample-size 30 --workspace <本工作区>
    ```
 
-   它做「搜达人 → 粉丝 top3 → 逐个开主页 → 算最近 10 条点赞均值」，输出三个门槛：
+   它做「搜达人 → 按粉丝排序取候选池 → 逐个开主页 → 算最近 N 条点赞均值」，输出：
 
-   | 门槛 | 默认值 | 口径 |
-   |---|---|---|
-   | 粉丝排名 | 前 3 | 同一关键词下按粉丝数取前 3（粉丝多 = 方向被验证过） |
-   | 粉丝数 | ≥100 万 | 规模要够大，学它才值得 |
-   | 最近 10 条点赞均值 | ≥500 | 内容真的有人在看 |
+   | 门槛 | 命令行默认值 | 起号期怎么传 | 口径 |
+   |---|---|---|---|
+   | 粉丝排名 | 前 3 | `--top-fans 20` | 同一关键词下按粉丝数排序的候选池大小 |
+   | 粉丝数 | ≥100 万 | `--min-followers 100000` | **最终判据以 `../ops-direction/references/launch-standard.md` 三层筛为准**：粉丝 10–100 万、方向相近、最近 30 天有爆款；不找赛道最大的号 |
+   | 最近 N 条点赞均值 | ≥500（N=10） | `--sample-size 30` | 内容真的有人在看 |
 
-   `--top-fans` / `--min-followers` / `--min-likes` / `--sample-size` 可调。
+   `--top-fans` / `--min-followers` / `--min-likes` / `--sample-size` 全部可调。
+   **`bench-find` 只是候选初筛**，第二层（爆款-平销比）和第三层（拆单条结构）由
+   `ops-benchmark-analysis` 的拆解流程做。
 
    **样本不足 ≠ 不达标。** 只读到 3 条作品时均值不成立，note 会写「只读到 3 条作品
    （需 10 条才能算均值）」，和「点赞太低」分开报 —— 前者是没法判，后者是判了不通过。
