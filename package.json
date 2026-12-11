@@ -27,6 +27,7 @@
     "anthropic"
   ],
   "scripts": {
+    "prepare": "sh scripts/install-githooks.sh || true",
     "dev": "./start_dev.sh",
     "dev:web": "node --max-old-space-size=4096 ./node_modules/vite/bin/vite.js",
     "build:web": "node --max-old-space-size=4096 ./node_modules/vite/bin/vite.js build && npm run verify:theme-css && npm run verify:theme-presets && npm run verify:miniapp-error-surface",
