@@ -175,20 +175,38 @@ upgrade_npm() {
 
 # Extract a .zip without assuming `unzip` exists.
 #
-# Git Bash on windows-latest ships no unzip (CI died with exit 127 here), but
-# Windows 10+ and macOS both ship bsdtar, which reads zip natively. GNU tar
-# does not, and exits non-zero — so on Linux we fall back to unzip first.
+# Git Bash on windows-latest ships no unzip (CI died with exit 127 here), and
+# its `tar` is MSYS GNU tar, which refuses zip archives. macOS ships bsdtar
+# (reads zip natively), so `tar -xf` stays a valid fallback there and on Linux
+# unzip is always present. Windows therefore needs one more rung: PowerShell's
+# Expand-Archive. Do NOT rely on System32\tar.exe as the Windows fallback —
+# it only exists on hosts whose PATH also happens to have GNU tar shadowed,
+# and a local run with unzip present hides the whole problem (v1.0.43 CI died
+# exactly this way after a "verified locally" tar fallback).
+#
 # Failing loudly matters: a silent miss leaves an empty cache dir that
 # check_existing later accepts.
 extract_zip() {
     local zipfile="$1"
     local dest="$2"
+    local ps
     if command -v unzip >/dev/null 2>&1; then
         unzip -q "$zipfile" -d "$dest"
     elif tar -xf "$zipfile" -C "$dest" 2>/dev/null; then
         :
+    elif ps="$(command -v pwsh || command -v powershell.exe)" && [ -n "$ps" ]; then
+        # Expand-Archive 是原生 Windows 程序：-LiteralPath/-DestinationPath
+        # 只认 Windows 路径，MSYS 的 /tmp/... 必须先 cygpath -w。
+        local winzip windest
+        winzip="$(cygpath -w "$zipfile")"
+        windest="$(cygpath -w "$dest")"
+        if ! "$ps" -NoProfile -NonInteractive -Command \
+                "Expand-Archive -LiteralPath '$winzip' -DestinationPath '$windest' -Force" >/dev/null; then
+            log_error "解压失败：PowerShell Expand-Archive 也打不开 $zipfile"
+            return 1
+        fi
     else
-        log_error "解压失败：本机既没有 unzip，tar 也读不了这个 zip（$zipfile）"
+        log_error "解压失败：本机既没有 unzip，tar 也读不了这个 zip，且没有 PowerShell（$zipfile）"
         return 1
     fi
 }
