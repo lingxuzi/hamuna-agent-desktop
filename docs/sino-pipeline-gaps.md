@@ -48,6 +48,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
 | 横切 | 受众画像 | **G28** 画像只有「用户自己说的一句话」，没有从数据读到的受众；也没有「会过期」的意识 | ✅ G28 框架（2026-12-07，`audience-profile.md` 落成；数据源仍缺，见条目） |
 | 横切 · 起号打法 | `ops-direction` / `ops-topic` / `ops-produce` / `ops-publish` | **G36** 起号期打法散在各文件、缺 60/25/15 配比与置顶策略；对标门槛（≥100 万）与产品新标准（10–100 万）冲突 | ✅ 已闭合（2026-12-11，新增 `launch-standard.md` 为唯一规范，全段对齐；`bench-find` 默认值待代码对齐） |
+| 横切 · 模板升级触达 | `template_sync.rs` / `lib.rs` / `start_tab_sidecar` | **G37** 升级后模板规范只在新会话启动时才收敛；fallback 启动路径不收敛；失败静默；sweep 与启动无并发锁 | ✅ 已闭合（2026-12-11，启动期 sweep + 全部入口收敛 + 工作区锁 + 失败日志；真升级包未验） |
 | 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落，真机字段名未验） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
@@ -2677,6 +2678,46 @@ CLI 录。补面板是下一步，不是遗漏。
   （先自然流后付费）保留，没有落成直播流程。
 - 全部改动是**文档层**，没有真跑一轮验证 60/25/15 的配比调度；按 O1 的节奏，下一次真跑时
   确认 Agent 会不会真的在 `--note` 里标线、会不会在选题阶段按配比控制数量。
+
+---
+
+### G37 · 模板规范的升级触达：App 启动即收敛，不等到第一个会话 ✅ 已闭合（2026-12-11）
+
+**触发**：用户 2026-12-11：「HamunaAgent 安装新版本或者升级后自动同步新的模板内置 skills 和规范」。
+查证后发现收敛机制**已经存在**（`workspace_files/template_sync.rs`：按 `.hamuna-template.json`
+的 userOwned + 内容哈希，把工作区收敛到内置模板；sidecar 启动前在
+`session_lifecycle::create_new_session_sidecar` 里调用）。真实缺口有三处：
+
+1. **触发面不全**：只有 session sidecar 的创建路径会收敛。用户升级后只开面板、不跑会话，
+   工作区就停在旧契约上；`cmd_start_tab_sidecar`（renderer 的 tab-server fallback）走的
+   `start_tab_sidecar` 也不收敛。用户看到的「新版本装了但 sino 还是旧规范」就是这两条路径。
+2. **失败静默**：`resolve_template_source(...).ok()?` 把「模板解析失败」（打包回归、资源目录
+   改名）吞成和「已是最新」一样的 None，日志里查不到任何痕迹。
+3. **无并发保护**：启动期新增的 sweep 与 sidecar 启动可能同时收敛同一工作区，而状态文件是
+   读-改-写；`write_atomic` 保证单个文件不撕裂，但两次收敛可能各读旧状态、对「谁拥有」
+   得出相反结论。
+
+**落点**：
+
+- `template_sync.rs`：`sync_workspace_template` 加**按工作区身份的文件锁**
+  （`~/.hamuna/locks/template-sync-<hash16>.lock`，`with_file_lock_blocking`）；模板解析失败
+  改为 `ulog_warn` 并写明工作区路径。新增 `sync_all_builtin_workspaces`（读 `projects.json`，
+  只对 `templateSource == "builtin"` 的项目收敛）+ 纯函数 `builtin_template_workspaces`
+  供单测（BOM / 缺 source / 空 path / 用户模板都覆盖；2 个新测试）。
+- `lib.rs` setup：在 `cleanup_stale_sidecars` 的 `spawn_blocking` 末尾（清理之后）跑一次
+  `sync_all_builtin_workspaces`。**升级后第一次启动 App 就收敛所有内置模板工作区**，
+  不依赖用户打开会话；fail-open，失败不阻塞启动。
+- `sidecar/instances.rs::start_tab_sidecar`：在 `manager.lock()` **之前**对 `agent_dir`
+  收敛（避免持 manager 互斥锁做磁盘 IO），补上 renderer fallback 路径；global sidecar 跳过。
+
+**为什么不是别的改法**：(a) 只在 renderer 里调一个新命令 —— 收敛的 owner 应该是拥有模板与
+工作区知识的 Rust 层，renderer 只消费结果；(b) 把收敛做成独立进程/定时任务 —— 它是幂等的
+一次磁盘比对，启动期跑一次足够，不需要新的调度概念；(c) 直接跳过 userOwned 的哈希保护去
+「强制覆盖」—— 会把用户改过的 `03-USER.md`、`ops/` 冲掉，那正是保护机制存在的理由。
+
+**未验证**：真升级包（v1.0.52+）安装后的首次启动日志应出现
+`[template-sync] startup sweep converged N workspace(s)`；本机用 lib 测试验证了选择逻辑与
+收敛本身，没有走完整安装→启动链路。`bench-find` 默认值（G36 的遗留）仍未改。
 
 ---
 

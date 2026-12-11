@@ -833,7 +833,21 @@ pub fn sync_workspace_template<R: Runtime>(
     workspace: &Path,
 ) -> Option<TemplateSyncReport> {
     let template_id = workspace_template_id(workspace)?;
-    let template_dir = resolve_template_source(app_handle, Some(template_id.clone()), None).ok()?;
+    let template_dir = match resolve_template_source(app_handle, Some(template_id.clone()), None) {
+        Ok(dir) => dir,
+        Err(e) => {
+            // Previously swallowed by `.ok()?` — an unresolvable template
+            // (packaging regression, renamed resource dir) made every converge
+            // silently skip, and nobody could tell it apart from "up to date".
+            ulog_warn!(
+                "[template-sync] cannot resolve template {} for {}: {} — skipping converge",
+                template_id,
+                workspace.display(),
+                e
+            );
+            return None;
+        }
+    };
     // A template without a manifest does not know which paths are the user's —
     // converging it would overwrite their notes. Skip instead of guessing.
     if !template_dir.join(TEMPLATE_MANIFEST_FILE).exists() {
@@ -844,7 +858,26 @@ pub fn sync_workspace_template<R: Runtime>(
         );
         return None;
     }
-    match sync_template_files(workspace, &template_dir) {
+    // Serialize converge per workspace. Two callers exist by design — the
+    // startup sweep (sync_all_builtin_workspaces) and the pre-sidecar hook
+    // (session_lifecycle) — and the state file is read-modify-write: without
+    // this lock a sweep and a boot racing on the same workspace could each
+    // read the old state and disagree about who owns a file.
+    let Some(state_root) = crate::app_dirs::hamuna_data_dir() else {
+        ulog_warn!("[template-sync] cannot resolve ~/.hamuna — skipping converge");
+        return None;
+    };
+    let lock_path = workspace_lock_path(&state_root, workspace);
+    let outcome = crate::utils::file_lock::with_file_lock_blocking(
+        &lock_path,
+        crate::utils::file_lock::FileLockOptions::default(),
+        || {
+            sync_template_files(workspace, &template_dir)
+                .map_err(|e| std::io::Error::other(e))
+                .map_err(crate::utils::file_lock::FileLockError::Io)
+        },
+    );
+    match outcome {
         Ok(report) => Some(report),
         Err(e) => {
             ulog_warn!("[template-sync] converge failed for {}: {}", template_id, e);
@@ -853,9 +886,102 @@ pub fn sync_workspace_template<R: Runtime>(
     }
 }
 
+/// Converge **every** builtin-template workspace, once per app start.
+///
+/// The pre-sidecar converge only runs when a Sidecar boots. An upgrade is
+/// installed while nothing is running, and a user may open the app, look at
+/// the panel, and quit — the workspace would keep the old skills until the
+/// next Chat. This sweep closes that window: at startup, every workspace
+/// created from a builtin template is converged once. Idempotent (same
+/// content-hash rules as the session path) and serialized by the same
+/// per-workspace lock, so it can race a Sidecar boot safely.
+///
+/// Fail-open by contract: a missing registry, an unreadable workspace, or a
+/// broken template must never block startup.
+pub fn sync_all_builtin_workspaces<R: Runtime>(
+    app_handle: &AppHandle<R>,
+) -> Vec<TemplateSyncReport> {
+    let Some(home) = crate::app_dirs::hamuna_data_dir() else {
+        return Vec::new();
+    };
+    let Ok(raw) = fs::read_to_string(home.join("projects.json")) else {
+        return Vec::new();
+    };
+    builtin_template_workspaces(&raw)
+        .into_iter()
+        .filter_map(|path| sync_workspace_template(app_handle, Path::new(&path)))
+        .collect()
+}
+
+/// The project paths created from a builtin template, per the project
+/// registry. Pure so the filtering is unit-testable without a running app.
+///
+/// `templateSource` must be exactly `builtin`: a workspace the user made from
+/// their own folder or their own template is the user's content and must not
+/// be converged. Entries without a path are skipped.
+pub fn builtin_template_workspaces(projects_json: &str) -> Vec<String> {
+    let Ok(projects) = serde_json::from_str::<Vec<serde_json::Value>>(crate::utils::bom::strip_bom(
+        projects_json,
+    )) else {
+        return Vec::new();
+    };
+    projects
+        .into_iter()
+        .filter_map(|project| {
+            let source = project.get("templateSource").and_then(|v| v.as_str());
+            if source != Some("builtin") {
+                return None;
+            }
+            project
+                .get("path")
+                .and_then(|v| v.as_str())
+                .filter(|path| !path.trim().is_empty())
+                .map(str::to_string)
+        })
+        .collect()
+}
+
+/// One lock directory per workspace identity, under the app home (never in
+/// the workspace — it is often a git repo the user pushes).
+fn workspace_lock_path(state_root: &Path, workspace: &Path) -> PathBuf {
+    let identity =
+        crate::workspace_path::normalize_workspace_path_identity(&workspace.to_string_lossy());
+    let mut hasher = Sha256::new();
+    hasher.update(identity.as_bytes());
+    let digest = hex_encode(hasher.finalize().as_slice());
+    state_root
+        .join("locks")
+        .join(format!("template-sync-{}.lock", &digest[..16]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Startup sweep must touch only workspaces created from a **builtin**
+    /// template. A user-made workspace (own folder, own template) is their
+    /// content — converging it would overwrite their notes. BOM from the
+    /// registry (Windows writers) must not silently yield an empty list.
+    #[test]
+    fn startup_sweep_selects_only_builtin_template_workspaces() {
+        let registry = "\u{FEFF}[
+            {\"path\":\"C:\\\\a\\\\sino\",\"templateId\":\"sino\",\"templateSource\":\"builtin\"},
+            {\"path\":\"C:\\\\b\\\\user-made\",\"templateId\":\"mine\",\"templateSource\":\"user\"},
+            {\"path\":\"C:\\\\c\\\\no-source\",\"templateId\":\"sino\"},
+            {\"templateId\":\"sino\",\"templateSource\":\"builtin\"},
+            {\"path\":\"  \",\"templateSource\":\"builtin\"}
+        ]";
+        assert_eq!(
+            builtin_template_workspaces(registry),
+            vec![r"C:\a\sino".to_string()]
+        );
+    }
+
+    #[test]
+    fn startup_sweep_tolerates_a_broken_registry() {
+        assert!(builtin_template_workspaces("not json").is_empty());
+        assert!(builtin_template_workspaces("{}").is_empty());
+    }
 
     fn write(path: &Path, content: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();

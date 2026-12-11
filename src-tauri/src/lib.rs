@@ -972,6 +972,7 @@ pub fn run() {
             //      cleanup — no correctness regression.
             init_startup_cleanup_barrier();
             cleanup_stale_sidecars_preamble();
+            let template_sweep_handle = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
                 // Panic-safe: if cleanup panics (sysinfo crash, etc.) we
                 // still MUST mark the barrier done, otherwise every future
@@ -995,6 +996,26 @@ pub fn run() {
                     ulog_error!(
                         "[sidecar] cleanup_stale_sidecars panicked: {} — barrier released so startup can proceed",
                         msg
+                    );
+                }
+                // Converge builtin-template workspaces once per app start.
+                // Runs AFTER cleanup (old sidecars are being torn down) and is
+                // fail-open: an unreadable registry or workspace never blocks
+                // startup. This is what makes an upgrade reach workspaces the
+                // user does not open a Chat in — the pre-sidecar hook alone
+                // would defer the new skills until first use.
+                let reports =
+                    crate::workspace_files::template_sync::sync_all_builtin_workspaces(
+                        &template_sweep_handle,
+                    );
+                let changed: usize = reports
+                    .iter()
+                    .filter(|report| report.changed())
+                    .count();
+                if changed > 0 {
+                    ulog_info!(
+                        "[template-sync] startup sweep converged {} workspace(s)",
+                        changed
                     );
                 }
             });

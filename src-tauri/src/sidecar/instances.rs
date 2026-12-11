@@ -99,6 +99,22 @@ pub fn start_tab_sidecar<R: Runtime>(
     // bounded internally at ~3 s even with laggy processes.
     wait_for_startup_cleanup(Duration::from_secs(15));
 
+    // Converge the workspace onto its bundled template before the agent boots.
+    // `session_lifecycle::create_new_session_sidecar` already does this for the
+    // session path; this entry (`cmd_start_tab_sidecar`, still used by the
+    // renderer's tab-server fallback) would otherwise start a Sidecar on a
+    // workspace whose skills predate the installed template. Fail-open and
+    // idempotent — global/legacy dirs resolve to no template and no-op.
+    //
+    // Runs BEFORE `manager.lock()`: the converge does file IO and takes its
+    // own per-workspace lock, and holding the manager mutex through that would
+    // serialize every other sidecar operation behind a disk write.
+    if !is_global {
+        if let Some(dir) = agent_dir.as_deref() {
+            crate::workspace_files::template_sync::sync_workspace_template(app_handle, dir);
+        }
+    }
+
     let mut manager_guard = manager.lock().map_err(|e| e.to_string())?;
 
     // Check if already running for this tab
