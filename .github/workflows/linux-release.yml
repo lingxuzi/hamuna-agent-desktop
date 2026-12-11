@@ -45,6 +45,10 @@ jobs:
       # R2 默认值；可用 secrets.R2_BUCKET 覆盖
       R2_BUCKET: ${{ secrets.R2_BUCKET || 'hamuna-agent' }}
       DOWNLOAD_BASE_URL: ${{ secrets.DOWNLOAD_BASE_URL || 'https://download.agent.hamuna.club' }}
+      # 生成平台地址是部署事实，构建期写进前端 bundle（src/renderer/config/videoCanvasEndpoint.ts）。
+      # 缺失时空值→界面回退成让用户手填地址（CI 包不该走到这一步）。
+      # 注意：tsx 里 ${{ }} 必须由 GitHub 求值，不是 YAML 字符串。
+      VITE_VIDEO_CANVAS_URL: ${{ secrets.VITE_VIDEO_CANVAS_URL }}
 
     steps:
       - name: Checkout repository
