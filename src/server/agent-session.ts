@@ -6106,6 +6106,13 @@ export function buildClaudeSessionEnv(
     const claudeTmp = join(homedir(), '.hamuna', 'tmp');
     try {
       ensureDirSync(claudeTmp);
+      // Claude Code creates its own namespace at <tmpdir>/claude on first use.
+      // Several Sidecars boot at once (tabs, cron fan-out — 4 ports in one
+      // burst in the 2026-12-11 log), and Node's recursive mkdir has a
+      // stat-then-create race on Windows that surfaces as EPERM instead of
+      // EEXIST. Create it here so the SDK's mkdir lands on an existing
+      // directory, which its recursive mode treats as success.
+      ensureDirSync(join(claudeTmp, 'claude'));
       env.CLAUDE_CODE_TMPDIR = claudeTmp;
     } catch {
       // A creation failure must not break session spawn; the SDK will report

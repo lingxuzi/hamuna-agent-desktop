@@ -47,6 +47,9 @@ describe('buildClaudeSessionEnv npm prefix isolation', () => {
 
       expect(env.CLAUDE_CODE_TMPDIR).toBe(join(home, '.hamuna', 'tmp'));
       expect(existsSync(env.CLAUDE_CODE_TMPDIR!)).toBe(true);
+      // Claude Code's own namespace must be pre-created: concurrent Sidecar
+      // boots race Node's recursive mkdir into EPERM on Windows.
+      expect(existsSync(join(env.CLAUDE_CODE_TMPDIR!, 'claude'))).toBe(true);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
