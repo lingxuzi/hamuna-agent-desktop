@@ -39,10 +39,10 @@ import { useHelperAgentModelDefaults } from '@/hooks/useHelperAgentModelDefaults
 import { useConfig } from '@/hooks/useConfig';
 import { useSpaceBuildCapability } from '@/hooks/useSpaceBuildCapability';
 import { useTabSwipeGesture } from '@/hooks/useTabSwipeGesture';
-import Launcher from '@/pages/Launcher'; // eager: default first view → no cold-start fallback
+import TalentMarket from '@/pages/TalentMarket'; // eager: default first view → no cold-start fallback
 // Route-split (P1): heavy / non-initial pages load on demand. lazy-Chat moves the
 // entire markdown/mermaid/katex/syntax-highlighter chain out of the entry chunk
-// (reachable only via Chat). Launcher stays eager (default first view → no
+// (reachable only via Chat). TalentMarket stays eager (default first view → no
 // cold-start fallback).
 //
 // NOTE: we deliberately do NOT idle-preload these. A blind idle preload made
@@ -315,12 +315,11 @@ export const MemoizedTabContent = memo(function TabContent({
     // openNewTabDeferred).
     <div className="h-full w-full bg-[var(--paper)]" />
    ) : kind === 'launcher' ? (
-    <Launcher
+    <TalentMarket
      onLaunchProject={onLaunchProject}
      isStarting={isLoading}
      startError={error}
      isActive={isActive}
-     attachmentSessionId={createPendingSessionId(tab.id)}
     />
    ) : kind === 'settings' ? (
     <Suspense fallback={PAGE_FALLBACK}>

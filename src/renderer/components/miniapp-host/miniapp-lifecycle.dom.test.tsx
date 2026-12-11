@@ -48,7 +48,7 @@ function src(html: string, roots: { appDataDir?: string; workspaceDir?: string }
 // Heavy page subtrees, stubbed so importing App stays cheap — same approach
 // as ColdRestoreTab.test.tsx.
 vi.mock('@/pages/Chat', () => ({ default: () => <div data-testid="chat" /> }));
-vi.mock('@/pages/Launcher', () => ({ default: () => <div data-testid="launcher" /> }));
+vi.mock('@/pages/TalentMarket', () => ({ default: () => <div data-testid="launcher" /> }));
 vi.mock('@/pages/Settings', () => ({ default: () => <div data-testid="settings" /> }));
 vi.mock('@/pages/TaskCenter', () => ({ default: () => <div data-testid="taskcenter" /> }));
 

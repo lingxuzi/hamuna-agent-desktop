@@ -127,5 +127,74 @@
   },
   "workspaceEdit": {
     "cancel": "Cancel"
+  },
+  "talent": {
+    "title": "Talent market",
+    "subtitle": "{{on}} on duty · {{off}} paused · {{builtin}} from templates",
+    "hire": "New team member",
+    "starting": "Starting the session…",
+    "filters": {
+      "all": "All",
+      "on": "On duty",
+      "off": "Paused",
+      "builtin": "From templates",
+      "own": "Own workspace"
+    },
+    "card": {
+      "templateRole": "Built-in template",
+      "ownWorkspace": "Own workspace",
+      "on": "On duty",
+      "off": "Paused",
+      "model": "Model",
+      "tools": "Tools",
+      "mcpCount": "{{count}} MCP",
+      "pluginCount": "{{count}} plugins",
+      "heartbeat": "Heartbeat",
+      "heartbeatOn": "every {{minutes}} min · {{hours}}",
+      "heartbeatOff": "off",
+      "workspace": "Workspace",
+      "start": "Start",
+      "disabled": "Paused",
+      "profile": "Profile",
+      "noDirectionHint": "This workspace has no operating direction — it is for code or tasks, not for content."
+    },
+    "slot": {
+      "title": "Add one more",
+      "hint": "Create from a built-in template, or point an existing workspace at a role."
+    },
+    "panel": {
+      "quick": "Shortcuts",
+      "newChat": "New chat",
+      "tasks": "Task center",
+      "miniapps": "MiniApp center",
+      "plugins": "Plugins & skills",
+      "direction": "Operating direction",
+      "setDirection": "Set it",
+      "directionOf": "Direction of {{name}}",
+      "runs": "Recent runs",
+      "noRuns": "No runs recorded yet.",
+      "notSampled": "Not sampled",
+      "loading": "Loading…",
+      "noDirection": "This workspace has no operating direction yet — set one before picking angles."
+    },
+    "drawer": {
+      "title": "Team member profile",
+      "duty": "What it works on",
+      "config": "Configuration",
+      "workspace": "Workspace",
+      "model": "Model",
+      "provider": "Provider",
+      "permission": "Permission",
+      "heartbeat": "Heartbeat",
+      "mcp": "MCP",
+      "channels": "Channels",
+      "noChannels": "none connected",
+      "direction": "Direction",
+      "platform": "Platform",
+      "audience": "Audience",
+      "pillars": "Pillars",
+      "open": "Open workspace",
+      "close": "Close"
+    }
   }
 }

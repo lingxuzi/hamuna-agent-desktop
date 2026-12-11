@@ -21,7 +21,7 @@ vi.mock('@/context/TabProvider', () => ({
 
 // Stub the heavy page subtrees so importing App stays cheap and side-effect free.
 vi.mock('@/pages/Chat', () => ({ default: () => <div data-testid="chat" /> }));
-vi.mock('@/pages/Launcher', () => ({ default: () => <div data-testid="launcher" /> }));
+vi.mock('@/pages/TalentMarket', () => ({ default: () => <div data-testid="launcher" /> }));
 vi.mock('@/pages/Settings', () => ({ default: () => <div data-testid="settings" /> }));
 vi.mock('@/pages/TaskCenter', () => ({ default: () => <div data-testid="taskcenter" /> }));
 

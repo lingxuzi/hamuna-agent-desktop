@@ -54,7 +54,7 @@ const mocks = vi.hoisted(() => {
     setAppActiveCorrelation: vi.fn(),
     setAppActiveTabId: vi.fn(),
     chatProps: [] as Array<Record<string, unknown>>,
-    launcherProps: [] as Array<Record<string, unknown>>,
+    talentMarketProps: [] as Array<Record<string, unknown>>,
   };
 });
 
@@ -153,10 +153,10 @@ vi.mock('@/pages/Chat', () => ({
   },
 }));
 
-vi.mock('@/pages/Launcher', () => ({
+vi.mock('@/pages/TalentMarket', () => ({
   default: (props: Record<string, unknown>) => {
-    mocks.launcherProps.push(props);
-    return <div data-testid="launcher-page" />;
+    mocks.talentMarketProps.push(props);
+    return <div data-testid="talent-market-page" />;
   },
 }));
 
@@ -290,7 +290,7 @@ describe('App helper launch', () => {
   afterEach(() => {
     vi.clearAllMocks();
     mocks.chatProps.length = 0;
-    mocks.launcherProps.length = 0;
+    mocks.talentMarketProps.length = 0;
     mocks.agent.runtime = 'builtin';
     mocks.agent.permissionMode = 'auto';
     mocks.agent.reasoningEffort = undefined;
@@ -312,9 +312,9 @@ describe('App helper launch', () => {
     };
   }
 
-  function latestLauncherProps() {
-    const props = mocks.launcherProps.at(-1);
-    if (!props) throw new Error('Launcher props were not captured');
+  function latestTalentMarketProps() {
+    const props = mocks.talentMarketProps.at(-1);
+    if (!props) throw new Error('TalentMarket props were not captured');
     return props as {
       onLaunchProject: (
         project: typeof mocks.project,
@@ -339,7 +339,7 @@ describe('App helper launch', () => {
     render(<App />);
 
     await act(async () => {
-      latestLauncherProps().onLaunchProject(mocks.project);
+      latestTalentMarketProps().onLaunchProject(mocks.project);
     });
 
     await waitFor(() => {
@@ -384,7 +384,7 @@ describe('App helper launch', () => {
     render(<App />);
 
     await act(async () => {
-      latestLauncherProps().onLaunchProject(
+      latestTalentMarketProps().onLaunchProject(
         mocks.project,
         undefined,
         undefined,
@@ -430,7 +430,7 @@ describe('App helper launch', () => {
     render(<App />);
 
     await act(async () => {
-      latestLauncherProps().onLaunchProject(mocks.project);
+      latestTalentMarketProps().onLaunchProject(mocks.project);
     });
 
     await waitFor(() => expect(mocks.ensureSessionSidecar).toHaveBeenCalled());

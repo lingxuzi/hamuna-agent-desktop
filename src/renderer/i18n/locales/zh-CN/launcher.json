@@ -127,5 +127,74 @@
   },
   "workspaceEdit": {
     "cancel": "取消"
+  },
+  "talent": {
+    "title": "人才市场",
+    "subtitle": "在岗 {{on}} · 停用 {{off}} · 内置模板 {{builtin}}",
+    "hire": "新建员工",
+    "starting": "正在启动会话…",
+    "filters": {
+      "all": "全部",
+      "on": "在岗",
+      "off": "停用",
+      "builtin": "内置模板",
+      "own": "自建"
+    },
+    "card": {
+      "templateRole": "内置模板",
+      "ownWorkspace": "自建工作区",
+      "on": "在岗",
+      "off": "停用",
+      "model": "模型",
+      "tools": "工具",
+      "mcpCount": "{{count}} 个 MCP",
+      "pluginCount": "{{count}} 个插件",
+      "heartbeat": "心跳",
+      "heartbeatOn": "每 {{minutes}} 分钟 · {{hours}}",
+      "heartbeatOff": "未开",
+      "workspace": "工作区",
+      "start": "开工",
+      "disabled": "停用中",
+      "profile": "档案",
+      "noDirectionHint": "这个工作区没有运营方向记录 —— 它是拿来写代码或跑任务的，不是内容号。"
+    },
+    "slot": {
+      "title": "再加一个",
+      "hint": "从内置模板新建，或把现有工作区指定成一个员工。"
+    },
+    "panel": {
+      "quick": "快捷操作",
+      "newChat": "新建对话",
+      "tasks": "任务中心",
+      "miniapps": "小程序中心",
+      "plugins": "插件与技能",
+      "direction": "运营方向",
+      "setDirection": "去设定",
+      "directionOf": "{{name}} 的方向",
+      "runs": "最近的轮次",
+      "noRuns": "还没有轮次记录。",
+      "notSampled": "未采样",
+      "loading": "读取中…",
+      "noDirection": "当前工作区还没有运营方向 —— 定向之后再用它选角度。"
+    },
+    "drawer": {
+      "title": "员工档案",
+      "duty": "在做什么",
+      "config": "配置",
+      "workspace": "工作区",
+      "model": "模型",
+      "provider": "供应商",
+      "permission": "权限",
+      "heartbeat": "心跳",
+      "mcp": "MCP",
+      "channels": "渠道",
+      "noChannels": "未接入",
+      "direction": "方向",
+      "platform": "平台",
+      "audience": "受众",
+      "pillars": "支柱",
+      "open": "进入工作区",
+      "close": "关闭"
+    }
   }
 }
