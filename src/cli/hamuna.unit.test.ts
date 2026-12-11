@@ -2810,3 +2810,25 @@ describe('hamuna browser close 的输出', () => {
     ]);
   });
 });
+
+describe('hamuna media transcribe', () => {
+  it('transcribe 走自己的路由，其余 media 动词仍落到 concat', () => {
+    expect(buildRoute('media', 'transcribe', ['a.mp4'])).toBe('media/transcribe');
+    expect(buildRoute('media', 'concat', [])).toBe('media/concat');
+    expect(buildRoute('media', 'bogus', [])).toBe('media/concat');
+  });
+
+  it('位置参数与 --input / --out / --lang / --format 都进 body', () => {
+    expect(
+      buildRequestBody('media', 'transcribe', ['hamuna_files/temp/clip.mp4'], {}),
+    ).toMatchObject({ input: 'hamuna_files/temp/clip.mp4' });
+    expect(
+      buildRequestBody('media', 'transcribe', [], {
+        input: 'clip.mp4',
+        out: 'clip.srt',
+        lang: 'zh',
+        format: 'srt',
+      }),
+    ).toMatchObject({ input: 'clip.mp4', output: 'clip.srt', language: 'zh', format: 'srt' });
+  });
+});

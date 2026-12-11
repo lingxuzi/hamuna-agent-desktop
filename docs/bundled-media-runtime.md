@@ -1,8 +1,9 @@
 # 媒体运行时（按需下载，不进安装包）
 
-承载三件事的离线载荷：**huashu-art-motion 出片**（Playwright Chromium + Python 依赖）、
-**Kokoro 本地配音**（`tts.py` + int8 模型）、**Sino 的 Playwright MCP**（复用同一份浏览器）。
-压缩后约 380MB，**不随安装包分发**，用户在「设置 → 媒体运行时」里下载一次。
+承载四件事的离线载荷：**huashu-art-motion 出片**（Playwright Chromium + Python 依赖）、
+**Kokoro 本地配音**（`tts.py` + int8 模型）、**SenseVoice 本地语音识别**
+（`asr.py` + int8 模型）、**Sino 的 Playwright MCP**（复用同一份浏览器）。
+压缩后约 520MB，**不随安装包分发**，用户在「设置 → 媒体运行时」里下载一次。
 
 ## 为什么不进安装包
 
@@ -19,7 +20,10 @@ chromium_headless_shell-<rev>/<platform>/chrome-headless-shell[.exe]
 node_modules/playwright-core/    xhs_render.mjs 的驱动（纯 JS，跨平台通用）
 kokoro/kokoro-v1.0.int8.onnx     int8 量化，88MB（fp32 是 310MB）
 kokoro/voices-v1.0.bin
+asr/model.int8.onnx              SenseVoice int8，约 228MB（中文 / 英 / 日 / 韩 / 粤）
+asr/tokens.txt
 tts.py                           配音入口（文本 + 音色 → wav）
+asr.py                           语音识别入口（16k 单声道 wav → text + segments）
 requirements.txt                 与 wheels 逐字对应
 manifest.json                    { version, playwrightCoreVersion, triple, requirements[] }
 ```
@@ -72,13 +76,30 @@ python tts.py --list-voices
 python tts.py --text "..." --voice zf_xiaobei --out /path/to.wav
 ```
 
-音色名的首字母是 Kokoro 的语言前缀（`z`→zh、`a`→en-us、`j`→ja…），`Kokoro.create()` 要求
-`lang` 与它一致，所以音色 → 语言是查表，不是猜。
+音色名的首字母是 Kokoro 的语言前缀（`z`→**cmn**、`a`→en-us、`j`→ja…），`Kokoro.create()`
+要求 `lang` 与它一致，所以音色 → 语言是查表，不是猜。中文必须写 `cmn`：phonemizer 的
+espeak 后端不认 `zh`，传错会抛 `language "zh" is not supported by the espeak backend`。
 
 建完 venv 后 sidecar 会跑一次 `--list-voices`，把结果写成 `<payload>/voices.json` ——
 它是音色清单的**唯一来源**，运营面板的「配音音色」下拉和 `hamuna tts voices` 都读它。
 
-### 3. Playwright MCP（Sino 默认开启）
+### 3. SenseVoice 语音识别（`hamuna media transcribe`）
+
+`asr.py` 只接 16k 单声道 16-bit wav —— 视频 / m4a / mp3 的解码由 Sidecar 用随包 ffmpeg
+先做（`src/server/media/asr.ts`），所以 Agent 不需要自己装 ffmpeg 或拼命令。
+
+```bash
+python asr.py --input /path/to/audio.wav --model-dir <payload>/asr --language auto
+python asr.py --self-check          # 纯函数自检，不需要模型
+```
+
+stdout 一行 JSON：`{ backend, language, durationSec, text, segments[{start,end,text}] }`。
+段按句末标点切分；**时间码是近似值** —— SenseVoice 只给 token 起点，段末取下一段起点，
+不是强制对齐。要逐字字幕得另做对齐。
+
+模型是 SenseVoice-Small int8（约 228MB），随载荷离线分发，运行时不联网下载。
+
+### 4. Playwright MCP（Sino 默认开启）
 
 `@playwright/mcp` 默认用系统 Chrome。这里让它用载荷里的 headless shell：
 
@@ -126,6 +147,16 @@ node scripts/package_media_runtime.mjs --platform <triple>   # 打 .tar.zst + �
 ./publish_media_runtime.sh -y                     # 传 R2，回写 artifacts
 ```
 
+浏览器下载源不稳时，`PLAYWRIGHT_BROWSER_SEED=<已装载荷根>` 让 prepare 直接复制那份
+`chromium_headless_shell-<rev>`，仍然校验 revision 与 Python playwright wheel 一致。
+它只省下载，不改变产物内容。
+
+模型资产的两个下载源都可以用环境变量覆盖：`KOKORO_MODEL_BASE`（默认 GitHub release）与
+`SENSEVOICE_MODEL_BASE`（默认 HuggingFace；国内构建机指到
+`https://hf-mirror.com/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main`）。
+SenseVoice 的两个文件在下载后按 `prepare_media_runtime.mjs` 里钉住的 sha256 / 字节数校验，
+镜像换了字节会构建失败。
+
 `TAURI_ENV_TARGET_TRIPLE` 是唯一可信的目标架构来源（一台 mac 交叉出 win 包是常态）。
 它同时驱动两件事：
 
@@ -142,10 +173,10 @@ node scripts/package_media_runtime.mjs --platform <triple>   # 打 .tar.zst + �
 **升级运行时版本**只改 `src/shared/media-runtime.json::version`，Rust、TypeScript、
 prepare 脚本和打包器都从这一个值派生。
 
-## 依赖清单为什么是这 9 项
+## 依赖清单为什么是这 10 项
 
-`scripts/media-runtime/requirements.txt` 前六项是运行时自身的（渲染 / 配音），后几项是
-huashu-art-motion 的脚本直接 import 的（`film_gate.py` 用 `cv2`、`font_subset.py` 用
+`scripts/media-runtime/requirements.txt` 前七项是运行时自身的（渲染 / 配音 / 语音识别），
+后几项是 huashu-art-motion 的脚本直接 import 的（`film_gate.py` 用 `cv2`、`font_subset.py` 用
 `fontTools`、`koubo.py` 用 `requests`、艺术史速通脚本用 `scipy`）。少一个的症状是
 「下载成功、脚本一跑就 ImportError」，所以在载荷里一次备齐。
 
@@ -158,12 +189,16 @@ huashu-art-motion 的脚本直接 import 的（`film_gate.py` 用 `cv2`、`font_
 |---|---|
 | Playwright / chromium-headless-shell | Apache-2.0 / BSD-3 |
 | Kokoro 模型 | Apache-2.0 |
+| sherpa-onnx（Python 包） | Apache-2.0 |
+| SenseVoice 模型 | MIT（上游 `FunAudioLLM/SenseVoice`） |
 | huashu-art-motion 的 skill 本体 | MIT（字体 OFL，笔画数据 Arphic；角色示范素材仅演示用） |
 
 ## 已知缺口
 
-- **首次使用要联网下载约 380MB**，下载中断不残留 staging，但**没有断点续传 / 取消**
+- **首次使用要联网下载约 520MB**，下载中断不残留 staging，但**没有断点续传 / 取消**
   （`ponytail:` 结论：先要能下载，续传等真的有人抱怨再说）。
+- **语音识别的时间码是近似的**：SenseVoice 只给 token 起点，段末按下一段起点推。要逐字
+  字幕得另做强对齐；现在够「知道视频说了什么」这一档。
 - **首次建 venv 实测十几秒**，在后台跑，不挡 ready；这期间点配音会看到「运行时还没就绪」。
 - **Linux 依赖系统 python3.12**：App 不随包 Python，系统版本不对会明确报错而不是静默失败。
 - **int8 音质略降**：换回 fp32 只改 `prepare_media_runtime.mjs` 的 `KOKORO_MODELS` 一行 +
@@ -177,5 +212,6 @@ huashu-art-motion 的脚本直接 import 的（`film_gate.py` 用 `cv2`、`font_
 - **中文渲染回退系统字体**：huashu 自带字体只有拉丁 / 日文，中文黑体按 `font_subset.py`
   的说明要用户自己生成（普惠体许可不允许转换后分发）。
 - **`koubo.py` 不是离线能力**：走火山引擎豆包声音复刻，要联网 + 用户自己的凭证。
-- **Windows 真机未验**（开发机是 Linux）：venv 路径是 `Scripts\` 而不是 `bin/`，代码已分支，
-  但没有真机跑过。
+- **Windows 真机已验（2026-12-11）**：`py -3.12` 建 venv、离线 wheelhouse 装
+  `sherpa-onnx`、Kokoro 中文配音（`cmn`）、SenseVoice 转写都跑通。macOS 仍只验到
+  「下载脚本逻辑 + 交叉打包」，未在真机建 venv。

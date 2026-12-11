@@ -2491,7 +2491,9 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // 91: `ops settings` now prints `opsModel` and `commentScan.windowDays`. Both feed
 // sino's comment scan; an old CLI printing neither makes the agent assume defaults
 // for settings the user changed in the panel.
-const CLI_VERSION: &str = "91";
+// 92: `media transcribe` exposes local SenseVoice ASR. An installed CLI without it
+// sends agents looking for `whisper` on PATH (which this product never ships).
+const CLI_VERSION: &str = "92";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2854,7 +2856,9 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // An installed doc that still says "the script regex-classifies" tells the agent
 // keyword rules are the verdict; new phrasings ("这锅子几个钱") then silently fall
 // out of the buyer list.
-const SYSTEM_SKILLS_VERSION: &str = "119";
+// 120: `hamuna-cli` documents `media transcribe` (local SenseVoice ASR). Without
+// the bump, installed copies keep telling agents there is no transcription channel.
+const SYSTEM_SKILLS_VERSION: &str = "120";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3641,8 +3645,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "87");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "115");
+        assert_eq!(CLI_VERSION, "92");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "120");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

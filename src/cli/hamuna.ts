@@ -358,7 +358,7 @@ Commands:
   mcp       Manage MCP tool servers
   browser   Drive the app's embedded browser (search/open/snapshot/read/click/click-xy/scroll/scroll-at/paste/fill/upload/screenshot/script/publish/submit/net/download/close)
   vision    Official image-understanding CLI tool
-  media     Concatenate storyboard clips into one video (bundled ffmpeg)
+  media     Local media work: concat storyboard clips / transcribe audio (bundled ffmpeg + SenseVoice)
   tts       Local text-to-speech (Kokoro, offline): voices / say
   tool      Manage registered CLI tools (Lab-gated; enable in Settings first)
   model     Manage model providers
@@ -399,6 +399,7 @@ Examples:
   hamuna vision readme
   hamuna vision analyze --image hamuna_files/screenshot.png --prompt "Summarize the UI state"
   hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --out final.mp4
+  hamuna media transcribe hamuna_files/temp/clip.mp4 --out hamuna_files/temp/clip.srt
   hamuna tts voices                              # list built-in Kokoro voices
   hamuna tts say --text "开场白" --out hamuna_files/vo.wav
   hamuna browser search "tauri webview"         # search through the embedded browser
@@ -659,6 +660,28 @@ export function printResult(
   }
 
   // Group-specific formatting
+  if (group === 'media' && action === 'transcribe') {
+    const data = (result.data as Record<string, unknown>) ?? {};
+    if (typeof data.output === 'string') console.log(`✓ 已写入 ${data.output}`);
+    const segments = Array.isArray(data.segments)
+      ? (data.segments as Array<Record<string, unknown>>)
+      : [];
+    if (segments.length > 0) {
+      for (const seg of segments) {
+        const start = Number(seg.start);
+        const end = Number(seg.end);
+        console.log(`[${Number.isFinite(start) ? start.toFixed(2) : '?'}-${Number.isFinite(end) ? end.toFixed(2) : '?'}] ${String(seg.text ?? '')}`);
+      }
+    } else if (typeof data.text === 'string' && data.text.trim()) {
+      console.log(data.text);
+    } else {
+      console.log('（没有识别到语音）');
+    }
+    const language = typeof data.language === 'string' ? data.language : 'unknown';
+    const duration = Number(data.durationSec ?? 0);
+    console.log(`  ${language} · ${Number.isFinite(duration) ? duration.toFixed(1) : '?'}s · ${segments.length} 段`);
+    return;
+  }
   if (group === 'mcp' && action === 'list') {
     printMcpList(result.data as Array<Record<string, unknown>>);
     return;
@@ -4926,7 +4949,7 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   // 分镜是 N 个独立文件，成片必须接起来。媒体中心不给拼接，所以这一步在本机
   // 用随 App 打包的 ffmpeg 做 —— CLI 只负责把参数转发给 Sidecar，本机不 exec。
   if (group === 'media') {
-    if (action === 'concat') return 'media/concat';
+    if (action === 'transcribe') return 'media/transcribe';
     return 'media/concat';
   }
   if (group === 'goal') {
@@ -7435,7 +7458,25 @@ export function buildRequestBody(
 
   // `media concat` — 片段顺序即播放顺序，`--segment` 重复传；`--out` 是产物路径。
   // 两条路径都是「工作区相对或绝对」，解析与校验在 Sidecar 侧做（那里能 realpath）。
+  //
+  // `media transcribe <file>` — 输入可以是视频 / 音频；`--out` 的扩展名决定
+  // 产物格式（.srt / .json / .txt），不传就只把转写结果打印到 stdout。
   if (group === 'media') {
+    if (action === 'transcribe') {
+      const input = firstFlagValue(flags.input) ?? rest[0] ?? '';
+      if (!input.trim()) {
+        console.error('Error: media transcribe requires a file path.');
+        console.error('  Usage: hamuna media transcribe <file> [--out out.srt] [--lang auto]');
+        process.exit(3);
+      }
+      return {
+        input,
+        ...(firstFlagValue(flags.out) ? { output: firstFlagValue(flags.out) } : {}),
+        ...(typeof flags.lang === 'string' && flags.lang.trim() ? { language: flags.lang.trim() } : {}),
+        ...(typeof flags.format === 'string' && flags.format.trim() ? { format: flags.format.trim() } : {}),
+        ...(typeof flags.workspace === 'string' && flags.workspace.trim() ? { workspace: flags.workspace.trim() } : {}),
+      };
+    }
     return {
       segments: Array.isArray(flags.segment) ? flags.segment : (flags.segment ? [flags.segment] : []),
       output: firstFlagValue(flags.out),

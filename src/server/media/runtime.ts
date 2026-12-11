@@ -31,9 +31,22 @@ import mediaRuntimeLock from '../../shared/media-runtime.json';
 /** 本构建期望的载荷版本（Rust 侧同一份锁文件）。 */
 export const MEDIA_RUNTIME_VERSION: string = mediaRuntimeLock.version;
 
+/** 语音识别载荷的文件名（`prepare_media_runtime.mjs` 与这里必须逐字一致）。 */
+export const ASR_SCRIPT = 'asr.py';
+export const ASR_DIR = 'asr';
+export const ASR_MODEL = 'model.int8.onnx';
+export const ASR_TOKENS = 'tokens.txt';
+
 /** 包内 payload 根（开发构建 / 手动 `npm run media:prepare` 后存在）。 */
 export function getBundledMediaDir(): string | null {
-  return getBundledResourcePath('media');
+  const dir = getBundledResourcePath('media');
+  // **目录存在 ≠ 载荷在**。开发态的 `src-tauri/resources/media` 里只有
+  // `.gitkeep`（打包前 prepare 才写 manifest），`getBundledResourcePath` 却会
+  // 因为它存在而返回它 —— 于是 `getMediaRuntimeRoot()` 拿到一个空目录，
+  // `~/.hamuna/runtimes/media/<version>` 里已下载的载荷被完全忽略，
+  // 运营面板的音色下拉永远空着（2026-12-11 实测）。
+  // 只认带 manifest.json 的目录，否则回落到下载目录。
+  return dir && existsSync(join(dir, 'manifest.json')) ? dir : null;
 }
 
 /** 载荷根。包内那份存在时优先（本地开发直接改库方便）；否则是下载目录下的当前版本。 */
@@ -216,6 +229,9 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
   if (!existsSync(ttsScript)) {
     return { ok: false, stage: 'payload', error: '运行时缺少 tts.py' };
   }
+  if (!existsSync(join(root, ASR_SCRIPT)) || !existsSync(join(root, ASR_DIR, ASR_MODEL))) {
+    return { ok: false, stage: 'payload', error: '运行时缺少语音识别载荷（asr.py / 模型）' };
+  }
 
   const venvDir = join(root, '.venv');
   const venvPython = venvPythonExe(venvDir);
@@ -276,16 +292,18 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
  * 同步跑会阻塞 Sidecar 事件循环 —— 这期间 SDK 消息不 drain、SSE 不发、
  * 所有 Tab 的请求都排队。异步 + 收集 stderr 足够，反正整段在 withFileLock 里。
  */
-function runCaptured(
+export function runCaptured(
   cmd: string,
   args: string[],
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn([cmd, ...args], { stdout: 'pipe', stderr: 'pipe' });
     let stderr = '';
     let stdout = '';
     let timedOut = false;
+    const onAbort = () => { child.kill('SIGKILL'); };
+    opts.signal?.addEventListener('abort', onAbort, { once: true });
     const timer = opts.timeoutMs
       ? setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, opts.timeoutMs)
       : null;
@@ -309,6 +327,7 @@ function runCaptured(
       .then(async (code) => {
         await Promise.all([readStdout, readStderr]);
         if (timer) clearTimeout(timer);
+        opts.signal?.removeEventListener('abort', onAbort);
         resolve({
           code: timedOut ? -1 : code,
           stdout: stdout.trim(),
@@ -317,6 +336,7 @@ function runCaptured(
       })
       .catch(() => {
         if (timer) clearTimeout(timer);
+        opts.signal?.removeEventListener('abort', onAbort);
         resolve({ code: -1, stdout, stderr });
       });
   });
@@ -412,6 +432,27 @@ export function getReadyMediaRuntime(): {
     voicesPath: join(root, 'voices.json'),
     chrome: bundledChromeExe(root),
   };
+}
+
+/**
+ * 已就绪的语音识别路径（不建 venv，只读）。
+ *
+ * 与 TTS 分开判断：TTS 可用不代表 ASR 载荷在 —— 老版本载荷里根本没有
+ * `asr.py` / 模型，拿同一个 `getReadyMediaRuntime()` 会把「没装 ASR」说成
+ * 「没装运行时」。
+ */
+export function getReadyAsrRuntime(): {
+  root: string; venvPython: string; asrScript: string; modelDir: string;
+} | null {
+  const root = getMediaRuntimeRoot();
+  if (!root) return null;
+  const venvPython = venvPythonExe(join(root, '.venv'));
+  const asrScript = join(root, ASR_SCRIPT);
+  const modelDir = join(root, ASR_DIR);
+  if (!existsSync(venvPython) || !existsSync(asrScript) || !existsSync(join(modelDir, ASR_MODEL))) {
+    return null;
+  }
+  return { root, venvPython, asrScript, modelDir };
 }
 
 /** 音色清单（`tts.py --list-voices` 的产物）。没装运行时返回空数组。 */

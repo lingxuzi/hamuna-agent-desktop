@@ -12,7 +12,9 @@
  *   chromium_headless_shell-<rev>/  playwright 的浏览器查找键，目录名不能改（<platform>/chrome-headless-shell）
  *   node_modules/playwright-core  `xhs_render.mjs` 的驱动（14MB，纯 JS，跨平台通用）
  *   kokoro/                       kokoro-v1.0.int8.onnx + voices-v1.0.bin
- *   tts.py / requirements.txt     配音入口与依赖清单
+ *   asr/                          SenseVoice int8 模型 + tokens（`hamuna media transcribe`）
+ *   tts.py / asr.py               配音 / 语音识别入口
+ *   requirements.txt              依赖清单
  *   manifest.json                 客户端幂等判据
  *
  * **载荷里没有 Python 解释器**：venv 用 App 自带的那个建（macOS 随包
@@ -27,8 +29,8 @@
  */
 
 import {
-  existsSync, mkdirSync, rmSync, renameSync,
-  writeFileSync, readFileSync, readdirSync, copyFileSync, createWriteStream,
+  existsSync, mkdirSync, rmSync, renameSync, statSync, cpSync,
+  writeFileSync, readFileSync, readdirSync, copyFileSync, createWriteStream, createReadStream,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -60,6 +62,24 @@ const MEDIA_VERSION = JSON.parse(
 const KOKORO_BASE = process.env.KOKORO_MODEL_BASE?.trim()
   || 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0';
 const KOKORO_MODELS = ['kokoro-v1.0.int8.onnx', 'voices-v1.0.bin'];
+
+// SenseVoice 是语音识别（`hamuna media transcribe`）的离线模型。和 Kokoro 一样
+// 不是 pip 包，是上游 release 的资产；int8 约 228MB。国内构建机默认走
+// HuggingFace 常被墙，用 `SENSEVOICE_MODEL_BASE` 指到镜像（hf-mirror.com）。
+const ASR_BASE = process.env.SENSEVOICE_MODEL_BASE?.trim()
+  || 'https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main';
+const ASR_MODELS = [
+  {
+    file: 'model.int8.onnx',
+    sizeBytes: 239233841,
+    sha256: 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51',
+  },
+  {
+    file: 'tokens.txt',
+    sizeBytes: 315894,
+    sha256: 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc',
+  },
+];
 
 const REQUIREMENTS = ['requirements.txt'];
 
@@ -147,15 +167,16 @@ function chromiumDir() {
 }
 
 function payloadDirsOk() {
-  for (const d of ['wheels', 'node_modules', 'kokoro']) {
+  for (const d of ['wheels', 'node_modules', 'kokoro', 'asr']) {
     const p = path.join(mediaDir, d);
     if (!existsSync(p) || readdirSync(p).length === 0) return false;
   }
   const c = chromiumDir();
   if (!c || readdirSync(path.join(mediaDir, c)).length === 0) return false;
   if (!existsSync(path.join(mediaDir, 'node_modules', 'playwright-core'))) return false;
-  if (!existsSync(path.join(mediaDir, 'tts.py'))) return false;
-  return KOKORO_MODELS.every((f) => existsSync(path.join(mediaDir, 'kokoro', f)));
+  if (!existsSync(path.join(mediaDir, 'tts.py')) || !existsSync(path.join(mediaDir, 'asr.py'))) return false;
+  if (!KOKORO_MODELS.every((f) => existsSync(path.join(mediaDir, 'kokoro', f)))) return false;
+  return ASR_MODELS.every((m) => existsSync(path.join(mediaDir, 'asr', m.file)));
 }
 
 function upToDate() {
@@ -183,14 +204,14 @@ const tmpRoot = path.join(mediaDir, '.build-tmp');
 rmSync(tmpRoot, { recursive: true, force: true });
 mkdirSync(tmpRoot, { recursive: true });
 // 目标目录整体重建 —— 半截的 payload 比没有更危险（运行时 manifest 会误判）。
-for (const d of ['wheels', 'chromium', 'node_modules', 'kokoro']) {
+for (const d of ['wheels', 'chromium', 'node_modules', 'kokoro', 'asr']) {
   rmSync(path.join(mediaDir, d), { recursive: true, force: true });
 }
 // 浏览器目录带 revision，名字不固定；连同旧的剥层布局 `chromium/` 一起清掉。
 for (const n of existsSync(mediaDir) ? readdirSync(mediaDir) : []) {
   if (CHROMIUM_DIR_RE.test(n)) rmSync(path.join(mediaDir, n), { recursive: true, force: true });
 }
-for (const f of ['manifest.json', 'tts.py', 'requirements.txt', 'voices.json']) {
+for (const f of ['manifest.json', 'tts.py', 'asr.py', 'requirements.txt', 'voices.json']) {
   rmSync(path.join(mediaDir, f), { force: true });
 }
 mkdirSync(mediaDir, { recursive: true });
@@ -224,6 +245,25 @@ async function download(url, dest) {
   const res = await fetch(url, { redirect: 'follow' });
   if (!res.ok) fail(`下载失败 ${res.status}: ${url}`);
   await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
+}
+
+async function sha256Of(file) {
+  const h = crypto.createHash('sha256');
+  for await (const chunk of createReadStream(file)) h.update(chunk);
+  return h.digest('hex');
+}
+
+/** 模型资产必须按哈希校验：镜像 / 重定向链上任何一环换了字节都不能进载荷。 */
+async function downloadVerified(url, dest, expectedSha, expectedSize) {
+  await download(url, dest);
+  const st = statSync(dest);
+  if (expectedSize && st.size !== expectedSize) {
+    fail(`大小不符（期望 ${expectedSize}，实际 ${st.size}）：${url}`);
+  }
+  const actual = await sha256Of(dest);
+  if (actual !== expectedSha) {
+    fail(`sha256 不符（期望 ${expectedSha}，实际 ${actual}）：${url}`);
+  }
 }
 
 // ── 1. playwright-core ──────────────────────────────────────────────────
@@ -291,9 +331,45 @@ function pythonPlaywrightRevision() {
   return r.stdout.trim();
 }
 
+/** locales 48MB 里只有 en-US.pak 会被用到。下载与种子两条路径共用。 */
+function trimChromiumLocales(shellDirAbs) {
+  for (const sub of readdirSync(shellDirAbs)) {
+    const locales = path.join(shellDirAbs, sub, 'locales');
+    if (existsSync(locales)) {
+      for (const f of readdirSync(locales)) {
+        if (!/^en-US\.pak$/.test(f)) rmSync(path.join(locales, f), { force: true });
+      }
+    }
+  }
+}
+
 // 用 playwright-core 自己的 cli 安装，保证 revision 与 playwright-core 版本对齐
 // （用 `npx playwright install` 会装另一个版本的浏览器，启动时报 revision 不匹配）。
+//
+// `PLAYWRIGHT_BROWSER_SEED`：指向一个已装好的媒体运行时载荷（`~/.hamuna/runtimes/media/<v>`）。
+// 浏览器下载源（cdn.playwright.dev）在部分网络下反复 ECONNRESET；种子里已经有一份
+// revision 相同的浏览器，复制比重新下载可靠，也让离线构建可用。复制前仍校验 revision。
 function stageChromium() {
+  const expectedRev = pythonPlaywrightRevision();
+  const seed = process.env.PLAYWRIGHT_BROWSER_SEED?.trim();
+
+  if (seed) {
+    if (!existsSync(seed)) fail(`PLAYWRIGHT_BROWSER_SEED 不存在: ${seed}`);
+    const shellDir = readdirSync(seed).find((n) => CHROMIUM_DIR_RE.test(n));
+    if (!shellDir) fail(`PLAYWRIGHT_BROWSER_SEED 里没有 chromium_headless_shell-<rev>: ${seed}`);
+    if (shellDir !== `chromium_headless_shell-${expectedRev}`) {
+      fail(
+        `种子浏览器 revision 不一致：种子是 ${shellDir}，Python playwright 期望 ${expectedRev}。`
+        + '换一份与当前 playwright wheel 对齐的载荷，或去掉 PLAYWRIGHT_BROWSER_SEED 走下载。',
+      );
+    }
+    console.log(`[media] 复用种子浏览器（${shellDir}）...`);
+    cpSync(path.join(seed, shellDir), path.join(mediaDir, shellDir), { recursive: true });
+    trimChromiumLocales(path.join(mediaDir, shellDir));
+    console.log(`[media] chromium 就位（${shellDir}）`);
+    return;
+  }
+
   console.log('[media] 安装 chromium-headless-shell...');
   const browsersPath = path.join(tmpRoot, 'browsers');
   mkdirSync(browsersPath, { recursive: true });
@@ -309,9 +385,8 @@ function stageChromium() {
       },
     },
   );
-  const shellDir = readdirSync(browsersPath).find((n) => n.startsWith('chromium_headless_shell-'));
+  const shellDir = readdirSync(browsersPath).find((n) => CHROMIUM_DIR_RE.test(n));
   if (!shellDir) fail('playwright 没有产出 chromium_headless_shell-* 目录');
-  const expectedRev = pythonPlaywrightRevision();
   if (shellDir !== `chromium_headless_shell-${expectedRev}`) {
     fail(
       `浏览器 revision 不一致：playwright-core 装了 ${shellDir}，`
@@ -320,16 +395,8 @@ function stageChromium() {
       + '对齐两个 playwright 版本，或改用 Python playwright 的 cli 装浏览器。',
     );
   }
-  // locales 48MB 里只有 en-US.pak 会被用到。
   const inner = path.join(browsersPath, shellDir);
-  for (const sub of readdirSync(inner)) {
-    const locales = path.join(inner, sub, 'locales');
-    if (existsSync(locales)) {
-      for (const f of readdirSync(locales)) {
-        if (!/^en-US\.pak$/.test(f)) rmSync(path.join(locales, f), { force: true });
-      }
-    }
-  }
+  trimChromiumLocales(inner);
   // 整个 `chromium_headless_shell-<rev>/` 搬到载荷根 —— 目录名就是
   // playwright 的查找键，不能改名、不能剥层。
   renameSync(inner, path.join(mediaDir, shellDir));
@@ -347,9 +414,26 @@ async function stageKokoro() {
   console.log('[media] Kokoro 模型就位');
 }
 
-// ── 5. 配方文件 + manifest ──────────────────────────────────────────────
+// ── 5. SenseVoice ASR 模型 ─────────────────────────────────────────────
+async function stageAsr() {
+  console.log('[media] 下载 SenseVoice 语音识别模型...');
+  const asrDir = path.join(mediaDir, 'asr');
+  mkdirSync(asrDir, { recursive: true });
+  for (const m of ASR_MODELS) {
+    await downloadVerified(
+      `${ASR_BASE}/${m.file}`,
+      path.join(asrDir, m.file),
+      m.sha256,
+      m.sizeBytes,
+    );
+  }
+  console.log('[media] SenseVoice 模型就位');
+}
+
+// ── 6. 配方文件 + manifest ──────────────────────────────────────────────
 function stageRecipe() {
   copyFileSync(path.join(recipeDir, 'tts.py'), path.join(mediaDir, 'tts.py'));
+  copyFileSync(path.join(recipeDir, 'asr.py'), path.join(mediaDir, 'asr.py'));
   copyFileSync(path.join(recipeDir, 'requirements.txt'), path.join(mediaDir, 'requirements.txt'));
   const manifest = {
     version: MEDIA_VERSION,
@@ -368,6 +452,7 @@ try {
   stageWheels();
   stageChromium();
   await stageKokoro();
+  await stageAsr();
   stageRecipe();
   rmSync(tmpRoot, { recursive: true, force: true });
   console.log('[media] 完成');

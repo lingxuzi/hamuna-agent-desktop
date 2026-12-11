@@ -11,7 +11,8 @@ vi.mock('../utils/runtime', () => ({
 vi.mock('../utils/platform', () => ({ getHomeDirOrNull: vi.fn(() => null) }));
 
 import { spawn } from '../utils/subprocess';
-import { bundledChromeExe, resolveBasePython } from './runtime';
+import { getBundledResourcePath } from '../utils/runtime';
+import { bundledChromeExe, getBundledMediaDir, resolveBasePython } from './runtime';
 
 /**
  * `resolveBasePython()` 是「venv 用什么解释器」的唯一裁决点。
@@ -109,6 +110,36 @@ describe('resolveBasePython', () => {
       prefixArgs: ['-3.12'],
       version: '3.12.10',
     });
+  });
+});
+
+describe('getBundledMediaDir', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'media-bundled-'));
+    vi.mocked(getBundledResourcePath).mockReset();
+  });
+
+  afterEach(() => {
+    vi.mocked(getBundledResourcePath).mockReturnValue(null);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('只有占位文件的空目录（开发态 resources/media 的 .gitkeep）不算载荷', () => {
+    const dir = join(root, 'media');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, '.gitkeep'), '');
+    vi.mocked(getBundledResourcePath).mockReturnValue(dir);
+    expect(getBundledMediaDir()).toBeNull();
+  });
+
+  it('带 manifest.json 的目录才算载荷', () => {
+    const dir = join(root, 'media');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'manifest.json'), '{}');
+    vi.mocked(getBundledResourcePath).mockReturnValue(dir);
+    expect(getBundledMediaDir()).toBe(dir);
   });
 });
 

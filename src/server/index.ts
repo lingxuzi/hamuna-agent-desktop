@@ -2151,6 +2151,8 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   // 视频拼接 —— 分镜生成是 N 个独立文件，成片要接起来。媒体中心不给拼接，
   // 这一步在本机用随包 ffmpeg 做（`media/concat`，见 admin-api handleMediaConcat）。
   if (route === 'media/concat') return await api.handleMediaConcat(payload as { workspace?: string; segments?: unknown; output?: unknown });
+  // 本地语音识别（SenseVoice）—— 抖音 / 本地视频的转写通道。
+  if (route === 'media/transcribe') return await api.handleMediaTranscribe(payload as { workspace?: string; input?: unknown; output?: unknown; language?: unknown; format?: unknown });
 
   // 内置配音（Kokoro，离线）—— 音色清单 + 合成。运行时没装时两个 handler 都会
   // 回一句「去 设置 → 媒体运行时 下载」，不是抛异常。

@@ -86,7 +86,14 @@ hamuna browser download "<上一步的 URL>" --output hamuna_files/temp/benchv/<
 node .claude/skills/ops-benchmark-analysis/references/frames.mjs \
   --input hamuna_files/temp/benchv/<id>.mp4 \
   --out hamuna_files/temp/shots/<id>/
+
+# 3) 口播内容要逐句台词时，用本地语音识别（离线 SenseVoice，不花积分）
+hamuna media transcribe hamuna_files/temp/benchv/<id>.mp4 --out hamuna_files/temp/benchv/<id>.txt
 ```
+
+**台词以画面里烧录的字幕为准。** 没有字幕时才用 `media transcribe` 的机器听写 —— 它会同音
+错字、把专有名词听错；引用台词时注明「语音识别，未校对」。转写产物的时间码是近似的
+（按句末标点切段），不要当逐字字幕的时间轴用。
 
 `frames.mjs` 对 stdout 输出 JSON：`durationSec` / `cuts` / `shots[]`（每镜含 `startSec` /
 `endSec` / `durSec` / `frame`）/ `warnings[]`。

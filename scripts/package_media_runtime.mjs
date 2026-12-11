@@ -102,8 +102,11 @@ function runPrepare() {
 }
 
 function assertPayload() {
-  for (const d of ['wheels', 'node_modules', 'kokoro']) {
+  for (const d of ['wheels', 'node_modules', 'kokoro', 'asr']) {
     if (!existsSync(path.join(payloadDir, d))) fail(`载荷缺目录: ${d}`);
+  }
+  for (const f of ['tts.py', 'asr.py', 'asr/model.int8.onnx', 'asr/tokens.txt']) {
+    if (!existsSync(path.join(payloadDir, f))) fail(`载荷缺文件: ${f}`);
   }
   // 浏览器目录名带 revision（playwright 按它定位），不能写成固定的 `chromium/`。
   const hasChromium = existsSync(payloadDir)

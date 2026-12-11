@@ -550,6 +550,24 @@ hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --segment shot3.mp4 
 - **音轨必须全有或全无**。混拼会让音画在无声片段处错位；带音轨的统一用 seedance 出，默片的统一用 agnes。
 - 输出是重编码后的 H.264/AAC，不是原样拼接 —— 这是为了能统一不同模型的产物。
 
+### 语音识别（media transcribe）
+
+把本地视频 / 音频转成文字。**离线**（SenseVoice 模型随媒体运行时下载），不消耗模型额度，也不要求系统装了 ffmpeg / Python。
+
+```bash
+hamuna media transcribe hamuna_files/temp/clip.mp4                         # 打印带时间戳的转写
+hamuna media transcribe hamuna_files/temp/clip.mp4 --out clip.srt          # 写 SRT 字幕
+hamuna media transcribe hamuna_files/temp/clip.mp4 --out clip.json         # 写完整 JSON（含 segments）
+hamuna media transcribe interview.m4a --lang zh --format text --out t.txt
+```
+
+- 输入可以是 mp4 / mov / m4a / mp3 / wav 等任意带音轨的文件；解音轨用随包 ffmpeg，在 Sidecar 里做。
+- `--out` 的扩展名决定格式（`.srt` / `.json` / `.txt`），也可用 `--format srt|json|text` 显式指定；不传 `--out` 只打印。
+- `--lang` 默认 `auto`，可选 `zh` / `en` / `ja` / `ko` / `yue`；口播是中文短视频时 `--lang zh` 更稳。
+- 每段的时间是**近似值**：模型只给字的起点，段末取下一段起点。要逐字对齐得另做强对齐，不要把它当成品字幕的时间码。
+- 第一次用前确认用户已在 **设置 → 媒体运行时** 下载新版载荷（老版本载荷里没有语音识别模型）。
+- 画面里已经有烧录字幕时，优先按画面字幕校对；机器听写会同音错字、专有名词听错。
+
 ### 配音（tts）
 
 内置 Kokoro，**离线**，不联网、不花钱。第一次用前确认用户已在 **设置 → 媒体运行时** 下载媒体运行时

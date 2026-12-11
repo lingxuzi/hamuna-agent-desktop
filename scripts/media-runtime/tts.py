@@ -15,6 +15,8 @@ import os
 import sys
 
 # 音色名的首字母是 Kokoro 的语言前缀，`Kokoro.create()` 要求 lang 与它一致。
+# 中文是 `cmn`（espeak-ng 的普通话代码），不是 `zh`：phonemizer 的 espeak
+# 后端只认前者，传 `zh` 会抛 language "zh" is not supported。
 LANG_BY_PREFIX = {
     "a": "en-us",
     "b": "en-gb",
@@ -24,7 +26,7 @@ LANG_BY_PREFIX = {
     "i": "it",
     "j": "ja",
     "p": "pt-br",
-    "z": "zh",
+    "z": "cmn",
 }
 LANG_LABEL = {
     "en-us": "English (US)",
@@ -35,7 +37,7 @@ LANG_LABEL = {
     "it": "Italiano",
     "ja": "日本語",
     "pt-br": "Português (BR)",
-    "zh": "中文",
+    "cmn": "中文",
 }
 
 

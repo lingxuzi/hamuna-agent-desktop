@@ -3941,6 +3941,117 @@ export async function handleMediaConcat(payload: {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 语音识别（media transcribe）
+//
+// 和拼接同一套路径纪律：输入必须已存在且在区内（读侧 realpath、拒 symlink），
+// 输出可以还不存在（写侧校验父目录）。识别本身在 `media/asr.ts` —— ffmpeg
+// 解音轨 + 媒体运行时 venv 里的 SenseVoice。Agent 的 bash 里没有 ffmpeg，
+// 也没有那个 venv 解释器，所以这一步不能交给 skill 自己拼命令。
+// ---------------------------------------------------------------------------
+
+const ASR_LANGUAGES = new Set(['auto', 'zh', 'en', 'ja', 'ko', 'yue']);
+
+function srtTimestamp(seconds: number): string {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const pad = (n: number, width = 2) => String(n).padStart(width, '0');
+  return `${pad(Math.floor(ms / 3_600_000))}:${pad(Math.floor(ms / 60_000) % 60)}:${pad(Math.floor(ms / 1000) % 60)},${pad(ms % 1000, 3)}`;
+}
+
+function asrToSrt(segments: Array<{ start: number; end: number; text: string }>): string {
+  return segments
+    .map((s, i) => `${i + 1}\n${srtTimestamp(s.start)} --> ${srtTimestamp(s.end)}\n${s.text}\n`)
+    .join('\n');
+}
+
+export async function handleMediaTranscribe(payload: {
+  workspace?: string;
+  input?: unknown;
+  output?: unknown;
+  language?: unknown;
+  format?: unknown;
+}): Promise<AdminResponse> {
+  const input = typeof payload.input === 'string' ? payload.input.trim() : '';
+  const output = typeof payload.output === 'string' ? payload.output.trim() : '';
+  const language = typeof payload.language === 'string' && payload.language.trim()
+    ? payload.language.trim()
+    : 'auto';
+  if (!input) {
+    return { success: false, error: '缺输入文件（hamuna media transcribe <file>）' };
+  }
+  if (!ASR_LANGUAGES.has(language)) {
+    return {
+      success: false,
+      error: `不支持的语言: ${language}（可选 auto / zh / en / ja / ko / yue）`,
+    };
+  }
+
+  const explicitFormat = typeof payload.format === 'string' ? payload.format.trim().toLowerCase() : '';
+  let format = explicitFormat;
+  if (!format && output) {
+    if (/\.srt$/i.test(output)) format = 'srt';
+    else if (/\.json$/i.test(output)) format = 'json';
+    else if (/\.txt$/i.test(output)) format = 'text';
+  }
+  if (output && !['srt', 'json', 'text'].includes(format)) {
+    return {
+      success: false,
+      error: '输出格式按扩展名判断：--out 用 .srt / .json / .txt，或显式传 --format。',
+    };
+  }
+
+  const { resolveWorkspaceMediaPath, VideoConcatError } = await import('./utils/videoConcat');
+  const { transcribeMedia, MediaAsrError } = await import('./media/asr');
+
+  try {
+    const workspacePath = opsWorkspacePath(payload);
+    const workspaceReal = realpathSync(workspacePath);
+    const inputReal = resolveWorkspaceMediaPath(input, workspaceReal);
+
+    const result = await transcribeMedia(inputReal, { language });
+
+    let outputRel: string | null = null;
+    if (output) {
+      const outputCandidate = isAbsolute(output) || win32.isAbsolute(output)
+        ? output
+        : resolve(workspaceReal, output);
+      const outputDirReal = realpathSync(dirname(outputCandidate));
+      const relOut = relative(workspaceReal, outputDirReal);
+      if (relOut.startsWith('..') || isAbsolute(relOut)) {
+        return { success: false, error: `输出必须落在当前工作区内: ${output}` };
+      }
+      const outputReal = join(outputDirReal, basename(outputCandidate));
+      // 读侧已拒 symlink；写侧同样要拒 —— 一个指向区外的链接会让 realpath
+      // 校验通过而写入落到区外（父目录在区内，叶子是链接）。
+      try {
+        if (lstatSync(outputReal).isSymbolicLink()) {
+          return { success: false, error: `不接受 symlink 输出: ${output}` };
+        }
+      } catch { /* 文件不存在 = 正常新建 */ }
+      const content = format === 'srt'
+        ? asrToSrt(result.segments)
+        : format === 'json'
+          ? JSON.stringify(result, null, 2) + '\n'
+          : result.text + '\n';
+      writeFileSync(outputReal, content, 'utf8');
+      outputRel = relative(workspaceReal, outputReal).split(sep).join('/');
+    }
+
+    return {
+      success: true,
+      data: {
+        ...result,
+        ...(outputRel ? { output: outputRel, format } : {}),
+      },
+    };
+  } catch (error) {
+    if (error instanceof VideoConcatError || error instanceof MediaAsrError) {
+      return { success: false, error: error.message, data: { status: error.status } };
+    }
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 function currentGoalContext(): { sessionId?: string; workspacePath: string; error?: string } {
   const sessionContext = getSessionEngine().getCurrentSessionContext();
   const sessionId = sessionContext.sessionId ?? process.env.HAMUNA_SESSION_ID;
