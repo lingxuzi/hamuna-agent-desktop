@@ -27,6 +27,22 @@ if ! git diff --cached --quiet; then
     git commit -m "v${VERSION}" -m "chore(release): bump to v${VERSION} via ${PLATFORM}-release workflow"
 fi
 
+# 构建期会改写 tracked 文件的步骤在这里恢复。Windows workflow 把
+# agnes-video-25-mcp 的版本 pin 注入 src-tauri/nsis/installer.nsi（仓库里保持
+# `__AGNES_VIDEO_25_MCP_VERSION__` 占位符），这是构建参数，不属于版本回写。
+# 不恢复的话 rebase 会以 "cannot rebase: You have unstaged changes" 失败
+# （2026-12-11 v1.0.43 windows 实战：linux 先回写成功，windows 卡死）。
+git checkout -- src-tauri/nsis/installer.nsi 2>/dev/null || true
+
+# 兜底：其它任何构建期 tracked 改动同样会挡住 rebase，而 git 的报错不会说是
+# 哪个文件。显式列出来再失败，日志直接可诊断；出现新的注入点就把文件加进上面
+# 的恢复列表。
+if ! git diff --quiet; then
+    echo "::error::回写前工作树仍有未暂存的 tracked 改动，无法 rebase："
+    git --no-pager diff --stat
+    exit 1
+fi
+
 git fetch origin master
 if ! git rebase origin/master; then
     git rebase --abort || true
