@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>方向 01 · 常驻输入台</title>
+<style>
+  :root{
+    --paper:#faf6ee; --paper-elevated:#fffcf7; --paper-inset:#e8dccf;
+    --ink:#1c1612; --ink-secondary:#2e2825; --ink-muted:#6f6156; --ink-subtle:#a69a90;
+    --accent-warm:#c26d3a; --accent-warm-subtle:rgba(194,109,58,.08); --accent-warm-muted:rgba(194,109,58,.15);
+    --button-primary-bg:#b05e2d; --button-primary-text:#fff;
+    --line:rgb(28 22 18/.10); --line-subtle:rgb(28 22 18/.06);
+    --hover-bg:rgba(194,109,58,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+  body{background:var(--paper);color:var(--ink);
+    font:400 15px/1.6 -apple-system,"PingFang SC","Noto Sans SC","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .app{display:grid;grid-template-columns:248px 1fr;height:100vh;overflow:hidden}
+
+  /* ── sidebar ── */
+  .side{background:var(--paper-elevated);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;min-height:0}
+  .side-head{padding:18px 18px 14px}
+  .brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;letter-spacing:.01em}
+  .brand i{width:7px;height:7px;border-radius:2px;background:var(--accent-warm);display:block}
+  .side-scroll{flex:1;min-height:0;overflow:hidden;padding:0 10px}
+  .grp{margin-bottom:18px}
+  .grp-h{padding:0 8px 6px;font-size:11px;font-weight:600;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--ink-subtle)}
+  .row{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:7px;
+    font-size:14px;color:var(--ink-muted);text-align:left}
+  .row .dot{width:6px;height:6px;border-radius:50%;background:var(--ink-faint,#c4b8ad);flex:none}
+  .row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .ct{margin-left:auto;font-size:12px;color:var(--ink-subtle)}
+  .row.on{background:var(--accent-warm-subtle);color:var(--ink);font-weight:600}
+  .row.on .dot{background:var(--accent-warm)}
+  .row .sub{display:block;font-size:11.5px;color:var(--ink-subtle);font-weight:400}
+  .side-foot{border-top:1px solid var(--line);padding:10px}
+  .account{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:7px;font-size:13.5px;color:var(--ink-muted)}
+  .account .av{width:22px;height:22px;border-radius:50%;background:var(--accent-warm-muted);
+    display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--accent-warm);flex:none}
+
+  /* ── canvas ── */
+  .canvas{display:flex;flex-direction:column;min-width:0;position:relative}
+  .ctx{display:flex;align-items:center;gap:8px;padding:16px 32px 0;font-size:13px;color:var(--ink-muted)}
+  .ctx b{font-weight:600;color:var(--ink-secondary)}
+  .stage{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;
+    padding:0 32px 40px;gap:18px}
+  .slogan{font-size:15px;color:var(--ink-muted)}
+  .composer{background:var(--paper-elevated);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 1px 3px rgb(28 22 18/.05);max-width:760px}
+  .ta{padding:18px 20px 6px;font-size:16px;color:var(--ink-subtle)}
+  .bar{display:flex;align-items:center;gap:4px;padding:6px 12px 12px}
+  .tool{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;
+    font-size:14px;color:var(--ink-muted)}
+  .tool .g{font-size:14px}
+  .model{margin-left:auto;font-size:14px;color:var(--ink-muted);display:inline-flex;
+    align-items:center;gap:6px;padding:6px 10px;border-radius:8px}
+  .send{width:32px;height:32px;border-radius:8px;background:var(--button-primary-bg);
+    color:var(--button-primary-text);display:grid;place-items:center;font-size:14px}
+  .hint{font-size:13px;color:var(--ink-muted);display:flex;align-items:center;gap:7px}
+  .hint a{color:var(--accent-warm);text-decoration:none}
+  /* quick actions — quiet row, not a tile grid */
+  .quick{display:flex;gap:8px;flex-wrap:wrap;max-width:760px;margin-top:4px}
+  .q{border:1px solid var(--line);background:var(--paper-elevated);border-radius:9px;
+    padding:8px 13px;font-size:13.5px;color:var(--ink-muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="side-head">
+      <div class="brand"><i></i>HamunaAgent</div>
+    </div>
+    <div class="side-scroll">
+      <div class="grp">
+        <div class="grp-h">Agent 工作区</div>
+        <button class="row on"><span class="dot"></span><span class="nm">hamuna-desktop<span class="sub">D:\hamuna-agent-desktop</span></span><span class="ct">12</span></button>
+        <button class="row"><span class="dot"></span><span class="nm">finance-terminal</span><span class="ct">3</span></button>
+        <button class="row"><span class="dot"></span><span class="nm">design-system</span><span class="ct">8</span></button>
+      </div>
+      <div class="grp">
+        <div class="grp-h">最近会话</div>
+        <button class="row"><span class="nm">修复 tab 溢出<span class="sub">hamuna-desktop · 2 分钟前</span></span></button>
+        <button class="row"><span class="nm">composer 密度评审<span class="sub">design-system · 昨天</span></span></button>
+        <button class="row"><span class="nm">主题 token 对齐<span class="sub">finance-terminal · 3 天前</span></span></button>
+        <button class="row"><span class="nm">定时任务 PRD<span class="sub">hamuna-desktop · 上周</span></span></button>
+      </div>
+    </div>
+    <div class="side-foot">
+      <div class="account"><span class="av">HM</span>hmcz<span style="margin-left:auto">Pro</span></div>
+    </div>
+  </aside>
+
+  <main class="canvas">
+    <div class="ctx"><b>hamuna-desktop</b> · 已选工作区<span style="margin-left:auto">⌘K 切换</span></div>
+    <div class="stage">
+      <div class="slogan">每个人都应享受智能的推荐感，欢迎来到语法随的世界</div>
+      <div class="composer">
+        <div class="ta">今天，想干点啥？</div>
+        <div class="bar">
+          <span class="tool"><span class="g">＋</span></span>
+          <span class="tool"><span class="g">⚡</span>行动</span>
+          <span class="tool"><span class="g">🔧</span>工具</span>
+          <span class="tool"><span class="g">◷</span>定时</span>
+          <span class="model">claude-haiku-4-5 <span style="opacity:.6">⌃</span></span>
+          <span class="send">➤</span>
+        </div>
+      </div>
+      <div class="quick">
+        <span class="q">从模板创建</span><span class="q">定时任务</span><span class="q">知识库</span><span class="q">Agent 设置</span>
+      </div>
+      <div class="hint">✦ 只需一步，即刻开启 AI 之旅 — <a>配置模型供应商 →</a></div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

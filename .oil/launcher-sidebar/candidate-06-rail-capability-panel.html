@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>能力 02 · 侧栏 + 能力面板</title>
+<style>
+  :root{
+    --paper:#faf6ee; --paper-elevated:#fffcf7; --paper-inset:#e8dccf;
+    --ink:#1c1612; --ink-secondary:#2e2825; --ink-muted:#6f6156; --ink-subtle:#a69a90; --ink-faint:#c4b8ad;
+    --accent-warm:#c26d3a; --accent-warm-subtle:rgba(194,109,58,.08);
+    --line:rgb(28 22 18/.10); --line-subtle:rgb(28 22 18/.06);
+    --sh-xs:0 1px 2px rgb(28 22 18/.05); --sh-sm:0 2px 8px rgb(28 22 18/.08); --sh-md:0 8px 24px rgb(28 22 18/.12);
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+  body{background:var(--paper);color:var(--ink);
+    font:400 15px/1.6 -apple-system,"PingFang SC","Noto Sans SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .app{display:grid;grid-template-columns:236px 1fr;height:100vh;overflow:hidden}
+
+  /* 侧栏：只做切换，不承载读数 —— 与 01 的差别之一 */
+  .side{background:var(--paper-elevated);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;min-height:0}
+  .sh{padding:16px 16px 12px}
+  .mk{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650}
+  .mk i{width:7px;height:7px;border-radius:2px;background:var(--accent-warm);display:block}
+  .nav{padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+  .nav .it{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;
+    font-size:14px;color:var(--ink-muted)}
+  .nav .it .g{width:18px;text-align:center;font-size:12.5px}
+  .nav .it .n{font-family:var(--mono);font-size:11.5px;color:var(--ink-faint);margin-left:auto}
+  .nav .it.on{background:var(--accent-warm-subtle);color:var(--ink);font-weight:600}
+  .nav .it.on .n{color:var(--accent-warm)}
+  .sfoot{margin-top:auto;border-top:1px solid var(--line);padding:11px 14px;
+    font-size:13px;color:var(--ink-muted);display:flex;align-items:center;gap:9px}
+
+  /* 面板 */
+  .panel{min-width:0;display:flex;flex-direction:column;overflow:hidden;
+    background-image:radial-gradient(900px 520px at 88% -10%, rgba(194,109,58,.09) 0%, rgba(194,109,58,0) 58%)}
+  .ph{padding:20px 30px 14px;display:flex;align-items:center;gap:12px}
+  .ph h1{font-size:19px;font-weight:650;letter-spacing:-.01em}
+  .ph .t{font-size:12.5px;color:var(--ink-muted);margin-top:1px}
+  .ph .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .pill{font-size:12.5px;color:var(--ink-muted);background:var(--paper-inset);
+    padding:5px 11px;border-radius:8px;display:inline-flex;gap:7px;align-items:center}
+
+  .pscroll{flex:1;min-height:0;overflow:hidden;padding:4px 30px 24px}
+
+  /* 三个大模块：层次靠两级表面 + 明确的读数区 */
+  .stack{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+  .card{background:var(--paper-elevated);border:1px solid var(--line);border-radius:15px;
+    box-shadow:var(--sh-xs);padding:18px 19px}
+  .card.lift{box-shadow:var(--sh-sm)}
+  .ch{display:flex;align-items:center;gap:9px;margin-bottom:15px}
+  .ch .ic{width:26px;height:26px;border-radius:8px;background:var(--paper-inset);
+    display:grid;place-items:center;font-size:12.5px}
+  .ch .nm{font-size:14px;font-weight:600}
+  .ch .st{margin-left:auto;font-size:11.5px;padding:2px 9px;border-radius:20px;
+    background:var(--accent-warm-subtle);color:var(--accent-warm);font-weight:600}
+  .ch .st.q{background:var(--paper-inset);color:var(--ink-muted);font-weight:500}
+
+  .big{font-family:var(--mono);font-size:38px;font-weight:600;letter-spacing:-.03em;line-height:1}
+  .big small{font-size:14px;font-weight:500;color:var(--ink-muted);letter-spacing:0;margin-left:5px}
+  .meter{margin-top:14px;height:7px;border-radius:4px;background:var(--paper-inset);overflow:hidden}
+  .meter i{display:block;height:100%;background:var(--accent-warm)}
+  .scale{margin-top:7px;display:flex;justify-content:space-between;
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-faint)}
+
+  .kv{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-subtle);
+    font-size:13.5px;color:var(--ink-muted)}
+  .kv:last-child{border-bottom:0}
+  .kv b{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:13px;margin-left:auto}
+  .kv .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-warm);flex:none}
+  .kv .dot.off{background:var(--ink-faint)}
+
+  /* 下方能力清单：更密，作为第二层 */
+  .sech{display:flex;align-items:baseline;gap:10px;margin:24px 2px 10px}
+  .sech h2{font-size:11.5px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-subtle)}
+  .sech .ln{flex:1;height:1px;background:var(--line-subtle)}
+  .four{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .q{background:var(--paper-elevated);border:1px solid var(--line);border-radius:13px;
+    padding:14px 15px;box-shadow:var(--sh-xs)}
+  .q .h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .q .h .g{font-size:13px;color:var(--ink-secondary)}
+  .q .h .n{font-size:13px;font-weight:600}
+  .q .v{font-family:var(--mono);font-size:20px;font-weight:600;letter-spacing:-.02em}
+  .q .v small{font-size:11.5px;color:var(--ink-muted);font-weight:500;margin-left:4px}
+  .q .d{margin-top:6px;font-size:12px;color:var(--ink-muted)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="sh"><span class="mk"><i></i>HamunaAgent</span></div>
+    <nav class="nav">
+      <div class="it on"><span class="g">◈</span>总览</div>
+      <div class="it"><span class="g">◔</span>Token<span class="n">42.8K</span></div>
+      <div class="it"><span class="g">◷</span>Cron<span class="n">2</span></div>
+      <div class="it"><span class="g">◇</span>Agent<span class="n">3</span></div>
+      <div class="it"><span class="g">⌸</span>知识库<span class="n">12</span></div>
+      <div class="it"><span class="g">✦</span>小程序<span class="n">5</span></div>
+      <div class="it"><span class="g">◧</span>工作区<span class="n">3</span></div>
+    </nav>
+    <div class="sfoot"><span style="width:22px;height:22px;border-radius:50%;background:var(--accent-warm-subtle);
+      display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--accent-warm)">HM</span>hmcz</div>
+  </aside>
+
+  <main class="panel">
+    <div class="ph">
+      <div><h1>总览</h1><div class="t">hamuna-desktop · 今天</div></div>
+      <div class="right">
+        <span class="pill">◧ hamuna-desktop ⌃</span>
+        <span class="pill">今天，想干点啥？ →</span>
+      </div>
+    </div>
+
+    <div class="pscroll">
+      <div class="stack">
+        <div class="card lift">
+          <div class="ch"><span class="ic">◔</span><span class="nm">Token 消耗</span><span class="st">本周</span></div>
+          <div class="big">42.8K<small>/ 128K</small></div>
+          <div class="meter"><i style="width:33%"></i></div>
+          <div class="scale"><span>0</span><span>32K</span><span>64K</span><span>96K</span><span>128K</span></div>
+          <div class="kv" style="margin-top:14px"><span>按当前速度可用</span><b>18 天</b></div>
+          <div class="kv"><span>最贵的一次会话</span><b>6.2K · 昨天</b></div>
+        </div>
+
+        <div class="card">
+          <div class="ch"><span class="ic">◷</span><span class="nm">Cron 代办</span><span class="st">运行中</span></div>
+          <div class="big">2<small>个任务</small></div>
+          <div style="margin-top:15px">
+            <div class="kv"><span class="dot"></span><span>仓库巡检 · 每 30 分钟</span><b>14:30</b></div>
+            <div class="kv"><span class="dot"></span><span>周报汇总 · 每天 18:00</span><b>18:00</b></div>
+            <div class="kv"><span class="dot off"></span><span>价格监控 · 已停止</span><b>—</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sech"><h2>其余能力</h2><span class="ln"></span><span class="m">今天</span></div>
+      <div class="four">
+        <div class="q"><div class="h"><span class="g">◇</span><span class="n">Agent</span></div>
+          <div class="v">2<small>运行中 / 共 3</small></div><div class="d">builtin · haiku-4-5</div></div>
+        <div class="q"><div class="h"><span class="g">⌸</span><span class="n">知识库</span></div>
+          <div class="v">12<small>文档已索引</small></div><div class="d">上次索引 今天 09:12</div></div>
+        <div class="q"><div class="h"><span class="g">✦</span><span class="n">小程序</span></div>
+          <div class="v">2<small>个可更新</small></div><div class="d">共装 5 个</div></div>
+        <div class="q"><div class="h"><span class="g">◧</span><span class="n">工作区</span></div>
+          <div class="v">1<small>运行中 / 共 3</small></div><div class="d">main 分支干净</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

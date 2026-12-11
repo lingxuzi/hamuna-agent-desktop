@@ -1,0 +1,172 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Lockfiles — v0.2.0+ uses npm (package-lock.json is committed).
+# Any residual bun.lock from pre-0.2.0 checkout is ignored so local installs
+# don't leave stray files in the tree.
+bun.lock
+
+# Vite
+.vite/
+
+# ESLint & Prettier
+.eslintcache
+.prettiercache
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*.code-workspace
+
+# macOS
+.DS_Store
+._*
+
+# Environment variables
+.env
+.env.*
+!.env.example
+src/server/runtimes/claude-code-env.json
+
+# Turbo
+.turbo/
+
+# Claude Code (user-specific settings)
+.claude/settings.json
+.claude/settings.local.json
+
+# Codex CLI
+.context/
+.agents/
+
+# Tauri / Rust
+src-tauri/target/
+src-tauri/binaries/
+src-tauri/resources/server-dist.js
+src-tauri/resources/server-dist.js.map
+src-tauri/resources/worker-entry-git-graph.js
+src-tauri/resources/worker-entry-file-explorer.js
+src-tauri/resources/plugin-bridge-dist.mjs
+src-tauri/resources/plugin-bridge-dist.mjs.map
+src-tauri/resources/claude-agent-sdk
+src-tauri/resources/cli/hamuna.js
+src-tauri/resources/cli/hamuna.cmd
+src-tauri/resources/agent-browser-cli
+src-tauri/resources/sharp-runtime
+src-tauri/resources/tsx-runtime
+src-tauri/resources/kb-runtime
+src-tauri/resources/nodejs/*
+!src-tauri/resources/nodejs/.gitkeep
+src-tauri/resources/nodejs-cache/
+src-tauri/resources/vcruntime140.dll
+src-tauri/resources/vcruntime140_1.dll
+src-tauri/nsis/Git-Installer.exe
+src-tauri/resources/python-3.12.7-amd64.exe
+src-tauri/resources/python-3.12.7-amd64.exe.sha256
+src-tauri/resources/.python-installer-version
+src-tauri/resources/python312/
+# macOS Python + uv + agnes wheel staging (build-time, downloaded by
+# scripts/download_python_mac.sh + install_uv.sh + stage_agnes_mcp.sh).
+# Bundled into HamunaAgent.app/Contents/Resources/ via tauri.conf.json
+# bundle.resources — the staging dirs themselves stay untracked.
+src-tauri/resources/python-arm64/*
+!src-tauri/resources/python-arm64/.gitkeep
+src-tauri/resources/python-x64/*
+!src-tauri/resources/python-x64/.gitkeep
+src-tauri/resources/hosted-mcps/agnes-video-25-mcp-arm64/*
+!src-tauri/resources/hosted-mcps/agnes-video-25-mcp-arm64/.gitkeep
+src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64/*
+!src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64/.gitkeep
+
+# Test coverage
+coverage/
+
+# Misc
+/rclone.exe
+*.pem
+*.local
+
+.agent/
+/.claude/
+.playwright-mcp/
+specs/prd/
+specs/research/
+specs/playground/
+specs/issues/
+specs/marketing/
+specs/dev_exp/
+
+start_dev.sh
+
+# Generated avatar candidate assets. Keep scripts/config docs tracked, but do
+# not commit raw/generated image batches or generated manifests.
+specs/assets/avatar-candidates/**/raw/
+specs/assets/avatar-candidates/**/*-v*/
+specs/assets/avatar-candidates/**/r2/
+specs/assets/avatar-candidates/**/manifest.json
+
+# mino workspace is now a bundled resource, tracked in git (was cloned by setup.sh)
+
+# Dev
+.claude/plans/hamuna/
+hamuna_files/
+
+.tokensave
+.omp
+# Added by code-review-graph
+.code-review-graph/
+.tokensave/
+outputs/
+reference_videos/
+
+# Generated from bundled-skills/ by scripts/generate-system-skills.mjs
+# (run via npm prebuild:* / pretest / prelint hooks and src-tauri/build.rs
+# for bare cargo invocations). Both files are git-ignored so the generator
+# is the single source of truth — do not hand-edit.
+src-tauri/src/system_skills.generated.rs
+src/shared/systemSkills.generated.ts
+.openbitfun/
+
+# Render harness output (npm run shoot:miniapp) — regenerated screenshots.
+.miniapp-shots/
+
+# ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====
+.git/
+.hg/
+.svn/
+bower_components/
+jspm_packages/
+__pycache__/
+site-packages/
+venv/
+htmlcov/
+lcov-report/
+cmakefiles/
+cmake-build-*/
+bazel-*/
+pods/
+deriveddata/
+storybook-static/
+playwright-report/
+test-results/
+allure-results/
+allure-report/
+cdk.out/
+*.egg-info/
+*.dist-info/
+eggs/
+pip-wheel-metadata/
+wheels/
+# ----- ↑ 以上为 ZCode 默认排除规则（自定义规则请写在本行下方，不会被同步/恢复改动）-----
+# 自定义规则写在下方（本行提示可删除）

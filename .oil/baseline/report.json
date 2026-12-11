@@ -1,0 +1,26 @@
+[
+  {
+    "file": "settings.png",
+    "state": "settings",
+    "size": "1440x900",
+    "zoom": 1,
+    "issues": [
+      "加载错误：Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:5173/api/nxgd/auth/state",
+      "控制台错误：[apiGetJson] Error response: Object",
+      "加载错误：Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:5173/api/nxgd/auth/state",
+      "控制台错误：[apiGetJson] Error response: Object",
+      "加载错误：Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5173/favicon.ico",
+      "加载错误：Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:5173/sessions",
+      "加载错误：Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:5173/api/mcp/extended-presets",
+      "控制台错误：[apiGetJson] Error response: Object",
+      "控制台错误：[taskCenterStore] Failed to load data: Error: HTTP 500: \n    at apiGetJson (http://localhost:5173/api/apiFetch.ts:48:13)\n    at async getSessions (http://localhost:5173/api/sessionClient.ts:25:18)\n   ",
+      "控制台错误：[apiGetJson] Error response: Object",
+      "加载错误：Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:5173/sessions",
+      "控制台错误：[apiGetJson] Error response: Object",
+      "控制台错误：[taskCenterStore] Failed to load data: Error: HTTP 500: \n    at apiGetJson (http://localhost:5173/api/apiFetch.ts:48:13)\n    at async getSessions (http://localhost:5173/api/sessionClient.ts:25:18)\n   ",
+      "加载错误：Failed to load resource: the server responded with a status of 500 (Internal Server Error) http://localhost:5173/sessions",
+      "控制台错误：[apiGetJson] Error response: Object",
+      "控制台错误：[taskCenterStore] Failed to load data: Error: HTTP 500: \n    at apiGetJson (http://localhost:5173/api/apiFetch.ts:48:13)\n    at async getSessions (http://localhost:5173/api/sessionClient.ts:25:18)\n   "
+    ]
+  }
+]

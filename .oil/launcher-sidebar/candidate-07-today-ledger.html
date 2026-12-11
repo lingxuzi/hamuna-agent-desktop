@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>能力 03 · 今日台账</title>
+<style>
+  :root{
+    --paper:#faf6ee; --paper-elevated:#fffcf7; --paper-inset:#e8dccf;
+    --ink:#1c1612; --ink-secondary:#2e2825; --ink-muted:#6f6156; --ink-subtle:#a69a90; --ink-faint:#c4b8ad;
+    --accent-warm:#c26d3a; --accent-warm-subtle:rgba(194,109,58,.08);
+    --line:rgb(28 22 18/.10); --line-subtle:rgb(28 22 18/.06); --line-strong:rgb(28 22 18/.18);
+    --sh-xs:0 1px 2px rgb(28 22 18/.05); --sh-sm:0 2px 8px rgb(28 22 18/.08); --sh-md:0 8px 24px rgb(28 22 18/.12);
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+  body{min-height:100vh;background:var(--paper);color:var(--ink);
+    font:400 15px/1.65 -apple-system,"PingFang SC","Noto Sans SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(1000px 560px at 20% -14%, rgba(194,109,58,.09) 0%, rgba(194,109,58,0) 58%)}
+
+  .wrap{max-width:860px;margin:0 auto;padding:40px 40px 56px}
+
+  /* 台账头：像一张有日期的单据 */
+  .doc{background:var(--paper-elevated);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--sh-md);overflow:hidden}
+  .dhead{padding:22px 26px 18px;border-bottom:1px solid var(--line);
+    display:flex;align-items:flex-start;gap:16px}
+  .dhead .dt{font-size:11.5px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-subtle)}
+  .dhead h1{font-size:21px;font-weight:650;letter-spacing:-.01em;margin-top:3px}
+  .dhead .who{margin-left:auto;text-align:right;font-size:12.5px;color:var(--ink-muted);line-height:1.5}
+  .dhead .who b{display:block;font-family:var(--mono);font-weight:600;color:var(--ink-secondary);font-size:13px}
+
+  /* 顶部状态带：一条横向读数带，层次靠底色差 */
+  .band{display:flex;border-bottom:1px solid var(--line);background:var(--paper)}
+  .cell{flex:1;padding:15px 18px;border-right:1px solid var(--line-subtle)}
+  .cell:last-child{border-right:0}
+  .cell .k{font-size:11.5px;color:var(--ink-subtle);letter-spacing:.04em}
+  .cell .v{font-family:var(--mono);font-size:21px;font-weight:600;letter-spacing:-.02em;margin-top:3px}
+  .cell .v small{font-size:11.5px;color:var(--ink-muted);font-weight:500;letter-spacing:0;margin-left:4px}
+  .cell .v.warn{color:var(--accent-warm)}
+
+  /* 台账行：每行一个能力 —— 不靠卡片，靠对齐与分隔线 */
+  .lines{padding:4px 0}
+  .ln{display:flex;align-items:center;gap:14px;padding:15px 26px;border-bottom:1px solid var(--line-subtle)}
+  .ln:last-child{border-bottom:0}
+  .ln .g{width:30px;height:30px;border-radius:9px;background:var(--paper-inset);
+    display:grid;place-items:center;font-size:13px;color:var(--ink-secondary);flex:none}
+  .ln .body{min-width:0;flex:1}
+  .ln .body .t{font-size:14.5px;color:var(--ink);font-weight:500}
+  .ln .body .d{font-size:12.5px;color:var(--ink-muted);margin-top:2px}
+  .ln .val{text-align:right;flex:none;min-width:96px}
+  .ln .val b{display:block;font-family:var(--mono);font-size:15px;font-weight:600;color:var(--ink-secondary)}
+  .ln .val span{font-size:11.5px;color:var(--ink-subtle)}
+  .ln .act{flex:none;font-size:12.5px;color:var(--ink-muted);background:var(--paper-inset);
+    padding:6px 12px;border-radius:8px}
+  .ln .act.pri{background:var(--ink);color:var(--paper)}
+  .meter{height:4px;border-radius:2px;background:var(--paper-inset);margin-top:7px;overflow:hidden;max-width:180px}
+  .meter i{display:block;height:100%;background:var(--accent-warm)}
+
+  /* 底部输入：一条细线，不是大卡片 */
+  .ask{margin-top:18px;display:flex;align-items:center;gap:11px;background:var(--paper-elevated);
+    border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-xs);padding:12px 14px}
+  .ask .ph{flex:1;font-size:14.5px;color:var(--ink-subtle)}
+  .ask .k{font-size:12px;color:var(--ink-muted);padding:5px 10px;border-radius:7px;background:var(--paper-inset)}
+  .ask .go{width:29px;height:29px;border-radius:7px;background:var(--ink);color:var(--paper);
+    display:grid;place-items:center;font-size:12.5px;flex:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="doc">
+    <div class="dhead">
+      <div>
+        <div class="dt">今日台账</div>
+        <h1>2026-10-08 · 周四</h1>
+      </div>
+      <div class="who"><b>hamuna-desktop</b>hmcz · Pro</div>
+    </div>
+
+    <div class="band">
+      <div class="cell"><div class="k">Token 消耗</div><div class="v">42.8K<small>/ 128K</small></div></div>
+      <div class="cell"><div class="k">Cron 运行中</div><div class="v">2<small>个任务</small></div></div>
+      <div class="cell"><div class="k">Agent</div><div class="v">2<small>/ 3 可用</small></div></div>
+      <div class="cell"><div class="k">待处理</div><div class="v warn">2<small>条要紧</small></div></div>
+    </div>
+
+    <div class="lines">
+      <div class="ln">
+        <span class="g">◔</span>
+        <div class="body"><div class="t">Token 消耗</div>
+          <div class="meter"><i style="width:33%"></i></div></div>
+        <div class="val"><b>42.8K</b><span>还可用 18 天</span></div>
+        <span class="act">明细</span>
+      </div>
+      <div class="ln">
+        <span class="g">◷</span>
+        <div class="body"><div class="t">Cron 代办任务</div>
+          <div class="d">仓库巡检 · 每 30 分钟 ｜ 周报汇总 · 每天 18:00</div></div>
+        <div class="val"><b>14:30</b><span>下次执行</span></div>
+        <span class="act">管理</span>
+      </div>
+      <div class="ln">
+        <span class="g">◇</span>
+        <div class="body"><div class="t">Agent</div>
+          <div class="d">builtin · claude-haiku-4-5 · 上次完成 2 分钟前</div></div>
+        <div class="val"><b>2 / 3</b><span>运行中</span></div>
+        <span class="act">配置</span>
+      </div>
+      <div class="ln">
+        <span class="g">⌸</span>
+        <div class="body"><div class="t">知识库</div>
+          <div class="d">上次索引 今天 09:12 · 新增 4 个文档</div></div>
+        <div class="val"><b>12</b><span>个文档</span></div>
+        <span class="act">打开</span>
+      </div>
+      <div class="ln">
+        <span class="g">✦</span>
+        <div class="body"><div class="t">小程序</div>
+          <div class="d">财务看板 · 翻译助手 有新版本</div></div>
+        <div class="val"><b>2</b><span>个可更新</span></div>
+        <span class="act">更新</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="ask">
+    <span class="ph">今天，想干点啥？</span>
+    <span class="k">◧ hamuna-desktop ⌃</span>
+    <span class="k">⚡ 行动 ⌃</span>
+    <span class="go">➤</span>
+  </div>
+</div>
+</body>
+</html>

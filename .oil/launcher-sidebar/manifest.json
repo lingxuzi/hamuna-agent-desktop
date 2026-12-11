@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "lang": "zh",
+  "project": "HamunaAgent Launcher",
+  "brief": "同一个入口页，换成「左侧 sidebar + 右侧操作 panel」。三张候选共享同一份内容与同一个主任务：在 HamunaAgent 里挑一个工作区，然后马上开始一段对话。差别只在于右侧那块面板到底是什么，以及左侧窄栏替它腾出了什么。",
+  "round": "01",
+  "candidates": [
+    {
+      "id": "persistent-composer",
+      "name": "常驻输入台",
+      "concept": "输入框永远在同一个位置，眼睛只学一次；侧栏吸收所有会长大的列表，右侧只留一个动作。",
+      "typography": "系统无衬线 15/1.6 正文，17px/600 品牌字，44px 展示字已按左对齐重排；层级靠字重与留白，不靠字号堆叠",
+      "palette": ["#faf6ee", "#c26d3a", "#1c1612"],
+      "traits": [
+        "248px 侧栏吃掉工作区与最近会话两段列表，右侧只剩一条上下文 + 输入框",
+        "输入框用 justify-center 垂直居中，位置不随工作区数量变化",
+        "下方快捷操作是一条安静的行，不是卡片墙"
+      ],
+      "kind": "html",
+      "source": "candidate-01-persistent-composer.html"
+    },
+    {
+      "id": "contextual-workbench",
+      "name": "工作台",
+      "concept": "左侧选对象，右侧操作对象；新功能只往右栏加一行，导航永远不动。",
+      "typography": "22px/650 工作区名作页面级标题，13px 大写字母做分区头，正文 14.5px；标题与分区形成两级，与候选 01 的单级层级相反",
+      "palette": ["#faf6ee", "#b05e2d", "#e8dccf"],
+      "traits": [
+        "右侧有明确页头：工作区名 + 路径 + 主操作「新建对话」",
+        "2×3 快捷操作卡片网格 —— 功能变多时唯一能撑住的地方",
+        "输入框固定在底部 dock，与页面顶部的页头形成上下两条固定带"
+      ],
+      "kind": "html",
+      "source": "candidate-02-contextual-workbench.html"
+    },
+    {
+      "id": "narrow-rail-canvas",
+      "name": "窄栏 + 画布",
+      "concept": "侧栏只做切换器，不承载内容；品牌温度留着，但重心从居中改成靠左。",
+      "typography": "44px/300 超轻展示字 + 600 实词连排，是三张里唯一把品牌当主视觉的；正文退到 14px，层级差最大",
+      "palette": ["#e8dccf", "#c26d3a", "#faf6ee"],
+      "traits": [
+        "196px 窄栏用 --paper-inset 底色，与画布拉开材质差，视觉上退到背景",
+        "展示字重降到 300 并左对齐，取代原来的居中大标题",
+        "下方是两列安静索引（最近 / 快捷），没有卡片、没有边框"
+      ],
+      "kind": "html",
+      "source": "candidate-03-narrow-rail-canvas.html"
+    },
+    {
+      "id": "myagents-fullwidth",
+      "name": "MyAgents 全宽单栏",
+      "concept": "不要侧栏，也不要右栏 —— 品牌和输入框独占整屏宽度，用三行网格把重心钉在一条锚线上。",
+      "typography": "52px/300 超轻 + 650 实词连排，比候选 03 更大一档；三行网格给出 42% 的呼吸区，字号差是四张里最大的",
+      "palette": ["#faf6ee", "#c26d3a", "#111111"],
+      "traits": [
+        "按 D:\\MyAgents\\src\\renderer\\components\\launcher\\BrandSection.tsx:632 的 grid-rows-[minmax(10rem,42%)_auto_minmax(0,1fr)] 复刻，非运行截图",
+        "没有任何侧栏：工作区 / 运行时收进输入框下方的胶囊行，历史列表整个不放在启动页",
+        "用 minmax(10rem,42%) 顶住呼吸区，替掉了 pt-[18vh] 这类比例内边距"
+      ],
+      "kind": "html",
+      "source": "candidate-04-myagents-fullwidth.html"
+    }
+  ]
+}

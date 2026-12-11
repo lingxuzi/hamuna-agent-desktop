@@ -1,0 +1,25 @@
+[
+  {
+    "file": "page-1440x900.png",
+    "state": null,
+    "size": "1440x900",
+    "zoom": 1,
+    "issues": [
+      "加载错误：Failed to load resource: the server responded with a status of 404 (Not Found) http://localhost:5173/favicon.ico"
+    ]
+  },
+  {
+    "file": "page-1280x800.png",
+    "state": null,
+    "size": "1280x800",
+    "zoom": 1,
+    "issues": []
+  },
+  {
+    "file": "page-1440x600.png",
+    "state": null,
+    "size": "1440x600",
+    "zoom": 1,
+    "issues": []
+  }
+]

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>能力 01 · 功能仪表台</title>
+<style>
+  :root{
+    --paper:#faf6ee; --paper-elevated:#fffcf7; --paper-inset:#e8dccf;
+    --ink:#1c1612; --ink-secondary:#2e2825; --ink-muted:#6f6156; --ink-subtle:#a69a90; --ink-faint:#c4b8ad;
+    --accent-warm:#c26d3a; --accent-warm-subtle:rgba(194,109,58,.08); --accent-warm-muted:rgba(194,109,58,.15);
+    --line:rgb(28 22 18/.10); --line-subtle:rgb(28 22 18/.06); --line-strong:rgb(28 22 18/.18);
+    --sh-xs:0 1px 2px rgb(28 22 18/.05); --sh-sm:0 2px 8px rgb(28 22 18/.08); --sh-md:0 8px 24px rgb(28 22 18/.12);
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+  body{min-height:100vh;background:var(--paper);color:var(--ink);
+    font:400 15px/1.6 -apple-system,"PingFang SC","Noto Sans SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;
+    /* 层次第一层：极淡的暖光 + 纸纹，避免大面积平涂 */
+    background-image:
+      radial-gradient(1100px 620px at 82% -12%, rgba(194,109,58,.10) 0%, rgba(194,109,58,0) 58%),
+      radial-gradient(820px 520px at -8% 108%, rgba(120,150,140,.09) 0%, rgba(120,150,140,0) 55%);}
+
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 40px 44px}
+
+  /* ── 顶栏：产品名退到一行，位置固定 ── */
+  .top{display:flex;align-items:center;gap:14px;margin-bottom:26px}
+  .mk{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;letter-spacing:.01em}
+  .mk i{width:7px;height:7px;border-radius:2px;background:var(--accent-warm);display:block}
+  .top .who{margin-left:auto;font-size:13px;color:var(--ink-muted)}
+
+  /* ── 第一排：输入框降级为一行，不再是主角 ── */
+  .ask{display:flex;align-items:center;gap:10px;background:var(--paper-elevated);
+    border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh-sm);
+    padding:13px 15px;margin-bottom:24px}
+  .ask .ph{flex:1;font-size:15px;color:var(--ink-subtle)}
+  .ask .k{font-size:12.5px;color:var(--ink-muted);padding:5px 10px;border-radius:7px;
+    background:var(--paper-inset);display:inline-flex;gap:6px;align-items:center}
+  .ask .go{width:30px;height:30px;border-radius:8px;background:var(--ink);color:var(--paper);
+    display:grid;place-items:center;font-size:13px;flex:none}
+
+  /* ── 能力模块 ── */
+  .sech{display:flex;align-items:baseline;gap:10px;margin:0 2px 11px}
+  .sech h2{font-size:11.5px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-subtle)}
+  .sech .ln{flex:1;height:1px;background:var(--line-subtle)}
+  .sech .m{font-size:12px;color:var(--ink-subtle)}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .mod{background:var(--paper-elevated);border:1px solid var(--line);border-radius:14px;
+    padding:16px 17px 15px;box-shadow:var(--sh-xs);position:relative;overflow:hidden}
+  .mod:hover{box-shadow:var(--sh-sm)}
+  .mod .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .mod .ic{width:24px;height:24px;border-radius:7px;background:var(--paper-inset);
+    display:grid;place-items:center;font-size:12px;color:var(--ink-secondary);flex:none}
+  .mod .nm{font-size:13.5px;font-weight:600;color:var(--ink-secondary)}
+  .mod .st{margin-left:auto;font-size:11.5px;padding:2px 8px;border-radius:20px;
+    background:var(--accent-warm-subtle);color:var(--accent-warm);font-weight:600}
+  .mod .st.quiet{background:var(--paper-inset);color:var(--ink-muted);font-weight:500}
+  /* 读数：等宽数字 —— 层次靠对齐，不靠字号 */
+  .rd{display:flex;align-items:baseline;gap:6px}
+  .rd b{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+  .rd span{font-size:12.5px;color:var(--ink-muted)}
+  .sub{margin-top:9px;font-size:12.5px;color:var(--ink-muted)}
+  .sub em{font-style:normal;color:var(--ink-secondary);font-weight:500}
+
+  /* 刻度条：把「量」画成看得见的长度 */
+  .meter{margin-top:11px;height:5px;border-radius:3px;background:var(--paper-inset);overflow:hidden;
+    position:relative}
+  .meter i{display:block;height:100%;background:var(--accent-warm);border-radius:3px}
+  .ticks{margin-top:6px;display:flex;justify-content:space-between;
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-faint)}
+
+  /* 次要行：能力列表，密度更低 */
+  .rows{margin-top:14px;background:var(--paper-elevated);border:1px solid var(--line);
+    border-radius:14px;box-shadow:var(--sh-xs);overflow:hidden}
+  .r{display:flex;align-items:center;gap:11px;padding:11px 16px;border-bottom:1px solid var(--line-subtle)}
+  .r:last-child{border-bottom:0}
+  .r .n{font-size:14px;color:var(--ink)}
+  .r .p{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-subtle)}
+  .r .go2{font-size:12.5px;color:var(--ink-muted);padding:4px 9px;border-radius:7px;
+    background:var(--paper-inset)}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-warm);flex:none}
+  .dot.off{background:var(--ink-faint)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span class="mk"><i></i>HamunaAgent</span>
+    <span class="who">hmcz · Pro</span>
+  </div>
+
+  <div class="ask">
+    <span class="ph">今天，想干点啥？</span>
+    <span class="k">◧ hamuna-desktop ⌃</span>
+    <span class="k">⚡ 行动 ⌃</span>
+    <span class="go">➤</span>
+  </div>
+
+  <div class="sech"><h2>用量与调度</h2><span class="ln"></span><span class="m">今天</span></div>
+  <div class="grid">
+    <div class="mod">
+      <div class="hd"><span class="ic">◔</span><span class="nm">Token 消耗</span><span class="st">本周</span></div>
+      <div class="rd"><b>42.8K</b><span>/ 128K 上限</span></div>
+      <div class="meter"><i style="width:33%"></i></div>
+      <div class="ticks"><span>0</span><span>64K</span><span>128K</span></div>
+      <div class="sub">按当前速度还能用 <em>18 天</em></div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">◷</span><span class="nm">Cron 代办</span><span class="st">运行中</span></div>
+      <div class="rd"><b>2</b><span>个任务</span></div>
+      <div class="sub">下次 <em>14:30</em> · 每 30 分钟巡检仓库</div>
+      <div class="sub">另 1 个已停止 · <em>查看全部</em></div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">◇</span><span class="nm">Agent</span><span class="st quiet">3 个可用</span></div>
+      <div class="rd"><b>2</b><span>个运行中</span></div>
+      <div class="sub">builtin · claude-haiku-4-5</div>
+      <div class="sub">上次完成 <em>2 分钟前</em></div>
+    </div>
+  </div>
+
+  <div class="sech" style="margin-top:26px"><h2>知识与工具</h2><span class="ln"></span><span class="m">共 17 项</span></div>
+  <div class="grid">
+    <div class="mod">
+      <div class="hd"><span class="ic">⌸</span><span class="nm">知识库</span><span class="st quiet">已索引</span></div>
+      <div class="rd"><b>12</b><span>个文档</span></div>
+      <div class="sub">上次索引 <em>今天 09:12</em></div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">✦</span><span class="nm">小程序</span><span class="st quiet">5 个已装</span></div>
+      <div class="rd"><b>2</b><span>个更新可用</span></div>
+      <div class="sub">财务看板 · 翻译助手 已更新</div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">◧</span><span class="nm">工作区</span><span class="st quiet">3 个</span></div>
+      <div class="rd"><b>1</b><span>个运行中</span></div>
+      <div class="sub">hamuna-desktop · main</div>
+    </div>
+  </div>
+
+  <div class="sech" style="margin-top:26px"><h2>待处理</h2><span class="ln"></span><span class="m">4 条</span></div>
+  <div class="rows">
+    <div class="r"><span class="dot"></span><span class="n">定时任务 PRD 0.2.7 需要你确认执行范围</span><span class="p">12 分钟前</span><span class="go2">处理</span></div>
+    <div class="r"><span class="dot"></span><span class="n">广电 provider 余额不足，充值后才能继续</span><span class="p">1 小时前</span><span class="go2">去充值</span></div>
+    <div class="r"><span class="dot off"></span><span class="n">知识库索引完成，新增 4 个文档</span><span class="p">今天 09:12</span><span class="go2">查看</span></div>
+    <div class="r"><span class="dot off"></span><span class="n">小程序「财务看板」有新版本</span><span class="p">昨天</span><span class="go2">更新</span></div>
+  </div>
+</div>
+</body>
+</html>

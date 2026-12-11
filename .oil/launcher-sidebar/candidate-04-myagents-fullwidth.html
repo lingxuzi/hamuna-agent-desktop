@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>方向 04 · MyAgents 全宽单栏</title>
+<style>
+  :root{
+    --paper:#faf6ee; --paper-elevated:#fffcf7; --paper-inset:#e8dccf;
+    --ink:#1c1612; --ink-secondary:#2e2825; --ink-muted:#6f6156; --ink-subtle:#a69a90; --ink-faint:#c4b8ad;
+    --accent-warm:#c26d3a; --accent-warm-subtle:rgba(194,109,58,.08); --accent-warm-muted:rgba(194,109,58,.15);
+    --button-primary-bg:#111111; --button-primary-text:#fff;
+    --line:rgb(28 22 18/.10); --line-subtle:rgb(28 22 18/.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+  body{background:var(--paper);color:var(--ink);
+    font:400 15px/1.6 -apple-system,"PingFang SC","Noto Sans SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .app{height:100vh;overflow:hidden}
+
+  /* Reconstructed from D:\MyAgents\src\renderer\components\launcher\BrandSection.tsx:632
+     — three-row grid, NO side rail at all: 42% breathing / wordmark / input */
+  .hero{position:relative;display:grid;height:100%;width:100%;
+    grid-template-rows:minmax(10rem,42%) auto minmax(0,1fr);
+    justify-items:center;padding:0 48px}
+
+  /* mode segment is out of flow, absolutely at top */
+  .modeseg{position:absolute;inset-inline:0;top:24px;display:flex;justify-content:center;z-index:10}
+  .seg{display:inline-flex;gap:2px;background:var(--paper-inset);border-radius:9px;padding:3px}
+  .seg span{padding:6px 16px;border-radius:7px;font-size:14px;color:var(--ink-muted)}
+  .seg span.on{background:var(--paper-elevated);color:var(--ink);font-weight:600;
+    box-shadow:0 1px 2px rgb(28 22 18/.07)}
+
+  /* row 1 — brand group, bottom-aligned on the anchor line */
+  .brand{display:flex;min-height:0;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:32px}
+  .word{font-size:52px;font-weight:300;letter-spacing:-.022em;line-height:1.05}
+  .word b{font-weight:650}
+  .sq{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--accent-warm);
+    margin-right:11px;margin-bottom:.18em}
+  .slogan{margin-top:12px;font-size:15px;color:var(--ink-muted)}
+
+  /* row 2 — input, max-w-640 */
+  .inputwrap{width:100%;max-width:640px}
+  .composer{background:var(--paper-elevated);border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 1px 3px rgb(28 22 18/.05)}
+  .ta{padding:18px 20px 6px;font-size:16px;color:var(--ink-subtle)}
+  .bar{display:flex;align-items:center;gap:4px;padding:6px 12px 12px}
+  .tool{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;font-size:14px;color:var(--ink-muted)}
+  .model{margin-left:auto;font-size:14px;color:var(--ink-muted);padding:6px 10px;border-radius:8px}
+  .send{width:32px;height:32px;border-radius:8px;background:var(--button-primary-bg);color:#fff;
+    display:grid;place-items:center;font-size:14px}
+
+  /* row 3 — context row hangs below the input, out of the anchor */
+  .ctxrow{margin-top:14px;display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:9px;
+    font-size:13.5px;color:var(--ink-muted);border:1px solid var(--line);background:var(--paper-elevated)}
+  .chip b{color:var(--ink-secondary);font-weight:600}
+  .hint{width:100%;text-align:center;font-size:13px;color:var(--ink-muted);margin-top:16px}
+  .hint a{color:var(--accent-warm);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="hero">
+    <div class="modeseg">
+      <div class="seg"><span class="on">对话</span><span>记录</span></div>
+    </div>
+
+    <div class="brand">
+      <h1 class="word"><span class="sq"></span>My<b>Agents</b></h1>
+      <p class="slogan">每个人都应享受智能的推荐感，欢迎来到语法随的世界</p>
+    </div>
+
+    <div class="inputwrap">
+      <div class="composer">
+        <div class="ta">今天，想干点啥？</div>
+        <div class="bar">
+          <span class="tool">＋</span><span class="tool">⚡ 行动</span><span class="tool">🔧 工具</span><span class="tool">◷ 定时</span>
+          <span class="model">claude-haiku-4-5 ⌃</span><span class="send">➤</span>
+        </div>
+      </div>
+      <div class="ctxrow">
+        <span class="chip">◧ <b>hamuna-desktop</b> ⌃</span>
+        <span class="chip">＋ 选择工作区</span>
+        <span class="chip">⌁ builtin</span>
+      </div>
+      <p class="hint">✦ 只需一步，即刻开启 AI 之旅 — <a>配置模型供应商 →</a></p>
+    </div>
+  </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>方向 03 · 窄栏 + 画布</title>
+<style>
+  :root{
+    --paper:#faf6ee; --paper-elevated:#fffcf7; --paper-inset:#e8dccf;
+    --ink:#1c1612; --ink-secondary:#2e2825; --ink-muted:#6f6156; --ink-subtle:#a69a90; --ink-faint:#c4b8ad;
+    --accent-warm:#c26d3a; --accent-warm-subtle:rgba(194,109,58,.08); --accent-warm-muted:rgba(194,109,58,.15);
+    --button-primary-bg:#b05e2d; --button-primary-text:#fff;
+    --line:rgb(28 22 18/.10); --line-subtle:rgb(28 22 18/.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);
+    font:400 15px/1.6 -apple-system,"PingFang SC","Noto Sans SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .app{display:grid;grid-template-columns:196px 1fr;height:100vh;overflow:hidden}
+
+  /* deliberately narrow rail: icon + short name only */
+  .rail{background:var(--paper-inset);display:flex;flex-direction:column;min-height:0}
+  .rail-head{padding:16px 14px 10px;display:flex;align-items:center;gap:7px}
+  .rail-head .mk{width:18px;height:18px;border-radius:4px;background:var(--accent-warm);flex:none}
+  .rail-head b{font-size:14px;font-weight:600;letter-spacing:.01em}
+  .rail-scroll{flex:1;min-height:0;overflow:hidden;padding:0 8px}
+  .grp{margin-bottom:14px}
+  .grp-h{padding:0 6px 5px;font-size:10.5px;font-weight:600;letter-spacing:.09em;
+    text-transform:uppercase;color:var(--ink-subtle)}
+  .item{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:6px;font-size:13px;color:var(--ink-muted)}
+  .item .gl{width:16px;text-align:center;font-size:12px;flex:none}
+  .item .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item.on{background:var(--paper-elevated);color:var(--ink);font-weight:600;
+    box-shadow:0 1px 2px rgb(28 22 18/.06)}
+
+  /* canvas keeps the brand warmth, left-aligned */
+  .canvas{display:flex;flex-direction:column;min-width:0;height:100vh}
+  .cbody{flex:1;min-height:0;overflow:hidden;padding:52px 56px 0;display:flex;flex-direction:column}
+  .hero{display:flex;align-items:center;gap:11px}
+  .hero .sq{width:11px;height:11px;border-radius:3px;background:var(--accent-warm)}
+  .hero h1{font-size:44px;font-weight:300;letter-spacing:-.02em;line-height:1.05}
+  .hero .sq + h1 b{font-weight:600}
+  .slogan{margin:10px 0 0 22px;font-size:15.5px;color:var(--ink-muted)}
+  .composer{margin:30px 0 0 22px;max-width:700px;background:var(--paper-elevated);
+    border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 3px rgb(28 22 18,.05)}
+  .ta{padding:17px 20px 6px;font-size:16px;color:var(--ink-subtle)}
+  .bar{display:flex;align-items:center;gap:4px;padding:6px 12px 12px}
+  .tool{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;font-size:14px;color:var(--ink-muted)}
+  .model{margin-left:auto;font-size:14px;color:var(--ink-muted);padding:6px 10px;border-radius:8px}
+  .send{width:32px;height:32px;border-radius:8px;background:var(--button-primary-bg);color:#fff;display:grid;place-items:center;font-size:14px}
+
+  /* below: a quiet two-column index, not a tile grid */
+  .cols{margin:34px 0 0 22px;display:grid;grid-template-columns:1fr 1fr;gap:44px;max-width:820px}
+  .col h3{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--ink-subtle);padding-bottom:8px;border-bottom:1px solid var(--line-subtle)}
+  .li{display:flex;align-items:baseline;gap:10px;padding:9px 2px;font-size:14px;color:var(--ink-secondary)}
+  .li .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .li .m{margin-left:auto;font-size:12px;color:var(--ink-subtle);flex:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail">
+    <div class="rail-head"><span class="mk"></span><b>Hamuna</b></div>
+    <div class="rail-scroll">
+      <div class="grp">
+        <div class="grp-h">工作区</div>
+        <div class="item on"><span class="gl">◧</span><span class="nm">hamuna-desktop</span></div>
+        <div class="item"><span class="gl">◧</span><span class="nm">design-system</span></div>
+        <div class="item"><span class="gl">◧</span><span class="nm">finance-term</span></div>
+        <div class="item"><span class="gl">◧</span><span class="nm">kb-research</span></div>
+      </div>
+      <div class="grp">
+        <div class="grp-h">最近</div>
+        <div class="item"><span class="gl">◷</span><span class="nm">修复 tab 溢出</span></div>
+        <div class="item"><span class="gl">◷</span><span class="nm">composer 评审</span></div>
+        <div class="item"><span class="gl">◷</span><span class="nm">token 对齐</span></div>
+      </div>
+      <div class="grp">
+        <div class="grp-h">视图</div>
+        <div class="item"><span class="gl">⚙</span><span class="nm">设置</span></div>
+        <div class="item"><span class="gl">✦</span><span class="nm">小程序</span></div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="canvas">
+    <div class="cbody">
+      <div class="hero"><span class="sq"></span><h1>Hamuna<b>Agent</b></h1></div>
+      <p class="slogan">每个人都应享受智能的推荐感，欢迎来到语法随的世界</p>
+
+      <div class="composer">
+        <div class="ta">今天，想干点啥？</div>
+        <div class="bar">
+          <span class="tool">＋</span><span class="tool">⚡ 行动</span><span class="tool">🔧 工具</span><span class="tool">◷ 定时</span>
+          <span class="model">claude-haiku-4-5 ⌃</span><span class="send">➤</span>
+        </div>
+      </div>
+
+      <div class="cols">
+        <div class="col">
+          <h3>最近会话</h3>
+          <div class="li"><span class="t">修复 tab 溢出</span><span class="m">2 分钟前</span></div>
+          <div class="li"><span class="t">composer 密度评审</span><span class="m">昨天</span></div>
+          <div class="li"><span class="t">主题 token 对齐</span><span class="m">3 天前</span></div>
+          <div class="li"><span class="t">定时任务 PRD</span><span class="m">上周</span></div>
+        </div>
+        <div class="col">
+          <h3>快捷</h3>
+          <div class="li"><span class="t">从模板创建工作区</span></div>
+          <div class="li"><span class="t">添加本地文件夹</span></div>
+          <div class="li"><span class="t">知识库 · 12 个文档</span></div>
+          <div class="li"><span class="t">配置模型供应商</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "lang": "zh",
+  "project": "HamunaAgent Launcher",
+  "brief": "第 02 轮。上一轮三张侧栏候选全部被否，原因是「太平、缺质感层次」，并且没有突出功能。这一轮换轴：启动页不再以 wordmark + 输入框为主角，改成能力直给的控制台 —— 知识库、小程序、Agent、Token 消耗、Cron 代办任务各占一个可读数的位置。层次来自真实读数（用量、剩余天数、下次执行时间、索引数）和两级表面，不来自加装饰。三张共用同一份数据，只差构图。",
+  "round": "02",
+  "candidates": [
+    {
+      "id": "capability-console",
+      "name": "功能仪表台",
+      "concept": "输入框降级成顶部一行，能力模块才是主角；每个模块给一个能一眼读懂的数。",
+      "typography": "读数一律等宽（--font-code）26px/600，模块名 13.5px/600，辅助行 12.5px —— 层级靠字族切换和对齐，不靠字号堆叠",
+      "palette": ["#faf6ee", "#fffcf7", "#c26d3a"],
+      "traits": [
+        "两层模块分组：用量与调度（Token / Cron / Agent）+ 知识与工具（知识库 / 小程序 / 工作区）",
+        "Token 用刻度条把「量」画成长度，标 0 / 64K / 128K 三档",
+        "底部「待处理」清单承接需要你动手的事，是唯一带强调色的地方",
+        "整页无空白区，1280×900 下底部余量约 60px"
+      ],
+      "kind": "html",
+      "source": "candidate-05-capability-console.html"
+    },
+    {
+      "id": "rail-capability-panel",
+      "name": "侧栏 + 能力面板",
+      "concept": "保留左侧导航栏，但每项带实时计数；右侧是能力总览，顶部两块大读数。",
+      "typography": "大读数 38px 等宽，分区标题 11.5px 大写字距展开 —— 字号落差最大的一张，最像仪表盘",
+      "palette": ["#faf6ee", "#fffcf7", "#e8dccf"],
+      "traits": [
+        "侧栏每行右侧带等宽计数（Token 42.8K、知识库 12、小程序 5），不用进面板就知道状态",
+        "Token 与 Cron 是两块不对等的大卡（1.35fr : 1fr），Agent / 知识库 / 小程序 / 工作区 降为四张小卡",
+        "已知短板：1280×900 下右侧下方 42% 是空的，现在只有 6 个能力撑不满"
+      ],
+      "kind": "html",
+      "source": "candidate-06-rail-capability-panel.html"
+    },
+    {
+      "id": "today-ledger",
+      "name": "今日台账",
+      "concept": "把启动页当成一张有日期的单据，能力是台账行，不是卡片。",
+      "typography": "全页仅两级：台账标题 21px/650 与行标题 14.5px/500，读数 15px 等宽右对齐 —— 最克制，字号几乎不参与层级",
+      "palette": ["#faf6ee", "#fffcf7", "#a69a90"],
+      "traits": [
+        "文档感最强：整页是一张带 --theme-shadow-md 的单据，有日期抬头、右侧工单号式署名",
+        "顶部一条四格横向状态带，四个数等宽对齐，作为整页唯一的密集处",
+        "能力是行不是卡：靠分隔线、右对齐读数和右侧动作按钮建立秩序",
+        "已知短板：860px 版心在 1280 宽下两侧和下方留白很大"
+      ],
+      "kind": "html",
+      "source": "candidate-07-today-ledger.html"
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>05 定稿 · 功能仪表台（保留原输入区）</title>
+<style>
+  :root{
+    --paper:#faf6ee; --paper-elevated:#fffcf7; --paper-inset:#e8dccf;
+    --ink:#1c1612; --ink-secondary:#2e2825; --ink-muted:#6f6156; --ink-subtle:#a69a90; --ink-faint:#c4b8ad;
+    --accent-warm:#c26d3a; --accent-warm-subtle:rgba(194,109,58,.08);
+    --button-primary-bg:#b05e2d; --button-primary-text:#fff;
+    --line:rgb(28 22 18/.10); --line-subtle:rgb(28 22 18/.06);
+    --sh-xs:0 1px 2px rgb(28 22 18/.05); --sh-sm:0 2px 8px rgb(28 22 18/.08); --sh-md:0 8px 24px rgb(28 22 18/.12);
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+  body{min-height:100vh;background:var(--paper);color:var(--ink);
+    font:400 15px/1.6 -apple-system,"PingFang SC","Noto Sans SC","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(1100px 620px at 82% -12%, rgba(194,109,58,.10) 0%, rgba(194,109,58,0) 58%),
+      radial-gradient(820px 520px at -8% 108%, rgba(120,150,140,.09) 0%, rgba(120,150,140,0) 55%);}
+  .wrap{max-width:1060px;margin:0 auto;padding:30px 40px 40px}
+
+  .top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .mk{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:650}
+  .mk i{width:7px;height:7px;border-radius:2px;background:var(--accent-warm);display:block}
+  .top .who{margin-left:auto;font-size:12.5px;color:var(--ink-muted)}
+
+  /* ══ 输入区：完全照搬现有 SimpleChatInput(mode="launcher")，未做任何改动 ══ */
+  .inputwrap{width:100%;max-width:640px;margin:0 auto 26px}
+  .composer{background:var(--paper-elevated);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--sh-md)}
+  .ta{padding:18px 20px 6px;font-size:16px;color:var(--ink-subtle);min-height:58px}
+  .bar{display:flex;align-items:center;gap:4px;padding:6px 12px 12px}
+  .tool{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;
+    font-size:14px;color:var(--ink-muted)}
+  .model{margin-left:auto;font-size:14px;color:var(--ink-muted);padding:6px 10px;border-radius:8px;
+    max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .send{width:32px;height:32px;border-radius:8px;background:var(--button-primary-bg);
+    color:var(--button-primary-text);display:grid;place-items:center;font-size:14px;flex:none}
+  /* 输入框下方原有那一行：工作区胶囊 + 模型供应商引导 —— 保持绝对定位原样 */
+  .below{display:flex;align-items:center;gap:14px;margin-top:12px;padding-left:4px}
+  .chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:9px;
+    font-size:13.5px;color:var(--ink-muted);background:var(--paper-elevated);border:1px solid var(--line)}
+  .chip b{color:var(--ink-secondary);font-weight:600}
+  .hint{font-size:13px;color:var(--ink-muted);display:inline-flex;align-items:center;gap:7px}
+  .hint a{color:var(--accent-warm);text-decoration:none}
+
+  /* ══ 能力模块 ══ */
+  .sech{display:flex;align-items:baseline;gap:10px;margin:0 2px 10px}
+  .sech h2{font-size:11.5px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-subtle)}
+  .sech .ln{flex:1;height:1px;background:var(--line-subtle)}
+  .sech .m{font-size:12px;color:var(--ink-subtle)}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+  .mod{background:var(--paper-elevated);border:1px solid var(--line);border-radius:14px;
+    padding:15px 16px 14px;box-shadow:var(--sh-xs)}
+  .mod .hd{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+  .mod .ic{width:24px;height:24px;border-radius:7px;background:var(--paper-inset);
+    display:grid;place-items:center;font-size:12px;color:var(--ink-secondary);flex:none}
+  .mod .nm{font-size:13.5px;font-weight:600;color:var(--ink-secondary)}
+  .mod .st{margin-left:auto;font-size:11.5px;padding:2px 8px;border-radius:20px;
+    background:var(--accent-warm-subtle);color:var(--accent-warm);font-weight:600}
+  .mod .st.q{background:var(--paper-inset);color:var(--ink-muted);font-weight:500}
+  .rd{display:flex;align-items:baseline;gap:6px}
+  .rd b{font-family:var(--mono);font-size:25px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+  .rd span{font-size:12.5px;color:var(--ink-muted)}
+  .meter{margin-top:10px;height:5px;border-radius:3px;background:var(--paper-inset);overflow:hidden}
+  .meter i{display:block;height:100%;background:var(--accent-warm)}
+  .ticks{margin-top:5px;display:flex;justify-content:space-between;
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-faint)}
+  .sub{margin-top:8px;font-size:12.5px;color:var(--ink-muted)}
+  .sub em{font-style:normal;color:var(--ink-secondary);font-weight:500}
+
+  /* 底部两列：待处理 + 最近会话（右栏搬来的内容，不删） */
+  .two{display:grid;grid-template-columns:1.15fr 1fr;gap:13px;margin-top:24px}
+  .panel{background:var(--paper-elevated);border:1px solid var(--line);border-radius:14px;
+    box-shadow:var(--sh-xs);overflow:hidden}
+  .ph{display:flex;align-items:center;gap:9px;padding:12px 15px;border-bottom:1px solid var(--line-subtle)}
+  .ph .g{font-size:12px;color:var(--ink-secondary)}
+  .ph .n{font-size:12.5px;font-weight:600;color:var(--ink-secondary)}
+  .ph .c{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--ink-subtle)}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 15px;border-bottom:1px solid var(--line-subtle)}
+  .row:last-child{border-bottom:0}
+  .row .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-warm);flex:none}
+  .row .dot.off{background:var(--ink-faint)}
+  .row .t{font-size:13.5px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .m{margin-left:auto;font-size:11.5px;color:var(--ink-subtle);flex:none;font-family:var(--mono)}
+  .row .a{font-size:12px;color:var(--ink-muted);background:var(--paper-inset);
+    padding:4px 9px;border-radius:7px;flex:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span class="mk"><i></i>HamunaAgent</span>
+    <span class="who">hmcz · Pro</span>
+  </div>
+
+  <!-- 输入区：原样 -->
+  <div class="inputwrap">
+    <div class="composer">
+      <div class="ta">今天，想干点啥？</div>
+      <div class="bar">
+        <span class="tool">＋</span><span class="tool">⚡ 行动 ⌃</span><span class="tool">🔧 工具</span><span class="tool">◷ 定时</span>
+        <span class="model">claude-haiku-4-5 ⌃</span><span class="send">➤</span>
+      </div>
+    </div>
+    <div class="below">
+      <span class="chip">◧ <b>hamuna-desktop</b> ⌃</span>
+      <span class="hint">✦ 只需一步，即刻开启 AI 之旅 — <a>配置模型供应商 →</a></span>
+    </div>
+  </div>
+
+  <div class="sech"><h2>用量与调度</h2><span class="ln"></span><span class="m">今天</span></div>
+  <div class="grid3">
+    <div class="mod">
+      <div class="hd"><span class="ic">◔</span><span class="nm">Token 消耗</span><span class="st">近 7 天</span></div>
+      <div class="rd"><b>42.8K</b><span>token</span></div>
+      <div class="meter"><i style="width:33%"></i></div>
+      <div class="ticks"><span>0</span><span>64K</span><span>128K</span></div>
+      <div class="sub">覆盖 <em>3</em> 个供应商 · 最贵一次 <em>6.2K</em></div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">◷</span><span class="nm">Cron 代办任务</span><span class="st">运行中</span></div>
+      <div class="rd"><b>2</b><span>个任务</span></div>
+      <div class="sub">下次 <em>14:30</em> · 仓库巡检 每 30 分钟</div>
+      <div class="sub">另 <em>1</em> 个已停止</div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">◇</span><span class="nm">Agent</span><span class="st q">3 个可用</span></div>
+      <div class="rd"><b>2</b><span>个运行中</span></div>
+      <div class="sub">builtin · claude-haiku-4-5</div>
+      <div class="sub">上次完成 <em>2 分钟前</em></div>
+    </div>
+  </div>
+
+  <div class="sech" style="margin-top:22px"><h2>知识与工具</h2><span class="ln"></span><span class="m">共 17 项</span></div>
+  <div class="grid3">
+    <div class="mod">
+      <div class="hd"><span class="ic">⌸</span><span class="nm">知识库</span><span class="st q">已索引</span></div>
+      <div class="rd"><b>12</b><span>个文档</span></div>
+      <div class="sub">上次索引 <em>今天 09:12</em></div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">✦</span><span class="nm">小程序</span><span class="st">2 个可更新</span></div>
+      <div class="rd"><b>5</b><span>个已装</span></div>
+      <div class="sub">财务看板 · 翻译助手 已更新</div>
+    </div>
+    <div class="mod">
+      <div class="hd"><span class="ic">◧</span><span class="nm">工作区</span><span class="st q">3 个</span></div>
+      <div class="rd"><b>1</b><span>个运行中</span></div>
+      <div class="sub">hamuna-desktop · main 干净</div>
+    </div>
+  </div>
+
+  <!-- 右栏搬来的内容，不删 -->
+  <div class="two">
+    <div class="panel">
+      <div class="ph"><span class="g">◔</span><span class="n">待处理</span><span class="c">2 条要紧</span></div>
+      <div class="row"><span class="dot"></span><span class="t">定时任务 PRD 0.2.7 需要你确认执行范围</span><span class="m">12 分钟前</span><span class="a">处理</span></div>
+      <div class="row"><span class="dot"></span><span class="t">广电 provider 余额不足，充值后才能继续</span><span class="m">1 小时前</span><span class="a">去充值</span></div>
+      <div class="row"><span class="dot off"></span><span class="t">知识库索引完成，新增 4 个文档</span><span class="m">今天 09:12</span><span class="a">查看</span></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="g">◷</span><span class="n">最近会话</span><span class="c">12</span></div>
+      <div class="row"><span class="dot"></span><span class="t">修复 tab 溢出</span><span class="m">2 分钟前</span></div>
+      <div class="row"><span class="dot off"></span><span class="t">composer 密度评审</span><span class="m">昨天</span></div>
+      <div class="row"><span class="dot off"></span><span class="t">主题 token 对齐</span><span class="m">3 天前</span></div>
+      <div class="row"><span class="dot off"></span><span class="t">定时任务 PRD 0.2.7</span><span class="m">上周</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
