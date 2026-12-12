@@ -600,26 +600,37 @@ function CronTimeline({ entries }: { entries: CronTimelineEntry[] }) {
                         type="button"
                         onClick={() => toggle(entry.task.id)}
                         aria-expanded={!collapsed.has(entry.task.id)}
-                        className="flex w-full items-baseline gap-2 rounded-md text-left"
+                        className="flex w-full flex-col gap-0.5 rounded-md text-left"
                     >
-                        <span
-                            aria-hidden="true"
-                            className="grid h-[18px] w-[18px] shrink-0 translate-y-[3px] place-items-center rounded-full text-xs font-semibold text-white"
-                            style={{ background: badgeColorFor(entry.task.id.length + entry.name.charCodeAt(0)) }}
-                        >
-                            {entry.name.slice(0, 1).toUpperCase()}
+                        {/* Two lines, not one: the mockup's task names are short and its
+                            workspace names are one word, but a real workspace is
+                            "hamuna-agent-desktop" — on a single line the task name got
+                            squeezed to "Me…". The task name is the subject, so it gets
+                            its own line and the meta (workspace · last run) sits below. */}
+                        <span className="flex items-center gap-2">
+                            <span
+                                aria-hidden="true"
+                                className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-xs font-semibold text-white"
+                                style={{ background: badgeColorFor(entry.task.id.length + entry.name.charCodeAt(0)) }}
+                            >
+                                {entry.name.slice(0, 1).toUpperCase()}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
+                                {entry.name}
+                            </span>
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
-                            {entry.name}
+                        <span className="flex items-baseline gap-2 pl-[26px]">
+                            <span className="min-w-0 flex-1 truncate text-xs text-[var(--ink-muted)]">
+                                {entry.workspace}
+                            </span>
+                            <span className="shrink-0 font-mono text-xs text-[var(--ink-muted)]">
+                                {formatRunTime(entry.runs[0].ts)}
+                            </span>
+                            <ChevronRight
+                                className={`h-3 w-3 shrink-0 translate-y-[2px] text-[var(--ink-muted)] transition-transform ${collapsed.has(entry.task.id) ? '' : 'rotate-90'}`}
+                                aria-hidden="true"
+                            />
                         </span>
-                        <span className="shrink-0 text-xs text-[var(--ink-muted)]">{entry.workspace}</span>
-                        <span className="shrink-0 font-mono text-xs text-[var(--ink-muted)]">
-                            {formatRunTime(entry.runs[0].ts)}
-                        </span>
-                        <ChevronRight
-                            className={`h-3 w-3 shrink-0 self-center text-[var(--ink-muted)] transition-transform ${collapsed.has(entry.task.id) ? '' : 'rotate-90'}`}
-                            aria-hidden="true"
-                        />
                     </button>
                     <div className={`mt-1 flex flex-col ${collapsed.has(entry.task.id) ? 'hidden' : ''}`}>
                         {entry.runs.map(run => (

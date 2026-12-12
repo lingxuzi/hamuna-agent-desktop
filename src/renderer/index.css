@@ -274,16 +274,6 @@
   .talent-layout > [data-talent-side] { overflow: visible; }
 }
 
-/* One scrollbar, not three. Each region used to scroll independently
-   (`.talent-layout` on its own, the side column on its own), which in a
-   ~700px-tall window left the run timeline below the fold with no visible cue
-   that anything was there.
-   `align-content` must stay `start`: with `stretch` the two columns stretch to
-   the scroll container's height and the side column is painted on top of the
-   roster while scrolling. */
-.talent-layout > [data-talent-main] { overflow: visible; }
-.talent-layout > [data-talent-side] { overflow: visible; }
-
 /* The roster row is a fixed-width sandwich (badge + name 190 + status + foot 140
    + gaps). With the sidebar and the 304px side column taking their share, the
    roster sits at ~786px in a 1440px window — there the duty sentence was the
@@ -1311,6 +1301,7 @@ code {
   background: var(--paper-elevated); font-weight: 500; color: var(--ink);
   box-shadow: var(--theme-shadow-xs);
 }
+.global-sidebar .gs-ws-head.archived { cursor: default; color: var(--ink-muted); opacity: 0.6; }
 /* Mockup: a solid colour disc with the workspace's first letter, not a tinted
    circle around a glyph. 20px disc / 10px letter is the mockup's own ratio — the
    Tailwind type ladder starts at 12px, which does not fit a 20px disc. */
@@ -1357,7 +1348,9 @@ code {
 .global-sidebar .gs-sess.current .gs-sess-dot { width: 7px; height: 7px; background: var(--accent); }
 .global-sidebar .gs-sess .launcher-history-row-title-fade {
   font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
+.global-sidebar .gs-sess:hover .launcher-history-row-title-fade { color: var(--ink); }
 .global-sidebar .gs-sess-turns { flex: none; font-size: var(--text-xs); color: var(--ink-muted); }
 
 .global-sidebar .gs-footer { padding: 8px; }

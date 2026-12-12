@@ -74,25 +74,20 @@ export const SidebarWorkspaceRow = memo(function SidebarWorkspaceRow({
           openMenu(e.clientX, e.clientY);
         }}
         aria-disabled={archived || undefined}
-        className={`gs-ws-head group ${
-          archived
-            ? 'cursor-default text-[var(--ink-muted)] opacity-60'
-            : selected
-              ? 'bg-[var(--paper-inset)] font-medium text-[var(--ink)]'
-              : 'text-[var(--ink-secondary)] hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]'
-        }`}
+        className={`gs-ws-head group${archived ? ' archived' : ''}${selected ? ' selected' : ''}`}
         title={project.path}
       >
-        <ChevronRight
-          className={`h-3 w-3 shrink-0 text-[var(--ink-muted)] transition-transform ${expanded ? 'rotate-90' : ''}`}
-          aria-hidden
-        />
         <span className="gs-ws-mark" style={{ background: workspaceAccent(project.id) }} aria-hidden="true">
           {workspaceInitial(label)}
         </span>
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
         {sessionCount > 0 && <span className="gs-ws-count">{sessionCount}</span>}
         {pinned && <Pin className="h-3 w-3 shrink-0 text-[var(--ink-muted)]" />}
+        <ChevronRight
+          className={`h-3 w-3 shrink-0 text-[var(--ink-muted)] transition-transform ${expanded ? 'rotate-90' : ''}`}
+          aria-hidden
+        />
+
         <span
           role="button"
           tabIndex={-1}
