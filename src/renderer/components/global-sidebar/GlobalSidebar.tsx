@@ -12,7 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import Tip from '@/components/Tip';
-import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
+import { workspaceAccent, workspaceInitial } from '@/utils/workspaceAccent';
 import { sortLauncherProjects } from '@/components/launcher/workspaceSort';
 import type { Project } from '@/config/types';
 import { isProjectActiveForUser } from '@/config/types';
@@ -201,8 +201,8 @@ export default memo(function GlobalSidebar({
                     className={`gs-ws-head ${selected ? 'selected' : ''}`}
                     aria-label={label}
                   >
-                    <span className="gs-ws-mark">
-                      <WorkspaceIcon icon={project.icon} size={14} />
+                    <span className="gs-ws-mark" style={{ background: workspaceAccent(project.id) }} aria-hidden="true">
+                      {workspaceInitial(label)}
                     </span>
                   </button>
                 </Tip>

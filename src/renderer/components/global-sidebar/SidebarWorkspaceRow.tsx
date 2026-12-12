@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 
 import { MenuItem } from '@/components/ui/MenuItem';
 import { Popover } from '@/components/ui/Popover';
-import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
+import { workspaceAccent, workspaceInitial } from '@/utils/workspaceAccent';
 import { isProjectArchived, type Project } from '@/config/types';
 import { getFolderName } from '@/types/tab';
 
@@ -87,7 +87,9 @@ export const SidebarWorkspaceRow = memo(function SidebarWorkspaceRow({
           className={`h-3 w-3 shrink-0 text-[var(--ink-muted)] transition-transform ${expanded ? 'rotate-90' : ''}`}
           aria-hidden
         />
-        <span className="gs-ws-mark"><WorkspaceIcon icon={project.icon} size={14} /></span>
+        <span className="gs-ws-mark" style={{ background: workspaceAccent(project.id) }} aria-hidden="true">
+          {workspaceInitial(label)}
+        </span>
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
         {sessionCount > 0 && <span className="gs-ws-count">{sessionCount}</span>}
         {pinned && <Pin className="h-3 w-3 shrink-0 text-[var(--ink-muted)]" />}

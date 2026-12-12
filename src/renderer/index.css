@@ -1305,10 +1305,20 @@ code {
   justify-content: flex-start; padding: 0 8px;
 }
 .global-sidebar .gs-ws-head:hover { background: rgb(255 252 247 / 0.75); color: var(--ink); }
-.global-sidebar .gs-ws-head.selected { background: var(--paper-inset); font-weight: 500; color: var(--ink); }
+/* Same treatment as the current conversation row, so "which workspace am I in"
+   and "which conversation am I in" read as one family. */
+.global-sidebar .gs-ws-head.selected {
+  background: var(--paper-elevated); font-weight: 500; color: var(--ink);
+  box-shadow: var(--theme-shadow-xs);
+}
+/* Mockup: a solid colour disc with the workspace's first letter, not a tinted
+   circle around a glyph. 20px disc / 10px letter is the mockup's own ratio — the
+   Tailwind type ladder starts at 12px, which does not fit a 20px disc. */
 .global-sidebar .gs-ws-mark {
   width: 20px; height: 20px; border-radius: var(--theme-radius-full); flex: none;
   display: grid; place-items: center; overflow: hidden;
+  font-size: 10px; font-weight: 600; line-height: 1;
+  color: #fff;
 }
 .global-sidebar .gs-ws-count { font-size: var(--text-xs); color: var(--ink-muted); }
 
@@ -1324,6 +1334,7 @@ code {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 7px;
   height: 20px; padding: 0; width: 100%; border-radius: var(--theme-radius-sm);
   color: var(--ink-muted); font-size: var(--text-xs); white-space: nowrap;
+  cursor: pointer; user-select: none; text-align: left; overflow: hidden;
   transition: background var(--duration-fast), color var(--duration-fast);
 }
 .global-sidebar[data-global-sidebar-tree-visible='true'] .gs-sess {
@@ -1344,6 +1355,9 @@ code {
   background: var(--accent-primary);
 }
 .global-sidebar .gs-sess.current .gs-sess-dot { width: 7px; height: 7px; background: var(--accent); }
+.global-sidebar .gs-sess .launcher-history-row-title-fade {
+  font-size: var(--text-xs);
+}
 .global-sidebar .gs-sess-turns { flex: none; font-size: var(--text-xs); color: var(--ink-muted); }
 
 .global-sidebar .gs-footer { padding: 8px; }
