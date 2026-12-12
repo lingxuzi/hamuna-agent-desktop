@@ -334,11 +334,12 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                 </button>
             </header>
 
-            {/* 窄窗口（<1280）时右栏落到主区下方 —— 挤在右侧会把工作区路径
-                截掉，而路径正是区分两个员工的关键信息。 */}
-            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pt-4 xl:flex-row xl:gap-8 xl:overflow-visible">
+            {/* 两栏：名册 + 定时任务时间轴。布局用 .talent-layout（index.css）而不是
+                Tailwind 断点 —— 断点依赖 CSS 视口宽度，实测它和窗口宽度对不上时
+                右栏会被推到窗口外而不是折到下方。 */}
+            <div className="talent-layout">
                 {/* 名册 */}
-                <section className="flex min-w-0 flex-1 flex-col" aria-label={t('talent.title')}>
+                <section data-talent-main aria-label={t('talent.title')}>
                     <div className="mb-3 flex flex-wrap gap-1.5">
                         {(['all', 'on', 'off', 'builtin', 'own'] as const)
                             // 计数为 0 的筛选项没有意义（占位还让人以为漏了人）。
@@ -386,7 +387,7 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                 </section>
 
                 {/* 右栏：当前工作区的现状（导航都在左栏，这里不重复） */}
-                <aside className="flex w-full shrink-0 flex-col gap-5 pb-6 xl:w-[304px] xl:overflow-y-auto" aria-label={t('talent.panel.direction')}>
+                <aside data-talent-side aria-label={t('talent.panel.cronRuns')}>
                     <section>
                         <div className="mb-2 flex items-baseline justify-between">
                             <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
@@ -489,7 +490,7 @@ function RosterRow({ entry, onStart, onProfile }: RosterRowProps) {
                 {entry.direction?.positioning || t('talent.card.noDirectionHint')}
             </span>
             {pillars.length > 0 && (
-                <span className="flex max-w-[30%] shrink-0 gap-1.5 overflow-hidden">
+                <span className="talent-row-pillars flex max-w-[30%] shrink-0 gap-1.5 overflow-hidden">
                     {pillars.map(pillar => (
                         <span
                             key={pillar}

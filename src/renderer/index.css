@@ -229,6 +229,36 @@
   clip-path: inset(0 100% 0 0);
 }
 
+/* Talent page: two columns (roster + task timeline). Explicit grid instead of
+   Tailwind breakpoints — the responsive utilities here depended on a viewport
+   measured in CSS px, and when that measurement disagreed with the window the
+   right column was pushed outside the window instead of stacking. */
+.talent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 304px;
+  gap: 32px;
+  min-height: 0;
+  flex: 1;
+  padding: 16px 24px 0;
+  overflow: hidden;
+}
+.talent-layout > [data-talent-main] { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.talent-layout > [data-talent-side] { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; }
+
+@media (max-width: 1100px) {
+  .talent-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .talent-layout > [data-talent-side] { overflow: visible; }
+}
+
+/* The roster row is a fixed-width sandwich (badge + name 190 + status + foot 140
+   + gaps). With the sidebar and the 304px side column taking their share, the
+   roster sits at ~786px in a 1440px window — there the duty sentence was the
+   only shrinkable cell and collapsed to zero, leaving the row reading
+   "Mino · 在岗 · 开工". Pillars are the luxury item, so they go first. */
+@media (max-width: 1400px) {
+  .talent-row-pillars { display: none; }
+}
+
 /* Footer actions in rail mode. The 64px rail cannot hold two 32px buttons
    side by side on the icon axis, so they stack and each centers on it — the
    32px button lands its 16px glyph at x=24, matching the nav rows. */
