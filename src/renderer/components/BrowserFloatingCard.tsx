@@ -162,7 +162,7 @@ export default function BrowserFloatingCard({
     <div
       ref={cardRef}
       style={pos ? { left: pos.left, top: pos.top } : { right: 16, bottom: 16 }}
-      className={`pointer-events-auto fixed flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] shadow-[0_18px_48px_-24px_rgb(24_18_14/0.55)] transition-[width,height] duration-200 ${
+      className={`pointer-events-auto fixed z-[1000] flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] shadow-[0_18px_48px_-24px_rgb(24_18_14/0.55)] transition-[width,height] duration-200 ${
         expanded ? 'h-[68%] w-[min(880px,72vw)]' : 'h-[180px] w-[300px]'
       } ${expanded ? '' : 'cursor-grab active:cursor-grabbing'}`}
     >
@@ -188,9 +188,9 @@ export default function BrowserFloatingCard({
                 // `url` is the seed only; the live URL arrives via
                 // BrowserPanel's `browser:url-changed` event.
                 try {
-                  return new URL(currentUrl || url).hostname || t('shell.split.newTab');
+                  return new URL(currentUrl || url).hostname || t('browserPanel.newTab');
                 } catch {
-                  return t('shell.split.browser');
+                  return t('browserPanel.newTab');
                 }
               })()}
         </span>
@@ -207,14 +207,14 @@ export default function BrowserFloatingCard({
             {expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
         </Tip>
-        <Tip label={t('shell.split.closeBrowser')} position="bottom">
+        <Tip label={t('browserPanel.close')} position="bottom">
           <button
             type="button"
             onClick={(event) => {
               event.stopPropagation();
               onClose();
             }}
-            aria-label={t('shell.split.closeBrowser')}
+            aria-label={t('browserPanel.close')}
             className="flex h-6 w-6 items-center justify-center rounded text-[var(--ink-muted)] transition-colors hover:bg-[var(--paper-inset)] hover:text-[var(--ink)]"
           >
             <X className="h-3.5 w-3.5" />

@@ -39,7 +39,17 @@ export default function ChatBootOverlay({ show = true }: { show?: boolean }) {
 
     return (
         <div
-            className={`absolute inset-0 z-30 flex items-center justify-center bg-[var(--paper-elevated)]/80 backdrop-blur-sm transition-opacity duration-300 ease-out ${show ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+            // The blur is applied ONLY while visible. A `backdrop-filter` element
+            // that stays in the DOM (even at opacity 0) keeps a backdrop root
+            // alive over the whole conversation column — and an OS-level child
+            // webview (the embedded browser card) is not part of the parent's
+            // backdrop sampling, so the chat text showed straight through the
+            // browser card whenever it overlapped the conversation area.
+            className={`absolute inset-0 z-30 flex items-center justify-center transition-opacity duration-300 ease-out ${
+                show
+                    ? 'bg-[var(--paper-elevated)]/80 opacity-100 backdrop-blur-sm'
+                    : 'pointer-events-none opacity-0'
+            }`}
         >
             <div className="flex flex-col items-center gap-3">
                 <Loader2 className="h-6 w-6 animate-spin text-[var(--ink-muted)]" />

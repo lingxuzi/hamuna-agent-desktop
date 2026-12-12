@@ -128,8 +128,8 @@ const AgentStatusPanel = memo(function AgentStatusPanel({ containerRef, onJumpTo
     // 长大、cron status bar）也不再让 Todo 偏离 queue。
     <div
       aria-hidden={!hasContent}
-      className={`flex w-[260px] flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)]/95 shadow-lg backdrop-blur-md transition-opacity duration-200 [&:not(:only-child)]:mr-auto ${
-        opaque ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+      className={`flex w-[260px] flex-col overflow-hidden rounded-xl border border-[var(--line)] shadow-lg transition-opacity duration-200 [&:not(:only-child)]:mr-auto ${
+        opaque ? 'pointer-events-auto opacity-100 bg-[var(--paper-elevated)]/95 backdrop-blur-md' : 'pointer-events-none opacity-0 bg-[var(--paper-elevated)]'
       }`}
     >
       {/* 展开态：上面 sections，下面 bar；收起态：仅 bar */}
