@@ -213,6 +213,18 @@
   transition: width var(--global-sidebar-motion) ease-in-out;
 }
 
+/* Paper → inset wash, so the rail reads as its own surface instead of the same
+   flat plane as the content (matches the design mockup). */
+.global-sidebar {
+  background: linear-gradient(180deg, var(--paper) 0%, var(--paper-inset) 100%);
+}
+
+/* Hover-expanded rail floats above the content instead of shoving it: the
+   width animation already runs, and a shadow separates the two planes. */
+.global-sidebar[data-global-sidebar-hover='true'] {
+  box-shadow: 14px 0 32px -24px rgb(24 18 14 / 0.4);
+}
+
 .global-sidebar-label {
   opacity: 1;
   clip-path: inset(0 0 0 0);
@@ -245,7 +257,11 @@
 .talent-layout > [data-talent-main] { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .talent-layout > [data-talent-side] { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; }
 
-@media (max-width: 1100px) {
+/* Stack earlier than the point where it technically "fits": the sidebar takes
+   up to 252px, so a 1280px window leaves the side column only ~600px of usable
+   room and its rows clip at the right edge. Below 1280 the timeline moves under
+   the roster instead. */
+@media (max-width: 1280px) {
   .talent-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .talent-layout > [data-talent-side] { overflow: visible; }
 }
@@ -257,6 +273,15 @@
    "Mino · 在岗 · 开工". Pillars are the luxury item, so they go first. */
 @media (max-width: 1400px) {
   .talent-row-pillars { display: none; }
+}
+
+/* The duty sentence is the row's reason for existing. Below the width where it
+   fits on the main line, it takes a line of its own instead of being squeezed
+   to zero — a shrink-to-nothing flex cell renders as an empty gap, which is
+   indistinguishable from "this member has no direction". */
+@media (max-width: 1500px) {
+  .talent-row { flex-wrap: wrap; row-gap: 4px; }
+  .talent-row-duty { flex: 1 0 100%; order: 9; }
 }
 
 /* Footer actions in rail mode. The 64px rail cannot hold two 32px buttons

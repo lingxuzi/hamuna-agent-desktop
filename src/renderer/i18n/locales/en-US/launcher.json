@@ -68,7 +68,8 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "showAllHistory": "Show all {{count}}",
-    "collapseHistory": "Collapse history"
+    "collapseHistory": "Collapse history",
+    "searchHint": "Search chats or workspaces"
   },
   "workspaceCard": {
     "more": "More",

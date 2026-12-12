@@ -68,7 +68,8 @@
     "collapse": "收起侧栏",
     "expand": "展开侧栏",
     "showAllHistory": "显示全部 {{count}} 条",
-    "collapseHistory": "收起历史"
+    "collapseHistory": "收起历史",
+    "searchHint": "搜对话或工作区"
   },
   "workspaceCard": {
     "more": "更多",

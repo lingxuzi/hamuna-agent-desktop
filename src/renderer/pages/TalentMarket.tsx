@@ -463,7 +463,7 @@ function RosterRow({ entry, onStart, onProfile }: RosterRowProps) {
     const pillars = entry.direction?.pillars ?? [];
     return (
         <article
-            className="group relative flex items-center gap-4 border-t border-[var(--line)] py-3 pl-6 pr-2 transition-colors hover:bg-[var(--hover-bg)]"
+            className="talent-row group relative flex items-center gap-4 border-t border-[var(--line)] py-3 pl-6 pr-2 transition-colors hover:bg-[var(--hover-bg)]"
             data-role={`${entry.enabled ? 'on' : 'off'} ${entry.builtin ? 'builtin' : 'own'}`}
         >
             <span
@@ -486,7 +486,7 @@ function RosterRow({ entry, onStart, onProfile }: RosterRowProps) {
                     ? t('talent.card.on')
                     : t('talent.card.off')}
             </span>
-            <span className="min-w-0 flex-1 truncate text-sm text-[var(--ink-secondary)]">
+            <span className="talent-row-duty min-w-0 flex-1 truncate text-sm text-[var(--ink-secondary)]">
                 {entry.direction?.positioning || t('talent.card.noDirectionHint')}
             </span>
             {pillars.length > 0 && (
@@ -580,6 +580,13 @@ function CronTimeline({ entries }: { entries: CronTimelineEntry[] }) {
             {entries.map(entry => (
                 <section key={entry.task.id} className="border-t border-[var(--line)] py-2">
                     <div className="flex items-baseline gap-2">
+                        <span
+                            aria-hidden="true"
+                            className="grid h-[18px] w-[18px] shrink-0 translate-y-[3px] place-items-center rounded-full text-xs font-semibold text-white"
+                            style={{ background: badgeColorFor(entry.task.id.length + entry.name.charCodeAt(0)) }}
+                        >
+                            {entry.name.slice(0, 1).toUpperCase()}
+                        </span>
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
                             {entry.name}
                         </span>

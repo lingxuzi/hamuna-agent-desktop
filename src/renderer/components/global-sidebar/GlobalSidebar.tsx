@@ -4,6 +4,7 @@ import {
   CheckSquare,
   MessageSquarePlus,
   PanelLeft,
+  Search,
   Settings,
   Sparkles,
   Store,
@@ -94,7 +95,7 @@ export default memo(function GlobalSidebar({
       data-global-sidebar-mode={expanded ? 'expanded' : 'rail'}
       data-global-sidebar-hover={hovered ? 'true' : 'false'}
       data-global-sidebar-tree-visible={showTree ? 'true' : 'false'}
-      className="global-sidebar relative z-[60] flex h-screen shrink-0 flex-col border-r border-[var(--line)] bg-[var(--paper)]"
+      className="global-sidebar relative z-[60] flex h-screen shrink-0 flex-col border-r border-[var(--line)]"
       style={{
         width: showTree ? 'var(--global-sidebar-width)' : GLOBAL_SIDEBAR_RAIL_WIDTH,
         // Only the hover-driven widen animates. A pinned expand/collapse stays
@@ -128,6 +129,32 @@ export default memo(function GlobalSidebar({
           </Tip>
         </div>
       </div>
+
+      {/* Brand block: the mark stays in both modes (it anchors the rail's icon
+          axis), the wordmark fades with the rest of the labels. */}
+      <div className="flex h-9 shrink-0 items-center justify-center gap-2.5 px-3 pb-2">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[var(--ink)] text-xs font-semibold text-[var(--paper)] shadow-[0_2px_8px_-3px_rgb(28_22_18/0.5)]">
+          H
+        </span>
+        <span className="global-sidebar-label min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
+          HamunaAgent
+        </span>
+      </div>
+
+      {/* Search affordance. It opens the existing Task Center search instead of
+          pretending to be a global index this build does not have. */}
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_TASK_CENTER, {
+          detail: { autofocusSearch: true },
+        }))}
+        aria-label={t('globalSidebar.searchHint')}
+        className={`mx-3 mb-2 flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-md border border-[var(--line)] bg-[var(--paper-elevated)] px-2.5 text-xs text-[var(--ink-muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] ${showTree ? '' : 'invisible h-0 mb-0 border-0'}`}
+      >
+        <Search className="h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-left">{t('globalSidebar.searchHint')}</span>
+        <kbd className="shrink-0 font-mono text-xs text-[var(--ink-muted)]">⌘K</kbd>
+      </button>
 
       {/* Nav stays mounted in both modes: rows keep the same glyph x, only the
           label fades and clips as the width animates. Remounting icon rows per
