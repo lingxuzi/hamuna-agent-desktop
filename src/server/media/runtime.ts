@@ -31,6 +31,22 @@ import mediaRuntimeLock from '../../shared/media-runtime.json';
 /** 本构建期望的载荷版本（Rust 侧同一份锁文件）。 */
 export const MEDIA_RUNTIME_VERSION: string = mediaRuntimeLock.version;
 
+/**
+ * 建 venv 时那把跨进程锁的两档时间。
+ *
+ * **timeoutMs 必须大于 staleMs**：`tryBreakStaleLock` 只在锁龄超过 staleMs 后才
+ * 考虑回收，所以等待窗口比 stale 短时，这次调用在「能回收」之前就已经超时 ——
+ * 孤儿锁永远等不到回收。2026-12-12 实测：建 venv 途中 App 重启，留下 owner 为空的
+ * 锁目录，之后每次启动都报 `[lock] File busy ... within 120000ms`，venv 再也建不出来。
+ *
+ * 60s 的 stale 不会误伤**活着**的构建：锁主 pid 存活时 Windows 分支直接拒绝按年龄
+ * 回收，Linux / macOS 还会比对 start_time；只有 owner 已死、或 owner 文件为空
+ * （崩在 mkdir 与写 owner 之间）才会被回收。
+ *
+ * 导出它是为了让 `runtime.unit.test.ts` 把这条不等式钉成断言。
+ */
+export const VENV_LOCK_TIMING = { timeoutMs: 120_000, staleMs: 60_000 } as const;
+
 /** 语音识别载荷的文件名（`prepare_media_runtime.mjs` 与这里必须逐字一致）。 */
 export const ASR_SCRIPT = 'asr.py';
 export const ASR_DIR = 'asr';
@@ -272,7 +288,17 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
   // 第二方拿到锁后重查直接复用。
   try {
     return await withFileLock(
-      { lockPath: join(root, '.venv.lock'), timeoutMs: 120_000, staleMs: 300_000 },
+      // **staleMs 必须小于 timeoutMs。** `tryBreakStaleLock` 在锁龄没到 staleMs
+      // 之前一律拒绝回收（连 owner 都不读），所以 timeout 短于 stale 时，
+      // 这次调用在能回收之前就超时了 —— 孤儿锁只能等下一次热重启、
+      // 而每次热重启又同样超时。2026-12-12 实测：venv 建到一半 App 重启，
+      // 留下 owner 为空的锁目录，之后每次启动都报 `[lock] File busy ... within
+      // 120000ms`，venv 永远建不出来。
+      //
+      // 60s 不会误伤**活着**的构建：锁主 pid 存活时，Windows 分支直接拒绝
+      // 按年龄回收（见 `tryBreakStaleLock`），Linux/macOS 还会校验 start_time。
+      // 只有 owner 已死 / owner 文件为空（崩在 mkdir 与写 owner 之间）才会被回收。
+      { lockPath: join(root, '.venv.lock'), ...VENV_LOCK_TIMING },
       async () => {
         if (upToDate()) return ready(true);
         const base = await resolveBasePython();

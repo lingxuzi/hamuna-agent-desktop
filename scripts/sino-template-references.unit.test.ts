@@ -13,10 +13,12 @@ import { describe, expect, it } from 'vitest';
 // 只能盯「有出处行 + 出处指向一个已登记的上游」：**「源文件还在不在」这一半在这儿断不了** ——
 // Easel / Beav 都不在本仓库里，本地 CI 看不见它们。源文件的存在性靠人同步时确认。
 //
-// 上游目前有五个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
+// 上游目前有六个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
 // 候选批产与排序）、MatrixMedia（各平台创作者后台的取数端点 —— 本地参考仓库
 // `~/Projects/referer/MatrixMedia`）、rea-video（视频逐镜拆解与复刻 —— GitHub 公开仓库
-// https://github.com/JuneYaooo/rea-video）、用户沉淀（sino 工作区 `memory/topics/`
+// https://github.com/JuneYaooo/rea-video）、blogger-distiller（对标账号的三层蒸馏 ——
+// GitHub 公开仓库 https://github.com/otter1101/blogger-distiller，MIT；认知层判据的出处，
+// 2026-12-11 起）、用户沉淀（sino 工作区 `memory/topics/`
 // 里产品拥有者给的运营规范 —— `launch-standard.md` 的出处，2026-12-11 起）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
@@ -66,11 +68,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / 用户沉淀）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|用户沉淀/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀/);
     }
   });
 
@@ -79,7 +81,9 @@ describe('sino 方法论文件的出处', () => {
     const files = referenceFiles();
     for (const expected of [
       'ops-benchmark-analysis/references/viral-patterns.md',
+      'ops-benchmark-analysis/references/cognitive-layer.md',
       'ops-benchmark-analysis/references/work-deconstruction.md',
+      'ops-benchmark-analysis/references/copy-analysis.md',
       'ops-benchmark-analysis/references/video-decomposition.md',
       'ops-benchmark/references/account-health.md',
       'ops-direction/references/launch-standard.md',
@@ -235,6 +239,87 @@ describe('sino 方法论文件的出处', () => {
     expect(body).toMatch(/只能说「疑似」|只写「疑似」/);
     expect(body).toMatch(/不要新开一条 `ops add rule`/);
     expect(body).toMatch(/不进台账/);
+  });
+
+  it('认知层有判据、落台账、不新开集合 —— 三条都不许被「精简」掉', () => {
+    // 认知层是 2026-12-11 从 blogger-distiller 搬进来的：它答的是「他相信什么」，
+    // 策略层（viral-patterns）与内容层（work-deconstruction）都答不了这件事。
+    // 缺了它，拆解只剩「他做了什么」，学动作学不到爆款诀窍。
+    const body = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/cognitive-layer.md'),
+      'utf8',
+    );
+    // 四件套齐全 —— 少一件这层就退化成「他是个爱写反转的人」这种废话。
+    for (const part of ['核心信念', '观点张力', '思维模式', '价值立场', '创作禁区']) {
+      expect(body, part).toContain(part);
+    }
+    // 复现门槛：一条信念只有 1 条作品支撑时，不许当成信念落库 ——
+    // 那是「他相信长期主义」这类不可反驳句的入口。
+    expect(body).toMatch(/≥2 条不同作品复现/);
+    expect(body).toMatch(/不许降格成「疑似信念」/);
+    // 观点张力是这一层最值钱的部分：完全自洽 = 太假了。
+    expect(body).toMatch(/矛盾不是 Bug/);
+    // 自检四条防 AI 编造 —— 拆认知层最容易出的错就是编一套听起来很像的信念。
+    expect(body).toMatch(/不能编造 TA 从未表达过的观点/);
+    expect(body).toMatch(/不能把通用写作建议包装成/);
+    // 落点只有 `ops add rule`，不许新开集合（同一句结论的第二个版本必然分叉）。
+    expect(body).toMatch(/全部落 `hamuna ops add rule --source benchmark`/);
+    expect(body).toMatch(/不新开集合/);
+    expect(body).not.toMatch(/ops add (persona|mindset)/);
+    // 评论文字不进这一层 —— 它只有获客 / 需求两种用途。
+    expect(body).toMatch(/评论一个字都不进/);
+    // 视频口播优先于 desc：抖音视频 desc 只有 1–3 句，观点在音频里。
+    expect(body).toMatch(/口播逐字稿是这一层的首选原料/);
+    expect(body).toMatch(/media transcribe/);
+
+    // SKILL.md 是入口：只写在 references 里，扫榜时可能根本没翻到。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(skill).toContain('references/cognitive-layer.md');
+    expect(skill).toMatch(/他相信什么/);
+    // 视频逐镜拆解那一节已经在下载原片，认知层的口播原料就在那儿 ——
+    // 不许让 Agent 为了认知层单独再跑一轮采集。
+    expect(skill).toMatch(/不单独跑一轮/);
+  });
+
+  it('爆款门槛从设置读，且与「什么内容会爆」的倍数判据分开', () => {
+    // 门槛是**用户在这个工作区定的绝对下限**。写死在这里 = 用户在面板上改了
+    // 门槛，采集还是按旧数跑，而面板上看不出任何异常。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/hamuna ops settings --json/);
+    expect(skill).toMatch(/viralThreshold/);
+    // 门槛只管「哪些作品进池」，倍数仍判「什么内容会爆」。两者混成一条，
+    // 相对倍数的口径就废了（G12 定的「近期/爆款判据只有一份」）。
+    expect(skill).toMatch(/门槛只管.*哪些作品进池/);
+    expect(skill).toMatch(/相对倍数/);
+    // 门槛是三个下限且「要填的都达到」：写成任一达标就放行，等于「评论够多
+    // 就算爆款」—— 一条 20 评论的日常作品照样进池。
+    expect(skill).toMatch(/要填的都达到才算爆款/);
+    // 读不到的数字不许填 0：0 与「平台没给」在判断爆款时是相反的两件事。
+    expect(skill).toMatch(/读不到就不填|绝不拿别的数顶替/);
+    // 天然键：同一条作品反复扫只合并，不重复堆。
+    expect(skill).toMatch(/天然键是 `?\(platform, workUrl\)`?/);
+    expect(skill).toMatch(/--sampled-at/);
+  });
+
+  it('文案分析有判据，且不抄原句', () => {
+    // 文案分析是四组可对比的形态（标题公式 / 开头句式 / 正文分段 / 结尾引导），
+    // 不是「写得好」这种形容词 —— 后者下一轮没法用。
+    const body = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/copy-analysis.md'),
+      'utf8',
+    );
+    for (const group of ['标题公式', '开头句式', '正文分段', '结尾引导']) {
+      expect(body, group).toContain(group);
+    }
+    // 抄整段原文 = 存了别人的文本，不是分析。
+    expect(body).toMatch(/不抄原句|不抄他的原句/);
+    // 结论要能落进 hit 的两个字段，不新开集合。
+    expect(body).toMatch(/hit\.copyAnalysis/);
+    expect(body).toMatch(/不单开集合/);
+    // SKILL.md 是入口：只写在 references 里，扫榜时可能根本没翻到。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(skill).toContain('references/copy-analysis.md');
+    expect(skill).toMatch(/hamuna ops add hit/);
   });
 
   it('候选批产的排序不把榜位冒充播放量', () => {

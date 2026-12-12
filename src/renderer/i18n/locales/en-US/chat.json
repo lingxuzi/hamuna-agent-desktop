@@ -1587,6 +1587,23 @@
         "archived": "Archived"
       }
     },
+    "hit": {
+      "open": "Viral",
+      "title": "Benchmark hits",
+      "scopeHint": "Benchmark posts recently past the threshold worth deconstructing; the agent writes the deconstruction and copy analysis when it collects",
+      "summary": "{{count}} posts",
+      "empty": "No hits yet. Run a benchmark round — posts that clear the threshold show up here.",
+      "noTitle": "Untitled post",
+      "unknownBenchmark": "Unknown benchmark",
+      "published": "posted {{date}}",
+      "likes": "Likes",
+      "saves": "Saves",
+      "comments": "Comments",
+      "sampledAt": "sampled {{at}}",
+      "deconstruction": "Deconstruction",
+      "copyAnalysis": "Copy analysis",
+      "delete": "Delete this hit"
+    },
     "material": {
       "open": "Materials",
       "title": "Materials",
@@ -1746,6 +1763,8 @@
         "cluesHint": "Finding buyers-to-be in public comments on benchmark hits, and how far to collect.",
         "analysis": "Analysis",
         "analysisHint": "Which model judges clues, and what it looks for.",
+        "viral": "Viral picks",
+        "viralHint": "The bar a benchmark post must clear to count as worth deconstructing.",
         "outputTitle": "Output"
       },
       "agentMaySetForm": "Auto-pick the form",
@@ -1767,13 +1786,23 @@
         "opsModelHint": "The model that reads fetched comments and labels them (price / where / topic). Only the provider and model id are stored; the key stays in global config.",
         "opsModelAuto": "Same as this chat",
         "clueHints": "What counts as a clue",
-        "clueHintsHint": "Phrase it the way you would say it, separated by commas or semicolons. The model judges the whole sentence, so phrasings outside the list still count; pure reactions like \"haha\" do not."
+        "clueHintsHint": "Phrase it the way you would say it, separated by commas or semicolons. The model judges the whole sentence, so phrasings outside the list still count; pure reactions like \"haha\" do not.",
+        "viralThreshold": "Viral threshold",
+        "minLikes": "Likes ≥",
+        "minSaves": "Saves ≥",
+        "minComments": "Comments ≥",
+        "viralThresholdHint": "A post must clear every floor you fill in (one counts as a hit when all filled floors are met). Leave a box empty to ignore that dimension. Only affects which posts get collected — \"what goes viral\" is still judged by relative multiple."
       },
       "inherited": "Still using the global default. Changing any field switches this workspace to its own settings.",
       "ttsVoice": "Voiceover",
       "ttsVoiceHint": "Used for narration. Built-in Kokoro, generated offline.",
       "ttsVoiceAuto": "Automatic (first available voice)",
-      "ttsVoiceMissing": "Built-in voice isn't ready yet: download the media runtime in Settings → Media runtime."
+      "ttsVoiceMissing": "Built-in voice isn't ready yet: download the media runtime in Settings → Media runtime.",
+      "ttsPreview": "Preview",
+      "ttsPreviewStop": "Stop",
+      "ttsPreviewLoading": "Synthesizing…",
+      "ttsPreviewFailed": "Preview failed",
+      "ttsPreviewFailedReason": "Preview failed: {{reason}}"
     },
     "back": "Back to direction",
     "platformBadge": {

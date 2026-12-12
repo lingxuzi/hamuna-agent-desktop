@@ -47,6 +47,7 @@ import { DirectionBriefForm } from './DirectionBriefForm';
 import { OpsAccountLogin, OpsAccounts } from './OpsAccounts';
 import { OpsBenchmarks, BenchmarkForm } from './OpsBenchmarks';
 import { OpsClues } from './OpsClues';
+import { OpsHits } from './OpsHits';
 import { OpsMaterials } from './OpsMaterials';
 import { OpsRuns, type OpsRunsEditTarget } from './OpsRuns';
 import OpsMediaCenter from './OpsMediaCenter';
@@ -72,7 +73,7 @@ import './ops.css';
  * 这里不做计算。
  */
 /** 顶栏一层：五段流水线（台账）之外，只有四个辅助视图、一个媒体中心和一个设置。 */
-type OpsPane = 'domains' | 'accounts' | 'clues' | 'materials' | 'runs' | 'media' | 'settings';
+type OpsPane = 'domains' | 'accounts' | 'clues' | 'hits' | 'materials' | 'runs' | 'media' | 'settings';
 
 
 export default function OpsPanel({
@@ -144,7 +145,7 @@ export default function OpsPanel({
   /** 方向动作一个在飞时冻结全部方向按钮，避免连点写出两个修订。 */
   const [directionBusy, setDirectionBusy] = useState(false);
   const [deleting, setDeleting] = useState<{
-    kind: 'topic' | 'asset' | 'clue' | 'benchmark';
+    kind: 'topic' | 'asset' | 'clue' | 'hit' | 'benchmark';
     id: string;
     title: string;
   } | null>(null);
@@ -514,6 +515,7 @@ export default function OpsPanel({
                 // pressed 态表示当前正停在这个视图；再点一次退回台账。
                 <>
                   {auxEntry('clues', 'ops.clue.open')}
+                  {auxEntry('hits', 'ops.hit.open')}
                   {auxEntry('accounts', 'ops.account.open')}
                   {auxEntry('materials', 'ops.material.open')}
                 </>
@@ -617,6 +619,22 @@ export default function OpsPanel({
                 const request = runEditToForm(target, state);
                 if (request) setForm(request);
               }}
+            />
+          </div>
+        </div>
+      ) : pane === 'hits' ? (
+        <div className="ops-body" data-ops-pane="hits">
+          <div className="ops-main">
+            <OpsHits
+              hits={state.hits}
+              benchmarks={state.benchmarks}
+              onDelete={(hit) =>
+                setDeleting({
+                  kind: 'hit',
+                  id: hit.id,
+                  title: hit.title.trim() || hit.workUrl,
+                })
+              }
             />
           </div>
         </div>

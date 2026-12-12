@@ -33,6 +33,20 @@ const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 let payloadDir = path.join(projectDir, 'src-tauri', 'resources', 'media');
 const lockPath = path.join(projectDir, 'src', 'shared', 'media-runtime.json');
 
+/**
+ * 客户端会去哪个主机取载荷。与 `publish_release.sh` 的预检同源（它读 `.env`
+ * 的 `DOWNLOAD_BASE_URL`），与 `media_runtime.rs::DOWNLOAD_HOST` 的缺省一致 ——
+ * 三处指向同一个 bucket，改一处等于改信任源。
+ */
+const DOWNLOAD_BASE_URL = (
+  process.env.DOWNLOAD_BASE_URL ?? 'https://pub-2d5b7e0153e94f999bdfea020fb31629.r2.dev'
+).replace(/\/+$/, '');
+
+/** 与 `media_runtime.rs::download_url` 逐段一致：`<base>/runtimes/media/<version>/<platform>.tar.zst`。 */
+function artifactUrl(platform, version) {
+  return `${DOWNLOAD_BASE_URL}/runtimes/media/${version}/${platform}.tar.zst`;
+}
+
 /** 平台键是客户端 `platform_key()`（`src-tauri/src/media_runtime.rs`）的唯一对端，必须逐字一致。 */
 const PLATFORMS = {
   'darwin-arm64': 'aarch64-apple-darwin',
@@ -44,18 +58,19 @@ const PLATFORMS = {
 
 function usage(msg) {
   if (msg) console.error(`[media-pkg] ${msg}`);
-  console.error(`[media-pkg] 用法: --platform <${Object.keys(PLATFORMS).join('|')}> [--out <dir>] [--payload <dir>] [--level N] [--force]`);
+  console.error(`[media-pkg] 用法: --platform <${Object.keys(PLATFORMS).join('|')}> [--out <dir>] [--payload <dir>] [--level N] [--force] [--allow-unpublished]`);
   process.exit(2);
 }
 
 function parseArgs(argv) {
-  const out = { out: path.join(projectDir, 'dist', 'media'), level: 3, force: false, platform: null, payload: null };
+  const out = { out: path.join(projectDir, 'dist', 'media'), level: 3, force: false, allowUnpublished: false, platform: null, payload: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--platform') out.platform = argv[++i];
     else if (a === '--out') out.out = path.resolve(argv[++i]);
     else if (a === '--level') out.level = Number(argv[++i]);
     else if (a === '--force') out.force = true;
+    else if (a === '--allow-unpublished') out.allowUnpublished = true;
     else if (a === '--payload') out.payload = path.resolve(argv[++i]);
     else if (a === '-h' || a === '--help') usage();
     else usage(`未知参数: ${a}`);
@@ -214,6 +229,66 @@ async function main() {
 
   console.log(`[media-pkg] 产物: ${finalPath}`);
   console.log(`[media-pkg] 锁文件: ${path.relative(projectDir, lockPath)}（version ${lock.version}）`);
+
+  await verifyPublished(args.platform, lock.version, sizeBytes, args.allowUnpublished);
+}
+
+/**
+ * 锁文件写完之后，确认**客户端会去取的那个地址**真的取得到。
+ *
+ * WHY：锁文件是客户端的信任源（version + sha256 编译进产物）。它一旦指向一个
+ * 还没上传的版本，本地能打包、能提交、能通过除 App 发布预检之外的每一道检查 ——
+ * 直到有人用这份工作副本起 App，点「下载媒体运行时」拿到 404，或者 CI 打出的包
+ * 装到用户机器上才发现。2026-12-12 就是这样：`94d2da58` 把锁 bump 到 `1.0.0-r3`
+ * 却没跑 `publish_media_runtime.sh`，r3 在 R2 上根本不存在（r2 还在，字节数
+ * 与锁里 r2 那条逐字节相同）。
+ *
+ * 判据与 `publish_release.sh` 的媒体运行时预检一致：**200 且 Content-Length
+ * 等于锁里的 sizeBytes**。只看 200 不够 —— CDN 上可能是一个半截文件。
+ *
+ * 跨平台打包（在 Mac 上出 win32 包、稍后统一发布）时用 `--allow-unpublished`
+ * 显式跳过；跳过意味着「我知道它现在取不到，我会发」。默认失败，因为
+ * 「打包完了」这个状态里，产物取不到就是没完。
+ */
+async function verifyPublished(platform, version, expectedSize, allowUnpublished) {
+  const url = artifactUrl(platform, version);
+  let status = null;
+  let actualSize = null;
+  let reason = null;
+  try {
+    const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(30_000) });
+    status = res.status;
+    const length = res.headers.get('content-length');
+    actualSize = length === null ? null : Number(length);
+  } catch (err) {
+    reason = err?.message ?? String(err);
+  }
+
+  const ok = status === 200 && actualSize === expectedSize;
+  if (ok) {
+    console.log(`[media-pkg] ✓ 远端已发布: ${url}（${actualSize} bytes）`);
+    return;
+  }
+
+  const detail =
+    reason !== null
+      ? `请求失败: ${reason}`
+      : status !== 200
+        ? `HTTP ${status}`
+        : `Content-Length ${actualSize ?? '缺失'}，锁文件写的是 ${expectedSize}`;
+  const message =
+    `远端取不到这份载荷（${detail}）。\n` +
+    `         ${url}\n` +
+    `         锁文件指向一个没发布的版本 = 客户端点下载必然失败。\n` +
+    `         发布: ./publish_media_runtime.sh -y（上传后会自己回读校验）\n` +
+    `         跨平台打包、稍后统一发布时: 加 --allow-unpublished 跳过这一步。`;
+
+  if (allowUnpublished) {
+    console.warn(`[media-pkg] ⚠️  跳过远端校验（--allow-unpublished）：${detail}`);
+    console.warn(`[media-pkg]    发布前必须跑 ./publish_media_runtime.sh -y，否则这个版本取不到。`);
+    return;
+  }
+  fail(message);
 }
 
 try {

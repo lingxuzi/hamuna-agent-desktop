@@ -407,6 +407,7 @@
    撑满之后卡高 812 —— 底部多出两三百像素的白纸，读起来像内容没加载完。 */
 .ops-body[data-ops-pane='accounts'],
 .ops-body[data-ops-pane='clues'],
+.ops-body[data-ops-pane='hits'],
 .ops-body[data-ops-pane='materials'],
 .ops-body[data-ops-pane='media'],
 .ops-body[data-ops-pane='settings'] {
@@ -2772,6 +2773,21 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
+/* 音色下拉 + 试听按钮一行：下拉吃掉剩余宽度，按钮定宽。
+   `.ops-act.sm` 是 28px 高的一组控件，与下拉同高才不显得错位。 */
+.ops-settings-voice-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ops-settings-voice-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.ops-settings-voice-row .ops-act.sm {
+  flex: none;
+  white-space: nowrap;
+}
 /* 线索说法是 textarea：不跟单行刻度一起压到 36px 高。 */
 .ops-settings-scan-grid textarea.ops-input {
   height: auto;
@@ -2984,6 +3000,110 @@ a.ops-clue-linked:hover {
 }
 .ops-clues .ops-thumb::after {
   display: none;
+}
+
+/* 爆款作品页：与线索页同一形状 —— 标题与说明在页面背景上，列表是白卡。
+   按对标账号分组的组标题落在卡与列表之间。 */
+.ops-body[data-ops-pane='hits'] .ops-c-hit {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.ops-body[data-ops-pane='hits'] .ops-c-hit .ops-card-head {
+  min-height: 24px;
+  margin-bottom: 10px;
+}
+.ops-hit-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ops-hit-group-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.ops-hits {
+  padding: 4px 18px;
+  border-radius: var(--theme-radius-lg);
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+}
+.ops-hit {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ops-line);
+}
+.ops-hit:last-child {
+  border-bottom: none;
+}
+.ops-hit-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ops-hit-head .t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.ops-hit-head .ttl {
+  display: flex;
+  overflow: hidden;
+}
+.ops-hit-head .ttl strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-hit-head small {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.ops-hit-metrics {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin: 10px 0 0 42px;
+  flex-wrap: wrap;
+}
+.ops-hit-metrics > span {
+  display: flex;
+  flex-direction: column;
+}
+.ops-hit-metrics b {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+.ops-hit-metrics small {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.ops-hit-sampled {
+  color: var(--ink-muted);
+  font-size: 12px;
+  align-self: flex-end;
+}
+.ops-hit-analysis {
+  margin: 10px 0 0 42px;
+}
+.ops-hit-label {
+  display: inline-block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.ops-hit-analysis p {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+.ops-hit .ops-bm-link {
+  margin: 10px 0 0 42px;
 }
 
 /* 物料库页：与线索页同一形状 —— 页头 / 说明铺在页面背景上，只有列表

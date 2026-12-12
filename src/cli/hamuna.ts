@@ -3758,6 +3758,7 @@ const OPS_KINDS = [
   'rule',
   'account',
   'clue',
+  'hit',
   'benchmark',
   'material',
   'run',
@@ -3787,6 +3788,8 @@ const OPS_NATURAL_KEY: Partial<Record<OpsKind, string[]>> = {
   direction: ['platform'],
   account: ['platform'],
   clue: ['platform', 'commentId'],
+  // 同一条作品被反复扫到只合并成一条，数字刷新、拆分更新。
+  hit: ['platform', 'workUrl'],
   benchmark: ['platform', 'profileUrl'],
   // 少了这一条，`ops update material --path … --note …` 会在 CLI 这扇门被拒
   // 「requires --id」，而 skill 文档和面板的「一键分析」简报教的正是这条命令 ——
@@ -3943,6 +3946,25 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'status', flag: 'status', type: 'text' },
     { field: 'note', flag: 'note', type: 'text' },
   ],
+  hit: [
+    { field: 'platform', flag: 'platform', type: 'text', required: true },
+    // 天然键的一半：同一条作品被反复扫到只合并成一条，数字刷新、拆分更新。
+    { field: 'workUrl', flag: 'workUrl', type: 'text', required: true },
+    // 属于哪个对标账号。少它这条记录就只剩一个链接，读不出「谁爆的」。
+    { field: 'benchmarkId', flag: 'benchmarkId', type: 'text', required: true },
+    { field: 'title', flag: 'title', type: 'text' },
+    { field: 'publishedAt', flag: 'publishedAt', type: 'text' },
+    // 三个互动数。抖音主页卡片只给点赞约数，收藏 / 评论要进作品页才有精确值 ——
+    // 读不到就不传（`null`），不拿别的数顶替。
+    { field: 'likes', flag: 'likes', type: 'number' },
+    { field: 'saves', flag: 'saves', type: 'number' },
+    { field: 'comments', flag: 'comments', type: 'number' },
+    // 两份分析都是长文本，照 --body-file 的先例走文件。
+    { field: 'deconstruction', flag: 'deconstruction', type: 'text', fileFlag: 'deconstructionFile' },
+    { field: 'copyAnalysis', flag: 'copyAnalysis', type: 'text', fileFlag: 'copyAnalysisFile' },
+    // 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是保鲜期起点。
+    { field: 'sampledAt', flag: 'sampledAt', type: 'text' },
+  ],
   benchmark: [
     { field: 'platform', flag: 'platform', type: 'text', required: true },
     // 天然键的一半：同一个主页只能有一条对标。
@@ -3989,6 +4011,7 @@ const OPS_SECTIONS: Array<{ key: string; kind: OpsKind; label: string }> = [
   { key: 'rules', kind: 'rule', label: 'Rules' },
   { key: 'accounts', kind: 'account', label: 'Accounts' },
   { key: 'clues', kind: 'clue', label: 'Clues' },
+  { key: 'hits', kind: 'hit', label: 'Hits' },
   { key: 'benchmarks', kind: 'benchmark', label: 'Benchmarks' },
   { key: 'materials', kind: 'material', label: 'Materials' },
   { key: 'runs', kind: 'run', label: 'Runs' },
@@ -4432,6 +4455,14 @@ function printOpsSettings(settings: Record<string, unknown>): void {
       `${String(scan.intervalHours ?? '-')}h, posts from last ` +
       `${String(scan.windowDays ?? '-')} days`,
   );
+  // 门槛是三个绝对下限，全都要达到（某项为 null = 不看这一维）。
+  const viral = (settings.viralThreshold as Record<string, unknown> | undefined) ?? {};
+  const floor = (value: unknown): string =>
+    value === null || value === undefined ? '—' : String(value);
+  console.log(
+    `  viralThreshold      赞 ≥ ${floor(viral.minLikes)} · 藏 ≥ ${floor(viral.minSaves)} · ` +
+      `评 ≥ ${floor(viral.minComments)}  (all of them; — = 该维度不看)`,
+  );
   // 判线索模型只打 id：密钥在全局配置里，台账/输出都不带。空 = 跟会话同 provider。
   const opsModel = settings.opsModel as { providerId?: string; model?: string } | null | undefined;
   console.log(
@@ -4550,6 +4581,22 @@ function printOpsState(state: Record<string, unknown>, onlyKind: string): void {
           `${String(record.status ?? 'new')}${author ? `  ${author}` : ''}`,
         );
         if (content) console.log(`    ${content}`);
+      } else if (section.kind === 'hit') {
+        // 爆款作品：账号 + 作品 + 三个互动数。数字读不到时是「—」不是 0 ——
+        // 0 与「平台没给」在判断爆款时是相反的两件事。
+        const metric = (value: unknown): string =>
+          typeof value === 'number' ? String(value) : '—';
+        console.log(
+          `  ${id}  ${String(record.platform ?? '')} · ${String(record.benchmarkId ?? '')}  ` +
+          `${String(record.title ?? '')}`,
+        );
+        console.log(
+          `    赞 ${metric(record.likes)} · 藏 ${metric(record.saves)} · 评 ${metric(record.comments)}` +
+          `${record.sampledAt ? `  · 采样于 ${String(record.sampledAt)}` : ''}`,
+        );
+        console.log(`    ${String(record.workUrl ?? '')}`);
+        if (record.deconstruction) console.log(`    拆解：${String(record.deconstruction)}`);
+        if (record.copyAnalysis) console.log(`    文案：${String(record.copyAnalysis)}`);
       } else if (section.kind === 'benchmark') {
         // 对标账号：来源徽标（人给的 / 我找的）+ 主页链接 + 为什么。
         console.log(

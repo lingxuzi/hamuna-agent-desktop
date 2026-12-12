@@ -853,6 +853,64 @@ pub struct OpsBenchmark {
     pub updated_at: String,
 }
 
+/// 一条**对标账号的爆款作品**：过了用户设的门槛、且在该号里排进前 N 的作品，
+/// 连同它的互动数与两份分析。
+///
+/// **它不是选题**（`topics` 是「我们要做的东西」，`angle` 必填、`runId` 必挂一轮），
+/// 也不是结论（`rules` 是从多条作品归纳出来的规律）。它是**观测**：某一条别人家的
+/// 作品，在某个时刻读到的数，以及我们对这条作品的读解。
+///
+/// 为什么要有它：门槛和「爆款倍数」是两个问题。门槛是用户自己定的**绝对下限**
+/// （「点赞过 500 的我才有兴趣拆」），倍数是**同号内部**的相对位置
+/// （「这条是他自己平常的 8 倍」）。少了这一条记录，门槛判定的结果无处可查 ——
+/// 面板上看不出「为什么这条进了清单、那条没进」。
+///
+/// 天然键是 `(platform, work_url)`：同一条作品被反复扫到只合并成一条，
+/// 数字刷新、拆分更新。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsHit {
+    #[serde(default)]
+    pub id: String,
+    /// 属于哪个对标账号（`benchmarks[].id`）。空 = 非法。
+    #[serde(default)]
+    pub benchmark_id: String,
+    #[serde(default)]
+    pub platform: String,
+    /// 作品页链接。**天然键的一半**，空 = 非法。
+    #[serde(default)]
+    pub work_url: String,
+    /// 作品标题 / 封面文字。
+    #[serde(default)]
+    pub title: String,
+    /// 作品发布时间。读不到就空着（不拿采集时刻冒充发布时间）。
+    #[serde(default)]
+    pub published_at: String,
+    /// 点赞。`None` = 平台不给这个数（**不是 0**）。
+    #[serde(default)]
+    pub likes: Option<u64>,
+    /// 收藏。`None` = 平台不给这个数。抖音主页卡片只给点赞约数，
+    /// 收藏 / 评论要进作品页才有精确值。
+    #[serde(default)]
+    pub saves: Option<u64>,
+    /// 评论。`None` = 平台不给这个数。
+    #[serde(default)]
+    pub comments: Option<u64>,
+    /// 拆解分析（五层：选题 / 钩子 / 封面 / 结构 / 可借不可借）。
+    #[serde(default)]
+    pub deconstruction: String,
+    /// 文案分析（标题公式 / 开头句式 / 正文分段 / 结尾引导）。
+    #[serde(default)]
+    pub copy_analysis: String,
+    /// 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是它的保鲜期起点。
+    #[serde(default)]
+    pub sampled_at: String,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
 /// 一条**物料**：工作区里一个真实的原始文件（产品图、视频、竞品截图…）。
 ///
 /// **和素材（`OpsAsset`）不是一回事。** 素材是「一条内容成品」——有正文、有封面、
@@ -1061,6 +1119,13 @@ pub struct OpsSettings {
     /// 评论采集的范围。没有它「自动抓评论」就是一个没有刻度的开关。
     #[serde(default)]
     pub comment_scan: OpsCommentScan,
+    /// 爆款门槛：一条对标作品要达到多少互动量才算「值得拆」。
+    ///
+    /// **绝对下限**，不是倍数 —— 用户能拿它对着自己心里的数（这条得有一万赞
+    /// 才值得我拆）。倍数口径（该号中位数的 N 倍）由采集那一步负责，见
+    /// `OpsViralThreshold`。
+    #[serde(default)]
+    pub viral_threshold: OpsViralThreshold,
     /// 判线索用的模型。`null`（或空 provider） = 跟会话用同一个 provider。
     ///
     /// 只存**引用**（provider id + model id），不存 baseUrl / apiKey：那份密钥
@@ -1153,6 +1218,70 @@ fn default_scan_window_days() -> u32 {
     30
 }
 
+/// 爆款门槛：一条对标作品要达到多少互动量才算「值得拆」。
+///
+/// **三个数都是下限，全都要达到**（某一项设 `None` = 不看这一维，只看设了的那几项）。
+/// 为什么是「全部」而不是「任一」：三项的量级天然不同（点赞 ≫ 收藏 ≫ 评论），
+/// 任一项达标就放行等于「评论够多就算爆款」—— 一条 20 评论的日常作品照样进池，
+/// 采集量翻几倍而样本质量下降。三个维度都要够大，才是「这条作品真的炸了」。
+///
+/// 只关心一个信号时，把另外两项设 `None` —— 于是「只看点赞过万的」就是
+/// `minLikes=10000`、另两项 `None`。**没有「关掉一项」这个动作**：用户想要
+/// 「只看点赞」时会以为门槛是叠加的，结果一条点赞 12000 收藏 3 的作品被丢掉，
+/// 而那恰恰是只关心点赞时最该看的样本。
+///
+/// 每个指标可以单独留空（`None` = 平台不给这个数 / 不看这一维）。抖音主页卡片
+/// 只给点赞约数，收藏与评论要进作品页才有精确值 —— 采集时读到什么就存什么，
+/// 不拿别的数顶替。
+///
+/// 门槛是**用户口径**：由这个工作区的人定，改了立刻生效。它只决定「哪些作品
+/// 进采集范围」，不改变「什么内容会爆」的判断口径 —— 那是相对倍数的事
+/// （见 `ops-benchmark-analysis/references/viral-patterns.md` 第一节）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsViralThreshold {
+    /// 点赞下限。`None` = 不看这一维。
+    ///
+    /// **「键缺失」与「显式 null」是两件事**：键缺失 = 没写过这一项 → 用缺省；
+    /// 显式 `null` = 用户在这一维留空 → 不看这一维。`#[serde(default = ...)]`
+    /// 而不是 `#[serde(default)]` 就是为了分开这两者 —— 后者让「只改了点赞门槛」
+    /// 的补丁把另外两维悄悄变成「不看」，而用户以为自己只动了一项。
+    #[serde(default = "default_min_likes")]
+    pub min_likes: Option<u64>,
+    /// 收藏下限。`None` = 不看这一维。
+    #[serde(default = "default_min_saves")]
+    pub min_saves: Option<u64>,
+    /// 评论下限。`None` = 不看这一维。
+    #[serde(default = "default_min_comments")]
+    pub min_comments: Option<u64>,
+}
+
+impl Default for OpsViralThreshold {
+    fn default() -> Self {
+        Self {
+            min_likes: default_min_likes(),
+            min_saves: default_min_saves(),
+            min_comments: default_min_comments(),
+        }
+    }
+}
+
+/// 默认点赞下限。对应「这条作品得有人推才值得拆」。
+///
+/// 返回 `Option` 而不是裸 `u64`：它同时是 `#[serde(default = ...)]` 的钩子，
+/// 而 serde 那个位置要的是 `Option<u64>`（缺键 → 缺省，显式 `null` → 不看这一维）。
+fn default_min_likes() -> Option<u64> {
+    Some(1000)
+}
+/// 默认收藏下限。收藏是「内容有用」的信号，门槛比点赞低一档。
+fn default_min_saves() -> Option<u64> {
+    Some(100)
+}
+/// 默认评论下限。评论是「有人接话」的信号，门槛最低。
+fn default_min_comments() -> Option<u64> {
+    Some(20)
+}
+
 /// 获客线索的保鲜期。**只对 `origin = benchmark` 且仍是 `new` 的线索生效**：
 /// 别人作品下的「多少钱」三天后再回已经没意义，而人已经判过的（`qualified`）
 /// 和留档的（`archived`）是人做出的判断，不能按时间抹掉。
@@ -1191,6 +1320,9 @@ pub struct OpsState {
     /// 评论线索（观众在我们作品下面说的话）。天然键 `(platform, comment_id)`。
     #[serde(default)]
     pub clues: Vec<OpsClue>,
+    /// 对标账号的爆款作品。天然键 `(platform, work_url)`。见 [`OpsHit`]。
+    #[serde(default)]
+    pub hits: Vec<OpsHit>,
     /// 对标账号。天然键 `(platform, profile_url)`。
     #[serde(default)]
     pub benchmarks: Vec<OpsBenchmark>,
@@ -1222,6 +1354,7 @@ impl OpsState {
             reviews: Vec::new(),
             rules: Vec::new(),
             clues: Vec::new(),
+            hits: Vec::new(),
             benchmarks: Vec::new(),
             materials: Vec::new(),
             runs: Vec::new(),
@@ -1243,6 +1376,8 @@ pub enum OpsItemKind {
     Rule,
     Style,
     Clue,
+    /// 对标账号的爆款作品（观测 + 两份分析）。见 [`OpsHit`]。
+    Hit,
     Benchmark,
     Material,
     Run,
@@ -1260,6 +1395,7 @@ impl OpsItemKind {
             OpsItemKind::Rule => "rule",
             OpsItemKind::Style => "style",
             OpsItemKind::Clue => "clue",
+            OpsItemKind::Hit => "hit",
             OpsItemKind::Benchmark => "benchmark",
             OpsItemKind::Material => "material",
             OpsItemKind::Run => "run",
@@ -1700,6 +1836,30 @@ pub fn validate_state(state: &OpsState) -> Result<(), String> {
         }
     }
 
+    // 爆款作品的天然键是 `(platform, work_url)`：同一条作品只能有一条记录。
+    // 重复的代价不是「面板多一行」——是「门槛判定读到两条数不一样的同一件作品」，
+    // 哪条被当成过线的那条取决于写入顺序。
+    //
+    // 比的是**规范形态**，不是原串：`?from_tab_name=main` / 尾斜杠这两个变体
+    // 各自算一条的话，同一条作品会进两次台账。
+    let mut seen_hits: HashSet<(String, String)> = HashSet::new();
+    for hit in &state.hits {
+        check_platform(&hit.platform)?;
+        if hit.benchmark_id.trim().is_empty() {
+            return Err(format!("Hit {} requires a benchmarkId", hit.id));
+        }
+        if hit.work_url.trim().is_empty() {
+            return Err(format!("Hit {} requires a workUrl", hit.id));
+        }
+        let key = (hit.platform.clone(), canonical_benchmark_url(&hit.work_url));
+        if !seen_hits.insert(key) {
+            return Err(format!(
+                "Duplicate hit for platform {} and workUrl {}",
+                hit.platform, hit.work_url
+            ));
+        }
+    }
+
     // 对标账号的天然键是 `(platform, profile_url)`：同一个主页只能有一条，
     // 否则「我们有 3 个对标」可能其实是同一家记了三遍。
     //
@@ -1936,6 +2096,7 @@ fn upsert_item_with_grant(
             upsert_settings(state, fields)
         }
         OpsItemKind::Clue => upsert_clue(state, fields, actor),
+        OpsItemKind::Hit => upsert_hit(state, fields),
         OpsItemKind::Benchmark => upsert_benchmark(state, fields),
         OpsItemKind::Material => upsert_material(state, fields, actor),
         OpsItemKind::Run => upsert_run(state, fields),
@@ -2074,6 +2235,7 @@ fn workspace_settings(state: &OpsState, global_auto_run: bool) -> OpsSettings {
             auto_review: true,
             auto_fetch_comments: false,
             comment_scan: OpsCommentScan::default(),
+            viral_threshold: OpsViralThreshold::default(),
             // 没选模型 = 跟会话用同一个 provider。缺省不把「当前 provider id」
             // 抄进来：那份是会话的属性，抄一份进来等于在台账里冻住一个快照，
             // 用户换 provider 后台账还指着旧的那个。
@@ -2595,6 +2757,81 @@ fn upsert_clue(
     upsert_by_id(&mut state.clues, clue, |c| c.id.as_str())
 }
 
+/// 写对标账号的爆款作品。除了 id，也认 `(platform, work_url)` 作为天然键：
+/// 同一条作品被反复扫到只合并成一条，数字刷新、拆分更新。
+///
+/// `benchmark_id` 与 `work_url` 都必填：前者说清「谁家的」，后者说清「哪一条」。
+/// 少了任一个，这条记录在面板上就只剩一个孤零零的链接，没法回答「这是谁爆的」。
+///
+/// **门槛判定不在这里做。** 这层只负责存事实：门槛由用户在设置里定，采集时
+/// 由 Agent 按门槛筛过一遍再写进来。把判定搬到 store 会让「为什么这条进了清单」
+/// 变成只有 store 知道的事 —— 而门槛是可以改的，改完旧记录就不该被重判。
+fn upsert_hit(
+    state: &mut OpsState,
+    patch: serde_json::Map<String, serde_json::Value>,
+) -> Result<String, String> {
+    let id = patch_id(&patch);
+    // 补丁里带了 workUrl 就先归一化再合并 —— 同一条作品从分享面板复制一次带
+    // 追踪参数、Agent 记一次不带，天然键就认不回来，同一条会进两次台账。
+    // 归一化规则与对标主页共用 `canonical_benchmark_url`：它只做不改变指向的
+    // 动作（scheme 升 https、小写 host、去追踪参数、去尾斜杠），作品 id 在
+    // path 里，原样保留。
+    let mut patch = patch;
+    if let Some(raw) = patch
+        .get("workUrl")
+        .and_then(|value| value.as_str())
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    {
+        patch.insert(
+            "workUrl".to_string(),
+            serde_json::Value::String(canonical_benchmark_url(&raw)),
+        );
+    }
+
+    let platform = patch
+        .get("platform")
+        .and_then(|value| value.as_str())
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty());
+    let work_url = patch
+        .get("workUrl")
+        .and_then(|value| value.as_str())
+        .filter(|value| !value.is_empty());
+
+    let existing = match id.as_deref() {
+        Some(id) => state.hits.iter().find(|hit| hit.id == id),
+        None => work_url.and_then(|work_url| {
+            state.hits.iter().find(|hit| {
+                let platform_matches = platform.map_or(true, |p| hit.platform == p);
+                platform_matches && canonical_benchmark_url(&hit.work_url) == work_url
+            })
+        }),
+    };
+
+    let mut hit: OpsHit = merge_patch(existing, &patch)?;
+    if hit.platform.trim().is_empty() {
+        return Err("hit requires a platform".to_string());
+    }
+    if hit.benchmark_id.trim().is_empty() {
+        return Err(
+            "hit requires a benchmarkId — it has to say whose work this is".to_string(),
+        );
+    }
+    if hit.work_url.trim().is_empty() {
+        return Err("hit requires a workUrl".to_string());
+    }
+    if hit.id.trim().is_empty() {
+        hit.id = generate_id("hit");
+    }
+    hit.created_at = resolve_created_at(
+        existing.map(|old| old.created_at.as_str()),
+        &hit.created_at,
+    );
+    hit.updated_at = now_iso();
+    upsert_by_id(&mut state.hits, hit, |h| h.id.as_str())
+}
+
 /// 写对标账号。除了 id，也认 `(platform, profile_url)` 作为天然键：同一个主页
 /// 反复加只合并成一条。
 ///
@@ -2949,6 +3186,7 @@ pub fn delete_item(
             OpsItemKind::Review => remove_by_id(&mut state.reviews, id, |r| r.id.as_str()),
             OpsItemKind::Rule => remove_by_id(&mut state.rules, id, |r| r.id.as_str()),
             OpsItemKind::Clue => remove_by_id(&mut state.clues, id, |c| c.id.as_str()),
+            OpsItemKind::Hit => remove_by_id(&mut state.hits, id, |h| h.id.as_str()),
             OpsItemKind::Benchmark => {
                 remove_by_id(&mut state.benchmarks, id, |b| b.id.as_str())
             }
@@ -4011,6 +4249,159 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
+    /// 爆款门槛：默认三项都在；补丁只改传了的那一项，另外两项保持原值。
+    #[test]
+    fn viral_threshold_is_patched_field_by_field() {
+        let ws = make_test_workspace("ops-viral-threshold");
+        upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Settings,
+                fields: serde_json::json!({ "autoReview": false })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            },
+            OpsActor::User,
+        )
+        .expect("建设置（没传门槛 → 缺省）");
+
+        let (state, _) = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Settings,
+                fields: serde_json::json!({ "viralThreshold": { "minLikes": 5000 } })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            },
+            OpsActor::User,
+        )
+        .expect("只改点赞门槛");
+
+        let settings = state.settings.expect("设置写进去了");
+        assert_eq!(settings.viral_threshold.min_likes, Some(5000), "改的那一项生效");
+        assert_eq!(
+            settings.viral_threshold.min_saves,
+            default_min_saves(),
+            "没传的项保持原值，不是被抹成 null"
+        );
+
+        // 显式 null = 这一维不看，和「没传」是两件事：面板上清空一个输入框
+        // 说的是「我不看收藏」，不是「收藏门槛维持原值」。
+        let (state, _) = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Settings,
+                fields: serde_json::json!({ "viralThreshold": { "minSaves": null } })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            },
+            OpsActor::User,
+        )
+        .expect("把收藏这一维关掉");
+
+        let settings = state.settings.expect("设置写进去了");
+        assert_eq!(settings.viral_threshold.min_saves, None, "显式 null = 不看这一维");
+        assert_eq!(
+            settings.viral_threshold.min_likes,
+            Some(5000),
+            "另外两维不受影响"
+        );
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 爆款作品按 `(platform, workUrl)` 合并：同一条作品反复扫只留一条，
+    /// 且数字刷新时不会被拆成两条。缺 benchmarkId / workUrl 一律拒。
+    #[test]
+    fn hit_upsert_merges_by_natural_key_and_requires_identity() {
+        let ws = make_test_workspace("ops-hit-natural-key");
+        let first = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "benchmarkId": "benchmark-1a2b3c4d",
+                    "workUrl": "https://www.douyin.com/video/111",
+                    "likes": 1200,
+                    "saves": 80,
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect("第一条爆款");
+
+        let (state, second) = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "benchmarkId": "benchmark-1a2b3c4d",
+                    "workUrl": "https://www.douyin.com/video/111",
+                    "likes": 5600,
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect("同一条作品第二次扫到");
+
+        assert_eq!(first.1, second, "天然键命中同一条，不新建");
+        assert_eq!(state.hits.len(), 1, "只有一条记录");
+        assert_eq!(state.hits[0].likes, Some(5600), "数字刷新");
+        assert_eq!(state.hits[0].saves, Some(80), "没传的字段保持原样");
+
+        // 同一条作品换个链接形态（分享面板带追踪参数 / 尾斜杠）也是同一条 ——
+        // 只比原串的话它会进两次台账，而两条数不一样的同一件作品会让
+        // 「门槛判定读到哪条」取决于写入顺序。
+        let (state, third) = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "benchmarkId": "benchmark-1a2b3c4d",
+                    "workUrl": "https://www.douyin.com/video/111/?from_tab_name=main",
+                    "comments": 42,
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect("换个链接形态再扫一次");
+        assert_eq!(third, first.1, "规范形态相同 → 还是那一条");
+        assert_eq!(state.hits.len(), 1, "链接形态不同不该多一条");
+        assert_eq!(state.hits[0].comments, Some(42), "数字照样刷新");
+
+        let err = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "workUrl": "https://www.douyin.com/video/222",
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect_err("缺 benchmarkId 必须被拒");
+        assert!(err.contains("benchmarkId"), "报错点名缺的是哪个字段：{}", err);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
     /// `autoRun` 蕴含形态授权，反过来不成立。
     #[test]
     fn auto_run_implies_the_form_grant_in_settings() {
@@ -4021,6 +4412,7 @@ mod tests {
             auto_review: true,
             auto_fetch_comments: false,
             comment_scan: OpsCommentScan::default(),
+            viral_threshold: OpsViralThreshold::default(),
             ops_model: None,
             clue_hints: String::new(),
             tts_voice: default_tts_voice(),
@@ -4045,6 +4437,7 @@ mod tests {
                 auto_review: true,
                 auto_fetch_comments: false,
                 comment_scan: OpsCommentScan::default(),
+                viral_threshold: OpsViralThreshold::default(),
                 ops_model: None,
                 clue_hints: String::new(),
                 tts_voice: default_tts_voice(),

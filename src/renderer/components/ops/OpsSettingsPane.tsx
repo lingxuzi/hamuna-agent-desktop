@@ -8,13 +8,14 @@
 //  3. **数字输入不边打边写。** 清空输入框的那一瞬间 `Number('') === 0`，边打
 //     边写会把「作品数」写成 0 再写回来；只在 blur / 回车时提交，且拒非法值。
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 
 import {
   OPS_COMMENT_SCAN_LIMITS,
   OPS_DEFAULT_CLUE_HINTS,
+  OPS_VIRAL_THRESHOLD_LIMITS,
   type OpsSettings,
 } from '../../../shared/ops';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
@@ -23,8 +24,19 @@ import CustomSelect, { type SelectOption } from '@/components/CustomSelect';
 import { useTabApiOptional } from '@/context/TabContext';
 import { useAvailableProviders } from '@/hooks/useAvailableProviders';
 import { useConfig } from '@/hooks/useConfig';
+import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
 
-/** `GET /api/admin/tts/voices` 的音色条目（Kokoro）。 */
+/**
+ * 试听念的这句话。**短**：试听是为了听音色，不是为了听内容 ——
+ * 一句话 20 来字就够分辨男女老少、语速和情绪，再长每次都要等。
+ * 中文是因为默认音色是中文；英文音色念这句也能听出音色本身。
+ */
+const TTS_PREVIEW_TEXT = '这是一段试听，用来确认这个声音合不合适。';
+
+/** 试听产物固定落这一个文件：反复试听不该在 workspace 里堆一串 wav。 */
+const TTS_PREVIEW_OUTPUT = 'hamuna_files/temp/tts-preview.wav';
+
+/** `/api/admin/tts/voices` 的音色条目（Kokoro）。 */
 interface TtsVoice {
   id: string;
   label: string;
@@ -58,14 +70,19 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
 
   // 音色清单来自媒体运行时的 venv（`tts.py --list-voices` 的缓存），运行时没
   // 下载时是空的 —— 这时把选择器压成禁用态并说明去哪儿装，而不是让用户对着
-  // 一个空下拉框猜。`apiGet` 是 TabProvider 里 memo 过的稳定引用，可作依赖。
+  // 一个空下拉框猜。`apiPost` 是 TabProvider 里 memo 过的稳定引用，可作依赖。
+  //
+  // **必须用 POST。** `/api/admin/*` 在 sidecar 里只挂 POST 分支（唯一例外是
+  // `kb/*` 那组只读路由）；用 `apiGet` 打过来会 404，而 `.catch` 会把 404 当成
+  // 「运行时没装」—— 面板于是永远显示「内置语音还没就绪」，哪怕 venv 和音色清单
+  // 都在（2026-12-12 实测：POST 返回 54 个音色，GET 返回 Not Found）。
   const [voices, setVoices] = useState<TtsVoice[]>([]);
   const [voicesUnavailable, setVoicesUnavailable] = useState(false);
-  const apiGet = tabApi?.apiGet;
+  const apiPost = tabApi?.apiPost;
   useEffect(() => {
-    if (!apiGet) return;
+    if (!apiPost) return;
     let cancelled = false;
-    void apiGet<{ success: boolean; data?: { voices?: TtsVoice[] } }>('/api/admin/tts/voices')
+    void apiPost<{ success: boolean; data?: { voices?: TtsVoice[] } }>('/api/admin/tts/voices', {})
       .then((res) => {
         if (cancelled) return;
         if (res.success && res.data?.voices?.length) setVoices(res.data.voices);
@@ -77,7 +94,82 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
     return () => {
       cancelled = true;
     };
-  }, [apiGet]);
+  }, [apiPost]);
+
+  // ── 试听 ────────────────────────────────────────────────────────────
+  //
+  // 链路：`tts/say`（本地 Kokoro 合成到工作区）→ `cmd_workspace_download_file`
+  // 读回 base64 → Blob → `new Audio`。**不把 base64 塞进接口响应**：wav 是
+  // 二进制，走 JSON 会膨胀 4/3，而且 256KB 的红线就压在旁边；写文件再读回来
+  // 是本项目既有的做法（`readLocalFileAsBlobUrl` 同一条思路）。
+  //
+  // 同时只放一条：再点一次是停。WebView 里叠两条音频只会有两条声音打架。
+  const fileService = useWorkspaceFileService(workspace);
+  const [preview, setPreview] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const blobUrlRef = useRef<string | null>(null);
+
+  const stopPreview = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audioRef.current = null;
+    }
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+    setPreview('idle');
+  }, []);
+
+  // 卸载 / 切走设置页时把声音收掉：面板关了还在放音是「谁在说话」的典型来源。
+  useEffect(() => stopPreview, [stopPreview]);
+
+  const togglePreview = useCallback(async () => {
+    if (preview === 'playing') {
+      stopPreview();
+      return;
+    }
+    if (!apiPost) return;
+    setPreview('loading');
+    try {
+      const say = await apiPost<{
+        success: boolean;
+        error?: string;
+        data?: { output?: string };
+      }>('/api/admin/tts/say', {
+        workspace,
+        text: TTS_PREVIEW_TEXT,
+        // 空串 = 「自动」：服务端会取第一个可用音色，和真正出片时的缺省一致。
+        voice: settings.ttsVoice,
+        output: TTS_PREVIEW_OUTPUT,
+      });
+      const output = say.success ? say.data?.output : undefined;
+      if (!output) throw new Error(say.error ?? t('ops.settings.ttsPreviewFailed'));
+
+      const file = await fileService.downloadFile({ path: output });
+      const binary = atob(file.data);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType || 'audio/wav' }));
+      blobUrlRef.current = url;
+
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => stopPreview();
+      audio.onerror = () => {
+        toast?.error(t('ops.settings.ttsPreviewFailed'));
+        stopPreview();
+      };
+      await audio.play();
+      setPreview('playing');
+    } catch (err) {
+      stopPreview();
+      toast?.error(t('ops.settings.ttsPreviewFailedReason', { reason: opsErrorMessage(err) }));
+    }
+  }, [apiPost, fileService, preview, settings.ttsVoice, stopPreview, t, toast, workspace]);
 
   const write = useCallback(
     async (patch: Partial<OpsSettings>) => {
@@ -151,14 +243,31 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
               （不是「允不允许」，是「产出什么样」），塞进开关清单会被读成
               第三个开关。 */}
           <Subgroup title={t('ops.settings.group.outputTitle')} enabled={!voicesUnavailable}>
-            <CustomSelect
-              value={settings.ttsVoice}
-              options={voiceOptions}
-              onChange={(next) => void write({ ttsVoice: next })}
-              ariaLabel={t('ops.settings.ttsVoice')}
-              disabled={voicesUnavailable}
-              placeholder={voicesUnavailable ? t('ops.settings.ttsVoiceMissing') : undefined}
-            />
+            <div className="ops-settings-voice-row">
+              <CustomSelect
+                value={settings.ttsVoice}
+                options={voiceOptions}
+                onChange={(next) => void write({ ttsVoice: next })}
+                ariaLabel={t('ops.settings.ttsVoice')}
+                disabled={voicesUnavailable}
+                placeholder={voicesUnavailable ? t('ops.settings.ttsVoiceMissing') : undefined}
+              />
+              {/* 试听：音色名（zf_xiaobei）看不出「这个人说话什么感觉」，
+                  挑音色只能靠听。合成一次 20 来字，本地 Kokoro，不联网、不花钱。 */}
+              <button
+                type="button"
+                className="ops-act sm"
+                onClick={() => void togglePreview()}
+                disabled={voicesUnavailable || preview === 'loading'}
+                aria-label={t('ops.settings.ttsPreview')}
+              >
+                {preview === 'loading'
+                  ? t('ops.settings.ttsPreviewLoading')
+                  : preview === 'playing'
+                    ? t('ops.settings.ttsPreviewStop')
+                    : t('ops.settings.ttsPreview')}
+              </button>
+            </div>
             <small>{voicesUnavailable ? t('ops.settings.ttsVoiceMissing') : t('ops.settings.ttsVoiceHint')}</small>
           </Subgroup>
         </>
@@ -252,6 +361,42 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
             <small>{t('ops.settings.scan.opsModelHint')} {t('ops.settings.scan.clueHintsHint')}</small>
           </Subgroup>
         </>
+      ),
+    },
+    {
+      id: 'viral',
+      title: t('ops.settings.group.viral'),
+      hint: t('ops.settings.group.viralHint'),
+      content: (
+        <Subgroup title={t('ops.settings.scan.viralThreshold')} enabled>
+          <div className="ops-settings-scan-grid">
+            <ThresholdField
+              label={t('ops.settings.scan.minLikes')}
+              value={settings.viralThreshold.minLikes}
+              limits={OPS_VIRAL_THRESHOLD_LIMITS.minLikes}
+              onCommit={(next) =>
+                void write({ viralThreshold: { ...settings.viralThreshold, minLikes: next } })
+              }
+            />
+            <ThresholdField
+              label={t('ops.settings.scan.minSaves')}
+              value={settings.viralThreshold.minSaves}
+              limits={OPS_VIRAL_THRESHOLD_LIMITS.minSaves}
+              onCommit={(next) =>
+                void write({ viralThreshold: { ...settings.viralThreshold, minSaves: next } })
+              }
+            />
+            <ThresholdField
+              label={t('ops.settings.scan.minComments')}
+              value={settings.viralThreshold.minComments}
+              limits={OPS_VIRAL_THRESHOLD_LIMITS.minComments}
+              onCommit={(next) =>
+                void write({ viralThreshold: { ...settings.viralThreshold, minComments: next } })
+              }
+            />
+          </div>
+          <small>{t('ops.settings.scan.viralThresholdHint')}</small>
+        </Subgroup>
       ),
     },
   ];
@@ -403,6 +548,77 @@ function ScanText({
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            commit();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+/**
+ * 一个**可空**的门槛刻度：空框 = 这一维不看（`null`），有数字 = 下限。
+ *
+ * 为什么能空：`viralThreshold` 的三个维度量级天然不同（点赞 ≫ 收藏 ≫ 评论），
+ * 而「只看点赞」是一个真实需求 —— 但只提供数字输入框的话，用户没法表达
+ * 「这一维我不看」，只能填 0，而 0 会被读成「门槛是 0」= 全部通过。
+ *
+ * 与 `ScanField` 同样的提交纪律：只在 blur / Enter 时落盘。数字没有「打了一半」
+ * 的中间态能安全落盘（`''`、`'-'` 都解析成 0 或 NaN）。
+ */
+function ThresholdField({
+  label,
+  value,
+  limits,
+  onCommit,
+}: {
+  label: string;
+  value: number | null;
+  limits: { min: number; max: number };
+  onCommit: (next: number | null) => void;
+}) {
+  const [draft, setDraft] = useState(value === null ? '' : String(value));
+  // 台账被别处改了（另一个 Tab / Agent 读后重算）时跟上权威值。写成
+  // 「渲染期比对上一轮的值」而不是 effect：effect 里同步 setState 会多排一轮
+  // 渲染，而且输入框会闪一下旧值。
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    setDraft(value === null ? '' : String(value));
+  }
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    // 空 = 这一维不看。空串不是「0」也不是「保持原样」——用户清空输入框
+    // 就是想表达「不看这一维」。
+    if (trimmed === '') {
+      if (value !== null) onCommit(null);
+      setDraft('');
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setDraft(value === null ? '' : String(value));
+      return;
+    }
+    const clamped = Math.min(limits.max, Math.max(limits.min, Math.round(parsed)));
+    setDraft(String(clamped));
+    if (clamped !== value) onCommit(clamped);
+  };
+
+  return (
+    <label className="ops-field">
+      <span>{label}</span>
+      <input
+        className="ops-input"
+        inputMode="numeric"
+        value={draft}
+        placeholder="—"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
             e.preventDefault();
             commit();
           }

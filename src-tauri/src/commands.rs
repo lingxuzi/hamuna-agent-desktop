@@ -2493,7 +2493,11 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // for settings the user changed in the panel.
 // 92: `media transcribe` exposes local SenseVoice ASR. An installed CLI without it
 // sends agents looking for `whisper` on PATH (which this product never ships).
-const CLI_VERSION: &str = "92";
+// 93: `ops` gained the `hit` kind (a benchmark account's viral posts, with
+// deconstruction + copy analysis) and `ops settings` now prints the viral
+// threshold. An installed CLI without it rejects `ops add hit` outright, and
+// prints settings that hide the thresholds the user set in the panel.
+const CLI_VERSION: &str = "93";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2858,7 +2862,11 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // out of the buyer list.
 // 120: `hamuna-cli` documents `media transcribe` (local SenseVoice ASR). Without
 // the bump, installed copies keep telling agents there is no transcription channel.
-const SYSTEM_SKILLS_VERSION: &str = "120";
+// 121: `hamuna-cli` documents the `ops` `hit` kind — a benchmark account's viral
+// posts with their deconstruction and copy analysis. Without the doc, agents
+// collecting hits have no command and fall back to writing them into `topics`,
+// where they mix with our own content ideas.
+const SYSTEM_SKILLS_VERSION: &str = "121";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at

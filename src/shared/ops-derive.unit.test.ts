@@ -116,6 +116,7 @@ function state(patch: Partial<OpsState> = {}): OpsState {
     reviews: [],
     rules: [],
     clues: [],
+    hits: [],
     benchmarks: [],
     materials: [],
     runs: [],

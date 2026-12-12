@@ -987,9 +987,9 @@
       "title": "Top up now?",
       "body": "Skip if you want to start chatting — we'll remind you when balance drops below ¥5.",
       "options": {
-        "none": "Skip",
         "30": "¥30",
         "100": "¥100",
+        "none": "Skip",
         "custom": "Custom"
       },
       "customHint": "Amount",

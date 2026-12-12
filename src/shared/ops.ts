@@ -66,6 +66,7 @@ export type OpsItemKind =
   | 'direction'
   | 'account'
   | 'clue'
+  | 'hit'
   | 'benchmark'
   | 'material'
   | 'run'
@@ -80,6 +81,7 @@ export const OPS_ITEM_KINDS: readonly OpsItemKind[] = [
   'direction',
   'account',
   'clue',
+  'hit',
   'benchmark',
   'material',
   'run',
@@ -768,6 +770,49 @@ export interface OpsBenchmark {
   updatedAt: string;
 }
 
+/**
+ * 一条**对标账号的爆款作品**：过了用户设的门槛、且在该号里排进前 N 的作品，
+ * 连同它的互动数与两份分析。
+ *
+ * **它不是选题**（`topics` 是「我们要做的东西」，`angle` 必填、`runId` 必挂一轮），
+ * 也不是结论（`rules` 是从多条作品归纳出来的规律）。它是**观测**：某一条别人家的
+ * 作品，在某个时刻读到的数，以及我们对这条作品的读解。
+ *
+ * 为什么要有它：门槛和「爆款倍数」是两个问题。门槛是用户自己定的**绝对下限**
+ * （「点赞过 500 的我才有兴趣拆」），倍数是**同号内部**的相对位置
+ * （「这条是他自己平常的 8 倍」）。少了这一条记录，门槛判定的结果无处可查 ——
+ * 面板上看不出「为什么这条进了清单、那条没进」。
+ *
+ * 天然键是 `(platform, workUrl)`：同一条作品被反复扫到只合并成一条，
+ * 数字刷新、拆分更新。
+ */
+export interface OpsHit {
+  id: string;
+  /** 属于哪个对标账号（`benchmarks[].id`）。 */
+  benchmarkId: string;
+  platform: SocialPlatformId;
+  /** 作品页链接。天然键的一半。 */
+  workUrl: string;
+  /** 作品标题 / 封面文字。 */
+  title: string;
+  /** 作品发布时间。读不到就空着（不拿采集时刻冒充发布时间）。 */
+  publishedAt: string;
+  /** 点赞。`null` = 平台不给这个数（**不是 0**）。 */
+  likes: number | null;
+  /** 收藏。`null` = 平台不给这个数。抖音主页卡片只给点赞约数，收藏 / 评论要进作品页才有精确值。 */
+  saves: number | null;
+  /** 评论。`null` = 平台不给这个数。 */
+  comments: number | null;
+  /** 拆解分析（五层：选题 / 钩子 / 封面 / 结构 / 可借不可借）。 */
+  deconstruction: string;
+  /** 文案分析（标题公式 / 开头句式 / 正文分段 / 结尾引导）。 */
+  copyAnalysis: string;
+  /** 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是它的保鲜期起点。 */
+  sampledAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** 风格卡：工作区级，单条。 */
 /** 线索来自谁的作品。见 {@link OpsClue.origin}。 */
 export type OpsClueOrigin = 'own' | 'benchmark';
@@ -820,6 +865,55 @@ export const OPS_COMMENT_SCAN_LIMITS: Record<keyof OpsCommentScan, { min: number
   windowDays: { min: 1, max: 90 },
 };
 
+/**
+ * 爆款门槛：一条对标作品要达到多少互动量才算「值得拆」。
+ *
+ * **三个数都是下限，全都要达到**（某一项 `null` = 不看这一维）。为什么是「全部」
+ * 而不是「任一」：三项的量级天然不同（点赞 ≫ 收藏 ≫ 评论），任一项达标就放行
+ * 等于「评论够多就算爆款」—— 一条 20 评论的日常作品照样进池，采集量翻几倍而样本
+ * 质量下降。三个维度都要够大，才是「这条作品真的炸了」。
+ *
+ * 只关心一个信号时，把另外两项设 `null` —— 于是「只看点赞过万的」就是
+ * `minLikes = 10000`、另两项 `null`。**没有「关掉一项」这个动作**：用户想要
+ * 「只看点赞」时会以为门槛是叠加的，结果一条点赞 12000 收藏 3 的作品被丢掉，
+ * 而那恰恰是只关心点赞时最该看的样本。
+ *
+ * 这是**用户口径**（绝对下限），只决定「哪些作品进采集范围」。「什么内容会爆」
+ * 的判断口径是相对倍数（该号中位数的 N 倍），两者不互相替代 ——
+ * 见 `ops-benchmark-analysis/references/viral-patterns.md` 第一节。
+ */
+export interface OpsViralThreshold {
+  /** 点赞下限。`null` = 不看这一维。 */
+  minLikes: number | null;
+  /** 收藏下限。`null` = 不看这一维。 */
+  minSaves: number | null;
+  /** 评论下限。`null` = 不看这一维。 */
+  minComments: number | null;
+}
+
+/**
+ * 爆款门槛三个刻度的合法区间。面板与脚本共用同一份。
+ *
+ * 上限给得宽（100 万赞）是因为头部账号的单条作品能到那个量级，而门槛
+ * 本身不该被上限卡住 —— 卡住的表现是「设了 200 万却存成 100 万」，
+ * 用户看不出自己设的值没生效。
+ */
+export const OPS_VIRAL_THRESHOLD_LIMITS: Record<
+  keyof OpsViralThreshold,
+  { min: number; max: number }
+> = {
+  minLikes: { min: 0, max: 1_000_000 },
+  minSaves: { min: 0, max: 1_000_000 },
+  minComments: { min: 0, max: 1_000_000 },
+};
+
+/** 门槛缺省值。与 Rust 侧 `OpsViralThreshold::default()` 必须一致。 */
+export const OPS_DEFAULT_VIRAL_THRESHOLD: OpsViralThreshold = {
+  minLikes: 1000,
+  minSaves: 100,
+  minComments: 20,
+};
+
 /** 判线索用的模型。两个字段都是 id，不是配置本身。 */
 export interface OpsModelRef {
   /** provider id。空串 = 跟会话用同一个 provider。 */
@@ -860,6 +954,8 @@ export interface OpsSettings {
   autoFetchComments: boolean;
   /** 评论采集的范围。 */
   commentScan: OpsCommentScan;
+  /** 爆款门槛：一条对标作品要达到多少互动量才算「值得拆」。 */
+  viralThreshold: OpsViralThreshold;
   /** 判线索用的模型。`null` = 跟会话用同一个 provider。只存 id，不存密钥。 */
   opsModel: OpsModelRef | null;
   /** 判线索的提示词（见 `OPS_DEFAULT_CLUE_HINTS`）。空串 = 用缺省。 */
@@ -982,6 +1078,8 @@ export interface OpsState {
   rules: OpsRule[];
   /** 评论线索（观众在我们作品下面说的话）。天然键 `(platform, commentId)`。 */
   clues: OpsClue[];
+  /** 对标账号的爆款作品。天然键 `(platform, workUrl)`。见 {@link OpsHit}。 */
+  hits: OpsHit[];
   /** 对标账号。天然键 `(platform, profileUrl)`。 */
   benchmarks: OpsBenchmark[];
   /** 物料：`ops/materials/` 里的原始文件。天然键 `path`。见 {@link OpsMaterial}。 */
@@ -1004,6 +1102,7 @@ export function emptyOpsState(): OpsState {
     reviews: [],
     rules: [],
     clues: [],
+    hits: [],
     benchmarks: [],
     materials: [],
     runs: [],
@@ -1030,6 +1129,7 @@ export interface OpsUpsertFieldMap {
   direction: Partial<OpsDirection> & { dispatch?: boolean };
   account: Partial<OpsAccount>;
   clue: Partial<OpsClue>;
+  hit: Partial<OpsHit>;
   benchmark: Partial<OpsBenchmark>;
   material: Partial<OpsMaterial>;
   run: Partial<OpsRun>;

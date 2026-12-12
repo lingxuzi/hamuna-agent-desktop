@@ -53,6 +53,11 @@ const RUNTIME_ARTIFACTS_JSON: &str = env!("HAMUNA_MEDIA_RUNTIME_ARTIFACTS");
 
 /// 700MB 在百兆宽带上 ~1min。给够余量，但别无限等：卡死的连接必须能失败。
 const PREFERRED_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+
+/// 安装锁的两档时间。**timeout 必须大于 stale** —— 回收只在锁龄超过 stale 后
+/// 发生，等待窗口比它短就永远等不到回收。细节见 `install_locked` 里的注释。
+const INSTALL_LOCK_TIMEOUT: Duration = Duration::from_secs(90);
+const INSTALL_LOCK_STALE: Duration = Duration::from_secs(60);
 const DIRECT_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -338,9 +343,13 @@ fn install_locked(
 
     let lock_path = root.join("install.lock");
     let opts = FileLockOptions {
-        // 另一个进程正在下 700MB 时不该无限等，但 30s 足够覆盖「刚启动还没释放」。
-        timeout: Duration::from_secs(30),
-        stale: Duration::from_secs(60),
+        // **timeout 必须大于 stale。** 回收判据是「锁龄 > stale」，等到超时都不会
+        // 回收，于是 timeout 比 stale 短时，一次调用在能回收之前就失败了 ——
+        // 崩溃留下的 install.lock 会让之后每一次「下载」都报 `[file-lock] File busy`。
+        // 90s 覆盖 stale(60s) 再留 30s 余量；真正在下 700MB 的进程是活 pid，
+        // 回收判据不会动它。这条不等式由 `install_lock_timing_allows_recovery` 钉住。
+        timeout: INSTALL_LOCK_TIMEOUT,
+        stale: INSTALL_LOCK_STALE,
         poll: Duration::from_millis(200),
     };
 
@@ -949,6 +958,12 @@ fn create_link(link: &PendingLink, resolved: &Path, dest: &Path) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 安装锁的等待窗口必须跨过回收阈值，否则崩溃留下的 install.lock 永远等不到回收。
+    #[test]
+    fn install_lock_timing_allows_recovery() {
+        assert!(INSTALL_LOCK_TIMEOUT > INSTALL_LOCK_STALE);
+    }
 
     #[test]
     fn rejects_escaping_entry_paths() {

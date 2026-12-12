@@ -285,7 +285,7 @@ hamuna ops list                                   # 全量台账（方向 / 选�
 hamuna ops list topic                             # 只看某一类
 hamuna ops list --attention                       # 只列「现在卡在人那儿」的：待采纳修订 / 待升级规则 / 待开工选题 / 待回复问价 / 待回读核实 / 制作失败 / 停住的轮次
 hamuna ops list --attention --json                # 同上，结构化；`data.attention` 是派生列表，不进台账
-hamuna ops settings --json                        # 本工作区生效设置（autoRun / 自动复盘 / 抓评论 / 判线索模型 opsModel + clueHints + commentScan.windowDays）
+hamuna ops settings --json                        # 本工作区生效设置（autoRun / 自动复盘 / 抓评论 / 判线索模型 opsModel + clueHints + commentScan.windowDays / 爆款门槛 viralThreshold）
 hamuna ops add topic --title "标题" --platform douyin --run-id run-1a2b3c4d --angle "专业解读：这一点没人说清" --tag 热点 --ref "https://www.douyin.com/video/xxxxxxxx" --source hotspot
 hamuna ops update topic --id topic-1a2b3c4d --status produced
 hamuna ops remove topic --id topic-1a2b3c4d
@@ -345,6 +345,16 @@ hamuna ops add clue --platform douyin --comment-id "c-abc123" \
     --origin benchmark --benchmark-id benchmark-1a2b3c4d \
     --source-url "https://www.douyin.com/video/7xxxxxxxxxx" \
     --author-name "露营小王" --content "这个折叠桌多少钱？" --intent price
+
+# 对标爆款：按 (platform, workUrl) 定位（不用 --id）
+hamuna ops list hit                                # 对标号过了门槛、值得拆的作品
+hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
+    --work-url "https://www.douyin.com/video/7xxxxxxxxxx" \
+    --title "三件只带两件" --published-at "2026-12-08" \
+    --likes 5600 --saves 320 --comments 85 \
+    --deconstruction-file /tmp/hit-decon.md \
+    --copy-analysis-file /tmp/hit-copy.md \
+    --sampled-at "2026-12-11T22:05:00+08:00"
 ```
 
 `--origin benchmark` 必须同时给 `--benchmark-id`（store 会拒），否则一条线索看不出该回谁。

@@ -65,6 +65,7 @@ hamuna ops list                        # 全量（所有集合）
 hamuna ops list topic                  # 只看一类
 hamuna ops list clue --status new      # --status 是 list 的真过滤，每个集合各自筛
 hamuna ops list rule --json            # 规则带 freshness
+hamuna ops list hit                    # 对标爆款作品（观测 + 拆解/文案分析）
 hamuna ops add <kind> [字段…]          # 建，响应里打印新 id
 hamuna ops update <kind> --id <id> [字段…]   # 补丁，只改传了的字段
 hamuna ops remove <kind> --id <id>
@@ -170,6 +171,11 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 - **我找的候选要用户点头才落库**（`source: agent`）—— 方向是策略，对标是策略的参照系。
 
 冷启动时这一格是空的，方向定完就该填上（`ops-benchmark`）。没有对标账号，选题会退化成凭空想。
+
+**对标爆款是作品级的观测（`hits`）**，跟账号是两层：对标账号说「参照系是谁」，爆款说
+「他最近哪几条真的爆了、怎么爆的」。爆款门槛在运营面板设置里（点赞 / 收藏 / 评论三个下限，
+读 `hamuna ops settings --json` 的 `viralThreshold`，别写死）。**门槛只管「哪些作品进池」**，
+「什么内容会爆」仍按该号相对倍数判 —— 两者不是一回事。
 
 ## 四段怎么串
 

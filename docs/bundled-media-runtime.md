@@ -143,9 +143,19 @@ Tauri 命令：`cmd_media_runtime_status` / `cmd_media_runtime_install`。
 
 ```bash
 node scripts/prepare_media_runtime.mjs            # 幂等；产物落 src-tauri/resources/media/
-node scripts/package_media_runtime.mjs --platform <triple>   # 打 .tar.zst + 算 sha256
-./publish_media_runtime.sh -y                     # 传 R2，回写 artifacts
+node scripts/package_media_runtime.mjs --platform <triple>   # 打 .tar.zst + 算 sha256 + 写锁
+./publish_media_runtime.sh -y                     # 传 R2，回读校验
 ```
+
+**打包最后一步会 HEAD 回读远端**（200 且 `Content-Length` 等于锁里的 `sizeBytes`），
+取不到就非 0 退出并给出发布命令。所以新版本第一次打出来时**这一步必然失败** ——
+锁必须先写（发布脚本从锁里读版本），产物才能发。顺序是：打包（失败，锁已就位）→
+`./publish_media_runtime.sh -y` → 结束。跨平台打包、稍后统一发布时加
+`--allow-unpublished` 显式跳过。
+
+这条断言挡的是「锁 bump 了但没发布」：2026-12-12 就是 `94d2da58` 把锁推到
+`1.0.0-r3` 却没跑发布脚本，r3 在 R2 上根本不存在（r2 还在），用这份工作副本起的
+App 点「下载媒体运行时」直接 404，而除了 App 发布预检之外没有任何检查会发现它。
 
 浏览器下载源不稳时，`PLAYWRIGHT_BROWSER_SEED=<已装载荷根>` 让 prepare 直接复制那份
 `chromium_headless_shell-<rev>`，仍然校验 revision 与 Python playwright wheel 一致。

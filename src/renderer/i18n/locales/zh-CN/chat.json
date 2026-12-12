@@ -1587,6 +1587,23 @@
         "archived": "已归档"
       }
     },
+    "hit": {
+      "open": "爆款",
+      "title": "对标爆款",
+      "scopeHint": "对标账号近期过了门槛、值得拆的作品；拆解与文案分析由 Agent 采集时写入",
+      "summary": "{{count}} 条",
+      "empty": "还没有爆款。拆一轮对标，过了门槛的作品会出现在这里。",
+      "noTitle": "无标题作品",
+      "unknownBenchmark": "未知对标账号",
+      "published": "发布于 {{date}}",
+      "likes": "点赞",
+      "saves": "收藏",
+      "comments": "评论",
+      "sampledAt": "采样于 {{at}}",
+      "deconstruction": "拆解分析",
+      "copyAnalysis": "文案分析",
+      "delete": "删掉这条爆款"
+    },
     "material": {
       "open": "物料库",
       "title": "物料库",
@@ -1746,6 +1763,8 @@
         "cluesHint": "从对标爆款的公开评论里找有购买意向的人，以及采集范围。",
         "analysis": "分析",
         "analysisHint": "判线索交给哪个模型、按什么说法判。",
+        "viral": "爆款门槛",
+        "viralHint": "一条对标作品要达到什么程度，才值得拆。",
         "outputTitle": "成片"
       },
       "agentMaySetForm": "自动定形态",
@@ -1767,13 +1786,23 @@
         "opsModelHint": "抓到的评论交给它判「问价 / 问在哪买 / 点题」。只存 provider 和模型名，密钥仍留在全局配置里。",
         "opsModelAuto": "跟当前对话相同",
         "clueHints": "判线索用的说法",
-        "clueHintsHint": "写成你认得的说法，用逗号或分号隔开。模型按整句意思判，不在列表里的说法也能认出来；「哈哈」「好看」这类纯围观不算。"
+        "clueHintsHint": "写成你认得的说法，用逗号或分号隔开。模型按整句意思判，不在列表里的说法也能认出来；「哈哈」「好看」这类纯围观不算。",
+        "viralThreshold": "爆款门槛",
+        "minLikes": "点赞 ≥",
+        "minSaves": "收藏 ≥",
+        "minComments": "评论 ≥",
+        "viralThresholdHint": "一条作品要达到你填的每一项下限才算爆款（留空的维度不看）。只影响哪些作品进采集范围——「什么内容会爆」仍按同号相对倍数判。"
       },
       "inherited": "这一份还是全局默认。改动任意一项后，就以本工作区自己的设置为准。",
       "ttsVoice": "配音音色",
       "ttsVoiceHint": "成片口播用它。内置 Kokoro，离线生成，不联网。",
       "ttsVoiceAuto": "自动（第一个可用音色）",
-      "ttsVoiceMissing": "内置语音还没就绪：到 设置 → 媒体运行时 下载媒体运行时。"
+      "ttsVoiceMissing": "内置语音还没就绪：到 设置 → 媒体运行时 下载媒体运行时。",
+      "ttsPreview": "试听",
+      "ttsPreviewStop": "停止",
+      "ttsPreviewLoading": "合成中…",
+      "ttsPreviewFailed": "试听失败",
+      "ttsPreviewFailedReason": "试听失败：{{reason}}"
     },
     "back": "返回方向",
     "platformBadge": {

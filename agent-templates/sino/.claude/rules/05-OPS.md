@@ -232,6 +232,28 @@ hamuna ops add benchmark --platform xiaohongshu --name "露营老张" \
 - `--profile-url` 必填 —— 它是天然键的一半，少了它下次认不回来。
 - 不存粉丝数这种**会过期的数字**当字段。规模写进 `--evidence`，时间也写在证据里。
 
+### 对标爆款
+
+```bash
+hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
+  --work-url "https://www.douyin.com/video/7xxxxxxxxxx" \
+  --title "三件只带两件" --likes 5600 --saves 320 --comments 85 \
+  --deconstruction-file /tmp/hit-decon.md --copy-analysis-file /tmp/hit-copy.md \
+  --sampled-at "2026-12-11T22:05:00+08:00"
+```
+
+- **它是对标作品的一条观测，不是我们的选题。** 选题进 `topics`（带 `angle`）；爆款进 `hits`
+  （带拆解分析 + 文案分析）。混在一起的话，「我们要做的」和「他爆的」会在同一个池子里。
+- **`--work-url` + `--platform` 是天然键**：同一条作品反复扫只合并一条，数字刷新。
+  `--benchmark-id` 必填 —— 少了它就看不出这条是谁家的。
+- **门槛在设置里**（运营面板 → 设置 → 爆款门槛），读 `hamuna ops settings --json` 的
+  `viralThreshold`。**不要写死这几个数** —— 用户随时会改。三个下限都要达到才算爆款；
+  留空的那一维不看。
+- **读不到的互动数不填，不填 0。** 抖音主页卡片只给点赞约数，收藏 / 评论要进作品页才有精确值。
+  0 与「平台没给」在判断爆款时是相反的两件事。
+- **两份分析分开写**：拆解分析答「为什么爆」，文案分析答「怎么写出来的」。
+  判据见 `ops-benchmark-analysis/references/copy-analysis.md`。
+
 ### 采集边界（这两个集合专属）
 
 - **登录态可以读**：自己账号后台的评论页、平台公开的达人榜 / 对标榜页。
