@@ -17,7 +17,7 @@
  * expand/collapse affordance.
  */
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Globe, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
@@ -79,7 +79,12 @@ export default function BrowserFloatingCard({
   const dragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number; moved: boolean } | null>(null);
 
   const handlePointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest('button')) return;
+    // Dragging works from anywhere on the card — the header in the collapsed
+    // state, the browser's own toolbar in the expanded one. Inputs and buttons
+    // keep their own behaviour (the URL bar must stay selectable).
+    if ((event.target as HTMLElement).closest('button, input, textarea, [contenteditable="true"], a')) return;
+    // Without this the drag turns into a document-wide text selection.
+    event.preventDefault();
     const card = cardRef.current;
     if (!card) return;
     const rect = card.getBoundingClientRect();
@@ -143,43 +148,70 @@ export default function BrowserFloatingCard({
     });
   }, []);
 
-  // Keep the card on screen when it grows (expand) or the window shrinks.
+  // Expanded size is computed from the viewport instead of hard-coded
+  // percentages: on a small window a 68% × 72vw card would hang off the edges,
+  // and every part of it has to stay reachable.
+  const [viewport, setViewport] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    height: typeof window !== 'undefined' ? window.innerHeight : 900,
+  }));
   useEffect(() => {
-    if (!pos) return;
-    const card = cardRef.current;
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    const maxLeft = Math.max(0, window.innerWidth - rect.width);
-    const maxTop = Math.max(0, window.innerHeight - rect.height);
-    const left = Math.min(maxLeft, Math.max(0, pos.left));
-    const top = Math.min(maxTop, Math.max(0, pos.top));
-    if (left !== pos.left || top !== pos.top) setPos({ left, top });
-  }, [expanded, pos]);
+    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const EDGE_MARGIN = 16;
+  const cardSize = useMemo(() => {
+    const maxWidth = Math.max(240, viewport.width - EDGE_MARGIN * 2);
+    const maxHeight = Math.max(160, viewport.height - EDGE_MARGIN * 2);
+    if (!expanded) {
+      return {
+        width: Math.min(300, maxWidth),
+        height: Math.min(180, maxHeight),
+      };
+    }
+    return {
+      width: Math.min(880, Math.round(maxWidth * 0.86)),
+      height: Math.min(Math.round(maxHeight * 0.82), Math.round(maxWidth * 0.62)),
+    };
+  }, [expanded, viewport]);
+
+  // The card is clamped at RENDER time, not in an effect: the stored position
+  // is the drag anchor, the rendered one is always inside the client area — so
+  // growing the card (expand) or resizing the window can never leave a part of
+  // it off-screen, and no state write is needed to enforce it.
+  const clampedPos = useMemo(() => {
+    if (!pos) return null;
+    const maxLeft = Math.max(0, viewport.width - cardSize.width);
+    const maxTop = Math.max(0, viewport.height - cardSize.height);
+    return {
+      left: Math.min(maxLeft, Math.max(0, pos.left)),
+      top: Math.min(maxTop, Math.max(0, pos.top)),
+    };
+  }, [cardSize, pos, viewport]);
 
   if (!host) return null;
 
   const card = (
     <div
       ref={cardRef}
-      style={pos ? { left: pos.left, top: pos.top } : { right: 16, bottom: 16 }}
-      className={`pointer-events-auto fixed z-[1000] flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] shadow-[0_18px_48px_-24px_rgb(24_18_14/0.55)] transition-[width,height] duration-200 ${
-        expanded ? 'h-[68%] w-[min(880px,72vw)]' : 'h-[180px] w-[300px]'
-      } ${expanded ? '' : 'cursor-grab active:cursor-grabbing'}`}
+      style={{
+        ...(clampedPos ? { left: clampedPos.left, top: clampedPos.top } : { right: EDGE_MARGIN, bottom: EDGE_MARGIN }),
+        width: cardSize.width,
+        height: cardSize.height,
+      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      className={`pointer-events-auto select-none fixed z-[1000] flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] shadow-[0_18px_48px_-24px_rgb(24_18_14/0.55)] transition-[width,height] duration-200 ${
+        expanded ? '' : 'cursor-grab active:cursor-grabbing'
+      }`}
     >
       {/* Header — drag handle + expand/collapse. The page below is covered by
           the OS-level webview, so nothing else here can take clicks. */}
-      <div
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onClick={() => {
-          // A drag ends with a click too — don't toggle on that.
-          if (dragRef.current?.moved) return;
-          onExpandedChange(!expanded);
-        }}
-        className="flex h-8 shrink-0 touch-none select-none items-center gap-1.5 border-b border-[var(--line)] bg-[var(--paper)] px-2"
-      >
+      <div className="flex h-8 shrink-0 touch-none select-none items-center gap-1.5 border-b border-[var(--line)] bg-[var(--paper)] px-2">
         <Globe className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
         <span className="min-w-0 flex-1 truncate text-xs text-[var(--ink-muted)]">
           {sourceFile
