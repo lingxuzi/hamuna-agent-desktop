@@ -5,7 +5,7 @@
  * 真实存在的 Agent（配 `config.projects[]` 里可见且未归档的工作区）；每行的
  * 模型 / 权限 / 工具 / 心跳 / 工作区路径，全部来自 Agent 配置本身；右栏的方向、
  * 待验证的规律、轮次来自该工作区的运营台账（`ops/state.json`，经
- * `useOpsState` / `readOpsState` 读）。
+ * `readOpsState` 读）。
  *
  * **没有的东西就不画**：技能清单、每条交付记录、考勤状态、薪资 —— 当前产品
  * 没有取数口，页面上就不出现，也不暗示它们存在。
@@ -23,8 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronRight, Sparkles, Users, X } from 'lucide-react';
 
 import { useConfig } from '@/hooks/useConfig';
-import { useWorkspaceSelection } from '@/context/WorkspaceSelectionContext';
-import { readOpsState, useOpsState } from '@/components/ops/useOpsState';
+import { readOpsState } from '@/components/ops/useOpsState';
 import { getAllCronTasks, getCronRuns } from '@/api/cronTaskClient';
 import type { CronRunRecord, CronTask } from '@/types/cronTask';
 import { isProjectActiveForUser } from '@/config/types';
@@ -81,16 +80,7 @@ interface RosterEntry {
  * 装饰用的岗位色：主题里已有的三个强调色，按 Agent id 稳定分配。
  * 它不表示任何业务含义（Agent 配置里没有颜色字段），只是让名册扫起来有节奏。
  */
-const STRIPE_COLORS = ['var(--button-primary-bg)', 'var(--accent-primary)', 'var(--accent-cool)'];
 const BADGE_COLORS = ['#b05e2d', '#5c6b52', '#2e6f5e', '#6f6156'];
-
-function stripeColorFor(id: string): string {
-    let hash = 0;
-    for (let i = 0; i < id.length; i += 1) {
-        hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-    }
-    return STRIPE_COLORS[hash % STRIPE_COLORS.length];
-}
 
 function badgeColorFor(index: number): string {
     return BADGE_COLORS[index % BADGE_COLORS.length];
@@ -189,10 +179,6 @@ function useCronTimeline(active: boolean): CronTimelineEntry[] {
 export default function TalentMarket({ onLaunchProject, isStarting, startError, isActive }: TalentMarketProps) {
     const { t } = useTranslation(['launcher', 'settings']);
     const { config, providers, projects } = useConfig();
-    const { workspace: selectedWorkspace } = useWorkspaceSelection();
-    // 右栏三块面板共用同一份台账快照：一次读取 + 一个 ops:changed 监听，
-    // 不是各读一次（同一工作区两次 invoke + 两个事件订阅）。
-    const { state: ops, loading: opsLoading } = useOpsState(selectedWorkspace?.path ?? null);
     const cronTimeline = useCronTimeline(isActive);
 
     // 每个员工的方向属于**他自己那个工作区**的台账（方向是平台/工作区级的，
@@ -219,7 +205,9 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                 name: project.displayName || project.name || agent.name,
                 initial: (project.displayName || project.name || agent.name).trim().slice(0, 1).toUpperCase(),
                 color: badgeColorFor(entries.length),
-                stripe: stripeColorFor(agent.id),
+                // The stripe IS the badge colour: two different hues for the same
+                // member read as "these are unrelated things".
+                stripe: badgeColorFor(entries.length),
                 role: project.templateSource === 'builtin'
                     ? t('talent.card.templateRole')
                     : t('talent.card.ownWorkspace'),
@@ -397,24 +385,10 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                     </div>
                 </section>
 
-                {/* 右栏：当前工作区的现状（导航都在左栏，这里不重复） */}
+                {/* 右栏：定时任务执行时间轴。运营方向不在这 ——
+                    方向是「选内容角度」的输入，已经在每行的定位句里出现过一次，
+                    再摆一块卡片只是重复。 */}
                 <aside data-talent-side aria-label={t('talent.panel.cronRuns')}>
-                    <section>
-                        <div className="mb-2 flex items-baseline justify-between">
-                            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                                {t('talent.panel.direction')}
-                            </h2>
-                            <button
-                                type="button"
-                                onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SETTINGS, { detail: { section: 'agent' } }))}
-                                className="text-xs text-[var(--ink-muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline"
-                            >
-                                {t('talent.panel.setDirection')}
-                            </button>
-                        </div>
-                        <DirectionCard direction={ops.directions?.[0] ?? null} loading={opsLoading} workspaceName={selectedWorkspace?.displayName || selectedWorkspace?.name || ''} />
-                    </section>
-
                     <section>
                         <div className="mb-1 flex items-baseline justify-between">
                             <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
@@ -536,47 +510,6 @@ function RosterRow({ entry, onStart, onProfile }: RosterRowProps) {
                 </button>
             </span>
         </article>
-    );
-}
-
-/** 右栏「运营方向」：当前工作区台账里的方向记录（真实字段，没有就明说没有）。 */
-function DirectionCard({
-    direction,
-    loading,
-    workspaceName,
-}: {
-    direction: OpsDirection | null;
-    loading: boolean;
-    workspaceName: string;
-}) {
-    const { t } = useTranslation('launcher');
-    return (
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] px-4 py-3.5">
-            {loading && <p className="text-xs text-[var(--ink-muted)]">{t('talent.panel.loading')}</p>}
-            {!loading && !direction && (
-                <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-                    {t('talent.panel.noDirection')}
-                </p>
-            )}
-            {!loading && direction && (
-                <>
-                    <p className="text-xs tracking-[0.06em] text-[var(--ink-muted)]">
-                        {t('talent.panel.directionOf', { name: workspaceName })}
-                    </p>
-                    <h3 className="mt-1.5 text-sm font-semibold leading-snug text-[var(--ink)]">
-                        {direction.positioning}
-                    </h3>
-                    <dl className="mt-2.5 grid grid-cols-[42px_minmax(0,1fr)] gap-x-2.5 gap-y-1 text-xs">
-                        <dt className="text-[var(--ink-muted)]">{t('talent.drawer.audience')}</dt>
-                        <dd className="text-[var(--ink-secondary)]">{direction.audience}</dd>
-                        <dt className="text-[var(--ink-muted)]">{t('talent.drawer.pillars')}</dt>
-                        <dd className="text-[var(--ink-secondary)]">
-                            {(direction.pillars ?? []).join(' · ')}
-                        </dd>
-                    </dl>
-                </>
-            )}
-        </div>
     );
 }
 

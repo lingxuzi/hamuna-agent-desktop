@@ -6,6 +6,15 @@ import { normalizeWorkspacePathIdentity } from '../../../shared/workspacePath';
 export const SIDEBAR_HISTORY_LIMIT = 5;
 
 /**
+ * Scheduled-task conversations do not belong in the sidebar: they are the
+ * automation's own transcript, and they run on a clock rather than on the
+ * user's initiative. The Launcher page's timeline is where they show up.
+ */
+export function isScheduledTaskSession(session: SessionMetadata): boolean {
+  return Boolean(session.cronTaskId) || Boolean(session.systemMaintenanceKind);
+}
+
+/**
  * Bucket sessions by owning project id. `sessions` is already sorted by
  * lastActiveAt desc globally, so insertion order preserves recency per bucket.
  * Paths go through the shared identity normalizer — raw `\` vs `/` never
@@ -20,6 +29,8 @@ export function groupSessionsByProject(
 
   const groups = new Map<string, SessionMetadata[]>();
   for (const session of sessions) {
+    // Scheduled-task conversations live in the Launcher timeline, not here.
+    if (isScheduledTaskSession(session)) continue;
     const projectId = idByPath.get(normalizeWorkspacePathIdentity(session.agentDir ?? ''));
     if (!projectId) continue;
     const bucket = groups.get(projectId);
