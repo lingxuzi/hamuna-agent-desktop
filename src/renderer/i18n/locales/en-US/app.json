@@ -212,7 +212,9 @@
       "scroll": "scrolling",
       "submit": "submitting",
       "upload": "uploading"
-    }
+    },
+    "expand": "Expand",
+    "collapse": "Collapse"
   },
   "imagePreview": {
     "zoomOut": "Zoom out",

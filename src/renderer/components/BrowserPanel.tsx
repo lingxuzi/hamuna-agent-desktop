@@ -107,6 +107,14 @@ interface BrowserPanelProps {
    * the split-view tab label — in sync with what the user actually sees.
    */
   onUrlChange?: (url: string) => void;
+  /**
+   * Browser chrome (tab strip + navigation toolbar).
+   *
+   * 'minimal' renders only the page itself — used by the floating thumbnail,
+   * where a 300px card has no room for a URL bar and the card header
+   * carries the controls instead.
+   */
+  chrome?: 'full' | 'minimal';
 }
 
 export default function BrowserPanel({
@@ -124,6 +132,7 @@ export default function BrowserPanel({
   onClose,
   onSwitchToEditor,
   onUrlChange,
+  chrome = 'full',
 }: BrowserPanelProps) {
   const { t } = useTranslation('app');
   const urlPlaceholder = t('browserPanel.urlPlaceholder');
@@ -689,7 +698,7 @@ export default function BrowserPanel({
   return (
     <div className="flex h-full flex-col">
       {/* Tab strip — one native webview per tab, frontmost one on screen */}
-      {!singleTab && tabs.length > 0 && (
+      {chrome === 'full' && !singleTab && tabs.length > 0 && (
         <div className="flex h-7 flex-shrink-0 items-center gap-1 border-b border-[var(--line)] bg-[var(--paper)] px-1.5">
           {tabs.map((tab) => {
             const isActive = tab.id === activeTabId;
@@ -736,6 +745,7 @@ export default function BrowserPanel({
       )}
 
       {/* Navigation toolbar — always includes close button (single row for all states) */}
+      {chrome === 'full' && (
       <div className="relative flex h-9 flex-shrink-0 items-center gap-0.5 border-b border-[var(--line)] bg-[var(--paper)] px-2">
         <Tip label={t('browserPanel.back')} position="bottom">
           <button type="button" className={navBtn} onClick={handleGoBack}>
@@ -836,6 +846,7 @@ export default function BrowserPanel({
           </div>
         )}
       </div>
+      )}
 
       {/* Placeholder container — native Webview overlays this area */}
       <div ref={containerRef} className="relative min-h-0 flex-1 bg-[var(--paper)]">

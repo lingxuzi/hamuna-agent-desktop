@@ -212,7 +212,9 @@
       "scroll": "正在滚动",
       "submit": "正在提交",
       "upload": "正在上传"
-    }
+    },
+    "expand": "展开",
+    "collapse": "收起"
   },
   "imagePreview": {
     "zoomOut": "缩小",

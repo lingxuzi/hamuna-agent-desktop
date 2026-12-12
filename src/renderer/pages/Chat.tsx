@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Bot, Globe, History, Loader2, Plus, PanelRightOpen, LayoutDashboard, RotateCcw, TerminalSquare, Waypoints, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bot, History, Loader2, Plus, PanelRightOpen, LayoutDashboard, RotateCcw, TerminalSquare, Waypoints, X } from 'lucide-react';
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -93,6 +93,7 @@ import {
 } from '@/config/configService';
 import { patchAgentConfig, patchAgentProjectConfig, getAgentById } from '@/config/services/agentConfigService';
 import { BrowserPanelContext } from '@/context/BrowserPanelContext';
+import BrowserFloatingCard from '@/components/BrowserFloatingCard';
 import { BROWSER_BLANK_URL } from '@/components/browserConstants';
 import { CUSTOM_EVENTS, isPendingSessionId } from '../../shared/constants';
 import { decideBrowserOpenRequest } from '../../shared/browserOpenRequest';
@@ -224,7 +225,6 @@ const FilePreviewModal = lazy(() => import('@/components/FilePreviewModal'));
 // Lazy load TerminalPanel for embedded terminal
 const LazyTerminalPanel = lazy(() => import('@/components/TerminalPanel').then(m => ({ default: m.TerminalPanel })));
 // Lazy load BrowserPanel for embedded browser
-const LazyBrowserPanel = lazy(() => import('@/components/BrowserPanel'));
 const LazyOpsPanel = lazy(() => import('@/components/ops/OpsPanel'));
 
 /**
@@ -844,14 +844,9 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   useEffect(() => { if (!isSplitViewEnabled) setSplitFile(null); }, [isSplitViewEnabled]);
   const [splitRatio, setSplitRatio] = useState(0.5); // 0-1, left panel fraction
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
-  const [isSplitWidthTransitioning, setIsSplitWidthTransitioning] = useState(false);
   const isDraggingSplitRef = useRef(false);
   const splitRatioRef = useRef(splitRatio);
   splitRatioRef.current = splitRatio;
-  const isWindowsPlatform = useMemo(
-    () => typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('win'),
-    [],
-  );
   // Store drag listeners in refs so unmount cleanup can remove them
   const dragMoveRef = useRef<((ev: MouseEvent) => void) | null>(null);
   const dragUpRef = useRef<(() => void) | null>(null);
@@ -869,7 +864,10 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // Clicking terminal icon sets true; clicking terminal × sets false.
   const [terminalPinned, setTerminalPinned] = useState(false);
   // Which view is active in the right panel: 'file', 'terminal', or 'browser'
-  const [splitActiveView, setSplitActiveView] = useState<'file' | 'terminal' | 'browser'>('file');
+  // The embedded browser is NOT a split-panel view any more: it floats over
+  // the tab as a thumbnail (expandable), so the panel only ever hosts the file
+  // preview and the terminal.
+  const [splitActiveView, setSplitActiveView] = useState<'file' | 'terminal'>('file');
   // Operations ledger — a floating sheet over the chat, NOT a split view.
   // The four domains want ~1100px; squeezed into a split panel the sidebar
   // shrinks the chat column and every text block in the ledger wraps badly.
@@ -885,6 +883,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
   // ── Embedded browser state ──
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
+  // Thumbnail (false) = small floating card; expanded = large floating card.
+  const [browserExpanded, setBrowserExpanded] = useState(false);
   // When browser is previewing a local file, store its metadata for editor toggle
   const [browserSourceFile, setBrowserSourceFile] = useState<{ name: string; content: string; size: number; path: string } | null>(null);
   // Live URL surfaced from BrowserPanel (Rust `browser:url-changed`). Drives
@@ -897,31 +897,10 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
   // Derived: is the right split panel visible?
   const splitPanelVisible = splitFile !== null
-    || (terminalPinned && (terminalAlive || splitActiveView === 'terminal'))
-    || (browserUrl !== null);
+    || (terminalPinned && (terminalAlive || splitActiveView === 'terminal'));
   // Should the terminal component stay mounted? (for xterm.js state preservation)
   const terminalMounted = terminalAlive || (terminalPinned && splitActiveView === 'terminal');
 
-  const splitWidthTransitionTimerRef = useRef<number | null>(null);
-  const startSplitWidthTransitionSuspension = useCallback(() => {
-    if (!isWindowsPlatform) return;
-    setIsSplitWidthTransitioning(true);
-    if (splitWidthTransitionTimerRef.current !== null) {
-      window.clearTimeout(splitWidthTransitionTimerRef.current);
-    }
-    splitWidthTransitionTimerRef.current = window.setTimeout(() => {
-      setIsSplitWidthTransitioning(false);
-      splitWidthTransitionTimerRef.current = null;
-    }, 320);
-  }, [isWindowsPlatform]);
-  useEffect(() => () => {
-    if (splitWidthTransitionTimerRef.current !== null) {
-      window.clearTimeout(splitWidthTransitionTimerRef.current);
-    }
-  }, []);
-  const startBrowserSplitTransitionIfNeeded = useCallback(() => {
-    if (!splitPanelVisible) startSplitWidthTransitionSuspension();
-  }, [splitPanelVisible, startSplitWidthTransitionSuspension]);
 
   const workspacePanelMode = resolveWorkspacePanelMode({
     viewportWidthPx: workspaceLayoutMetrics.viewportWidthPx,
@@ -939,22 +918,12 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     if (!splitPanelVisible) return false;
     if (splitActiveView === 'file' && splitFile) {
       setSplitFile(null);
-      if (browserUrl) setSplitActiveView('browser');
-      else if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
+      if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
       return true;
     }
     if (splitActiveView === 'terminal' && terminalPinned) {
       setTerminalPinned(false);
-      if (browserUrl) setSplitActiveView('browser');
-      else if (splitFile) setSplitActiveView('file');
-      return true;
-    }
-    if (splitActiveView === 'browser' && browserUrl) {
-      setBrowserUrl(null);
-      setBrowserSourceFile(null);
-      setBrowserCurrentUrl('');
-      if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
-      else if (splitFile) setSplitActiveView('file');
+      if (splitFile) setSplitActiveView('file');
       return true;
     }
     return false;
@@ -974,15 +943,14 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
       // an absolute path.
       const sep = agentDir?.includes('\\') ? '\\' : '/';
       const absPath = isLocalFile ? (file.localPath ?? file.path) : (agentDir ? `${agentDir}${sep}${file.path}` : file.path);
-      startBrowserSplitTransitionIfNeeded();
       setBrowserUrl(absPath);
-      setSplitActiveView('browser');
+      setBrowserExpanded(true);
     } else {
       setSplitFile({ ...file, initialEditMode: options?.initialEditMode });
       setSplitActiveView('file');
     }
     // Keep workspace open — user can dismiss it manually
-  }, [isSplitViewEnabled, agentDir, startBrowserSplitTransitionIfNeeded]);
+  }, [isSplitViewEnabled, agentDir]);
 
   useEffect(() => {
     if (!pendingFilePreview) return;
@@ -1065,20 +1033,18 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
   // Open a URL in the embedded browser panel
   const handleOpenInBrowserPanel = useCallback((url: string) => {
-    startBrowserSplitTransitionIfNeeded();
     setBrowserUrl(url);
-    setSplitActiveView('browser');
-  }, [startBrowserSplitTransitionIfNeeded]);
+    setBrowserExpanded(true);
+  }, []);
 
   // Open empty browser from toolbar button.
   // First click → create blank webview (BROWSER_BLANK_URL is a data: URL, not
   // about:blank — see browserConstants.ts for why). Subsequent clicks just
   // switch view (URL preserved).
   const handleOpenBrowser = useCallback(() => {
-    startBrowserSplitTransitionIfNeeded();
     setBrowserUrl((prev) => prev ?? BROWSER_BLANK_URL);
-    setSplitActiveView('browser');
-  }, [startBrowserSplitTransitionIfNeeded]);
+    setBrowserExpanded(true);
+  }, []);
 
   // Open the operations ledger sheet. It floats over the chat instead of
   // taking the split panel — see the `opsOpen` declaration for why.
@@ -1229,9 +1195,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     setBrowserUrl(null);
     setBrowserSourceFile(null);
     setBrowserCurrentUrl('');
-    if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
-    else if (splitFile) setSplitActiveView('file');
-  }, [terminalPinned, terminalAlive, splitFile]);
+    setBrowserExpanded(false);
+  }, []);
 
   // ── Agent-driven browser open ──
   //
@@ -1275,9 +1240,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
             detail: { targetTabId: tabId, sessionId: requested },
           }));
         }
-        startBrowserSplitTransitionIfNeeded();
         setBrowserUrl((prev) => prev ?? BROWSER_BLANK_URL);
-        setSplitActiveView('browser');
+        setBrowserExpanded(true);
       },
       ac.signal,
     );
@@ -1289,24 +1253,22 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     void listenWithCleanup<{ url?: string }>(
       `browser:agent-new-tab-request:${tabId}`,
       () => {
-        startBrowserSplitTransitionIfNeeded();
-        setSplitActiveView('browser');
+        setBrowserExpanded(true);
       },
       ac.signal,
     );
 
     return () => ac.abort();
-  }, [isActive, tabId, startBrowserSplitTransitionIfNeeded]);
+  }, [isActive, tabId]);
 
   // Replay the request held by the listener above once this tab owns the id.
   useEffect(() => {
     const requested = deferredBrowserOpenRef.current;
     if (!requested || isPendingSessionId(sessionId) || sessionId !== requested) return;
     deferredBrowserOpenRef.current = null;
-    startBrowserSplitTransitionIfNeeded();
     setBrowserUrl((prev) => prev ?? BROWSER_BLANK_URL);
-    setSplitActiveView('browser');
-  }, [sessionId, startBrowserSplitTransitionIfNeeded]);
+    setBrowserExpanded(true);
+  }, [sessionId]);
 
   // Switch from browser preview to editor for a local HTML file.
   // Re-reads from disk to ensure editor shows the latest saved content
@@ -1314,6 +1276,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   const handleBrowserSwitchToEditor = useCallback(async () => {
     if (!browserSourceFile || !agentDir) return;
     setSplitActiveView('file');
+    setBrowserExpanded(false);
     try {
       const { invoke } = await import('@tauri-apps/api/core');
       const sep = agentDir.includes('\\') ? '\\' : '/';
@@ -1335,7 +1298,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // Reloads webview so it reflects any edits saved to disk.
   const handleEditorSwitchToBrowser = useCallback(() => {
     if (!browserUrl) return;
-    setSplitActiveView('browser');
+    setBrowserExpanded(true);
     // Give auto-save a moment to flush, then reload the webview
     setTimeout(() => {
       import('@tauri-apps/api/core').then(({ invoke: inv }) => {
@@ -1344,10 +1307,13 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     }, 300);
   }, [browserUrl, tabId]);
 
-  // Stable context value for BrowserPanelContext (only provided when split view is available)
+  // Stable context value for BrowserPanelContext (only provided when the tab can host the card)
   const browserPanelCtx = useMemo(
-    () => (isSplitViewEnabled && !isNarrowLayout ? { openUrl: handleOpenInBrowserPanel } : null),
-    [isSplitViewEnabled, isNarrowLayout, handleOpenInBrowserPanel],
+    // The browser is a floating card now, not a split view — gating it on the
+    // experimental split-view flag would silently disable the agent's browser
+    // preview for users who turned the split view off.
+    () => (!isNarrowLayout ? { openUrl: handleOpenInBrowserPanel } : null),
+    [isNarrowLayout, handleOpenInBrowserPanel],
   );
 
   // Listen for the global LinkContextMenuProvider's "预览（内置浏览器）" intent.
@@ -5693,6 +5659,25 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
               />
             </Suspense>
           )}
+          {/* 内置浏览器 —— 悬浮卡片，portal 到 app shell：可以在整个窗口内拖动，
+              并且永远压在所有 in-app 浮层之上。细节见 BrowserFloatingCard。 */}
+          {browserUrl && (
+            <BrowserFloatingCard
+              tabId={tabId}
+              url={browserUrl}
+              sessionId={sessionId}
+              isVisible={isActive}
+              sourceFile={browserSourceFile}
+              currentUrl={browserCurrentUrl}
+              workspace={agentDir}
+              expanded={browserExpanded}
+              onExpandedChange={setBrowserExpanded}
+              onClose={handleBrowserClose}
+              onCreateFailed={handleBrowserCreateFailed}
+              onSwitchToEditor={handleBrowserSwitchToEditor}
+              onUrlChange={handleBrowserUrlChange}
+            />
+          )}
           {/* Drop zone overlay for file drag */}
           <DropZoneOverlay
             isVisible={isAnyDragActive && (!isTauriDragging || activeZoneId === 'chat-content' || activeZoneId === null)}
@@ -6064,7 +6049,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
           <div className={`flex min-w-0 flex-1 flex-col overflow-hidden ${!splitPanelVisible ? 'hidden' : ''}`}>
             {/* Tab switcher — only when 2+ views are active */}
             {(() => {
-              const activeViews = [splitFile, terminalPinned && terminalAlive, browserUrl].filter(Boolean).length;
+              const activeViews = [splitFile, terminalPinned && terminalAlive].filter(Boolean).length;
               return activeViews >= 2;
             })() && (
               <div className="flex h-9 flex-shrink-0 items-center gap-0.5 border-b border-[var(--line)] bg-[var(--paper-elevated)] px-2">
@@ -6085,8 +6070,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
                       onClick={(e) => {
                         e.stopPropagation();
                         setSplitFile(null);
-                        if (browserUrl) setSplitActiveView('browser');
-                        else if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
+                        if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
                       }}
                       className="ml-0.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity hover:bg-[var(--paper-inset)] group-hover:opacity-100"
                       title={t('shell.split.closeFile')}
@@ -6116,8 +6100,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
                       onClick={(e) => {
                         e.stopPropagation();
                         setTerminalPinned(false);
-                        if (browserUrl) setSplitActiveView('browser');
-                        else if (splitFile) setSplitActiveView('file');
+                        if (splitFile) setSplitActiveView('file');
                       }}
                       className="ml-0.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity hover:bg-[var(--paper-inset)] group-hover:opacity-100"
                       title={t('shell.split.hideTerminal')}
@@ -6125,53 +6108,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
                       <span className="text-sm leading-none text-[var(--ink-muted)]">×</span>
                     </span>
                     {splitActiveView === 'terminal' && (
-                      <div className="absolute inset-x-1 -bottom-[5px] h-[2px] rounded-full bg-[var(--accent-warm)]" />
-                    )}
-                  </button>
-                )}
-                {/* Browser tab + its own × */}
-                {browserUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setSplitActiveView('browser')}
-                    className={`group relative flex items-center gap-1 rounded-md px-2.5 py-1 text-sm font-medium transition-colors ${
-                      splitActiveView === 'browser'
-                        ? 'text-[var(--ink)]'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    <Globe className="h-3 w-3" />
-                    <span className="max-w-[120px] truncate">
-                      {browserSourceFile
-                        ? browserSourceFile.name
-                        : (() => {
-                            // Prefer the live URL surfaced from BrowserPanel — the
-                            // `browserUrl` prop is the seed only and stays at
-                            // BROWSER_BLANK_URL even after the user navigates.
-                            const liveUrl = browserCurrentUrl || browserUrl;
-                            try {
-                              return new URL(liveUrl).hostname || t('shell.split.newTab');
-                            } catch {
-                              return t('shell.split.browser');
-                            }
-                          })()}
-                    </span>
-                    <span
-                      role="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setBrowserUrl(null);
-                        setBrowserSourceFile(null);
-                        setBrowserCurrentUrl('');
-                        if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
-                        else if (splitFile) setSplitActiveView('file');
-                      }}
-                      className="ml-0.5 flex h-5 w-5 items-center justify-center rounded opacity-0 transition-opacity hover:bg-[var(--paper-inset)] group-hover:opacity-100"
-                      title={t('shell.split.closeBrowser')}
-                    >
-                      <span className="text-sm leading-none text-[var(--ink-muted)]">×</span>
-                    </span>
-                    {splitActiveView === 'browser' && (
                       <div className="absolute inset-x-1 -bottom-[5px] h-[2px] rounded-full bg-[var(--accent-warm)]" />
                     )}
                   </button>
@@ -6202,8 +6138,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
                     }}
                     onClose={() => {
                       setSplitFile(null);
-                      if (browserUrl) setSplitActiveView('browser');
-                      else if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
+                      if (terminalPinned && terminalAlive) setSplitActiveView('terminal');
                     }}
                     onSaved={() => setWorkspaceRefreshTrigger(prev => prev + 1)}
                     onRenamed={(newPath, newName) => {
@@ -6230,7 +6165,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
             {terminalMounted && (
               <div className={`flex min-w-0 flex-1 flex-col overflow-hidden ${splitActiveView !== 'terminal' ? 'hidden' : ''}`}>
                 {/* Terminal header — only when tab switcher is NOT showing (single view) */}
-                {[splitFile, terminalPinned && terminalAlive, browserUrl].filter(Boolean).length < 2 && (
+                {[splitFile, terminalPinned && terminalAlive].filter(Boolean).length < 2 && (
                   <div className="flex h-9 flex-shrink-0 items-center justify-between bg-[var(--paper)] px-3">
                     <div className="flex items-center gap-1.5">
                       <TerminalSquare className="h-3.5 w-3.5 text-[var(--ink)]" />
@@ -6244,8 +6179,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
                         type="button"
                         onClick={() => {
                           setTerminalPinned(false);
-                          if (browserUrl) setSplitActiveView('browser');
-                          else if (splitFile) setSplitActiveView('file');
+                          if (splitFile) setSplitActiveView('file');
                         }}
                         className="flex h-5 w-5 items-center justify-center rounded text-[var(--ink-muted)] transition-colors hover:bg-[var(--paper-inset)] hover:text-[var(--ink)]"
                       >
@@ -6275,28 +6209,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
                         });
                       }
                     }}
-                  />
-                </Suspense>
-              </div>
-            )}
-
-            {/* Browser — embedded Tauri child Webview */}
-            {browserUrl && (
-              <div className={`flex min-w-0 flex-1 flex-col overflow-hidden ${splitActiveView !== 'browser' ? 'hidden' : ''}`}>
-                <Suspense fallback={<div className="flex h-full items-center justify-center bg-[var(--paper)]"><Loader2 className="h-5 w-5 animate-spin text-[var(--ink-muted)]" /></div>}>
-                  <LazyBrowserPanel
-                    tabId={tabId}
-                    url={browserUrl}
-                    sessionId={sessionId}
-                    isVisible={isActive && splitPanelVisible && splitActiveView === 'browser'}
-                    isDraggingSplit={isDraggingSplit}
-                    isSplitTransitioning={isSplitWidthTransitioning}
-                    sourceFile={browserSourceFile}
-                    workspace={agentDir}
-                    onCreateFailed={handleBrowserCreateFailed}
-                    onClose={handleBrowserClose}
-                    onSwitchToEditor={handleBrowserSwitchToEditor}
-                    onUrlChange={handleBrowserUrlChange}
                   />
                 </Suspense>
               </div>
