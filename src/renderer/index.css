@@ -247,24 +247,41 @@
    right column was pushed outside the window instead of stacking. */
 .talent-layout {
   display: grid;
+  /* Explicit areas: implicit placement let both columns land in the same cell on
+     a narrow viewport, so the side column painted over the roster. */
   grid-template-columns: minmax(0, 1fr) 304px;
+  grid-template-areas: 'main side';
   gap: 32px;
   min-height: 0;
   flex: 1;
   padding: 16px 24px 0;
-  overflow: hidden;
+  /* 单一滚动容器：两栏共用页面滚动。各自滚动会在矮窗口里把时间轴留在折叠线以下，
+     且两栏滚动位置不一致时右栏会盖住名册。 */
+  overflow-y: auto;
+  align-content: start;
+  align-items: start;
 }
-.talent-layout > [data-talent-main] { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.talent-layout > [data-talent-side] { min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; }
+.talent-layout > [data-talent-main] { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.talent-layout > [data-talent-side] { grid-area: side; min-width: 0; display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; }
 
 /* Stack earlier than the point where it technically "fits": the sidebar takes
    up to 252px, so a 1280px window leaves the side column only ~600px of usable
    room and its rows clip at the right edge. Below 1280 the timeline moves under
    the roster instead. */
 @media (max-width: 1280px) {
-  .talent-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .talent-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'side'; }
   .talent-layout > [data-talent-side] { overflow: visible; }
 }
+
+/* One scrollbar, not three. Each region used to scroll independently
+   (`.talent-layout` on its own, the side column on its own), which in a
+   ~700px-tall window left the run timeline below the fold with no visible cue
+   that anything was there.
+   `align-content` must stay `start`: with `stretch` the two columns stretch to
+   the scroll container's height and the side column is painted on top of the
+   roster while scrolling. */
+.talent-layout > [data-talent-main] { overflow: visible; }
+.talent-layout > [data-talent-side] { overflow: visible; }
 
 /* The roster row is a fixed-width sandwich (badge + name 190 + status + foot 140
    + gaps). With the sidebar and the 304px side column taking their share, the

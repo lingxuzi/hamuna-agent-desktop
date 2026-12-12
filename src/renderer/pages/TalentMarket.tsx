@@ -116,6 +116,10 @@ interface CronTimelineEntry {
 }
 
 function cronDisplayName(task: CronTask): string {
+    // Tasks carry a real name; the prompt head is only a fallback for legacy
+    // rows written before the field existed.
+    const named = (task.name ?? '').trim();
+    if (named) return named;
     const firstLine = (task.prompt ?? '').split(/\r?\n/)[0].trim();
     return firstLine.length > 28 ? `${firstLine.slice(0, 28)}…` : firstLine || task.id.slice(0, 8);
 }
