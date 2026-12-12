@@ -24,6 +24,10 @@ import { ChevronRight, Sparkles, Users, X } from 'lucide-react';
 
 import { useConfig } from '@/hooks/useConfig';
 import { readOpsState } from '@/components/ops/useOpsState';
+import PathInputDialog from '@/components/PathInputDialog';
+import TemplateLibraryDialog from '@/components/launcher/TemplateLibraryDialog';
+import AddWorkspaceMenu from '@/components/launcher/AddWorkspaceMenu';
+import { useAddWorkspace } from '@/hooks/useAddWorkspace';
 import { getAllCronTasks, getCronRuns } from '@/api/cronTaskClient';
 import type { CronRunRecord, CronTask } from '@/types/cronTask';
 import { isProjectActiveForUser } from '@/config/types';
@@ -180,6 +184,9 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
     const { t } = useTranslation(['launcher', 'settings']);
     const { config, providers, projects } = useConfig();
     const cronTimeline = useCronTimeline(isActive);
+    // 选内置模板 → 建工作区 + Agent。侧栏的「+」走的是同一条路，不另造一套。
+    const { addWorkspace, pathDialogProps, createFromTemplate } = useAddWorkspace();
+    const [showTemplates, setShowTemplates] = useState(false);
 
     // 每个员工的方向属于**他自己那个工作区**的台账（方向是平台/工作区级的，
     // 不是 Agent 级的）。所以每行的定位句来自各自工作区的 direction，不是当前
@@ -325,7 +332,7 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                 <div className="flex-1" />
                 <button
                     type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SETTINGS, { detail: { section: 'agent' } }))}
+                    onClick={() => setShowTemplates(true)}
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--button-primary-bg)] px-3.5 text-sm font-medium text-[var(--button-primary-text)] transition-colors hover:bg-[var(--button-primary-bg-hover)]"
                 >
                     <Sparkles className="h-3.5 w-3.5" />
@@ -372,15 +379,25 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                             />
                         ))}
 
-                        {/* 空位：从模板新建，或把现有工作区指定成一个员工。 */}
+                        {/* 空位：从模板新建，或把现有文件夹指定成一个成员。
+                            两条路都在这里 —— 和侧栏的「+」是同一个菜单组件。 */}
                         <article className="flex flex-col items-center justify-center gap-2 border-t border-dashed border-[var(--line-strong)] px-4 py-6 text-center">
-                            <span className="grid h-[42px] w-[42px] place-items-center rounded-full border border-dashed border-[var(--line-strong)] text-[var(--ink-muted)]">
+                            <button
+                                type="button"
+                                onClick={() => setShowTemplates(true)}
+                                className="grid h-[42px] w-[42px] place-items-center rounded-full border border-dashed border-[var(--line-strong)] text-[var(--ink-muted)] transition-colors hover:border-[var(--ink-muted)] hover:text-[var(--ink)]"
+                                aria-label={t('talent.slot.title')}
+                            >
                                 <Users className="h-4 w-4" />
-                            </span>
+                            </button>
                             <span className="text-sm text-[var(--ink-secondary)]">{t('talent.slot.title')}</span>
                             <span className="max-w-[320px] text-xs leading-relaxed text-[var(--ink-muted)]">
                                 {t('talent.slot.hint')}
                             </span>
+                            <AddWorkspaceMenu
+                                onAddFolder={addWorkspace}
+                                onCreateFromTemplate={() => setShowTemplates(true)}
+                            />
                         </article>
                     </div>
                 </section>
@@ -432,6 +449,16 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                     }}
                 />
             )}
+
+            {/* 「新建成员」= 从内置模板建一个工作区 + Agent（侧栏的「+」用的是同一条路）。
+                原来这里跳设置页的 Agent 区块 —— 那是去改已有成员，不是新建。 */}
+            {showTemplates && (
+                <TemplateLibraryDialog
+                    onCreateWorkspace={createFromTemplate}
+                    onClose={() => setShowTemplates(false)}
+                />
+            )}
+            {pathDialogProps && <PathInputDialog {...pathDialogProps} />}
         </div>
     );
 }
