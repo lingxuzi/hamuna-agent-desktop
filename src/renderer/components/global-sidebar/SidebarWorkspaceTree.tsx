@@ -206,7 +206,7 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
 
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between px-4 pb-1">
+      <div className="gs-group shrink-0">
         <h2 className="text-xs font-semibold tracking-[0.04em] text-[var(--ink-muted)]">
           {t('rightRail.workspaceTitle')}
         </h2>
@@ -217,7 +217,7 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div className="gs-list">
         {isLoading ? (
           <div className="flex items-center gap-2 px-2 py-3 text-sm text-[var(--ink-muted)]">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -247,7 +247,7 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
                   {...rowProps}
                 />
                 {expanded && (
-                  <div className="ml-3 border-l border-[var(--line)] pl-1">{renderHistory(project)}</div>
+                  <div className="gs-sess-list">{renderHistory(project)}</div>
                 )}
               </div>
             );

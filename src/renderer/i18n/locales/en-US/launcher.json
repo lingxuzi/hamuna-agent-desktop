@@ -165,7 +165,7 @@
     "panel": {
       "cronRuns": "Scheduled task runs",
       "cronAll": "All tasks",
-      "cronHint": "Grouped by task · click a run to open that session",
+      "cronHint": "Grouped by task · last 7 days · click a run to open that session",
       "cronEmpty": "No scheduled task runs yet.",
       "cronOk": "ok",
       "cronFail": "failed",

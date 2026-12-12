@@ -165,7 +165,7 @@
     "panel": {
       "cronRuns": "定时任务执行",
       "cronAll": "全部任务",
-      "cronHint": "按任务分组 · 点一条进入那次的会话",
+      "cronHint": "按任务分组 · 最近 7 天 · 点一条进入那次的会话",
       "cronEmpty": "还没有定时任务执行记录。",
       "cronOk": "成功",
       "cronFail": "失败",

@@ -106,11 +106,12 @@ export const LauncherHistoryRow = memo(function LauncherHistoryRow({
             onMouseDownCapture={handleMouseDownCapture}
             onContextMenu={handleContextMenu}
             onKeyDown={handleKeyDown}
-            className={`group relative flex w-full cursor-pointer select-none items-center gap-1 overflow-hidden rounded-lg px-3 py-2 text-left transition-all hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${active ? 'bg-[var(--paper-elevated)] shadow-sm' : ''}`}
+            className={`${hideTime ? 'gs-sess' : 'group relative flex w-full cursor-pointer select-none items-center gap-1 overflow-hidden rounded-lg px-3 py-2 text-left transition-all hover:bg-[var(--hover-bg)]'} ${active ? (hideTime ? 'current' : 'bg-[var(--paper-elevated)] shadow-sm') : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]`}
         >
-            {active && (
+            {active && !hideTime && (
                 <span aria-hidden="true" className="absolute left-0 top-1/2 h-3.5 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)]" />
             )}
+            {hideTime && <span className="gs-sess-dot" aria-hidden="true" />}
             {!hideTime && (
                 <div className={`flex shrink-0 items-center text-xs tabular-nums text-[var(--ink-muted)]/50 ${compact ? 'w-11' : 'w-16'}`}>
                     <span className="min-w-0 truncate">{formatTime(session.lastActiveAt, new Date(), locale)}</span>
@@ -140,7 +141,7 @@ export const LauncherHistoryRow = memo(function LauncherHistoryRow({
                 )}
             </span>
             {hideTime && turnCount && (
-                <span className="shrink-0 text-xs tabular-nums text-[var(--ink-muted)]/60">{turnCount}</span>
+                <span className="gs-sess-turns">{turnCount}</span>
             )}
             <div
                 className={`launcher-history-row-action-overlay pointer-events-none absolute inset-y-0 right-0 flex w-16 items-center justify-end pr-2 transition-opacity ${

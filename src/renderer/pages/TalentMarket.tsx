@@ -142,18 +142,22 @@ function formatDuration(ms: number): string {
     return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 
+/** 时间轴只留最近 7 天的执行：更早的是一次性的历史，不是「现在在发生什么」。 */
+const CRON_WINDOW_DAYS = 7;
+
 function useCronTimeline(active: boolean): CronTimelineEntry[] {
     const [entries, setEntries] = useState<CronTimelineEntry[]>([]);
     useEffect(() => {
         if (!active) return;
         let cancelled = false;
+        const since = Date.now() - CRON_WINDOW_DAYS * 24 * 60 * 60 * 1000;
         void (async () => {
             try {
                 const tasks = await getAllCronTasks({ includeManaged: true });
                 const withRuns = await Promise.all(tasks.map(async task => {
                     let runs: CronRunRecord[] = [];
                     try {
-                        runs = await getCronRuns(task.id, 3, { includeManaged: true });
+                        runs = await getCronRuns(task.id, 20, { includeManaged: true });
                     } catch {
                         runs = [];
                     }
@@ -161,7 +165,10 @@ function useCronTimeline(active: boolean): CronTimelineEntry[] {
                         task,
                         name: cronDisplayName(task),
                         workspace: workspaceName(task.workspacePath),
-                        runs: runs.slice().reverse(),
+                        runs: runs
+                            .filter(run => run.ts >= since)
+                            .sort((a, b) => b.ts - a.ts)
+                            .slice(0, 3),
                     };
                 }));
                 if (cancelled) return;

@@ -106,42 +106,30 @@ export default memo(function GlobalSidebar({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {/* One toggle at one window-x in both modes, so collapse never reads as a
-          layout jump. Only macOS clears the native traffic lights (which float
-          over the webview); that pushes the control out of the 64px rail and
-          onto the titlebar surface, and CustomTitleBar reserves the matching
-          inset to keep the first Tab clear. Elsewhere the toggle stays on the
-          nav icon axis inside the rail. */}
-      <div className="relative h-11 shrink-0" data-tauri-drag-region>
-        <div className="absolute top-1.5" style={{ left: toggleInset }}>
+      {/* Brand row (52px, mockup geometry). On macOS the native traffic lights
+          float over this corner, so the row starts at the reserved inset —
+          without it the brand mark sits under the red/yellow/green buttons. */}
+      <div className="gs-brand relative" data-tauri-drag-region style={{ paddingLeft: toggleInset }}>
+        <span className="gs-brand-mark">H</span>
+        <span className="global-sidebar-label min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
+          HamunaAgent
+        </span>
+        {showTree && (
           <Tip label={expanded ? t('globalSidebar.collapse') : t('globalSidebar.expand')} position="bottom">
             <button
               type="button"
               onClick={onToggleExpanded}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]"
               aria-label={expanded ? t('globalSidebar.collapse') : t('globalSidebar.expand')}
               data-no-drag
             >
-              {/* One glyph for both states: swapping icons made the control
-                  change shape on every collapse. */}
               <PanelLeft className="h-4 w-4" />
             </button>
           </Tip>
-        </div>
+        )}
       </div>
 
-      {/* Brand block: the mark stays in both modes (it anchors the rail's icon
-          axis), the wordmark fades with the rest of the labels. */}
-      <div className="flex h-9 shrink-0 items-center justify-center gap-2.5 px-3 pb-2">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[var(--ink)] text-xs font-semibold text-[var(--paper)] shadow-[0_2px_8px_-3px_rgb(28_22_18/0.5)]">
-          H
-        </span>
-        <span className="global-sidebar-label min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
-          HamunaAgent
-        </span>
-      </div>
-
-      {/* Search affordance. It opens the existing Task Center search instead of
+      {/* Search affordance. Opens the existing Task Center search instead of
           pretending to be a global index this build does not have. */}
       <button
         type="button"
@@ -149,28 +137,24 @@ export default memo(function GlobalSidebar({
           detail: { autofocusSearch: true },
         }))}
         aria-label={t('globalSidebar.searchHint')}
-        className={`mx-3 mb-2 flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-md border border-[var(--line)] bg-[var(--paper-elevated)] px-2.5 text-xs text-[var(--ink-muted)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)] ${showTree ? '' : 'invisible h-0 mb-0 border-0'}`}
+        className="gs-search global-sidebar-label"
       >
         <Search className="h-3.5 w-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">{t('globalSidebar.searchHint')}</span>
-        <kbd className="shrink-0 font-mono text-xs text-[var(--ink-muted)]">⌘K</kbd>
+        <kbd className="shrink-0">⌘K</kbd>
       </button>
 
       {/* Nav stays mounted in both modes: rows keep the same glyph x, only the
           label fades and clips as the width animates. Remounting icon rows per
           mode made collapse blink. */}
-      <nav className="flex shrink-0 flex-col gap-0.5 px-3">
+      <nav className="gs-nav">
         {navItems.map(item => (
           <Tip key={item.key} label={item.label} position="bottom" disabled={showTree} className="w-full">
             <button
               type="button"
               onClick={item.onClick}
               aria-label={item.label}
-              className={`flex h-8 w-full items-center gap-2 overflow-hidden rounded-md px-3 text-sm transition-colors ${
-                item.active
-                  ? 'bg-[var(--paper-inset)] font-medium text-[var(--ink)]'
-                  : 'text-[var(--ink-secondary)] hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]'
-              }`}
+              className={`gs-nav-item w-full overflow-hidden ${item.active ? 'active' : ''}`}
             >
               <item.icon className="h-4 w-4 shrink-0" />
               <span className="global-sidebar-label min-w-0 truncate">{item.label}</span>
@@ -209,41 +193,41 @@ export default memo(function GlobalSidebar({
             const label = project.displayName || getFolderName(project.path);
             const sessions = sessionsByProject.get(project.id) ?? [];
             return (
-              <div key={project.id} className="mb-1 flex flex-col items-center">
+              <div key={project.id} className="mb-1 flex flex-col">
                 <Tip label={label} position="bottom" className="w-full">
                   <button
                     type="button"
                     onClick={() => onSelectWorkspace(project)}
-                    className={`flex h-8 w-full items-center justify-center rounded-md transition-colors ${
-                      selected ? 'bg-[var(--paper-inset)]' : 'hover:bg-[var(--hover-bg)]'
-                    }`}
+                    className={`gs-ws-head ${selected ? 'selected' : ''}`}
                     aria-label={label}
                   >
-                    <WorkspaceIcon icon={project.icon} size={16} />
+                    <span className="gs-ws-mark">
+                      <WorkspaceIcon icon={project.icon} size={14} />
+                    </span>
                   </button>
                 </Tip>
                 {/* One dot per recent conversation: the rail has no room for
                     titles, but it can still show HOW MANY conversations a
                     workspace has — and which one is on screen. */}
-                {sessions.slice(0, SIDEBAR_HISTORY_LIMIT).map(session => {
-                  const isActive = session.id === activeSessionId;
-                  return (
-                    <Tip key={session.id} label={session.title || session.id} position="right">
-                      <button
-                        type="button"
-                        onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SESSION_IN_NEW_TAB, {
-                          detail: { sessionId: session.id, workspacePath: project.path },
-                        }))}
-                        aria-label={session.title || session.id}
-                        className={`block h-2 w-2 rounded-full transition-colors ${
-                          isActive
-                            ? 'bg-[var(--accent)]'
-                            : 'bg-[var(--accent-primary)]/70 hover:bg-[var(--accent-primary)]'
-                        }`}
-                      />
-                    </Tip>
-                  );
-                })}
+                <div className="gs-sess-list">
+                  {sessions.slice(0, SIDEBAR_HISTORY_LIMIT).map(session => {
+                    const isActive = session.id === activeSessionId;
+                    return (
+                      <Tip key={session.id} label={session.title || session.id} position="right" className="w-full">
+                        <button
+                          type="button"
+                          onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SESSION_IN_NEW_TAB, {
+                            detail: { sessionId: session.id, workspacePath: project.path },
+                          }))}
+                          aria-label={session.title || session.id}
+                          className={`gs-sess ${isActive ? 'current' : ''}`}
+                        >
+                          <span className="gs-sess-dot" aria-hidden="true" />
+                        </button>
+                      </Tip>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -254,7 +238,7 @@ export default memo(function GlobalSidebar({
           edge. Both sit on one row so their centres share a line; the 64px
           rail cannot hold two 32px buttons side by side, so rail mode stacks
           them and centers each on the nav icon axis instead. */}
-      <div className="global-sidebar-footer flex shrink-0 items-center justify-between gap-2 border-t border-[var(--line)] px-2 py-2">
+      <div className="global-sidebar-footer gs-footer flex shrink-0 items-center justify-between gap-2 border-t border-[var(--line)]">
         <div className="global-sidebar-footer-action flex min-w-0 items-center">
           <Tip label={t('globalSidebar.settings')} position="bottom" disabled={expanded}>
             <button

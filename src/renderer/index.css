@@ -255,14 +255,15 @@
   min-height: 0;
   flex: 1;
   padding: 16px 24px 0;
-  /* 单一滚动容器：两栏共用页面滚动。各自滚动会在矮窗口里把时间轴留在折叠线以下，
-     且两栏滚动位置不一致时右栏会盖住名册。 */
-  overflow-y: auto;
-  align-content: start;
-  align-items: start;
+  /* 两栏各自滚动，高度撑满窗口（与设计稿一致）。之前担心「各自滚动时右栏盖住
+     名册」，真因是隐式网格放置把两栏算进同一格 —— 现在有显式 grid-area，独立
+     滚动是安全的。 */
+  overflow: hidden;
+  align-content: stretch;
+  align-items: stretch;
 }
-.talent-layout > [data-talent-main] { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.talent-layout > [data-talent-side] { grid-area: side; min-width: 0; display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; }
+.talent-layout > [data-talent-main] { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.talent-layout > [data-talent-side] { grid-area: side; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; overflow-y: auto; }
 
 /* Stack earlier than the point where it technically "fits": the sidebar takes
    up to 252px, so a 1280px window leaves the side column only ~600px of usable
@@ -1234,3 +1235,116 @@ code {
     transform: translateY(-1px);
   }
 }
+
+/* ── Global sidebar: geometry taken 1:1 from the design mockup ──────────────
+   64px rail → 252px on hover; every row height/padding below matches
+   .oil-ui/agent-market/index.html so the two stay comparable. */
+.global-sidebar .gs-brand {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  height: 52px; padding: 0; flex: none;
+}
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-brand {
+  justify-content: flex-start; padding: 0 12px;
+}
+.global-sidebar .gs-brand-mark {
+  width: 32px; height: 32px; border-radius: 10px; flex: none;
+  background: var(--ink); color: var(--paper);
+  display: grid; place-items: center;
+  font-weight: 600; font-size: var(--text-xs);
+  box-shadow: 0 2px 8px -3px rgb(28 22 18 / 0.5);
+}
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-brand-mark {
+  width: 34px; height: 34px; font-size: var(--text-sm);
+}
+
+.global-sidebar .gs-search {
+  display: flex; align-items: center; gap: 7px;
+  height: 32px; margin: 0 12px 10px; padding: 0 10px; flex: none;
+  border-radius: var(--theme-radius-md); background: var(--paper-elevated);
+  border: 1px solid var(--line); color: var(--ink-muted);
+  font-size: var(--text-xs); white-space: nowrap;
+}
+.global-sidebar .gs-search:hover { border-color: var(--line-strong); color: var(--ink); }
+.global-sidebar .gs-search kbd {
+  margin-left: auto; font-family: var(--font-code); font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.global-sidebar .gs-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; flex: none; }
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-nav { padding: 0 10px; }
+.global-sidebar .gs-nav-item {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  height: 32px; padding: 0; border-radius: var(--theme-radius-md);
+  color: var(--ink-secondary); font-size: var(--text-sm); white-space: nowrap;
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-nav-item {
+  justify-content: flex-start; padding: 0 10px;
+}
+.global-sidebar .gs-nav-item:hover { background: rgb(255 252 247 / 0.75); color: var(--ink); }
+.global-sidebar .gs-nav-item.active { background: var(--ink); color: var(--paper); }
+.global-sidebar .gs-nav-item svg { flex: none; }
+
+.global-sidebar .gs-group {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin: 14px 10px 6px; padding: 0 10px; flex: none;
+  font-size: var(--text-xs); letter-spacing: 0.06em; color: var(--ink-muted); white-space: nowrap;
+}
+
+.global-sidebar .gs-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 8px 12px; }
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-list { padding: 0 10px 12px; }
+
+.global-sidebar .gs-ws-head {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  height: 30px; padding: 0; width: 100%;
+  border-radius: var(--theme-radius-md);
+  color: var(--ink-secondary); font-size: var(--text-sm); white-space: nowrap;
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-ws-head {
+  justify-content: flex-start; padding: 0 8px;
+}
+.global-sidebar .gs-ws-head:hover { background: rgb(255 252 247 / 0.75); color: var(--ink); }
+.global-sidebar .gs-ws-head.selected { background: var(--paper-inset); font-weight: 500; color: var(--ink); }
+.global-sidebar .gs-ws-mark {
+  width: 20px; height: 20px; border-radius: var(--theme-radius-full); flex: none;
+  display: grid; place-items: center; overflow: hidden;
+}
+.global-sidebar .gs-ws-count { font-size: var(--text-xs); color: var(--ink-muted); }
+
+.global-sidebar .gs-sess-list {
+  display: flex; flex-direction: column; gap: 2px;
+  padding-left: 0; margin-left: 0;
+}
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-sess-list {
+  gap: 1px; padding-left: 12px; margin-left: 8px; border-left: 1px solid var(--line);
+}
+
+.global-sidebar .gs-sess {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 7px;
+  height: 20px; padding: 0; width: 100%; border-radius: var(--theme-radius-sm);
+  color: var(--ink-muted); font-size: var(--text-xs); white-space: nowrap;
+  transition: background var(--duration-fast), color var(--duration-fast);
+}
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-sess {
+  justify-content: flex-start; height: 27px; padding: 0 8px;
+}
+.global-sidebar .gs-sess:hover { background: rgb(255 252 247 / 0.85); color: var(--ink); }
+.global-sidebar .gs-sess.current {
+  background: var(--paper-elevated); color: var(--ink); font-weight: 500;
+  box-shadow: var(--theme-shadow-xs);
+}
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-sess.current::before {
+  content: ''; position: absolute; left: -13px;
+  width: 3px; height: 14px; border-radius: var(--theme-radius-full);
+  background: var(--accent);
+}
+.global-sidebar .gs-sess-dot {
+  width: 6px; height: 6px; border-radius: var(--theme-radius-full); flex: none;
+  background: var(--accent-primary);
+}
+.global-sidebar .gs-sess.current .gs-sess-dot { width: 7px; height: 7px; background: var(--accent); }
+.global-sidebar .gs-sess-turns { flex: none; font-size: var(--text-xs); color: var(--ink-muted); }
+
+.global-sidebar .gs-footer { padding: 8px; }
+.global-sidebar[data-global-sidebar-tree-visible='true'] .gs-footer { padding: 8px 10px; }

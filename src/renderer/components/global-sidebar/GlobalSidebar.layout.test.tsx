@@ -35,13 +35,11 @@ function renderSidebar() {
   );
 }
 
-function toggleLeft(container: HTMLElement): number {
-  const button = container.querySelector('[data-no-drag]');
-  const slot = button?.closest('div[style]') as HTMLElement | null;
-  return Number.parseInt(slot?.style.left ?? '', 10);
+function brandRow(container: HTMLElement): HTMLElement | null {
+  return container.querySelector('.gs-brand');
 }
 
-describe('GlobalSidebar — 收起/展开按钮位置', () => {
+describe('GlobalSidebar — 收起/展开', () => {
   let userAgentSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
@@ -53,24 +51,29 @@ describe('GlobalSidebar — 收起/展开按钮位置', () => {
     userAgentSpy.mockRestore();
   });
 
-  it('避开 macOS 红绿灯，落在让位坐标上', () => {
+  // The toggle moved into the 52px brand row (mockup geometry). On macOS the
+  // native traffic lights float over that corner, so the row — not a positioned
+  // button — carries the reserved inset.
+  it('避开 macOS 红绿灯，品牌行落在让位坐标上', () => {
     userAgentSpy.mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
     const { container } = renderSidebar();
-    expect(toggleLeft(container)).toBe(GLOBAL_SIDEBAR_MACOS_TOGGLE_INSET);
+    expect(brandRow(container)?.style.paddingLeft).toBe(`${GLOBAL_SIDEBAR_MACOS_TOGGLE_INSET}px`);
   });
 
   it('非 macOS 落在侧栏内的导航图标轴上', () => {
     userAgentSpy.mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
     const { container } = renderSidebar();
-    expect(toggleLeft(container)).toBe(GLOBAL_SIDEBAR_TOGGLE_INSET);
+    expect(brandRow(container)?.style.paddingLeft).toBe(`${GLOBAL_SIDEBAR_TOGGLE_INSET}px`);
   });
 
-  it('两态用同一个图标，收起时不换形状', () => {
+  // Collapsed, the rail is 64px and hovering is the way out of it — the mockup
+  // has no toggle at all. Rendering a 28px button next to the 32px brand mark
+  // would overflow the rail.
+  it('收起态不渲染折叠按钮，展开态渲染同一个图标', () => {
     userAgentSpy.mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
     const { container, rerender } = renderSidebar();
     const glyph = () => container.querySelector('[data-no-drag] svg');
-    const before = glyph()?.innerHTML;
-    expect(before).toBeTruthy();
+    expect(glyph()?.innerHTML).toBeTruthy();
 
     rerender(
       <GlobalSidebar
@@ -87,10 +90,10 @@ describe('GlobalSidebar — 收起/展开按钮位置', () => {
         notificationCount={0}
       />,
     );
-    expect(glyph()?.innerHTML).toBe(before);
+    expect(glyph()).toBeNull();
   });
 
-  it('两态都保留同一个可访问名称入口', () => {
+  it('展开态保留可访问名称入口', () => {
     userAgentSpy.mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
     renderSidebar();
     expect(screen.getByRole('button', { name: '收起侧栏' })).toBeTruthy();
