@@ -11,7 +11,15 @@
 // Lives in its own module so Chat.tsx can import the constant without
 // statically pulling BrowserPanel into its chunk and defeating the
 // `React.lazy()` split.
-export const BROWSER_BLANK_URL = 'data:text/html;charset=utf-8,%3Chtml%3E%3C%2Fhtml%3E';
+//
+// The body carries an explicit background: an empty document has none, and the
+// child webview's default background is transparent, so the blank tab showed
+// the page *behind* the floating card straight through it (chat text visible
+// inside the thumbnail). The colour is the default theme's `--paper`; a data
+// URL cannot read app CSS variables, and the blank tab is a transient state —
+// a literal here beats plumbing a themed background through Rust.
+export const BROWSER_BLANK_URL =
+  'data:text/html;charset=utf-8,%3Chtml%3E%3Cbody%20style%3D%22margin%3A0%3Bbackground%3A%23faf6ee%22%3E%3C%2Fbody%3E%3C%2Fhtml%3E';
 
 // How many tabs one browser panel may hold at a time.
 //

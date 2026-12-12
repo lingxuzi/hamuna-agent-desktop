@@ -221,7 +221,9 @@ export default function BrowserFloatingCard({
           </button>
         </Tip>
       </div>
-      <div className="relative min-h-0 flex-1">
+      {/* Opaque floor under the native webview: a transparent page (blank tab,
+          pre-first-paint) must never show the chat through the card. */}
+      <div className="relative min-h-0 flex-1 bg-[var(--paper)]">
         <Suspense fallback={<div className="flex h-full items-center justify-center bg-[var(--paper)]"><Loader2 className="h-5 w-5 animate-spin text-[var(--ink-muted)]" /></div>}>
           <LazyBrowserPanel
             tabId={tabId}

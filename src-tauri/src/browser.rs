@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use tauri::{
-    webview::{PageLoadEvent, WebviewBuilder},
+    webview::{Color, PageLoadEvent, WebviewBuilder},
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url,
 };
 use tokio::sync::Mutex;
@@ -1576,6 +1576,12 @@ pub async fn create_browser_webview(
     let manager_load = state.clone();
 
     let mut builder = WebviewBuilder::new(&label, tauri::WebviewUrl::External(parsed_url.clone()))
+        // Opaque canvas behind the page. The child webview's default background is
+        // transparent, so a blank tab — or any moment before the first paint —
+        // shows whatever sits behind the floating card straight through it. macOS
+        // ignores this flag (Tauri does not implement it there); the blank-page
+        // data URL carries its own background so that state is covered there too.
+        .background_color(Color(250, 246, 238, 255))
         .user_agent(BROWSER_USER_AGENT)
         .initialization_script(BROWSER_INIT_SCRIPT)
         // A collector is never in a visible window, so the platform default
