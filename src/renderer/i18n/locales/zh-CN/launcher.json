@@ -38,7 +38,7 @@
     "remove": "删除"
   },
   "rightRail": {
-    "workspaceTitle": "Agent 工作区",
+    "workspaceTitle": "工作区",
     "loading": "加载中...",
     "emptyWorkspaceTitle": "还没有工作区",
     "addFolder": "添加文件夹",

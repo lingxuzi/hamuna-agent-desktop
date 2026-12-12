@@ -108,13 +108,14 @@ pub async fn cmd_get_cron_task(task_id: String) -> Result<CronTask, String> {
 
 /// Get all cron tasks
 #[tauri::command]
-pub async fn cmd_get_cron_tasks() -> Result<Vec<CronTask>, String> {
+pub async fn cmd_get_cron_tasks(include_managed: Option<bool>) -> Result<Vec<CronTask>, String> {
     let manager = get_cron_task_manager();
+    let include = include_managed.unwrap_or(false);
     Ok(manager
         .get_all_tasks()
         .await
         .into_iter()
-        .filter(|task| !is_managed_cron_task(task))
+        .filter(|task| include || !is_managed_cron_task(task))
         .collect())
 }
 
@@ -176,9 +177,21 @@ pub async fn cmd_is_task_executing(task_id: String) -> Result<bool, String> {
 pub async fn cmd_get_cron_runs(
     task_id: String,
     limit: Option<usize>,
+    include_managed: Option<bool>,
 ) -> Result<Vec<CronRunRecord>, String> {
     let manager = get_cron_task_manager();
-    get_ordinary_cron_task(manager, &task_id).await?;
+    // The management UI hides managed tasks (they are product-owned, not
+    // user-owned), but the team page's run timeline is a read-only log view and
+    // needs them: Memory Gardener / Auto-Update are exactly the runs a user
+    // wants to see when asking "is my workspace being maintained?".
+    if include_managed == Some(true) {
+        manager
+            .get_task(&task_id)
+            .await
+            .ok_or_else(|| format!("Task not found: {}", task_id))?;
+    } else {
+        get_ordinary_cron_task(manager, &task_id).await?;
+    }
     Ok(read_cron_runs(&task_id, limit.unwrap_or(20)))
 }
 

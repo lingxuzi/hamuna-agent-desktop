@@ -23,6 +23,8 @@ export interface SidebarWorkspaceRowProps {
   selected: boolean;
   /** Whether the row's history is currently shown underneath it. */
   expanded: boolean;
+  /** Recent conversations under this workspace — shown as the right-hand count. */
+  sessionCount?: number;
   onSelect: (project: Project) => void;
   onTogglePin: (project: Project) => void;
   onArchive: (project: Project) => void;
@@ -39,6 +41,7 @@ export const SidebarWorkspaceRow = memo(function SidebarWorkspaceRow({
   project,
   selected,
   expanded,
+  sessionCount = 0,
   onSelect,
   onTogglePin,
   onArchive,
@@ -86,6 +89,7 @@ export const SidebarWorkspaceRow = memo(function SidebarWorkspaceRow({
         />
         <WorkspaceIcon icon={project.icon} size={16} />
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+        {sessionCount > 0 && <span className="shrink-0 text-xs tabular-nums text-[var(--ink-muted)]">{sessionCount}</span>}
         {pinned && <Pin className="h-3 w-3 shrink-0 text-[var(--ink-muted)]" />}
         <span
           role="button"

@@ -195,6 +195,7 @@ export default memo(function GlobalSidebar({
             selectedWorkspaceId={selectedWorkspaceId}
             onSelectWorkspace={onSelectWorkspace}
             sessionNotificationBadgeCounts={sessionNotificationBadgeCounts}
+            activeSessionId={activeSessionId}
           />
         </div>
         <div

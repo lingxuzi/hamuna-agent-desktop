@@ -40,6 +40,8 @@ interface SidebarWorkspaceTreeProps {
   selectedWorkspaceId: string | null;
   onSelectWorkspace: (project: Project) => void;
   sessionNotificationBadgeCounts?: ReadonlyMap<string, number>;
+  /** Chat session currently on screen — highlighted in each workspace’s list. */
+  activeSessionId?: string | null;
 }
 
 /**
@@ -57,6 +59,7 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
   selectedWorkspaceId,
   onSelectWorkspace,
   sessionNotificationBadgeCounts,
+  activeSessionId,
 }: SidebarWorkspaceTreeProps) {
   const { t } = useTranslation('launcher');
   const toast = useToast();
@@ -181,6 +184,8 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
             menuOpen={openMenuSessionId === session.id}
             onMenuOpenChange={handleMenuOpenChange}
             compact
+            hideTime
+            active={session.id === activeSessionId}
           />
         ))}
         {sessions.length > SIDEBAR_HISTORY_LIMIT && (
@@ -238,6 +243,7 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
                   project={project}
                   selected={project.id === selectedWorkspaceId}
                   expanded={expanded}
+                  sessionCount={sessionsByProject.get(project.id)?.length ?? 0}
                   {...rowProps}
                 />
                 {expanded && (

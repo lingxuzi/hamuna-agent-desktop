@@ -72,9 +72,20 @@ export const deleteCronTask = (taskId: string): Promise<void> =>
 export const getCronTask = (taskId: string): Promise<CronTask> =>
   invokeCommand('cmd_get_cron_task', { taskId });
 
-/** Get all cron tasks */
-export const getAllCronTasks = (): Promise<CronTask[]> =>
-  invokeCommandWithFallback('cmd_get_cron_tasks', undefined, []);
+/**
+ * Get all cron tasks.
+ *
+ * `includeManaged` also returns the product-owned tasks (Memory Auto-Update /
+ * Gardener / Molt). The management surfaces hide them; the team page's run
+ * timeline shows them because "did my workspace get maintained?" is exactly
+ * what those runs answer.
+ */
+export const getAllCronTasks = (options?: { includeManaged?: boolean }): Promise<CronTask[]> =>
+  invokeCommandWithFallback(
+    'cmd_get_cron_tasks',
+    options?.includeManaged ? { includeManaged: true } : undefined,
+    [],
+  );
 
 /** Get cron tasks for a specific workspace */
 export const getWorkspaceCronTasks = (workspacePath: string): Promise<CronTask[]> =>
@@ -100,9 +111,20 @@ export const isTaskExecuting = (taskId: string): Promise<boolean> =>
 
 // ============= Cron Task Run History =============
 
-/** Get execution history (run records) for a cron task */
-export const getCronRuns = (taskId: string, limit?: number): Promise<CronRunRecord[]> =>
-  invokeCommandWithFallback('cmd_get_cron_runs', { taskId, limit }, []);
+/**
+ * Get execution history (run records) for a cron task.
+ * `includeManaged` reads runs of product-owned tasks too (see `getAllCronTasks`).
+ */
+export const getCronRuns = (
+  taskId: string,
+  limit?: number,
+  options?: { includeManaged?: boolean },
+): Promise<CronRunRecord[]> =>
+  invokeCommandWithFallback(
+    'cmd_get_cron_runs',
+    { taskId, limit, ...(options?.includeManaged ? { includeManaged: true } : {}) },
+    [],
+  );
 
 // ============= Cron Task Field Updates =============
 

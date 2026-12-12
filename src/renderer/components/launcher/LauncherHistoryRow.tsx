@@ -29,6 +29,10 @@ export interface LauncherHistoryRowProps {
     onMenuOpenChange: (sessionId: string, open: boolean) => void;
     /** Narrower time column, no project name column — for the global sidebar. */
     compact?: boolean;
+    /** Sidebar mode: drop the date column, keep title + turn count only. */
+    hideTime?: boolean;
+    /** This row is the Chat session currently on screen. */
+    active?: boolean;
 }
 
 export const LauncherHistoryRow = memo(function LauncherHistoryRow({
@@ -44,6 +48,8 @@ export const LauncherHistoryRow = memo(function LauncherHistoryRow({
     menuOpen,
     onMenuOpenChange,
     compact = false,
+    hideTime = false,
+    active = false,
 }: LauncherHistoryRowProps) {
     const { t, i18n } = useTranslation('launcher');
     const locale = isSupportedLocale(i18n.language) ? i18n.language : 'zh-CN';
@@ -100,11 +106,16 @@ export const LauncherHistoryRow = memo(function LauncherHistoryRow({
             onMouseDownCapture={handleMouseDownCapture}
             onContextMenu={handleContextMenu}
             onKeyDown={handleKeyDown}
-            className="group relative flex w-full cursor-pointer select-none items-center gap-1 overflow-hidden rounded-lg px-3 py-2 text-left transition-all hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className={`group relative flex w-full cursor-pointer select-none items-center gap-1 overflow-hidden rounded-lg px-3 py-2 text-left transition-all hover:bg-[var(--hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${active ? 'bg-[var(--paper-elevated)] shadow-sm' : ''}`}
         >
-            <div className={`flex shrink-0 items-center text-xs tabular-nums text-[var(--ink-muted)]/50 ${compact ? 'w-11' : 'w-16'}`}>
-                <span className="min-w-0 truncate">{formatTime(session.lastActiveAt, new Date(), locale)}</span>
-            </div>
+            {active && (
+                <span aria-hidden="true" className="absolute left-0 top-1/2 h-3.5 w-[3px] -translate-y-1/2 rounded-full bg-[var(--accent)]" />
+            )}
+            {!hideTime && (
+                <div className={`flex shrink-0 items-center text-xs tabular-nums text-[var(--ink-muted)]/50 ${compact ? 'w-11' : 'w-16'}`}>
+                    <span className="min-w-0 truncate">{formatTime(session.lastActiveAt, new Date(), locale)}</span>
+                </div>
+            )}
             {!compact && (
                 <div className="flex w-16 shrink-0 items-center text-xs text-[var(--ink-muted)]/55">
                     <span className="min-w-0 truncate">{getProjectDisplayName(project)}</span>
@@ -122,12 +133,15 @@ export const LauncherHistoryRow = memo(function LauncherHistoryRow({
             />
             <span className="launcher-history-row-title-fade min-w-0 flex-1 truncate text-sm text-[var(--ink-secondary)] transition-colors group-hover:text-[var(--ink)]">
                 {displayText}
-                {turnCount && (
+                {turnCount && !hideTime && (
                     <span className="ml-1.5 text-xs text-[var(--ink-muted)]/40">
                         {turnCount}
                     </span>
                 )}
             </span>
+            {hideTime && turnCount && (
+                <span className="shrink-0 text-xs tabular-nums text-[var(--ink-muted)]/60">{turnCount}</span>
+            )}
             <div
                 className={`launcher-history-row-action-overlay pointer-events-none absolute inset-y-0 right-0 flex w-16 items-center justify-end pr-2 transition-opacity ${
                     menuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'

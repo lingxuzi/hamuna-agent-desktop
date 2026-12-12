@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Sparkles, Users, X } from 'lucide-react';
+import { ChevronRight, Sparkles, Users, X } from 'lucide-react';
 
 import { useConfig } from '@/hooks/useConfig';
 import { useWorkspaceSelection } from '@/context/WorkspaceSelectionContext';
@@ -145,11 +145,11 @@ function useCronTimeline(active: boolean): CronTimelineEntry[] {
         let cancelled = false;
         void (async () => {
             try {
-                const tasks = await getAllCronTasks();
+                const tasks = await getAllCronTasks({ includeManaged: true });
                 const withRuns = await Promise.all(tasks.map(async task => {
                     let runs: CronRunRecord[] = [];
                     try {
-                        runs = await getCronRuns(task.id, 3);
+                        runs = await getCronRuns(task.id, 3, { includeManaged: true });
                     } catch {
                         runs = [];
                     }
@@ -572,14 +572,25 @@ function DirectionCard({
 /** 定时任务执行时间轴：按任务分组，点一条进入那次的会话。 */
 function CronTimeline({ entries }: { entries: CronTimelineEntry[] }) {
     const { t } = useTranslation('launcher');
+    const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
     if (entries.length === 0) {
         return <p className="text-xs text-[var(--ink-muted)]">{t('talent.panel.cronEmpty')}</p>;
     }
+    const toggle = (id: string) => setCollapsed(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+    });
     return (
         <div className="flex flex-col">
             {entries.map(entry => (
                 <section key={entry.task.id} className="border-t border-[var(--line)] py-2">
-                    <div className="flex items-baseline gap-2">
+                    <button
+                        type="button"
+                        onClick={() => toggle(entry.task.id)}
+                        aria-expanded={!collapsed.has(entry.task.id)}
+                        className="flex w-full items-baseline gap-2 rounded-md text-left"
+                    >
                         <span
                             aria-hidden="true"
                             className="grid h-[18px] w-[18px] shrink-0 translate-y-[3px] place-items-center rounded-full text-xs font-semibold text-white"
@@ -594,8 +605,12 @@ function CronTimeline({ entries }: { entries: CronTimelineEntry[] }) {
                         <span className="shrink-0 font-mono text-xs text-[var(--ink-muted)]">
                             {formatRunTime(entry.runs[0].ts)}
                         </span>
-                    </div>
-                    <div className="mt-1 flex flex-col">
+                        <ChevronRight
+                            className={`h-3 w-3 shrink-0 self-center text-[var(--ink-muted)] transition-transform ${collapsed.has(entry.task.id) ? '' : 'rotate-90'}`}
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <div className={`mt-1 flex flex-col ${collapsed.has(entry.task.id) ? 'hidden' : ''}`}>
                         {entry.runs.map(run => (
                             <button
                                 key={run.ts}

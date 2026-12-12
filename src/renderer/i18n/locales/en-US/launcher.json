@@ -38,7 +38,7 @@
     "remove": "Delete"
   },
   "rightRail": {
-    "workspaceTitle": "Agent Workspaces",
+    "workspaceTitle": "Workspaces",
     "loading": "Loading...",
     "emptyWorkspaceTitle": "No workspaces yet",
     "addFolder": "Add folder",
