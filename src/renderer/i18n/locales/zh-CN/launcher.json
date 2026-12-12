@@ -129,9 +129,8 @@
     "cancel": "取消"
   },
   "talent": {
-    "title": "人才市场",
-    "subtitle": "在岗 {{on}} · 停用 {{off}} · 内置模板 {{builtin}}",
-    "hire": "新建员工",
+    "title": "团队",
+    "hire": "新建成员",
     "starting": "正在启动会话…",
     "filters": {
       "all": "全部",
@@ -163,17 +162,15 @@
       "hint": "从内置模板新建，或把现有工作区指定成一个员工。"
     },
     "panel": {
-      "quick": "快捷操作",
-      "newChat": "新建对话",
-      "tasks": "任务中心",
-      "miniapps": "小程序中心",
-      "plugins": "插件与技能",
+      "cronRuns": "定时任务执行",
+      "cronAll": "全部任务",
+      "cronHint": "按任务分组 · 点一条进入那次的会话",
+      "cronEmpty": "还没有定时任务执行记录。",
+      "cronOk": "成功",
+      "cronFail": "失败",
       "direction": "运营方向",
       "setDirection": "去设定",
       "directionOf": "{{name}} 的方向",
-      "runs": "最近的轮次",
-      "noRuns": "还没有轮次记录。",
-      "notSampled": "未采样",
       "loading": "读取中…",
       "noDirection": "当前工作区还没有运营方向 —— 定向之后再用它选角度。"
     },
@@ -195,6 +192,10 @@
       "pillars": "支柱",
       "open": "进入工作区",
       "close": "关闭"
+    },
+    "count": {
+      "on": "位在岗",
+      "builtin": "个来自内置模板"
     }
   }
 }

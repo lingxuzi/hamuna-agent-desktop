@@ -129,9 +129,8 @@
     "cancel": "Cancel"
   },
   "talent": {
-    "title": "Talent market",
-    "subtitle": "{{on}} on duty · {{off}} paused · {{builtin}} from templates",
-    "hire": "New team member",
+    "title": "Team",
+    "hire": "New member",
     "starting": "Starting the session…",
     "filters": {
       "all": "All",
@@ -163,17 +162,15 @@
       "hint": "Create from a built-in template, or point an existing workspace at a role."
     },
     "panel": {
-      "quick": "Shortcuts",
-      "newChat": "New chat",
-      "tasks": "Task center",
-      "miniapps": "MiniApp center",
-      "plugins": "Plugins & skills",
+      "cronRuns": "Scheduled task runs",
+      "cronAll": "All tasks",
+      "cronHint": "Grouped by task · click a run to open that session",
+      "cronEmpty": "No scheduled task runs yet.",
+      "cronOk": "ok",
+      "cronFail": "failed",
       "direction": "Operating direction",
       "setDirection": "Set it",
       "directionOf": "Direction of {{name}}",
-      "runs": "Recent runs",
-      "noRuns": "No runs recorded yet.",
-      "notSampled": "Not sampled",
       "loading": "Loading…",
       "noDirection": "This workspace has no operating direction yet — set one before picking angles."
     },
@@ -195,6 +192,10 @@
       "pillars": "Pillars",
       "open": "Open workspace",
       "close": "Close"
+    },
+    "count": {
+      "on": "on duty",
+      "builtin": "from built-in templates"
     }
   }
 }

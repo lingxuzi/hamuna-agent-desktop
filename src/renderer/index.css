@@ -221,7 +221,10 @@
     clip-path var(--global-sidebar-motion) ease-in-out;
 }
 
-.global-sidebar[data-global-sidebar-mode='rail'] .global-sidebar-label {
+/* Labels are hidden while the TREE is not visible — not while the rail MODE is
+   'rail'. Hovering the collapsed rail shows the tree, and the labels have to
+   come with it. */
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .global-sidebar-label {
   opacity: 0;
   clip-path: inset(0 100% 0 0);
 }
@@ -229,17 +232,17 @@
 /* Footer actions in rail mode. The 64px rail cannot hold two 32px buttons
    side by side on the icon axis, so they stack and each centers on it — the
    32px button lands its 16px glyph at x=24, matching the nav rows. */
-.global-sidebar[data-global-sidebar-mode='rail'] .global-sidebar-footer {
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .global-sidebar-footer {
   flex-direction: column;
   justify-content: center;
   gap: 4px;
 }
 
-.global-sidebar[data-global-sidebar-mode='rail'] .global-sidebar-footer-action {
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .global-sidebar-footer-action {
   justify-content: center;
 }
 
-.global-sidebar[data-global-sidebar-mode='rail'] .global-sidebar-footer-action button {
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .global-sidebar-footer-action button {
   width: 32px;
   padding-inline: 0;
   justify-content: center;
@@ -248,11 +251,11 @@
 /* The nav rows keep their label mounted so the glyph never shifts; the footer
    row has no such need — it is one button, and a hidden-but-laid-out label
    would push the icon off the rail's icon axis. */
-.global-sidebar[data-global-sidebar-mode='rail'] .global-sidebar-footer-action .global-sidebar-label {
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .global-sidebar-footer-action .global-sidebar-label {
   display: none;
 }
 
-.global-sidebar[data-global-sidebar-mode='rail'] .global-sidebar-footer-bell {
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .global-sidebar-footer-bell {
   justify-content: center;
 }
 

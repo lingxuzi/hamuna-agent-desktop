@@ -4121,6 +4121,7 @@ export default function App() {
      onSelectWorkspace={workspaceSelection.selectWorkspace}
      onNewChat={handleNewTab}
      activeView={activeTabView}
+     activeSessionId={activeTab?.view === 'chat' ? activeTab.sessionId ?? null : null}
      notificationCount={notificationBadgeCount}
      sessionNotificationBadgeCounts={sessionNotificationBadgeCounts}
     />

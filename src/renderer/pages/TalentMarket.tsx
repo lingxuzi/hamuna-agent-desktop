@@ -1,29 +1,32 @@
 /**
- * TalentMarket —— 首页的「人才市场 + 快捷功能面板」。
+ * TalentMarket —— 首页的「人才市场」。
  *
  * **这个页面只显示已经存在的数据。** 名册里的每一条 = `config.agents[]` 里
- * 真实存在的 Agent（配 `config.projects[]` 里的可见工作区）；卡片上的模型 /
- * 权限 / 工具 / 心跳 / 工作区路径，全部来自 Agent 配置本身；右栏的方向与轮次
- * 来自该工作区的运营台账（`ops/state.json`，经 `useOpsState` / `readOpsState` 读）。
+ * 真实存在的 Agent（配 `config.projects[]` 里可见且未归档的工作区）；每行的
+ * 模型 / 权限 / 工具 / 心跳 / 工作区路径，全部来自 Agent 配置本身；右栏的方向、
+ * 待验证的规律、轮次来自该工作区的运营台账（`ops/state.json`，经
+ * `useOpsState` / `readOpsState` 读）。
  *
  * **没有的东西就不画**：技能清单、每条交付记录、考勤状态、薪资 —— 当前产品
  * 没有取数口，页面上就不出现，也不暗示它们存在。
  *
+ * 导航不在这里重复：左栏（全局 sidebar）已经有新建对话 / 任务中心 / 小程序中心 /
+ * 设置，这里只放「这一摊活的现状」。
+ *
  * 动作全部指向已有能力：
  * - 「开工」= 用该 Agent 的工作区开一个会话（`onLaunchProject`，与 Launcher 同一路径）
  * - 「档案」= 本页抽屉（只读展示该 Agent 的配置与方向）
- * - 右栏快捷操作 = 现存入口（新建对话 / 任务中心 / 小程序中心 / 插件市场）
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckSquare, MessageSquarePlus, Puzzle, Sparkles, Users, X } from 'lucide-react';
+import { Sparkles, Users, X } from 'lucide-react';
 
 import { useConfig } from '@/hooks/useConfig';
 import { useWorkspaceSelection } from '@/context/WorkspaceSelectionContext';
 import { readOpsState, useOpsState } from '@/components/ops/useOpsState';
-import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
-import { DEFAULT_WORKSPACE_ICON } from '@/assets/workspace-icons';
+import { getAllCronTasks, getCronRuns } from '@/api/cronTaskClient';
+import type { CronRunRecord, CronTask } from '@/types/cronTask';
 import { isProjectActiveForUser } from '@/config/types';
 import type { Project } from '@/config/types';
 import type { AgentConfig } from '../../shared/types/agent';
@@ -55,7 +58,11 @@ interface RosterEntry {
     project: Project | null;
     /** 展示名：项目显示名优先（用户在面板里改过的名字），否则 Agent 自己的名字。 */
     name: string;
-    iconId: string;
+    initial: string;
+    /** 岗位色：主题里已有的几个强调色，按 Agent id 稳定分配。 */
+    color: string;
+    stripe: string;
+    role: string;
     enabled: boolean;
     builtin: boolean;
     workspacePath: string;
@@ -67,7 +74,7 @@ interface RosterEntry {
     heartbeatEnabled: boolean;
     heartbeatInterval: number | null;
     heartbeatHours: string;
-    channelLabels: string[];
+    direction: OpsDirection | null;
 }
 
 /**
@@ -75,6 +82,7 @@ interface RosterEntry {
  * 它不表示任何业务含义（Agent 配置里没有颜色字段），只是让名册扫起来有节奏。
  */
 const STRIPE_COLORS = ['var(--button-primary-bg)', 'var(--accent-primary)', 'var(--accent-cool)'];
+const BADGE_COLORS = ['#b05e2d', '#5c6b52', '#2e6f5e', '#6f6156'];
 
 function stripeColorFor(id: string): string {
     let hash = 0;
@@ -84,19 +92,102 @@ function stripeColorFor(id: string): string {
     return STRIPE_COLORS[hash % STRIPE_COLORS.length];
 }
 
+function badgeColorFor(index: number): string {
+    return BADGE_COLORS[index % BADGE_COLORS.length];
+}
+
 function formatHeartbeatHours(hours: { start?: string; end?: string } | undefined): string {
     if (!hours?.start || !hours?.end) return '';
     return `${hours.start}–${hours.end}`;
 }
 
-export default function TalentMarket({ onLaunchProject, isStarting, startError }: TalentMarketProps) {
+/**
+ * 定时任务执行时间轴：按任务分组，组内是最近几次执行。
+ *
+ * 数据来自产品里已有的两条通道：`getAllCronTasks()`（任务列表，含工作区与会话）
+ * 与 `getCronRuns(taskId)`（该任务的执行记录）。任务**没有标题字段**，显示名从
+ * prompt 首句派生 —— 这是当前唯一真实存在的名字。
+ */
+interface CronTimelineEntry {
+    task: CronTask;
+    name: string;
+    workspace: string;
+    runs: CronRunRecord[];
+}
+
+function cronDisplayName(task: CronTask): string {
+    const firstLine = (task.prompt ?? '').split(/\r?\n/)[0].trim();
+    return firstLine.length > 28 ? `${firstLine.slice(0, 28)}…` : firstLine || task.id.slice(0, 8);
+}
+
+function workspaceName(workspacePath: string): string {
+    const parts = workspacePath.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] ?? workspacePath;
+}
+
+function formatRunTime(ts: number): string {
+    const d = new Date(ts);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function formatDuration(ms: number): string {
+    if (ms < 1000) return `${ms}ms`;
+    const seconds = Math.round(ms / 1000);
+    if (seconds < 60) return `${seconds}s`;
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+function useCronTimeline(active: boolean): CronTimelineEntry[] {
+    const [entries, setEntries] = useState<CronTimelineEntry[]>([]);
+    useEffect(() => {
+        if (!active) return;
+        let cancelled = false;
+        void (async () => {
+            try {
+                const tasks = await getAllCronTasks();
+                const withRuns = await Promise.all(tasks.map(async task => {
+                    let runs: CronRunRecord[] = [];
+                    try {
+                        runs = await getCronRuns(task.id, 3);
+                    } catch {
+                        runs = [];
+                    }
+                    return {
+                        task,
+                        name: cronDisplayName(task),
+                        workspace: workspaceName(task.workspacePath),
+                        runs: runs.slice().reverse(),
+                    };
+                }));
+                if (cancelled) return;
+                setEntries(
+                    withRuns
+                        .filter(entry => entry.runs.length > 0)
+                        .sort((a, b) => (b.runs[0]?.ts ?? 0) - (a.runs[0]?.ts ?? 0)),
+                );
+            } catch {
+                if (!cancelled) setEntries([]);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [active]);
+    return entries;
+}
+
+export default function TalentMarket({ onLaunchProject, isStarting, startError, isActive }: TalentMarketProps) {
     const { t } = useTranslation(['launcher', 'settings']);
     const { config, providers, projects } = useConfig();
     const { workspace: selectedWorkspace } = useWorkspaceSelection();
-    // 右栏两块面板共用同一份台账快照：一次读取 + 一个 ops:changed 监听，
+    // 右栏三块面板共用同一份台账快照：一次读取 + 一个 ops:changed 监听，
     // 不是各读一次（同一工作区两次 invoke + 两个事件订阅）。
     const { state: ops, loading: opsLoading } = useOpsState(selectedWorkspace?.path ?? null);
+    const cronTimeline = useCronTimeline(isActive);
 
+    // 每个员工的方向属于**他自己那个工作区**的台账（方向是平台/工作区级的，
+    // 不是 Agent 级的）。所以每行的定位句来自各自工作区的 direction，不是当前
+    // 选中的那个 —— 否则名册会齐刷刷说「没方向」。
+    const [directionsByPath, setDirectionsByPath] = useState<Map<string, OpsDirection>>(new Map());
     const [filter, setFilter] = useState<FilterKey>('all');
     const [drawerEntry, setDrawerEntry] = useState<RosterEntry | null>(null);
     const [drawerOps, setDrawerOps] = useState<OpsState | null>(null);
@@ -115,7 +206,12 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
                 agent,
                 project,
                 name: project.displayName || project.name || agent.name,
-                iconId: project.icon || agent.icon || DEFAULT_WORKSPACE_ICON,
+                initial: (project.displayName || project.name || agent.name).trim().slice(0, 1).toUpperCase(),
+                color: badgeColorFor(entries.length),
+                stripe: stripeColorFor(agent.id),
+                role: project.templateSource === 'builtin'
+                    ? t('talent.card.templateRole')
+                    : t('talent.card.ownWorkspace'),
                 enabled: agent.enabled !== false,
                 builtin: project.templateSource === 'builtin',
                 workspacePath: project.path || agent.workspacePath,
@@ -127,39 +223,67 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
                 heartbeatEnabled: heartbeat?.enabled === true,
                 heartbeatInterval: heartbeat?.intervalMinutes ?? null,
                 heartbeatHours: formatHeartbeatHours(heartbeat?.activeHours),
-                channelLabels: [],
+                direction: null,
             });
         }
         return entries;
-    }, [config.agents, projects, providers]);
+    }, [config.agents, projects, providers, t]);
 
-    const counts = useMemo(() => {
-        return {
-            all: roster.length,
-            on: roster.filter(e => e.enabled).length,
-            off: roster.filter(e => !e.enabled).length,
-            builtin: roster.filter(e => e.builtin).length,
-            own: roster.filter(e => !e.builtin).length,
-        };
+    // 读每个可见工作区的台账（一次 mount 读一轮，本地文件读，N 个工作区）。
+    useEffect(() => {
+        let cancelled = false;
+        const paths = Array.from(new Set(roster.map(entry => entry.workspacePath)));
+        if (paths.length === 0) return () => { cancelled = true; };
+        void Promise.all(paths.map(async (path) => {
+            try {
+                const state = await readOpsState(path);
+                return [path, state.directions?.[0] ?? null] as const;
+            } catch {
+                return [path, null] as const;
+            }
+        })).then(entries => {
+            if (cancelled) return;
+            const map = new Map<string, OpsDirection>();
+            for (const [path, direction] of entries) {
+                if (direction) map.set(path, direction);
+            }
+            setDirectionsByPath(map);
+        });
+        return () => { cancelled = true; };
     }, [roster]);
 
+    const rosterWithDirection = useMemo<RosterEntry[]>(() => (
+        roster.map(entry => ({
+            ...entry,
+            direction: directionsByPath.get(entry.workspacePath) ?? null,
+        }))
+    ), [roster, directionsByPath]);
+
+    const counts = useMemo(() => ({
+        all: rosterWithDirection.length,
+        on: rosterWithDirection.filter(e => e.enabled).length,
+        off: rosterWithDirection.filter(e => !e.enabled).length,
+        builtin: rosterWithDirection.filter(e => e.builtin).length,
+        own: rosterWithDirection.filter(e => !e.builtin).length,
+    }), [rosterWithDirection]);
+
     const visible = useMemo(() => {
-        if (filter === 'all') return roster;
-        return roster.filter(e =>
+        if (filter === 'all') return rosterWithDirection;
+        return rosterWithDirection.filter(e =>
             filter === 'on' ? e.enabled
                 : filter === 'off' ? !e.enabled
                     : filter === 'builtin' ? e.builtin
                         : !e.builtin,
         );
-    }, [roster, filter]);
+    }, [rosterWithDirection, filter]);
 
     // 抽屉：按被点的人读一次该工作区的台账（方向）。
     const openProfile = useCallback(async (entry: RosterEntry) => {
         setDrawerEntry(entry);
         setDrawerOps(null);
         try {
-            const ops = await readOpsState(entry.workspacePath);
-            setDrawerOps(ops);
+            const state = await readOpsState(entry.workspacePath);
+            setDrawerOps(state);
         } catch {
             // 读不到方向就不显示方向节，其余配置照常展示。
         }
@@ -188,15 +312,16 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
 
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--paper)]" data-talent-market>
-            {/* 顶部：一行标题 + 计数 + 主操作 */}
-            <header className="flex shrink-0 items-center gap-3 border-b border-[var(--line)] px-6 py-3">
+            {/* 顶部：标题 + 两个大数字 + 主操作 */}
+            <header className="flex shrink-0 items-center gap-4 border-b border-[var(--line)] px-6 py-3">
                 <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">{t('talent.title')}</h1>
-                <span className="text-xs text-[var(--ink-muted)]">
-                    {t('talent.subtitle', {
-                        on: counts.on,
-                        off: counts.off,
-                        builtin: counts.builtin,
-                    })}
+                <span className="whitespace-nowrap text-xs text-[var(--ink-muted)]">
+                    <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.on}</b>
+                    {t('talent.count.on')}
+                </span>
+                <span className="whitespace-nowrap text-xs text-[var(--ink-muted)]">
+                    <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.builtin}</b>
+                    {t('talent.count.builtin')}
                 </span>
                 <div className="flex-1" />
                 <button
@@ -209,88 +334,91 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
                 </button>
             </header>
 
-            <div className="flex min-h-0 flex-1 gap-8 px-6 pt-4">
+            {/* 窄窗口（<1280）时右栏落到主区下方 —— 挤在右侧会把工作区路径
+                截掉，而路径正是区分两个员工的关键信息。 */}
+            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pt-4 xl:flex-row xl:gap-8 xl:overflow-visible">
                 {/* 名册 */}
                 <section className="flex min-w-0 flex-1 flex-col" aria-label={t('talent.title')}>
                     <div className="mb-3 flex flex-wrap gap-1.5">
-                        {(['all', 'on', 'off', 'builtin', 'own'] as const).map(key => (
-                            <button
-                                key={key}
-                                type="button"
-                                onClick={() => setFilter(key)}
-                                className={
-                                    filter === key
-                                        ? 'inline-flex h-[30px] items-center rounded-full bg-[var(--ink)] px-3 text-xs text-[var(--paper)]'
-                                        : 'inline-flex h-[30px] items-center rounded-full px-3 text-xs text-[var(--ink-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]'
-                                }
-                            >
-                                {t(`talent.filters.${key}`)}
-                                <span className={filter === key ? 'ml-1.5 text-[var(--paper)]/70' : 'ml-1.5'}>
-                                    {counts[key]}
-                                </span>
-                            </button>
-                        ))}
+                        {(['all', 'on', 'off', 'builtin', 'own'] as const)
+                            // 计数为 0 的筛选项没有意义（占位还让人以为漏了人）。
+                            .filter(key => key === 'all' || counts[key] > 0)
+                            .map(key => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => setFilter(key)}
+                                    className={
+                                        filter === key
+                                            ? 'inline-flex h-[30px] items-center rounded-full bg-[var(--ink)] px-3 text-xs text-[var(--paper)]'
+                                            : 'inline-flex h-[30px] items-center rounded-full px-3 text-xs text-[var(--ink-muted)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--ink)]'
+                                    }
+                                >
+                                    {t(`talent.filters.${key}`)}
+                                    <span className={filter === key ? 'ml-1.5 text-[var(--paper)]/70' : 'ml-1.5'}>
+                                        {counts[key]}
+                                    </span>
+                                </button>
+                            ))}
                     </div>
 
-                    <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-x-8 overflow-y-auto pb-6">
+                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
                         {visible.map(entry => (
-                            <RosterCard
+                            <RosterRow
                                 key={entry.agent.id}
                                 entry={entry}
-                                permissionLabel={permissionLabel(entry.permissionMode)}
                                 onStart={() => startChat(entry)}
                                 onProfile={() => void openProfile(entry)}
                             />
                         ))}
 
                         {/* 空位：从模板新建，或把现有工作区指定成一个员工。 */}
-                        <article className="col-span-2 flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-xl border-t border-dashed border-[var(--line-strong)] py-6 text-center">
-                            <span className="grid h-10 w-10 place-items-center rounded-full border border-dashed border-[var(--line-strong)] text-[var(--ink-muted)]">
+                        <article className="flex flex-col items-center justify-center gap-2 border-t border-dashed border-[var(--line-strong)] px-4 py-6 text-center">
+                            <span className="grid h-[42px] w-[42px] place-items-center rounded-full border border-dashed border-[var(--line-strong)] text-[var(--ink-muted)]">
                                 <Users className="h-4 w-4" />
                             </span>
                             <span className="text-sm text-[var(--ink-secondary)]">{t('talent.slot.title')}</span>
-                            <span className="max-w-[260px] text-xs leading-relaxed text-[var(--ink-muted)]">
+                            <span className="max-w-[320px] text-xs leading-relaxed text-[var(--ink-muted)]">
                                 {t('talent.slot.hint')}
                             </span>
                         </article>
                     </div>
                 </section>
 
-                {/* 右栏 */}
-                <aside className="flex w-[296px] shrink-0 flex-col gap-5 overflow-y-auto pb-6">
+                {/* 右栏：当前工作区的现状（导航都在左栏，这里不重复） */}
+                <aside className="flex w-full shrink-0 flex-col gap-5 pb-6 xl:w-[304px] xl:overflow-y-auto" aria-label={t('talent.panel.direction')}>
                     <section>
-                        <div className="mb-1.5 flex items-baseline justify-between">
+                        <div className="mb-2 flex items-baseline justify-between">
                             <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                                {t('talent.panel.quick')}
+                                {t('talent.panel.direction')}
                             </h2>
+                            <button
+                                type="button"
+                                onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SETTINGS, { detail: { section: 'agent' } }))}
+                                className="text-xs text-[var(--ink-muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline"
+                            >
+                                {t('talent.panel.setDirection')}
+                            </button>
                         </div>
-                        <QuickAction
-                            icon={<MessageSquarePlus className="h-4 w-4" />}
-                            label={t('talent.panel.newChat')}
-                            disabled={!selectedWorkspace}
-                            onClick={() => {
-                                if (selectedWorkspace) onLaunchProject(selectedWorkspace, undefined, undefined, { surface: 'agent_card' });
-                            }}
-                        />
-                        <QuickAction
-                            icon={<CheckSquare className="h-4 w-4" />}
-                            label={t('talent.panel.tasks')}
-                            onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_TASK_CENTER))}
-                        />
-                        <QuickAction
-                            icon={<Sparkles className="h-4 w-4" />}
-                            label={t('talent.panel.miniapps')}
-                            onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_MINIAPP_CENTER))}
-                        />
-                        <QuickAction
-                            icon={<Puzzle className="h-4 w-4" />}
-                            label={t('talent.panel.plugins')}
-                            onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_MARKETPLACE))}
-                        />
+                        <DirectionCard direction={ops.directions?.[0] ?? null} loading={opsLoading} workspaceName={selectedWorkspace?.displayName || selectedWorkspace?.name || ''} />
                     </section>
 
-                    <DirectionPanel ops={ops} opsLoading={opsLoading} />
-                    <RunsPanel ops={ops} opsLoading={opsLoading} />
+                    <section>
+                        <div className="mb-1 flex items-baseline justify-between">
+                            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                                {t('talent.panel.cronRuns')}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_TASK_CENTER))}
+                                className="text-xs text-[var(--ink-muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline"
+                            >
+                                {t('talent.panel.cronAll')}
+                            </button>
+                        </div>
+                        <p className="mb-2 text-xs text-[var(--ink-muted)]">{t('talent.panel.cronHint')}</p>
+                        <CronTimeline entries={cronTimeline} />
+                    </section>
                 </aside>
             </div>
 
@@ -322,80 +450,62 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError }
     );
 }
 
-interface RosterCardProps {
+interface RosterRowProps {
     entry: RosterEntry;
-    permissionLabel: string;
     onStart: () => void;
     onProfile: () => void;
 }
 
-function RosterCard({ entry, permissionLabel, onStart, onProfile }: RosterCardProps) {
+/** 名册的一行 = 一个员工。横向排列：一行扫过去就能比。 */
+function RosterRow({ entry, onStart, onProfile }: RosterRowProps) {
     const { t } = useTranslation('launcher');
+    const pillars = entry.direction?.pillars ?? [];
     return (
-        <article className="relative flex flex-col gap-2 border-t border-[var(--line)] py-3 pl-4 pr-1 transition-colors hover:bg-[var(--hover-bg)]">
+        <article
+            className="group relative flex items-center gap-4 border-t border-[var(--line)] py-3 pl-6 pr-2 transition-colors hover:bg-[var(--hover-bg)]"
+            data-role={`${entry.enabled ? 'on' : 'off'} ${entry.builtin ? 'builtin' : 'own'}`}
+        >
             <span
                 aria-hidden="true"
-                className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full"
-                style={{ background: entry.enabled ? stripeColorFor(entry.agent.id) : 'var(--line-strong)' }}
+                className="absolute left-0 top-1/2 h-[26px] w-1 -translate-y-1/2 rounded-full transition-all group-hover:h-10 group-hover:w-[7px]"
+                style={{ background: entry.stripe }}
             />
-            <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--paper-inset)]">
-                    <WorkspaceIcon icon={entry.iconId} size={20} />
+            <span
+                className="grid h-[46px] w-[46px] shrink-0 place-items-center overflow-hidden rounded-lg text-lg font-semibold text-white shadow-[0_3px_8px_-4px_rgb(28_22_18/0.45)]"
+                style={{ background: entry.color }}
+            >
+                {entry.initial}
+            </span>
+            <span className="w-[190px] shrink-0 min-w-0">
+                <span className="block truncate text-sm font-semibold leading-tight text-[var(--ink)]">{entry.name}</span>
+                <span className="mt-0.5 block truncate text-xs text-[var(--ink-muted)]">{entry.role}</span>
+            </span>
+            <span className="shrink-0 whitespace-nowrap text-xs text-[var(--ink-muted)]">
+                {entry.enabled
+                    ? t('talent.card.on')
+                    : t('talent.card.off')}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm text-[var(--ink-secondary)]">
+                {entry.direction?.positioning || t('talent.card.noDirectionHint')}
+            </span>
+            {pillars.length > 0 && (
+                <span className="flex max-w-[30%] shrink-0 gap-1.5 overflow-hidden">
+                    {pillars.map(pillar => (
+                        <span
+                            key={pillar}
+                            className="whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--paper-elevated)] px-2.5 py-1.5 text-xs leading-none text-[var(--ink-muted)]"
+                        >
+                            {pillar}
+                        </span>
+                    ))}
                 </span>
-                <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold leading-tight text-[var(--ink)]">
-                        {entry.name}
-                    </span>
-                    <span className="mt-0.5 block truncate text-xs text-[var(--ink-muted)]">
-                        {entry.builtin
-                            ? t('talent.card.templateRole')
-                            : t('talent.card.ownWorkspace')}
-                    </span>
-                </span>
-                <span
-                    className={
-                        entry.enabled
-                            ? 'shrink-0 text-xs text-[var(--ink-muted)]'
-                            : 'shrink-0 text-xs text-[var(--ink-muted)]'
-                    }
-                >
-                    {entry.enabled ? t('talent.card.on') : t('talent.card.off')}
-                </span>
-            </div>
-
-            <dl className="grid grid-cols-[46px_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
-                <dt className="text-[var(--ink-muted)]">{t('talent.card.model')}</dt>
-                <dd className="min-w-0 truncate text-[var(--ink-secondary)]">
-                    {entry.model ? `${entry.model} · ${permissionLabel}` : '—'}
-                </dd>
-                <dt className="text-[var(--ink-muted)]">{t('talent.card.tools')}</dt>
-                <dd className="min-w-0 truncate text-[var(--ink-secondary)]">
-                    {t('talent.card.mcpCount', { count: entry.mcpCount })}
-                    {entry.pluginCount > 0 ? ` · ${t('talent.card.pluginCount', { count: entry.pluginCount })}` : ''}
-                </dd>
-                <dt className="text-[var(--ink-muted)]">{t('talent.card.heartbeat')}</dt>
-                <dd className="min-w-0 truncate text-[var(--ink-secondary)]">
-                    {entry.heartbeatEnabled && entry.heartbeatInterval
-                        ? t('talent.card.heartbeatOn', {
-                            minutes: entry.heartbeatInterval,
-                            hours: entry.heartbeatHours,
-                        })
-                        : t('talent.card.heartbeatOff')}
-                </dd>
-                <dt className="text-[var(--ink-muted)]">{t('talent.card.workspace')}</dt>
-                <dd className="min-w-0 truncate text-[var(--ink-secondary)]">
-                    <code className="rounded border border-[var(--line)] bg-[var(--paper-elevated)] px-1 font-mono text-xs">
-                        {entry.workspacePath}
-                    </code>
-                </dd>
-            </dl>
-
-            <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+            )}
+            <span className="flex w-[148px] shrink-0 items-center justify-end gap-1">
                 {entry.enabled ? (
                     <button
                         type="button"
                         onClick={onStart}
-                        className="inline-flex h-7 items-center gap-1 rounded-md px-0.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors hover:text-[var(--button-primary-bg)]"
+                        className="inline-flex h-7 items-center gap-1 rounded-md px-0.5 text-xs font-medium text-[var(--ink-secondary)] transition-colors group-hover:text-[var(--accent-strong)]"
                     >
                         {t('talent.card.start')}
                         <span aria-hidden="true">→</span>
@@ -412,116 +522,104 @@ function RosterCard({ entry, permissionLabel, onStart, onProfile }: RosterCardPr
                 >
                     {t('talent.card.profile')}
                 </button>
-            </div>
+            </span>
         </article>
     );
 }
 
-interface QuickActionProps {
-    icon: React.ReactNode;
-    label: string;
-    disabled?: boolean;
-    onClick: () => void;
-}
-
-function QuickAction({ icon, label, disabled, onClick }: QuickActionProps) {
-    return (
-        <button
-            type="button"
-            disabled={disabled}
-            onClick={onClick}
-            className="flex h-[38px] w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-[var(--ink-secondary)] transition-colors hover:bg-[var(--hover-bg)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-            <span className="text-[var(--ink-muted)]">{icon}</span>
-            <span className="truncate">{label}</span>
-        </button>
-    );
-}
-
 /** 右栏「运营方向」：当前工作区台账里的方向记录（真实字段，没有就明说没有）。 */
-function DirectionPanel({ ops, opsLoading }: { ops: OpsState; opsLoading: boolean }) {
+function DirectionCard({
+    direction,
+    loading,
+    workspaceName,
+}: {
+    direction: OpsDirection | null;
+    loading: boolean;
+    workspaceName: string;
+}) {
     const { t } = useTranslation('launcher');
-    const { workspace } = useWorkspaceSelection();
-    const loading = opsLoading;
-    const direction = ops.directions?.[0] ?? null;
-
     return (
-        <section>
-            <div className="mb-1.5 flex items-baseline justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                    {t('talent.panel.direction')}
-                </h2>
-                {direction && (
-                    <button
-                        type="button"
-                        onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SETTINGS, { detail: { section: 'agent' } }))}
-                        className="text-xs text-[var(--ink-muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline"
-                    >
-                        {t('talent.panel.setDirection')}
-                    </button>
-                )}
-            </div>
-            <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] px-4 py-3">
-                {loading && <p className="text-xs text-[var(--ink-muted)]">{t('talent.panel.loading')}</p>}
-                {!loading && !direction && (
-                    <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-                        {t('talent.panel.noDirection')}
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] px-4 py-3.5">
+            {loading && <p className="text-xs text-[var(--ink-muted)]">{t('talent.panel.loading')}</p>}
+            {!loading && !direction && (
+                <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+                    {t('talent.panel.noDirection')}
+                </p>
+            )}
+            {!loading && direction && (
+                <>
+                    <p className="text-xs tracking-[0.06em] text-[var(--ink-muted)]">
+                        {t('talent.panel.directionOf', { name: workspaceName })}
                     </p>
-                )}
-                {!loading && direction && (
-                    <>
-                        <p className="text-xs text-[var(--ink-muted)]">
-                            {t('talent.panel.directionOf', { name: workspace?.displayName || workspace?.name || '' })}
-                        </p>
-                        <h3 className="mt-1.5 text-sm font-semibold leading-snug text-[var(--ink)]">
-                            {direction.positioning}
-                        </h3>
-                        <dl className="mt-2 grid grid-cols-[46px_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs">
-                            <dt className="text-[var(--ink-muted)]">{t('talent.drawer.audience')}</dt>
-                            <dd className="text-[var(--ink-secondary)]">{direction.audience}</dd>
-                            <dt className="text-[var(--ink-muted)]">{t('talent.drawer.pillars')}</dt>
-                            <dd className="text-[var(--ink-secondary)]">
-                                {(direction.pillars ?? []).join(' · ')}
-                            </dd>
-                        </dl>
-                    </>
-                )}
-            </div>
-        </section>
+                    <h3 className="mt-1.5 text-sm font-semibold leading-snug text-[var(--ink)]">
+                        {direction.positioning}
+                    </h3>
+                    <dl className="mt-2.5 grid grid-cols-[42px_minmax(0,1fr)] gap-x-2.5 gap-y-1 text-xs">
+                        <dt className="text-[var(--ink-muted)]">{t('talent.drawer.audience')}</dt>
+                        <dd className="text-[var(--ink-secondary)]">{direction.audience}</dd>
+                        <dt className="text-[var(--ink-muted)]">{t('talent.drawer.pillars')}</dt>
+                        <dd className="text-[var(--ink-secondary)]">
+                            {(direction.pillars ?? []).join(' · ')}
+                        </dd>
+                    </dl>
+                </>
+            )}
+        </div>
     );
 }
 
-/** 右栏「最近的轮次」：台账里的 run 记录。未采样的轮次按产品自己的未完成态显示。 */
-function RunsPanel({ ops, opsLoading }: { ops: OpsState; opsLoading: boolean }) {
+/** 定时任务执行时间轴：按任务分组，点一条进入那次的会话。 */
+function CronTimeline({ entries }: { entries: CronTimelineEntry[] }) {
     const { t } = useTranslation('launcher');
-    const loading = opsLoading;
-    const runs = (ops.runs ?? []).slice(0, 3);
-
+    if (entries.length === 0) {
+        return <p className="text-xs text-[var(--ink-muted)]">{t('talent.panel.cronEmpty')}</p>;
+    }
     return (
-        <section>
-            <div className="mb-1.5 flex items-baseline justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
-                    {t('talent.panel.runs')}
-                </h2>
-            </div>
-            {loading && <p className="text-xs text-[var(--ink-muted)]">{t('talent.panel.loading')}</p>}
-            {!loading && runs.length === 0 && (
-                <p className="text-xs text-[var(--ink-muted)]">{t('talent.panel.noRuns')}</p>
-            )}
-            {!loading && runs.map(run => (
-                <div key={run.id} className="border-t border-[var(--line)] py-2">
-                    <p className="text-sm leading-snug text-[var(--ink-secondary)]">{run.goal}</p>
-                    {run.conclusion ? (
-                        <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-muted)]">{run.conclusion}</p>
-                    ) : (
-                        <p className="mt-0.5 text-xs text-[var(--button-primary-bg)]">{t('talent.panel.notSampled')}</p>
-                    )}
-                    {run.sampledAt && (
-                        <p className="mt-0.5 font-mono text-xs text-[var(--ink-muted)]">{run.sampledAt}</p>
-                    )}
-                </div>
+        <div className="flex flex-col">
+            {entries.map(entry => (
+                <section key={entry.task.id} className="border-t border-[var(--line)] py-2">
+                    <div className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
+                            {entry.name}
+                        </span>
+                        <span className="shrink-0 text-xs text-[var(--ink-muted)]">{entry.workspace}</span>
+                        <span className="shrink-0 font-mono text-xs text-[var(--ink-muted)]">
+                            {formatRunTime(entry.runs[0].ts)}
+                        </span>
+                    </div>
+                    <div className="mt-1 flex flex-col">
+                        {entry.runs.map(run => (
+                            <button
+                                key={run.ts}
+                                type="button"
+                                onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SESSION_IN_NEW_TAB, {
+                                    detail: {
+                                        sessionId: entry.task.sessionId,
+                                        workspacePath: entry.task.workspacePath,
+                                    },
+                                }))}
+                                className="flex items-baseline gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-[var(--hover-bg)]"
+                            >
+                                <span className="shrink-0 font-mono text-xs text-[var(--ink-muted)]">
+                                    {formatRunTime(run.ts).slice(-5)}
+                                </span>
+                                <span className={`shrink-0 text-xs ${run.ok ? 'text-[var(--success)]' : 'text-[var(--error)]'}`}>
+                                    {run.ok ? t('talent.panel.cronOk') : t('talent.panel.cronFail')}
+                                </span>
+                                <span className="shrink-0 text-xs text-[var(--ink-muted)]">
+                                    {formatDuration(run.durationMs)}
+                                </span>
+                                {(run.content || run.error) && (
+                                    <span className="min-w-0 flex-1 truncate text-xs text-[var(--ink-muted)]">
+                                        {run.error || run.content}
+                                    </span>
+                                )}
+                            </button>
+                        ))}
+                    </div>
+                </section>
             ))}
-        </section>
+        </div>
     );
 }
 
@@ -547,14 +645,15 @@ function ProfileDrawer({ entry, direction, permissionLabel, onClose, onOpen }: P
                 aria-label={t('talent.drawer.title')}
             >
                 <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-4">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-[var(--paper-inset)]">
-                        <WorkspaceIcon icon={entry.iconId} size={24} />
+                    <span
+                        className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-lg text-lg font-semibold text-white"
+                        style={{ background: entry.color }}
+                    >
+                        {entry.initial}
                     </span>
                     <span className="min-w-0 flex-1">
                         <span className="block truncate text-lg font-semibold text-[var(--ink)]">{entry.name}</span>
-                        <span className="block truncate text-xs text-[var(--ink-muted)]">
-                            {entry.builtin ? t('talent.card.templateRole') : t('talent.card.ownWorkspace')}
-                        </span>
+                        <span className="block truncate text-xs text-[var(--ink-muted)]">{entry.role}</span>
                     </span>
                     <button
                         type="button"
@@ -580,7 +679,7 @@ function ProfileDrawer({ entry, direction, permissionLabel, onClose, onOpen }: P
                         <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                             {t('talent.drawer.config')}
                         </h3>
-                        <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-xs">
+                        <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-xs">
                             <dt className="text-[var(--ink-muted)]">{t('talent.drawer.workspace')}</dt>
                             <dd className="break-all text-[var(--ink-secondary)]">
                                 <code className="rounded border border-[var(--line)] bg-[var(--paper-elevated)] px-1 font-mono">
@@ -606,10 +705,6 @@ function ProfileDrawer({ entry, direction, permissionLabel, onClose, onOpen }: P
                             <dd className="text-[var(--ink-secondary)]">
                                 {t('talent.card.mcpCount', { count: entry.mcpCount })}
                             </dd>
-                            <dt className="text-[var(--ink-muted)]">{t('talent.drawer.channels')}</dt>
-                            <dd className="text-[var(--ink-secondary)]">
-                                {entry.channelLabels.length > 0 ? entry.channelLabels.join('、') : t('talent.drawer.noChannels')}
-                            </dd>
                         </dl>
                     </section>
 
@@ -618,7 +713,7 @@ function ProfileDrawer({ entry, direction, permissionLabel, onClose, onOpen }: P
                             <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                                 {t('talent.drawer.direction')}
                             </h3>
-                            <dl className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-xs">
+                            <dl className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-2.5 gap-y-1.5 text-xs">
                                 <dt className="text-[var(--ink-muted)]">{t('talent.drawer.platform')}</dt>
                                 <dd className="text-[var(--ink-secondary)]">{direction.platform}</dd>
                                 <dt className="text-[var(--ink-muted)]">{t('talent.drawer.audience')}</dt>

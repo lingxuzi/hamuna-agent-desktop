@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
   Bell,
   CheckSquare,
@@ -16,6 +16,8 @@ import { sortLauncherProjects } from '@/components/launcher/workspaceSort';
 import type { Project } from '@/config/types';
 import { isProjectActiveForUser } from '@/config/types';
 import { CUSTOM_EVENTS } from '../../../shared/constants';
+import { useTaskCenterData } from '@/hooks/useTaskCenterData';
+import { groupSessionsByProject, SIDEBAR_HISTORY_LIMIT } from './sidebarWorkspaceGrouping';
 import { getFolderName } from '@/types/tab';
 import { isMacPlatform } from '@/utils/hamunaProtocol';
 import {
@@ -37,6 +39,9 @@ interface GlobalSidebarProps {
   onSelectWorkspace: (project: Project) => void;
   onNewChat: () => void;
   activeView: string | null;
+  /** Chat session currently on screen — the rail marks its dot so the user can
+   *  see which conversation they are in without expanding the sidebar. */
+  activeSessionId?: string | null;
   notificationCount: number;
   sessionNotificationBadgeCounts?: ReadonlyMap<string, number>;
 }
@@ -52,6 +57,7 @@ export default memo(function GlobalSidebar({
   onSelectWorkspace,
   onNewChat,
   activeView,
+  activeSessionId,
   notificationCount,
   sessionNotificationBadgeCounts,
 }: GlobalSidebarProps) {
@@ -60,6 +66,20 @@ export default memo(function GlobalSidebar({
   const activeProjects = useMemo(
     () => sortLauncherProjects(projects.filter(isProjectActiveForUser)),
     [projects],
+  );
+
+  // Auto-collapse: the rail is the resting state; hovering widens it without
+  // touching the user's pinned preference. `showTree` drives BOTH the width and
+  // the crossfade so the tree can never render inside a 64px box.
+  const [hovered, setHovered] = useState(false);
+  const showTree = expanded || hovered;
+
+  // Shared app-level store (useSyncExternalStore) — reading it here costs no
+  // extra fetch; the tree below reads the same snapshot.
+  const taskCenterData = useTaskCenterData({ isActive: true });
+  const sessionsByProject = useMemo(
+    () => groupSessionsByProject(taskCenterData.sessions, activeProjects),
+    [taskCenterData.sessions, activeProjects],
   );
 
   const navItems = [
@@ -72,8 +92,18 @@ export default memo(function GlobalSidebar({
   return (
     <aside
       data-global-sidebar-mode={expanded ? 'expanded' : 'rail'}
+      data-global-sidebar-hover={hovered ? 'true' : 'false'}
+      data-global-sidebar-tree-visible={showTree ? 'true' : 'false'}
       className="global-sidebar relative z-[60] flex h-screen shrink-0 flex-col border-r border-[var(--line)] bg-[var(--paper)]"
-      style={{ width: expanded ? 'var(--global-sidebar-width)' : GLOBAL_SIDEBAR_RAIL_WIDTH }}
+      style={{
+        width: showTree ? 'var(--global-sidebar-width)' : GLOBAL_SIDEBAR_RAIL_WIDTH,
+        // Only the hover-driven widen animates. A pinned expand/collapse stays
+        // instant, and the resize handle (which writes width continuously)
+        // must never fight a transition.
+        transition: expanded ? undefined : 'width 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+      }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
       {/* One toggle at one window-x in both modes, so collapse never reads as a
           layout jump. Only macOS clears the native traffic lights (which float
@@ -104,7 +134,7 @@ export default memo(function GlobalSidebar({
           mode made collapse blink. */}
       <nav className="flex shrink-0 flex-col gap-0.5 px-3">
         {navItems.map(item => (
-          <Tip key={item.key} label={item.label} position="bottom" disabled={expanded} className="w-full">
+          <Tip key={item.key} label={item.label} position="bottom" disabled={showTree} className="w-full">
             <button
               type="button"
               onClick={item.onClick}
@@ -128,9 +158,9 @@ export default memo(function GlobalSidebar({
       <div className="mt-4 grid min-h-0 flex-1 grid-cols-1 overflow-hidden">
         <div
           className="col-start-1 row-start-1 flex min-h-0 flex-col transition-opacity duration-150"
-          aria-hidden={!expanded}
-          inert={!expanded}
-          style={{ opacity: expanded ? 1 : 0 }}
+          aria-hidden={!showTree}
+          inert={!showTree}
+          style={{ opacity: showTree ? 1 : 0 }}
         >
           <SidebarWorkspaceTree
             projects={projects}
@@ -142,26 +172,51 @@ export default memo(function GlobalSidebar({
         </div>
         <div
           className="col-start-1 row-start-1 min-h-0 overflow-y-auto px-3 transition-opacity duration-150"
-          aria-hidden={expanded}
-          inert={expanded}
-          style={{ opacity: expanded ? 0 : 1 }}
+          aria-hidden={showTree}
+          inert={showTree}
+          style={{ opacity: showTree ? 0 : 1 }}
         >
           {activeProjects.map(project => {
             const selected = project.id === selectedWorkspaceId;
             const label = project.displayName || getFolderName(project.path);
+            const sessions = sessionsByProject.get(project.id) ?? [];
             return (
-              <Tip key={project.id} label={label} position="bottom" className="w-full">
-                <button
-                  type="button"
-                  onClick={() => onSelectWorkspace(project)}
-                  className={`mb-1 flex h-8 w-full items-center justify-start rounded-md px-3 transition-colors ${
-                    selected ? 'bg-[var(--paper-inset)]' : 'hover:bg-[var(--hover-bg)]'
-                  }`}
-                  aria-label={label}
-                >
-                  <WorkspaceIcon icon={project.icon} size={16} />
-                </button>
-              </Tip>
+              <div key={project.id} className="mb-1 flex flex-col items-center">
+                <Tip label={label} position="bottom" className="w-full">
+                  <button
+                    type="button"
+                    onClick={() => onSelectWorkspace(project)}
+                    className={`flex h-8 w-full items-center justify-center rounded-md transition-colors ${
+                      selected ? 'bg-[var(--paper-inset)]' : 'hover:bg-[var(--hover-bg)]'
+                    }`}
+                    aria-label={label}
+                  >
+                    <WorkspaceIcon icon={project.icon} size={16} />
+                  </button>
+                </Tip>
+                {/* One dot per recent conversation: the rail has no room for
+                    titles, but it can still show HOW MANY conversations a
+                    workspace has — and which one is on screen. */}
+                {sessions.slice(0, SIDEBAR_HISTORY_LIMIT).map(session => {
+                  const isActive = session.id === activeSessionId;
+                  return (
+                    <Tip key={session.id} label={session.title || session.id} position="right">
+                      <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_SESSION_IN_NEW_TAB, {
+                          detail: { sessionId: session.id, workspacePath: project.path },
+                        }))}
+                        aria-label={session.title || session.id}
+                        className={`block h-2 w-2 rounded-full transition-colors ${
+                          isActive
+                            ? 'bg-[var(--accent)]'
+                            : 'bg-[var(--accent-primary)]/70 hover:bg-[var(--accent-primary)]'
+                        }`}
+                      />
+                    </Tip>
+                  );
+                })}
+              </div>
             );
           })}
         </div>
