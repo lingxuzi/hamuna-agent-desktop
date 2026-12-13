@@ -265,6 +265,31 @@
 .talent-layout > [data-talent-main] { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .talent-layout > [data-talent-side] { grid-area: side; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 20px; padding-bottom: 24px; overflow-y: auto; }
 
+/* Cold start (zero agents) drops the side column: "定时任务执行 / 还没有记录"
+   has nothing to show before the first agent exists, and its 304px was taking a
+   third of the screen away from the only thing the page is asking for. */
+.talent-layout-coldstart { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main'; }
+
+/* The featured template's one entrance: a short rise, staggered across its
+   four rows so the eye lands on the icon, then the name, then the action —
+   instead of the whole block materialising at once (which reads as a page
+   flash, not as the one thing worth looking at). 180ms per row, ease-out, no
+   bounce, matching the other entrances in this file. */
+@keyframes coldstart-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.coldstart-feature-in > * {
+  animation: coldstart-rise 180ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.coldstart-feature-in > :nth-child(1) { animation-delay: 0ms; }
+.coldstart-feature-in > :nth-child(2) { animation-delay: 45ms; }
+.coldstart-feature-in > :nth-child(3) { animation-delay: 90ms; }
+.coldstart-feature-in > :nth-child(4) { animation-delay: 135ms; }
+@media (prefers-reduced-motion: reduce) {
+  .coldstart-feature-in > * { animation: none; }
+}
+
 /* Stack earlier than the point where it technically "fits": the sidebar takes
    up to 252px, so a 1280px window leaves the side column only ~600px of usable
    room and its rows clip at the right edge. Below 1280 the timeline moves under

@@ -198,6 +198,16 @@
     "count": {
       "on": "on duty",
       "builtin": "from built-in templates"
+    },
+    "coldStart": {
+      "eyebrow": "Your team is empty",
+      "title": "Hire your first one.",
+      "lede": "Every agent lives in a workspace — with its own memory, files and schedule. Start from a built-in template and it grows with you.",
+      "hire": "Hire",
+      "see": "Also see {{name}}",
+      "or": "Or",
+      "addFolder": "Assign an existing folder as a member",
+      "importTemplate": "Open the template library"
     }
   }
 }

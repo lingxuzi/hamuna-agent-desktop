@@ -27,11 +27,12 @@ import { readOpsState } from '@/components/ops/useOpsState';
 import PathInputDialog from '@/components/PathInputDialog';
 import TemplateLibraryDialog from '@/components/launcher/TemplateLibraryDialog';
 import AddWorkspaceMenu from '@/components/launcher/AddWorkspaceMenu';
+import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
 import { useAddWorkspace } from '@/hooks/useAddWorkspace';
 import { getAllCronTasks, getCronRuns } from '@/api/cronTaskClient';
 import type { CronRunRecord, CronTask } from '@/types/cronTask';
-import { isProjectActiveForUser } from '@/config/types';
-import type { Project } from '@/config/types';
+import { PRESET_TEMPLATES, isProjectActiveForUser } from '@/config/types';
+import type { Project, WorkspaceTemplate } from '@/config/types';
 import type { AgentConfig } from '../../shared/types/agent';
 import type { OpsDirection, OpsState } from '../../shared/ops';
 import type { InitialMessage, LaunchSessionBirthHint } from '@/types/tab';
@@ -180,13 +181,139 @@ function useCronTimeline(active: boolean): CronTimelineEntry[] {
     return entries;
 }
 
+/**
+ * 冷启动的「先招一个人」块 —— 零工作区时占住名册区。
+ *
+ * 为什么不是一张模板卡片墙：这一页的本职是名册。零工作区只是「名册还是空
+ * 的」，所以它用一句开场白 + 一个主推模板把「这里该有个人」说清楚，其余模板
+ * 退成一行行文字 —— 冷启动时用户还没有理由比较，给他一个默认选择就够了。
+ *
+ * 模板来自 `PRESET_TEMPLATES`（数据），不硬编码 Mino / Sino：用户装了自定义
+ * 模板后，主推位自动换成列表里的第一个。
+ */
+function ColdStartTemplates({
+    templates,
+    onPick,
+    onAddFolder,
+    onOpenLibrary,
+}: {
+    templates: WorkspaceTemplate[];
+    /** `null` = 打开模板库，不预选具体模板。 */
+    onPick: (templateId: string | null) => void;
+    onAddFolder: () => void;
+    onOpenLibrary: () => void;
+}) {
+    const { t } = useTranslation('launcher');
+    const [featured, ...rest] = templates;
+
+    return (
+        <div className="max-w-[560px] pt-6">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
+                <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--accent)]" />
+                {t('talent.coldStart.eyebrow')}
+            </div>
+            <h2 className="mt-3 text-3xl font-semibold leading-[1.3] text-[var(--ink)]">
+                {t('talent.coldStart.title')}
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-[var(--ink-muted)]">
+                {t('talent.coldStart.lede')}
+            </p>
+
+            {/* 主推：竖排 —— 图标、名字、说明、动作共用容器左缘。
+                横排（图标在左、文字在右）会让「标题 / 主推文字 / 次行文字」
+                落在三条互不相干的位置上，读起来是锯齿；竖排把它们收成一条线，
+                同时把主推从「一行列表」抬成「一句主张」。 */}
+            {featured && (
+                <div className="coldstart-feature-in mt-9">
+                    <span className="grid h-[52px] w-[52px] place-items-center rounded-[14px] bg-[var(--accent-warm-subtle)] text-[var(--accent)]">
+                        <WorkspaceIcon icon={featured.icon} size={27} />
+                    </span>
+                    <div className="mt-4 flex items-center gap-2 text-lg font-semibold text-[var(--ink)]">
+                        {featured.name}
+                        <span className="rounded-full border border-[var(--line)] px-1.5 py-px text-xs font-medium text-[var(--ink-muted)]">
+                            {t('talent.card.templateRole')}
+                        </span>
+                    </div>
+                    {featured.description && (
+                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-muted)]">
+                            {featured.description}
+                        </p>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => onPick(featured.id)}
+                        className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--button-primary-bg)] px-4 text-sm font-medium text-[var(--button-primary-text)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[var(--button-primary-bg-hover)] hover:shadow-sm active:scale-[0.97]"
+                    >
+                        {t('talent.coldStart.hire')} →
+                    </button>
+                </div>
+            )}
+
+            {/* 次选：图标回到容器左缘，文字落在第二条锚线上，和主推右侧不再打架。 */}
+            {rest.map(template => (
+                <div
+                    key={template.id}
+                    className="mt-7 flex items-center gap-3 border-t border-[var(--line)] pt-4"
+                >
+                    <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] bg-[var(--accent-warm-subtle)] text-[var(--accent)]">
+                        <WorkspaceIcon icon={template.icon} size={16} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <b className="block text-sm font-semibold text-[var(--ink)]">
+                            {template.name}
+                        </b>
+                        {template.description && (
+                            <span className="block truncate text-xs text-[var(--ink-muted)]">
+                                {template.description}
+                            </span>
+                        )}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => onPick(template.id)}
+                        className="shrink-0 whitespace-nowrap border-b border-[var(--line-strong)] text-xs text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                    >
+                        {t('talent.coldStart.see', { name: template.name })}
+                    </button>
+                </div>
+            ))}
+
+            <div className="mt-6 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+                <span>{t('talent.coldStart.or')}</span>
+                <span className="text-[var(--line-strong)]">·</span>
+                <button
+                    type="button"
+                    onClick={onAddFolder}
+                    className="border-b border-[var(--line-strong)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                >
+                    {t('talent.coldStart.addFolder')}
+                </button>
+                <span className="text-[var(--line-strong)]">·</span>
+                <button
+                    type="button"
+                    onClick={onOpenLibrary}
+                    className="border-b border-[var(--line-strong)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                >
+                    {t('talent.coldStart.importTemplate')}
+                </button>
+            </div>
+        </div>
+    );
+}
+
 export default function TalentMarket({ onLaunchProject, isStarting, startError, isActive }: TalentMarketProps) {
     const { t } = useTranslation(['launcher', 'settings']);
-    const { config, providers, projects } = useConfig();
+    const { config, providers, projects, isLoading } = useConfig();
     const cronTimeline = useCronTimeline(isActive);
     // 选内置模板 → 建工作区 + Agent。侧栏的「+」走的是同一条路，不另造一套。
     const { addWorkspace, pathDialogProps, createFromTemplate } = useAddWorkspace();
     const [showTemplates, setShowTemplates] = useState(false);
+    // 从冷启动块点进模板库时要预选的那个模板。`null` = 不预选（走历史行为）。
+    const [initialTemplateId, setInitialTemplateId] = useState<string | null>(null);
+    const openTemplateLibrary = useCallback((templateId: string | null) => {
+        setInitialTemplateId(templateId);
+        setShowTemplates(true);
+    }, []);
 
     // 每个员工的方向属于**他自己那个工作区**的台账（方向是平台/工作区级的，
     // 不是 Agent 级的）。所以每行的定位句来自各自工作区的 direction，不是当前
@@ -283,6 +410,10 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
         );
     }, [rosterWithDirection, filter]);
 
+    // 零名册 = 冷启动。`isLoading` 必须一起判：配置还没读回来时 `projects`
+    // 也是空的，只按 counts 判会让这块在启动瞬间闪一下再被真实数据顶掉。
+    const isColdStart = !isLoading && counts.all === 0;
+
     // 抽屉：按被点的人读一次该工作区的台账（方向）。
     const openProfile = useCallback(async (entry: RosterEntry) => {
         setDrawerEntry(entry);
@@ -318,9 +449,16 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
 
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--paper)]" data-talent-market>
-            {/* 顶部：标题 + 两个大数字 + 主操作 */}
+            {/* 顶部：标题 + 两个大数字 + 主操作。
+                冷启动时后两个都不出现：
+                - 大数字会把「0 位在岗 0 个来自内置模板」变成全屏最粗的读点，
+                  而这一屏要说的是「先招一个人」，不是「你什么都没有」；
+                - 「新建成员」和主推的「招进来」是同一个目的地的两个黑底主按钮，
+                  两个等重 CTA 等于没有主操作 —— 冷启动只留主推那一个。 */}
             <header className="flex shrink-0 items-center gap-4 border-b border-[var(--line)] px-6 py-3">
                 <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">{t('talent.title')}</h1>
+                {!isColdStart && (
+                <>
                 <span className="whitespace-nowrap text-xs text-[var(--ink-muted)]">
                     <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.on}</b>
                     {t('talent.count.on')}
@@ -329,7 +467,10 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                     <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.builtin}</b>
                     {t('talent.count.builtin')}
                 </span>
+                </>
+                )}
                 <div className="flex-1" />
+                {!isColdStart && (
                 <button
                     type="button"
                     onClick={() => setShowTemplates(true)}
@@ -338,14 +479,21 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                     <Sparkles className="h-3.5 w-3.5" />
                     {t('talent.hire')}
                 </button>
+                )}
             </header>
 
             {/* 两栏：名册 + 定时任务时间轴。布局用 .talent-layout（index.css）而不是
                 Tailwind 断点 —— 断点依赖 CSS 视口宽度，实测它和窗口宽度对不上时
-                右栏会被推到窗口外而不是折到下方。 */}
-            <div className="talent-layout">
+                右栏会被推到窗口外而不是折到下方。
+                冷启动时右栏不渲染：一个 Agent 都没有的时候，「定时任务执行 /
+                还没有记录」占掉三分之一宽度，却没有任何东西可看，反而把「先招
+                一个人」挤窄。 */}
+            <div className={isColdStart ? 'talent-layout talent-layout-coldstart' : 'talent-layout'}>
                 {/* 名册 */}
                 <section data-talent-main aria-label={t('talent.title')}>
+                    {/* 筛选条在冷启动时没有意义：一个筛选项、计数全 0，
+                        只是给一块空区域加了个看起来能点的控件。 */}
+                    {!isColdStart && (
                     <div className="mb-3 flex flex-wrap gap-1.5">
                         {(['all', 'on', 'off', 'builtin', 'own'] as const)
                             // 计数为 0 的筛选项没有意义（占位还让人以为漏了人）。
@@ -368,8 +516,23 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                                 </button>
                             ))}
                     </div>
+                    )}
 
-                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
+                    {/* 冷启动竖排居中、横排仍贴左：纵向把开场白放进版面里（而不是
+                        顶在左上角留一大片空），横向保持与页头「团队」同一条左缘 ——
+                        居中会把它推离页头，读起来像另一个页面。 */}
+                    <div className={isColdStart
+                        ? 'flex min-h-0 flex-1 flex-col justify-center overflow-y-auto pb-10'
+                        : 'flex min-h-0 flex-1 flex-col overflow-y-auto pb-6'}>
+                        {isColdStart ? (
+                            <ColdStartTemplates
+                                templates={PRESET_TEMPLATES}
+                                onPick={openTemplateLibrary}
+                                onAddFolder={addWorkspace}
+                                onOpenLibrary={() => openTemplateLibrary(null)}
+                            />
+                        ) : (
+                        <>
                         {visible.map(entry => (
                             <RosterRow
                                 key={entry.agent.id}
@@ -399,12 +562,15 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                                 onCreateFromTemplate={() => setShowTemplates(true)}
                             />
                         </article>
+                        </>
+                        )}
                     </div>
                 </section>
 
                 {/* 右栏：定时任务执行时间轴。运营方向不在这 ——
                     方向是「选内容角度」的输入，已经在每行的定位句里出现过一次，
                     再摆一块卡片只是重复。 */}
+                {!isColdStart && (
                 <aside data-talent-side aria-label={t('talent.panel.cronRuns')}>
                     <section>
                         <div className="mb-1 flex items-baseline justify-between">
@@ -423,6 +589,7 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                         <CronTimeline entries={cronTimeline} />
                     </section>
                 </aside>
+                )}
             </div>
 
             {startError && (
@@ -456,6 +623,7 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                 <TemplateLibraryDialog
                     onCreateWorkspace={createFromTemplate}
                     onClose={() => setShowTemplates(false)}
+                    initialTemplateId={initialTemplateId}
                 />
             )}
             {pathDialogProps && <PathInputDialog {...pathDialogProps} />}

@@ -97,7 +97,14 @@ export default function PathInputDialog({
                         onClick={onCancel}
                         className="rounded-lg border border-[var(--line)] px-4 py-2 text-sm font-medium text-[var(--ink-muted)] hover:bg-[var(--paper-inset)] hover:text-[var(--ink)]"
                     >
-                        {t('common.cancel')}
+                        {/* This component's `t` is bound to the `app`
+                            namespace, but the shared action labels live in
+                            `common` under `actions.*`. The bare lookup missed
+                            and React-free i18next fell back to printing the
+                            key (`common.cancel`) on the button. Cross-namespace
+                            keys need the explicit `common:` prefix AND the full
+                            path inside that namespace. */}
+                        {t('common:actions.cancel')}
                     </button>
                     <button
                         onClick={() => onConfirm(path)}

@@ -26,18 +26,29 @@ import OverlayBackdrop from '@/components/OverlayBackdrop';
 interface TemplateLibraryDialogProps {
     onCreateWorkspace: (path: string, template: WorkspaceTemplate, displayName?: string) => Promise<void>;
     onClose: () => void;
+    /**
+     * Preselect one template when the dialog opens.
+     *
+     * The cold-start surface names a specific template ("招进来" on Mino), and
+     * landing the dialog on a different row would make the click look like it
+     * did nothing. Omitted → the first preset, the historical behaviour.
+     */
+    initialTemplateId?: string | null;
 }
 
 export default memo(function TemplateLibraryDialog({
     onCreateWorkspace,
     onClose,
+    initialTemplateId,
 }: TemplateLibraryDialogProps) {
     const { t } = useTranslation('launcher');
     useCloseLayer(() => { onClose(); return true; }, 200);
 
     // State
     const [templates, setTemplates] = useState<WorkspaceTemplate[]>([...PRESET_TEMPLATES]);
-    const [selectedId, setSelectedId] = useState<string>(PRESET_TEMPLATES[0]?.id ?? '');
+    const [selectedId, setSelectedId] = useState<string>(
+        initialTemplateId ?? PRESET_TEMPLATES[0]?.id ?? '',
+    );
     const [targetDir, setTargetDir] = useState('');
     const [projectName, setProjectName] = useState('');
     const [creating, setCreating] = useState(false);
@@ -255,6 +266,22 @@ export default memo(function TemplateLibraryDialog({
     // Outside-click for the icon picker is handled by the `<Popover>`
     // primitive below; Escape is intercepted by `handleKeyDown` above so
     // the dialog itself doesn't close on first Esc while the picker is open.
+    //
+    // Escape also has to work when focus is NOT inside the dialog — nothing
+    // here autofocuses, so on open the focus is still on the button that
+    // opened it, and the dialog's own `onKeyDown` never fires. Bind on the
+    // document, the way ConfirmDialog does, so Esc means the same thing in
+    // every dialog.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            if (showIconPicker) { setShowIconPicker(false); return; }
+            e.preventDefault();
+            onClose();
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [onClose, showIconPicker]);
 
     // Update template metadata (user templates only)
     const handleUpdateTemplate = useCallback(async (field: 'icon' | 'description' | 'name', value: string) => {
@@ -549,7 +576,14 @@ export default memo(function TemplateLibraryDialog({
                                         ) : (
                                             <Plus className="h-3.5 w-3.5" />
                                         )}
-                                        {t('templateLibrary.createAgent')}
+                                        {/* While `creating`, say so. Creating a
+                                            workspace copies a whole template tree
+                                            and can take seconds; a spinner alone
+                                            leaves the button looking unchanged at a
+                                            glance, and the user clicks again. */}
+                                        {creating
+                                            ? t('templateLibrary.creating')
+                                            : t('templateLibrary.createAgent')}
                                     </button>
                                 </div>
                             </>
