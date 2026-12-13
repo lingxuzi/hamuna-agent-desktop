@@ -1446,6 +1446,7 @@ pub async fn browser_read_handler(Json(input): Json<BrowserRequest>) -> Json<ser
     let script = browser_agent::document_html_script();
     match run_script(&label, &script).await {
         Ok(data) => {
+            show_view_scan(&label, "read");
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
@@ -1469,6 +1470,7 @@ pub async fn browser_snapshot_handler(Json(input): Json<BrowserRequest>) -> Json
     let scope = format!("snapshot:{}:{}", input.full_page, input.root);
     match run_script(&label, &script).await {
         Ok(data) => {
+            show_view_scan(&label, &scope);
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
@@ -2697,6 +2699,7 @@ pub async fn browser_fields_handler(
     let script = browser_agent::fields_script();
     match run_script(&label, &script).await {
         Ok(data) => {
+            show_view_scan(&label, "fields");
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
@@ -3053,6 +3056,23 @@ async fn run_script(label: &str, script: &str) -> Result<serde_json::Value, Stri
         .ok_or_else(|| format!("Browser webview '{label}' is no longer alive"))?;
 
     eval_value(&webview, script, EVAL_TIMEOUT).await
+}
+
+/// Show, on the page, which elements a VIEW action just took.
+///
+/// `read` / `snapshot` / `fields` leave no other trace: the agent quietly takes
+/// a copy and the user cannot tell what was read. This starts the pointer
+/// sweep in the page and returns immediately — it is fire-and-forget so an
+/// animation can never delay or fail the extraction it is describing, and so
+/// no caller has to handle an error from something purely cosmetic.
+fn show_view_scan(label: &str, scope: &str) {
+    let label = label.to_string();
+    let scope = scope.to_string();
+    tauri::async_runtime::spawn(async move {
+        let Some(app) = get_app_handle() else { return };
+        let Some(webview) = app.get_webview(&label) else { return };
+        let _ = webview.eval(browser_agent::scan_view_script(12, &scope));
+    });
 }
 
 /// Ask the renderer to open the browser panel for a Chat session.

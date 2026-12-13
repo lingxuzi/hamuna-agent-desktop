@@ -43,8 +43,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 6) {
-    window.__hamunaAgentHelpers = 6;
+  if (window.__hamunaAgentHelpers !== 7) {
+    window.__hamunaAgentHelpers = 7;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -841,6 +841,203 @@ const INSTALL_HELPERS: &str = r#"
       window.__hamunaFlash(el);
       return { pasted: true, insertedPlainText: false, htmlIgnored: false };
     };
+    // ── View scan ─────────────────────────────────────────────
+    // What is the agent looking at?
+    //
+    // A click already shows a pointer and an outline. The VIEW actions — read,
+    // snapshot, fields — used to leave no trace at all: the page just sat
+    // there while the agent quietly took a copy, and the user had no way to
+    // tell which parts were read. This sweeps the pointer across the elements
+    // that were extracted, marking each as it is touched, so the shape of what
+    // the agent read is visible.
+    //
+    // Cosmetic and strictly bounded:
+    // - it never returns a value and the caller does not wait on it, so an
+    //   animation that fails cannot break an extraction;
+    // - the sweep is capped, and every node is tagged data-hamuna-scan so the
+    //   screenshot script can strip it from the capture;
+    // - reduced motion drops the travel and the delays, leaving the marks as
+    //   a static list of what was read.
+    // The DOM path of an element, counting only the siblings that belong to the
+    // page. Our own overlay nodes — the pointer, the ripple, the marks — are
+    // appended to the body, and counting them would change the path STRING of
+    // every element after the first scan (the node still resolves to the same
+    // element, but the anchor churns, which would make the repeat check fire
+    // on every read). Skipping them keeps the anchor stable.
+    const __hamunaPagePath = (el) => {
+      const isOverlay = (n) => {
+        try {
+          const attrs = n.attributes || [];
+          for (let i = 0; i < attrs.length; i += 1) {
+            if (String(attrs[i].name).indexOf('data-hamuna-') === 0) return true;
+          }
+        } catch (e) { /* detached node */ }
+        return false;
+      };
+      const parts = [];
+      let node = el;
+      let guard = 0;
+      while (node && node.nodeType === 1 && guard < 12) {
+        guard += 1;
+        if (node.id) { parts.unshift('#' + node.id); break; }
+        const parent = node.parentElement;
+        let part = node.tagName.toLowerCase();
+        if (parent) {
+          const same = Array.from(parent.children).filter((c) =>
+            c.tagName === node.tagName && !isOverlay(c));
+          if (same.length > 1) part += ':nth-of-type(' + (same.indexOf(node) + 1) + ')';
+        }
+        parts.unshift(part);
+        node = parent;
+      }
+      return parts.join(' > ');
+    };
+
+    // A repeat read of the same visible set drops to this: a short pulse that
+    // says the agent is reading again without replaying the sweep that
+    // already ran. Reuses the node from a still-fading pulse so rapid repeats
+    // read as one steady signal instead of a flicker.
+    const __hamunaScanPulse = (doc, label, reduce) => {
+      try {
+        const win = (doc && doc.defaultView) || window;
+        const host = doc.body || doc.documentElement;
+        if (!host) return;
+        let hud = doc.querySelector('[data-hamuna-scan-pulse]');
+        if (!hud) {
+          hud = doc.createElement('div');
+          hud.setAttribute('data-hamuna-scan', '');
+          hud.setAttribute('data-hamuna-scan-pulse', '');
+          hud.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);'
+            + 'pointer-events:none;z-index:2147483647;background:rgba(28,22,18,0.92);color:#fff;'
+            + 'font:500 12px/1.4 system-ui,-apple-system,sans-serif;padding:5px 11px;'
+            + 'border-radius:9999px;opacity:0;transition:opacity 0.16s ease-out;';
+          host.appendChild(hud);
+          win.requestAnimationFrame(() => { hud.style.opacity = '1'; });
+        }
+        hud.textContent = label;
+        hud.style.opacity = '1';
+        win.clearTimeout(hud.__hamunaHide);
+        hud.__hamunaHide = win.setTimeout(() => {
+          hud.style.opacity = '0';
+          win.setTimeout(() => { try { hud.remove(); } catch (e) { /* detached */ } }, reduce ? 0 : 220);
+        }, reduce ? 900 : 420);
+      } catch (e) { /* cosmetic only */ }
+    };
+
+    const __hamunaScan = (els, label, scope, total) => {
+      try {
+        const doc = document;
+        const win = window;
+        const host = doc.body || doc.documentElement;
+        if (!host || !els || !els.length) return;
+        const reduce = __hamunaReduceMotion(doc);
+        const MAX = 12;
+        const points = [];
+        const tokens = [];
+        for (const el of els) {
+          if (points.length >= MAX) break;
+          let r;
+          try { r = el.getBoundingClientRect(); } catch (e) { continue; }
+          if (!r || r.width <= 0 || r.height <= 0) continue;
+          const cx = Math.round(r.left + r.width / 2);
+          const cy = Math.round(r.top + r.height / 2);
+          // Elements scrolled out of view have no honest on-screen point.
+          if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) continue;
+          points.push({ x: cx, y: cy, r: r });
+          // Identity of what is on screen, for the repeat check below. The
+          // anchor is the DOM PATH of the element, not its geometry: a late font, a
+          // sticky header or an accordion expanding MOVES an element without
+          // changing what it is, and geometry would read that as a different
+          // page and replay the sweep for nothing. The path is what stays put.
+          //
+          // No live text either — a view counter or a countdown would change
+          // the key every second and defeat the check entirely.
+          let path = '';
+          try { path = __hamunaPagePath(el); } catch (e) { path = ''; }
+          let name = '';
+          try {
+            name = String(
+              el.getAttribute('aria-label') || el.getAttribute('placeholder') || ''
+            ).replace(/\s+/g, ' ').trim().slice(0, 24);
+          } catch (e) { name = ''; }
+          // No path means the element sits where the deep finder cannot
+          // describe it; fall back to something coarser but still stable.
+          tokens.push(path || ((el.tagName || '?') + ':' + name + ':' + Math.round(r.left)
+            + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height)));
+        }
+        if (!points.length) return;
+
+        // A repeat read of the SAME visible set is already on screen: sweeping
+        // it again replays an animation that taught the user nothing. The read
+        // still has to be visible, though — otherwise a second read looks like
+        // the agent did not move at all. So same-set reads drop to a pulse.
+        //
+        // Why this is keyed on the element set rather than the URL: an SPA can
+        // swap content without a navigation (a feed appending, a dialog
+        // opening, a tab switching), and that set change is a real read. The
+        // key is per-document, and a real navigation replaces `window`, so it
+        // resets by itself; the verb scope is part of it because a different
+        // snapshot root really did read something else.
+        const key = (scope || '') + '\n' + (total || tokens.length) + '\n' + tokens.join('\n');
+        if (key === win.__hamunaLastScanKey) {
+          __hamunaScanPulse(doc, label, reduce);
+          return;
+        }
+        win.__hamunaLastScanKey = key;
+
+        // Pacing adapts to how much was read. A fixed per-step delay makes the
+        // two ends both wrong: one element lingers for a beat that says
+        // nothing, and a full viewport of controls drags on long after the eye
+        // has stopped following. Spend a roughly constant time budget instead
+        // and clamp each step so neither end degenerates — 1 element lands
+        // immediately, 12 stay inside about the same second.
+        const n = points.length;
+        const stepMs = reduce ? 0 : Math.max(40, Math.min(150, Math.round(840 / n)));
+        const holdMs = reduce ? 900 : Math.max(260, Math.min(440, Math.round(1400 / n)));
+
+        const nodes = [];
+        const hud = doc.createElement('div');
+        hud.setAttribute('data-hamuna-scan', '');
+        hud.textContent = label;
+        hud.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);'
+          + 'pointer-events:none;z-index:2147483647;background:rgba(28,22,18,0.92);color:#fff;'
+          + 'font:500 12px/1.4 system-ui,-apple-system,sans-serif;padding:5px 11px;'
+          + 'border-radius:9999px;opacity:0;transition:opacity 0.16s ease-out;';
+        host.appendChild(hud);
+        nodes.push(hud);
+        win.requestAnimationFrame(() => { hud.style.opacity = '1'; });
+
+        let i = 0;
+        const step = () => {
+          if (i >= points.length) {
+            win.setTimeout(() => {
+              for (const n of nodes) n.style.opacity = '0';
+              win.setTimeout(() => {
+                for (const n of nodes) { try { n.remove(); } catch (e) { /* detached */ } }
+              }, 240);
+            }, holdMs);
+            return;
+          }
+          const p = points[i];
+          i += 1;
+          try { __hamunaCursor(doc, p.x, p.y, reduce); } catch (e) { /* cosmetic */ }
+          const box = doc.createElement('div');
+          box.setAttribute('data-hamuna-scan', '');
+          box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483646;'
+            + 'left:' + (p.r.left - 2) + 'px;top:' + (p.r.top - 2) + 'px;'
+            + 'width:' + (p.r.width + 4) + 'px;height:' + (p.r.height + 4) + 'px;'
+            + 'border:1.5px solid rgba(79,140,255,0.85);border-radius:5px;'
+            + 'background:rgba(79,140,255,0.06);opacity:' + (reduce ? '1' : '0') + ';'
+            + 'transition:opacity 0.14s ease-out;';
+          host.appendChild(box);
+          nodes.push(box);
+          if (!reduce) win.requestAnimationFrame(() => { box.style.opacity = '1'; });
+          win.setTimeout(step, stepMs);
+        };
+        step();
+      } catch (e) { /* cosmetic only */ }
+    };
+    window.__hamunaScan = __hamunaScan;
     window.__hamunaPaste = __hamunaPaste;
     window.__hamunaBlocked = __hamunaBlocked;
     window.__hamunaRoots = __hamunaRoots;
@@ -851,6 +1048,8 @@ const INSTALL_HELPERS: &str = r#"
     window.__hamunaFileInputCount = __hamunaFileInputCount;
     window.__hamunaFrameDoc = __hamunaFrameDoc;
     window.__hamunaFlash = __hamunaFlash;
+    window.__hamunaCursor = __hamunaCursor;
+    window.__hamunaReduceMotion = __hamunaReduceMotion;
   }
   return true;
 })()
@@ -1116,6 +1315,16 @@ pub fn screenshot_script(full_page: bool) -> String {
     const maxPx = 8000;
     if (w > maxPx || h > maxPx) throw new Error('Page is ' + w + 'x' + h + ' px; the screenshot ceiling is ' + maxPx + ' on a side. Capture the viewport instead (omit --all).');
     const clone = de.cloneNode(true);
+    // Strip the agent's own visual layer from the capture: the pointer, the
+    // ripple, the action outline and the view-scan marks are OUR overlay, and
+    // a screenshot the agent reads back (or hands to the user) must show the
+    // page, not our annotations on it. They are transient, but a capture taken
+    // mid-animation would otherwise bake them in.
+    try {{
+      for (const n of Array.from(clone.querySelectorAll(
+        '[data-hamuna-cursor],[data-hamuna-ripple],[data-hamuna-flash],[data-hamuna-scan]'
+      ))) n.remove();
+    }} catch (e) {{ /* a detached clone has no querySelector only in exotic engines */ }}
     let css = '';
     try {{
       for (const sheet of Array.from(document.styleSheets)) {{
@@ -1712,6 +1921,50 @@ pub fn net_log_script(match_pattern: &str, body_index: Option<usize>) -> String 
 /// Only visible interactive elements are counted: a change confined to a
 /// hidden DOM fragment (analytics beacons, preloaded menus) is not an effect
 /// the user would see, and counting it would report success for a no-op.
+/// Sweep the pointer across the elements a VIEW action just extracted.
+///
+/// `read` / `snapshot` / `fields` used to leave no trace on the page: the agent
+/// quietly took a copy and the user could not tell what had been read. This
+/// draws the same set of interactive elements those verbs return, one at a
+/// time, so the shape of the agent's view is visible while it happens.
+///
+/// Fire-and-forget on purpose. `run_script` awaits a value, so the scan is
+/// started and returns a tiny acknowledgement immediately — an animation
+/// failure must never turn a working extraction into an error.
+///
+/// `label` is rendered inside the foreign page, so it is deliberately
+/// language-neutral and short; the panel's own pill already names the action.
+pub fn scan_view_script(limit: u32, scope: &str) -> String {
+    format!(
+        r#"{INSTALL_HELPERS} && (() => {{
+  const SEL = 'a[href],button,input,textarea,select,[role=button],[role=link],[role=tab],[role=checkbox],[role=switch],[role=combobox],[contenteditable],[onclick]';
+  const SCOPE = {scope};
+  const seen = new Set();
+  const els = [];
+  let scanned = 0;
+  // The uncapped count is part of the repeat key: the drawn list is capped, so
+  // without it a page that grows from 12 to 13 controls would look unchanged
+  // and a genuinely new read would be suppressed.
+  const all = Array.from(document.querySelectorAll(SEL));
+  for (const el of all) {{
+    if (els.length >= {limit}) break;
+    if (seen.has(el)) continue;
+    seen.add(el);
+    let r;
+    try {{ r = el.getBoundingClientRect(); }} catch (e) {{ continue; }}
+    if (!r || r.width <= 0 || r.height <= 0) continue;
+    if (r.left + r.width / 2 < 0 || r.top + r.height / 2 < 0) continue;
+    if (r.left + r.width / 2 > window.innerWidth || r.top + r.height / 2 > window.innerHeight) continue;
+    els.push(el);
+  }}
+  scanned = els.length;
+  if (scanned && window.__hamunaScan) window.__hamunaScan(els, 'Agent · ' + scanned, SCOPE, all.length);
+  return {{ scanned: scanned }};
+}})()"#,
+        scope = js_string(scope)
+    )
+}
+
 pub fn page_snapshot_script() -> String {
     format!(
         "{INSTALL_HELPERS} && (() => {{
@@ -2720,6 +2973,19 @@ const SCROLL_SCRIPT_BODY: &str = r#"
     return shape(null, 0, 0, mode, '');
   }
 
+  // Put the pointer on the surface that is about to move. Without this a
+  // scroll is the one visible agent action with no visible cursor: the page
+  // jumps and nothing on screen says who moved it.
+  try {
+    if (window.__hamunaCursor) {
+      const sr = scroller.getBoundingClientRect();
+      const sw = window.__hamunaOwnerWindow(scroller);
+      const px = Math.round(Math.min(Math.max(sr.left + sr.width / 2, 1), sw.innerWidth - 1));
+      const py = Math.round(Math.min(Math.max(sr.top + sr.height / 2, 1), sw.innerHeight - 1));
+      window.__hamunaCursor(document, px, py, !!window.__hamunaReduceMotion(document));
+    }
+  } catch (e) { /* cosmetic only */ }
+
   const before = scroller.scrollTop;
   let wanted = before;
   if (mode === 'top') wanted = 0;
@@ -3253,7 +3519,7 @@ mod tests {
         // page that still has an older helper version never gets the new
         // functions, because the installer is skipped once the marker
         // matches — so the helpers and the version must move together.
-        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 6"));
+        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 7"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-cursor"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-ripple"));
     }
@@ -3534,7 +3800,7 @@ mod tests {
     /// open longest.
     #[test]
     fn helpers_carry_the_role_engine_and_the_bumped_version_gate() {
-        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 6)"));
+        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 7)"));
         for name in [
             "__hamunaFindByRole",
             "__hamunaRoleName",
@@ -3548,6 +3814,103 @@ mod tests {
         // `[r]` (regex name) is deliberately not implemented; the error has to
         // say so, or the agent reads a parse failure as "wrong role name".
         assert!(INSTALL_HELPERS.contains("is not supported"), "{INSTALL_HELPERS}");
+    }
+
+    /// The view scan must be entirely cosmetic and self-limiting.
+    ///
+    /// A VIEW action (read / snapshot / fields) runs the extraction first and
+    /// the scan is fire-and-forget afterwards. Three properties keep that
+    /// safe, and each one is a way it could otherwise hurt:
+    ///   - every failure is swallowed (`catch`), so an animation cannot turn a
+    ///     working extraction into an error;
+    ///   - the sweep is capped, so a page with thousands of controls cannot
+    ///     make the agent create that many nodes;
+    ///   - every node is tagged `data-hamuna-scan`, which is what the
+    ///     screenshot script strips so the agent never reads back its own
+    ///     annotations.
+    ///
+    /// A source assertion is the only kind available: the helper is a JS
+    /// string injected into the page, and no Rust test can execute it.
+    #[test]
+    fn the_view_scan_is_bounded_and_stripped_from_screenshots() {
+        assert!(INSTALL_HELPERS.contains("window.__hamunaScan = __hamunaScan"));
+        assert!(INSTALL_HELPERS.contains("const MAX = 12;"), "{INSTALL_HELPERS}");
+        assert!(
+            INSTALL_HELPERS.contains("data-hamuna-scan"),
+            "the scan's nodes must be tagged so screenshots can strip them"
+        );
+        for sig in ["const __hamunaScan", "catch (e) { /* cosmetic only */ }"] {
+            assert!(INSTALL_HELPERS.contains(sig), "missing {sig}");
+        }
+        // Pacing must be derived from the element count, not fixed. A fixed
+        // per-step delay is wrong at both ends: one element lingers, and a full
+        // viewport drags. Both are clamped so neither end degenerates.
+        assert!(
+            INSTALL_HELPERS.contains("840 / n"),
+            "the scan must divide a time budget by the element count"
+        );
+        assert!(
+            INSTALL_HELPERS.contains("Math.max(40, Math.min(150"),
+            "the per-step delay must be clamped at both ends"
+        );
+        // A repeat read of the same visible set must not replay the sweep. It
+        // still has to be visible, so it degrades to a pulse instead of
+        // disappearing — a second read that shows nothing looks like the agent
+        // never moved.
+        assert!(
+            INSTALL_HELPERS.contains("__hamunaLastScanKey"),
+            "the scan must remember the last visible set"
+        );
+        assert!(
+            INSTALL_HELPERS.contains("__hamunaScanPulse"),
+            "a repeat read must still show a pulse"
+        );
+        // The key must include the verb scope: a snapshot aimed at a subtree
+        // genuinely read something else, and must sweep again.
+        assert!(
+            INSTALL_HELPERS.contains("(scope || '')"),
+            "the repeat key must include the reading scope"
+        );
+        // The drawn list is capped, so the uncapped count has to be in the key
+        // too — otherwise a page growing from 12 to 13 controls looks unchanged
+        // and a genuinely new read would be suppressed.
+        assert!(
+            INSTALL_HELPERS.contains("(total || tokens.length)"),
+            "the repeat key must include the uncapped element count"
+        );
+        // The anchor must be the DOM PATH, not the geometry. A late font, a
+        // sticky header or an accordion expanding moves an element without
+        // changing what it is; a geometry key would read that as a different
+        // page and replay the sweep for nothing.
+        assert!(
+            INSTALL_HELPERS.contains("__hamunaPagePath(el)"),
+            "the repeat key must anchor on the element DOM path"
+        );
+        // The path must skip OUR overlay nodes. They are appended to the body,
+        // so counting them changes the path STRING of every element after the
+        // first scan: the node still resolves to the same element, but the
+        // anchor churns and the repeat check fires on every single read.
+        assert!(
+            INSTALL_HELPERS.contains("data-hamuna-") && INSTALL_HELPERS.contains("isOverlay"),
+            "the path must ignore our own overlay nodes"
+        );
+        // The screenshot must not bake our overlay into the capture.
+        assert!(
+            screenshot_script(false).contains("[data-hamuna-scan]"),
+            "screenshot must strip the view-scan nodes"
+        );
+    }
+
+    /// The scan script reports how many elements it swept, and sweeps only what
+    /// is actually on screen.
+    #[test]
+    fn scan_view_script_is_bounded_and_viewport_scoped() {
+        let script = scan_view_script(12, "read");
+        assert!(script.contains("els.length >= 12"), "{script}");
+        assert!(script.contains("window.__hamunaScan"), "{script}");
+        assert!(script.contains("getBoundingClientRect"), "{script}");
+        assert!(script.contains("window.innerWidth"), "{script}");
+        assert!(is_single_expression(&script), "{script}");
     }
 
     /// A coordinate that lands outside the viewport must fail loudly. Clamping
