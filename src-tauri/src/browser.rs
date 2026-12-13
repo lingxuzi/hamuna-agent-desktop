@@ -43,7 +43,7 @@ pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64
 pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
 
 /// Document-start init script injected into every page in the embedded
-/// browser. Two responsibilities:
+/// browser. Responsibilities:
 ///
 /// 1. **`window.open` shim** — we don't have multi-tab; route programmatic
 ///    `window.open(url)` calls to the same page so the user actually sees
@@ -60,6 +60,12 @@ pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) App
 ///    scheme. on_navigation parses the request, opens the target in the OS
 ///    default browser, and cancels the navigation so the current page stays.
 ///    An iframe is used so the trigger doesn't replace the visible page.
+///
+/// 3. **Page-fetch recorder** — `window.__hamunaNetLog`, read by `browser net`.
+///
+/// The script-dialog neutralizer is a separate script
+/// ([`BROWSER_DIALOG_GUARD_SCRIPT`]) because it has to be injected into every
+/// frame, not just the main one.
 const BROWSER_INIT_SCRIPT: &str = r#"
 (function() {
   if (window.__hamunaBrowserShimInstalled) return;
@@ -202,6 +208,95 @@ const BROWSER_INIT_SCRIPT: &str = r#"
       };
     }
   } catch (e) {}
+})();
+"#;
+
+/// Document-start script that neutralizes the page's blocking script dialogs.
+///
+/// WHY IT EXISTS: neither wry 0.55 nor Tauri 2.11 exposes a script-dialog
+/// hook on any platform — there is no `ScriptDialogOpening` handler, no
+/// WKUIDelegate alert-panel method, and no `acceptScriptDialogs` switch (grep
+/// the crate sources: the words do not appear). So `alert()` / `confirm()` /
+/// `prompt()` reach the engine's default, and every engine's default is a
+/// MODAL owned by the page. A modal needs a human to dismiss it, and a
+/// collector's webview is hidden in a window nobody is looking at, so the page
+/// stays blocked for good: every later eval / click / read times out, which
+/// reads like a dead webview and sends the caller hunting the wrong bug.
+///
+/// WHAT IT DOES: answer the way a user who clicked "cancel" would, and report
+/// what was asked to Rust over the same `hamuna-internal://` channel the
+/// Cmd/Ctrl-click escape hatch uses. `confirm` → false and `prompt` → null on
+/// purpose: true / a string would answer YES on the user's behalf, which is
+/// how a page gets to delete an account, and JS gives us no way to ask them
+/// mid-call.
+///
+/// The two halves degrade differently, and only one of them matters: the
+/// ANSWER is unconditional — it happens in JS, before any channel is
+/// involved, so the page can never be wedged by a dialog whatever the page's
+/// CSP does. Only the REPORT can be lost (a strict `frame-src` can refuse
+/// the hidden iframe), and then the page simply continues without a trace —
+/// the same exposure the Cmd/Ctrl-click escape hatch has always had.
+///
+/// The record lives in Rust, not in the page: a dialog is often followed by a
+/// navigation (that is what many of them announce), and a page-world record
+/// would die with the document that raised it.
+///
+/// Installed for ALL frames, not just the main one: any frame can call
+/// `alert()`, and a cross-origin iframe's modal blocks the same webview.
+///
+/// Deliberately NOT freezing the functions with defineProperty: a page that
+/// monkey-patches `window.alert` (QA harnesses, some analytics SDKs) must keep
+/// working. A frozen property makes their assignment throw a TypeError inside
+/// page code — breaking a site in a way that looks like its own bug.
+const BROWSER_DIALOG_GUARD_SCRIPT: &str = r#"
+(function() {
+  if (window.__hamunaDialogGuardInstalled) return;
+  window.__hamunaDialogGuardInstalled = true;
+
+  // A page that alerts in a loop must not spawn an iframe (and a
+  // navigation) per call. Past the cap the dialogs are still ANSWERED —
+  // that is the part that stops the block — they are just no longer
+  // reported, which is the same bound Rust keeps on the history.
+  var MAX_REPORTS = 20;
+  var reported = 0;
+
+  function host() {
+    // The report can fire while the document is still being parsed (an
+    // inline <script> in <head>), so the root element may not exist yet.
+    return document.documentElement || document.body || document.head || null;
+  }
+
+  function report(kind, message) {
+    if (reported >= MAX_REPORTS) return;
+    // Checked BEFORE the counter moves: without a host there is no way to
+    // signal, and the slot must stay available for the next dialog.
+    var parent = host();
+    if (!parent) return;
+    reported += 1;
+    try {
+      var text = String(message == null ? '' : message);
+      var ifr = document.createElement('iframe');
+      ifr.src = 'hamuna-internal://dialog/?kind=' + encodeURIComponent(kind)
+        + '&message=' + encodeURIComponent(text.slice(0, 500));
+      ifr.style.display = 'none';
+      parent.appendChild(ifr);
+      setTimeout(function() {
+        if (ifr.parentNode) ifr.parentNode.removeChild(ifr);
+      }, 100);
+    } catch (e) {}
+  }
+
+  window.alert = function(message) {
+    report('alert', message);
+  };
+  window.confirm = function(message) {
+    report('confirm', message);
+    return false;
+  };
+  window.prompt = function(message, defaultValue) {
+    report('prompt', message);
+    return null;
+  };
 })();
 "#;
 
@@ -561,6 +656,13 @@ impl BrowserSession {
     }
 }
 
+/// How many script dialogs a browser tab's history keeps.
+///
+/// A page that alerts in a loop must not grow the registry without bound. The
+/// newest entries are the ones that explain what the page is doing now, so
+/// the oldest are dropped first.
+const DIALOG_HISTORY_MAX: usize = 20;
+
 /// How long a collector may sit unused before it is closed.
 ///
 /// Ten minutes: long enough for an agent to fetch a list, think, and fetch the
@@ -614,6 +716,31 @@ pub struct BrowserManager {
     /// reason as `urls` — it is written from inside the async session lock,
     /// and a second async lock taken there would be an ordering hazard.
     last_used: std::sync::Mutex<HashMap<String, u64>>,
+    /// browser tab id → the script dialogs the page raised.
+    ///
+    /// Lives in Rust rather than in the page because a dialog is usually
+    /// followed by the navigation it announces, and a page-world record would
+    /// die with the document that raised it — taking the only evidence that
+    /// the page asked anything with it.
+    ///
+    /// Sync-mutex for the same reason as `urls`: the navigation hook that
+    /// writes it runs on the UI thread.
+    dialogs: std::sync::Mutex<HashMap<String, Vec<BrowserDialog>>>,
+}
+
+/// One script dialog the page raised (`alert` / `confirm` / `prompt`).
+///
+/// The page's own `alert()` was answered in-page with the cancel value so it
+/// could not block; this is the record of what it asked, so the panel and the
+/// agent can still say so out loud.
+#[derive(Clone, Debug)]
+pub struct BrowserDialog {
+    /// `alert`, `confirm` or `prompt`.
+    pub kind: String,
+    /// The page's message. Empty when the page passed nothing.
+    pub message: String,
+    /// Epoch millis of the dialog.
+    pub at: u64,
 }
 
 /// Global handle to the one `BrowserManager`, so the Rust Management API can
@@ -656,6 +783,7 @@ impl BrowserManager {
             sessions: Mutex::new(HashMap::new()),
             urls: std::sync::Mutex::new(HashMap::new()),
             last_used: std::sync::Mutex::new(HashMap::new()),
+            dialogs: std::sync::Mutex::new(HashMap::new()),
         })
     }
 
@@ -790,6 +918,7 @@ impl BrowserManager {
             );
         }
         self.forget_url(browser_tab_id);
+        self.forget_dialogs(browser_tab_id);
         if let Ok(mut stamps) = self.last_used.lock() {
             stamps.remove(browser_tab_id);
         }
@@ -833,6 +962,43 @@ impl BrowserManager {
     pub fn forget_url(&self, browser_tab_id: &str) {
         if let Ok(mut urls) = self.urls.lock() {
             urls.remove(browser_tab_id);
+        }
+    }
+
+    /// Record a script dialog the page raised (called from the navigation
+    /// hook that carries the page's report).
+    ///
+    /// The list is capped: a page that alerts in a loop must not grow the
+    /// registry without bound, and the newest entries are the ones that
+    /// explain what the page is doing now.
+    pub fn record_dialog(&self, browser_tab_id: &str, kind: String, message: String) {
+        if let Ok(mut dialogs) = self.dialogs.lock() {
+            let entry = dialogs.entry(browser_tab_id.to_string()).or_default();
+            entry.push(BrowserDialog {
+                kind,
+                message,
+                at: now_ms(),
+            });
+            if entry.len() > DIALOG_HISTORY_MAX {
+                let drop = entry.len() - DIALOG_HISTORY_MAX;
+                entry.drain(0..drop);
+            }
+        }
+    }
+
+    /// The script dialogs a browser tab raised, oldest first.
+    pub fn dialogs_of(&self, browser_tab_id: &str) -> Vec<BrowserDialog> {
+        self.dialogs
+            .lock()
+            .ok()
+            .and_then(|dialogs| dialogs.get(browser_tab_id).cloned())
+            .unwrap_or_default()
+    }
+
+    /// Drop the recorded dialogs of a closed browser tab.
+    pub fn forget_dialogs(&self, browser_tab_id: &str) {
+        if let Ok(mut dialogs) = self.dialogs.lock() {
+            dialogs.remove(browser_tab_id);
         }
     }
 
@@ -1584,6 +1750,11 @@ pub async fn create_browser_webview(
         .background_color(Color(250, 246, 238, 255))
         .user_agent(BROWSER_USER_AGENT)
         .initialization_script(BROWSER_INIT_SCRIPT)
+        // The dialog guard goes into EVERY frame, not just the main one: any
+        // frame can call alert(), and a cross-origin iframe's modal blocks
+        // this same webview. Tauri only injects `initialization_script` into
+        // the main frame (Windows excepted), so this needs its own call.
+        .initialization_script_for_all_frames(BROWSER_DIALOG_GUARD_SCRIPT)
         // A collector is never in a visible window, so the platform default
         // policy is exactly the wrong one: `Suspend` freezes timers and
         // IntersectionObserver callbacks after ~5 minutes, which is when
@@ -1608,29 +1779,69 @@ pub async fn create_browser_webview(
                 );
                 return false;
             }
-            // Internal signaling channel: BROWSER_INIT_SCRIPT triggers an
-            // iframe nav to hamuna-internal://open-external/?url=… on
-            // Cmd/Ctrl/middle-click. Hand the URL to the OS default browser
-            // and cancel the navigation so the current page is undisturbed.
-            if scheme == "hamuna-internal" && nav_url.host_str() == Some("open-external") {
-                let target_str = nav_url
-                    .query_pairs()
-                    .find(|(k, _)| k == "url")
-                    .map(|(_, v)| v.into_owned());
-                if let Some(target_str) = target_str {
-                    if let Ok(target) = Url::parse(&target_str) {
-                        if matches!(target.scheme(), "http" | "https" | "mailto") {
-                            ulog_info!(
-                                "[browser] open-external (Cmd/Ctrl/middle-click): {}",
-                                target
-                            );
-                            spawn_external_open(target.as_str());
-                        } else {
-                            ulog_info!(
-                                "[browser] open-external rejected non-allowlisted scheme: {}",
-                                target.scheme()
-                            );
+            // Internal signaling channels: BROWSER_INIT_SCRIPT reaches Rust
+            // through a hidden-iframe navigation, because a browser webview
+            // holds zero Tauri permissions (`capabilities/browser.json`) and
+            // has no IPC to call. Nothing on this scheme may ever navigate —
+            // including hosts we don't recognise, which would otherwise fall
+            // through to the "allow" tail below and try to load a scheme no
+            // engine can render.
+            if scheme == "hamuna-internal" {
+                match nav_url.host_str().unwrap_or("") {
+                    // Cmd/Ctrl/middle-click: hand the URL to the OS default
+                    // browser and cancel the navigation so the current page is
+                    // undisturbed.
+                    "open-external" => {
+                        let target_str = nav_url
+                            .query_pairs()
+                            .find(|(k, _)| k == "url")
+                            .map(|(_, v)| v.into_owned());
+                        if let Some(target_str) = target_str {
+                            if let Ok(target) = Url::parse(&target_str) {
+                                if matches!(target.scheme(), "http" | "https" | "mailto") {
+                                    ulog_info!(
+                                        "[browser] open-external (Cmd/Ctrl/middle-click): {}",
+                                        target
+                                    );
+                                    spawn_external_open(target.as_str());
+                                } else {
+                                    ulog_info!(
+                                        "[browser] open-external rejected non-allowlisted scheme: {}",
+                                        target.scheme()
+                                    );
+                                }
+                            }
                         }
+                    }
+                    // The page raised alert() / confirm() / prompt(). The
+                    // init script already answered it (so nothing is blocked);
+                    // this is where Rust learns what was asked.
+                    "dialog" => {
+                        let field = |name: &str| {
+                            nav_url
+                                .query_pairs()
+                                .find(|(k, _)| k == name)
+                                .map(|(_, v)| v.into_owned())
+                                .unwrap_or_default()
+                        };
+                        let kind = field("kind");
+                        let message = field("message");
+                        ulog_info!(
+                            "[browser] script dialog answered in-page ({}): {}",
+                            kind,
+                            message
+                        );
+                        // Recorded in the manager, not in the page: a dialog is
+                        // usually followed by the navigation it announces, and
+                        // a page-world record would die with the document.
+                        manager_nav.record_dialog(&tab_id_nav, kind.clone(), message.clone());
+                        let _ = app_nav.emit(
+                            &format!("browser:dialog:{}", tab_id_nav),
+                            serde_json::json!({ "kind": kind, "message": message }),
+                        );
+                    }
+                    other => {
+                        ulog_warn!("[browser] ignored unknown hamuna-internal host: {other}");
                     }
                 }
                 return false;
@@ -2945,6 +3156,29 @@ mod tests {
     #[cfg(target_os = "windows")]
     use super::wide_null_terminated;
 
+    /// This file's own source, with line endings normalized to LF.
+    ///
+    /// The tests below assert on production code by reading this file back.
+    /// git's `core.autocrlf` materializes the file with CRLF on a Windows
+    /// checkout while the repository blob is LF, so a marker written with
+    /// `\n` matches nothing there — every one of these tests used to fail on
+    /// Windows and pass on CI. Normalizing first makes the marker mean the
+    /// same thing on every platform.
+    fn normalized_source() -> String {
+        include_str!("browser.rs").replace("\r\n", "\n")
+    }
+
+    /// This file's own source, up to (not including) the test module.
+    ///
+    /// The test module's own source contains the literals these tests count,
+    /// so the scan has to stop before the tests — hence the split.
+    fn production_source() -> String {
+        normalized_source()
+            .split_once("#[cfg(test)]\nmod tests {")
+            .map(|(prod, _)| prod.to_string())
+            .expect("test module marker moved; update this split")
+    }
+
     /// Cookie 域匹配 —— 登录态判据的地基。
     ///
     /// 抖音的 `sessionid` 存在 `.douyin.com` 上（域 cookie），而查的是
@@ -3382,11 +3616,7 @@ mod tests {
     fn browser_host_fixed_passes_pointer_events_through() {
         // Scan production code only — this test's own source contains the
         // literal it counts.
-        let source = include_str!("browser.rs");
-        let source = source
-            .split_once("#[cfg(test)]\nmod tests {")
-            .map(|(prod, _)| prod)
-            .expect("test module marker moved; update this split");
+        let source = production_source();
         let adds = source.matches("overlay.add_overlay(&fixed)").count();
         let passthrough = source
             .matches("set_overlay_pass_through(&fixed, true)")
@@ -3416,7 +3646,7 @@ mod tests {
     /// pairs `queue_resize` with `set_size_request`.
     #[test]
     fn linux_webview_resize_invalidates_the_gtk_size_request_cache() {
-        let source = include_str!("browser.rs");
+        let source = normalized_source();
         let (_, after_mod) = source
             .split_once("mod linux_layout {")
             .expect("linux_layout module moved; update this split");
@@ -3522,10 +3752,7 @@ mod tests {
     /// 测试就红。
     #[test]
     fn the_profile_is_removed_as_a_data_store_on_macos() {
-        let production = include_str!("browser.rs")
-            .split_once("#[cfg(test)]\nmod tests {")
-            .map(|(prod, _)| prod)
-            .expect("test module marker moved; update this split");
+        let production = production_source();
         assert!(
             production.contains("WebView::remove_data_store"),
             "macOS 的 profile 是具名 WKWebsiteDataStore，只能用 remove_data_store 删"
@@ -3557,10 +3784,7 @@ mod tests {
     /// JS string injected into the page, and no Rust test can execute it.
     #[test]
     fn net_recorder_reads_json_response_type() {
-        let production = include_str!("browser.rs")
-            .split_once("#[cfg(test)]\nmod tests {")
-            .map(|(prod, _)| prod)
-            .expect("test module marker moved; update this split");
+        let production = production_source();
         assert!(
             production.contains("xhr.responseType === 'json'"),
             "the XHR recorder lost its `json` branch: analytics endpoints set \
@@ -3568,6 +3792,138 @@ mod tests {
              recorded as empty — which `browser net` reports as a refused \
              request, not as captured data"
         );
+    }
+
+    /// A page's `alert()` / `confirm()` / `prompt()` must never reach the
+    /// platform.
+    ///
+    /// wry 0.55 / tauri 2.11 expose no script-dialog hook on ANY platform, so
+    /// the default is a native modal owned by the page. A headless collector
+    /// is parked at -20000,-20000 inside a hidden window, so nobody can ever
+    /// dismiss that modal: the page stays blocked for good and every later
+    /// eval dies on `EVAL_TIMEOUT` — which reads like a dead webview. The
+    /// guard script is the only place this can be fixed, so its three
+    /// overrides are pinned here; losing one silently restores the hang.
+    ///
+    /// A source assertion is the only kind available: the fix is a JS string
+    /// injected into the page, and no Rust test can execute it.
+    #[test]
+    fn the_dialog_guard_neutralizes_blocking_dialogs() {
+        let script: &str = super::BROWSER_DIALOG_GUARD_SCRIPT;
+        for stub in [
+            "window.alert = function",
+            "window.confirm = function",
+            "window.prompt = function",
+        ] {
+            assert!(
+                script.contains(stub),
+                "the dialog guard lost `{stub}`: the page falls back to the \
+                 platform's native script dialog, which wedges a headless \
+                 collector permanently and blocks every eval after it"
+            );
+        }
+        // Cancel-style answers are deliberate: `true` / a non-null string
+        // would answer YES on the user's behalf (that is how a page deletes an
+        // account), and JS gives us no way to ask them mid-call.
+        assert!(script.contains("return false;"), "confirm must answer false");
+        assert!(script.contains("return null;"), "prompt must answer null");
+        // The report is what makes the question visible: it was answered, so
+        // nothing is left on screen. Rust records it and the panel shows it.
+        assert!(
+            script.contains("hamuna-internal://dialog/"),
+            "the guard must report the dialog to Rust — otherwise it is \
+             answered and forgotten"
+        );
+    }
+
+    /// The guard has to be injected into EVERY frame.
+    ///
+    /// Tauri injects `initialization_script` into the main frame only, so a
+    /// cross-origin iframe calling `alert()` would still raise its own modal
+    /// and block the same webview. The separate all-frames injection is what
+    /// closes that hole; losing it reopens it for exactly the pages that
+    /// embed third-party widgets.
+    #[test]
+    fn the_dialog_guard_is_injected_into_every_frame() {
+        let production = production_source();
+        assert!(
+            production.contains("initialization_script_for_all_frames(BROWSER_DIALOG_GUARD_SCRIPT)"),
+            "the dialog guard must be injected for all frames: a cross-origin \
+             iframe's alert() blocks the same webview, and the main-frame-only \
+             injection leaves that hole open"
+        );
+    }
+
+    /// The dialog history is per tab, capped, and dropped with the tab.
+    ///
+    /// Per tab because the question belongs to the page that asked it. Capped
+    /// because a page that alerts in a loop must not grow the registry
+    /// without bound — and the newest entries are the ones that explain what
+    /// the page is doing now.
+    #[test]
+    fn the_dialog_history_is_per_tab_capped_and_dropped_with_the_tab() {
+        let manager = super::BrowserManager::new();
+
+        manager.record_dialog("bt-1", "alert".to_string(), "first".to_string());
+        manager.record_dialog("bt-1", "confirm".to_string(), "second".to_string());
+        manager.record_dialog("bt-2", "prompt".to_string(), "other tab".to_string());
+
+        let first_tab = manager.dialogs_of("bt-1");
+        assert_eq!(first_tab.len(), 2, "both dialogs of bt-1 must be kept");
+        assert_eq!(first_tab[0].kind, "alert");
+        assert_eq!(first_tab[0].message, "first");
+        assert_eq!(first_tab[1].kind, "confirm");
+        assert_eq!(
+            manager.dialogs_of("bt-2").len(),
+            1,
+            "another tab's dialog must not bleed into this one"
+        );
+
+        for index in 0..(super::DIALOG_HISTORY_MAX + 5) {
+            manager.record_dialog("bt-1", "alert".to_string(), format!("flood {index}"));
+        }
+        let capped = manager.dialogs_of("bt-1");
+        assert_eq!(
+            capped.len(),
+            super::DIALOG_HISTORY_MAX,
+            "the history must be capped — a page that alerts in a loop must \
+             not grow the registry without bound"
+        );
+        assert_eq!(
+            capped.last().unwrap().message,
+            format!("flood {}", super::DIALOG_HISTORY_MAX + 4),
+            "the newest entries are the ones kept"
+        );
+
+        manager.forget_dialogs("bt-1");
+        assert!(
+            manager.dialogs_of("bt-1").is_empty(),
+            "a closed tab must not leave its dialogs behind"
+        );
+    }
+
+    /// No `hamuna-internal://` URL may ever navigate.
+    ///
+    /// The only producer is our own init script, over a hidden iframe, so a
+    /// navigation here is always a bug. Before the scheme was matched as a
+    /// whole, only `open-external` was recognised — every other host fell
+    /// through to the allow tail and the engine tried to load a scheme it
+    /// cannot render.
+    #[test]
+    fn every_internal_signal_host_is_handled_and_cancelled() {
+        let production = production_source();
+        assert!(
+            production.contains("if scheme == \"hamuna-internal\" {"),
+            "the scheme must be matched as a whole; matching one host at a \
+             time lets every other hamuna-internal URL fall through to the \
+             allow tail and attempt a navigation"
+        );
+        for host in ["\"open-external\"", "\"dialog\""] {
+            assert!(
+                production.contains(host),
+                "signal host {host} is no longer handled"
+            );
+        }
     }
 
     /// Regression guard for the Linux "browser renders in the wrong place"
@@ -3582,8 +3938,8 @@ mod tests {
     /// bounds APIs again.
     #[test]
     fn linux_paths_never_call_platform_bounds_apis() {
-        let source = include_str!("browser.rs");
-        let blocks = linux_cfg_blocks(source);
+        let source = normalized_source();
+        let blocks = linux_cfg_blocks(&source);
         assert!(
             !blocks.is_empty(),
             "no `#[cfg(target_os = \"linux\")]` block found — the source parser broke"

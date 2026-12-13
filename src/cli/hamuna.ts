@@ -2506,6 +2506,16 @@ export function printBrowserResult(action: string, result: Record<string, unknow
     const watching = data.userWatching === true;
     const kind = data.headless === true ? 'collector' : 'panel';
     console.log(`surface: ${kind} (${watching ? 'user can see it' : 'nobody is watching'})`);
+    // 页面弹过、并被就地按「取消」答掉的 alert / confirm / prompt。这是
+    // Agent 解释「点完没反应」的唯一线索：confirm 拿到 false 后页面常常就停在
+    // 那个分支里，而原生弹窗已经被拦成非阻塞，不再有任何可见痕迹。
+    const dialogs = Array.isArray(data.dialogs) ? data.dialogs : [];
+    for (const entry of dialogs) {
+      const record = objectValue(entry);
+      const dialogKind = typeof record?.kind === 'string' ? record.kind : 'dialog';
+      const message = typeof record?.message === 'string' ? record.message : '';
+      console.log(`dialog: ${dialogKind}(${message || '(no message)'}) — answered in-page with the cancel value (false/null), so it cannot block`);
+    }
     return;
   }
 

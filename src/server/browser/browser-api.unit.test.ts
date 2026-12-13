@@ -283,6 +283,49 @@ describe('browser net', () => {
   });
 });
 
+describe('browser state dialogs', () => {
+  beforeEach(() => {
+    managementApi.mockReset();
+    managementApi.mockResolvedValue({
+      ok: true,
+      data: {
+        title: 'Creator console',
+        url: 'https://www.douyin.com/creator-micro/content/manage',
+        readyState: 'complete',
+        headless: true,
+        userWatching: false,
+        dialogs: [
+          { kind: 'confirm', message: '确定要删除这条作品吗？', at: 1 },
+          { kind: 'alert', message: '保存成功', at: 2 },
+        ],
+      },
+    });
+  });
+
+  // 页面自己的 alert/confirm/prompt 是就地答掉的（原生弹窗会卡住 webview），
+  // 所以这份记录是唯一能说清「页面问过什么」的痕迹。少了它，agent 看到「点了
+  // 没反应」时无从知道页面正停在一个拿到 false 的分支上。
+  it('把页面弹过的对话框原样带给调用方', async () => {
+    const res = await handleBrowserAction('state', {});
+    expect(res.success).toBe(true);
+    expect(managementApi.mock.calls[0][0]).toContain('/api/browser/state');
+    const dialogs = (res.data as Record<string, unknown>)?.dialogs as Array<Record<string, unknown>>;
+    expect(dialogs).toHaveLength(2);
+    expect(dialogs[0]).toMatchObject({ kind: 'confirm', message: '确定要删除这条作品吗？' });
+    expect(dialogs[1]).toMatchObject({ kind: 'alert', message: '保存成功' });
+  });
+
+  // Rust 那边还没有记录时（老版本 / 没弹过）也要给个数组，让调用方不必判空。
+  it('没有记录时给空数组，不给 undefined', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { title: 't', url: 'https://example.com', readyState: 'complete' },
+    });
+    const res = await handleBrowserAction('state', {});
+    expect((res.data as Record<string, unknown>)?.dialogs).toEqual([]);
+  });
+});
+
 describe('browser snapshot', () => {
   beforeEach(() => {
     managementApi.mockReset();

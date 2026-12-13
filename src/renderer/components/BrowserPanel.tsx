@@ -18,7 +18,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listenWithCleanup } from '@/utils/tauriListen';
-import { ChevronLeft, ChevronRight, Code2, RotateCw, ExternalLink, Loader2, Globe, X, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Code2, RotateCw, ExternalLink, Loader2, Globe, X, Plus, AlertTriangle } from 'lucide-react';
 import { openExternal } from '@/utils/openExternal';
 import {
   BROWSER_BLANK_URL,
@@ -191,6 +191,16 @@ export default function BrowserPanel({
   // action for a moment, then gets out of the way.
   const [agentAction, setAgentAction] = useState<{ action: string; label: string } | null>(null);
   const agentActionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ── Last script dialog the active page raised ──
+  //
+  // alert / confirm / prompt are answered in-page by the dialog guard (see
+  // BROWSER_DIALOG_GUARD_SCRIPT in browser.rs) because the platform default
+  // is a modal that blocks the page — and a headless collector's modal can
+  // never be dismissed at all. That leaves the question invisible unless we
+  // show it here. Keyed by tab: the question belongs to the page that asked
+  // it, not to whichever tab happens to be frontmost when it arrives.
+  const [pageDialog, setPageDialog] = useState<{ tabId: string; kind: string; message: string } | null>(null);
   useEffect(() => {
     if (!sessionId || !isTauriEnvironment()) return;
     const ac = new AbortController();
@@ -398,6 +408,26 @@ export default function BrowserPanel({
 
       void listenWithCleanup<boolean>(`browser:loading:${id}`, (event) => {
         setTabs((prev) => prev.map((tab) => (tab.id === id ? { ...tab, loading: event.payload } : tab)));
+        // A load starting means a new document, and the dialog history is
+        // per-tab in Rust — the banner would otherwise outlive the page that
+        // asked the question.
+        if (event.payload) {
+          setPageDialog((prev) => (prev && prev.tabId === id ? null : prev));
+        }
+      }, ac.signal);
+
+      // The page raised alert() / confirm() / prompt(). Rust already let the
+      // page continue (the init script answers cancel-style); this only makes
+      // the question visible, because the native modal it used to raise is
+      // exactly what wedged the webview.
+      void listenWithCleanup<{ kind?: string; message?: string }>(`browser:dialog:${id}`, (event) => {
+        const payload = event.payload;
+        if (!payload) return;
+        setPageDialog({
+          tabId: id,
+          kind: typeof payload.kind === 'string' ? payload.kind : '',
+          message: typeof payload.message === 'string' ? payload.message : '',
+        });
       }, ac.signal);
     }
 
@@ -846,6 +876,32 @@ export default function BrowserPanel({
           </div>
         )}
       </div>
+      )}
+
+      {/* Script-dialog notice — the page raised alert/confirm/prompt and the
+          dialog guard answered it cancel-style so it could not block. Dismiss
+          only; there is nothing to "answer" here, the page has already
+          continued with that answer. Full chrome only: in the floating card's
+          thumbnail mode the sheet is too small to spend a row on, and
+          expanding the card reveals it. */}
+      {chrome === 'full' && pageDialog && pageDialog.tabId === activeTabId && (
+        <div className="flex flex-shrink-0 items-start gap-2 border-b border-[var(--line)] bg-[var(--warning-bg)] px-2.5 py-1.5 text-xs text-[var(--ink)]">
+          <AlertTriangle className="mt-px h-3.5 w-3.5 flex-shrink-0 text-[var(--warning)]" />
+          <span className="min-w-0 flex-1 break-words">
+            {t('browserPanel.pageDialog', {
+              kind: pageDialog.kind || 'dialog',
+              message: pageDialog.message,
+            })}
+          </span>
+          <button
+            type="button"
+            aria-label={t('browserPanel.dismissDialog')}
+            onClick={() => setPageDialog(null)}
+            className="-mr-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-[var(--ink-muted)] hover:bg-[var(--paper-inset)] hover:text-[var(--ink)]"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
       )}
 
       {/* Placeholder container — native Webview overlays this area */}

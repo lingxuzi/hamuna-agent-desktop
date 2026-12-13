@@ -124,7 +124,8 @@
     "createAgent": "创建 Agent",
     "selectTemplate": "选择一个模板",
     "deleteDialogTitle": "删除模板",
-    "deleteDialogMessage": "确定要从模板库中删除「{{name}}」吗？模板文件将被永久删除。"
+    "deleteDialogMessage": "确定要从模板库中删除「{{name}}」吗？模板文件将被永久删除。",
+    "creating": "创建中…"
   },
   "workspaceEdit": {
     "cancel": "取消"

@@ -2166,7 +2166,10 @@ const HELP_TEXTS: Record<string, string> = {
 
 Commands:
   search <query>             Search the web through the embedded browser
-  status                     Show the current page (title / url / readyState)
+  status                     Show the current page (title / url / readyState,
+                             plus any alert/confirm/prompt the page raised —
+                             those are answered in-page, never as native
+                             modals, so the page cannot block on them)
   open <url>                 Navigate to a URL (opens the browser panel if needed)
   read                       Read the current page as markdown
   snapshot                   The actionable elements of the viewport as a

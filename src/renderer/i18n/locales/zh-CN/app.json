@@ -214,7 +214,9 @@
       "upload": "正在上传"
     },
     "expand": "展开",
-    "collapse": "收起"
+    "collapse": "收起",
+    "pageDialog": "页面调用了 {{kind}}()：「{{message}}」。已按取消作答（false / null），让页面继续跑，而不是卡在原生弹窗上。",
+    "dismissDialog": "知道了"
   },
   "imagePreview": {
     "zoomOut": "缩小",

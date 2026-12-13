@@ -347,6 +347,10 @@ export async function handleBrowserState(payload: BrowserActionPayload): Promise
     // 板子没收起，都算。发布闸门只认这一个：授权要的是「用户能看着这一步」，
     // 两种表面都满足。
     userWatching: data.userWatching === true,
+    // 页面自己调用过、被 init script 就地按「取消」答掉的 alert / confirm /
+    // prompt。少了这条，Agent 看到「点完没反应」时无从知道页面其实正卡在一个
+    // 它自己已经答过的问题上（confirm 拿到 false，页面往往就此停住）。
+    dialogs: Array.isArray(data.dialogs) ? data.dialogs : [],
   });
 }
 

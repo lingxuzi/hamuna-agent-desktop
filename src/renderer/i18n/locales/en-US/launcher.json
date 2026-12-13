@@ -124,7 +124,8 @@
     "createAgent": "Create Agent",
     "selectTemplate": "Select a template",
     "deleteDialogTitle": "Delete Template",
-    "deleteDialogMessage": "Delete \"{{name}}\" from the template library? Template files will be permanently deleted."
+    "deleteDialogMessage": "Delete \"{{name}}\" from the template library? Template files will be permanently deleted.",
+    "creating": "Creating…"
   },
   "workspaceEdit": {
     "cancel": "Cancel"

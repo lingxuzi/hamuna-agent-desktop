@@ -527,13 +527,28 @@ pub async fn browser_state_handler(Query(query): Query<BrowserRequest>) -> Json<
         Ok(found) => found,
         Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     };
-    let (headless, user_watching) = match (get_browser_manager(), get_app_handle()) {
+    let (headless, user_watching, dialogs) = match (get_browser_manager(), get_app_handle()) {
         (Some(manager), Some(app)) => (
             manager.is_headless(&tab_id).await,
             manager.is_user_watching(&app, &tab_id).await,
+            // The script dialogs the page raised. They were answered in-page
+            // (the platform's own dialog is a modal that wedges the webview),
+            // so this record is the only trace of the question — and it is
+            // what lets an agent explain a page that "did nothing on click".
+            manager
+                .dialogs_of(&tab_id)
+                .into_iter()
+                .map(|dialog| {
+                    serde_json::json!({
+                        "kind": dialog.kind,
+                        "message": dialog.message,
+                        "at": dialog.at,
+                    })
+                })
+                .collect::<Vec<_>>(),
         ),
         // No manager yet: nothing has ever been shown, so nothing is watched.
-        _ => (false, false),
+        _ => (false, false, Vec::new()),
     };
 
     match run_script(&label, &browser_agent::page_state_script()).await {
@@ -541,6 +556,7 @@ pub async fn browser_state_handler(Query(query): Query<BrowserRequest>) -> Json<
             if let Some(object) = data.as_object_mut() {
                 object.insert("headless".into(), serde_json::Value::Bool(headless));
                 object.insert("userWatching".into(), serde_json::Value::Bool(user_watching));
+                object.insert("dialogs".into(), serde_json::Value::Array(dialogs));
             }
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
@@ -1450,6 +1466,7 @@ pub async fn browser_snapshot_handler(Json(input): Json<BrowserRequest>) -> Json
     };
 
     let script = browser_agent::snapshot_script(input.full_page, &input.root);
+    let scope = format!("snapshot:{}:{}", input.full_page, input.root);
     match run_script(&label, &script).await {
         Ok(data) => {
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())

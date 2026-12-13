@@ -172,6 +172,47 @@ describe('BrowserPanel agent action pill', () => {
   });
 });
 
+describe('BrowserPanel script-dialog notice', () => {
+  // The page's own alert()/confirm()/prompt() are answered in-page (the
+  // platform's dialog is a modal that wedges the webview), so the panel is
+  // the only place the question can still surface. It has to name the page's
+  // message, and it has to go away when the page navigates — the record
+  // belongs to the document that raised it.
+  it('names the dialog and clears it on the next load', async () => {
+    const { container } = render(<BrowserPanel {...panelProps()} />);
+    await flush();
+
+    const emit = listeners.get('browser:dialog:bt-1');
+    expect(emit).toBeDefined();
+
+    act(() => emit!({ payload: { kind: 'confirm', message: 'Delete this post?' } }));
+    await flush();
+    expect(container.textContent).toContain('Delete this post?');
+
+    // A new document has no record of the old one.
+    const loading = listeners.get('browser:loading:bt-1');
+    expect(loading).toBeDefined();
+    act(() => loading!({ payload: true }));
+    await flush();
+    expect(container.textContent).not.toContain('Delete this post?');
+  });
+
+  it('ignores a dialog raised by another tab', async () => {
+    const { container } = render(<BrowserPanel {...panelProps()} />);
+    await flush();
+
+    // The panel subscribes per tab it owns, so a dialog from a tab that is
+    // not ours must not surface here.
+    expect(listeners.get('browser:dialog:bt-2')).toBeUndefined();
+    expect(listeners.get('browser:dialog:bt-1')).toBeDefined();
+
+    const emit = listeners.get('browser:dialog:bt-1');
+    act(() => emit!({ payload: { kind: 'alert', message: 'ours' } }));
+    await flush();
+    expect(container.textContent).toContain('ours');
+  });
+});
+
 describe('BrowserPanel tab strip', () => {
   it('opens a second tab from the strip and makes it frontmost', async () => {
     const { container } = render(<BrowserPanel {...panelProps()} />);

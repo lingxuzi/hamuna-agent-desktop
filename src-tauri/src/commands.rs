@@ -2497,7 +2497,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // deconstruction + copy analysis) and `ops settings` now prints the viral
 // threshold. An installed CLI without it rejects `ops add hit` outright, and
 // prints settings that hide the thresholds the user set in the panel.
-const CLI_VERSION: &str = "93";
+const CLI_VERSION: &str = "94";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2866,7 +2866,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // posts with their deconstruction and copy analysis. Without the doc, agents
 // collecting hits have no command and fall back to writing them into `topics`,
 // where they mix with our own content ideas.
-const SYSTEM_SKILLS_VERSION: &str = "121";
+const SYSTEM_SKILLS_VERSION: &str = "122";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3649,12 +3649,16 @@ mod system_skills_tests {
         // 3.12. Stale text sends users to a menu that doesn't exist and teaches
         // the agent to explain `$MEDIA_PYTHON` as pointing at a payload Python.
         // 87 adds `browser snapshot` / `browser script`; 115 documents them.
+        // 94 makes `browser status` report the alert/confirm/prompt the page
+        // raised; 122 documents the same contract. Without it the agent sees a
+        // page that "did nothing on click" and cannot tell the page was
+        // waiting on a confirm it never got answered.
         // The pair moves together because the installed CLI must know the verbs
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "92");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "120");
+        assert_eq!(CLI_VERSION, "94");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "122");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

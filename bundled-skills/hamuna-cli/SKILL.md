@@ -771,6 +771,11 @@ hamuna im readme                                      # 拉 IM 工具完整文�
   面板标签页永远不会被自动回收，采集器一旦被接管到托盘板子上也不再被回收。
   每个遗留的 webview 都是一整个浏览器进程，还押着那个工作区的数据目录。
 - **发布不走隐藏通道**：`browser publish` 必须在有面板的会话里发，让人能看见授权链
+- **`alert` / `confirm` / `prompt` 不会弹原生窗**：init script 在页面里就地作答
+  （`confirm` → `false`，`prompt` → `null`），所以它们永远阻塞不了 webview——隐藏
+  采集器尤其如此，它的原生弹窗根本没人能点掉。代价是页面的「是」分支不会被执行；
+  `browser status` 的 `dialog:` 行会列出页面问过什么。看到「点了没反应」先看这一行：
+  页面很可能正停在那个拿到 `false` 的分支里。
 
 **默认姿势：先 `snapshot`，再 `script` 一次跑完。**
 
@@ -837,7 +842,7 @@ EOF
 hamuna browser search "tauri webview child"        # 搜索，返回标题/链接/摘要
 hamuna browser search "tauri webview" --engine 360   # 换引擎（默认 bing.cn）
 hamuna browser open https://example.com          # 打开（面板不存在时自动创建并显示）
-hamuna browser status                            # 当前页 title / url / readyState
+hamuna browser status                            # 当前页 title / url / readyState + 页面弹过的 alert/confirm/prompt
 hamuna browser read                              # 当前页正文，输出 Markdown
 hamuna browser snapshot                          # 可操作元素树 + @N 编号（只读，不审批；--all 含视口外；--root @N 只看子树）
 hamuna browser script ./flow.js                  # 一个进程跑完多步（见上方"默认姿势"）
