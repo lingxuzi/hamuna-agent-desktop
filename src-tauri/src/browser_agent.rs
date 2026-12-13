@@ -858,41 +858,6 @@ const INSTALL_HELPERS: &str = r#"
     //   screenshot script can strip it from the capture;
     // - reduced motion drops the travel and the delays, leaving the marks as
     //   a static list of what was read.
-    // The DOM path of an element, counting only the siblings that belong to the
-    // page. Our own overlay nodes — the pointer, the ripple, the marks — are
-    // appended to the body, and counting them would change the path STRING of
-    // every element after the first scan (the node still resolves to the same
-    // element, but the anchor churns, which would make the repeat check fire
-    // on every read). Skipping them keeps the anchor stable.
-    const __hamunaPagePath = (el) => {
-      const isOverlay = (n) => {
-        try {
-          const attrs = n.attributes || [];
-          for (let i = 0; i < attrs.length; i += 1) {
-            if (String(attrs[i].name).indexOf('data-hamuna-') === 0) return true;
-          }
-        } catch (e) { /* detached node */ }
-        return false;
-      };
-      const parts = [];
-      let node = el;
-      let guard = 0;
-      while (node && node.nodeType === 1 && guard < 12) {
-        guard += 1;
-        if (node.id) { parts.unshift('#' + node.id); break; }
-        const parent = node.parentElement;
-        let part = node.tagName.toLowerCase();
-        if (parent) {
-          const same = Array.from(parent.children).filter((c) =>
-            c.tagName === node.tagName && !isOverlay(c));
-          if (same.length > 1) part += ':nth-of-type(' + (same.indexOf(node) + 1) + ')';
-        }
-        parts.unshift(part);
-        node = parent;
-      }
-      return parts.join(' > ');
-    };
-
     // A repeat read of the same visible set drops to this: a short pulse that
     // says the agent is reading again without replaying the sweep that
     // already ran. Reuses the node from a still-fading pulse so rapid repeats
@@ -944,26 +909,34 @@ const INSTALL_HELPERS: &str = r#"
           // Elements scrolled out of view have no honest on-screen point.
           if (cx < 0 || cy < 0 || cx > win.innerWidth || cy > win.innerHeight) continue;
           points.push({ x: cx, y: cy, r: r });
-          // Identity of what is on screen, for the repeat check below. The
-          // anchor is the DOM PATH of the element, not its geometry: a late font, a
-          // sticky header or an accordion expanding MOVES an element without
-          // changing what it is, and geometry would read that as a different
-          // page and replay the sweep for nothing. The path is what stays put.
+          // Identity of what is on screen, for the repeat check below.
           //
-          // No live text either — a view counter or a countdown would change
-          // the key every second and defeat the check entirely.
-          let path = '';
-          try { path = __hamunaPagePath(el); } catch (e) { path = ''; }
-          let name = '';
+          // Three anchors were tried and two were wrong:
+          // - geometry: a late font, a sticky header or an accordion expanding
+          //   MOVES an element without changing it, so geometry replays the
+          //   sweep for nothing;
+          // - the DOM path: an unrelated banner inserted at the top renumbers
+          //   every following sibling, so the path churns while the readable
+          //   set is untouched.
+          // What is left is the element POSITION IN THE SCANNED SET plus its
+          // own stable identity. A non-interactive insertion changes neither,
+          // so it pulses; anything that actually changes what can be acted on
+          // changes at least one of them, so it sweeps.
+          //
+          // Deliberately NOT the element text: a view counter or a countdown
+          // would change the key every second and the repeat check would never
+          // fire. Attributes only, and the position covers the rest.
+          let ident = '';
           try {
-            name = String(
-              el.getAttribute('aria-label') || el.getAttribute('placeholder') || ''
-            ).replace(/\s+/g, ' ').trim().slice(0, 24);
-          } catch (e) { name = ''; }
-          // No path means the element sits where the deep finder cannot
-          // describe it; fall back to something coarser but still stable.
-          tokens.push(path || ((el.tagName || '?') + ':' + name + ':' + Math.round(r.left)
-            + ',' + Math.round(r.top) + ',' + Math.round(r.width) + ',' + Math.round(r.height)));
+            ident = String(
+              el.id
+              || el.getAttribute('name')
+              || el.getAttribute('aria-label')
+              || el.getAttribute('placeholder')
+              || ''
+            ).replace(/\s+/g, ' ').trim().slice(0, 32);
+          } catch (e) { ident = ''; }
+          tokens.push(tokens.length + ':' + (el.tagName || '?') + ':' + ident);
         }
         if (!points.length) return;
 
@@ -3878,21 +3851,23 @@ mod tests {
             INSTALL_HELPERS.contains("(total || tokens.length)"),
             "the repeat key must include the uncapped element count"
         );
-        // The anchor must be the DOM PATH, not the geometry. A late font, a
-        // sticky header or an accordion expanding moves an element without
-        // changing what it is; a geometry key would read that as a different
-        // page and replay the sweep for nothing.
+        // The anchor is the element POSITION IN THE SCANNED SET plus its stable
+        // attributes. Geometry and the DOM path were both tried and both churn
+        // for reasons that say nothing about what the agent read: geometry
+        // moves on a late font or a sticky header, and a path renumbers when an
+        // unrelated banner is inserted above.
+        // The token is exactly position + tag + attribute identity. Asserting
+        // the line itself is sharper than a negative search for textContent —
+        // other helpers legitimately read text, and this one must not.
         assert!(
-            INSTALL_HELPERS.contains("__hamunaPagePath(el)"),
-            "the repeat key must anchor on the element DOM path"
+            INSTALL_HELPERS.contains(
+                "tokens.push(tokens.length + ':' + (el.tagName || '?') + ':' + ident)"
+            ),
+            "the anchor must be position + tag + attribute identity, never element text"
         );
-        // The path must skip OUR overlay nodes. They are appended to the body,
-        // so counting them changes the path STRING of every element after the
-        // first scan: the node still resolves to the same element, but the
-        // anchor churns and the repeat check fires on every single read.
         assert!(
-            INSTALL_HELPERS.contains("data-hamuna-") && INSTALL_HELPERS.contains("isOverlay"),
-            "the path must ignore our own overlay nodes"
+            INSTALL_HELPERS.contains("el.getAttribute('aria-label')"),
+            "the anchor must use the element stable attributes"
         );
         // The screenshot must not bake our overlay into the capture.
         assert!(
