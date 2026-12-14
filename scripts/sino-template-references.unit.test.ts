@@ -98,6 +98,7 @@ describe('sino 方法论文件的出处', () => {
       'aigc-video/references/style-talking-head.md',
       'aigc-video/references/style-alien-science.md',
       'aigc-video/references/style-ancient-absurd.md',
+      'aigc-video/references/style-brainhole.md',
     ]) {
       // join() 用平台分隔符：Windows 上是 `\`，写死 `/` 会让这条断言在 Windows
       // 上永远为 false（2026-12-11 实测），把「文件在不在」的守卫变成常红噪音。
@@ -550,8 +551,8 @@ describe('sino 方法论文件的出处', () => {
     const router = join(SKILLS_ROOT, 'aigc-video/SKILL.md');
     expect(existsSync(router)).toBe(true);
     const body = readFileSync(router, 'utf8');
-    // 三种风格各有一份规范，路由表三行都指得过去。
-    for (const style of ['style-talking-head.md', 'style-alien-science.md', 'style-ancient-absurd.md']) {
+    // 四种风格各有一份规范，路由表四行都指得过去。
+    for (const style of ['style-talking-head.md', 'style-alien-science.md', 'style-ancient-absurd.md', 'style-brainhole.md']) {
       expect(body, style).toContain(`references/${style}`);
       expect(existsSync(join(SKILLS_ROOT, 'aigc-video/references', style)), style).toBe(true);
     }
@@ -561,6 +562,84 @@ describe('sino 方法论文件的出处', () => {
     expect(produce).toMatch(/风格先行/);
     // 风格名不进 plan（schema 不许加字段），它体现在每段 prompt 的锚点里。
     expect(produce).toMatch(/风格名不另立 plan 字段/);
+  });
+
+  it('自定义脑洞是带货版、按 30s 写 —— 原短剧规范不许原样搬', () => {
+    // 原规范是纯短剧（无商品）、每集 450-550 字、带开场白和逐轮问答。搬进 sino 时
+    // 三处都要改，不改就会静默出问题：
+    // (a) 没商品 → 不再是带货，绕过 video_aigc 的商业性判据；
+    // (b) 450-550 字 → 一条要念 2-3 分钟，跟起号期 30 秒上限差一个量级；
+    // (c) 开场白「朋友，准备好…」→ 违反 SOUL.md（不许套话），且规则里不许有等不到的
+    //     人机对话（无人值守会卡死）。
+    const body = readFileSync(
+      join(SKILLS_ROOT, 'aigc-video/references/style-brainhole.md'),
+      'utf8',
+    );
+    // 带货保留：商品是爽点 / 反转的载体，不是道具。
+    expect(body).toContain('仍然带货');
+    expect(body).toContain('商品必须是爽点或反转的核心载体');
+    // 长度按 30s 算。
+    expect(body).toContain('一集 = 一条 30s 视频');
+    expect(body).toContain('90-120 字');
+    // 原来那套交互开场白不许原样搬回来。
+    expect(body).not.toContain('朋友，准备好开启咱们的爆款短剧之旅了吗');
+    expect(body).not.toContain('朋友，我们今天想搞个什么样的故事');
+    // 有人 / 无人值守两档都要写清：无人值守不能停在「等人回答」。
+    expect(body).toContain('无人值守');
+    expect(body).toMatch(/自审/);
+    // 路由表与 frontmatter 都要能指到这份文件。
+    const router = readFileSync(join(SKILLS_ROOT, 'aigc-video/SKILL.md'), 'utf8');
+    expect(router).toContain('references/style-brainhole.md');
+    expect(router).toContain('自定义脑洞创意');
+  });
+
+  it('带货片先分析商品优势再定风格 —— 卖点必须长在剧情和场景里', () => {
+    // 用户 2026-12-14 提问：「带货要先分析商品优势和特性，然后把优势和特性融合到剧情
+    // 和场景中，目前是否有考虑到」—— 核查结论是没考虑到：四种风格规范里没有这一步，
+    // 卖点要么只是输入项里的一个词，要么是「大家震惊了」这种与商品无关的通用反应。
+    //
+    // 缺这一步的失败是静默的：片子看着有剧情、有冲突、有商品，商品却只是道具，
+    // 卖点和剧情之间没有因果 —— 观众看完记不住这货好在哪。
+    //
+    // 判据只有一份：FAB（特性 → 优势 → 利益）在
+    // `ops-produce/references/copy-frameworks.md`，带货视频路径接那一份，不另造。
+    const router = readFileSync(join(SKILLS_ROOT, 'aigc-video/SKILL.md'), 'utf8');
+    expect(router).toContain('商品优势先行');
+    expect(router).toContain('FAB');
+    expect(router).toContain('copy-frameworks.md');
+    // 卖点的事实来源：人写的 brief 与物料 note，不是 Agent 自己编的。
+    expect(router).toContain('brief-');
+    expect(router).toMatch(/停下来问人|停下问人/);
+    // 无人值守轮次问不到人：不能编卖点，也不能无限等 —— 停在 draft + 写 memory。
+    // 少了这条，「停下来问人」在 autoRun / 定时任务 / IM 轮次里就是死锁。
+    expect(router).toMatch(/无人值守/);
+    expect(router).toMatch(/缺卖点事实来源/);
+    expect(router).toContain("memory/YYYY-MM-DD.md");
+    // 融合判据：卖点必须变成剧情 / 场景里的一个具体元素。
+    expect(router).toContain('没融合，重做');
+    // FAB 的定义不许被抄进模板 —— 判据只有一份。
+    expect(router).not.toMatch(/Feature 特性/);
+    expect(router).not.toMatch(/Benefit 利益/);
+    // 顺序：卖点在风格之前（§2 的 SOP 第 1 步 vs 第 2 步）。
+    expect(router.indexOf('商品优势先行')).toBeLessThan(router.indexOf('读对应规范文件'));
+
+    // 四份风格各写「卖点怎么进这一档的戏」——通用步骤不重复，承载方式各不相同。
+    for (const style of [
+      'style-talking-head.md',
+      'style-alien-science.md',
+      'style-ancient-absurd.md',
+      'style-brainhole.md',
+    ]) {
+      const body = readFileSync(join(SKILLS_ROOT, 'aigc-video/references', style), 'utf8');
+      expect(body, style).toContain('卖点怎么进这一档的戏');
+      expect(body, style).toContain('卖点');
+    }
+
+    // produce 的 `video_aigc` 段顺序也必须对：先商品优势，再风格，最后脚本。
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('商品优势先行');
+    expect(produce.indexOf('商品优势先行')).toBeLessThan(produce.indexOf('风格先行'));
+    expect(produce).toContain('copy-frameworks.md');
   });
 
   it('口播的判据只有一份 —— 模板里那份只能是指针，不许是副本', () => {
