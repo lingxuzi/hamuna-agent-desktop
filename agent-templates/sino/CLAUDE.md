@@ -23,6 +23,7 @@ sino/                           # 我的家
 │   ├── ops-topic/              # 选题
 │   ├── ops-intake/             # 物料入库
 │   ├── ops-produce/            # 素材
+│   ├── aigc-video/             # 带货 AIGC 视频的风格路由（ops-produce 调它）
 │   ├── ops-schedule/           # 排期
 │   ├── ops-publish/            # 发布 + 回读核实
 │   └── ops-review/             # 复盘

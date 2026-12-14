@@ -13,13 +13,15 @@ import { describe, expect, it } from 'vitest';
 // 只能盯「有出处行 + 出处指向一个已登记的上游」：**「源文件还在不在」这一半在这儿断不了** ——
 // Easel / Beav 都不在本仓库里，本地 CI 看不见它们。源文件的存在性靠人同步时确认。
 //
-// 上游目前有六个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
+// 上游目前有七个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
 // 候选批产与排序）、MatrixMedia（各平台创作者后台的取数端点 —— 本地参考仓库
 // `~/Projects/referer/MatrixMedia`）、rea-video（视频逐镜拆解与复刻 —— GitHub 公开仓库
 // https://github.com/JuneYaooo/rea-video）、blogger-distiller（对标账号的三层蒸馏 ——
 // GitHub 公开仓库 https://github.com/otter1101/blogger-distiller，MIT；认知层判据的出处，
 // 2026-12-11 起）、用户沉淀（sino 工作区 `memory/topics/`
-// 里产品拥有者给的运营规范 —— `launch-standard.md` 的出处，2026-12-11 起）。
+// 里产品拥有者给的运营规范 —— `launch-standard.md` 的出处，2026-12-11 起）、
+// 随包 skill `marketing-ad-skill`（本仓库 `bundled-skills/marketing-ad-skill/`，运行期
+// seed 到 `~/.hamuna/skills/marketing-ad-skill`；口播创作判据的出处，2026-12-14 起）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -68,11 +70,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill/);
     }
   });
 
@@ -93,6 +95,9 @@ describe('sino 方法论文件的出处', () => {
       'ops-produce/references/visual-director.md',
       'ops-review/references/platform-metrics.md',
       'ops-review/references/scoring-and-benchmarks.md',
+      'aigc-video/references/style-talking-head.md',
+      'aigc-video/references/style-alien-science.md',
+      'aigc-video/references/style-ancient-absurd.md',
     ]) {
       // join() 用平台分隔符：Windows 上是 `\`，写死 `/` 会让这条断言在 Windows
       // 上永远为 false（2026-12-11 实测），把「文件在不在」的守卫变成常红噪音。
@@ -514,10 +519,22 @@ describe('sino 方法论文件的出处', () => {
     // 主 prompt 里不存在 —— 想改对标的 Agent 不会去翻 ops-benchmark-analysis。
     // 多列一个，则是点向一个不存在的目录。
     const body = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
-    const tree = body.slice(body.indexOf('.claude/skills/'));
+    // 树只取 skills 那一段：再往下是 `ops/` 和 `memory/` 两棵别的树，里面的
+    // `materials/`、`assets/`、`refs/` 长得跟 skill 目录一模一样 —— 不截断就会
+    // 把它们当成 skill，测试永远红。
+    const lines = body.split('\n');
+    const start = lines.findIndex((line) => line.includes('.claude/skills/'));
+    const tree: string[] = [];
+    for (let i = start; i < lines.length; i++) {
+      // 顶格的树项（`├── ` / `└── `）= 上一棵树到头了。
+      if (i > start && /^[├└]── /.test(lines[i])) break;
+      tree.push(lines[i]);
+    }
     // 树里最后一项用 `└──`，其余用 `├──` —— 只匹配前者会漏掉最后一个 skill。
+    // skill 名不限定 `ops-` 前缀：`aigc-video` 这类被别的 skill 调用的
+    // 能力也是 skill，漏列等于那一段的能力在主 prompt 里不存在。
     const listed = new Set(
-      [...tree.matchAll(/^│\s+[├└]── (ops-[\w-]+)\//gm)].map((m) => m[1]),
+      [...tree.join('\n').matchAll(/^│\s+[├└]── ([\w-]+)\//gm)].map((m) => m[1]),
     );
     const onDisk = new Set(
       readdirSync(SKILLS_ROOT, { withFileTypes: true })
@@ -525,6 +542,51 @@ describe('sino 方法论文件的出处', () => {
         .map((entry) => entry.name),
     );
     expect([...listed].sort()).toEqual([...onDisk].sort());
+  });
+
+  it('带货 AIGC 视频的风格路由在模板里，且 ops-produce 的 video_aigc 指向它', () => {
+    // 路由表和接线点缺一个，这条能力就等于不存在：Agent 读到「带货视频」，
+    // 不知道有风格规范可查；或者有规范，但 produce 段不叫它，永远不会被读到。
+    const router = join(SKILLS_ROOT, 'aigc-video/SKILL.md');
+    expect(existsSync(router)).toBe(true);
+    const body = readFileSync(router, 'utf8');
+    // 三种风格各有一份规范，路由表三行都指得过去。
+    for (const style of ['style-talking-head.md', 'style-alien-science.md', 'style-ancient-absurd.md']) {
+      expect(body, style).toContain(`references/${style}`);
+      expect(existsSync(join(SKILLS_ROOT, 'aigc-video/references', style)), style).toBe(true);
+    }
+    // 接线点：produce 段必须先定风格再出分镜。
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('../aigc-video/SKILL.md');
+    expect(produce).toMatch(/风格先行/);
+    // 风格名不进 plan（schema 不许加字段），它体现在每段 prompt 的锚点里。
+    expect(produce).toMatch(/风格名不另立 plan 字段/);
+  });
+
+  it('口播的判据只有一份 —— 模板里那份只能是指针，不许是副本', () => {
+    // 随包 skill `marketing-ad-skill` 是口播创作判据的唯一权威（主播脸谱、
+    // 5 维跨镜恒定、12s 4 段式、10 块 prompt 编译、硬负向…）。模板里再抄一份，
+    // 就是多一个会过期的地方：上游改了判据，模板那份不会跟着改，Agent 读到
+    // 哪份取决于它先打开哪个文件 —— 两条互相矛盾的判据同时成立，比少一条更难查。
+    const thin = readFileSync(
+      join(SKILLS_ROOT, 'aigc-video/references/style-talking-head.md'),
+      'utf8',
+    );
+    // 指针：说清权威在哪。
+    expect(thin).toMatch(/marketing-ad-skill/);
+    // 副本的判据：这些正文出现在模板里 = 抄了第四份。
+    expect(thin).not.toMatch(/T1 清冷高级/);          // 主播脸谱表
+    expect(thin).not.toMatch(/Dynamic Description/);   // 10 块 prompt 编译
+    expect(thin).not.toMatch(/second_by_second/);      // 逐秒分镜卡
+    expect(thin).not.toMatch(/per-scene realistic hand count/); // 手部解剖约束
+    expect(thin).not.toMatch(/no subtitles/);          // 硬负向块
+    // 权威那份还在、内容没被搬空。
+    const authority = readFileSync(
+      join(process.cwd(), 'bundled-skills/marketing-ad-skill/references/ugc-talking-video-ref.md'),
+      'utf8',
+    );
+    expect(authority).toMatch(/主播脸谱/);
+    expect(authority).toMatch(/Dynamic Description/);
   });
 
   it('合规规则只有一份 —— 两份会分叉成「制作时放行、发布时拦下」', () => {

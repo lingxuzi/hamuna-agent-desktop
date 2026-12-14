@@ -244,7 +244,12 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 照下面做：
 
 1. **画幅还没定就停**。
-2. 脚本先行：按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场）。
+2. **风格先行，脚本在后**：带货 AIGC 片有固定几种风格（口播 / 外星人科普 / 古代荒诞）。
+   先读 `../aigc-video/SKILL.md` —— 它是风格路由表；定下风格后按它指的那份规范工作，
+   **分镜、台词格式、硬门控都在那份规范里**，这里不重复第二套。
+   **风格名不另立 plan 字段**：它体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。
+   拿不准风格就问一句，别自己挑 —— 挑错等于整条重做。
+   然后按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场）。
 3. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
    有真实物料时优先拼**素材覆盖拼图**（本地 sharp 拼，零积分，`visual-director.md` §六有代码），
    它能先暴露「某镜没有实拍」这类硬缺口。

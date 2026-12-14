@@ -40,7 +40,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验） |
 | 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
 | 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补） |
-| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复） |
+| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频三种风格进模板） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
 | 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条<br>**G6d** 发布后没有完整消费与自互动，「发出去」就结束了 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验）<br>🚧 G6d（2026-12-08，文档闭合，真页未验） |
 | 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算<br>**G31** 复盘没有曝光量，判不出「平台没给量」还是「给了量没人点」 | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证）<br>✅ G31（2026-12-08，曝光字段 + 点击率 + 漏斗判据；面板录入与单作品曝光端点未落） |
@@ -1291,6 +1291,55 @@ Agent 只有两个选：留在 `draft`（面板显示还在做，下一轮会再
   按发布纪律走。
 - `05-OPS.md` 状态机加 `draft → failed`，「素材状态只有四个值」改成五个，并在同一处写清
   两个阶段的失败为什么不能共用一档。
+
+### 2026-12-14 · 增量：`aigc-video` 风格路由进模板
+
+**当时的断点**：带货 AIGC 视频有三种固定风格（口播 / 外星人科普 / 古代荒诞），
+三份规范写得挺全，但**只躺在运行期 sino 工作区的 `.claude/skills/aigc-video/` 里** ——
+那是某个工作区的私有目录，不是模板：新建的工作区拿不到，换台机器也看不到，
+而模板里没有任何东西记录「这些规范存在过」。
+
+另一半断点：`ops-produce` 的 `video_aigc` 段里**没有任何风格路由**。Agent 拿到
+「做一条带货视频」，不知道有风格规范可查 —— 它会自己编一套分镜、编一套台词格式。
+而这个段的台词格式恰恰是最容易翻车的地方（用户两次纠正过：台词写进「配音 / 字幕」列，
+模型就演成旁白）。
+
+**决定**：规范进模板（`agent-templates/sino/.claude/skills/aigc-video/`），
+`ops-produce` 的 `video_aigc` 第 2 步改成「风格先行，脚本在后」。
+
+**口播那份不抄** —— 判据的权威是随包 skill `marketing-ad-skill`
+（`bundled-skills/marketing-ad-skill/`，口播的主播脸谱 / 5 维跨镜恒定 / 12s 4 段式 /
+10 块 prompt 编译 / 硬负向都在那），模板里只留**指针 + sino 侧的接法**：
+落盘归属换成 `ops/assets/<assetId>/`（随包 skill 那套是 `market-workspace/<project-name>/`
+加 `project.json`，那是它自己流水线的形状）、plan 按 `ops-produce` 的 `video_aigc` schema、
+通道入口仍归 `generation-channels.md` §三。抄一份就多一个会过期的地方 ——
+上游改了判据，模板那份不会跟着改，Agent 读到哪份取决于它先打开哪个文件。
+这与本仓已有的「合规规则只有一份」「热点判据只有一份」是同一条红线。
+
+**落点**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `agent-templates/sino/.claude/skills/aigc-video/SKILL.md` | 风格路由表（三种风格各指一份规范）+ 通用 SOP + 分段契约 + 硬门控 + `hamuna vc` 速查 + **写进 plan 的形状**（`video_aigc` schema；风格名不另立字段，体现在每段 `prompt` 的锚点里）+ 落盘结构 + 扩展新风格的 7 节契约 + 自检 |
+| `agent-templates/sino/.claude/skills/aigc-video/references/style-alien-science.md` | 外星人科普带货规范（7 条基因 / 段映射 / 台词规则 / 两个视觉模式 / 防崩硬锁 / 自检），出处标「用户沉淀」 |
+| `agent-templates/sino/.claude/skills/aigc-video/references/style-ancient-absurd.md` | 古代荒诞带货规范（商品陈列 / 7 条喜剧基因 / 模式 A–H / 六阶段节拍 / 双视角 / 防崩硬锁 / 输出工作流 A–D / 自检），出处标「用户沉淀」 |
+| `agent-templates/sino/.claude/skills/aigc-video/references/style-talking-head.md` | **薄契约，不抄判据**：权威指向随包 skill `marketing-ad-skill`；只写 sino 侧的接法（落盘换成 `ops/assets/<assetId>/`、plan 按 `video_aigc` schema、通道归 `generation-channels.md` §三、合规关照跑）+ 与通用契约的两条差异（段长 / 台词承载） |
+| `agent-templates/sino/.claude/skills/ops-produce/SKILL.md` | `video_aigc` 第 2 步改成「风格先行，脚本在后」：先读 `../aigc-video/SKILL.md` 定风格，再按它指的那份规范出分镜；明写风格名不另立 plan 字段 |
+| `agent-templates/sino/CLAUDE.md` | skills 树加 `aigc-video/`（被 `ops-produce` 调用的能力，也是 skill） |
+| `scripts/sino-template-references.unit.test.ts` | 出处登记册加第 7 个上游（随包 skill `marketing-ad-skill`）；skills 树测试改成**截断到 skills 段**（否则 `ops/` 里的 `materials/` `assets/` `refs/` 长得跟 skill 目录一样，会被当成 skill）+ 不再限定 `ops-` 前缀；新增三条断言（风格路由在模板里且被 produce 指向 / 三份规范都在 / **口播判据只有一份**：模板里那份是指针不是副本） |
+
+**为什么模板同步不用改代码**：`sync_template_files` 按目录树遍历，新增 skill 目录自动下发。
+运行期已有的同名副本会走「内容不同 → 先备份再覆盖」那条分支（模板从没发过这些路径，
+`previous.files` 里没有记录 → 不算用户改动），旧副本进备份目录，不需要人工删。
+
+**残留 / 未验**：
+
+- **真跑没做。** 三种风格都没在真工作区跑过一轮 —— 段切分、台词格式、拼接接缝
+  只在契约层面成立。要验就是走一遍 `video_aigc`：出 plan → 生成 → `media concat` → 抽帧。
+- **外星人规范有两处表格在原稿里就缺**（默认参数表、品类 → 科普可视化适配表）。
+  规范里按原样标注保留、**没补编** —— 补编等于我替产品拥有者写创意规范。要补得原稿给。
+- **古代风格的双视角默认出两版（6 段）**，成本不低。规范里写明「默认只生成用户选的那一版」，
+  但「用户选了哪一版」这件事在 plan 里没有字段（schema 不许加），只能落在 `prompt` 里。
 
 ---
 
@@ -3026,7 +3075,9 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 references 必须有出处行、断开指针必须为零、合规关只能有一份、
 `video_clip` 有真通道（huashu-art-motion 代码渲染）且三处一致（skill / rules / 面板选项）、
 通道路由表按选题性质分流且画幅只从 `formAspect` 映射、
-video-canvas 的四处静默失败点不许被写松。
+video-canvas 的四处静默失败点不许被写松、
+带货 AIGC 的风格路由必须在模板里且被 `ops-produce` 的 `video_aigc` 指向、
+口播的创作判据只能有一份（模板里那份是指针，不许是副本）。
 
 **改 sino 文档后 MUST 跑**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`
 
