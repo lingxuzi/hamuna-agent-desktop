@@ -2497,7 +2497,12 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // deconstruction + copy analysis) and `ops settings` now prints the viral
 // threshold. An installed CLI without it rejects `ops add hit` outright, and
 // prints settings that hide the thresholds the user set in the panel.
-const CLI_VERSION: &str = "94";
+// 96: `vc i2v` exposes first-frame video generation (one image = start frame,
+// two = start/end). Multi-shot continuity has no other path: the previous shot's
+// last frame is the next shot's first frame. Without this verb an installed CLI
+// can only do `t2v`, so a storyboard of separate shots cannot be chained and the
+// agent silently falls back to unrelated clips.
+const CLI_VERSION: &str = "96";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2866,7 +2871,12 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // posts with their deconstruction and copy analysis. Without the doc, agents
 // collecting hits have no command and fall back to writing them into `topics`,
 // where they mix with our own content ideas.
-const SYSTEM_SKILLS_VERSION: &str = "122";
+// 124: `hamuna-cli` documents `vc i2v` (first-frame video) and the
+// `references/production-sequence.md` storyboard flow. The old doc said "the
+// platform has no i2v" — true only for the agnes video model, not the platform.
+// Installed copies carrying that line would keep storyboards on `t2v` and
+// silently lose shot-to-shot continuity.
+const SYSTEM_SKILLS_VERSION: &str = "124";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3657,8 +3667,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "94");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "122");
+        assert_eq!(CLI_VERSION, "95");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "123");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

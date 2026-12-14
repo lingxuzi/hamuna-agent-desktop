@@ -44,6 +44,7 @@ function stateWithHits(): OpsState {
         why: '同样做入门装备实测',
         evidence: '',
         source: 'user',
+        tier: 'role',
         createdAt: '2026-11-16T00:00:00.000Z',
         updatedAt: '2026-11-16T00:00:00.000Z',
       },

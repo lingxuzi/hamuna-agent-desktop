@@ -18,7 +18,7 @@
  * - 「档案」= 本页抽屉（只读展示该 Agent 的配置与方向）
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Sparkles, Users, X } from 'lucide-react';
 
@@ -56,6 +56,34 @@ interface TalentMarketProps {
 
 /** 名册筛选维度 —— 全部是配置里真有的字段，没有「职能」这种 Agent 上不存在的分类。 */
 type FilterKey = 'all' | 'on' | 'off' | 'builtin' | 'own';
+
+/**
+ * 名册一行的宽度账。行里三样东西抢宽度：固定的格子、方向标签、定位句。
+ *
+ * - 固定格：徽标(46) + 姓名(190) + 状态(24) + 操作(148) + 5 个间距(80)
+ *   + 行内边距(32) = 520。这部分永远不缩。
+ * - 方向标签：CSS 里 max-w-[30%]，最多吃行宽的 30%。
+ * - 定位句：flex-1 吃剩下的，是这句话存在的理由 —— 但它排在最后退让。
+ *
+ * 宽度不够时的退让顺序：定位句先换到下一行，再砍方向标签。
+ */
+const ROW_FIXED_CELLS = 520;
+const PILLARS_MAX_RATIO = 0.3;
+/** 定位句留在主线上时至少要有的宽度（≈17 个汉字），窄于此就换行。 */
+const DUTY_MIN_WIDTH = 250;
+/** 名册一行的最小可用宽：固定格 + 定位句底线（方向标签先让位）。 */
+const ROSTER_MIN_WIDTH = ROW_FIXED_CELLS + DUTY_MIN_WIDTH;
+
+/** 右栏宽与两栏间距 —— 与 index.css 里 .talent-layout 的 304px / gap 32 一致，改那边要改这里。 */
+const SIDE_COLUMN_WIDTH = 304;
+const COLUMN_GAP = 32;
+
+/**
+ * 左右排列时页面内容盒至少要有的宽度：名册那栏(770) + 右栏(304) +
+ * 两栏间距(32) = 1106。窄于此就上下排列 —— 名册那栏窄到一行读不下去时，
+ * 不如把整块内容给它，右栏挪到下面。
+ */
+const SIDE_BY_SIDE_MIN_WIDTH = ROSTER_MIN_WIDTH + SIDE_COLUMN_WIDTH + COLUMN_GAP;
 
 interface RosterEntry {
     agent: AgentConfig;
@@ -414,6 +442,58 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
     // 也是空的，只按 counts 判会让这块在启动瞬间闪一下再被真实数据顶掉。
     const isColdStart = !isLoading && counts.all === 0;
 
+    // 两栏的拆分点量的是「这一页真正能分给两栏的宽度」，不是窗口宽度：全局
+    // 侧栏会占掉 56–320px，视口宽度里含着这块 —— 侧栏一展开、页面被挤窄，
+    // 视口断点还没到，右栏就照样横着摆，把名册压到定位句塌成 0 宽。
+    // 宽度变化不重渲染（改 class 而不改 state），否则拖窗口时整页名单跟着重画。
+    const layoutRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const element = layoutRef.current;
+        if (!element) return;
+
+        const apply = (contentWidth: number) => {
+            const stacked = contentWidth < SIDE_BY_SIDE_MIN_WIDTH;
+            element.classList.toggle('talent-layout-stacked', stacked);
+
+            // 名册一行的实际宽度：左右排列时是名册那栏（内容宽 - 右栏 - 间距），
+            // 上下排列时整块内容都是它的。
+            const rowWidth = stacked
+                ? contentWidth
+                : contentWidth - SIDE_COLUMN_WIDTH - COLUMN_GAP;
+            // 方向标签最多吃 30%，留给固定格和定位句的是那 70%。
+            const room = rowWidth * (1 - PILLARS_MAX_RATIO);
+            // 定位句在主线上放不下就换到下一行：一行扫过去比的是人，不是这句定位。
+            element.classList.toggle('talent-rows-compact', room < ROW_FIXED_CELLS + DUTY_MIN_WIDTH);
+            // 方向标签是加料：连它都塞不下就先砍它。
+            element.classList.toggle('talent-rows-tight', room < ROW_FIXED_CELLS);
+        };
+
+        // 内容盒宽度（去掉左右 padding）= 两栏真正能分到的宽度。
+        const measure = () => {
+            const style = getComputedStyle(element);
+            // `|| 0`：拿不到 padding 时（无样式表的环境）按 0 算，别让 NaN 把整条判断废掉。
+            const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+            apply(element.clientWidth - padding);
+        };
+
+        measure();
+
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', measure);
+            return () => window.removeEventListener('resize', measure);
+        }
+
+        const observer = new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (entry) apply(entry.contentRect.width);
+        });
+        observer.observe(element);
+        return () => observer.disconnect();
+        // isColdStart 变了会改 className —— React 重写 class 属性时会把这里手动
+        // 加的 stacked 类抹掉，所以跟着它重跑一次。
+    }, [isColdStart]);
+
     // 抽屉：按被点的人读一次该工作区的台账（方向）。
     const openProfile = useCallback(async (entry: RosterEntry) => {
         setDrawerEntry(entry);
@@ -484,11 +564,16 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
 
             {/* 两栏：名册 + 定时任务时间轴。布局用 .talent-layout（index.css）而不是
                 Tailwind 断点 —— 断点依赖 CSS 视口宽度，实测它和窗口宽度对不上时
-                右栏会被推到窗口外而不是折到下方。
+                右栏会被推到窗口外而不是折到下方。窄了改上下排列这件事也不交给
+                视口断点：上面那个 effect 量的是这一页自己的宽度，侧栏占掉多少
+                都算进去了。
                 冷启动时右栏不渲染：一个 Agent 都没有的时候，「定时任务执行 /
                 还没有记录」占掉三分之一宽度，却没有任何东西可看，反而把「先招
                 一个人」挤窄。 */}
-            <div className={isColdStart ? 'talent-layout talent-layout-coldstart' : 'talent-layout'}>
+            <div
+                ref={layoutRef}
+                className={isColdStart ? 'talent-layout talent-layout-coldstart' : 'talent-layout'}
+            >
                 {/* 名册 */}
                 <section data-talent-main aria-label={t('talent.title')}>
                     {/* 筛选条在冷启动时没有意义：一个筛选项、计数全 0，
@@ -522,8 +607,8 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                         顶在左上角留一大片空），横向保持与页头「团队」同一条左缘 ——
                         居中会把它推离页头，读起来像另一个页面。 */}
                     <div className={isColdStart
-                        ? 'flex min-h-0 flex-1 flex-col justify-center overflow-y-auto pb-10'
-                        : 'flex min-h-0 flex-1 flex-col overflow-y-auto pb-6'}>
+                        ? 'talent-roster flex min-h-0 flex-1 flex-col justify-center overflow-y-auto pb-10'
+                        : 'talent-roster flex min-h-0 flex-1 flex-col overflow-y-auto pb-6'}>
                         {isColdStart ? (
                             <ColdStartTemplates
                                 templates={PRESET_TEMPLATES}

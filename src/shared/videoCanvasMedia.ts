@@ -42,7 +42,11 @@ export interface VideoCanvasTask {
 export interface VideoCanvasAsset {
   id: number;
   kind: 'image' | 'video' | 'audio';
-  /** 稳定地址 `{站点}/files/<key>`，永不过期；带 `?v=thumb` / `?v=poster` 取变体。 */
+  /**
+   * **绝对**地址 `https://<站点>/files/<key>`，永不过期；带 `?v=thumb` /
+   * `?v=poster` 取变体。平台默认只返回相对路径，sidecar 在
+   * `listRecentAssets` 里用站点根补齐 —— 下游不要再按相对路径处理。
+   */
   url: string;
   width: number;
   height: number;

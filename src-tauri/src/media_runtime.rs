@@ -51,14 +51,28 @@ const DOWNLOAD_PATH_PREFIX: &str = "/runtimes/media/";
 const RUNTIME_VERSION: &str = env!("HAMUNA_MEDIA_RUNTIME_VERSION");
 const RUNTIME_ARTIFACTS_JSON: &str = env!("HAMUNA_MEDIA_RUNTIME_ARTIFACTS");
 
-/// 700MB 在百兆宽带上 ~1min。给够余量，但别无限等：卡死的连接必须能失败。
-const PREFERRED_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+/// **停滞**超时，不是总超时：两次收到数据之间超过这么久就判卡死。
+///
+/// 用停滞而不是总时长，是因为总时长必然二选一：要么短到弱网下正常慢速下载被
+/// 砍掉，要么长到「代理配错」时用户干等十分钟才看到报错。停滞超时同时解决
+/// 两头 —— 代理不通时 30s 就转直连，慢速但活着的连接不被打断。
+const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// 单次尝试的总预算（兜底「每秒几个字节」的僵尸连接）。546MB / 20min ≈ 455KB/s，
+/// 低于这个速度的连接本来就该重来；而续传让跨尝试的进度不丢，所以砍掉不亏。
+const ATTEMPT_BUDGET: Duration = Duration::from_secs(20 * 60);
+
+/// 重试次数。代理链路只给 1 次：它更像「配置对不对」的一次性判断，失败就转
+/// 直连（`.part` 保留，直连从断点续）。直连是主力链路，给 3 次。
+const PROXY_ATTEMPTS: u32 = 1;
+const DIRECT_ATTEMPTS: u32 = 3;
+/// 退避基数：第 n 次失败后等 `n * RETRY_BACKOFF`。
+const RETRY_BACKOFF: Duration = Duration::from_secs(3);
 
 /// 安装锁的两档时间。**timeout 必须大于 stale** —— 回收只在锁龄超过 stale 后
 /// 发生，等待窗口比它短就永远等不到回收。细节见 `install_locked` 里的注释。
 const INSTALL_LOCK_TIMEOUT: Duration = Duration::from_secs(90);
 const INSTALL_LOCK_STALE: Duration = Duration::from_secs(60);
-const DIRECT_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// 条目数上限。实测 payload 数万条目（几百个 wheels + chromium 的文件树），
@@ -445,92 +459,205 @@ impl ProgressThrottle {
     }
 }
 
+/// **不设 client 级 `.timeout()`**：那是对整个请求（含 body）的总时长限制，
+/// 和「停滞超时」互斥 —— 设短了砍掉慢速正常下载，设长了代理配错时干等。
+/// 时间约束全部交给 `IDLE_TIMEOUT`（停滞）+ `ATTEMPT_BUDGET`（单次上限）。
+///
 /// `reqwest::Client::new()` 被 clippy 封禁（系统代理会拦 localhost），这里本来就
 /// 走 `proxy_config` 的 builder；`allow` 是为了 builder 那行在别的规则下不误报。
 #[allow(clippy::disallowed_methods)]
-fn external_http_client(timeout: Duration) -> Result<reqwest::Client, String> {
-    let builder = reqwest::Client::builder()
-        .timeout(timeout)
-        .connect_timeout(CONNECT_TIMEOUT);
+fn external_http_client() -> Result<reqwest::Client, String> {
+    let builder = reqwest::Client::builder().connect_timeout(CONNECT_TIMEOUT);
     crate::proxy_config::build_client_with_proxy(builder)
         .map_err(|e| format!("[media-runtime] 构建 HTTP 客户端失败: {e}"))
 }
 
 #[allow(clippy::disallowed_methods)]
-fn direct_http_client(timeout: Duration) -> Result<reqwest::Client, String> {
+fn direct_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(timeout)
         .connect_timeout(CONNECT_TIMEOUT)
         .build()
         .map_err(|e| format!("[media-runtime] 构建直连客户端失败: {e}"))
 }
 
-async fn download_to_file(
+/// `bytes 1024-546199274/546199275` → `1024`。纯函数，便于单测。
+fn parse_content_range_start(raw: &str) -> Option<u64> {
+    raw.strip_prefix("bytes ")?.split('-').next()?.parse().ok()
+}
+
+/// `Content-Range: bytes 1024-546199274/546199275` → `1024`。
+fn content_range_start(resp: &reqwest::Response) -> Option<u64> {
+    parse_content_range_start(
+        resp.headers()
+            .get(reqwest::header::CONTENT_RANGE)?
+            .to_str()
+            .ok()?,
+    )
+}
+
+/// 整文件 sha256。续传时增量哈希状态无法跨进程恢复，所以只能收完后重算一遍
+/// （顺序读 546MB 约 1~2s，相比重传整段可以忽略）。
+fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
+    let file = File::open(path).map_err(|e| format!("[media-runtime] 无法打开 {}: {e}", path.display()))?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut BufReader::with_capacity(1 << 20, file), &mut hasher)
+        .map_err(|e| format!("[media-runtime] 读取 {} 失败: {e}", path.display()))?;
+    let actual = format!("{:x}", hasher.finalize());
+    if actual != expected {
+        // 内容不对就别留着 —— 否则下一次会在坏数据上「续传」出一个同样坏的完整文件。
+        let _ = fs::remove_file(path);
+        return Err(format!(
+            "[media-runtime] sha256 不匹配：期望 {expected}，实得 {actual}"
+        ));
+    }
+    Ok(())
+}
+
+/// 把 `.part` 补齐到锁文件大小，然后校验 sha256。可重入：文件已完整就直接校验。
+///
+/// **为什么要续传**：载荷 546MB，弱网下一次传完的概率很低；而 R2 支持
+/// `Accept-Ranges: bytes`（实测 206）。断了从断点接着要，比从 0 重传省掉整段。
+async fn download_once(
     client: &reqwest::Client,
     url: &str,
-    path: &Path,
-    timeout: Duration,
+    part: &Path,
     artifact: &MediaArtifact,
     throttle: &mut ProgressThrottle,
 ) -> Result<(), String> {
     validate_download_url(url)?;
-    tokio::time::timeout(timeout, async {
-        let mut resp = client
-            .get(url)
+
+    let mut offset = fs::metadata(part).map(|m| m.len()).unwrap_or(0);
+    if offset > artifact.size_bytes {
+        // 比锁文件还大：不是同一份载荷（或上一次写坏了），别在垃圾上续。
+        let _ = fs::remove_file(part);
+        offset = 0;
+    }
+
+    if offset < artifact.size_bytes {
+        let mut request = client.get(url);
+        if offset > 0 {
+            request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+        }
+        let mut resp = request
             .send()
             .await
-            .map_err(|e| format!("[media-runtime] 请求失败: {e}"))?
-            .error_for_status()
-            .map_err(|e| format!("[media-runtime] 下载失败: {e}"))?;
-        // CDN 会给 Content-Length；给了就必须和锁文件一致，尽早失败，别下完 700MB 才发现。
+            .map_err(|e| format!("[media-runtime] 请求失败: {e}"))?;
+
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(format!("[media-runtime] 下载失败: HTTP {status}"));
+        }
+        let resuming = status == reqwest::StatusCode::PARTIAL_CONTENT;
+
+        // Content-Length 是**本次**要收的字节数：续传时是剩余量，不是总量。
+        // 只有从头下（offset=0 或服务端忽略 Range）才能直接和锁文件比。
         if let Some(len) = resp.content_length() {
-            if len != artifact.size_bytes {
+            let expected = artifact.size_bytes - if resuming { offset } else { 0 };
+            if len != expected {
                 return Err(format!(
-                    "[media-runtime] 远端体积 {} 与锁文件 {} 不一致",
-                    len, artifact.size_bytes
+                    "[media-runtime] 远端体积 {len} 与预期 {expected} 不一致"
                 ));
             }
         }
-        let mut file = File::create(path)
-            .map_err(|e| format!("[media-runtime] 无法创建 {}: {e}", path.display()))?;
-        let mut hasher = Sha256::new();
-        let mut total = 0u64;
-        throttle.downloading(0);
-        while let Some(chunk) = resp
-            .chunk()
-            .await
-            .map_err(|e| format!("[media-runtime] 读取响应失败: {e}"))?
-        {
+
+        let mut file = if resuming {
+            let start = content_range_start(&resp)
+                .ok_or_else(|| "[media-runtime] 206 响应缺少合法的 Content-Range".to_string())?;
+            if start != offset {
+                let _ = fs::remove_file(part);
+                return Err(format!(
+                    "[media-runtime] 续传起点不符：本地 {offset}，服务端 {start}"
+                ));
+            }
+            fs::OpenOptions::new()
+                .append(true)
+                .open(part)
+                .map_err(|e| format!("[media-runtime] 无法打开 {}: {e}", part.display()))?
+        } else {
+            // 200 = 服务端忽略了 Range（或本来就没断点），只能从头写。
+            offset = 0;
+            File::create(part)
+                .map_err(|e| format!("[media-runtime] 无法创建 {}: {e}", part.display()))?
+        };
+
+        let mut total = offset;
+        throttle.downloading(total);
+        loop {
+            let chunk = match tokio::time::timeout(IDLE_TIMEOUT, resp.chunk()).await {
+                // 停滞超时不是「下载失败」而是「这条连接死了」—— .part 已落盘，
+                // 上层重试会从断点续，所以这里直接返回错误是对的。
+                Err(_) => {
+                    return Err(format!(
+                        "[media-runtime] 下载停滞：{}s 没收到数据",
+                        IDLE_TIMEOUT.as_secs()
+                    ))
+                }
+                Ok(Ok(Some(chunk))) => chunk,
+                Ok(Ok(None)) => break,
+                Ok(Err(e)) => return Err(format!("[media-runtime] 读取响应失败: {e}")),
+            };
             total += chunk.len() as u64;
             if total > artifact.size_bytes {
                 return Err("[media-runtime] 下载体积超出锁文件上限".to_string());
             }
-            hasher.update(&chunk);
             file.write_all(&chunk)
                 .map_err(|e| format!("[media-runtime] 写盘失败: {e}"))?;
             throttle.downloading(total);
         }
         file.sync_all()
             .map_err(|e| format!("[media-runtime] fsync 失败: {e}"))?;
+
         if total != artifact.size_bytes {
             return Err(format!(
-                "[media-runtime] 下载体积 {} 与锁文件 {} 不一致",
-                total, artifact.size_bytes
+                "[media-runtime] 下载体积 {total} 与锁文件 {} 不一致",
+                artifact.size_bytes
             ));
         }
-        let actual = format!("{:x}", hasher.finalize());
-        if actual != artifact.sha256 {
-            return Err(format!(
-                "[media-runtime] sha256 不匹配：期望 {}，实得 {actual}",
-                artifact.sha256
-            ));
+    }
+
+    verify_sha256(part, &artifact.sha256)
+}
+
+/// 在一条链路上重试 `download_once`。每次重试都从 `.part` 当前长度续传，
+/// 所以「下到 80% 断了」不会归零。
+async fn fetch_with_retry(
+    client: &reqwest::Client,
+    url: &str,
+    part: &Path,
+    artifact: &MediaArtifact,
+    throttle: &mut ProgressThrottle,
+    label: &str,
+    attempts: u32,
+) -> Result<(), String> {
+    let mut last = String::new();
+    for attempt in 1..=attempts {
+        match tokio::time::timeout(
+            ATTEMPT_BUDGET,
+            download_once(client, url, part, artifact, throttle),
+        )
+        .await
+        {
+            Ok(Ok(())) => return Ok(()),
+            Ok(Err(err)) => last = err,
+            Err(_) => {
+                last = format!(
+                    "[media-runtime] 单次尝试超过 {} 分钟",
+                    ATTEMPT_BUDGET.as_secs() / 60
+                )
+            }
         }
-        Ok(())
-    })
-    .await
-    .map_err(|_| "[media-runtime] 下载超时".to_string())?
+        if attempt < attempts {
+            let backoff = RETRY_BACKOFF * attempt;
+            ulog_warn!(
+                "[media-runtime] {label} 第 {attempt} 次失败，{}s 后续传: {last}",
+                backoff.as_secs()
+            );
+            tokio::time::sleep(backoff).await;
+        }
+    }
+    Err(last)
 }
 
 /// 下载（首选代理 → 直连回退）→ 解包到 staging → 原子 rename 发布。
@@ -543,58 +670,60 @@ fn download_and_publish(
     throttle: &mut ProgressThrottle,
 ) -> Result<(), String> {
     let url = download_url(platform);
-    let archive = root.join(format!(".download-{RUNTIME_VERSION}-{platform}.tar.zst"));
+    // `.part` 而不是「临时文件」：它跨尝试、跨进程都是有效状态，断了就续。
+    let part = root.join(format!(".download-{RUNTIME_VERSION}-{platform}.tar.zst.part"));
 
     runtime_handle
         .block_on(async {
-            let preferred_err = match external_http_client(PREFERRED_DOWNLOAD_TIMEOUT) {
-                Ok(client) => match download_to_file(
+            // 代理链路失败**不删** .part —— 直连要从同一个断点接着续。
+            let preferred_err = match external_http_client() {
+                Ok(client) => match fetch_with_retry(
                     &client,
                     &url,
-                    &archive,
-                    PREFERRED_DOWNLOAD_TIMEOUT,
+                    &part,
                     artifact,
                     throttle,
+                    "代理链路",
+                    PROXY_ATTEMPTS,
                 )
                 .await
                 {
                     Ok(()) => return Ok(()),
                     Err(e) => {
-                        ulog_warn!("[media-runtime] 代理链路下载失败，改直连重试: {e}");
+                        ulog_warn!("[media-runtime] 代理链路下载失败，改直连续传: {e}");
                         Some(e)
                     }
                 },
                 Err(e) => Some(e),
             };
-            let _ = fs::remove_file(&archive);
-            let client = direct_http_client(DIRECT_DOWNLOAD_TIMEOUT)?;
-            download_to_file(
+            let client = direct_http_client()?;
+            fetch_with_retry(
                 &client,
                 &url,
-                &archive,
-                DIRECT_DOWNLOAD_TIMEOUT,
+                &part,
                 artifact,
                 throttle,
+                "直连",
+                DIRECT_ATTEMPTS,
             )
             .await
             .map_err(|e| match preferred_err {
                 Some(first) => format!("{first}; 直连: {e}"),
                 None => e,
             })
-        })
-        .inspect_err(|_| {
-            let _ = fs::remove_file(&archive);
         })?;
 
     throttle.phase("extracting");
     let staging = root.join(format!(".staging-{RUNTIME_VERSION}-{platform}"));
     let _ = remove_any(&staging);
-    let extract_result = extract_archive(&archive, &staging, artifact);
-    let _ = fs::remove_file(&archive);
+    let extract_result = extract_archive(&part, &staging, artifact);
     if let Err(err) = extract_result {
         let _ = remove_any(&staging);
+        // **保留 `.part`**：解包失败多半是磁盘满 / 权限问题，不是归档坏了。
+        // 重解一次比重下 546MB 便宜得多；下次进来会先校验 sha256 再解。
         return Err(err);
     }
+    let _ = fs::remove_file(&part);
 
     let marker = InstalledMarker {
         version: RUNTIME_VERSION.to_string(),
@@ -659,13 +788,17 @@ fn remove_any(path: &Path) -> std::io::Result<()> {
     }
 }
 
+/// 只清 `.staging-*`（半截解包目录，无法续用）。
+///
+/// **`.download-*.part` 不能删** —— 它是续传状态。以前这里连 `.download-*` 一起删，
+/// 导致每次点「下载」都从 0 重传 546MB；弱网下这就是「永远下不完」的直接原因。
 fn cleanup_abandoned(root: &Path) {
     let Ok(entries) = fs::read_dir(root) else {
         return;
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(".staging-") || name.starts_with(".download-") {
+        if name.starts_with(".staging-") {
             let _ = remove_any(&entry.path());
         }
     }
@@ -1031,6 +1164,45 @@ mod tests {
             "download_url 产出的地址必须能通过自己的白名单: {url}"
         );
         assert!(url.starts_with("https://"));
+    }
+
+    /// 续传起点的解析必须严格：解析错的起点会让服务端从错误偏移返回数据，
+    /// 拼出来的归档 sha256 必然不匹配（用户看到的是「下载失败」）。
+    #[test]
+    fn content_range_start_parses_only_well_formed_headers() {
+        assert_eq!(
+            parse_content_range_start("bytes 1024-546199274/546199275"),
+            Some(1024)
+        );
+        assert_eq!(parse_content_range_start("bytes 0-99/*"), Some(0));
+        assert_eq!(parse_content_range_start("1024-546199274/546199275"), None);
+        assert_eq!(parse_content_range_start("bytes abc-1/2"), None);
+        assert_eq!(parse_content_range_start("bytes -1/2"), None);
+    }
+
+    /// `.part` 是续传状态，**cleanup 不能删**。
+    ///
+    /// 2026-12 的实测故障：`cleanup_abandoned` 把 `.download-*` 当垃圾清掉，
+    /// 于是每次点「下载」都从 0 重传 546MB —— 弱网下永远下不完。
+    #[test]
+    fn cleanup_keeps_resume_state_but_drops_staging() {
+        let root = std::env::temp_dir().join(format!(
+            "hamuna-media-cleanup-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let part = root.join(".download-1.0.0-r3-win32-x64.tar.zst.part");
+        let staging = root.join(".staging-1.0.0-r3-win32-x64");
+        fs::write(&part, b"partial").unwrap();
+        fs::create_dir_all(&staging).unwrap();
+
+        cleanup_abandoned(&root);
+
+        assert!(part.is_file(), ".part 是续传状态，cleanup 不能删");
+        assert!(!staging.exists(), "半截 staging 必须清掉");
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

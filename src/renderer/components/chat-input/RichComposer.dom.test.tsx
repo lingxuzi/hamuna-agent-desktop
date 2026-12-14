@@ -169,6 +169,45 @@ describe('RichComposer', () => {
     );
   });
 
+  it('pastes plain text with its line breaks intact', () => {
+    // The clipboard from a web page carries text/html too. Letting the browser
+    // insert it turns `<div>第一行</div><div>第二行</div>` into "第一行第二行" —
+    // the line breaks live in the tags, not in textContent. Paste must read
+    // the plain payload instead.
+    const onChange = vi.fn();
+    render(<RichComposer value="x" onChange={onChange} facadeRef={createRef()} placeholder="p" />);
+    const root = editor();
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    range.collapse(false);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const clipboardData = {
+      getData: (type: string) => (type === 'text/plain' ? '第一行\n第二行' : '<div>第一行</div><div>第二行</div>'),
+      items: [],
+    };
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+    fireEvent(root, event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onChange).toHaveBeenCalledWith('x第一行\n第二行', 8);
+  });
+
+  it('lets a file paste through to the caller', () => {
+    const onChange = vi.fn();
+    const onPaste = vi.fn((e: React.ClipboardEvent) => e.preventDefault());
+    render(
+      <RichComposer value="" onChange={onChange} onPaste={onPaste} facadeRef={createRef()} placeholder="p" />,
+    );
+    const clipboardData = { getData: () => 'ignored', items: [] };
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+    fireEvent(editor(), event);
+    expect(onPaste).toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('keeps the caret after the chip when the value changes programmatically', () => {
     const facade = createRef<ComposerFacade>();
     const { container, rerender } = render(

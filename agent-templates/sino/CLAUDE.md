@@ -83,7 +83,7 @@ hamuna ops remove <kind> --id <id>
 | `rule` | `--name`、`--rule` | `--source`、`--status`、`--confidence`、`--basis`、`--sampled-count`、`--sampled-at`、`--evidence`、`--gap`（重复）、`--evidence-bar`（JSON 重复） |
 | `account` | `--platform` | 只有 `--display-name`。`loginState` 不在白名单——登录态的真值在浏览器 cookie 里，我说了不算 |
 | `clue` | `--platform`、`--comment-id` | `--origin`（`own` 缺省 / `benchmark`）、`--benchmark-id`（`origin=benchmark` 时必填）、`--source-url`、`--asset-id`、`--parent-comment-id`、`--author-uid`、`--author-name`、`--content` / `--content-file`、`--intent`、`--status`、`--note` |
-| `benchmark` | `--platform`、`--profile-url` | `--name`、`--why` / `--why-file`、`--evidence` / `--evidence-file`、`--source user\|agent` |
+| `benchmark` | `--platform`、`--profile-url` | `--name`、`--why` / `--why-file`、`--evidence` / `--evidence-file`、`--source user\|agent`、`--tier role\|partner\|reference` |
 | `material` | `--path` | `--note` / `--note-file`、`--brief` / `--brief-file`。文件名从 `path` 末段推，`noteSource` 由写入门定，都不给传 |
 | `run` | 无 | `--platform`、`--goal` / `--goal-file`、`--sampled-at`、`--run-source`（JSON，每轮最多 5 条，缺 `url` 当场拒）、`--conclusion` / `--conclusion-file`、`--blocked-on` / `--blocked-on-file` |
 
@@ -169,6 +169,8 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 
 - 用户直接给的 → 直接记（`source: user`）。
 - **我找的候选要用户点头才落库**（`source: agent`）—— 方向是策略，对标是策略的参照系。
+- 每条标一档（`--tier`）：`partner` 同量级可直接抄、`role` 可仿动作与结构、`reference`
+  只看趋势。下游读到 `reference` 不许仿它的选题和封面。
 
 冷启动时这一格是空的，方向定完就该填上（`ops-benchmark`）。没有对标账号，选题会退化成凭空想。
 

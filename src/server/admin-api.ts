@@ -820,11 +820,11 @@ export async function handleMcpOAuthRevoke(payload: { id: string }): Promise<Adm
 // video-canvas Handlers (CLI / Agent-facing)
 // ---------------------------------------------------------------------------
 //
-// 这一组存在的理由：Agent 的生成脚本（sino 的 video-canvas.mjs）以前自己读写
-// `.config/video-canvas.json` 并自己 refresh。refresh token 轮换后旧的一对立刻失效，
-// 于是 App 的 Global Sidecar 和脚本会每小时互相撤销一次对方刚拿到的令牌。
-// 现在凭据只有 Sidecar 一份，脚本经 `hamuna video-canvas token` 拿到的是
-// **已经可用的 Bearer**（Sidecar 会在快过期时先 refresh 再返回），脚本自己不存令牌。
+// 这一组存在的理由：Agent 的生成脚本（sino 的 `video-canvas.mjs`，2026-12-13 退役）
+// 以前自己读写 `.config/video-canvas.json` 并自己 refresh。refresh token 轮换后旧的
+// 一对立刻失效，于是 App 的 Global Sidecar 和脚本会每小时互相撤销一次对方刚拿到的令牌。
+// 现在凭据只有 Sidecar 一份，Agent 经 `hamuna vc token` 拿到的是
+// **已经可用的 Bearer**（Sidecar 会在快过期时先 refresh 再返回），调用方自己不存令牌。
 
 export async function handleVideoCanvasStatus(): Promise<AdminResponse> {
   try {
@@ -994,6 +994,82 @@ export async function handleVideoCanvasActivity(payload: { tz?: unknown }): Prom
     return { success: true, data: await getActivity(tz) };
   } catch (err) {
     return { success: false, error: `video-canvas activity failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+/**
+ * 上传参考素材，返回平台的数字 id。
+ *
+ * CLI 的 `vc i2i` / `vc omni` 必须先走这一步：平台不认工作区路径，
+ * 传路径的报错读起来像「模型不支持参考图」。
+ */
+export async function handleVideoCanvasUpload(payload: { path?: unknown }): Promise<AdminResponse> {
+  if (typeof payload.path !== 'string' || !payload.path.trim()) {
+    return { success: false, error: '缺文件路径（hamuna vc upload <path>）' };
+  }
+  try {
+    const { uploadVideoCanvasAsset } = await import('./video-canvas');
+    return { success: true, data: await uploadVideoCanvasAsset(payload.path) };
+  } catch (err) {
+    return { success: false, error: `video-canvas upload failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+/**
+ * 提交一次生成（文生图 / 图生图 / 文生视频 / 参考图生视频）。
+ *
+ * 四种能力是一条平台接口；op 合法性在这里拦一次，
+ * 让 CLI 在没起网络之前就知道 `--op i2i` 配 `--kind image` 是错的。
+ */
+export async function handleVideoCanvasGenerate(payload: {
+  kind?: unknown;
+  op?: unknown;
+  prompt?: unknown;
+  model?: unknown;
+  images?: unknown;
+  params?: unknown;
+  key?: unknown;
+}): Promise<AdminResponse> {
+  const { generateInputError, createVideoCanvasTask } = await import('./video-canvas');
+  const kind = typeof payload.kind === 'string' ? payload.kind : '';
+  const op = typeof payload.op === 'string' ? payload.op : '';
+  const prompt = typeof payload.prompt === 'string' ? payload.prompt : '';
+  // 原样交给校验：先过滤的话，传路径会被悄悄丢掉，最后只报「缺参考图」，
+  // 掩盖了真正的错因（平台要的是 upload 打印的数字 id）。
+  const images = Array.isArray(payload.images) ? payload.images : [];
+  const rawParams = payload.params && typeof payload.params === 'object' && !Array.isArray(payload.params)
+    ? payload.params as Record<string, unknown>
+    : {};
+  const inputError = generateInputError({ kind, op, prompt, images, paramKeys: Object.keys(rawParams) });
+  if (inputError) return { success: false, error: inputError };
+  const imageIds = images as number[];
+
+  try {
+    const data = await createVideoCanvasTask({
+      kind: kind as 'image' | 'video',
+      op: op as Parameters<typeof createVideoCanvasTask>[0]['op'],
+      prompt,
+      modelId: typeof payload.model === 'string' ? payload.model : null,
+      images: imageIds,
+      params: rawParams,
+      idempotencyKey: typeof payload.key === 'string' ? payload.key : undefined,
+    });
+    return { success: true, data };
+  } catch (err) {
+    return { success: false, error: `video-canvas generate failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+export async function handleVideoCanvasTask(payload: { id?: unknown }): Promise<AdminResponse> {
+  const id = Number(payload.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return { success: false, error: '缺任务 id（hamuna vc poll <id>）' };
+  }
+  try {
+    const { getVideoCanvasTask } = await import('./video-canvas');
+    return { success: true, data: await getVideoCanvasTask(id) };
+  } catch (err) {
+    return { success: false, error: `video-canvas poll failed: ${err instanceof Error ? err.message : String(err)}` };
   }
 }
 
@@ -2465,6 +2541,55 @@ Examples:
   hamuna goal update --status complete
   hamuna goal update --status blocked`,
 
+  vc: `hamuna vc — The generation channel (video-canvas platform)
+
+Queries:
+  status                      Connection, base URL, selected models
+  credits                     Remaining credits
+  models --kind video|image   Models with their ops / reference support / params
+  token --json                Bearer for scripts; never printed in human mode
+  connect --base-url <url> / disconnect      Human-only OAuth steps
+
+Generate (same platform API, four named combinations):
+  t2i  --prompt …             text → image
+  i2i  --image <id> …         image → image (reference images required)
+  t2v  --prompt …             text → video
+  omni --image <id> …         reference image → video
+
+  upload <path>               Upload a reference file, prints its numeric id
+  poll <taskId> [--wait]      Status / outputs of one task
+  download <taskId> --out <dir>   Fetch the finished outputs
+
+Reference images — how the prompt points at them:
+  --image <id> is repeatable. The order you pass the ids is the order the
+  model sees: first id = 图 1, second = 图 2, and so on. Say each one's job
+  in the prompt itself, by that number:
+
+    "图 1：产品形状与材质参照，桌面纹理和卡扣结构以此为准；
+     图 2：场景氛围参照。把产品放进图 2 的营地场景里，晨光。"
+
+  - Enforced here, not per skill: the request is rejected when a passed image
+    has no 「图 N：角色」 label, when the numbers skip, or when the prompt
+    cites a 图 N that was not passed. An image passed but never mentioned
+    would be ignored; an image described in prose but never passed cannot be
+    seen, and the model invents a lookalike.
+  - i2v: one image is the start frame; two images with a clear start/end
+    meaning are read as first/last frame.
+  - Images must be uploaded first (hamuna vc upload <path> → numeric id);
+    a file path is rejected by the platform as "reference material not found".
+
+Common flags for the four generate verbs: --prompt-file <path> (multi-line
+text), --image <id> (repeatable, the id 'upload' printed), --model <key>
+(defaults to the model selected in Settings → Generation channel),
+--param k=v (repeatable), --key <idempotency-key>, --wait, --interval <sec>,
+--timeout <sec>, --out <dir>.
+
+stdout carries the task id (and later the output URLs / file paths);
+progress and credits go to stderr. Exit 2 = the task reached a failed
+terminal state; don't resubmit blindly — resubmitting spends credits again.`,
+
+  'video-canvas': `hamuna vc — see \`hamuna vc --help\` (same command).`,
+
   ops: `hamuna ops — Manage the operations ledger (ops/state.json)
 
 The ledger is the working memory of a creator workspace: what to make, what
@@ -3935,6 +4060,71 @@ export async function handleMediaConcat(payload: {
         ...result,
         output: relative(workspaceReal, result.output).split(sep).join('/'),
       },
+    };
+  } catch (error) {
+    if (error instanceof VideoConcatError) {
+      return { success: false, error: error.message, data: { status: error.status } };
+    }
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 抽帧（media frame）
+//
+// 多镜头续拍的接缝：上一段的末帧就是下一段 `vc i2v` 的首帧。没有这一步，
+// 每段只能各自生成，接起来是硬切 —— 人物、光线、机位全断。
+//
+// 和拼接同一套路径纪律，也同一个理由放 Sidecar：Agent 的 bash PATH 里没有
+// ffmpeg（随包那份只进 Sidecar 的 PATH）。
+// ---------------------------------------------------------------------------
+
+export async function handleMediaFrame(payload: {
+  workspace?: string;
+  input?: unknown;
+  output?: unknown;
+  at?: unknown;
+}): Promise<AdminResponse> {
+  const input = typeof payload.input === 'string' ? payload.input.trim() : '';
+  const output = typeof payload.output === 'string' ? payload.output.trim() : '';
+  if (!input) {
+    return { success: false, error: '缺输入文件（hamuna media frame <video> --out <image>）' };
+  }
+  if (!output) {
+    return { success: false, error: '缺输出路径（--out）' };
+  }
+  let at: 'first' | 'last' | number = 'last';
+  if (payload.at !== undefined && payload.at !== null && payload.at !== '') {
+    if (payload.at === 'first' || payload.at === 'last') {
+      at = payload.at;
+    } else {
+      const n = Number(payload.at);
+      if (!Number.isFinite(n) || n < 0) {
+        return { success: false, error: `--at 只接受 first / last / 秒数：${String(payload.at)}` };
+      }
+      at = n;
+    }
+  }
+
+  const { extractFrame, resolveWorkspaceMediaPath, VideoConcatError } = await import('./utils/videoConcat');
+  try {
+    const workspacePath = opsWorkspacePath(payload);
+    const workspaceReal = realpathSync(workspacePath);
+    const inputPath = resolveWorkspaceMediaPath(input, workspaceReal);
+    // 输出可以还不存在（要写），所以只校验父目录的 realpath —— 同 handleMediaConcat。
+    const outputCandidate = isAbsolute(output) || win32.isAbsolute(output)
+      ? output
+      : resolve(workspaceReal, output);
+    const outputDirReal = realpathSync(dirname(outputCandidate));
+    const relOut = relative(workspaceReal, outputDirReal);
+    if (relOut.startsWith('..') || isAbsolute(relOut)) {
+      return { success: false, error: `输出必须落在当前工作区内: ${output}` };
+    }
+    const outputReal = join(outputDirReal, basename(outputCandidate));
+    await extractFrame({ input: inputPath, output: outputReal, at });
+    return {
+      success: true,
+      data: { output: relative(workspaceReal, outputReal).split(sep).join('/') },
     };
   } catch (error) {
     if (error instanceof VideoConcatError) {

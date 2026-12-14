@@ -1,0 +1,670 @@
+/* ==========================================================================
+   HamunaAgent landing — 视觉语言直接借自产品自身的 hamuna-default 主题：
+   暖纸 / 墨 / 陶土。页面里每一张界面图都是真实运行的产品界面，
+   因此整页的装饰刻意压到最少，靠字号对比、细线和留白说话。
+   ========================================================================== */
+
+:root {
+  --paper: #faf6ee;
+  --paper-elevated: #fffcf7;
+  --paper-inset: #e8dccf;
+  --ink: #1c1612;
+  --ink-2: #2e2825;
+  --ink-muted: #6f6156;
+  --ink-subtle: #a69a90;
+  --accent: #c26d3a;
+  --accent-ink: #a2522a;
+  --accent-2: #7b8f6b;
+  --accent-cool: #2e6f5e;
+
+  --line: rgba(28, 22, 18, 0.10);
+  --line-strong: rgba(28, 22, 18, 0.20);
+
+  --night: #1a1614;
+  --night-elevated: #242018;
+  --night-ink: #e4dcd4;
+  --night-muted: #968a7e;
+  --night-line: rgba(228, 220, 212, 0.14);
+  --night-accent: #d4803f;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --shell: 1200px;
+  --pad: clamp(20px, 5vw, 64px);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+img { display: block; max-width: 100%; height: auto; }
+
+a { color: inherit; }
+
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; line-height: 1.18; }
+p { margin: 0; }
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 16px;
+  z-index: 100;
+}
+.skip-link:focus { left: 12px; top: 12px; }
+
+/* ── 通用排版件 ───────────────────────────────────────────── */
+
+.kicker,
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin: 0 0 20px;
+}
+.kicker--dark { color: var(--night-muted); }
+
+.h2 {
+  font-size: clamp(30px, 4.4vw, 46px);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+.h2--dark { color: var(--night-ink); }
+
+.lede {
+  margin-top: 22px;
+  font-size: 18px;
+  line-height: 1.72;
+  color: var(--ink-muted);
+  max-width: 46em;
+}
+.lede--dark { color: var(--night-muted); }
+
+/* ── 按钮：实心 = 墨底纸字，对比度拉满；描边 = 透明底 ────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 160ms var(--ease), background-color 160ms var(--ease),
+    border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.btn--sm { min-height: 38px; padding: 0 18px; font-size: 14px; border-radius: 8px; }
+.btn--solid {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 1px 2px rgba(28, 22, 18, 0.18);
+}
+.btn--solid:hover { background: var(--ink-2); transform: translateY(-2px); }
+.btn--ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.btn--ghost:hover { border-color: var(--ink); transform: translateY(-2px); }
+.btn:active { transform: translateY(0); }
+
+/* ── 顶部导航 ─────────────────────────────────────────────── */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: saturate(140%) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.nav__inner {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 14px var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.brand__mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  flex: none;
+}
+.nav__links {
+  display: flex;
+  gap: 26px;
+  margin-left: auto;
+  font-size: 15px;
+}
+.nav__links a {
+  color: var(--ink-muted);
+  text-decoration: none;
+  padding: 4px 0;
+  border-bottom: 1px solid transparent;
+  transition: color 150ms var(--ease), border-bottom-color 150ms var(--ease);
+}
+.nav__links a:hover { color: var(--ink); border-bottom-color: var(--line-strong); }
+
+/* ── 首屏：大字在左，解释与动作在右，真实界面整幅落在下方 ──── */
+
+.hero { padding-top: clamp(48px, 6.4vw, 84px); }
+
+.hero__copy {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 0 var(--pad);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(32px, 5vw, 88px);
+  align-items: end;
+}
+.hero__title {
+  font-size: clamp(42px, 5.9vw, 82px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+.hero__title em {
+  font-style: normal;
+  color: var(--accent-ink);
+}
+.hero__aside { padding-bottom: 6px; }
+.hero__lede {
+  max-width: 26em;
+  font-size: 18px;
+  line-height: 1.72;
+  color: var(--ink-muted);
+}
+.hero__actions {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.hero__meta {
+  margin-top: 18px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* 界面图统一装进同一个框：圆角 + 细边 + 投影。整页五张图共用这套容器语言。 */
+.hero__shot {
+  max-width: var(--shell);
+  margin: clamp(36px, 4.6vw, 64px) auto 0;
+  padding: 0 var(--pad);
+}
+.hero__frame {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--paper-elevated);
+  box-shadow: 0 1px 2px rgba(28, 22, 18, 0.05), 0 22px 56px -30px rgba(28, 22, 18, 0.30);
+}
+.hero__frame img { width: 100%; }
+/* 这张截图是宽幅裁切，底边会切在列表行中间；盖一层底色渐隐，读起来是「窗口还在往下」，
+   而不是「图被截断了」。 */
+.hero__frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 76px;
+  background: linear-gradient(to top, var(--paper-elevated) 18%, transparent);
+  pointer-events: none;
+}
+.hero__caption {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+/* ── 01 宣传片 ────────────────────────────────────────────── */
+
+.film {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: clamp(72px, 9vw, 128px) var(--pad) 0;
+}
+.film__head { max-width: 20em; }
+.film__player {
+  margin: clamp(28px, 3.6vw, 44px) 0 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  /* 视频四周留黑底：片子本身是浅底，但播放器控件与首帧加载期间
+     都需要一个确定的底色，白框会在慢网下闪一下。 */
+  background: var(--ink);
+  box-shadow: 0 1px 2px rgba(28, 22, 18, 0.05), 0 22px 56px -30px rgba(28, 22, 18, 0.30);
+}
+.film__player video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ── 02 一镜到底（滚动驱动） ──────────────────────────────── */
+
+.take { padding: clamp(72px, 10vw, 140px) 0 clamp(72px, 10vw, 140px); }
+.take__head {
+  max-width: var(--shell);
+  margin: 0 auto clamp(40px, 6vw, 72px);
+  padding: 0 var(--pad);
+  position: relative;
+}
+.take__head .h2 { max-width: 20em; }
+.skip {
+  display: inline-block;
+  margin-top: 24px;
+  padding: 9px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink-muted);
+  text-decoration: none;
+  transition: color 150ms var(--ease), border-color 150ms var(--ease);
+}
+.skip:hover { color: var(--ink); border-color: var(--ink); }
+
+.take__pin {
+  position: relative;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.take__track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+}
+
+/* 横向推进时，出画的内容不能被视口边缘硬切 —— 左右各盖一条纸色渐隐带，
+   文字与图片一起化成底色，读起来是「走过去」而不是「被裁掉」。
+   站点内容与页面锚线对齐（≥ 页边距），渐隐带只压在页边距以内，不碰静止内容。
+   用叠层而不是 mask：mask 在带 will-change 子层的容器上实测不生效。 */
+.take__pin::before,
+.take__pin::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: clamp(72px, 11vw, 176px);
+  z-index: 2;
+  pointer-events: none;
+}
+.take__pin::before {
+  left: 0;
+  background: linear-gradient(to right, var(--paper) 34%, transparent);
+}
+.take__pin::after {
+  right: 0;
+  background: linear-gradient(to left, var(--paper) 34%, transparent);
+}
+
+/* 每一站 = 一整屏：文案在上，真实界面图在下。
+   左右内边距与正文锚线（--shell 居中 + --pad）对齐，横向推进时内容不贴视口缘。 */
+.station {
+  width: 100vw;
+  height: 100vh;
+  padding: 0 max(var(--pad), calc((100vw - var(--shell)) / 2 + var(--pad)));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(24px, 3.4vh, 44px);
+  flex: none;
+}
+.station__copy { max-width: 34em; }
+/* 站号刻意不用 01/02/03：顶层段号已经占了这套数字，两级同形会指不清。 */
+.station__no {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent-ink);
+  margin-bottom: 12px;
+}
+.station__title { font-size: clamp(26px, 3vw, 36px); }
+.station__text {
+  margin-top: 14px;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+/* 图框跟着图自身比例走：定高会让窄图两侧空出白边，看起来像截图没铺满。
+   每站到站后画面是静止的，图高不同不会造成「同一屏里两张图错位」。 */
+.station__media {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-elevated);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(28, 22, 18, 0.05), 0 22px 56px -30px rgba(28, 22, 18, 0.30);
+}
+.station__media img {
+  max-width: 100%;
+  max-height: 60vh;
+  width: auto;
+  height: auto;
+}
+
+/* ── 02 装在同一个桌面里 ──────────────────────────────────── */
+
+.map {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: clamp(88px, 12vw, 168px) var(--pad);
+}
+.map__head { max-width: 34em; }
+.map__head .lede { font-size: 17px; }
+
+/* 主角是那张真实的设置页；六项能力退成贴着它的细线清单，不再用等权方框抢戏。 */
+.map__body {
+  margin-top: clamp(40px, 5.4vw, 76px);
+  display: grid;
+  grid-template-columns: 374px minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: start;
+}
+.map__shot {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--paper-elevated);
+  box-shadow: 0 1px 2px rgba(28, 22, 18, 0.05), 0 22px 56px -30px rgba(28, 22, 18, 0.30);
+}
+.map__shot img { width: 100%; }
+
+.map__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.map__item {
+  display: grid;
+  grid-template-columns: 11em minmax(0, 1fr);
+  gap: 8px 28px;
+  align-items: baseline;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.map__item h3 { font-size: 17px; letter-spacing: -0.01em; }
+.map__item p { font-size: 15px; line-height: 1.65; color: var(--ink-muted); }
+
+/* ── 04 内容运营（Sino + 运营面板） ──────────────────────────── */
+
+.ops {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: clamp(88px, 12vw, 168px) var(--pad);
+}
+.ops__head { max-width: 34em; }
+.ops__head .lede { font-size: 17px; }
+
+/* 面板的五个域：一条横线上的五格，不是五个等权方框。
+   它们是一个过程 —— 方向定下来，后面的自己往下走。 */
+.ops__flow {
+  position: relative;
+  list-style: none;
+  margin: clamp(34px, 4.4vw, 56px) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--line-strong);
+}
+.ops__flow li {
+  padding: 16px 18px 0 0;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+}
+.ops__flow li:first-child { color: var(--ink); }
+
+/* 一道自己往前走的扫光：Sino 不用你催，这道光就是它的「在跑」。
+   宽度 = 一格，translateX 400% = 四格，正好从方向走到复盘。 */
+.ops__flow::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 20%;
+  height: 2px;
+  background: var(--accent);
+  animation: ops-sweep 7s var(--ease) infinite;
+}
+@keyframes ops-sweep {
+  from { transform: translateX(0); }
+  to { transform: translateX(400%); }
+}
+
+/* 主角是那张真实的面板截图 —— 整屏宽，让顶栏那排页签读得出来。 */
+.ops__shot {
+  margin: clamp(40px, 5vw, 68px) 0 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--paper-elevated);
+  box-shadow: 0 1px 2px rgba(28, 22, 18, 0.05), 0 22px 56px -30px rgba(28, 22, 18, 0.30);
+}
+.ops__shot img { width: 100%; }
+.ops__caption {
+  margin: 18px 0 0;
+  max-width: 46em;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+/* ── 05 关灯之后 ──────────────────────────────────────────── */
+
+.night {
+  background: var(--night);
+  color: var(--night-ink);
+  padding: clamp(80px, 11vw, 152px) 0;
+}
+.night__inner { max-width: var(--shell); margin: 0 auto; padding: 0 var(--pad); }
+.night__copy { max-width: 40em; }
+.night__shot {
+  position: relative;
+  margin: clamp(40px, 6vw, 72px) 0 0;
+  border: 1px solid var(--night-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--night);
+  box-shadow: 0 22px 56px -30px rgba(0, 0, 0, 0.55);
+}
+.night__shot img { width: 100%; }
+/* 与首屏同一个处理：截图底边落在对话中间，渐隐到底色才不像被裁断。 */
+.night__shot::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 76px;
+  background: linear-gradient(to top, var(--night) 18%, transparent);
+  pointer-events: none;
+}
+
+/* ── 04 下载 ──────────────────────────────────────────────── */
+
+.download {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: clamp(88px, 12vw, 168px) var(--pad);
+}
+/* 转化动作紧跟标题，不再推到另一侧；右侧放三条安装事实。 */
+.download__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: start;
+}
+/* 24em 而不是 22em：标题是 8 个汉字（「装好，说第一件事」），
+   22em 会在最后一个字前断行，留下一个孤字。 */
+.download__head { max-width: 24em; }
+.download__actions {
+  margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.download__facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.download__facts li {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink-muted);
+}
+
+/* ── 页脚 ─────────────────────────────────────────────────── */
+
+.foot {
+  border-top: 1px solid var(--line);
+  padding: 26px 0 40px;
+}
+.foot p {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 0 var(--pad);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.foot a { color: var(--ink-2); }
+
+/* ── 进场前的初始态（无 JS 时不应隐藏内容） ────────────────── */
+
+/* 只隐藏 JS 真正会逐个淡入的元素；容器本身不能隐藏，
+   否则它的子元素再怎么改 opacity 也露不出来。 */
+.js [data-reveal] > *,
+.js .hero__copy .eyebrow,
+.js .hero__title,
+.js .hero__lede,
+.js .hero__actions,
+.js .hero__meta,
+.js .hero__shot { opacity: 0; }
+
+section[id] { scroll-margin-top: 72px; }
+
+/* ── 窄屏：横向推进改回纵向堆叠，渐隐带随之失效 ─────────────── */
+
+@media (max-width: 900px) {
+  .nav__links { display: none; }
+  .hero__copy { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .hero__aside { padding-bottom: 0; }
+
+  /* 宽幅截图按宽度缩到手机上，字只剩七八像素。改成定高 + 裁切：
+     只露中间一段，字号反而回到可读区间。 */
+  .hero__frame { height: 216px; }
+  .hero__frame img { width: 100%; height: 100%; object-fit: cover; object-position: 42% 16%; }
+  .hero__frame::after { height: 52px; }
+
+  .map__body { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .map__shot { max-width: 420px; }
+  .map__item { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .download__inner { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .download__actions { margin-top: 28px; }
+
+  .take__pin { height: auto; overflow: visible; }
+  .take__pin::before,
+  .take__pin::after { display: none; }
+  .take__track { flex-direction: column; align-items: stretch; width: auto; will-change: auto; }
+  .station {
+    width: 100%;
+    height: auto;
+    padding: 0 var(--pad);
+    gap: 22px;
+  }
+  .station + .station { margin-top: 56px; padding-top: 56px; border-top: 1px solid var(--line); }
+  /* 三站的图是横向长条，裁切会把气泡两端切在字中间；窄屏宁可整幅缩小，
+     看得出是「一段真实对话」就够了，不硬塞字号。 */
+  .station__media img { max-height: none; }
+}
+
+@media (max-width: 620px) {
+  .hero__actions .btn,
+  .download__actions .btn { flex: 1 1 100%; }
+  .ops__flow li { font-size: 13px; padding-right: 8px; }
+}
+
+/* ── 尊重系统的减弱动效偏好：直接给出静止版 ─────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  /* 上面把 animation-duration 压到 0.001ms，对 infinite 动画等于让它一秒转一千圈。
+     扫光必须彻底关掉，不能只是变快。 */
+  .ops__flow::after { animation: none !important; }
+  .js [data-reveal] > *,
+  .js .hero__copy .eyebrow,
+  .js .hero__title,
+  .js .hero__lede,
+  .js .hero__actions,
+  .js .hero__meta,
+  .js .hero__shot { opacity: 1; }
+
+  .take__pin { height: auto; overflow: visible; }
+  .take__pin::before,
+  .take__pin::after { display: none; }
+  .take__track { flex-direction: column; align-items: stretch; width: auto; will-change: auto; }
+  .station {
+    width: 100%;
+    height: auto;
+    padding: 0 var(--pad);
+    gap: 22px;
+  }
+  .station + .station { margin-top: 56px; padding-top: 56px; border-top: 1px solid var(--line); }
+}

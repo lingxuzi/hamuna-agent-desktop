@@ -16,6 +16,9 @@
  * is then read as JS and rejected as a syntax error. Same outcome under node.
  */
 
+import { readFileSync } from 'node:fs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join, resolve as resolvePath } from 'node:path';
 import { runBrowserScript } from './browser-script';
 import { collectAttention } from '../shared/ops-attention';
 import { ruleFreshness } from '../shared/ops-freshness';
@@ -60,6 +63,10 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
     'tag', 'ref', 'shot', 'evidence-bar', 'pillar', 'gap', 'run-source',
     // `media concat --segment a --segment b` — 顺序即播放顺序，必须收成数组。
     'segment',
+    // `vc t2i --param ratio=9:16 --param seed=7` —— 可重复，键不同。
+    // 不能加 `video` / `audio`：`ops update asset --video` 是单值字段，
+    // 全局改成累加会让台账里存进一个数组。参考素材目前只支持图片。
+    'param',
   ]);
 
   // PRD 0.2.18 cross-review fix (Codex): added short-flag → long-flag mapping
@@ -241,6 +248,83 @@ function firstFlagValue(value: unknown): string | undefined {
   return undefined;
 }
 
+/** 可重复 flag 收成数组；解析器单值时给字符串、多值时给数组。 */
+function flagList(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string');
+  return typeof value === 'string' ? [value] : [];
+}
+
+/** 五个生成子命令 → 平台的 `kind` + `input.op`。 */
+const VIDEO_CANVAS_OPS: Record<string, { kind: 'image' | 'video'; op: string }> = {
+  t2i: { kind: 'image', op: 't2i' },
+  i2i: { kind: 'image', op: 'i2i' },
+  t2v: { kind: 'video', op: 't2v' },
+  // 首帧生视频：一张图 = 首帧，两张图 = 首尾帧。分镜续拍就靠它 ——
+  // 抽上一段末帧当这一段的 i2v 输入，镜头才接得住。
+  // 注意：平台的 agnes-video-2.5-flash 只声明 t2v/omni，i2v 要走
+  // doubao-seedance-2-5-260628；选错模型会报「不支持该 op」。
+  i2v: { kind: 'video', op: 'i2v' },
+  omni: { kind: 'video', op: 'omni' },
+};
+
+/**
+ * `vc t2i|i2i|t2v|i2v|omni` 的请求体。
+ *
+ * 提示词支持 `--prompt-file`：中文多行塞进 shell 引号，丢字符的方式事后看不出来。
+ * 文件在本进程读 —— 相对路径就是用户此刻的 cwd，sidecar 看不到那个 cwd。
+ *
+ * 参考图只收 upload 返回的数字 id。传路径时平台回「参考素材不存在」，
+ * 读起来像「模型不支持参考图」，下一步就被误判成只能文生图。
+ */
+function buildVideoCanvasGenerate(
+  vcAction: string,
+  flags: Record<string, unknown>,
+): Record<string, unknown> {
+  const preset = VIDEO_CANVAS_OPS[vcAction]!;
+  const promptFile = firstFlagValue(flags['prompt-file']);
+  let prompt = firstFlagValue(flags.prompt) ?? '';
+  if (promptFile) {
+    try {
+      prompt = readFileSync(promptFile, 'utf8');
+    } catch (err) {
+      console.error(`Error: cannot read --prompt-file ${promptFile}: ${err instanceof Error ? err.message : String(err)}`);
+      process.exit(3);
+    }
+  }
+  const images = flagList(flags.image).map((raw) => {
+    if (!/^\d+$/.test(raw)) {
+      console.error(`Error: --image 要的是 upload 打印的数字 id，不是路径：${raw}`);
+      console.error('  先传文件：hamuna vc upload <path>');
+      process.exit(3);
+    }
+    return Number(raw);
+  });
+  // 命令行只能给字符串，平台对 number 参数不接受字符串；枚举参数两种形状都认，
+  // 所以数字串统一转成 number。
+  const params: Record<string, unknown> = {};
+  for (const kv of flagList(flags.param)) {
+    const i = kv.indexOf('=');
+    if (i < 0) {
+      console.error(`Error: --param 要 key=value 形式：${kv}`);
+      process.exit(3);
+    }
+    const name = kv.slice(0, i);
+    const raw = kv.slice(i + 1);
+    const n = Number(raw);
+    params[name] = raw !== '' && Number.isFinite(n) ? n : raw;
+  }
+  return {
+    kind: preset.kind,
+    op: preset.op,
+    prompt,
+    model: firstFlagValue(flags.model) ?? null,
+    images,
+    params,
+    key: firstFlagValue(flags.key) ?? null,
+  };
+}
+
 function parseGoalDeadlineFlag(raw: unknown): string | undefined {
   if (raw === undefined) return undefined;
   if (typeof raw !== 'string' || !raw.trim()) {
@@ -400,6 +484,7 @@ Examples:
   hamuna vision analyze --image hamuna_files/screenshot.png --prompt "Summarize the UI state"
   hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --out final.mp4
   hamuna media transcribe hamuna_files/temp/clip.mp4 --out hamuna_files/temp/clip.srt
+  hamuna media frame shot1.mp4 --out hamuna_files/lastframe.png   # 末帧（续拍 i2v 的首帧）
   hamuna tts voices                              # list built-in Kokoro voices
   hamuna tts say --text "开场白" --out hamuna_files/vo.wav
   hamuna browser search "tauri webview"         # search through the embedded browser
@@ -447,6 +532,12 @@ Examples:
   hamuna browser publish --platform douyin --text "发布"   # the gated publish path
   hamuna platforms                              # publish specs for every social platform
   hamuna platforms douyin                       # one platform's forms, limits and URLs
+  hamuna vc t2i --prompt "一只露营的猫" --wait     # 文生图（同样是 t2v / i2v / i2i / omni）
+  hamuna vc upload ./ref.png                    # 参考图先上传，打印数字 id
+  hamuna vc omni --image 11 --image 12 --prompt-file shot.txt --wait --out ./out
+  # shot.txt: "图 1：产品形状参照；图 2：场景氛围参照。把图 1 放进图 2 的营地。"
+  hamuna vc i2v --image 11 --prompt-file shot2.txt --wait --out ./out
+  # 首帧生视频（续拍）：一张图 = 首帧，两张图 = 首尾帧；要选支持 i2v 的模型
   hamuna model list
   hamuna model set-key deepseek sk-xxx
   hamuna skill list
@@ -579,6 +670,133 @@ async function callApi(route: string, body: Record<string, unknown> = {}): Promi
     }
     throw err;
   }
+}
+
+// ---------------------------------------------------------------------------
+// video-canvas 生成任务的收尾（--wait / --out）
+// ---------------------------------------------------------------------------
+
+const VIDEO_CANVAS_TERMINAL = new Set(['succeeded', 'failed', 'canceled', 'expired']);
+
+/**
+ * 等一个任务结束。
+ *
+ * 进度打到 stderr：stdout 留给任务 id / 产物地址，脚本才能照旧消费。
+ * 同一行不重复打 —— 视频任务在前几分钟里 `progress` 经常纹丝不动。
+ */
+async function pollVideoCanvasTask(id: number, flags: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const intervalSec = Math.max(1, Number(flags.interval ?? 5) || 5);
+  const timeoutSec = Math.max(1, Number(flags.timeout ?? 600) || 600);
+  const started = Date.now();
+  let lastLine = '';
+  for (;;) {
+    const res = await callApi('video-canvas/task', { id });
+    if (!res.success) return res;
+    const task = (res.data ?? {}) as Record<string, unknown>;
+    const status = String(task.status ?? 'unknown');
+    if (VIDEO_CANVAS_TERMINAL.has(status)) return { success: true, data: task };
+
+    const line = `${status}${typeof task.progress === 'number' ? ` ${task.progress}%` : ''}`;
+    if (line !== lastLine) {
+      console.error(line);
+      lastLine = line;
+    }
+    if (Date.now() - started > timeoutSec * 1000) {
+      return {
+        success: false,
+        error: `任务 ${id} 在 ${timeoutSec}s 内没有结束（当前 ${status}）。用 hamuna vc poll ${id} 继续查，不要重发 —— 会重复扣积分。`,
+      };
+    }
+    await new Promise((r) => setTimeout(r, intervalSec * 1000));
+  }
+}
+
+/** 产物扩展名。平台给 `media_type`（`video` / `image` / `audio`）。 */
+function outputExtension(mediaType: string): string {
+  const kind = mediaType.split('/')[0].toLowerCase();
+  if (kind === 'video') return 'mp4';
+  if (kind === 'image') return 'png';
+  if (kind === 'audio') return 'mp3';
+  return 'bin';
+}
+
+async function downloadVideoCanvasOutputs(
+  task: Record<string, unknown>,
+  outDir: string,
+): Promise<string[]> {
+  const outputs = Array.isArray(task.outputs) ? (task.outputs as Array<Record<string, unknown>>) : [];
+  if (outputs.length === 0) {
+    throw new Error(`任务 ${String(task.id ?? '')} 状态是 ${String(task.status ?? '')}，没有产物`);
+  }
+  const dir = resolvePath(outDir);
+  await mkdir(dir, { recursive: true });
+  const files: string[] = [];
+  for (const [i, out] of outputs.entries()) {
+    const url = typeof out.url === 'string' ? out.url : '';
+    if (!url) continue;
+    // 产物地址可能是相对路径，server 已经用站点根补齐；这里只负责写盘。
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`下载第 ${i + 1} 个产物失败：HTTP ${res.status}`);
+    const name = `vc-${String(task.id ?? 'task')}-${String(i + 1).padStart(2, '0')}.${outputExtension(String(out.mediaType ?? ''))}`;
+    const file = join(dir, name);
+    await writeFile(file, Buffer.from(await res.arrayBuffer()));
+    files.push(file);
+  }
+  if (files.length === 0) throw new Error(`任务 ${String(task.id ?? '')} 成功了，但 outputs 是空的`);
+  return files;
+}
+
+/**
+ * `vc t2i|i2i|t2v|i2v|omni` 与 `vc poll` 的后续动作。
+ *
+ * 只在这个命令真的需要时才多跑请求：没传 `--wait` / `--out` 时原样返回创建结果，
+ * 一次往返都不多花。
+ */
+async function finishVideoCanvasJob(
+  action: string,
+  result: Record<string, unknown>,
+  flags: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const data = (result.data ?? {}) as Record<string, unknown>;
+  const wait = flags.wait === true;
+  const outDir = firstFlagValue(flags.out);
+  if (!wait && !outDir) return result;
+
+  const isCreate = ['t2i', 'i2i', 't2v', 'i2v', 'omni'].includes(action);
+  const created = Array.isArray(data.tasks) ? (data.tasks as Array<Record<string, unknown>>) : [];
+  const ids: number[] = isCreate
+    ? created.map((t) => Number(t.id)).filter((id) => Number.isInteger(id) && id > 0)
+    : [Number(data.id)].filter((id) => Number.isInteger(id) && id > 0);
+  if (ids.length === 0) return result;
+
+  const finals: Record<string, unknown>[] = [];
+  for (const id of ids) {
+    let task: Record<string, unknown>;
+    if (wait) {
+      // 已经到终态时 pollVideoCanvasTask 会立刻返回，不会白等一轮。
+      const polled = await pollVideoCanvasTask(id, flags);
+      if (!polled.success) return polled;
+      task = polled.data as Record<string, unknown>;
+    } else {
+      // 只要 --out：取一次当前状态就够了。
+      const fetched = await callApi('video-canvas/task', { id });
+      if (!fetched.success) return fetched;
+      task = (fetched.data ?? {}) as Record<string, unknown>;
+    }
+    if (outDir) {
+      try {
+        task.files = await downloadVideoCanvasOutputs(task, outDir);
+      } catch (err) {
+        return { success: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    }
+    finals.push(task);
+  }
+
+  const next = { ...data, finals };
+  // 单任务时把状态摊到顶层，人读模式与 `vc poll <id>` 的输出形状一致。
+  if (finals.length === 1) Object.assign(next, finals[0]);
+  return { ...result, data: next };
 }
 
 // ---------------------------------------------------------------------------
@@ -728,6 +946,55 @@ export function printResult(
     }
     if (action === 'disconnect' || action === 'logout') {
       console.log('disconnected');
+      return;
+    }
+    // 上传只回一个数字 id —— 它是 `--image` 唯一接受的形状，别掺别的字。
+    if (action === 'upload') {
+      console.log(String(data.id ?? ''));
+      return;
+    }
+    if (['t2i', 'i2i', 't2v', 'i2v', 'omni'].includes(action)) {
+      const tasks = Array.isArray(data.tasks) ? (data.tasks as Array<Record<string, unknown>>) : [];
+      const failures = Array.isArray(data.failures) ? (data.failures as Array<Record<string, unknown>>) : [];
+      console.error(`model: ${String(data.modelId ?? '?')}`);
+      for (const t of tasks) {
+        const credits = Number(t.credits ?? 0);
+        console.log(String(t.id ?? ''));
+        console.error(`task ${String(t.id ?? '')}: ${String(t.status ?? '')} (credits ${credits})`);
+      }
+      for (const f of failures) {
+        console.error(`node ${String(f.nodeId ?? '')}: ${String(f.status ?? '')} ${String(f.message ?? '')}`);
+      }
+      const finals = Array.isArray(data.finals) ? (data.finals as Array<Record<string, unknown>>) : [];
+      for (const task of finals) {
+        if (task.errorMessage) console.error(String(task.errorMessage));
+        const files = Array.isArray(task.files) ? (task.files as string[]) : [];
+        if (files.length) {
+          for (const f of files) console.log(f);
+          continue;
+        }
+        const outputs = Array.isArray(task.outputs) ? (task.outputs as Array<Record<string, unknown>>) : [];
+        for (const o of outputs) {
+          if (typeof o.url === 'string') console.log(o.url);
+        }
+      }
+      return;
+    }
+    if (action === 'poll' || action === 'download') {
+      const finals = Array.isArray(data.finals) ? (data.finals as Array<Record<string, unknown>>) : [data];
+      for (const task of finals) {
+        const status = String(task.status ?? 'unknown');
+        console.log(`status: ${status}${typeof task.progress === 'number' ? ` ${task.progress}%` : ''}`);
+        if (task.errorMessage) console.error(String(task.errorMessage));
+        const files = Array.isArray(task.files) ? (task.files as string[]) : [];
+        for (const f of files) console.log(f);
+        if (files.length === 0) {
+          const outputs = Array.isArray(task.outputs) ? (task.outputs as Array<Record<string, unknown>>) : [];
+          for (const o of outputs) {
+            if (typeof o.url === 'string') console.log(o.url);
+          }
+        }
+      }
       return;
     }
     const connected = data.connected === true;
@@ -3176,7 +3443,9 @@ function printBenchCandidates(
   }
   const passed = sorted.filter((r) => r.passes).length;
   console.log(`\n${passed}/${sorted.length} 过门槛。候选要人点头才落库：`);
-  console.log('  hamuna ops add benchmark --platform douyin --name "…" --profile-url "…" --why "…" --source agent');
+  console.log(
+    '  hamuna ops add benchmark --platform douyin --name "…" --profile-url "…" --why "…" --source agent --tier partner',
+  );
 }
 
 /** 阻塞一段时间。CLI 是短命进程，不需要 timer 抽象。 */
@@ -3983,6 +4252,8 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'why', flag: 'why', type: 'text', fileFlag: 'whyFile' },
     { field: 'evidence', flag: 'evidence', type: 'text', fileFlag: 'evidenceFile' },
     { field: 'source', flag: 'source', type: 'text' },
+    // 参照档位：role（可选对象）/ partner（伙伴）/ reference（大佬，只做趋势参考）。
+    { field: 'tier', flag: 'tier', type: 'text' },
   ],
   material: [
     // 天然键：上传流程刚把文件放到哪，就只知道这个。要求它先 list 一遍
@@ -4896,6 +5167,27 @@ async function main(): Promise<void> {
       }
     }
 
+    // 生成任务的 --wait / --out 是多次往返 + 落盘，printResult 只负责显示。
+    // 放在这里轮询，CLI 是普通进程，sleep 不妨碍任何人。
+    if ((group === 'video-canvas' || group === 'vc') && result.success) {
+      result = await finishVideoCanvasJob(action, result, flags);
+      // 任务跑完了但结果不是 succeeded —— 退出码 2，调用方才分得出
+      // 「提交成功」和「生成了但失败」。模型 / 连接类错误走 1。
+      if (
+        result.success &&
+        ['t2i', 'i2i', 't2v', 'i2v', 'omni', 'poll', 'download'].includes(action)
+      ) {
+        const data = (result.data ?? {}) as Record<string, unknown>;
+        const finals = Array.isArray(data.finals) ? (data.finals as Record<string, unknown>[]) : [];
+        const statuses = finals.length > 0
+          ? finals.map((t) => String(t.status ?? ''))
+          : [String(data.status ?? '')];
+        if (statuses.some((s) => s === 'failed' || s === 'canceled' || s === 'expired')) {
+          process.exitCode = 2;
+        }
+      }
+    }
+
     printResult(group, action, result, jsonMode, flags, restArgs);
   }
 
@@ -4992,7 +5284,21 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
     if (vcAction === 'select-model' || vcAction === 'model') return 'video-canvas/select-model';
     if (vcAction === 'connect') return 'video-canvas/connect';
     if (vcAction === 'disconnect' || vcAction === 'logout') return 'video-canvas/disconnect';
-    return 'video-canvas/status';
+    // 生成：文生图 / 图生图 / 文生视频 / 首帧生视频（i2v）/ 参考图生视频（omni）。
+    // `omni` 是平台对「参考图生视频」的叫法；`i2i` / `i2v` / `t2v` 直接用平台 op 名。
+    // `i2v` 一张图 = 首帧、两张图 = 首尾帧，续拍分镜用它把上一段末帧接成下一段起点。
+    if (['t2i', 'i2i', 't2v', 'i2v', 'omni'].includes(vcAction)) return 'video-canvas/generate';
+    if (vcAction === 'upload') return 'video-canvas/upload';
+    if (vcAction === 'poll' || vcAction === 'download') return 'video-canvas/task';
+    if (vcAction === 'status') return 'video-canvas/status';
+    // 打错子命令时**必须报错**，不能退回 status。退回的话 `vc t2i` 在一个还没有
+    // 生成路由的旧 CLI 上会打印连接状态、以 0 退出 —— 调用方以为任务提交了，
+    // 实际上什么都没发生（2026-12-13 sino 就是这样静默丢了一整批视频的记录）。
+    console.error(`Error: unknown vc subcommand: ${vcAction}`);
+    console.error('  vc status | token | credits | models | select-model | connect | disconnect');
+    console.error('  vc t2i|i2i|t2v|i2v|omni --prompt-file <path> [--image <id>] [--param k=v] [--key <k>]');
+    console.error('  vc upload <path> | vc poll <id> [--wait] | vc download <id> --out <dir>');
+    process.exit(2);
   }
   // Tool readmes: `hamuna cron readme`, `hamuna im readme`, `hamuna widget ...`,
   // `hamuna thought readme`. `thought` is included so the AI's natural
@@ -5007,7 +5313,15 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   // 用随 App 打包的 ffmpeg 做 —— CLI 只负责把参数转发给 Sidecar，本机不 exec。
   if (group === 'media') {
     if (action === 'transcribe') return 'media/transcribe';
-    return 'media/concat';
+    if (action === 'frame') return 'media/frame';
+    if (action === 'concat') return 'media/concat';
+    // 不静默兜底成 concat：`media frame` 打到旧 CLI 上会变成「拼接缺 --segment」，
+    // 报错指的方向完全是错的（同 `vc` 那条 2026-12-13 静默丢批次的教训）。
+    console.error(`Error: unknown media subcommand: ${action}`);
+    console.error('  media concat --segment <f> ... --out <f>');
+    console.error('  media transcribe <file> [--out out.srt] [--lang auto]');
+    console.error('  media frame <video> --out <image.png> [--at first|last|<sec>]');
+    process.exit(2);
   }
   if (group === 'goal') {
     if (action === 'get' || action === 'list') return 'goal/get';
@@ -7510,6 +7824,31 @@ export function buildRequestBody(
     // connect 必须有 baseUrl —— 设置页填的那个站点根。缺了在 handler 里报，
     // 不在 CLI 里猜默认端口（用户自建实例的端口是任意的）。
     if (vcAction === 'connect') return { baseUrl: flags.baseUrl ?? rest[0] ?? '' };
+    if (vcAction === 'upload') {
+      const file = rest[0] ?? flags.path;
+      if (typeof file !== 'string' || !file.trim()) {
+        console.error('Error: vc upload requires a file path.');
+        console.error('  Usage: hamuna vc upload <path>');
+        process.exit(3);
+      }
+      // 读文件的是 Sidecar，不是本进程：相对路径在这里是调用方的 cwd，在 Sidecar
+      // 里是 App 的安装目录。不转绝对路径，`vc upload ops/materials/x.jpg` 就报
+      // 文件不存在，而报错看不出是路径解析的问题。
+      return { path: resolvePath(file) };
+    }
+    if (['t2i', 'i2i', 't2v', 'i2v', 'omni'].includes(vcAction)) {
+      return buildVideoCanvasGenerate(vcAction, flags);
+    }
+    if (vcAction === 'poll' || vcAction === 'download') {
+      const id = rest[0] ?? flags.id;
+      const parsed = Number(id);
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        console.error(`Error: vc ${vcAction} requires a task id.`);
+        console.error(`  Usage: hamuna vc ${vcAction} <taskId> [--wait] [--out <dir>]`);
+        process.exit(3);
+      }
+      return { id: parsed };
+    }
     return {};
   }
 
@@ -7531,6 +7870,28 @@ export function buildRequestBody(
         ...(firstFlagValue(flags.out) ? { output: firstFlagValue(flags.out) } : {}),
         ...(typeof flags.lang === 'string' && flags.lang.trim() ? { language: flags.lang.trim() } : {}),
         ...(typeof flags.format === 'string' && flags.format.trim() ? { format: flags.format.trim() } : {}),
+        ...(typeof flags.workspace === 'string' && flags.workspace.trim() ? { workspace: flags.workspace.trim() } : {}),
+      };
+    }
+    // `media frame <video> --out <image.png> [--at first|last|<sec>]`
+    // 续拍接缝：上一段末帧 → 下一段 `vc i2v` 的首帧。
+    if (action === 'frame') {
+      const input = firstFlagValue(flags.input) ?? rest[0] ?? '';
+      const output = firstFlagValue(flags.out) ?? '';
+      if (!input.trim()) {
+        console.error('Error: media frame requires a video path.');
+        console.error('  Usage: hamuna media frame <video> --out <image.png> [--at first|last|<sec>]');
+        process.exit(3);
+      }
+      if (!output.trim()) {
+        console.error('Error: media frame requires --out <image.png>.');
+        console.error('  Usage: hamuna media frame <video> --out <image.png> [--at first|last|<sec>]');
+        process.exit(3);
+      }
+      return {
+        input,
+        output,
+        ...(flags.at !== undefined ? { at: flags.at } : {}),
         ...(typeof flags.workspace === 'string' && flags.workspace.trim() ? { workspace: flags.workspace.trim() } : {}),
       };
     }

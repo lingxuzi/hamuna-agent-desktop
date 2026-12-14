@@ -543,7 +543,54 @@ hamuna vc disconnect                                # 撤销令牌（换账号�
 **`vc token` 的人类模式不打印令牌**（只打印 baseUrl），令牌只在 `--json` 里出现。脚本写成
 `TOKEN=$(hamuna vc token --json | ...)` 这种形态；**不要把它打进对话或日志**。
 
-**选模型 ≠ 生成**：这里只是记住「下次用哪个」，不花钱。真正调付费生成仍然由工作流里的生成步骤发起。
+**选模型 ≠ 生成**：这里只是记住「下次用哪个」，不花钱。真正调付费生成走下面的生成动词。
+
+#### 生成（五种组合，同一个平台接口）
+
+```bash
+hamuna vc upload ref.png                       # 上传参考图，打印数字 id（视频里贴 id，不是路径）
+hamuna vc t2i  --prompt "一只露营的猫" --wait --out ./out    # 文生图
+hamuna vc i2i  --image 123 --prompt "图 1：产品形状参照，改成水彩质感"   # 图生图（必须带 --image）
+hamuna vc t2v  --prompt "雨夜街景推镜" --wait --out ./out    # 文生视频
+hamuna vc i2v  --image 123 --prompt "从这一帧继续，镜头缓慢推近" \
+  --wait --out ./out                             # 首帧生视频（一张图 = 首帧，两张 = 首尾帧）
+hamuna vc omni --image 123 --image 124 \
+  --prompt "图 1：产品形状；图 2：场景氛围。把图 1 放进图 2，镜头缓慢推近"  # 参考图生视频
+hamuna vc poll 456                               # 查状态（--wait 就地等到终态）
+hamuna vc download 456 --out ./out               # 只下产物
+```
+
+- **`--image` 只收 `upload` 打印的数字 id**。传文件路径平台会回「参考素材不存在」，读起来像模型不支持参考图。
+- `--prompt-file <path>` 给多行提示词（相对路径按你当前 cwd 解析）。
+- `--model <key>` 不传就用设置里选中的模型；`vc models --kind image|video` 看可选项。
+- `--param k=v` 透传模型参数（数字串会转 number），可重复。
+- `--key <id>` 幂等键；重试同一次生成要复用同一个 key，否则重复扣积分。
+- `--wait` 等到终态再返回，`--interval <sec>`（默认 5）/ `--timeout <sec>`（默认 600）。
+- **stdout 只有 task id（以及产物 URL / 本地路径）**，进度和 credits 走 stderr，可直接喂给脚本。
+- **退出码 2 = 任务失败/取消/过期**。不要盲目重发 —— 会再扣一次积分。
+
+**提示词里怎么引用参考图**：`--image` 的**传入顺序**就是模型看到的顺序 —— 第一个 id 是「图 1」，
+第二个是「图 2」。每张图都要在 prompt 里按这个编号写明它负责什么：
+
+```bash
+hamuna vc omni --image 41 --image 42 --prompt-file shot.txt
+# shot.txt：
+# 图 1：产品形状与材质参照，桌面纹理和卡扣结构以此为准；
+# 图 2：场景氛围参照。把图 1 的折叠桌放进图 2 的营地场景里，清晨侧光，镜头缓慢推近。
+```
+
+- **这是硬闸**：少标一张、编号跳号、引用没传的图，生成接口直接拒绝并给出可照改的报错。
+  规则只在通道层实现一次 —— 任何 skill 生图/生视频都不需要各自抄一份检查。
+- 传了图却在 prompt 里没提它 → 模型不会用；只在文字里描写图、却没 `--image` 传进去 →
+  模型看不到，会照描述编一个「长得像」的。
+- `omni` 和 `i2v` 是视频的两条参考图路径，分工完全不同：
+  - **`omni`** —— 几张图各给一个角色（产品 / 人物 / 场景 / 风格），让模型把它们**组合**成新画面。
+  - **`i2v`** —— 图是**时间上的锚点**：一张 = 这一段从它开始，两张 = 从它开始、到它结束。
+    续拍分镜只能用它，上一段的末帧就是这一段的输入，镜头才接得住（见 `references/production-sequence.md`）。
+- **`i2v` 不是每个视频模型都支持**：`agnes-video-2.5-flash` 只声明 `t2v`/`omni`，
+  `doubao-seedance-2-5-260628` 才有 `i2v`。选错模型会报「不支持该 op」——
+  先 `vc models --kind video` 看当前模型声明的 op 集合，再决定用哪条路。
+- `t2v` 传参考图不生效（它没有图片输入）。
 
 ### 视频拼接（media concat）
 
@@ -559,6 +606,25 @@ hamuna media concat --segment shot1.mp4 --segment shot2.mp4 --segment shot3.mp4 
 - **宽高比必须一致**（都竖屏或都横屏）。混着拼会被拒绝，因为那等于裁掉画面内容。
 - **音轨必须全有或全无**。混拼会让音画在无声片段处错位；带音轨的统一用 seedance 出，默片的统一用 agnes。
 - 输出是重编码后的 H.264/AAC，不是原样拼接 —— 这是为了能统一不同模型的产物。
+
+### 抽帧（media frame）
+
+```bash
+hamuna media frame shot1.mp4 --out lastframe.png           # 末帧（默认）
+hamuna media frame shot1.mp4 --out first.png --at first    # 首帧
+hamuna media frame shot1.mp4 --out t2.png --at 2.5         # 第 2.5 秒
+```
+
+**多镜头续拍的接缝**：上一段的末帧 → `vc upload` 拿 id → 下一段 `vc i2v --image <id>`。
+没有这一步，每段只能各自生成，接起来是硬切 —— 人物、光线、机位全断。
+
+- Agent 的 bash PATH 里**没有 ffmpeg**（随包那份只进 Sidecar 的 PATH），不要自己拼
+  `ffmpeg -sseof ...`，用这个命令。
+- 抽不到帧会报错（`--at` 超出时长 / 输入没有视频流），不会静默返回空文件。
+
+**完整编排**（上传 → 资产图 → 首帧 → 视频 → 抽末帧 → 拼接，含模型选择与成本控制）
+见 `references/production-sequence.md`。任何「要出多镜头视频」的 skill 都照那份走，
+不要各自重写一遍。
 
 ### 语音识别（media transcribe）
 

@@ -131,7 +131,7 @@
 | `hamuna-memory-gardener` | 三层长期记忆——整理 |
 | `hamuna-memory-molt` | 三层长期记忆——进化 |
 | `darwin-skill` 2.0 | **AI 自我进化**——9 维评分 + paired 比较 + keep/revert 棘轮 |
-| `marketing-ad-skill` | 营销广告全链路 |
+| `marketing-ad-skill` | UGC 口播短视频（真人出镜） |
 | `hatch-pet` | 桌面宠物（Hatch 系列） |
 
 ### Utility Skills（用户级 · 可自定义）

@@ -1198,7 +1198,8 @@
         "whyPh": "定位上的相似点，不是「内容好」",
         "evidence": "核实到的证据",
         "evidencePh": "如：2026-11-16 公开页读到 38.2w 粉",
-        "source": "来源"
+        "source": "来源",
+        "tier": "参照档位"
       },
       "start": {
         "title": "开工：选成品形态",
@@ -1637,6 +1638,11 @@
       "source": {
         "user": "你给的",
         "agent": "Agent 找的"
+      },
+      "tier": {
+        "role": "可仿对象",
+        "partner": "同量级",
+        "reference": "大佬·仅参考"
       }
     },
     "direction": {

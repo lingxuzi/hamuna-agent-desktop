@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { mergeRecent } from './video-canvas';
+import { generateInputError, mergeRecent, resolveAssetUrl } from './video-canvas';
 import type { VideoCanvasAsset } from '../shared/videoCanvasMedia';
 
 function asset(id: number, kind: VideoCanvasAsset['kind'], createdAt: string): VideoCanvasAsset {
@@ -60,5 +60,131 @@ describe('mergeRecent', () => {
     ];
     // 坏日期排到最后而不是抛异常 —— 新作品照常在最前面。
     expect(mergeRecent(page, 10).map((a) => a.id)).toEqual([2, 1]);
+  });
+});
+
+/**
+ * 平台 `storage.local.base_url` 默认是空串，作品地址只给相对路径
+ * `/files/<key>`。相对路径在 Tauri WebView 里会按应用自己的 origin 解析，
+ * 图片和「打开」都会失败 —— 真机表现是「最近作品一片空白」，控制台里没有任何
+ * 报错指向这里。补齐必须发生在 sidecar 这一层，下游才拿得到公网地址。
+ */
+describe('resolveAssetUrl', () => {
+  it('turns the platform relative path into a public absolute URL', () => {
+    expect(resolveAssetUrl('/files/u1/a.mp4', 'https://drama.example.com')).toBe(
+      'https://drama.example.com/files/u1/a.mp4',
+    );
+  });
+
+  it('leaves signed / CDN absolute URLs untouched', () => {
+    const signed =
+      'https://bucket.r2.example.com/a.mp4?X-Amz-Signature=abc&X-Amz-Expires=3600';
+    expect(resolveAssetUrl(signed, 'https://drama.example.com')).toBe(signed);
+  });
+
+  it('resolves protocol-relative URLs against the site scheme', () => {
+    expect(resolveAssetUrl('//cdn.example.com/a.png', 'https://drama.example.com')).toBe(
+      'https://cdn.example.com/a.png',
+    );
+  });
+
+  it('passes the raw value through when the site root is unknown', () => {
+    // 地址未知时至少不要把值改成另一个坏形状；读接口本身会在更早的地方报错。
+    expect(resolveAssetUrl('/files/u1/a.mp4', null)).toBe('/files/u1/a.mp4');
+  });
+});
+
+/**
+ * 生成请求的闸门。
+ *
+ * 这一层存在的理由：平台对这些组合的拒绝是**泛化的** —— 传错 kind 或拿路径当
+ * 参考图 id，回的都是「参考素材不存在」或 500，读起来像模型不支持多图。用户在
+ * 那里会放弃能力，而不是修正参数。所以每条非法组合都要在发请求之前，以能照着
+ * 修的文字退回来。
+ */
+describe('generateInputError', () => {
+  const base = { kind: 'image', op: 't2i', prompt: '一只猫', images: [], paramKeys: [] };
+
+  it('accepts the four advertised combinations', () => {
+    expect(generateInputError(base)).toBeNull();
+    expect(generateInputError({
+      ...base, op: 'i2i', images: [1], prompt: '图 1：产品形状与材质参照，放在木桌上',
+    })).toBeNull();
+    expect(generateInputError({ ...base, kind: 'video', op: 't2v' })).toBeNull();
+    expect(generateInputError({
+      ...base, kind: 'video', op: 'omni', images: [1, 2],
+      prompt: '图 1：产品形状参照；图 2：场景氛围参照。把图 1 放进图 2 的营地。',
+    })).toBeNull();
+  });
+
+  it('rejects an unknown kind and an op that belongs to the other kind', () => {
+    expect(generateInputError({ ...base, kind: 'audio' })).toContain('image 或 video');
+    // t2i 是 image 的 op，拿去做 video 必须拦 —— 否则平台按默认 op 跑了
+    // 一个用户没要的生成，积分照扣。
+    expect(generateInputError({ ...base, kind: 'video', op: 't2i' })).toContain('t2v');
+  });
+
+  it('requires a prompt', () => {
+    expect(generateInputError({ ...base, prompt: '  \n ' })).toContain('提示词');
+  });
+
+  it('requires a reference image for the image-driven ops', () => {
+    for (const [kind, op] of [['image', 'i2i'], ['video', 'i2v'], ['video', 'omni']]) {
+      expect(generateInputError({ ...base, kind, op })).toContain(op);
+    }
+  });
+
+  it('accepts only positive integer ids as reference images', () => {
+    expect(generateInputError({ ...base, op: 'i2i', images: ['12'] })).toContain('数字 id');
+    expect(generateInputError({ ...base, op: 'i2i', images: [0] })).toContain('数字 id');
+    expect(generateInputError({ ...base, op: 'i2i', images: [1.5] })).toContain('数字 id');
+  });
+
+  it('reserves the keys the CLI owns so a --param cannot clobber them', () => {
+    for (const key of ['prompt', 'op', 'images']) {
+      expect(generateInputError({ ...base, paramKeys: [key] })).toContain(key);
+    }
+  });
+
+  /** 资产参考规范是全局硬闸：编号与 `--image` 顺序错位时平台不报错，只会用错图。 */
+  it('rejects a passed image the prompt never labels', () => {
+    const error = generateInputError({ ...base, op: 'i2i', images: [1] });
+    expect(error).toContain('第 1 张参考图');
+    expect(error).toContain('图 N：角色');
+  });
+
+  it('rejects a skipped number when several images are passed', () => {
+    const error = generateInputError({
+      ...base, op: 'i2i', images: [1, 2], prompt: '图 1：产品形状参照',
+    });
+    expect(error).toContain('第 2 张参考图');
+  });
+
+  it('rejects a prompt that references an image that was not passed', () => {
+    const error = generateInputError({
+      ...base, op: 'i2i', images: [1], prompt: '图 1：产品；图 2：场景',
+    });
+    expect(error).toContain('不存在的图 2');
+  });
+
+  it('rejects a prose mention without a role label', () => {
+    const error = generateInputError({
+      ...base, op: 'i2i', images: [1], prompt: '把图 1 的产品放在木桌上',
+    });
+    expect(error).toContain('图 1：');
+  });
+
+  it('rejects a prompt that references images when none were passed', () => {
+    const error = generateInputError({ ...base, prompt: '参考图 1：产品正面' });
+    expect(error).toContain('没有用 --image 传入');
+  });
+
+  it('accepts both colon widths and a missing space', () => {
+    expect(generateInputError({
+      ...base, op: 'i2i', images: [1], prompt: '图1:产品正面',
+    })).toBeNull();
+    expect(generateInputError({
+      ...base, op: 'i2i', images: [1], prompt: '图 1：产品正面',
+    })).toBeNull();
   });
 });

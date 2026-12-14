@@ -1,135 +1,224 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>HamunaAgent — Agent 工作台，让任务持续推进</title>
-  <meta name="description" content="一个高度可定制的开源 Agent 工作台，让任务按你的方式持续推进。" />
-  <meta property="og:title" content="HamunaAgent — Agent 工作台" />
-  <meta property="og:description" content="向下滚动，飞入世界。HamunaAgent 用 8 个产品能力场景，向你展示 Agent 如何推进你的工作。" />
-  <meta property="og:type" content="website" />
-  <style>
-    :root, .sw-root {
-      --sw-bg: #F4EDE2;
-      --sw-ink: #1a1f24;
-      --sw-ink-soft: #5a6470;
-      --sw-accent: #1F4F44;
-    }
-    html, body { margin: 0; padding: 0; background: var(--sw-bg); }
-    #boot-veil {
-      position: fixed; inset: 0; z-index: 9999;
-      background: var(--sw-bg);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
-      transition: opacity 480ms ease;
-    }
-    #boot-veil.gone { opacity: 0; pointer-events: none; }
-    #boot-veil .mark {
-      width: 64px; height: 64px;
-      animation: boot-pulse 1.4s ease-in-out infinite;
-    }
-    #boot-veil .mark img { width: 100%; height: 100%; display: block; object-fit: contain; }
-    #boot-veil .progress {
-      width: min(360px, 60vw);
-      font-family: var(--sw-font-display, system-ui, sans-serif);
-      color: var(--sw-ink-soft);
-      font-size: 13px;
-      letter-spacing: 0.04em;
-    }
-    #boot-veil .progress__bar {
-      height: 3px;
-      background: color-mix(in srgb, var(--sw-ink) 12%, transparent);
-      border-radius: 2px;
-      overflow: hidden;
-      margin-top: 10px;
-    }
-    #boot-veil .progress__fill {
-      height: 100%;
-      width: 0%;
-      background: var(--sw-accent);
-      transition: width 240ms ease;
-    }
-    @keyframes boot-pulse {
-      0%, 100% { transform: scale(1); opacity: 0.85; }
-      50%      { transform: scale(1.08); opacity: 1; }
-    }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HamunaAgent — 不是聊完，是做完</title>
+<meta name="description" content="桌面端 AI Agent。装在你自己的电脑上，读文件、跑命令、打开网页，做完再把结果带回来。" />
+<meta property="og:title" content="HamunaAgent — 不是聊完，是做完" />
+<meta property="og:description" content="装在你自己的电脑上，替你把事情做完。" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="assets/icon.png" />
+<link rel="stylesheet" href="styles.css" />
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
-  <div id="top"></div>
-  <div id="world"></div>
-  <script id="sw-config" type="application/json">{"brand":{"name":"HamunaAgent","href":"#top","mark":"assets/brand/mark.webp"},"cta":{"label":"火热内测中","href":"#cross"},"hint":"向下滚动,飞入世界","diveScroll":1.3,"connScroll":0.9,"sections":[{"id":"quant","label":"量化策略","still":"assets/quant.webp","clip":"assets/vid/dive_01_quant.mp4","accent":"#1F4F44","scroll":1.5,"eyebrow":"QUANT STRATEGY","title":"数据驱动决策，从研究到执行。","body":"策略、回测、风控——一桌完成。","tags":["回测","风控","执行"]},{"id":"ads","label":"广告片制作","still":"assets/ads.webp","clip":"assets/vid/dive_02_ads.mp4","accent":"#9BD3A8","eyebrow":"AD FILMS","title":"从脚本到成片，镜头替你跑。","body":"创意、拍摄、剪辑，Agent 全程协作。","tags":["概念","拍摄","后期"]},{"id":"drama","label":"短剧制作","still":"assets/drama.webp","clip":"assets/vid/dive_03_drama.mp4","accent":"#D08B5B","eyebrow":"SHORT DRAMA","title":"短剧流水线，分镜即剧本。","body":"选角、机位、剪辑，多 Agent 分头推进。","tags":["选角","分镜","合成"]},{"id":"team","label":"多智能体团队","still":"assets/team.webp","clip":"assets/vid/dive_04_team.mp4","accent":"#1F4F44","eyebrow":"MULTI-AGENT TEAM","title":"一张桌子，五个专家。","body":"规划、研究、执行、复盘，同步推进。","tags":["规划","研究","执行"]},{"id":"miniapp","label":"自定义 MiniApp","still":"assets/miniapp.webp","clip":"assets/vid/dive_05_miniapp.mp4","accent":"#9BD3A8","eyebrow":"CUSTOM MINI APP","title":"把流程，变成你的应用。","body":"描述需求，Agent 把常用操作变成工具。","tags":["配置","建图","发布"]},{"id":"long","label":"长任务","still":"assets/long.webp","clip":"assets/vid/dive_06_long.mp4","accent":"#2D3138","eyebrow":"LONG-RUNNING TASKS","title":"夜晚开工，早晨交卷。","body":"计划好的任务可以在服务器持续推进。","tags":["持久","中断恢复","审计"]},{"id":"evolve","label":"自进化","still":"assets/evolve.webp","clip":"assets/vid/dive_07_evolve.mp4","accent":"#1F4F44","eyebrow":"SELF-EVOLUTION","title":"Agent 越用越懂你。","body":"技能库随工作流沉淀，版本化迭代。","tags":["技能","版本","记忆"]},{"id":"cross","label":"跨设备","still":"assets/cross.webp","clip":"assets/vid/dive_08_cross.mp4","accent":"#9BD3A8","scroll":1.7,"linger":0.45,"eyebrow":"ACROSS DEVICES","title":"桌面、手机、手表，同一份对话。","body":"任务随你切换设备持续推进。","tags":["桌面","移动","穿戴"],"cta":{"primary":{"label":"免费下载 HamunaAgent 0.3.226","href":"https://download.agent.hamuna.club/releases/v0.3.226/HamunaAgent_0.3.226_x64-setup.exe","disabled":false}}}],"connectors":["assets/vid/conn_01.mp4","assets/vid/conn_02.mp4","assets/vid/conn_03.mp4","assets/vid/conn_04.mp4","assets/vid/conn_05.mp4","assets/vid/conn_06.mp4","assets/vid/conn_07.mp4"]}</script>
-  <div id="boot-veil" aria-hidden="true">
-    <div class="mark"><img src="assets/brand/mark.webp" alt="" /></div>
-    <div class="progress" aria-live="polite">
-      <div class="progress__label">加载场景资源 <span class="progress__count">0 / 0</span></div>
-      <div class="progress__bar"><div class="progress__fill"></div></div>
+
+<a class="skip-link" href="#flow">跳到主要内容</a>
+
+<header class="nav" id="top">
+  <div class="nav__inner">
+    <a class="brand" href="#top">
+      <img class="brand__mark" src="assets/icon.png" alt="" width="30" height="30" />
+      <span class="brand__name">HamunaAgent</span>
+    </a>
+    <nav class="nav__links" aria-label="主导航">
+      <a href="#flow">它怎么干活</a>
+      <a href="#map">它能做什么</a>
+      <a href="#ops">运营面板</a>
+      <a href="#night">关灯之后</a>
+    </nav>
+    <a class="btn btn--solid btn--sm" href="#download">下载</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero__copy">
+    <div class="hero__lead">
+      <p class="eyebrow">桌面端 AI Agent</p>
+      <h1 class="hero__title">不是聊完，<br /><em>是做完</em></h1>
+    </div>
+    <div class="hero__aside">
+      <p class="hero__lede">HamunaAgent 装在你自己的电脑上。你把事情说一遍，它去读你的文件、跑你的命令、打开网页，做完再把结果带回来给你看。</p>
+      <div class="hero__actions">
+        <a class="btn btn--solid" href="#download">下载 Windows 版</a>
+        <a class="btn btn--ghost" href="#film">看宣传片</a>
+      </div>
+      <p class="hero__meta">当前版本 1.0.54 · Windows x64</p>
     </div>
   </div>
+  <figure class="hero__shot">
+    <div class="hero__frame">
+      <img src="assets/hero-app.png" alt="HamunaAgent 桌面应用的真实界面：左侧是工作区与会话列表，右侧对话里它发现上一次的改动没存下来，重写了 hello.py 并运行" />
+    </div>
+    <figcaption class="hero__caption">上一次的改动没存下来，它自己发现了，重写一遍，接着把文件跑起来。</figcaption>
+  </figure>
+</section>
 
-  <script src="engine.js?v=4"></script>
-  <script>
-    const veil = document.getElementById('boot-veil');
-    const veilLabel = veil.querySelector('.progress__count');
-    const veilFill = veil.querySelector('.progress__fill');
-    const dropVeil = () => veil.classList.add('gone');
-    // Hard cap: if the network or engine never reports completion, give up after 90s
-    // so the page is still usable on broken/very slow links.
-    const hardCap = setTimeout(() => { veilLabel.textContent = '加载超时，仍能继续体验'; dropVeil(); }, 90000);
+<section class="film" id="film">
+  <header class="film__head" data-reveal>
+    <p class="kicker">01 — 28 秒</p>
+    <h2 class="h2">看它做一遍</h2>
+  </header>
+  <figure class="film__player" data-reveal>
+    <video
+      src="assets/film.mp4"
+      poster="assets/film-poster.jpg"
+      controls
+      playsinline
+      preload="metadata"
+      width="1920"
+      height="1080"
+      aria-label="HamunaAgent 宣传片：你说一句话，它读文件、改代码、跑命令，再把结果带回对话；接着是关灯之后它自己开工，最后是下载和字标。"
+    ></video>
+  </figure>
+</section>
 
-    let totalClips = 0, readyClips = 0, fetchedBytes = 0;
-    window.__swProgress = ({ phase, size } = {}) => {
-      if (phase === 'fetched') fetchedBytes += (size || 0);
-      if (phase === 'ready') {
-        readyClips++;
-        const pct = totalClips ? (readyClips / totalClips) * 100 : 0;
-        veilFill.style.width = pct.toFixed(1) + '%';
-        const mb = (fetchedBytes / 1048576).toFixed(1);
-        veilLabel.textContent = `${readyClips} / ${totalClips}  ·  ${mb} MB`;
-        if (totalClips && readyClips >= totalClips) {
-          clearTimeout(hardCap);
-          setTimeout(dropVeil, 320);
-        }
-      }
-    };
+<section class="take" id="flow">
+  <header class="take__head" data-reveal>
+    <p class="kicker">02 — 一镜到底</p>
+    <h2 class="h2">从一句话，<br />到一个结果，<br />中间不需要你</h2>
+    <a class="skip" href="#map">跳过这段</a>
+  </header>
 
-    const cfg = JSON.parse(document.getElementById('sw-config').textContent);
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // Heartbeat: nudge the label every 5s while we wait, so the user can tell
-    // "loading…" from "stuck". Caps at 3 nudges; the real progress takes over
-    // as soon as __swProgress fires.
-    let ticks = 0;
-    const heartbeatTick = setInterval(() => {
-      if (++ticks > 3) { clearInterval(heartbeatTick); return; }
-      if (readyClips === 0) veilLabel.textContent = `等待资源 (${ticks * 5}s)…`;
-    }, 5000);
-    const init = (cfg) => {
-      const dives = (cfg.sections || []).filter(s => s.clip);
-      const conns = (cfg.connectors || []).filter(Boolean);
-      totalClips = dives.length + conns.length;
-      veilLabel.textContent = `0 / ${totalClips}`;
-      if (reduceMotion) {
-        cfg.preloadOnInit = false;
-        mountScrollWorld(document.getElementById('world'), cfg);
-        veilLabel.textContent = `${totalClips} / ${totalClips}  ·  静态模式`;
-        veilFill.style.width = '100%';
-        clearTimeout(hardCap);
-        clearInterval(heartbeatTick);
-        setTimeout(dropVeil, 320);
-      } else {
-        cfg.preloadOnInit = true;
-        cfg.preloadConcurrency = 4;
-        mountScrollWorld(document.getElementById('world'), cfg);
-        // Once real progress arrives, the heartbeat is no longer needed.
-        const stopHeartbeat = () => { clearInterval(heartbeatTick); };
-        const origProgress = window.__swProgress;
-        window.__swProgress = (e) => { stopHeartbeat(); origProgress(e); window.__swProgress = origProgress; };
-      }
-    };
-    try { init(cfg); } catch (e) {
-      console.error('init failed:', e);
-      clearTimeout(hardCap);
-      veil.innerHTML = '<div style="padding:24px;font-family:sans-serif;color:#1a1f24;text-align:center;max-width:560px">配置加载失败。请按 Ctrl+Shift+R (macOS: Cmd+Shift+R) 强制刷新,或清除浏览器缓存后重试。<br><br><code style="font-size:11px;color:#888">' + (e && e.message ? e.message : String(e)) + '</code></div>';
-    }
-  </script>
+  <div class="take__pin">
+    <div class="take__track">
+      <article class="station">
+        <div class="station__copy">
+          <p class="station__no">第一站</p>
+          <h3 class="station__title">你说清楚</h3>
+          <p class="station__text">你把要什么说一遍。它就在你打开的那个文件夹里干活——文件、命令、网页，全在你自己的机器上。</p>
+        </div>
+        <figure class="station__media">
+          <img src="assets/prompt.png" alt="真实会话：你发出去的那句话，下面是「思考了 1s」和 Write hello.py 这一步" />
+        </figure>
+      </article>
+
+      <article class="station">
+        <div class="station__copy">
+          <p class="station__no">第二站</p>
+          <h3 class="station__title">它去动手</h3>
+          <p class="station__text">读文件、改代码、跑命令。它每做一步都摊在界面上，不是背着你做完再丢个结果。</p>
+        </div>
+        <figure class="station__media">
+          <img src="assets/diff.png" alt="真实会话：hello.py 的文件差异视图，逐行标出新增内容" />
+        </figure>
+      </article>
+
+      <article class="station">
+        <div class="station__copy">
+          <p class="station__no">第三站</p>
+          <h3 class="station__title">结果带回来</h3>
+          <p class="station__text">跑完的结果直接贴在对话里。你在哪问的，就在哪看。</p>
+        </div>
+        <figure class="station__media">
+          <img src="assets/result.png" alt="真实会话：运行输出块，显示 hello.py 跑出来的完整结果" />
+        </figure>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="map" id="map">
+  <header class="map__head" data-reveal>
+    <p class="kicker">03 — 装在同一个桌面里</p>
+    <h2 class="h2">不是一个大一点的聊天框，<br />是一张能干活的桌面</h2>
+    <p class="lede">接哪个模型、有哪些技能、知识库放什么、装什么插件，都在同一个设置页里。不用再开第二个工具。</p>
+  </header>
+
+  <div class="map__body" data-reveal>
+    <figure class="map__shot">
+      <img src="assets/settings-nav.png" alt="HamunaAgent 的真实界面：左侧是工作区与对话列表，右侧设置页列出模型供应商、技能 Skills、知识库、插件 Plugins、工具箱" />
+    </figure>
+    <ul class="map__list">
+      <li class="map__item">
+        <h3>开好几个标签，各干各的</h3>
+        <p>每个标签页自己跑。一个在跑任务，另一个照样能用。</p>
+      </li>
+      <li class="map__item">
+        <h3>技能与插件</h3>
+        <p>常做的事写成技能，要用什么工具再临时接上，不占地方。</p>
+      </li>
+      <li class="map__item">
+        <h3>定时任务</h3>
+        <p>到点自己启动，跑完把结果交回来。</p>
+      </li>
+      <li class="map__item">
+        <h3>聊天机器人</h3>
+        <p>Telegram、钉钉里一句话就能派活。</p>
+      </li>
+      <li class="map__item">
+        <h3>别的 Agent 也能用</h3>
+        <p>Claude Code、Codex、Gemini 都能接进来。</p>
+      </li>
+      <li class="map__item">
+        <h3>MiniApp</h3>
+        <p>把你反反复复做的那套流程装成一个小工具，点一下就跑。</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="ops" id="ops">
+  <header class="ops__head" data-reveal>
+    <p class="kicker">04 — 内容运营</p>
+    <h2 class="h2">Sino 替你跑内容，<br />改方向得你点头</h2>
+    <p class="lede">方向定下来，选题、素材、排期、复盘它自己往下走。要改方向，它先把修订提出来 —— 你点头，它才开工。</p>
+    <ol class="ops__flow">
+      <li>方向</li>
+      <li>选题</li>
+      <li>素材</li>
+      <li>排期</li>
+      <li>复盘</li>
+    </ol>
+  </header>
+
+  <figure class="ops__shot" data-reveal>
+    <img src="assets/ops-panel.jpg" alt="Sino 运营面板的真实界面：顶栏是「轮次 方向 选题 素材 排期 复盘 媒体中心 设置」页签，正文是账号方向与定稿进度，右侧深色卡片写着「最该先定：小红书 · 去处理修订」" />
+    <figcaption class="ops__caption">面板最上面那行写着：「小红书 的修订等你点头，采纳前先别开工。」它提修订，你拍板。</figcaption>
+  </figure>
+</section>
+
+<section class="night" id="night">
+  <div class="night__inner">
+    <div class="night__copy" data-reveal>
+      <p class="kicker kicker--dark">05 — 关灯之后</p>
+      <h2 class="h2 h2--dark">它还在跑</h2>
+      <p class="lede lede--dark">你不用守着。到点它自己开工；在 Telegram 或钉钉里说一句，也能派活。回来的时候，结果已经在对话里等你。</p>
+    </div>
+    <figure class="night__shot" data-reveal>
+      <img src="assets/night-app.png" alt="深色主题下的 HamunaAgent：同一次任务已经跑完，界面上贴着「文件已创建」和完整的运行输出" />
+    </figure>
+  </div>
+</section>
+
+<section class="download" id="download">
+  <div class="download__inner" data-reveal>
+    <div class="download__head">
+      <p class="kicker">06 — 装到你自己的电脑上</p>
+      <h2 class="h2">装好，说第一件事</h2>
+      <div class="download__actions">
+        <a class="btn btn--solid" href="https://pub-2d5b7e0153e94f999bdfea020fb31629.r2.dev/releases/v1.0.54/HamunaAgent_1.0.54_x64-setup.exe">下载 Windows 版 1.0.54</a>
+      </div>
+    </div>
+    <ul class="download__facts">
+      <li>Windows x64，有安装包，也有免安装版</li>
+      <li>要用的运行环境都打包在里面了，不用另装</li>
+      <li>会话和文件都存在你自己的电脑上</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>
+    <span>HamunaAgent</span>
+    <span>不是聊完，是做完</span>
+  </p>
+</footer>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

@@ -115,8 +115,11 @@ stdout 一行 JSON：`{ backend, language, durationSec, text, segments[{start,en
 
 `src-tauri/src/media_runtime.rs`：
 
-1. **下载**：`GET {DOWNLOAD_HOST}/runtimes/media/<version>/<platform>.tar.zst`，边写边算
-   SHA-256，与 `src/shared/media-runtime.json::artifacts` 比对。不匹配就删掉重来。
+1. **下载**：`GET {DOWNLOAD_HOST}/runtimes/media/<version>/<platform>.tar.zst` 到
+   `.download-<version>-<platform>.tar.zst.part`，**支持 Range 续传**（本地已有 `.part`
+   就带 `Range: bytes=<len>-`，校验 206 的 `Content-Range` 起点；服务端返回 200 则 truncate
+   重下）。收完后整文件重算 SHA-256（续传的增量哈希跨进程恢复不了），与
+   `src/shared/media-runtime.json::artifacts` 比对，不匹配就删掉 `.part` 重来。
 2. **解包**：逐条校验 tar entry 路径（拒 `..`、绝对路径、symlink / hardlink 逃逸），
    条目数上限 `MAX_ARCHIVE_ENTRIES = 200_000`。解到 staging 目录。
 3. **原子发布**：staging → `~/.hamuna/runtimes/media/<version>/` 一次 `rename`，中断不会
@@ -205,8 +208,12 @@ prepare 脚本和打包器都从这一个值派生。
 
 ## 已知缺口
 
-- **首次使用要联网下载约 520MB**，下载中断不残留 staging，但**没有断点续传 / 取消**
-  （`ponytail:` 结论：先要能下载，续传等真的有人抱怨再说）。
+- **首次使用要联网下载约 520MB**。下载器支持**断点续传**（`Accept-Ranges: bytes`，实测 206）：
+  中断后 `.part` 保留，下次从断点续；代理链路只试 1 次就转直连（`.part` 跨链路复用），
+  直连给 3 次退避重试。时间约束是**停滞超时**（30s 无数据即判死）而不是总时长 —— 慢速但
+  活着的连接不会被砍。仍**没有取消**：点了下载只能等它自己失败或完成。
+  （2026-12-14 修：此前 `cleanup_abandoned` 把 `.part` 当垃圾清掉，导致每次点下载都从 0
+  重传 546MB，弱网下等于永远下不完。）
 - **语音识别的时间码是近似的**：SenseVoice 只给 token 起点，段末按下一段起点推。要逐字
   字幕得另做强对齐；现在够「知道视频说了什么」这一档。
 - **首次建 venv 实测十几秒**，在后台跑，不挡 ready；这期间点配音会看到「运行时还没就绪」。

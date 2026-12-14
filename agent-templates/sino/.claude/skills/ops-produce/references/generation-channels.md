@@ -195,10 +195,10 @@ huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角�
 
 媒体中心（§三）：
 
-- 先 `$VC upload <path>` 拿数字 id，再 `create --image <id>`。**路径和 id 不能混**，
+- 先 `$VC upload <path>` 拿数字 id，再 `$VC i2i` / `$VC omni --image <id>`。**路径和 id 不能混**，
   见 §3.3。
-- 视频多镜 / 首尾帧：模型 `capabilities.ops` 里含 `i2v` / `omni` 才收参考图；
-  有明确起终点语义的两张图才用首尾帧那一档。
+- 视频带参考图只有 `omni` 一档：本平台两个视频模型的 `capabilities.ops` 是 `t2v` / `omni`，
+  **没有 `i2v`**。`t2v` 是纯文生视频，传了参考图也不起作用。
 - 图片：同样要上传原图，用**能收参考图的那一档**（`$VC models --kind image` 里
   `refs.image: on` 且 `ops` 不止文生图）。只有纯文生图能力的模型会**必然把产品画歪**，
   不能拿来做产品图 —— 换模型，不要凑。
@@ -209,15 +209,15 @@ huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角�
 
 这是用户自己搭的生成平台，走 HTTP。**所有图片和 `video_aigc` 视频都走它**，没有别的候选。
 
-### 3.1 凭据从哪来：App 管，脚本只借一个 Bearer
+### 3.1 凭据从哪来：App 管，CLI 只借一个 Bearer
 
 **凭据不落在工作区里。** 整台机器上只有 App 的 Global Sidecar 持有 video-canvas 的
 OAuth 凭据（`~/.hamuna/mcp_oauth_state.json` 里 `serverId='video-canvas'` 那一格，mode 600），
 续期也是它一个进程在做。
 
 **为什么不能放工作区自己 refresh**：平台每次 refresh 都轮换 refresh token、旧的立即撤销。
-App 和脚本各持一把、各自 refresh，就会每小时互相撤销对方刚拿到的那一把 —— 表现为
-「跑着跑着突然要求重新授权」，且看不出是谁干的。所以脚本**没有 refresh 能力**，
+App 和第二个持有者各持一把、各自 refresh，就会每小时互相撤销对方刚拿到的那一把 —— 表现为
+「跑着跑着突然要求重新授权」，且看不出是谁干的。所以 CLI **没有 refresh 能力**，
 每次用之前向 App 要一份**已经可用的** Bearer：
 
 ```bash
@@ -225,7 +225,7 @@ hamuna vc token --json
 # → { "success": true, "data": { "accessToken": "…", "baseUrl": "https://canvas.vbing.site" } }
 ```
 
-脚本 `video-canvas.mjs` 每个子命令内部都先跑这一步，你**不用手动取令牌**，更不要把
+`hamuna vc` 的每个子命令内部都先向 App 要这一步，你**不用手动取令牌**，更不要把
 token 打进日志、提示词或产物里。
 
 **连接 / 断开 / 换账号，都在 App 的 设置 → 生成通道 里做**（OAuth 登录，用户在
@@ -236,18 +236,25 @@ video-canvas 注册的账号）。Agent 不连接、不建凭据、不猜地址�
 
 **不要打印 token / accessToken 的任何片段到输出。** 汇报只说布尔值（有没有拿到）和 baseUrl。
 
-### 3.2 用附带的小脚本调用，不要手写 curl
+### 3.2 用 `hamuna vc` 调用，不要手写 curl
 
-`references/video-canvas.mjs` 是这条通道的唯一入口。**不要手写 curl**，也不要假设系统有 `jq`
-（Windows 默认没有，而应用自带 Node，`node` 在 PATH 里）：
+`hamuna vc` 是这条通道的唯一入口。**不要手写 curl**，也不要假设系统有 `jq`
+（Windows 默认没有）：
 
 ```bash
-VC="node .claude/skills/ops-produce/references/video-canvas.mjs"
+VC="hamuna vc"
 ```
 
-它替你做三件手写 curl 会做错的事：包 `{code,msg,data}` 的判断（`code !== 0` 即失败）、
-取 Bearer（每次向 `hamuna vc token` 要，`401` 时重取一次，不自己 refresh）、
-把素材 id 当数字而不是路径（传路径直接报错并给出正确做法）。
+它替你做四件手写 curl 会做错的事：包 `{code,msg,data}` 的判断（`code !== 0` 即失败）、
+取 Bearer（每次向 App 要，`401` 时重取一次，不自己 refresh）、把素材 id 当数字而不是路径
+（传路径直接报错并给出正确做法）、提交前过参考图编号硬闸（`图 N：角色` 的编号必须和
+`--image` 的传入顺序一一对齐）。
+
+**为什么不能再有第二个实现：** 2026-12-13 这条流水线自己写过一个直连平台 API 的脚本，
+它绕过了 Sidecar。同一天产出的 4 个视频在媒体中心**一条记录都没有** —— 没有历史、没有
+扣费凭证、产物也不在平台上，事后只能从本机 `ops/assets/` 里找。任何绕过 `hamuna vc` 的
+调用方式都不作数，**包括"平台连不上时换个地址自己发"**：curl 打平台可能被 TLS 重置，
+Node / CLI 链路却是通的，curl 失败不等于通道不可用。
 
 **取令牌不用单独跑一步** —— 每个子命令内部先向 App 要。要不到就按「未连接」报人，
 让用户去 设置 → 生成通道 连。
@@ -259,10 +266,11 @@ IMAGE_ID=$($VC upload "ops/materials/折叠桌-正面.jpg")   # 打印数字 id
 ```
 
 - 单文件上限 200MB；只收 image / video / audio。
-- 打印的是**数字 id**，后面 `--image` / `--video` / `--audio` 要的就是它，**不是路径**。
+- 打印的是**数字 id**，`--image` 要的就是它，**不是路径**。
   这是最容易错的一步：把路径传进去，后端按「素材不存在」拒，报错长得像「模型不支持参考图」，
   接着就会被误判成「只能文生视频」，产品于是画歪。
-- **图片和视频同一条上传路径**，返回的 id 在两个 `kind` 里都能用。
+- 参考图在这个平台上只有 `--image` 一条路（数量按 `capabilities.refs.image.max` 收）。
+  图片和视频文件走同一条上传接口。
 
 ### 3.4 先看模型能力，再决定怎么生成
 
@@ -278,7 +286,7 @@ $VC models --kind image        # 图片模型
 
 | 字段 | 怎么用 |
 |---|---|
-| `capabilities.ops` | 能用的生成方式。要带产品图就必须含图生那档（视频 `i2v` / `omni`，图片同理）；只有纯文生（`t2v` / `t2i`）的模型做不了产品图 |
+| `capabilities.ops` | 能用的生成方式，也就是 `hamuna vc` 的子命令。要带产品图就必须含图生那档（视频是 `omni`，图片是 `i2i`）；只有 `t2v` / `t2i` 的模型做不了产品图 |
 | `capabilities.refs.image` | `on` + `max`：能收几张参考图、单张多少 MB |
 | `capabilities.prompt.max_length` | 提示词字符上限，超了会被拒 |
 | `capabilities.params` | 可传的生成参数（画幅 / 时长 / 分辨率…），**取值范围只认这里** |
@@ -287,28 +295,35 @@ $VC models --kind image        # 图片模型
 命中多个就选 `label` 里明确写着产品/参考图的那个；说不清就问人，**不要按价格猜**。
 
 **用哪个模型，默认听用户在 设置 → 生成通道 里选的那一个**（`hamuna vc status` 的
-`imageModel` / `videoModel`）。`models` 末尾那行「当前选择」就是它，`create` 不传
-`--model` 时用的也是它。只有当这一镜确实需要换一个模型（用户说要换，或能力对不上）
-才在 `create` 上显式写 `--model`，并在汇报里说明换成了哪个、为什么。
+`imageModel` / `videoModel`）。`models` 末尾那行「当前选择」就是它，不传 `--model` 时用的
+也是它。只有当这一镜确实需要换一个模型（用户说要换，或能力对不上）才显式写 `--model`，
+并在汇报里说明换成了哪个、为什么。
 
 ### 3.5 提交生成
+
+子命令就是平台的 op，选哪一档看模型的 `capabilities.ops`：
+
+| 子命令 | 干什么 | 要参考图 |
+|---|---|---|
+| `t2i` | 纯文生图 | 不要 |
+| `i2i` | 带参考图出图 | 要 |
+| `t2v` | 纯文生视频 | 不要 |
+| `omni` | 带参考图出视频 | 要 |
 
 视频：
 
 ```bash
-TASK_ID=$($VC create --kind video \
-  --op i2v \
+TASK_ID=$($VC omni \
   --prompt-file /tmp/shot-01.txt \
   --image "$IMAGE_ID" \
-  --param ratio=9:16 \
+  --param "<该模型 params 里 open:true 的画幅参数>=9:16" \
   --key "$ASSET_ID-shot-01")
 ```
 
 图片：
 
 ```bash
-TASK_ID=$($VC create --kind image \
-  --op "<从 models --kind image 的 ops 里挑的图生那档>" \
+TASK_ID=$($VC i2i \
   --prompt-file /tmp/cover.txt \
   --image "$IMAGE_ID" \
   --param "<该模型 params 里 open:true 的画幅参数>=<formAspect>" \
@@ -318,23 +333,20 @@ TASK_ID=$($VC create --kind image \
 图片模型的画幅参数名和视频不一样（有的叫 `ratio`、有的叫 `aspect_ratio`、有的只给几档枚举），
 **照 `$VC models --kind image` 打出来的那一行写**，别照抄视频那条命令。
 
-- **`--kind` 不给就是 `video`。** 出图必须显式写 `--kind image`，否则平台按视频模型去建任务，
-  报的是「模型不存在」，看着像模型被下架了。
 - **`--key` 一定要给，且要稳定。** 它是 `Idempotency-Key`：同一个键重发返回同一个任务、
   只冻结一次积分，所以网络抖动重试是安全的。键用 `<素材id>-<角色>-<镜号>`；
-  **不给的话脚本会退回时间戳**，那等于每次重试都新建一条并再扣一次费。
-- `--op` 不带时取 `capabilities.ops` 第一种。带产品图必须显式写图生那一档。
-- `--image` / `--video` / `--audio` 都是**素材 id**，可重复；种类和数量按 `capabilities.refs` 收。
+  **不给的话 CLI 会退回时间戳**，那等于每次重试都新建一条并再扣一次费。
+- `--image` 是**素材 id**，可重复；数量按 `capabilities.refs.image.max` 收。
 - `--param k=v` 的参数名**只认 `capabilities.params` 里 `open: true` 的**（图片模型和视频
   模型的参数名常常不一样，别照抄）。`open: false` 的传了会被静默丢掉、按它的 `default` 跑 ——
-  `$VC models` 把这两类分两行打出来。数字参数写数字（`--param seconds=5`），脚本会转成数值 ——
+  `$VC models` 把这两类分两行打出来。数字参数写数字（`--param duration=5`），CLI 会转成数值 ——
   平台的 number 参数不收字符串。
-- **模型的「生成数量」参数（`fanout`，常叫 `count`）>1 时，`--node-id` 要给同样多条**：
-  平台按节点逐个建任务、条数必须等于生成数量，少一条整单被拒。一次只生一个可以不传。
+- **一次提交 = 一个任务 = 一个产物。** 当前两个视频模型的 `params` 里没有数量 / fanout 参数；
+  多镜头就分多次提交，每次换 `--key`。
 - **提示词用 `--prompt-file`**：多行、含引号、含反引号时命令行会把它嚼坏。长提示词一律走文件。
-- 成功时打印 task id 到 stdout，逐节点结果到 stderr。**每个节点单独判** ——
-  平台收下请求就回 202，`402` 积分不足 / `429` 并发满都藏在 item 的 `error` 里。
-  任何一个节点失败，脚本以 `2` 退出。
+- 成功时打印 task id 到 stdout，状态与积分到 stderr。**每个任务单独判** ——
+  平台收下请求就回 202，`402` 积分不足 / `429` 并发满都藏在结果里。
+  任何一个任务失败，CLI 以 `2` 退出。
 
 ### 3.6 轮询与取产物
 
@@ -343,19 +355,21 @@ $VC poll "$TASK_ID" --wait      # 阻塞到终态，超出预期的长任务自�
 $VC download "$TASK_ID" --out "ops/assets/$ASSET_ID"
 ```
 
+提交时直接带 `--wait --out "ops/assets/$ASSET_ID"` 也能一步到位，少两次往返。
+
 `status` 到 `succeeded` 才有产物；`failed` / `canceled` / `expired` 都按失败处理，
 `error_message` 是原因。`outputs[]` 每项 `{asset_id, url, media_type, duration_ms, width, height}`，
-脚本按 `shot-01.mp4` / `shot-01.png` 这类名字下到 `--out`，并把落盘路径逐行打印。
+CLI 按 `vc-<taskid>-01.mp4` 这类名字下到 `--out`，并把落盘路径逐行打印。
 
 **还有一档「不知道」**：`poll` 超时、status 卡在 `queued` / `running`、网络断在提交之后、
-脚本非 0 退出但 stderr 里没有 `error_message`、产物下不下来。这几种都归到素材的
+CLI 非 0 退出但 stderr 里没有 `error_message`、产物下不下来。这几种都归到素材的
 `failed` 状态，原因写进 `--note`，**不许自动重新提交** —— 生成按次扣积分，结果未知时
 重提等于赌一次双扣。台账怎么写见 `ops-produce/SKILL.md` 的「生成结果未知就写 `failed`」。
 
-**脚本给的是 `shot-NN`，不带角色。** 下完按角色改名（`cover.png` / `illustration-01.png` /
-`shot-01.mp4`）—— 台账和下一轮都按角色找文件，`shot-01.png` 说不出它是封面还是配图。
+**下载名是 `vc-<taskid>-NN`，不带角色。** 下完按角色改名（`cover.png` / `illustration-01.png` /
+`shot-01.mp4`）—— 台账和下一轮都按角色找文件，`vc-123-01.png` 说不出它是封面还是配图。
 
-`url` **可能是相对路径** `/files/...`（平台本地存储默认不给站点前缀），脚本会用 `baseUrl` 补齐。
+`url` **可能是相对路径** `/files/...`（平台本地存储默认不给站点前缀），CLI 会用 `baseUrl` 补齐。
 自己手写下载就得拼 `baseUrl + url`，直接 `fetch(url)` 在 Node 里会抛 `Failed to parse URL`。
 
 **一次生成 = 一个视频文件。拼接在本机做**（随 App 打包的 ffmpeg，`hamuna media concat`，零积分）：
@@ -444,11 +458,10 @@ cat > /tmp/cover.txt <<'EOF'
 <底图 prompt，含上面那句禁止文字>
 EOF
 
-$VC create --kind image --op <图生那档> --prompt-file /tmp/cover.txt \
-  --image "$PRODUCT_ID" --param "<画幅参数>=<formAspect>" --key "$ASSET_ID-cover-base"
-$VC poll "$TASK_ID" --wait
-$VC download "$TASK_ID" --out "ops/assets/$ASSET_ID"
-mv "ops/assets/$ASSET_ID/shot-01.png" "ops/assets/$ASSET_ID/cover-base.png"
+$VC i2i --prompt-file /tmp/cover.txt \
+  --image "$PRODUCT_ID" --param "<画幅参数>=<formAspect>" --key "$ASSET_ID-cover-base" \
+  --wait --out "ops/assets/$ASSET_ID"
+mv "ops/assets/$ASSET_ID"/vc-*.png "ops/assets/$ASSET_ID/cover-base.png"
 
 node .claude/skills/ops-produce/references/cover-text.mjs \
   --in "ops/assets/$ASSET_ID/cover-base.png" \

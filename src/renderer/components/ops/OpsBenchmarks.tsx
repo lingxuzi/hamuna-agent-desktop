@@ -15,8 +15,10 @@ import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
 import {
   OPS_BENCHMARK_SOURCES,
+  OPS_BENCHMARK_TIERS,
   type OpsBenchmark,
   type OpsBenchmarkSource,
+  type OpsBenchmarkTier,
 } from '../../../shared/ops';
 import { platformLabel } from './opsFormat';
 import { Field, FormShell, PlatformSelect, SubmitRow, type SubmitState } from './OpsForms';
@@ -121,6 +123,9 @@ function BenchmarkCard({
           {name.charAt(0) || '·'}
         </span>
         <span className="ops-bm-name">{name}</span>
+        <span className="ops-bm-source" data-tier={benchmark.tier}>
+          {t(`ops.benchmark.tier.${benchmark.tier}`)}
+        </span>
         <span className="ops-bm-source">{t(`ops.benchmark.source.${benchmark.source}`)}</span>
       </div>
 
@@ -178,6 +183,7 @@ export function BenchmarkForm({
   const [why, setWhy] = useState(initial?.why ?? '');
   const [evidence, setEvidence] = useState(initial?.evidence ?? '');
   const [source, setSource] = useState<OpsBenchmarkSource>(initial?.source ?? 'user');
+  const [tier, setTier] = useState<OpsBenchmarkTier>(initial?.tier ?? 'role');
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' });
 
   // 主页链接是天然键的一半，没它这条记录下次就认不回来 —— 不给建。
@@ -196,6 +202,7 @@ export function BenchmarkForm({
         why: why.trim(),
         evidence: evidence.trim(),
         source,
+        tier,
       });
       onDone(initial ? t('ops.toast.benchmarkSaved') : t('ops.toast.benchmarkAdded'));
     } catch (err) {
@@ -246,6 +253,16 @@ export function BenchmarkForm({
           value={evidence}
           onChange={(e) => setEvidence(e.target.value)}
           placeholder={t('ops.form.benchmark.evidencePh')}
+        />
+      </Field>
+      <Field label={t('ops.form.benchmark.tier')}>
+        <CustomSelect
+          value={tier}
+          onChange={(v) => setTier(v as OpsBenchmarkTier)}
+          options={OPS_BENCHMARK_TIERS.map((value) => ({
+            value,
+            label: t(`ops.benchmark.tier.${value}`),
+          }))}
         />
       </Field>
       <Field label={t('ops.form.benchmark.source')}>

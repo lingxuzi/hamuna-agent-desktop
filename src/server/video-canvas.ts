@@ -16,6 +16,9 @@
  * Sidecar 里，外面只能拿到它已经用过的结果（积分 / 模型 / 生成任务）。
  */
 
+// openAsBlob 类型定义只挂在 node:fs 上；运行时 fs/promises 也有同一个函数。
+import { openAsBlob } from 'node:fs';
+import { basename } from 'node:path';
 import { fetchWithGeneralProxy } from './utils/cancellation';
 import { withConfigLock } from './utils/admin-config';
 import {
@@ -296,7 +299,30 @@ export async function listRecentAssets(
       return Array.isArray(data?.items) ? data.items : [];
     }),
   );
-  return mergeRecent(pages.flat().map(toAsset), limit);
+  const base = await resolveBaseUrl();
+  return mergeRecent(pages.flat().map((raw) => toAsset(raw, base)), limit);
+}
+
+/**
+ * 把平台给的作品地址补成可直接访问的绝对地址。
+ *
+ * 平台 `storage.local.base_url` 默认是空串，这时 `asset.url` **只有路径**
+ * （`/files/u1/a.mp4`）—— 平台自己的前端跑在同一个 origin 上，相对路径能用。
+ * 我们的媒体中心在 Tauri WebView 里，相对路径会按 `<img>` / `<video>` 的
+ * origin 解析（tauri://localhost），「打开」也会拿到一个没有 host 的地址，
+ * 表现就是作品一片空白。
+ *
+ * 绝对地址（对象存储签名 / CDN）原样通过；`/files/…` 本身不带鉴权，
+ * 用站点根补齐后就是公网可读的地址。Agent 侧的下载脚本
+ * （2026-12-13 起是 `hamuna vc download`）早就这么做了，这里补的是 App 侧。
+ */
+export function resolveAssetUrl(raw: string, baseUrl: string | null): string {
+  if (!baseUrl || /^https?:\/\//i.test(raw)) return raw;
+  try {
+    return new URL(raw, baseUrl).toString();
+  } catch {
+    return raw;
+  }
 }
 
 /**
@@ -377,13 +403,13 @@ function toTask(raw: RawTask): VideoCanvasTask {
   };
 }
 
-function toAsset(raw: RawGeneratedItem): VideoCanvasAsset | null {
+function toAsset(raw: RawGeneratedItem, base: string | null): VideoCanvasAsset | null {
   const a = raw.asset;
   if (!a || typeof a.url !== 'string' || !a.url) return null;
   return {
     id: num(a.id),
     kind: (str(a.kind) || 'image') as VideoCanvasAsset['kind'],
-    url: a.url,
+    url: resolveAssetUrl(a.url, base),
     width: num(a.width),
     height: num(a.height),
     durationMs: num(a.duration_ms),
@@ -399,6 +425,251 @@ function num(v: unknown): number {
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
+}
+
+// ===== 生成 =====
+//
+// 四种能力（文生图 / 图生图 / 文生视频 / 参考图生视频）在平台上都是同一个
+// `POST /api/v1/generation-tasks`，区别只在 `input.op` 与是否带 `input.images`。
+// CLI 的 `vc t2i|i2i|t2v|omni` 只是给这四种组合起了名字，服务端仍只有一条路径。
+
+export type VideoCanvasOp = 't2i' | 'i2i' | 't2v' | 'i2v' | 'omni';
+
+/** 每种生成类型的合法 op。取值与平台 `capabilities.ops` 一致。 */
+const OPS_BY_KIND: Record<VideoCanvasKind, readonly VideoCanvasOp[]> = {
+  image: ['t2i', 'i2i'],
+  video: ['t2v', 'i2v', 'omni'],
+};
+
+/** 这几个 op 必须带参考图。平台提交后才发现缺图时，错误落在任务上，CLI 看不到。 */
+const OPS_REQUIRING_IMAGE = new Set<string>(['i2i', 'i2v', 'omni']);
+
+/**
+ * 这些字段由本模块自己拼进 `input`，`--param` 同名会覆盖掉 op / prompt，
+ * 任务就变成另一种生成方式。
+ */
+const RESERVED_PARAM_KEYS = new Set(['prompt', 'op', 'images', 'videos', 'audios']);
+
+/**
+ * 提示词引用参考图的硬闸：每张图都必须按「图 N：角色」写，N 与 `--image`
+ * 传入顺序一一对应。
+ *
+ * 为什么拦在这一层而不是每个 skill 里：编号与 `images[]` 错位是**静默失败**
+ * ——平台不报错，只是模型用错图，产物「看起来差不多对」。每份 skill 文档各写
+ * 一遍必然漂移，所以所有生成入口共享这一个闸。
+ */
+function referenceLabelError(prompt: string, imageCount: number): string | null {
+  const labels = new Set<number>();
+  for (const match of prompt.matchAll(/图\s*(\d+)\s*[:：]\s*\S/g)) {
+    labels.add(Number(match[1]));
+  }
+  const numbers = [...labels].sort((a, b) => a - b);
+
+  if (imageCount === 0) {
+    if (numbers.length === 0) return null;
+    return `提示词引用了图 ${numbers.join('、')}，但没有用 --image 传入参考图；模型看不到这些图，会自己编一个`;
+  }
+
+  const missing: number[] = [];
+  for (let n = 1; n <= imageCount; n += 1) if (!labels.has(n)) missing.push(n);
+  const unknown = numbers.filter((n) => n < 1 || n > imageCount);
+
+  const problems: string[] = [];
+  if (missing.length) problems.push(`第 ${missing.join('、')} 张参考图没有按「图 N：角色」标注`);
+  if (unknown.length) {
+    problems.push(`提示词引用了不存在的图 ${unknown.join('、')}（只传了 ${imageCount} 张）`);
+  }
+  if (problems.length === 0) return null;
+  return `${problems.join('；')}。每张参考图都要写「图 N：角色」，N 按 --image 传入顺序从 1 连续编号，例如「图 1：产品形状与材质参照」`;
+}
+
+/**
+ * 校验一次生成请求，返回错误文案或 null。
+ *
+ * 抽成纯函数是为了单测：这些规则全是「本地能不能提前拦住」的判断，
+ * 放进程里测就要起 sidecar + 平台。
+ */
+export function generateInputError(input: {
+  kind: string;
+  op: string;
+  prompt: string;
+  images: unknown[];
+  paramKeys: string[];
+}): string | null {
+  const kind = input.kind as VideoCanvasKind;
+  if (kind !== 'image' && kind !== 'video') {
+    return `--kind 只能是 image 或 video（收到 ${input.kind || '(空)'}）`;
+  }
+  const allowed = OPS_BY_KIND[kind];
+  if (!allowed.includes(input.op as VideoCanvasOp)) {
+    return `--op 只能是 ${allowed.join(' / ')}（${kind}），收到 ${input.op || '(空)'}`;
+  }
+  if (!input.prompt.trim()) {
+    return '缺提示词：--prompt <text> 或 --prompt-file <path>';
+  }
+  if (OPS_REQUIRING_IMAGE.has(input.op) && input.images.length === 0) {
+    return `op=${input.op} 需要至少一张参考图：--image <id>（先把文件上传：hamuna vc upload <path>）`;
+  }
+  for (const id of input.images) {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
+      return `--image 要的是 upload 打印的数字 id，不是路径：${String(id)}`;
+    }
+  }
+  const referenceError = referenceLabelError(input.prompt, input.images.length);
+  if (referenceError) return referenceError;
+  const reserved = input.paramKeys.filter((k) => RESERVED_PARAM_KEYS.has(k));
+  if (reserved.length) {
+    return `--param 不能用这些保留名：${reserved.join(', ')}（它们由 op / prompt / --image 决定）`;
+  }
+  return null;
+}
+
+export interface VideoCanvasCreatedTask {
+  id: number;
+  status: string;
+  credits: number;
+}
+
+export interface VideoCanvasCreateFailure {
+  nodeId: string;
+  status: string;
+  message: string;
+}
+
+export interface VideoCanvasCreateResult {
+  /** 实际提交用的模型。CLI 要把它打出来 —— 用户没传 --model 时这是唯一的证据。 */
+  modelId: string;
+  idempotencyKey: string;
+  tasks: VideoCanvasCreatedTask[];
+  failures: VideoCanvasCreateFailure[];
+}
+
+export interface VideoCanvasTaskOutput {
+  /** 绝对地址；`/files/…` 已经用站点根补齐。 */
+  url: string;
+  mediaType: string;
+}
+
+export interface VideoCanvasTaskDetail {
+  id: number;
+  status: string;
+  progress: number | null;
+  credits: number;
+  errorMessage: string;
+  outputs: VideoCanvasTaskOutput[];
+}
+
+/**
+ * 提交一次生成。
+ *
+ * `modelId` 为空时用「设置 → 生成通道」里选中的那个 —— 选模型只落盘不读的话，
+ * 用户选了 A 而这里跑了 B，界面上完全看不出来。
+ */
+export async function createVideoCanvasTask(req: {
+  kind: VideoCanvasKind;
+  op: VideoCanvasOp;
+  prompt: string;
+  modelId?: string | null;
+  images?: number[];
+  params?: Record<string, unknown>;
+  idempotencyKey?: string;
+}): Promise<VideoCanvasCreateResult> {
+  const model = (req.modelId ?? '').trim() || (await getSelectedModel(req.kind));
+  if (!model) {
+    throw new Error(
+      `没指定模型，设置 → 生成通道 里也没选。\n` +
+        `用 --model <key>（\`hamuna vc models --kind ${req.kind}\` 看可选项），` +
+        `或先在 App 里选一个。`,
+    );
+  }
+
+  const input: Record<string, unknown> = { prompt: req.prompt, op: req.op };
+  if (req.images?.length) input.images = req.images;
+  Object.assign(input, req.params ?? {});
+
+  // 同一个键重发返回同一个任务、只冻结一次积分。平台列宽 128，内部还会拼
+  // `#<序号>` 后缀，所以主动截到 120 —— 超长报错跟真正原因看不出关系。
+  const key = String(
+    req.idempotencyKey?.trim() || `hamuna-${req.kind}-${req.op}-${model}-${Date.now()}`,
+  ).slice(0, 120);
+
+  const data = (await callApi('/api/v1/generation-tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+    body: JSON.stringify({ kind: req.kind, model_id: model, input }),
+  })) as {
+    items?: Array<{
+      node_id?: unknown;
+      error?: { status?: unknown; message?: unknown } | null;
+      task?: { id?: unknown; status?: unknown; credits?: unknown } | null;
+    }>;
+  } | null;
+
+  const tasks: VideoCanvasCreatedTask[] = [];
+  const failures: VideoCanvasCreateFailure[] = [];
+  for (const item of data?.items ?? []) {
+    // 每个节点单独判：HTTP 202 只说明请求收下了，一个都没建成也是 202。
+    if (item.error) {
+      failures.push({
+        nodeId: str(item.node_id) || '0',
+        status: str(item.error.status),
+        message: str(item.error.message),
+      });
+    } else if (item.task && Number.isInteger(Number(item.task.id))) {
+      tasks.push({
+        id: Number(item.task.id),
+        status: str(item.task.status) || 'pending',
+        credits: num(item.task.credits),
+      });
+    }
+  }
+  if (tasks.length === 0 && failures.length === 0) {
+    throw new Error('video-canvas 接受了请求，但没有返回任何任务');
+  }
+  return { modelId: model, idempotencyKey: key, tasks, failures };
+}
+
+/** 一次生成任务的状态与产物。CLI 的 `--wait` / `--out` 都读这一份。 */
+export async function getVideoCanvasTask(id: number): Promise<VideoCanvasTaskDetail> {
+  const data = (await callApi(`/api/v1/generation-tasks/${encodeURIComponent(String(id))}`)) as
+    | Record<string, unknown>
+    | null;
+  const base = await resolveBaseUrl();
+  const rawOutputs = Array.isArray(data?.outputs) ? (data.outputs as Record<string, unknown>[]) : [];
+  return {
+    id: typeof data?.id === 'number' ? data.id : id,
+    status: str(data?.status) || 'unknown',
+    progress: typeof data?.progress === 'number' ? data.progress : null,
+    credits: num(data?.credits),
+    errorMessage: str(data?.error_message),
+    outputs: rawOutputs
+      .filter((o) => typeof o.url === 'string' && o.url !== '')
+      .map((o) => ({ url: resolveAssetUrl(o.url as string, base), mediaType: str(o.media_type) })),
+  };
+}
+
+/**
+ * 上传参考素材，返回平台给的数字 id。
+ *
+ * 这个 id 才是 `input.images[]` 要的东西。传路径不报「路径不存在」，平台会回
+ * 「参考素材不存在」—— 读起来像「这个模型不支持参考图」，于是下一步被误判成
+ * 「只能文生图」。
+ *
+ * 用 `openAsBlob` 而不是 `readFile`：成片素材动辄几十上百 MB，读进 sidecar 的
+ * 堆等于拿所有会话的内存赌一次上传。
+ */
+export async function uploadVideoCanvasAsset(filePath: string): Promise<{ id: number }> {
+  const blob = await openAsBlob(filePath);
+  const form = new FormData();
+  form.append('file', blob, basename(filePath));
+  const data = (await callApi('/api/v1/assets', { method: 'POST', body: form })) as {
+    id?: unknown;
+  } | null;
+  const id = Number(data?.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error('video-canvas 上传响应里没有可用的数字 id');
+  }
+  return { id };
 }
 
 // ===== 内部工具 =====

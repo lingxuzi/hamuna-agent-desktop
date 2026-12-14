@@ -13,7 +13,7 @@
 // the chip rewrite happens on the first post-commit input.
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { applyTextDiff, caretOffset, chipDeleteRange, chipsMatch, composerHtml, rendersSame, setCaretOffset, textDiff } from './composerModel';
+import { applyTextDiff, caretOffset, chipDeleteRange, chipsMatch, composerHtml, rendersSame, selectionOffsets, setCaretOffset, textDiff } from './composerModel';
 
 /** The subset of HTMLTextAreaElement that composer call sites actually use. */
 export type ComposerFacade = Pick<
@@ -167,6 +167,42 @@ export default function RichComposer({
     onChange(root.textContent ?? '', caret);
   }, [onChange]);
 
+  // Paste never goes through the browser's default insertion. Two reasons:
+  //
+  // 1. Correctness. The clipboard from a web page carries `text/html`, and the
+  //    browser inserts that markup. `<div>`/`<p>` line breaks have no
+  //    textContent, so "第一行\n第二行" arrives as "第一行第二行" — pasted
+  //    lines silently merge into one.
+  // 2. Speed. Large text pasted through `insertText` is quadratic: Chromium
+  //    builds a node per newline, 200 KB took 17s (WebKit is worse). Typing
+  //    the plain text into one text node and handing it to `onChange` keeps
+  //    the layout effect on its markup-rewrite path at ~200ms.
+  //
+  // One text node also means the next keystroke makes the browser re-parse
+  // the field. That is exactly the stale-cache case `applyTextDiff` exists to
+  // avoid, so the paste goes straight to the value and the re-render chips it.
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent<HTMLElement>) => {
+      if (readOnly || composingRef.current) return;
+      const text = e.clipboardData?.getData('text/plain');
+      if (text == null) return;
+      e.preventDefault();
+      const root = rootRef.current;
+      if (!root) return;
+      const sel = selectionOffsets(root);
+      const domText = root.textContent ?? '';
+      const start = sel ? Math.min(sel.start, sel.end) : domText.length;
+      const end = sel ? Math.max(sel.start, sel.end) : domText.length;
+      const next = domText.slice(0, start) + text + domText.slice(end);
+      pendingCaretRef.current = start + text.length;
+      root.textContent = next;
+      root.focus();
+      setCaretOffset(root, start + text.length);
+      onChange(next, start + text.length);
+    },
+    [readOnly, onChange],
+  );
+
   // Backspace / Delete must take a whole chip out, not eat it one character
   // at a time — the marker would survive as plain text (the chip falls back to
   // text instead of disappearing). RichComposer owns the chip rendering, so it
@@ -219,7 +255,13 @@ export default function RichComposer({
       data-placeholder={placeholder}
       onInput={handleInput}
       onKeyDown={handleKeyDown}
-      onPaste={onPaste}
+      onPaste={(e) => {
+        // The caller gets first crack: file pastes (images, attachments) must
+        // be intercepted before we look at the text payload.
+        onPaste?.(e);
+        if (e.defaultPrevented) return;
+        handlePaste(e);
+      }}
       onCompositionStart={handleCompositionStart}
       onCompositionEnd={handleCompositionEnd}
       onBlur={() => {

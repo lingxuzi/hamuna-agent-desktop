@@ -2147,10 +2147,26 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'video-canvas/assets') return await api.handleVideoCanvasAssets(payload as { kinds?: unknown; limit?: unknown });
   if (route === 'video-canvas/stats') return await api.handleVideoCanvasStats();
   if (route === 'video-canvas/activity') return await api.handleVideoCanvasActivity(payload as { tz?: unknown });
+  // 生成三件套：上传参考素材 → 提交任务 → 查询状态/产物。
+  // CLI 的 `vc upload | t2i | i2i | t2v | omni | poll` 全部打这三条路由。
+  if (route === 'video-canvas/upload') return await api.handleVideoCanvasUpload(payload as { path?: string });
+  if (route === 'video-canvas/generate') return await api.handleVideoCanvasGenerate(payload as {
+    kind?: string;
+    op?: string;
+    prompt?: string;
+    model?: string;
+    images?: number[];
+    params?: Record<string, unknown>;
+    key?: string;
+  });
+  if (route === 'video-canvas/task') return await api.handleVideoCanvasTask(payload as { id?: number });
 
   // 视频拼接 —— 分镜生成是 N 个独立文件，成片要接起来。媒体中心不给拼接，
   // 这一步在本机用随包 ffmpeg 做（`media/concat`，见 admin-api handleMediaConcat）。
   if (route === 'media/concat') return await api.handleMediaConcat(payload as { workspace?: string; segments?: unknown; output?: unknown });
+  // 抽帧 —— 多镜头续拍的接缝：上一段末帧 → 下一段 `vc i2v` 首帧。
+  // 和拼接同一个理由放 Sidecar：Agent 的 bash PATH 里没有 ffmpeg。
+  if (route === 'media/frame') return await api.handleMediaFrame(payload as { workspace?: string; input?: unknown; output?: unknown; at?: unknown });
   // 本地语音识别（SenseVoice）—— 抖音 / 本地视频的转写通道。
   if (route === 'media/transcribe') return await api.handleMediaTranscribe(payload as { workspace?: string; input?: unknown; output?: unknown; language?: unknown; format?: unknown });
 

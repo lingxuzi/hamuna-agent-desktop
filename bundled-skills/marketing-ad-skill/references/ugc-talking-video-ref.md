@@ -4,27 +4,35 @@
 
 ## 1. 触发关键词（首轮判定）
 
-命中任一即路由 §7 UGC，**不走 §3 商品展示 / §4 电商种草 / §5 游戏买量 / §6 品牌宣传**：
-**口播 / 真人讲解 / 种草 / 测评 / 开箱 / 教程 / 演示 / 批量达人 / UGC / 参考视频复刻 / 达人带货 / 信息流带货**
+命中任一即进入本 skill 的口播流程：
+**口播 / 真人讲解 / 种草 / 测评 / 开箱 / 教程 / 演示 / 批量达人 / UGC / 达人带货 / 信息流带货**
 
-## 2. 与 §3/§4 的边界
+## 2. 口播是什么 / 本 skill 不做什么
 
-| 维度 | UGC（本路由） | §3 商品展示 | §4 电商种草 |
-|---|---|---|---|
-| 主播出镜 | ✅ 必有（1-2 个真人） | ❌ 纯产品 | ❌ 纯产品或纯场景 |
-| 剧情 | ❌ 无（无反转/逆袭/霸总） | ❌ 卖点拆解 | ✅ 1-2 使用场景 |
-| 字幕 | ❌ **禁逐句字幕** | ✅ 4 句 drawtext | ✅ 4 句 drawtext |
-| 真实感 | ✅ scroll-stopping 真人感 | ❌ 广告级 | ⚠️ 日常 vlog |
-| 平台 | 抖音/小红书/快手/视频号 | 电商详情页 | 抖音/小红书 |
+| 维度 | 口播（本 skill 范围） |
+|---|---|
+| 主播出镜 | ✅ 必有（1-2 个真人，对镜头说话） |
+| 剧情 | ❌ 无（无反转/逆袭/霸总） |
+| 字幕 | ❌ **禁逐句字幕** |
+| 真实感 | ✅ scroll-stopping 真人感 |
+| 平台 | 抖音/小红书/快手/视频号 |
 
-**典型误路由**：
-- ❌ "完美日记 30s 抖音种草" → §4（日常 vlog）
-- ✅ "完美日记 30s 抖音**口播带货**/真人讲解" → §7 UGC
+**本 skill 不做什么**（这些能力已从 skill 移除，不要尝试在本 skill 内实现）：
+
+| 请求 | 处理 |
+|---|---|
+| 纯产品 360° 展示、无真人的详情页视频 | ❌ 只做口播；拒绝并说明 |
+| 多场景剧情种草（反转/逆袭） | ❌ 只做口播；拒绝并说明 |
+| 游戏买量 / 动画品类宣传片 | ❌ 不在范围内 |
+| TVC / 品牌形象片 | ❌ 不在范围内 |
+| 参考某条视频做复刻重制 | ❌ 不在范围内 |
+
+**边界判定**：画面里有真人**对镜头讲话**卖东西 = 口播（做）；纯产品转圈、纯剧情、纯动画 = 不做。
 
 ## 3. 硬门控（视频生成前必过）
 
 ### 3.1 产品图强门控
-- **必传产品图**（用户上传 / 04_assets/product-refs/）→ 否则**禁止**调 MCP 视频
+- **必传产品图**（用户上传 / 04_assets/product-refs/）→ 否则**禁止**调用 `hamuna vc` 生成视频
 - 降级路径（用户显式 ack"无产品图"）→ prompt 用文字描述产品（外观可能漂移），落 `project.json.notes.product_image_gate: "bypassed-by-user"`
 
 ### 3.2 字幕硬门控
@@ -34,7 +42,7 @@
 - 重点花字（卖点/价格/CTA）允许 ≤2 次、每次 2-6 中文字符；写在 `emphasis_text` 字段，**不**进视频 prompt
 
 ### 3.3 先分镜表再调视频
-**禁止**在用户可见回答里输出分镜表前调用 `text_to_video/image_to_video`
+**禁止**在用户可见回答里输出分镜表前调用 `hamuna vc t2v` / `vc omni` / `vc i2v`
 
 ## 4. 输出契约（5 项必输块缺一不可）
 
@@ -44,14 +52,14 @@
 | 2 | 主播设定 | creator_identity_seed + 5 模板抽 1 |
 | 3 | 产品锁定 | product_ref + product_lock 复述 |
 | 4 | 轻量分镜表 | 时间/画面/口播/花字/产品保留点 5 列 |
-| 5 | 视频链接/生成状态 | MCP 返回 URL 或本地路径 |
+| 5 | 视频链接/生成状态 | `hamuna vc` 返回的任务 id / 本地路径 |
 
-## 5. 强门控（commercial 输出契约层 + persistence 层双重确认）
+## 5. 强门控（落盘前的硬要求）
 
-1. **`style_ref` 来源强门控**：落盘前 `project.json.notes` 必含 `style_ref` 来源
+1. **`style_ref` 来源必录**：落盘前 `project.json.notes` 必含 `style_ref` 来源
 2. **口播台词必独立落盘**：每段 `segment-XX-script.md` 纯文本，方便用户复制/二次创作
 3. **重点花字落 `emphasis_text` 字段**：写在 `segment-XX.md` 头部 metadata，**不**进视频 prompt
-4. **不**调 `image_edit`，**不**生成分镜图（默认交付是分镜表）
+4. **不**生成分镜图（默认交付是分镜表；需要改图才走 `vc i2i`）
 
 ## 6. 主播脸谱（5 模板 + 男性映射 + 防撞脸）
 
@@ -164,7 +172,7 @@ no fake/new/extra logo, no relabeled packaging;
 
 ## 12. 落盘契约
 
-**遵循 skill 整体约定**（与 §3-§6 / §8 一致）：`<workspace>/market-workspace/<project-name>/`。
+**落盘根目录**：`<workspace>/market-workspace/<project-name>/`。
 
 ```
 <workspace>/market-workspace/<project-name>/
@@ -183,24 +191,24 @@ no fake/new/extra logo, no relabeled packaging;
 │   └── ...
 ```
 
-## 13. 工具调用（参考 templates/ugc-mcp-templates.md）
+## 13. 工具调用（参考 references/ugc-vc-templates.md）
 
-- **T06 video_reference_ugc**（首选）：产品图 + 主播图双锚，`mode="reference"` + `images=[product_ref, creator_ref]`
-- **T12 video_text_ugc_default**（降级）：纯文生口播无图，`mode="text"`
+- **T06 video_reference_ugc**（首选）：产品图 + 主播图双锚，`vc omni` + 两张 `--image`（产品 id + 主播 id）
+- **T12 video_text_ugc_default**（降级）：纯文生口播无图，`vc t2v`
 - **T13 image_generate_multiview_grid**（opt-in）：仅 360° reveal / 多角度 packshot 触发
 - 默认 12s、9:16、720P
-- 单次失败重试 2 次（**0 微调**）；连续 3 次失败停下问用户；**不**降级 mode
+- 单次失败重试 2 次（**0 微调**）；连续 3 次失败停下问用户；**不**在失败后换模板
 
 ## 13.1 价格/价格字符渲染铁律（2026-09-17 ugc_animal_eyeshadow_24s 实测）
 
-**根因**：MCP `video_generate` prompt 内出现 `¥129` / `性价比` / `价格` / `价格对比` 等字符时，**AI 会自动渲染价格文字到画面**（即使没要求字幕）。emphasis_text 字段不能写进 Constraints 文本内，会被当 prompt 内容读，触发渲染。
+**根因**：视频 prompt 内出现 `¥129` / `性价比` / `价格` / `价格对比` 等字符时，**AI 会自动渲染价格文字到画面**（即使没要求字幕）。emphasis_text 字段不能写进 Constraints 文本内，会被当 prompt 内容读，触发渲染。
 
 **铁律**：
-1. **video_generate prompt 内禁止出现 `¥价格` 字符**（包括 ¥/价格/数字价格）→ 改用语义表达 `性价比超高` `白菜价` `百元价位` `大牌平替`（AI 不会自动渲染成语义文字）
+1. **视频 prompt 内禁止出现 `¥价格` 字符**（包括 ¥/价格/数字价格）→ 改用语义表达 `性价比超高` `白菜价` `百元价位` `大牌平替`（AI 不会自动渲染成语义文字）
 2. **emphasis_text 字段不写进 Constraints 文本**——它是 metadata 不进 prompt；如要画 ¥129，**必须**用 drawtext 后处理（v9 决策）
 3. **加 1 句硬负向**：`no price / no ¥ symbol / no yen symbol / no RMB / no price tag / no cost number rendered on screen; no banner/ribbon/badge text overlaid on product; no sticker label`
 4. **grade 必抽帧验证**：抽帧 5 个时间点（0/3/6/9/11s），**实际看到画面没有价格字幕才算通过**，不能只查 prompt 文字合规
-5. **若需要价格花字**：默认走 drawtext 后处理（§6 drawtext 公式），**不**让 MCP 渲染
+5. **若需要价格花字**：默认走 drawtext 后处理（公式见 `ugc-vc-templates.md` §十），**不**让模型渲染
 
 ## 14. 升级路径（T12 → T06）
 

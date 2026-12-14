@@ -819,6 +819,24 @@ pub enum OpsBenchmarkSource {
     Agent,
 }
 
+/// 对标账号的**参照档位**：我们跟它学什么。
+///
+/// 这是「怎么用这条记录」的机器可读标记，不是粉丝数快照——档位决定下游
+/// （找选题 / 做稿 / 复盘）能不能直接照抄，还是只能看趋势：
+/// - `role`（可选对象，×1–×5）：动作能直接学，选题与结构可仿。
+/// - `partner`（伙伴，×1–×3）：同量级、同赛道，抄它的做法成本最低。
+/// - `reference`（大佬，×100+）：只做趋势参照，**禁止**拿它的选题/封面/节奏当模板。
+///
+/// 默认 `role` 兼容存量记录（存量都来自「方向相近」的初始对标）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OpsBenchmarkTier {
+    #[default]
+    Role,
+    Partner,
+    Reference,
+}
+
 /// 一条**对标账号**：方向相近、规模更大的参照系。
 ///
 /// 只存「为什么对标它」和「核实到的证据」，**不存粉丝数快照**——存了就是个
@@ -847,6 +865,9 @@ pub struct OpsBenchmark {
     pub evidence: String,
     #[serde(default)]
     pub source: OpsBenchmarkSource,
+    /// 参照档位：`role` / `partner` / `reference`。默认 `role`。
+    #[serde(default)]
+    pub tier: OpsBenchmarkTier,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]

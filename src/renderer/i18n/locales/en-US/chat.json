@@ -1198,7 +1198,8 @@
         "whyPh": "Similarity in positioning, not “good content”",
         "evidence": "Evidence you verified",
         "evidencePh": "e.g. read 382K followers on the public page on 2026-11-16",
-        "source": "Source"
+        "source": "Source",
+        "tier": "Reference tier"
       },
       "start": {
         "title": "Start production: pick the format",
@@ -1637,6 +1638,11 @@
       "source": {
         "user": "You picked it",
         "agent": "Agent picked it"
+      },
+      "tier": {
+        "role": "Learnable",
+        "partner": "Same scale",
+        "reference": "Big name · ref only"
       }
     },
     "direction": {

@@ -133,6 +133,57 @@ export async function probeSegment(filePath: string, signal?: AbortSignal): Prom
   };
 }
 
+export interface FrameExtractOptions {
+  input: string;
+  output: string;
+  /** `'first'` / `'last'` / 从开头算的秒数。默认 `'last'`。 */
+  at?: 'first' | 'last' | number;
+  signal?: AbortSignal;
+}
+
+/**
+ * 抽帧的 ffmpeg 参数（纯函数，单独测）。
+ *
+ * `last` 用 `-sseof -0.1` 而不是 `-sseof 0`：0 落在容器结尾之后，ffmpeg
+ * 以 0 退出但写出 0 字节 —— 下游拿空图去 i2v，平台回「参考素材不存在」，
+ * 报错长得像模型问题。0.1s 稳定，又不会跨到下一镜。
+ */
+export function buildFrameArgs(
+  input: string,
+  output: string,
+  at: 'first' | 'last' | number,
+): string[] {
+  const seek = at === 'first'
+    ? []
+    : at === 'last'
+      ? ['-sseof', '-0.1']
+      : ['-ss', String(at)];
+  return [...seek, '-i', input, '-frames:v', '1', '-y', output];
+}
+
+/**
+ * 从视频里抽一帧存成图片。
+ *
+ * 用途是多镜头续拍的接缝：上一段的末帧当下一段 `vc i2v` 的首帧。没有这一步，
+ * 每段只能各自生成，接起来就是硬切 —— 人物、光线、机位全断。
+ *
+ * **抽不到帧必须报错**：`-ss` 超出时长时 ffmpeg 以 0 退出、产物是空文件。
+ * 静默返回空路径会让下游拿空图去 i2v，平台回「参考素材不存在」—— 报错长得
+ * 像模型问题，排查会跑到错误的方向。
+ */
+export async function extractFrame(options: FrameExtractOptions): Promise<string> {
+  const { input, output, at = 'last', signal } = options;
+  if (existsSync(output)) unlinkSync(output);
+  await run(resolveMediaBinary('ffmpeg'), buildFrameArgs(input, output, at), signal);
+  if (!existsSync(output) || statSync(output).size === 0) {
+    throw new VideoConcatError(
+      `抽帧没有产出画面（${String(at)}）：时间点可能超出了视频时长，或输入没有视频流`,
+      400,
+    );
+  }
+  return output;
+}
+
 /**
  * 校验一组片段能不能拼，并把「为什么不能」说成人话。
  *

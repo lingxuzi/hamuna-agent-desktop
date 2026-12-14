@@ -49,6 +49,15 @@ describe('composerHtml', () => {
     // computed from Range.toString(), which counts display:none text.
     expect(html.replace(/<[^>]*>/g, '')).toBe('@a/b.ts');
   });
+
+  it('stops chipping bulk text', () => {
+    // 20k slashes used to become 20k chips: every keystroke then walked all of
+    // them in chipsMatch, and a paste of that size froze the editor.
+    const bulk = '/a\n'.repeat(12_000);
+    const html = composerHtml(bulk, null);
+    expect(html).toBe(bulk.replace(/&/g, '&amp;'));
+    expect(html).not.toContain('cc-chip');
+  });
 });
 
 describe('chipDeleteRange', () => {

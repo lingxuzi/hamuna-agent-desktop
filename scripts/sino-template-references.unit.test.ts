@@ -619,10 +619,11 @@ describe('sino 方法论文件的出处', () => {
     // (5) form 与商业性冲突时停下报人，不许自己改形态、也不许硬按 form 走。
     expect(channels).toMatch(/停下报人/);
     expect(channels).toMatch(/不要硬按 `form` 走/);
-    // (6) 出图要显式 `--kind image`：不给就是 video，报的是「模型不存在」，
-    //     看着像模型被下架了，Agent 会去换模型而不是改 kind。
-    expect(channels).toMatch(/--kind image/);
-    expect(channels).toMatch(/不给就是 `video`/);
+    // (6) 图片和视频用不同的子命令，不是同一个动词加开关：要带产品图就必须走
+    //     图生那档（图片 `i2i`、视频 `omni`）。选错档不会报错，只是参考图被忽略，
+    //     产物是「按提示词凭空画的」，看着能交差。
+    expect(channels).toMatch(/图片是 `i2i`/);
+    expect(channels).toMatch(/视频是 `omni`/);
     // (7) 图片和视频的模型列表 / 参数名不通用 —— 照抄会静默取默认值。
     expect(channels).toMatch(/图片和视频各看各的/);
 
@@ -700,18 +701,21 @@ describe('sino 方法论文件的出处', () => {
     expect(channels).toMatch(/hamuna media concat/);
     expect(channels).toMatch(/宽高比必须一致/);
     expect(channels).toMatch(/音轨必须全有或全无/);
-    // 通道靠附带脚本走，不是文档里一段段 curl：解析 JSON 要 jq，Windows 默认没有，
+    // 通道靠 `hamuna vc` 收口，不是文档里一段段 curl：解析 JSON 要 jq，Windows 默认没有，
     // 而红线是不依赖用户系统装的运行时。文档里留裸 curl 示例，Agent 就会照着抄。
+    // 2026-12-13 之前这里是附带脚本 `video-canvas.mjs` 直连平台 API —— 那条旁路
+    // 绕过了 Sidecar，产出 4 个视频在媒体中心一条记录都没有。唯一入口必须是 CLI。
     expect(channels).not.toMatch(/\| *jq /);
-    expect(channels).toMatch(/video-canvas\.mjs/);
+    expect(channels).toMatch(/hamuna vc/);
+    expect(channels).not.toMatch(/video-canvas\.mjs/);
     // 提示词走文件：多行 / 含引号的 prompt 塞 argv 会被嚼坏，而报错长得像模型拒收。
     expect(channels).toMatch(/--prompt-file/);
     // --key 不给会退回时间戳 = 每次重试新建任务再扣一次费。
     expect(channels).toMatch(/--key/);
-    // 脚本必须真的存在，且能跑起来 —— 文档指向一个跑不通的脚本比没有更坏。
+    // 直连脚本已下线；如果有人把它加回来，这条就红 —— 生成必须过 Sidecar 的
+    // 参考图硬闸与凭据单持有者。
     const script = join(SKILLS_ROOT, 'ops-produce/references/video-canvas.mjs');
-    expect(existsSync(script)).toBe(true);
-    expect(readFileSync(script, 'utf8')).toMatch(/Idempotency-Key/);
+    expect(existsSync(script)).toBe(false);
     // 音轨只能按实际报，不许默认承诺。`media concat` 只让每段自带的音轨跟着拼，
     // 文档必须说清「没有混音动词」，否则 Agent 会以为拼完就能补一条 TTS 口播进去。
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
@@ -727,34 +731,21 @@ describe('sino 方法论文件的出处', () => {
     // (5) `outputs[].url` 可能是相对路径 `/files/...`。直接 `fetch(url)` 在 Node 里
     //     抛 Failed to parse URL，Agent 会误判成「产物没生成」。
     expect(channels).toMatch(/相对路径/);
-
-    // 脚本的三处形状，错了都不报错、只是产物悄悄不对：
-    const source = readFileSync(script, 'utf8');
-    // (6) 命令行只给得出字符串，而平台的 number 参数**不接受字符串**（报「必须是整数」）。
-    //     枚举参数无所谓（选项匹配按文本和数值两种都比），但时长 / 数量这类全是数字，
-    //     不转就会被拒 —— 而报错落在「参数非法」上，看着像参数名写错。
-    expect(source).toMatch(/Number\.isFinite\(n\) \? n : raw/);
-    // (7) 同一个 flag 重复出现必须累积。以前直接覆盖：`--image 12 --image 13` 只剩 13，
-    //     平台照收，于是「多图参考」的那几张图从来没生效过，也没有任何报错。
-    expect(source).toMatch(/repeatable = new Set\(/);
-    expect(source).toMatch(/'image', 'video', 'audio', 'param', 'node-id'/);
-    // (8) Idempotency-Key 列宽 128，平台内部还会拼 `#<序号>`；默认键拼的是 model key
-    //     （可到 128）+ 时间戳，不截断就报「Idempotency-Key 过长」，跟真正原因看不出关系。
-    expect(source).toMatch(/\.slice\(0, 120\)/);
-    // 生成数量（fanout）>1 时平台要求 node_ids 条数相等；模型带 fanout 参数时
-    // `--param count=2` 不带节点会被「数量必须相等」拒掉。
-    expect(source).toMatch(/body\.node_ids = nodeIds/);
+    // 数字参数转换 / `--image` 可重复 / 幂等键截断原先钉在直连脚本的源码形状上，
+    // 脚本退役后这些行为由 `src/cli/hamuna.unit.test.ts` 的 vc 段与 sidecar 承担 ——
+    // 这里只负责把「脚本不许回来」钉死（见上面 existsSync 那条）。
   });
 
-  it('video-canvas 凭据归 App，脚本只借 Bearer，自己不做 refresh', () => {
+  it('video-canvas 凭据归 App，CLI 只借 Bearer，直连脚本不许回来', () => {
     // 上一版：文档教 Agent 从工作区 `.config/video-canvas.json` 走完整 OAuth 七步并自己
     // refresh。这在那时是对的，但它有一个死穴 —— 平台每次 refresh 都轮换 token、旧的
     // 立即撤销，于是 App 的 Global Sidecar 和脚本各持一把、各自 refresh，每小时互相
     // 撤销对方刚拿到的那一把，表现为「跑着跑着突然要求重新授权」，且看不出是谁干的。
     //
-    // 现在的契约：凭据只有 App 一个持有者（`mcp_oauth_state.json`），脚本每次向
-    // `hamuna vc token` 要一份已经可用的 Bearer，**没有 refresh 能力**。这条测试把
-    // 两件事钉死：文档必须这么教；脚本必须真的这么写，不能把 refresh 又加回来。
+    // 现在的契约：凭据只有 App 一个持有者（`mcp_oauth_state.json`），CLI 每次向
+    // Sidecar 要一份已经可用的 Bearer，**没有 refresh 能力**。这条测试把
+    // 两件事钉死：文档必须这么教；直连脚本（曾绕过 Sidecar，4 个视频没留任何平台
+    // 记录）不许再出现在模板里。
     const channels = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
@@ -762,7 +753,7 @@ describe('sino 方法论文件的出处', () => {
     // 凭据在 App，不在工作区。
     expect(channels).not.toMatch(/\.config\/video-canvas\.json/);
     expect(channels).toMatch(/mcp_oauth_state\.json/);
-    // 脚本取令牌的唯一入口。
+    // CLI 取令牌的唯一入口。
     expect(channels).toMatch(/hamuna vc token/);
     // 连接 / 换账号在设置页，Agent 不碰。
     expect(channels).toMatch(/设置 → 生成通道/);
@@ -772,16 +763,9 @@ describe('sino 方法论文件的出处', () => {
     // 不打印令牌。
     expect(channels).toMatch(/不要打印 token/);
 
-    // 脚本必须真的走 CLI 借 Bearer，且不含 refresh 逻辑。
-    const script = readFileSync(
-      join(SKILLS_ROOT, 'ops-produce/references/video-canvas.mjs'),
-      'utf8',
-    );
-    expect(script).toMatch(/runCli\(\['vc',\s*'token'\]\)/);
-    expect(script).not.toMatch(/grant_type: 'refresh_token'/);
-    expect(script).not.toMatch(/async function refreshOAuth/);
-    // token 从 CLI 来，不从工作区文件读。
-    expect(script).not.toMatch(/\.config\/video-canvas\.json/);
+    // 直连脚本已下线：唯一入口是 `hamuna vc`。哪一版把脚本加回来，这里就红。
+    const script = join(SKILLS_ROOT, 'ops-produce/references/video-canvas.mjs');
+    expect(existsSync(script)).toBe(false);
   });
 
   it('video_clip 有真通道 —— 走 huashu-art-motion，不再写「做不了」', () => {
@@ -1306,6 +1290,81 @@ describe('sino 方法论文件的出处', () => {
     expect(standard).toMatch(/强钩子置顶/);
     expect(standard).toMatch(/对比度 ≥7:1/);
     expect(standard).toMatch(/封面中部文字 = 标题前 15 字/);
+  });
+
+  it('找对标先拆本质词、五维相似卡过 3 维，落库分 role / partner / reference 三档', () => {
+    // 2026-12-13：对标从「搜一次关键词取前 3」改成「4–6 个本质词 × bench-find 合并成
+    // 15–30 候选池 × 五维卡 ≥3 维」。只对上品类不算方向相近 —— 品类词搜出来的是
+    // 赛道排行榜，不是可仿对象。
+    const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    expect(bench).toMatch(/4–6 个本质词/);
+    expect(bench).toMatch(/品类词不算/);
+    expect(bench).toMatch(/15–30 个候选池/);
+    for (const dim of ['载体形态', '人群处境', '情绪锚点', '内容结构', '反差点']) {
+      expect(bench, dim).toContain(dim);
+    }
+    expect(bench).toMatch(/≥3 维/);
+    // 大佬进台账但只做趋势参照：档位是机器可读标记，下游据此禁止仿写。
+    expect(bench).toMatch(/--tier partner/);
+    expect(bench).toMatch(/reference[\s\S]{0,80}禁止/);
+
+    // 三档必须三处同时存在（Rust 是写者，shared 是类型，CLI 是人的入口）。
+    const rust = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+    const shared = readFileSync(join(process.cwd(), 'src/shared/ops.ts'), 'utf8');
+    const cli = readFileSync(join(process.cwd(), 'src/cli/hamuna.ts'), 'utf8');
+    for (const [name, body] of [['rust', rust], ['shared', shared], ['cli', cli]] as const) {
+      expect(body, name).toContain('role');
+      expect(body, name).toContain('partner');
+      expect(body, name).toContain('reference');
+    }
+    expect(rust).toMatch(/pub tier: OpsBenchmarkTier/);
+    expect(shared).toMatch(/tier: OpsBenchmarkTier/);
+    expect(cli).toMatch(/field: 'tier'/);
+
+    // 起号期伙伴档从 500 粉起 —— 门槛写在唯一规范里，skill 只引用。
+    const standard = readFileSync(
+      join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'),
+      'utf8',
+    );
+    expect(standard).toMatch(/500–10 万/);
+    expect(standard).toMatch(/--tier partner/);
+  });
+
+  it('拆解、选题、做稿共用一套公式编号，不各说各话', () => {
+    // 拆解说「数字 + 反常识」，做稿说「反常识公式」，选题说「数字型」——
+    // 三处近义词对不上，Agent 就得每次重新映射，漏一次就套错公式。
+    const formulas = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'),
+      'utf8',
+    );
+    expect(formulas).toMatch(/\*\*编号 H1–H12\*\*/);
+    expect(formulas).toMatch(/\*\*编号 T1–T19\*\*/);
+    expect(formulas).toMatch(/\*\*编号 C1–C7\*\*/);
+    expect(formulas).toMatch(/\*\*编号 V1–V6\*\*/);
+
+    const copy = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/copy-analysis.md'),
+      'utf8',
+    );
+    expect(copy).toMatch(/T1–T19/);
+    expect(copy).toMatch(/H1–H12/);
+    expect(copy).toMatch(/C1–C7/);
+    expect(copy).toMatch(/V1–V6/);
+  });
+
+  it('月度横向体检只比相对量，漏斗只判自己', () => {
+    // 跨账号绝对点赞不可比；对标的曝光数据我们拿不到，拿公开互动反推漏斗
+    // 会把「没数据」写成「转化差」。六维差 1 分不落规则：3 条样本上的一分差
+    // 下一批就翻回去了。
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toMatch(/月度横向体检/);
+    expect(review).toMatch(/爆款率/);
+    expect(review).toMatch(/扑街率/);
+    expect(review).toMatch(/中位互动/);
+    expect(review).toMatch(/发布频率/);
+    expect(review).toMatch(/差 ≥2 分/);
+    expect(review).toMatch(/漏斗只判自己/);
+    expect(review).toMatch(/reference.*不参与横向比较/);
   });
 
   it('不许再教 Agent 回填 benchmarkEntry —— 那是编译期常量，没有写者', () => {

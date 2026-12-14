@@ -52,6 +52,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 对标认知层 | `ops-benchmark-analysis` | **G38** 对标只拆「他做了什么、效果如何」，没有「他相信什么」——爆款诀窍只学动作学不到 | 🚧 G38（2026-12-11，文档 + 契约测试 + 真跑一轮已落：拆 88.3 万粉号，18 条正文，落 5 条 rule；口播未转写、`data-collection.md` 深链禁令待收窄） |
 | 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落，真机字段名未验） |
 | 横切 · 对标爆款采集 | `ops-benchmark-analysis` | **G39** 对标只有账号级参照系，没有作品级的「他最近哪几条真的爆了」；爆款判据写死相对倍数，用户改不了；只有拆解没有文案分析 | 🚧 G39（2026-12-12，`hits` 集合 + `viralThreshold` 设置 + `copy-analysis.md` + 面板「爆款」页已落；真采集未跑） |
+| 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；真跑未验；标题候选等 H9b 闭合） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -60,7 +61,7 @@ signal（热点）是 topic 的输入，排在其前。
 |---|---|---|---|
 | **G13** | Global Sidecar 的 `agentDir` 随 pid 变化，采集器分到假工作区的 profile | ✅ 已闭合 | 见下方条目；两个垃圾 profile 已隔离 |
 | **O1** | 整条链**从没真跑过一遍** | 🚧 进行中 | 2026-11-29 真跑通 **signal → topic 段**（热点扫 51 条 + 对标 54 条 DOM 采集 + 两支爆款视频下载拆帧 + 3 候选 → 四门 → 七维 → 自我批判 → 落库 1 条 `source=benchmark` 选题）。剩下 produce → schedule → publish → review 未跑。详见下方 O1 条目。 |
-| **O2** | video-canvas 通道未端到端验证 | 🚧 进行中 | `upload → create → poll → download` **2026-12-05 已用 `video-canvas.mjs` 本体跑通**（asset 1095 → task 1003 → 产物 1096，5 积分，134 秒）；顺带推翻「agnes 恒为默片」——产物带 aac 立体声。**剩下唯一阻塞**是人没定 `form=video_aigc`，那条正式路径未验。多镜：两模型都无 `prompt_format`，拼接已由 `hamuna media concat` 补齐。详见下方 O2 条目。 |
+| **O2** | video-canvas 通道未端到端验证 | 🚧 进行中 | `upload → create → poll → download` **2026-12-05 已端到端跑通**（asset 1095 → task 1003 → 产物 1096，5 积分，134 秒）；顺带推翻「agnes 恒为默片」——产物带 aac 立体声。**2026-12-13 补一刀**：发现 4 个视频在平台一条记录都没有，根因是旁路脚本直连 Agnes 从没提交 —— 脚本已删，生成只走 `hamuna vc`。**剩下唯一阻塞**是人没定 `form=video_aigc`，那条正式路径未验。多镜：两模型都无 `prompt_format`，拼接已由 `hamuna media concat` 补齐。详见下方 O2 条目。 |
 | **R1** | 复盘的取数路径是「读页面文字」，数字是约数；各平台端点清单没落到文档 | 🚧 进行中 | 端点路径已从参考实现抄进 `ops-review/references/platform-metrics.md`，`analyticsUrl` 已填进 5 个平台规格（抖音 / 小红书 / 快手 / 视频号 / B 站）；**本机 webview 未复测**（App 未运行）。详见下方 R1 条目。 |
 | **R2** | 复盘的互动率 / 爆款组 / 提升倍数全靠 Agent 心算，结论没有分母 | 🚧 进行中 | 确定性算分层已落成 `ops-review/references/scoring.mjs`（去重 / 分组 / 爆款组 / 样本量门），方法论在 `references/scoring-and-benchmarks.md`；**未用真实复盘数据验证**，面板也没接这层指标。详见下方 R2 条目。 |
 | **G20** | 采完不关浏览器：agent 侧根本没有 close 入口 | ✅ 已闭合（2026-12-05） | 三层都缺：CLI 无 `close` 动词、Sidecar 无 `close` 分支、Rust Management API 无 `/api/browser/close`。唯一的兜底是 idle reaper，而它**只收隐藏采集器**（面板永不回收、被板子接管的采集器也不回收）。详见下方 G20 条目。 |
@@ -266,7 +267,8 @@ OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`�
 - **`05-OPS.md` 的「`image_text` / `text_only` 一分钱不花在生成上」是错的，已改。**
   生图同样扣积分，那句话会让 Agent 觉得图文不用看余额。现在口径是「形态是发布形状的
   授权，不是花不花钱的开关」，plan 确认前先 `hamuna vc credits`。
-- `video-canvas.mjs` 本来就支持 `--kind image`（`create` / `models`），缺的是文档没说。
+- `video-canvas.mjs` 本来就支持 `--kind image`（`create` / `models`），缺的是文档没说
+  （该脚本已于 2026-12-13 退役，这段只留作当时的判断记录）。
   现在 §3.4 明确「图片和视频各看各的模型列表」，§3.5 给出 `--kind image` 的调用形状。
 - **已被 G5d（2026-12-04）取代**：MCP 兜底整条删掉了，不再有「降为兜底 / 换道要汇报」
   这回事。这一条只留作当时的判断记录。
@@ -306,7 +308,7 @@ OAuth 四件套 `token`/`expireAt`/`refreshToken`/`clientId` + `tokenEndpoint`�
 多镜不再是缺口 —— 见下一节。
 
 **2026-12-04 补充：`create → poll → download` 已端到端实测通过**（绕开 `form` 门，直接用
-sidecar 的 `POST /api/admin/video-canvas/token` 取 Bearer，按 `video-canvas.mjs` 的请求形状打平台）：
+sidecar 的 `POST /api/admin/video-canvas/token` 取 Bearer，按当时脚本的请求形状打平台）：
 
 | 能力 | 模型 | 结果 | 产物 | 耗时 |
 |---|---|---|---|---|
@@ -314,7 +316,8 @@ sidecar 的 `POST /api/admin/video-canvas/token` 取 Bearer，按 `video-canvas.
 | 生视频 | `agnes-video-2.5-flash` | succeeded，5s 时长 | `asset_id 1078`，MP4 720×1280 / 5184ms | 150s |
 
 这证明通道本身是通的，`form` 门是**唯一**剩下的阻塞点（它是授权凭据，只能人写）。
-实测里踩到两处形状坑，`video-canvas.mjs` 已经是对的，文档照它写就不会错：
+实测里踩到两处形状坑，当时的直连脚本已经是对的，文档照它写就不会错
+（脚本已于 2026-12-13 退役，现在这两条形状由 `hamuna vc` + sidecar 保证）：
 
 - 创建任务的字段是 **`model_id`**，不是 `model`；传 `model` 返回 `code=10001 模型为必填字段`，
   看着像「模型不存在」。
@@ -324,7 +327,8 @@ sidecar 的 `POST /api/admin/video-canvas/token` 取 Bearer，按 `video-canvas.
 ### 2026-12-05 · O2 收尾实测：`upload → create → poll → download` 全链路真跑
 
 上一节证明的是「用 sidecar 取 token、按脚本形状手打平台」。这一节是**走 `video-canvas.mjs`
-本体**跑一遍完整流程，用来验证脚本而不是验证平台。真实物料、真实积分（5 点）。
+本体**跑一遍完整流程，用来验证脚本而不是验证平台（脚本已于 2026-12-13 退役，这一节只留作
+当时的实测记录）。真实物料、真实积分（5 点）。
 
 | 步骤 | 结果 |
 |---|---|
@@ -402,9 +406,42 @@ martin-riedl `redirect/latest` 能解析到版本化 URL，`.sha256` 旁挂）�
 在 `tauri.conf.json::bundle.resources` 声明。之前担心的「macOS 的 martin-riedl 包内
 没有 LICENSE」不再需要发行前手工补 —— 许可文件与二进制解耦，三个平台共用同一份。
 
-**残留**：`video-canvas.mjs` 的 refresh 分支只在这台机器上跑过一次真自愈；跨机器 / 平台
-换成别的 OAuth 服务器（不同 TTL、不同轮换策略）时，仍需现场核一次 `.well-known`。
+**残留**（2026-12-13 更新）：`video-canvas.mjs` 已退役（见下节），它的 refresh 分支随之消失，
+跨机器 / 平台换 OAuth 服务器（不同 TTL、不同轮换策略）时仍需现场核一次 `.well-known` ——
+但那是 App 侧 OAuth store 的事（`mcp_oauth_state.json`），不再由 Agent 这边兜。
 文档里硬编码的默认 TTL（3600 / 30 天）来自 video-canvas 的 `config.WithDefaults`，别当成 OAuth 规范。
+
+### 2026-12-13 · O2 补一刀：旁路脚本退役，生成只走 `hamuna vc`
+
+**这轮查出来的事**：2026-12-13 那条流水线产出的 4 个视频，在 video-canvas 平台上**一条记录都没有**
+—— 没有历史、没有扣费凭证、产物也不在媒体中心。根因不是漏记，是**根本没提交**：那条会话
+直连 `https://api.agnes-ai.cn/v1` 自己出了片，从没走过 `generation-tasks`，成片是本机 ffmpeg
+拼的（`encoder=Lavf60.16.100`）。
+
+**修法**：删掉 `ops-produce/references/video-canvas.mjs`，让生成通道只剩一个 chokepoint。
+
+**落点**：
+
+- 删除 `agent-templates/sino/.claude/skills/ops-produce/references/video-canvas.mjs`
+  （模板同步按 hash 三方判定，会回收工作区里的副本）。
+- `generation-channels.md` §二 / §3.1–§3.6 全部改用 `hamuna vc` 的子命令
+  （`upload` / `models` / `t2i` / `i2i` / `t2v` / `omni` / `poll` / `download`），
+  删掉 `--kind` / `--op` / `--node-id` 这些手写请求字段。
+- CLI 补两处静默失败点：`buildRoute` 遇到未知 vc 子命令**报错退出 2**（旧版兜底退回 `status`
+  并 exit 0，`vc t2i` 打错字时看起来像提交成功）；`vc upload` 的相对路径转绝对（读文件的是
+  Sidecar，CLI 的 cwd 不是 App 的 cwd，相对路径会报成「文件不存在」）。
+- 契约测试：`scripts/sino-template-references.unit.test.ts` 钉「脚本不许回来」
+  （`existsSync === false`）+ 文档不再出现 `video-canvas.mjs`；数字参数转换 / `--image` 可重复 /
+  幂等键截断改由 `src/cli/hamuna.unit.test.ts` 与 sidecar 承担。
+
+**为什么删而不是包一层薄壳**：CLI 的子命令已经覆盖脚本的全部能力，还多一道参考图编号硬闸
+（路径当 id 传 → 后端拒 → 报错长得像「模型不支持参考图」→ Agent 降级成文生视频 → 产品画歪）。
+薄壳会把 flag 语义抄第二遍，抄漏一处就是一处新的静默失败。
+
+**顺带记下的探测坑**：curl 打 `drama.ai.hamuna.club` 会被 TLS reset（exit 35），Node / CLI 链路
+却是通的 —— 「平台连不上」常常只是探测方式不对，**不允许因此换个地址自己发**。
+
+**仍未闭合**：`form=video_aigc` 那条正式路径仍未验（那栏只有人能写）。
 
 ---
 
@@ -911,6 +948,7 @@ run」会同时误伤两种正常情况 —— 一轮扫完确实没有值得做
 - 新增 `references/video-canvas.mjs`，六个子命令 `login / models / upload / create / poll / download`。
   为什么是脚本而不是文档里一段段 curl：解析 JSON 要 `jq`，Windows 默认没有 ——
   写 `curl | jq` 就是在依赖用户系统装的运行时，踩项目红线。内置 Node 一定有。
+  （该脚本已于 2026-12-13 退役：`hamuna vc` 接管了同一件事，这条只留作当时的判断记录。）
 - 产物形状改成诚实版本：**一次生成 = 一个文件，没有拼接能力**（平台不对外给 compose，
   本机没 ffmpeg）。只有 `prompt_format` 是 `seedance` / `h3` 的模型能在一个 prompt 里写完整分镜序列。
 - 音轨：接口不单独说，模型不一定出 → 拿不准按默片报，不许写「带音画成片」。
@@ -2903,6 +2941,82 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
   只能靠 skill 文本与契约测试拦。
 - **面板「爆款」页只读不写**：删一条有（走 `ops delete`），改一条没有 —— 改的是分析文字，
   应该由采集那轮重写，不是人手动改。
+
+### G40 · 对标入口与对标质量：候选怎么找、怎么判「像」、大佬怎么用 🚧 进行中（2026-12-13，文档 + 代码 + 契约测试已落，真跑未验）
+
+**用户原话**（2026-12-13）：「参考 `/home/hmcz/Projects/referer/social-account-doctor` 优化 Sino
+模板 对标账号寻找逻辑，账号诊断逻辑，选题内容制作方向和规范。请先完整扫描参考 skill，
+然后给我完整建议。」
+
+**参考 skill 值得拿的部分**：它把「找对标」拆成四步循环 `compose → find → crack → adapt`，
+`find` 里又是五步（五维本质词 → 矩阵搜索 → 并行搜 → 多模态相似 ≥3 维 → 量与活跃度筛），
+并且把封面 / 标题 / 正文 / 钩子做成**有编号的模板库**。Sino 的缺口不是「没有方法论」，
+是**同一件事在不同文件里有不同说法，且判断标准不可复现**：
+
+- 「找对标」原来只有一句「按本质词跑 `bench-find`」，本质词怎么拆、跑几次、
+  结果合成什么，全靠 Agent 当场发挥。
+- 「方向相近」只有一句形容词，没有可驳回的逐维判断。
+- 大佬号（≥100 万粉）与起号期该仿的号混在同一个集合里，下游拿到的「对标」可能是一个
+  一百倍体量的打法。
+- 标题 / 开头 / 结尾的模板散在三个文件，没有稳定编号，拆解结论与写稿引用对不上。
+
+**决定（四条，各自都有被放弃的替代方案，记下来）**：
+
+1. **不出报告文件。** 参考 skill 把结果写到 `./output/`；Sino 不这么干。台账是唯一结构化落点，
+   五维卡、体检结论、候选池只活在这一轮对话里。**为什么**：报告文件没有写者也没有读者 ——
+   它不会被下一轮读，会和台账说两套话；而「像不像」的逐维证据要能当场被人驳回，
+   落成文件就变成又一份没人复核的结论。
+2. **对标分三档，`reference` 只做趋势参照。** `benchmarks` 新增 `tier`：`partner`（500–10 万，
+   同量级直接抄）/ `role`（10–100 万，仿动作与结构）/ `reference`（≥100 万，只看趋势）。
+   **大佬也进台账**，但下游读到 `reference` 禁止仿它的选题、封面和节奏 —— 把「有没有收录」和
+   「能不能仿」拆成两个字段，就不再需要 Agent 凭记忆区分。
+   **为什么不做成「不收录大佬」**：赛道往哪走只有头部看得出来，趋势判断需要有落点。
+3. **候选发现固定成六步**：4–6 个本质词（品类词不算）→ 每个词一条显式 `bench-find`
+   （`--top-fans 20 --min-followers 100000 --sample-size 30`）→ 按 `profileUrl` 去重成
+   15–30 候选池 → 五维相似卡（载体形态 / 人群处境 / 情绪锚点 / 内容结构 / 反差点，
+   ≥3 维「像」才算方向相近）→ 其它平台走 `benchmarkEntry` → 体检 → 分档给 2–3 个。
+   **为什么不建候选池实体**：候选是「这一轮的讨论材料」，进台账的唯一时机是人点头之后；
+   给候选建集合会让「没点头的候选」和「已授权的对标」混在一个可查询的池子里。
+4. **无人值守轮次不写 `agent` 候选。** 定时任务 / 心跳 / IM 没人点头，把候选和五维卡写进
+   这一轮的 `conclusion`，下一轮有人时再提请。这一条与 G19 的「无人值守」边界一致：
+   授权能放行动作，放行不了「替人选参照系」。
+
+**顺带闭合的两处口径漂移**：
+
+- **模板库编号统一**：`hook-title-formulas.md` 的注意钩子 H1–H12、标题公式 T1–T19、
+  互动引导 C1–C7、视频钩子 V1–V6；`copy-analysis.md` 的四组表改为引用同一套编号，
+  一条标题只用一个公式，候选之间要跨编号族。
+- **月度横向体检**（`ops-review`）：只比相对量（爆款率 ÷ 中位数、扑街率、中位互动、发布频率），
+  样本是我们最近 3 条 + 每个 partner/role 对标最近 3 条，`reference` 排除；六维 1–10 分，
+  只有差 ≥2 分才写成 rule（`--source benchmark`，`--gap` 记 3 条样本依据）；
+  **漏斗只判自己** —— 对标号的曝光 / 点击率是私域数据，公开页读不到，不许反推。
+
+**落点**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `src-tauri/src/ops_store.rs` | `OpsBenchmarkTier` 枚举（`role` / `partner` / `reference`，`#[serde(default)]` 默认 `role` 兼容存量）+ `OpsBenchmark.tier`；`merge_patch` 走 `from_value`，非法值在反序列化时就被拒，不需要额外校验代码 |
+| `src/shared/ops.ts` | `OpsBenchmarkTier` / `OPS_BENCHMARK_TIERS` + `OpsBenchmark.tier` |
+| `src/cli/hamuna.ts` | `ops add benchmark --tier` / `ops update benchmark` 字段表 |
+| `src/renderer/components/ops/OpsBenchmarks.tsx` | 卡片档位徽标 + 表单 `CustomSelect`；改成必填后两个 dom fixture 补 `tier` |
+| `src/renderer/components/ops/ops.css` | `reference` 徽标虚线 + 弱化色，视觉上退一档 |
+| `i18n/{zh-CN,en-US}/chat.json` | `ops.benchmark.tier.*` / `ops.form.benchmark.tier` |
+| `ops-benchmark/SKILL.md` | 六步候选发现 + 五维卡 + 分档表 + 无人值守不写候选 + 落库 `--tier` 规则 |
+| `ops-direction/references/launch-standard.md` | 三层筛补 partner 档与 `--tier` 对应 |
+| `ops-review/SKILL.md` | 「月度横向体检」一节（相对量、六维、差 ≥2 才成规则、reference 排除、漏斗只判自己） |
+| `ops-produce/references/hook-title-formulas.md` | H/T/C/V 稳定编号 |
+| `ops-benchmark-analysis/references/copy-analysis.md` | 四组指标改用共享编号 |
+| `sino/CLAUDE.md` / `05-OPS.md` | `--tier` 取值、默认值、`reference` 不许当模板 |
+| `scripts/sino-template-references.unit.test.ts` | 三条契约测试：tier 全链一致 / 公式编号存在且被引用 / 横向体检的四条判据 |
+
+**残留 / 未验**：
+
+- **真跑没做。** 六步候选发现、五维卡、月度体检都只在契约测试层面成立，没在真平台上跑一轮。
+- **「有用户交互时出候选、定时任务单选」没落。** 这条属于 `ops-topic` 的标题候选行为，
+  而 H9b（需求门降级链）仍占着那一段 —— 按路线图「只推进最靠前的未闭合段」，
+  等 H9b 闭合后再补，不在本轮抢跑。
+- **`bench-find` 默认值仍是代码里的旧门槛**，文档要求显式传参；G36 那条「默认值待代码对齐」
+  仍未闭合，靠每个调用点明写绕开，属于同一笔账。
 
 ---
 

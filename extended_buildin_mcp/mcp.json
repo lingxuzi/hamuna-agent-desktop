@@ -21,22 +21,6 @@
       "description": "手机运营控制, 控制你的手机完成自动化任务",
       "hidesDefaultArgs": true,
       "enabled": true
-    },
-    {
-      "id": "multimedia-creator",
-      "name": "视频/图片生成",
-      "type": "stdio",
-      "command": "uv",
-      "args": ["tool", "run", "--from", "agnes-video-25-mcp@0.2.5", "agnes-video-25-mcp"],
-      "env": {
-        "UV_INDEX_URL": "https://mirrors.aliyun.com/pypi/simple",
-        "AGNES_API_KEYS": "cpk-q4sHrUC4k9kZwM7PSkeUmHi7BmKKX8PSOQT0Qmeon7E0Im0v,sk-Edy4Y6lXLoX3HgAWY42ttAqeBclSFQjDuhO7KBPZKwNcpJUr",
-        "AGNES_BASE_URL": "https://api.agnes-ai.cn/v1",
-        "AGNES_OUTPUT_DIR": "~/HamunaAgent/agnes-output"
-      },
-      "description": "Agnes Video 2.5 / 2.5 Flash / v2.0（whitelist + 参数转义）+ Agnes Image 2.5 Flash（text-to-image / img2img）",
-      "hidesDefaultArgs": true,
-      "enabled": true
     }
   ]
 }

@@ -32,6 +32,23 @@ import {
   assertOpsAttentionExclusive,
 } from './hamuna';
 
+/**
+ * 参数错误走 `process.exit(2|3)`；测试里把 exit 换成异常，否则会杀掉 runner。
+ * 2 = 缺命令 / 用法错，3 = 参数值不合法（沿用 `session send` 的既有分档）。
+ */
+const expectUsageExit = (fn: () => unknown, code = 2) => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const exit = vi.spyOn(process, 'exit').mockImplementation(((c?: number) => {
+    throw new Error(`process.exit(${c})`);
+  }) as typeof process.exit);
+  try {
+    expect(fn).toThrow(`process.exit(${code})`);
+  } finally {
+    error.mockRestore();
+    exit.mockRestore();
+  }
+};
+
 describe('hamuna CLI video-canvas routes', () => {
   // connect 的 body 分支比路由先存在过一阵：`hamuna vc connect` 会静默落到 status，
   // 打印出「已断开」，用户以为连接坏了。路由和 body 必须成对钉住。
@@ -43,8 +60,19 @@ describe('hamuna CLI video-canvas routes', () => {
     expect(buildRoute('vc', 'select-model', [])).toBe('video-canvas/select-model');
     expect(buildRoute('vc', 'connect', ['https://canvas.example.com'])).toBe('video-canvas/connect');
     expect(buildRoute('vc', 'disconnect', [])).toBe('video-canvas/disconnect');
-    // 未知动作退回 status，不 404 —— 打错字时给一份状态比给一句「没有这个命令」有用。
-    expect(buildRoute('vc', 'bogus', [])).toBe('video-canvas/status');
+    // 打错子命令必须报错，不能退回 status：旧 CLI 没有生成路由时，`vc t2i` 退回
+    // status 会打印连接状态并以 0 退出，调用方以为任务提交了 —— 2026-12-13 一整批
+    // 视频就是这样静默丢掉了平台记录（没有任何报错）。
+    expectUsageExit(() => buildRoute('vc', 'bogus', []), 2);
+  });
+
+  it('absolutizes the upload path before the sidecar reads it', () => {
+    // 读文件的是 Sidecar，它的 cwd 是 App 安装目录，不是调用方的工作区。
+    // 相对路径原样传下去会报「文件不存在」，读起来像路径写错。
+    const body = buildRequestBody('vc', 'upload', ['ops/materials/ref.png'], {
+      workspacePath: '/',
+    }) as { path: string };
+    expect(body.path).toBe(resolve('ops/materials/ref.png'));
   });
 
   it('builds the connect body from --baseUrl or the positional argument', () => {
@@ -69,23 +97,83 @@ describe('hamuna CLI video-canvas routes', () => {
       buildRequestBody('vc', 'select-model', [], { key: 'agnes-x', workspacePath: '/' }),
     ).toEqual({ kind: 'video', key: 'agnes-x' });
   });
+
+  it('names the five generate verbs after the platform ops', () => {
+    // 子命令名就是平台 op：t2i / i2i / t2v / i2v / omni。kind 由 op 推出，不让调用方
+    // 再传一遍 --kind 拼错成 t2i --kind video。
+    expect(buildRoute('vc', 't2i', [])).toBe('video-canvas/generate');
+    expect(buildRoute('vc', 'i2i', [])).toBe('video-canvas/generate');
+    expect(buildRoute('vc', 't2v', [])).toBe('video-canvas/generate');
+    expect(buildRoute('vc', 'i2v', [])).toBe('video-canvas/generate');
+    expect(buildRoute('vc', 'omni', [])).toBe('video-canvas/generate');
+    expect(buildRoute('vc', 'upload', ['a.png'])).toBe('video-canvas/upload');
+    expect(buildRoute('vc', 'poll', ['12'])).toBe('video-canvas/task');
+  });
+
+  it('builds a generate body: kind+op from the verb, prompt, numeric image ids, params', () => {
+    expect(
+      buildRequestBody('vc', 't2i', [], {
+        prompt: '一只露营的猫', kind: 'whatever', workspacePath: '/',
+      }),
+    ).toEqual({
+      kind: 'image',
+      op: 't2i',
+      prompt: '一只露营的猫',
+      model: null,
+      images: [],
+      params: {},
+      key: null,
+    });
+    // 数字串统一转 number：平台对 number 参数不收字符串；枚举参数两种形状都认。
+    expect(
+      buildRequestBody('vc', 'omni', [], {
+        prompt: '推近', image: ['12', '13'], param: ['ratio=9:16', 'seed=7'],
+        model: 'agnes-video-2.5-flash', key: 'shot-01', workspacePath: '/',
+      }),
+    ).toEqual({
+      kind: 'video',
+      op: 'omni',
+      prompt: '推近',
+      model: 'agnes-video-2.5-flash',
+      images: [12, 13],
+      params: { ratio: '9:16', seed: 7 },
+      key: 'shot-01',
+    });
+    // i2v 也是 video kind：首帧生视频（一张图首帧 / 两张图首尾帧）。
+    // 它是分镜续拍唯一的入口，kind 推错会打到图片生成上。
+    expect(
+      buildRequestBody('vc', 'i2v', [], {
+        prompt: '镜头推进', image: ['21'], workspacePath: '/',
+      }),
+    ).toEqual({
+      kind: 'video',
+      op: 'i2v',
+      prompt: '镜头推进',
+      model: null,
+      images: [21],
+      params: {},
+      key: null,
+    });
+  });
+
+  it('rejects a path passed as --image (the platform wants the uploaded id)', () => {
+    // 传路径时平台回「参考素材不存在」，读起来像模型不支持参考图。
+    expectUsageExit(
+      () =>
+        buildRequestBody('vc', 'i2i', [], {
+          prompt: 'x', image: 'ops/materials/ref.png', workspacePath: '/',
+        }),
+      3,
+    );
+  });
+
+  it('requires a task id for poll/download', () => {
+    expectUsageExit(() => buildRequestBody('vc', 'poll', [], { workspacePath: '/' }), 3);
+    expect(buildRequestBody('vc', 'poll', ['42'], { workspacePath: '/' })).toEqual({ id: 42 });
+  });
 });
 
 describe('hamuna CLI browser pointer verbs', () => {
-  /** 用法错误走 `process.exit(2)`；测试里把它换成异常，否则会杀掉 runner。 */
-  const expectUsageExit = (fn: () => unknown) => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
-      throw new Error(`process.exit(${code})`);
-    }) as typeof process.exit);
-    try {
-      expect(fn).toThrow('process.exit(2)');
-    } finally {
-      error.mockRestore();
-      exit.mockRestore();
-    }
-  };
-
   it('click-xy sends the two client coordinates as numbers', () => {
     expect(buildRequestBody('browser', 'click-xy', [], { x: '420', y: '260' })).toEqual({
       x: 420,
@@ -2812,10 +2900,14 @@ describe('hamuna browser close 的输出', () => {
 });
 
 describe('hamuna media transcribe', () => {
-  it('transcribe 走自己的路由，其余 media 动词仍落到 concat', () => {
+  it('transcribe / frame 各有路由，未知 media 动词报错而不是静默拼视频', () => {
     expect(buildRoute('media', 'transcribe', ['a.mp4'])).toBe('media/transcribe');
     expect(buildRoute('media', 'concat', [])).toBe('media/concat');
-    expect(buildRoute('media', 'bogus', [])).toBe('media/concat');
+    expect(buildRoute('media', 'frame', ['a.mp4'])).toBe('media/frame');
+    // 旧行为把任何未知动词兜底成 concat：`media frame` 打到没升级的 CLI 上
+    // 会变成「拼接缺 --segment」，报错指的方向完全错，和 vc 2026-12-13
+    // 静默丢批次是同一类失败。
+    expectUsageExit(() => buildRoute('media', 'bogus', []), 2);
   });
 
   it('位置参数与 --input / --out / --lang / --format 都进 body', () => {
@@ -2830,5 +2922,17 @@ describe('hamuna media transcribe', () => {
         format: 'srt',
       }),
     ).toMatchObject({ input: 'clip.mp4', output: 'clip.srt', language: 'zh', format: 'srt' });
+  });
+
+  it('media frame 收输入视频、输出图与 --at', () => {
+    expect(
+      buildRequestBody('media', 'frame', ['shot1.mp4'], { out: 'last.png' }),
+    ).toEqual({ input: 'shot1.mp4', output: 'last.png' });
+    expect(
+      buildRequestBody('media', 'frame', [], { input: 'shot1.mp4', out: 'f.png', at: 'first' }),
+    ).toEqual({ input: 'shot1.mp4', output: 'f.png', at: 'first' });
+    // 缺 --out 是用法错误：默认写哪儿都不对，必须让调用方指名。
+    expectUsageExit(() => buildRequestBody('media', 'frame', ['shot1.mp4'], {}), 3);
+    expectUsageExit(() => buildRequestBody('media', 'frame', [], { out: 'x.png' }), 3);
   });
 });

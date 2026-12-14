@@ -15,6 +15,20 @@ const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ESC[c]);
 
 /**
+ * Past this many characters the composer stops rendering chips.
+ *
+ * Chips exist so the user can see `/skill` and `@asset` as pills while
+ * COMPOSING a short message. Text this long was pasted, not typed: no one
+ * reads a 20K-character draft in the input box, and every chip costs a span
+ * plus a tokenizer pass per keystroke. Pasting 200 KB of prose with slashes
+ * produced 16k chips and made `chipsMatch` walk all of them on every edit.
+ */
+const MAX_CHIP_CHARS = 20_000;
+
+/** A single edit larger than this is a bulk paste, not typing. */
+const LARGE_EDIT_CHARS = 4_096;
+
+/**
  * Does this token render as a chip?
  *
  * A marker whose end is at or after the caret is still being typed (`/comp`
@@ -35,6 +49,7 @@ function isChip(tok: InputToken, caret: number | null): boolean {
  * which markers it keeps as plain text.
  */
 export function composerHtml(text: string, caret: number | null): string {
+  if (text.length > MAX_CHIP_CHARS) return esc(text);
   return tokenizeForHighlight(text)
     .map((tok) => {
       if (!isChip(tok, caret)) return esc(tok.text);
@@ -50,6 +65,7 @@ export function composerHtml(text: string, caret: number | null): string {
 
 /** The markers that render as chips for `text` at `caret`. */
 export function chipTokens(text: string, caret: number | null): InputToken[] {
+  if (text.length > MAX_CHIP_CHARS) return [];
   return tokenizeForHighlight(text).filter((tok) => isChip(tok, caret));
 }
 
@@ -73,6 +89,7 @@ export function chipDeleteRange(
   caret: number,
   dir: 'backward' | 'forward',
 ): { start: number; end: number } | null {
+  if (text.length > MAX_CHIP_CHARS) return null;
   const tokens = tokenizeForHighlight(text);
   if (dir === 'forward') {
     const chip = tokens.find((tok) => tok.type !== 'plain' && tok.start === caret);
@@ -92,9 +109,26 @@ export function caretOffset(root: HTMLElement): number {
   if (!sel || sel.rangeCount === 0) return 0;
   const range = sel.getRangeAt(0);
   if (!root.contains(range.startContainer)) return 0;
-  const pre = range.cloneRange();
+  return offsetOf(root, range.startContainer, range.startOffset);
+}
+
+/** The selected range as plain-text offsets, or null when it is not ours. */
+export function selectionOffsets(root: HTMLElement): { start: number; end: number } | null {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
+  return {
+    start: offsetOf(root, range.startContainer, range.startOffset),
+    end: offsetOf(root, range.endContainer, range.endOffset),
+  };
+}
+
+/** Length of the text between the start of `root` and a DOM position. */
+function offsetOf(root: HTMLElement, node: Node, nodeOffset: number): number {
+  const pre = document.createRange();
   pre.selectNodeContents(root);
-  pre.setEnd(range.startContainer, range.startOffset);
+  pre.setEnd(node, nodeOffset);
   return pre.toString().length;
 }
 
@@ -237,6 +271,13 @@ export function applyTextDiff(root: HTMLElement, from: string, to: string): bool
   const sel = window.getSelection();
   if (!sel) return false;
   const { start, fromEnd, toEnd } = textDiff(from, to);
+  // Bulk paste: `insertText` with newlines costs ~17s for 200 KB in Chromium
+  // (the engine builds a node per line) and a few minutes in WebKit. The
+  // caller falls back to rewriting the markup, which is one text node. The
+  // stale editing cache this normally guards against only matters for the
+  // next keystroke, and a region this large never carries chips — so nothing
+  // is lost. Measured: 200 KB paste 17s vs 208ms.
+  if (toEnd - start > LARGE_EDIT_CHARS || fromEnd - start > LARGE_EDIT_CHARS) return false;
   const range = rangeForOffsets(root, start, fromEnd);
   if (!range) return false;
   sel.removeAllRanges();

@@ -32,9 +32,11 @@ import VideoCanvasConnectDialog from './VideoCanvasConnectDialog';
  * 余额卡在「有数据」与「空态」两态都出现：额度用完时什么都生成不出来，
  * 空态恰恰更需要看见余额与充值入口。
  *
- * 缩略图走平台 `/files/<key>?v=thumb`（无需鉴权，key 不可猜）；视频取
- * `?v=poster` 当封面，点击用系统浏览器打开原片 —— 面板内不嵌视频播放器，
- * 那是另一个层级的复杂度，而且生成产物动辄几十 MB。
+ * 缩略图走平台 `<站点>/files/<key>?v=thumb`（无需鉴权，key 不可猜；绝对地址由
+ * sidecar 补齐，这里拿到的不会是相对路径）。视频格子用 `preload="metadata"` 的
+ * 静音 `<video>` 显示首帧 —— `?v=poster` 只在平台发布图片处理服务后才有，不能
+ * 当唯一来源。点开预览才挂播放器（`controls`），格子里那一份不下音频、不响应
+ * 指针，点击照常落到整格上。
  */
 
 /** 一小时内的「新」用陶土色点标记；超过就不再提醒。 */
@@ -345,15 +347,18 @@ export default function OpsMediaCenter() {
                 >
                   {asset.kind === 'video' ? (
                     <>
-                      <img
-                        src={thumbUrl(asset)}
-                        alt=""
-                        loading="lazy"
-                        onError={(e) => {
-                          // poster 变体可能不可用（后端注释：视频没有可回退的原图）。
-                          // 退回原片地址会拉几十 MB —— 宁可留占位，也不让一格拖慢整板。
-                          (e.currentTarget as HTMLImageElement).style.visibility = 'hidden';
-                        }}
+                      {/* 首帧当缩略图：平台没发布图片处理服务时 `?v=poster` 是 404，
+                          只靠 poster 的话每一格 video 永远是空的。`preload="metadata"`
+                          + `#t=` 只取元数据和第一帧，不会把几十 MB 的原片拖下来。
+                          poster 仍然挂着：一旦平台配上处理服务，首帧加载前就有图。 */}
+                      <video
+                        src={`${asset.url}#t=0.1`}
+                        poster={thumbUrl(asset)}
+                        preload="metadata"
+                        muted
+                        playsInline
+                        aria-hidden="true"
+                        tabIndex={-1}
                       />
                       <span className="ops-media-play" aria-hidden="true">
                         <Play size={14} fill="currentColor" />

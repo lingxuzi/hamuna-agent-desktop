@@ -290,32 +290,43 @@
   .coldstart-feature-in > * { animation: none; }
 }
 
-/* Stack earlier than the point where it technically "fits": the sidebar takes
-   up to 252px, so a 1280px window leaves the side column only ~600px of usable
-   room and its rows clip at the right edge. Below 1280 the timeline moves under
-   the roster instead. */
-@media (max-width: 1280px) {
-  .talent-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'main' 'side'; }
-  .talent-layout > [data-talent-side] { overflow: visible; }
+/* 窄了就上下排列：名册在上、时间轴在下。
+   触发条件不是窗口宽度，是这一页真正能分给两栏的宽度 —— 全局侧栏会占掉
+   56–320px，视口宽度里含着这块，侧栏一展开页面就被挤窄而视口断点还没到，
+   右栏照样横着摆，把名册的定位句压成 0 宽。宽度由 TalentMarket.tsx 量到后
+   加这个类（阈值 = 名册那栏的最小可用宽 + 右栏 304 + 间距 32，常量在那边）。 */
+.talent-layout-stacked:not(.talent-layout-coldstart) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'main' 'side';
+  /* 上下排列时整页一起滚：名册与时间轴各占一段高度，不再各开一个半屏滚动区
+     （半屏名册 + 半屏时间轴，两头都短一截，还得滚两处）。
+     align-content: start 让两段按内容高度排 —— 内容不够高时右栏不会被拉到
+     底部，中间留一段空白。
+     grid-template-rows: max-content —— 不写死，auto 轨道的自由空间分配会
+     把两段压回容器高度（名册超出的一段被右栏盖住）。 */
+  grid-template-rows: max-content max-content;
+  align-content: start;
+  overflow-y: auto;
 }
+/* 名册自己不再滚：内容多高就占多高，剩下的交给整页。
+   名册区 overflow: hidden 会把超出部分裁掉，所以一起放开。 */
+.talent-layout-stacked:not(.talent-layout-coldstart) > [data-talent-main] { overflow: visible; }
+.talent-layout-stacked:not(.talent-layout-coldstart) > [data-talent-main] > .talent-roster {
+  flex: none;
+  overflow: visible;
+}
+.talent-layout-stacked:not(.talent-layout-coldstart) > [data-talent-side] { overflow: visible; }
 
-/* The roster row is a fixed-width sandwich (badge + name 190 + status + foot 140
-   + gaps). With the sidebar and the 304px side column taking their share, the
-   roster sits at ~786px in a 1440px window — there the duty sentence was the
-   only shrinkable cell and collapsed to zero, leaving the row reading
-   "Mino · 在岗 · 开工". Pillars are the luxury item, so they go first. */
-@media (max-width: 1400px) {
-  .talent-row-pillars { display: none; }
-}
+/* 名册一行的宽度账（常量见 TalentMarket.tsx 的 ROW_FIXED_CELLS 等）：
+   固定格 + 方向标签(≤30%) + 定位句。宽度不够时的退让顺序：定位句先换到
+   下一行，再砍方向标签。
 
-/* The duty sentence is the row's reason for existing. Below the width where it
-   fits on the main line, it takes a line of its own instead of being squeezed
-   to zero — a shrink-to-nothing flex cell renders as an empty gap, which is
-   indistinguishable from "this member has no direction". */
-@media (max-width: 1500px) {
-  .talent-row { flex-wrap: wrap; row-gap: 4px; }
-  .talent-row-duty { flex: 1 0 100%; order: 9; }
-}
+   宽度是这一页自己量出来的（class 由 TalentMarket.tsx 挂），不是视口断点 ——
+   视口宽 ≠ 名册宽：全局侧栏一展开，视口还是那么宽，名册却被挤窄，
+   定位句会缩成几个字（那正是「窄了就上下排列」要解决的那类错位）。 */
+.talent-rows-compact .talent-row { flex-wrap: wrap; row-gap: 4px; }
+.talent-rows-compact .talent-row-duty { flex: 1 0 100%; order: 9; }
+.talent-rows-tight .talent-row-pillars { display: none; }
 
 /* Footer actions in rail mode. The 64px rail cannot hold two 32px buttons
    side by side on the icon axis, so they stack and each centers on it — the
@@ -1341,6 +1352,7 @@ code {
 .global-sidebar .gs-sess-list {
   display: flex; flex-direction: column; gap: 2px;
   padding-left: 0; margin-left: 0;
+  margin-top: 5px;
 }
 .global-sidebar[data-global-sidebar-tree-visible='true'] .gs-sess-list {
   gap: 1px; padding-left: 12px; margin-left: 8px; border-left: 1px solid var(--line);
@@ -1352,6 +1364,7 @@ code {
   color: var(--ink-muted); font-size: var(--text-xs); white-space: nowrap;
   cursor: pointer; user-select: none; text-align: left; overflow: hidden;
   transition: background var(--duration-fast), color var(--duration-fast);
+  margin-bottom: 5px;
 }
 .global-sidebar[data-global-sidebar-tree-visible='true'] .gs-sess {
   justify-content: flex-start; height: 27px; padding: 0 8px;

@@ -657,6 +657,18 @@ export type OpsBenchmarkSource = 'user' | 'agent';
 export const OPS_BENCHMARK_SOURCES: readonly OpsBenchmarkSource[] = ['user', 'agent'];
 
 /**
+ * 对标账号的参照档位：我们跟它学什么。
+ *
+ * 机器可读的用途标记，决定下游能不能直接仿：
+ * - `role`（可选对象，×1–×5）：动作能直接学，选题与结构可仿。
+ * - `partner`（伙伴，×1–×3）：同量级、同赛道，抄做法成本最低。
+ * - `reference`（大佬，×100+）：只做趋势参照，禁止当选题/封面/节奏模板。
+ */
+export type OpsBenchmarkTier = 'role' | 'partner' | 'reference';
+
+export const OPS_BENCHMARK_TIERS: readonly OpsBenchmarkTier[] = ['role', 'partner', 'reference'];
+
+/**
  * 一条待确认的修订。
  *
  * **没提到的字段 = 这次不改它**（键缺失），不是「要清空」。修订常常只动一两个
@@ -766,6 +778,8 @@ export interface OpsBenchmark {
   /** 核实到的证据（规模、受众、更新频率……）。空 = 还没核实过。 */
   evidence: string;
   source: OpsBenchmarkSource;
+  /** 参照档位。默认 `role`（兼容存量）。 */
+  tier: OpsBenchmarkTier;
   createdAt: string;
   updatedAt: string;
 }

@@ -62,6 +62,7 @@ function stateWithBenchmark(): OpsState {
         why: '同样做入门装备实测，受众重合',
         evidence: '2026-11-16 公开页读到 38.2w 粉',
         source: 'agent',
+        tier: 'partner',
         createdAt: '2026-11-10T00:00:00.000Z',
         updatedAt: '2026-11-10T00:00:00.000Z',
       },

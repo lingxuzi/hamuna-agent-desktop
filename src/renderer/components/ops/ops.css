@@ -3374,6 +3374,11 @@ a.ops-clue-linked:hover {
   padding: 2px 8px;
   white-space: nowrap;
 }
+/* 大佬档：只做趋势参照，视觉上退一档，避免被当成可照抄的模板。 */
+.ops-bm-source[data-tier='reference'] {
+  color: var(--ink-muted);
+  border-style: dashed;
+}
 
 /* 主页链接：一行内省略，不撑破卡。 */
 .ops-bm-link {
@@ -3822,11 +3827,16 @@ a.ops-clue-linked:hover {
 .ops-media-tile:hover {
   transform: translateY(-2px);
 }
-.ops-media-tile img {
+.ops-media-tile img,
+.ops-media-tile video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* 首帧视频只是缩略图，点击要落到整格的 button 上 */
+.ops-media-tile video {
+  pointer-events: none;
 }
 .ops-media-play {
   position: absolute;

@@ -9,7 +9,7 @@
  * 只测纯函数；真正调 ffmpeg 的 `concatVideos` 需要二进制，不进 unit 池。
  */
 import { describe, expect, it } from 'vitest';
-import { VideoConcatError, validateSegments, type ProbeResult } from './videoConcat';
+import { buildFrameArgs, VideoConcatError, validateSegments, type ProbeResult } from './videoConcat';
 
 const probe = (over: Partial<ProbeResult> = {}): ProbeResult => ({
   durationSec: 3,
@@ -73,5 +73,34 @@ describe('validateSegments', () => {
     } catch (e) {
       expect((e as VideoConcatError).status).toBe(400);
     }
+  });
+});
+
+describe('buildFrameArgs', () => {
+  it('末帧用 -sseof -0.1，不用 0', () => {
+    // `-sseof 0` 落在容器结尾之后：ffmpeg 以 0 退出、写出 0 字节。
+    // 下游拿空图去 i2v，平台回「参考素材不存在」—— 报错指错方向。
+    const args = buildFrameArgs('shot1.mp4', 'last.png', 'last');
+    expect(args.slice(0, 2)).toEqual(['-sseof', '-0.1']);
+    expect(args).toContain('shot1.mp4');
+    expect(args).toContain('last.png');
+    expect(args).not.toContain('-ss');
+  });
+
+  it('首帧不带 seek', () => {
+    const args = buildFrameArgs('shot1.mp4', 'first.png', 'first');
+    expect(args).not.toContain('-sseof');
+    expect(args).not.toContain('-ss');
+    expect(args[0]).toBe('-i');
+  });
+
+  it('秒数走 -ss 且在 -i 之前', () => {
+    const args = buildFrameArgs('shot1.mp4', 't.png', 2.5);
+    expect(args.slice(0, 2)).toEqual(['-ss', '2.5']);
+    expect(args.indexOf('-ss')).toBeLessThan(args.indexOf('-i'));
+  });
+
+  it('单帧输出：-frames:v 1 必须带上，否则会写出整段序列', () => {
+    expect(buildFrameArgs('a.mp4', 'b.png', 'last')).toContain('-frames:v');
   });
 });

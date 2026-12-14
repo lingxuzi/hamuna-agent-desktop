@@ -224,11 +224,14 @@ hamuna ops add clue --platform douyin --comment-id "c-abc123" \
 ```bash
 hamuna ops add benchmark --platform xiaohongshu --name "露营老张" \
   --profile-url "https://…" --why "同样做入门装备实测" \
-  --evidence "2026-11-16 公开页读到 38.2w 粉" --source agent
+  --evidence "2026-11-16 公开页读到 38.2w 粉" --source agent --tier partner
 ```
 
 - `--source` 只能是 `user`（用户给的）/ `agent`（我找的）。
   **`agent` 的记录要用户点头才写。**
+- `--tier` 只能是 `role`（可选对象，10–100 万）/ `partner`（同量级，500–10 万）/
+  `reference`（大佬，≥100 万，只做趋势参照）。不填默认 `role`。
+  **`reference` 不许当模板**：选题、封面、节奏都不仿它。
 - `--profile-url` 必填 —— 它是天然键的一半，少了它下次认不回来。
 - 不存粉丝数这种**会过期的数字**当字段。规模写进 `--evidence`，时间也写在证据里。
 
