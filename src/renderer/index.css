@@ -240,6 +240,15 @@
   opacity: 0;
   clip-path: inset(0 100% 0 0);
 }
+/* Nav/brand labels stay mounted only for the expanded tree; in the resting
+   rail their flex width (and the 10px icon gap) still stole space from the
+   centered icon, pushing the glyph to the rail's left edge. Remove them from
+   layout so the icon lands on the rail center axis (x=32), matching the
+   workspace marks and footer buttons. */
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .gs-nav-item .global-sidebar-label,
+.global-sidebar[data-global-sidebar-mode='rail'][data-global-sidebar-tree-visible='false'] .gs-brand .global-sidebar-label {
+  display: none;
+}
 
 /* Talent page: two columns (roster + task timeline). Explicit grid instead of
    Tailwind breakpoints — the responsive utilities here depended on a viewport
@@ -327,6 +336,12 @@
 .talent-rows-compact .talent-row { flex-wrap: wrap; row-gap: 4px; }
 .talent-rows-compact .talent-row-duty { flex: 1 0 100%; order: 9; }
 .talent-rows-tight .talent-row-pillars { display: none; }
+/* 操作区永远贴行右缘：定位句在紧凑模式换到下一行后，主线前面不再有
+   flex-1 定位句撑开剩余空间，操作区若按普通流排列会停在「在岗」右边，
+   看起来像悬在行中间。非紧凑模式定位句已经占据剩余宽度，ml-auto 不生效。 */
+.talent-row-actions { margin-left: auto; }
+/* 紧凑模式姓名格不再锁 190px：窄屏先缩姓名省略，别把状态和操作挤出视口。 */
+.talent-rows-compact .talent-row-identity { width: auto; flex: 1 1 120px; }
 
 /* Footer actions in rail mode. The 64px rail cannot hold two 32px buttons
    side by side on the icon axis, so they stack and each centers on it — the
@@ -1281,19 +1296,6 @@ code {
 }
 .global-sidebar[data-global-sidebar-tree-visible='true'] .gs-brand-mark {
   width: 34px; height: 34px; font-size: var(--text-sm);
-}
-
-.global-sidebar .gs-search {
-  display: flex; align-items: center; gap: 7px;
-  height: 32px; margin: 0 12px 10px; padding: 0 10px; flex: none;
-  border-radius: var(--theme-radius-md); background: var(--paper-elevated);
-  border: 1px solid var(--line); color: var(--ink-muted);
-  font-size: var(--text-xs); white-space: nowrap;
-}
-.global-sidebar .gs-search:hover { border-color: var(--line-strong); color: var(--ink); }
-.global-sidebar .gs-search kbd {
-  margin-left: auto; font-family: var(--font-code); font-size: var(--text-xs);
-  color: var(--ink-muted);
 }
 
 .global-sidebar .gs-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 8px; flex: none; }

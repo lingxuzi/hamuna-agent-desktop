@@ -68,8 +68,7 @@
     "collapse": "收起侧栏",
     "expand": "展开侧栏",
     "showAllHistory": "显示全部 {{count}} 条",
-    "collapseHistory": "收起历史",
-    "searchHint": "搜对话或工作区"
+    "collapseHistory": "收起历史"
   },
   "workspaceCard": {
     "more": "更多",
@@ -158,10 +157,6 @@
       "disabled": "停用中",
       "profile": "档案",
       "noDirectionHint": "这个工作区没有运营方向记录 —— 它是拿来写代码或跑任务的，不是内容号。"
-    },
-    "slot": {
-      "title": "再加一个",
-      "hint": "从内置模板新建，或把现有工作区指定成一个员工。"
     },
     "panel": {
       "cronRuns": "定时任务执行",

@@ -871,8 +871,15 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
                     );
                 }
             }
-            // Update config state so agent is immediately available
-            setConfig(prev => ({ ...prev, agents: [...(prev.agents ?? []), basicAgent] }));
+            // Update config state so agent is immediately available.
+            // addAgentConfig 已写盘并触发 config-changed → refreshConfigFromDisk 可能
+            // 先把磁盘里的这个 Agent 塞进 state；若这里再盲目 append，同一个 id 会在
+            // 名册里出现两行，直到下次刷新才消失。按 id 幂等合并。
+            setConfig(prev => {
+                const agents = prev.agents ?? [];
+                if (agents.some(agent => agent.id === basicAgent.id)) return prev;
+                return { ...prev, agents: [...agents, basicAgent] };
+            });
         }
 
         setProjects((prev) => {

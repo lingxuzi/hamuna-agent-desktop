@@ -4,7 +4,6 @@ import {
   CheckSquare,
   MessageSquarePlus,
   PanelLeft,
-  Search,
   Settings,
   Sparkles,
   Store,
@@ -109,7 +108,14 @@ export default memo(function GlobalSidebar({
       {/* Brand row (52px, mockup geometry). On macOS the native traffic lights
           float over this corner, so the row starts at the reserved inset —
           without it the brand mark sits under the red/yellow/green buttons. */}
-      <div className="gs-brand relative" data-tauri-drag-region style={{ paddingLeft: toggleInset }}>
+      <div
+        className="gs-brand relative"
+        data-tauri-drag-region
+        // Rail mode has no traffic-light collision (the native buttons sit on
+        // the window chrome, not over this 64px strip) — keeping the inset
+        // would push the 32px mark off the rail's center axis.
+        style={{ paddingLeft: showTree ? toggleInset : 0 }}
+      >
         <span className="gs-brand-mark">H</span>
         <span className="global-sidebar-label min-w-0 flex-1 truncate text-sm font-semibold text-[var(--ink)]">
           HamunaAgent
@@ -128,21 +134,6 @@ export default memo(function GlobalSidebar({
           </Tip>
         )}
       </div>
-
-      {/* Search affordance. Opens the existing Task Center search instead of
-          pretending to be a global index this build does not have. */}
-      <button
-        type="button"
-        onClick={() => window.dispatchEvent(new CustomEvent(CUSTOM_EVENTS.OPEN_TASK_CENTER, {
-          detail: { autofocusSearch: true },
-        }))}
-        aria-label={t('globalSidebar.searchHint')}
-        className="gs-search global-sidebar-label"
-      >
-        <Search className="h-3.5 w-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-left">{t('globalSidebar.searchHint')}</span>
-        <kbd className="shrink-0">⌘K</kbd>
-      </button>
 
       {/* Nav stays mounted in both modes: rows keep the same glyph x, only the
           label fades and clips as the width animates. Remounting icon rows per
