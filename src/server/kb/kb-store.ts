@@ -279,19 +279,73 @@ export async function mountsForWorkspace(workspace: string): Promise<string[]> {
 
 // ── Ingestion ──────────────────────────────────────────────────────────────
 
-export async function addText(kbId: string, title: string, text: string): Promise<KbGraphSummary> {
+/**
+ * Ingest a document. When `sourceKey` is given, any previous document with the
+ * same key in this KB is replaced: its chunks are removed together with only
+ * the entities/relations attributed to those chunks (sources carry chunk ids),
+ * so a re-upload never leaves stale graph rows behind. Entities/relations with
+ * no attribution (legacy rows) are never touched by this cleanup.
+ */
+export async function addText(
+  kbId: string,
+  title: string,
+  text: string,
+  sourceKey?: string,
+): Promise<KbGraphSummary> {
   const trimmed = text.trim();
   if (!trimmed) throw new Error('入库内容不能为空');
   const store = await getKbStore();
+  const normalizedSourceKey = sourceKey?.trim() || undefined;
   const chunks = chunkText(trimmed, CHUNK_CHARS);
   const docId = crypto.randomUUID().replace(/-/g, '');
   const addedAtMs = Date.now();
-  await store.nodes.Doc.create(
-    { kbId, title, addedAtMs, text: tokenizeForIndex(trimmed), textOriginal: trimmed },
-    { id: docId },
-  );
-  const tasks = chunks.map((c, i) => ({ kbId, chunkId: `${docId}-${i}`, text: c }));
-  await store.nodes.PendingTask.bulkInsert(tasks.map((t) => ({ props: t })));
+  await store.transaction(async (tx) => {
+    if (normalizedSourceKey) {
+      const docs = await tx.nodes.Doc.find({ where: (d) => d.kbId.eq(kbId) });
+      const replaced = docs.filter((d) => d.sourceKey === normalizedSourceKey);
+      for (const oldDoc of replaced) {
+        const chunkPrefix = `${oldDoc.id}-`;
+        const tasks = await tx.nodes.PendingTask.find({ where: (t) => t.kbId.eq(kbId) });
+        const staleTasks = tasks
+          .filter((t) => t.chunkId.startsWith(chunkPrefix))
+          .map((t) => t.id);
+        if (staleTasks.length > 0) await tx.nodes.PendingTask.bulkDelete(staleTasks);
+
+        const entities = await tx.nodes.Entity.find({ where: (e) => e.kbId.eq(kbId) });
+        for (const entity of entities) {
+          const src = entity.sources ?? [];
+          if (src.length === 0 || !src.some((s) => s.startsWith(chunkPrefix))) continue;
+          const remaining = src.filter((s) => !s.startsWith(chunkPrefix));
+          if (remaining.length === 0) await tx.nodes.Entity.delete(entity.id);
+          else await tx.nodes.Entity.update(entity.id, { sources: remaining });
+        }
+
+        const relations = await tx.nodes.Relation.find({ where: (r) => r.kbId.eq(kbId) });
+        for (const rel of relations) {
+          const src = rel.sources ?? [];
+          if (src.length === 0 || !src.some((s) => s.startsWith(chunkPrefix))) continue;
+          const remaining = src.filter((s) => !s.startsWith(chunkPrefix));
+          if (remaining.length === 0) await tx.nodes.Relation.delete(rel.id);
+          else await tx.nodes.Relation.update(rel.id, { sources: remaining });
+        }
+
+        await tx.nodes.Doc.delete(oldDoc.id);
+      }
+    }
+    await tx.nodes.Doc.create(
+      {
+        kbId,
+        title,
+        addedAtMs,
+        text: tokenizeForIndex(trimmed),
+        textOriginal: trimmed,
+        ...(normalizedSourceKey ? { sourceKey: normalizedSourceKey } : {}),
+      },
+      { id: docId },
+    );
+    const tasks = chunks.map((c, i) => ({ kbId, chunkId: `${docId}-${i}`, text: c }));
+    await tx.nodes.PendingTask.bulkInsert(tasks.map((t) => ({ props: t })));
+  });
   return graphSummaryInternal(store, kbId);
 }
 
@@ -349,14 +403,32 @@ export async function removePending(kbId: string, chunkIds: string[]): Promise<v
 
 // ── Relations ──────────────────────────────────────────────────────────────
 
-export async function saveRelations(kbId: string, entities: KbEntity[], relations: KbRelation[]): Promise<void> {
+/**
+ * Save extracted entities/relations. Returns false (and writes nothing) when a
+ * `guardChunkId` is given and its parent Doc no longer exists — the poller may
+ * have taken a task right before its document was replaced by a re-upload; a
+ * late write-back must not resurrect the deleted chunk's graph rows.
+ */
+export async function saveRelations(
+  kbId: string,
+  entities: KbEntity[],
+  relations: KbRelation[],
+  guardChunkId?: string,
+): Promise<boolean> {
   const store = await getKbStore();
   // Load the current graph for this kb (id == label semantics).
   const existingEntities = await store.nodes.Entity.find({ where: (e) => e.kbId.eq(kbId) });
   const existingRelations = await store.nodes.Relation.find({ where: (r) => r.kbId.eq(kbId) });
   const graph: KbGraphData = {
     entities: existingEntities.map((e) => ({ id: entityId(e.label), label: e.label, entityType: e.entityType, sources: e.sources })),
-    relations: existingRelations.map((r) => ({ subject: r.subject, object: r.object, relationType: r.relationType, weight: r.weight, typed: r.typed })),
+    relations: existingRelations.map((r) => ({
+      subject: r.subject,
+      object: r.object,
+      relationType: r.relationType,
+      weight: r.weight,
+      typed: r.typed,
+      sources: r.sources ?? [],
+    })),
   };
 
   // Snapshot the pre-merge props (keyed by the stable row id we write —
@@ -368,13 +440,19 @@ export async function saveRelations(kbId: string, entities: KbEntity[], relation
   const relationBefore = new Map(
     existingRelations.map((r) => [
       `rel_${kbId}_${entityId(r.subject)}_${entityId(r.object)}`,
-      propsOf({ kbId, subject: r.subject, object: r.object, relationType: r.relationType, weight: r.weight, typed: r.typed }),
+      propsOf({ kbId, subject: r.subject, object: r.object, relationType: r.relationType, weight: r.weight, typed: r.typed, sources: r.sources ?? [] }),
     ]),
   );
 
   mergeEntities(graph, entities);
   mergeRelations(graph, relations);
-  await store.transaction(async (tx) => {
+  const saved = await store.transaction(async (tx) => {
+    if (guardChunkId) {
+      const dash = guardChunkId.lastIndexOf('-');
+      const docId = dash > 0 ? guardChunkId.slice(0, dash) : guardChunkId;
+      const docs = await tx.nodes.Doc.find({ where: (d) => d.kbId.eq(kbId) });
+      if (!docs.some((d) => d.id === docId)) return false;
+    }
     const entityRows = graph.entities
       .map((e) => ({
         id: entityId(e.label),
@@ -393,14 +471,41 @@ export async function saveRelations(kbId: string, entities: KbEntity[], relation
     const relRows = graph.relations
       .map((r) => ({
         id: `rel_${kbId}_${entityId(r.subject)}_${entityId(r.object)}`,
-        props: { kbId, subject: r.subject, object: r.object, relationType: r.relationType, weight: r.weight, typed: r.typed } as const,
+        props: {
+          kbId,
+          subject: r.subject,
+          object: r.object,
+          relationType: r.relationType,
+          weight: r.weight,
+          typed: r.typed,
+          sources: r.sources ?? [],
+        } as const,
       }))
       .filter((row) => {
         const before = relationBefore.get(row.id);
         return before === undefined || before !== propsOf(row.props as Record<string, unknown>);
       });
     if (relRows.length > 0) await tx.nodes.Relation.bulkUpsertById(relRows);
+    return true;
   });
+  return saved;
+}
+
+/**
+ * Write back one chunk's extraction attributed to `chunkId`. Guarded so a
+ * replaced/deleted document can never be resurrected by a stale extraction.
+ */
+export async function saveRelationsForChunk(
+  kbId: string,
+  chunkId: string,
+  entities: KbEntity[],
+  relations: KbRelation[],
+): Promise<boolean> {
+  const withSource = <T extends { sources?: string[] }>(item: T): T => ({
+    ...item,
+    sources: [...new Set([...(item.sources ?? []), chunkId])],
+  });
+  return saveRelations(kbId, entities.map(withSource), relations.map(withSource), chunkId);
 }
 
 // ── Graph data + summary ───────────────────────────────────────────────────

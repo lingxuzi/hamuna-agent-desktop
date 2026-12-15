@@ -6,7 +6,7 @@ import { useConfig } from '@/hooks/useConfig';
 import { isBrowserDevMode, pickFolderForDialog } from '@/utils/browserMock';
 import { track } from '@/analytics';
 import { ensureTemplateKb } from '@/api/kbClient';
-import { SINO_TEMPLATE_ID } from '../../shared/ops';
+import { SINO_KB_BASE_NAME, SINO_TEMPLATE_ID } from '../../shared/ops';
 import type { WorkspaceTemplate } from '@/config/types';
 
 export interface AddWorkspacePathDialog {
@@ -77,7 +77,7 @@ export function useAddWorkspace() {
     // 非致命——KB 层不可用（如全局 sidecar 未就绪）不该卡住工作区创建。
     if (template.isBuiltin && template.id === SINO_TEMPLATE_ID) {
       try {
-        await ensureTemplateKb(path, 'Sino 运营知识库');
+        await ensureTemplateKb(path, SINO_KB_BASE_NAME);
       } catch (err) {
         console.warn('[useAddWorkspace] auto-mount KB failed (non-fatal):', err);
       }

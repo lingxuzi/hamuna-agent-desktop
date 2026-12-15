@@ -27,6 +27,7 @@ import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
 import { useTabApiOptional } from '@/context/TabContext';
 import { useToastOptional } from '@/components/Toast';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
+import { syncMaterialsToKb } from './materialKbSync';
 
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'];
 const VIDEO_EXTS = ['mp4', 'mov', 'webm', 'mkv', 'avi', 'm4v'];
@@ -366,12 +367,18 @@ export function OpsMaterials({
           failures.push(`${file.targetPath}: ${opsErrorMessage(err)}`);
         }
       }
+      const kbFailures = await syncMaterialsToKb(
+        fileService,
+        workspace,
+        result.copiedFiles.map((file) => ({ path: file.targetPath, sourcePath: file.sourcePath })),
+      );
       // 先重读再报错：`load()` 开头会清掉上一次的错误，反过来写上传错误会被
       // 自己刚发起的重读抹掉。
       await load();
       // 逐文件失败不中断整批，但必须让人看见：全被拒的一批看起来和成功一模一样。
+      const errorParts: string[] = [];
       if (failures.length > 0) {
-        setError(
+        errorParts.push(
           failures.length === 1
             ? failures[0]
             : t('ops.material.copyFailed', {
@@ -380,6 +387,17 @@ export function OpsMaterials({
               }),
         );
       }
+      if (kbFailures.length > 0) {
+        errorParts.push(
+          kbFailures.length === 1
+            ? kbFailures[0]
+            : t('ops.material.kbFailed', {
+                reason: kbFailures[0],
+                count: kbFailures.length,
+              }),
+        );
+      }
+      if (errorParts.length > 0) setError(errorParts.join(' '));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

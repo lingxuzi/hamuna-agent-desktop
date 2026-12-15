@@ -23,6 +23,8 @@ export interface KbIngestRequest {
   kind: 'url' | 'pdf' | 'docx' | 'xlsx' | 'text';
   /** url → the URL; pdf/docx/xlsx → base64 file content; text → raw text */
   data: string;
+  /** When set, replaces any previous document with the same key in this KB. */
+  sourceKey?: string;
 }
 
 const URL_FETCH_TIMEOUT_MS = 20_000;
@@ -231,7 +233,7 @@ export async function ingestKbMaterial(
   // In-process TypeGraph store (lazy — kb modules stay out of cold start).
   const { addText } = await import('./kb/kb-store');
   try {
-    const summary = await addText(req.kbId, title, text);
+    const summary = await addText(req.kbId, title, text, req.sourceKey);
     return { ok: true, summary };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };

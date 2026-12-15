@@ -48,6 +48,7 @@ export const DocNode = defineNode('Doc', {
     addedAtMs: z.number(),
     text: searchable(),
     textOriginal: z.string(),
+    sourceKey: z.string().optional(),
   }),
   description: 'A document chunk with jieba-tokenized fulltext surface.',
 });
@@ -71,6 +72,7 @@ export const RelationNode = defineNode('Relation', {
     relationType: z.string(),
     weight: z.number(),
     typed: z.boolean(),
+    sources: z.array(z.string()).default([]),
   }),
   description: 'A relation between two entities; subject/object are labels.',
 });

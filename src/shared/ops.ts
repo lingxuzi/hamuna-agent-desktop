@@ -21,6 +21,8 @@ import type {
 
 /** Sino（运营 Agent 模板）的模板 id。运营视图只对它创建的工作区可见。 */
 export const SINO_TEMPLATE_ID = 'sino';
+/** Base display name of the per-workspace KB auto-mounted for Sino workspaces. */
+export const SINO_KB_BASE_NAME = 'Sino 运营知识库';
 
 /** `ops/state.json` 的结构版本。 */
 export const OPS_STATE_VERSION = 1;

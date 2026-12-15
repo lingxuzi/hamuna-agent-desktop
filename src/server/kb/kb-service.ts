@@ -119,6 +119,9 @@ export async function handleKbAdminRequest(request: Request, pathname: string): 
         kbId: String(payload.kbId ?? ''),
         title: String(payload.title ?? ''),
         text: String(payload.text ?? ''),
+        ...(typeof payload.sourceKey === 'string' && payload.sourceKey.trim()
+          ? { sourceKey: payload.sourceKey }
+          : {}),
       }), 200);
     }
     if (pathname === '/api/admin/kb/rebuild') {
@@ -194,9 +197,9 @@ export async function handleKbDelete(payload: { kbId: string }): Promise<Record<
   }
 }
 
-export async function handleKbAddText(payload: { kbId: string; title: string; text: string }): Promise<Record<string, unknown>> {
+export async function handleKbAddText(payload: { kbId: string; title: string; text: string; sourceKey?: string }): Promise<Record<string, unknown>> {
   try {
-    return { ok: true, summary: await addText(payload.kbId, payload.title, payload.text) };
+    return { ok: true, summary: await addText(payload.kbId, payload.title, payload.text, payload.sourceKey) };
   } catch (err) {
     return fail(err);
   }
@@ -291,13 +294,20 @@ export async function handleKbPendingDone(payload: { kbId: string; chunkIds: str
 export async function handleKbRelations(payload: {
   kbId: string;
   entities: Array<{ id: string; label: string; entityType?: string; sources?: string[] }>;
-  relations: Array<{ subject: string; object: string; relationType: string; weight: number; typed: boolean }>;
+  relations: Array<{ subject: string; object: string; relationType: string; weight: number; typed: boolean; sources?: string[] }>;
 }): Promise<Record<string, unknown>> {
   try {
     await saveRelations(
       payload.kbId,
       payload.entities.map((e) => ({ id: e.id, label: e.label, ...(e.entityType !== undefined ? { entityType: e.entityType } : {}), sources: e.sources ?? [] })),
-      payload.relations.map((r) => ({ subject: r.subject, object: r.object, relationType: r.relationType, weight: r.weight, typed: r.typed })),
+      payload.relations.map((r) => ({
+        subject: r.subject,
+        object: r.object,
+        relationType: r.relationType,
+        weight: r.weight,
+        typed: r.typed,
+        ...(r.sources !== undefined ? { sources: r.sources } : {}),
+      })),
     );
     return { ok: true };
   } catch (err) {

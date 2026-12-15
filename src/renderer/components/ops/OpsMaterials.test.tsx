@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   dialogOpen: vi.fn(),
   upsert: vi.fn(),
   apiPost: vi.fn(),
+  syncMaterialsToKb: vi.fn(),
 }));
 
 // 稳定的对象字面量：组件把 fileService 放进 useCallback 依赖，每次渲染返回
@@ -44,6 +45,9 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.dialogOpen }));
 vi.mock('./opsWrite', () => ({
   opsUpsert: mocks.upsert,
   opsErrorMessage: (err: unknown) => String(err),
+}));
+vi.mock('./materialKbSync', () => ({
+  syncMaterialsToKb: mocks.syncMaterialsToKb,
 }));
 vi.mock('@/components/Toast', () => ({ useToastOptional: () => null }));
 // jsdom 量不出高度，真实 Virtuoso 会渲染 0 行。这里退化成全量渲染：
@@ -100,6 +104,8 @@ describe('OpsMaterials', () => {
     mocks.upsert.mockReset();
     mocks.upsert.mockResolvedValue({ state: {}, id: 'x' });
     mocks.apiPost.mockReset();
+    mocks.syncMaterialsToKb.mockReset();
+    mocks.syncMaterialsToKb.mockResolvedValue([]);
     mocks.readFileAsBlobUrl.mockRejectedValue(new Error('not an image'));
     mocks.readThumbnail.mockReset();
     mocks.readThumbnail.mockResolvedValue({ dataUrl: 'data:image/jpeg;base64,AA==' });
@@ -176,6 +182,34 @@ describe('OpsMaterials', () => {
     );
     // 上传后重读一次（初次挂载 1 次 + 上传后 1 次）。
     await waitFor(() => expect(mocks.dirExpand).toHaveBeenCalledTimes(2));
+    // 文本类判定交给 syncMaterialsToKb；图片/视频不在里面发请求。
+    expect(mocks.syncMaterialsToKb).toHaveBeenCalledWith(
+      fileService,
+      WORKSPACE,
+      [
+        { path: 'ops/materials/a.png', sourcePath: '/tmp/a.png' },
+        { path: 'ops/materials/b.mp4', sourcePath: '/tmp/b.mp4' },
+      ],
+    );
+  });
+
+  it('资料库写入失败要单独显示出来', async () => {
+    mocks.dirExpand.mockResolvedValue({ children: [], loaded: true });
+    mocks.dialogOpen.mockResolvedValue(['/tmp/a.md']);
+    mocks.copyPaths.mockResolvedValue({
+      success: true,
+      copiedFiles: [
+        { sourcePath: '/tmp/a.md', targetPath: 'ops/materials/a.md', renamed: false },
+      ],
+      errors: [],
+    });
+    mocks.syncMaterialsToKb.mockResolvedValue(['ops/materials/a.md: 写入失败']);
+
+    render(<OpsMaterials workspace={WORKSPACE} materials={[]} />);
+    await screen.findByText('还没有物料。点「上传」把产品图、实拍、参考视频放进来。');
+    await userEvent.click(screen.getByRole('button', { name: /上传/ }));
+
+    await screen.findByText('ops/materials/a.md: 写入失败');
   });
 
   it('逐文件失败要显示出来', async () => {

@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   importBase64Files: vi.fn(),
   checkPaths: vi.fn(),
   dialogOpen: vi.fn(),
+  syncMaterialsToKb: vi.fn(),
 }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
@@ -36,6 +37,7 @@ vi.mock('@/hooks/useWorkspaceFileService', () => ({
   }),
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.dialogOpen }));
+vi.mock('./materialKbSync', () => ({ syncMaterialsToKb: mocks.syncMaterialsToKb }));
 
 const WORKSPACE = '/ws/sino';
 const NOW = '2026-11-17T08:00:00.000Z';
@@ -121,6 +123,8 @@ describe('冷启动向导', () => {
     mocks.importBase64Files.mockReset();
     mocks.checkPaths.mockReset();
     mocks.dialogOpen.mockReset();
+    mocks.syncMaterialsToKb.mockReset();
+    mocks.syncMaterialsToKb.mockResolvedValue([]);
     mocks.invoke.mockResolvedValue(baseState());
     mocks.copyPaths.mockResolvedValue({ copied: [], errors: [] });
     mocks.importBase64Files.mockResolvedValue({ success: true, files: [] });
@@ -179,6 +183,8 @@ describe('冷启动向导', () => {
       errors: [],
     });
     mocks.checkPaths.mockResolvedValue({ results: {} });
+    const briefPath = `ops/materials/brief-${localDate()}.md`;
+    mocks.importBase64Files.mockResolvedValue({ success: true, files: [briefPath] });
     const { container } = renderWizard('material');
 
     await user.click(screen.getByRole('button', { name: '选文件' }));
@@ -211,8 +217,18 @@ describe('冷启动向导', () => {
       ).toEqual([
         { kind: 'material', path: 'ops/materials/cover.png' },
         { kind: 'material', path: 'ops/materials/intro.txt' },
+        { kind: 'material', path: briefPath },
       ]),
     );
+    // 文本类物料（intro.txt + 说明 md）自动写进本工作区资料库：源 key 取源文件名，
+    // 说明文件固定 key 以便下次重新生成时替换旧说明。
+    await waitFor(() => expect(mocks.syncMaterialsToKb).toHaveBeenCalledTimes(1));
+    const [svc, ws, items] = mocks.syncMaterialsToKb.mock.calls[0]!;
+    expect(svc.copyPaths).toBe(mocks.copyPaths);
+    expect(ws).toBe(WORKSPACE);
+    expect(items[0]).toEqual({ path: 'ops/materials/cover.png', sourcePath: '/tmp/cover.png' });
+    expect(items[1]).toEqual({ path: 'ops/materials/intro.txt', sourcePath: '/tmp/intro.txt' });
+    expect(items[2]).toEqual({ path: briefPath, sourceKey: 'wizard-brief' });
   });
 
   it('③ 说明文件撞名就换一个 —— brief.md 撞名会变成 brief_1.md，skill 就读不到了', async () => {

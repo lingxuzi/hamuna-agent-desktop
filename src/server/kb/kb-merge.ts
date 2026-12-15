@@ -18,6 +18,7 @@ export interface KbRelation {
   relationType: string;
   weight: number;
   typed: boolean;
+  sources?: string[];
 }
 
 export interface KbGraphData {
@@ -89,6 +90,15 @@ export function mergeEntities(graph: KbGraphData, entities: KbEntity[]): void {
 /** Merge LLM/skeleton relations into a graph. A typed relation upgrades/
  * overrides an untyped cooccur edge between the same pair; same-direction
  * cooccur edges accumulate weight. Mirrors Rust `merge_relations`. */
+function mergeSources(target: { sources?: string[] }, incoming?: string[]): void {
+  if (!incoming || incoming.length === 0) return;
+  const merged = target.sources ?? [];
+  for (const s of incoming) {
+    if (!merged.includes(s)) merged.push(s);
+  }
+  target.sources = merged;
+}
+
 export function mergeRelations(graph: KbGraphData, relations: KbRelation[]): void {
   for (const r of relations) {
     if (r.typed) {
@@ -99,6 +109,7 @@ export function mergeRelations(graph: KbGraphData, relations: KbRelation[]): voi
         prev.relationType = r.relationType;
         prev.typed = true;
         prev.weight = Math.max(prev.weight, r.weight);
+        mergeSources(prev, r.sources);
         continue;
       }
     }
@@ -107,6 +118,7 @@ export function mergeRelations(graph: KbGraphData, relations: KbRelation[]): voi
     );
     if (same) {
       same.weight += r.weight;
+      mergeSources(same, r.sources);
     } else {
       graph.relations.push({ ...r, typed: r.typed || r.relationType !== 'cooccur' });
     }

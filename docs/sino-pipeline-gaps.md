@@ -53,6 +53,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落，真机字段名未验） |
 | 横切 · 对标爆款采集 | `ops-benchmark-analysis` | **G39** 对标只有账号级参照系，没有作品级的「他最近哪几条真的爆了」；爆款判据写死相对倍数，用户改不了；只有拆解没有文案分析 | 🚧 G39（2026-12-12，`hits` 集合 + `viralThreshold` 设置 + `copy-analysis.md` + 面板「爆款」页已落；真采集未跑） |
 | 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；真跑未验；标题候选等 H9b 闭合） |
+| 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -69,6 +70,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **G33** | 拆解产物没有 TTL，脚本与 AI 味规则两处断链 | 🚧 进行中（2026-12-09，文档闭合 + App 侧强制清理已落，真跑未验） | 用户 2026-12-09 提出三件事：① 拆解产物定时清 ② 生成前必须先出内容脚本 ③ 整合 shuorenhua 去 AI 味。落点：`ops-pipeline` 加 7 天 TTL 清理节 + `ops_store.rs::read_state` 顺带 `gc_benchmark_refs`（不再只靠 Agent 记得）；`ops-produce` 加「脚本定稿前不许生成」+ 无人值守自审；`ai-flavor-gate.md` 第一层真的调用 shuorenhua，`ops/assets/<id>.copy.md` 成为文案基稿，`ops-publish` 上传的标题 / 正文逐字取自它（`copy-consistency.md`）。详见下方 G33 条目。 |
 | **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「新开一轮需要检查旧轮次是否完成，如果未完成必须询问用户是否要 drop 还是继续」。判据只能落在 `conclusion` + `blockedOn`（run 没有 status 字段）。落点：`ops-pipeline`「每一轮是一张 run」新增三路分支（补写 / 问人 / 无人值守不新开不作废）+ 「作废不是 `remove run`」；sino `CLAUDE.md` 加同一道闸。详见下方 G34 条目。 |
 | **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
+| **G41** | Sino 工作区共用一个同名 KB；物料上传不进资料库；重传无精确替换 | 🚧 进行中（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） | 用户 2026-12-15 三项决定：① 每个工作区独立空 KB ② 文本类物料上传自动写入 ③ 同来源重传精确清理替换（不留旧实体/关系）。落点：`src/server/kb/{kb-schema,kb-merge,kb-store,kb-service}.ts`、`src/server/kb-ingest.ts`、`src/server/kb-relations.ts`、`src/renderer/api/kbClient.ts`、`src/renderer/components/ops/materialKbSync.ts`、`OpsMaterials.tsx`、`OpsWizard.tsx`、`useAddWorkspace.ts`。详见下方 G41 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
 
@@ -3146,6 +3148,55 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
   等 H9b 闭合后再补，不在本轮抢跑。
 - **`bench-find` 默认值仍是代码里的旧门槛**，文档要求显式传参；G36 那条「默认值待代码对齐」
   仍未闭合，靠每个调用点明写绕开，属于同一笔账。
+
+---
+
+### G41 · 物料库 ↔ App 资料库：每工作区独立空 KB + 文本类自动入库 + 精确替换 🚧 进行中（2026-12-15，单测/集成测试绿，App 真跑未验）
+
+**用户原话（2026-12-15）**：「1. 每个工作区独立空KB 2. 文本类。3. 精确清理替换。」
+
+**三项决定与落点**：
+
+1. **每工作区独立空 KB**：`kbClient.ts::workspaceKbName(workspace, baseName)` 用
+   `normalizeWorkspacePathIdentity(workspace)` 的末段 + FNV-1a 6 位 hash 生成确定性唯一名
+   （`Sino 运营知识库 · <leaf> (<hash>)`），`ensureTemplateKb` 按此名查找/创建并合并挂载，
+   返回 kbId；`useAddWorkspace.ts` 沿用 `SINO_KB_BASE_NAME`。旧共享同名 KB 不再被新工作区复用。
+2. **文本类物料自动写入**：新增 `materialKbSync.ts` 供 `OpsMaterials.tsx::handleUpload` 与
+   `OpsWizard.tsx::deliverMaterial` 复用。md/markdown/txt 走 `fileService.readPreview` →
+   `addKbText`；pdf/doc/docx/xls/xlsx/csv 走 `fileService.downloadFile` → `ingestKbMaterial`。
+   图片/视频/音频跳过且不发任何网络请求；写入失败在面板/向导单独报出。
+3. **精确清理替换**：`Doc` 新增 `sourceKey`，`Relation` 新增 `sources`；`addText(..., sourceKey)`
+   在事务内删除同 KB 同 key 的旧 Doc、其 PendingTask、以及 sources 仅属于旧 chunks 的
+   Entity/Relation（sources 中还有其它来源则只移除旧 chunk id；原本无 sources 的遗留行不碰）。
+   `kb-relations` 写回改用 `saveRelationsForChunk` 给实体/关系打上 `[chunkId]` 并在事务内校验
+   父 Doc 仍存在，防止替换瞬间的旧 poller 回写复活旧数据。sourceKey 取源文件名（`material:<name>`）
+   而非落盘路径 —— `copyPaths` 撞名会改名，用目标路径会导致重传无法替换；wizard 说明文件
+   固定 key `wizard-brief` 使重新生成说明时替换旧说明。
+
+**冲突说明**：G18 的「沉淀只落两处，不建第三处知识库」指运营台账的沉淀路径；本次是 App 级
+资料库按工作区自动挂载并由物料上传写入，是用户 2026-12-15 明确拍板的新增入口，不新建运营侧
+第三处台账沉淀。
+
+**落点**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `src/server/kb/kb-schema.ts` | `Doc.sourceKey?`；`Relation.sources` 默认 `[]` |
+| `src/server/kb/kb-merge.ts` | `KbRelation.sources?`；合并/typed 升级时合并 sources（无 sources 输入不补字段，兼容旧断言） |
+| `src/server/kb/kb-store.ts` | `addText` sourceKey 事务替换清理；`saveRelations` 读写 Relation sources + `guardChunkId`；新增 `saveRelationsForChunk` |
+| `src/server/kb-relations.ts` | 写回带 chunk 归因 + 失效 chunk 跳过 |
+| `src/server/kb/kb-service.ts` / `src/server/kb-ingest.ts` | 透传 `sourceKey` 与 relation sources |
+| `src/renderer/api/kbClient.ts` | `workspaceKbName` + 独立 KB `ensureTemplateKb` 返回 kbId；`addKbText` / `ingestKbMaterial` 透传 `sourceKey` |
+| `src/renderer/components/ops/materialKbSync.ts` | 复用模块：扩展名分类、sourceKey 派生、按工作区同步 KB、逐文件错误 |
+| `src/renderer/components/ops/OpsMaterials.tsx` / `OpsWizard.tsx` | 上传 / 投递后调用 KB 同步；失败提示 |
+| `src/shared/ops.ts` / `useAddWorkspace.ts` | `SINO_KB_BASE_NAME` 常量 |
+| `i18n/{zh-CN,en-US}/chat.json` | `ops.material.kbFailed` |
+| 测试 | `kb-store.integration.test.ts` 精确替换 + guard；`materialKbSync.test.ts`；`kbClient.test.ts`；Ops 组件测试 mock/断言更新 |
+
+**残留 / 未验**：
+
+- **App 真跑未验**：Tauri 文件对话框上传、真实 sidecar KB 往返未在运行中的 App 里点过一遍。
+- 仅支持 GlobalKbPanel 已有解析格式（md/txt/pdf/docx/xlsx/csv）；其它纯文本扩展名未纳入。
 
 ---
 

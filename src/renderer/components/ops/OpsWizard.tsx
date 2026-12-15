@@ -24,6 +24,7 @@ import { useWorkspaceFileService, type WorkspaceFileService } from '@/hooks/useW
 import { OpsAccounts } from './OpsAccounts';
 import { platformLabel } from './opsFormat';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
+import { syncMaterialsToKb } from './materialKbSync';
 import { useToastOptional } from '@/components/Toast';
 
 /* ── 步骤 ─────────────────────────────────────────── */
@@ -163,6 +164,7 @@ export default function OpsWizard({
     try {
       const failures: string[] = [];
       const copiedPaths: string[] = [];
+      const kbInputs: Parameters<typeof syncMaterialsToKb>[2] = [];
       if (materialFiles.length > 0) {
         const copied = await fileService.copyPaths({
           sourcePaths: materialFiles,
@@ -171,7 +173,10 @@ export default function OpsWizard({
         // 逐文件失败不中断整批，但**必须让用户看见**：全被拒的批次看起来
         // 跟成功一模一样。
         failures.push(...copied.errors);
-        copiedPaths.push(...copied.copiedFiles.map((file) => file.targetPath));
+        for (const file of copied.copiedFiles) {
+          copiedPaths.push(file.targetPath);
+          kbInputs.push({ path: file.targetPath, sourcePath: file.sourcePath });
+        }
       }
       if (materialBrief.trim()) {
         // 文件名带日期：`brief.md` 是 O_EXCL 写的，撞名会变成 `brief_1.md`，
@@ -183,8 +188,13 @@ export default function OpsWizard({
         });
         // 返回的就是工作区相对路径（`ops/materials/brief-<日期>.md`）。
         copiedPaths.push(...imported.files);
+        for (const path of imported.files) {
+          kbInputs.push({ path, sourceKey: 'wizard-brief' });
+        }
       }
       failures.push(...(await registerMaterials(copiedPaths)));
+      const kbFailures = await syncMaterialsToKb(fileService, workspace, kbInputs);
+      for (const reason of kbFailures) failures.push(reason);
       if (failures.length > 0) {
         toast?.error(t('ops.wizard.material.copyFailed', { reason: failures[0] }));
       }
@@ -196,7 +206,7 @@ export default function OpsWizard({
     } finally {
       setMaterialBusy(false);
     }
-  }, [fileService, materialFiles, materialBrief, registerMaterials, toast, t]);
+  }, [fileService, materialFiles, materialBrief, registerMaterials, toast, t, workspace]);
 
   /* ── 交接给 Agent ────────────────────────────────────
      三步走完自动派工：方向原话 + 物料 + 一份「接下来做什么」的清单。

@@ -7,6 +7,7 @@
 // below are the ones the UI already depends on.
 
 import { apiGetJson, apiPostJson } from '@/api/apiFetch';
+import { normalizeWorkspacePathIdentity } from '../../shared/workspacePath';
 
 export interface KbInfo {
   id: string;
@@ -75,8 +76,18 @@ export async function deleteKb(kbId: string): Promise<void> {
   await apiPostJson<{ ok: true }>('/api/admin/kb/delete', { kbId });
 }
 
-export async function addKbText(kbId: string, title: string, text: string): Promise<KbGraphSummary> {
-  const r = await apiPostJson<{ ok: true; summary: KbGraphSummary }>('/api/admin/kb/add-text', { kbId, title, text });
+export async function addKbText(
+  kbId: string,
+  title: string,
+  text: string,
+  sourceKey?: string,
+): Promise<KbGraphSummary> {
+  const r = await apiPostJson<{ ok: true; summary: KbGraphSummary }>('/api/admin/kb/add-text', {
+    kbId,
+    title,
+    text,
+    ...(sourceKey ? { sourceKey } : {}),
+  });
   return r.summary;
 }
 
@@ -100,20 +111,48 @@ export async function setKbMounts(workspace: string, kbIds: string[]): Promise<v
 }
 
 /**
- * Ensure a workspace has the builtin auto-mounted KB (sino template family).
- * Idempotent: reuses an existing KB of the same name (the store's create is
- * case-insensitive-duplicate-throwing, so we look before we leap) and merges
- * into — never clobbers — the workspace's existing mounts. Failures are
- * non-fatal: template creation must not break because the KB layer hiccuped.
+ * Deterministic per-workspace KB name: same workspace always maps to the same
+ * KB, two workspaces never share one. FNV-1a over the normalized path keeps
+ * same-leaf workspaces (…/proj-a vs …/proj-b) apart.
  */
-export async function ensureTemplateKb(workspace: string, name: string): Promise<void> {
-  const kbs = await listKbs();
-  const existing = kbs.find((kb) => kb.name.toLowerCase() === name.toLowerCase());
-  const kb = existing ?? (await createKb(name));
+export function workspaceKbName(workspace: string, baseName: string): string {
+  const normalized = normalizeWorkspacePathIdentity(workspace);
+  const leaf = normalized.split('/').filter(Boolean).pop() || 'workspace';
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash ^= normalized.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const suffix = (hash >>> 0).toString(16).padStart(8, '0').slice(0, 6);
+  return `${baseName} · ${leaf} (${suffix})`;
+}
+
+/**
+ * Ensure the workspace's own auto-mounted KB exists (one empty KB per
+ * workspace — never shared). Idempotent: reuses the KB with the deterministic
+ * workspace-specific name, merges into existing mounts, returns its id.
+ */
+export async function ensureTemplateKb(workspace: string, baseName: string): Promise<string> {
+  const name = workspaceKbName(workspace, baseName);
+  const find = async (): Promise<KbInfo | undefined> => {
+    const kbs = await listKbs();
+    return kbs.find((kb) => kb.name.toLowerCase() === name.toLowerCase());
+  };
+  let kb = await find();
+  if (!kb) {
+    try {
+      kb = await createKb(name);
+    } catch (err) {
+      kb = await find();
+      if (!kb) throw err;
+    }
+  }
   const mounts = await listKbMounts();
   const current = mounts[workspace] ?? [];
-  if (current.includes(kb.id)) return;
-  await setKbMounts(workspace, [...current, kb.id]);
+  if (!current.includes(kb.id)) {
+    await setKbMounts(workspace, [...current, kb.id]);
+  }
+  return kb.id;
 }
 
 export async function listKbDocs(kbId: string): Promise<KbDocMeta[]> {
@@ -136,6 +175,13 @@ export async function ingestKbMaterial(
   title: string,
   kind: KbIngestKind,
   data: string,
+  sourceKey?: string,
 ): Promise<{ ok: boolean; summary?: KbGraphSummary; error?: string }> {
-  return apiPostJson('/api/admin/kb/ingest', { kbId, title, kind, data });
+  return apiPostJson('/api/admin/kb/ingest', {
+    kbId,
+    title,
+    kind,
+    data,
+    ...(sourceKey ? { sourceKey } : {}),
+  });
 }

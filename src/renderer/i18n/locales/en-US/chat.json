@@ -1624,7 +1624,8 @@
       "analyzing": "Analyzing {{done}}/{{total}}",
       "analyzeDone": "Descriptions filled in",
       "analyzeFailed": "{{count}} image(s) failed ({{reason}})",
-      "analyzePrompt": "In one sentence, say what is actually in this image: which part of the product, what angle, packaging or price tags if any. Output only that sentence — no restating the instruction, no line breaks, no quotes. If you cannot tell, say so."
+      "analyzePrompt": "In one sentence, say what is actually in this image: which part of the product, what angle, packaging or price tags if any. Output only that sentence — no restating the instruction, no line breaks, no quotes. If you cannot tell, say so.",
+      "kbFailed": "{{reason}} ({{count}} files weren't added to the knowledge base)"
     },
     "benchmark": {
       "title": "Benchmarks",

@@ -702,7 +702,7 @@ async function processPendingOnce(): Promise<void> {
   try {
     // In-process TypeGraph store (lazy — the kb modules stay out of the
     // top-level import chain so cold start is unaffected).
-    const { takePendingAll, saveRelations, removePending } = await import('./kb/kb-store');
+    const { takePendingAll, saveRelationsForChunk, removePending } = await import('./kb/kb-store');
     const tasks = await takePendingAll(MAX_TASKS_PER_POLL);
     if (tasks.length === 0) {
       console.debug('[kb-relations] no pending tasks');
@@ -735,8 +735,9 @@ async function processPendingOnce(): Promise<void> {
             entityIds.add(r.object);
           }
         }
-        await saveRelations(
+        const saved = await saveRelationsForChunk(
           task.kbId,
+          task.chunkId,
           result.entities.map((e) => ({
             id: e.id,
             label: e.label,
@@ -751,6 +752,12 @@ async function processPendingOnce(): Promise<void> {
             typed: r.typed,
           })),
         );
+        if (!saved) {
+          // The document was replaced/deleted while the LLM call was in
+          // flight; its pending task is already gone — drop the stale result.
+          console.log('[kb-relations] stale chunk write-back skipped');
+          continue;
+        }
         // Only a SUCCESSFUL write-back leaves the queue — failed extractions
         // stay pending so they retry and the UI progress stays accurate.
         await removePending(task.kbId, [task.chunkId]);

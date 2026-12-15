@@ -22,14 +22,18 @@ import {
   addText,
   createKb,
   deleteKb,
+  graphData,
   graphSummary,
+  listDocs,
   listKbs,
   mountsForWorkspace,
   query,
   resetKbStore,
   saveRelations,
+  saveRelationsForChunk,
   setKbStorePath,
   setMounts,
+  takePendingAll,
 } from '../kb-store';
 
 let tmpDir: string;
@@ -102,6 +106,57 @@ describe('kb-store', () => {
     expect(summary.entityCount).toBe(2);
     expect(summary.relationCount).toBe(1); // NOT 2 — upgrade in place
     expect(summary.typedRelationCount).toBe(1);
+  });
+
+  it('addText with sourceKey replaces only the old doc and its attributed graph rows', async () => {
+    const kb = await createKb('Replace KB');
+    await addText(kb.id, 'old.md', '旧内容', 'material:old.md');
+    await addText(kb.id, 'other.md', '另一份内容');
+    const pending = await takePendingAll(10);
+    const oldChunk = pending.find((t) => t.text === '旧内容')!.chunkId;
+    const otherChunk = pending.find((t) => t.text === '另一份内容')!.chunkId;
+
+    await saveRelationsForChunk(
+      kb.id,
+      oldChunk,
+      [
+        { id: 'old-only', label: '旧独有实体', sources: [] },
+        { id: 'shared', label: '共享实体', sources: [] },
+      ],
+      [{ subject: '旧独有实体', object: '共享实体', relationType: 'cooccur', weight: 1, typed: false }],
+    );
+    await saveRelationsForChunk(
+      kb.id,
+      otherChunk,
+      [{ id: 'shared', label: '共享实体', sources: [] }],
+      [],
+    );
+    // Legacy unattributed rows must never be swept by a source replacement.
+    await saveRelations(kb.id, [{ id: 'legacy', label: '遗留实体', sources: [] }], []);
+
+    await addText(kb.id, 'old-v2.md', '新的内容', 'material:old.md');
+
+    const docs = await listDocs(kb.id);
+    expect(docs.map((d) => d.title).sort()).toEqual(['old-v2.md', 'other.md']);
+    const pendingAfter = await takePendingAll(10);
+    expect(pendingAfter.map((t) => t.text).sort()).toEqual(['另一份内容', '新的内容']);
+    expect(pendingAfter.some((t) => t.chunkId === oldChunk)).toBe(false);
+
+    const graph = await graphData(kb.id);
+    expect(graph.entities.map((e) => e.label).sort()).toEqual(['共享实体', '遗留实体']);
+    expect(graph.entities.find((e) => e.label === '共享实体')!.sources).toEqual([otherChunk]);
+    expect(graph.relations).toEqual([]);
+
+    // A late write-back from the old chunk must be rejected, not resurrect rows.
+    const stale = await saveRelationsForChunk(
+      kb.id,
+      oldChunk,
+      [{ id: 'ghost', label: '复活实体', sources: [] }],
+      [],
+    );
+    expect(stale).toBe(false);
+    const after = await graphData(kb.id);
+    expect(after.entities.some((e) => e.label === '复活实体')).toBe(false);
   });
 
   it('query hits Chinese fulltext (jieba) and snippets come from raw doc text', async () => {
