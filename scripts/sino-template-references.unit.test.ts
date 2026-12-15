@@ -35,10 +35,20 @@ const SKILLS_ROOT = join(process.cwd(), 'agent-templates/sino/.claude/skills');
 /** 出处行的形状：`> **方法论来源**：…`。 */
 const PROVENANCE_LINE = /^> \*\*方法论来源\*\*：/;
 
+/**
+ * 整包引入的第三方 skill（自带 LICENSE + VERSION）的 references 是它自己的子技能文档，
+ * 不是从 sino 方法论上游拆出来搬的，出处由它自己的 SKILL.md frontmatter / LICENSE 声明。
+ * 给这些文件硬加 `> **方法论来源**：` 只能逼人写假出处，所以整包跳过出处检查。
+ */
+function isVendoredSkill(skillDir: string): boolean {
+  return existsSync(join(skillDir, 'LICENSE')) && existsSync(join(skillDir, 'VERSION'));
+}
+
 function referenceFiles(): string[] {
   const files: string[] = [];
   for (const skill of readdirSync(SKILLS_ROOT, { withFileTypes: true })) {
     if (!skill.isDirectory()) continue;
+    if (isVendoredSkill(join(SKILLS_ROOT, skill.name))) continue;
     const refsDir = join(SKILLS_ROOT, skill.name, 'references');
     let entries: string[];
     try {

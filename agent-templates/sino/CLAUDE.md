@@ -24,6 +24,7 @@ sino/                           # 我的家
 │   ├── ops-intake/             # 物料入库
 │   ├── ops-produce/            # 素材
 │   ├── aigc-video/             # 带货 AIGC 视频的风格路由（ops-produce 调它）
+│   ├── omniailab-ai-director/  # 第三方 AI 导演 skill（影视级导演/镜头/分镜/提示词，MIT）
 │   ├── ops-schedule/           # 排期
 │   ├── ops-publish/            # 发布 + 回读核实
 │   └── ops-review/             # 复盘
