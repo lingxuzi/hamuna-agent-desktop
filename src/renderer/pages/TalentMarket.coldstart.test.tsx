@@ -144,7 +144,7 @@ describe('TalentMarket cold start', () => {
     expect(dialogProps.current?.initialTemplateId).toBe('mino');
   });
 
-  it('keeps the roster and the old slot once there are members', async () => {
+  it('keeps the roster without the duplicate add slot once there are members', async () => {
     configState.agents = [AGENT];
     configState.projects = [PROJECT];
 
@@ -154,8 +154,8 @@ describe('TalentMarket cold start', () => {
       expect(container.textContent).toContain('talent.filters.all');
     });
     expect(container.textContent).not.toContain('talent.coldStart.title');
-    // The "add one more" slot is still there for a roster that already exists.
-    expect(container.textContent).toContain('talent.slot.title');
+    // 「新建成员」页头已经承担新增入口，名册底部不再重复一块添加入口。
+    expect(container.textContent).not.toContain('talent.slot.title');
   });
 
   it('does not flash the cold-start block while the config is still loading', async () => {

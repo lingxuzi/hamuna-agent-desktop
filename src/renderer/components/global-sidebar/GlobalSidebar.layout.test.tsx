@@ -93,6 +93,26 @@ describe('GlobalSidebar — 收起/展开', () => {
     expect(glyph()).toBeNull();
   });
 
+  it('收起态品牌行不保留展开态的 inset，中心轴线回到 rail 中线', () => {
+    userAgentSpy.mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
+    const { container } = render(
+      <GlobalSidebar
+        expanded={false}
+        width={256}
+        onToggleExpanded={() => {}}
+        onCommitWidth={() => {}}
+        projects={[]}
+        isProjectsLoading={false}
+        selectedWorkspaceId={null}
+        onSelectWorkspace={() => {}}
+        onNewChat={() => {}}
+        activeView={null}
+        notificationCount={0}
+      />,
+    );
+    expect(brandRow(container)?.style.paddingLeft).toBe('0px');
+  });
+
   it('展开态保留可访问名称入口', () => {
     userAgentSpy.mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
     renderSidebar();

@@ -68,8 +68,7 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "showAllHistory": "Show all {{count}}",
-    "collapseHistory": "Collapse history",
-    "searchHint": "Search chats or workspaces"
+    "collapseHistory": "Collapse history"
   },
   "workspaceCard": {
     "more": "More",
@@ -158,10 +157,6 @@
       "disabled": "Paused",
       "profile": "Profile",
       "noDirectionHint": "This workspace has no operating direction — it is for code or tasks, not for content."
-    },
-    "slot": {
-      "title": "Add one more",
-      "hint": "Create from a built-in template, or point an existing workspace at a role."
     },
     "panel": {
       "cronRuns": "Scheduled task runs",

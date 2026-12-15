@@ -348,6 +348,23 @@ async function _writeAppConfigLocked(config: AppConfig): Promise<void> {
 
 let _bundledWorkspaceChecked = false;
 
+/**
+ * 纯新装是否要跳过内置 Mino 工作区自动落盘。
+ *
+ * 全新配置（没有任何工作区、Agent 或默认工作区）时，首位 Agent 由 TalentMarket
+ * 冷启动引导页承接；若在这里先 seed 一个可见的 Mino 工作区，后续
+ * `ensureAllProjectsHaveAgent` 会立刻补出 basicAgent，roster 非空导致引导页永远不出现。
+ * 已有项目 / Agent / 默认工作区的用户继续走原有的内置工作区修复与恢复路径。
+ */
+export function isFreshProfileForBundledWorkspace(
+    projects: Pick<Project, 'path'>[],
+    config: Pick<AppConfig, 'agents' | 'defaultWorkspacePath'>,
+): boolean {
+    return projects.length === 0
+        && (config.agents?.length ?? 0) === 0
+        && !config.defaultWorkspacePath;
+}
+
 export async function ensureBundledWorkspace(): Promise<boolean> {
     if (_bundledWorkspaceChecked) return false;
     _bundledWorkspaceChecked = true;
@@ -356,12 +373,12 @@ export async function ensureBundledWorkspace(): Promise<boolean> {
 
     try {
         // Lazy import to break circular dep (addProject is in projectService)
-        const { addProject } = await import('./projectService');
-        const { loadProjects } = await import('./projectService');
+        const { addProject, loadProjects } = await import('./projectService');
+        const [config, projects] = await Promise.all([loadAppConfig(), loadProjects()]);
+        if (isFreshProfileForBundledWorkspace(projects, config)) return false;
 
         const { invoke } = await import('@tauri-apps/api/core');
         const result = await invoke<{ path: string; is_new: boolean }>('cmd_initialize_bundled_workspace');
-        const projects = await loadProjects();
         const found = projects.find(p => workspacePathsEqual(p.path, result.path));
 
         if (found) {

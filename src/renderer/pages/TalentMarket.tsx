@@ -20,13 +20,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Sparkles, Users, X } from 'lucide-react';
+import { ChevronRight, Sparkles, X } from 'lucide-react';
 
 import { useConfig } from '@/hooks/useConfig';
 import { readOpsState } from '@/components/ops/useOpsState';
 import PathInputDialog from '@/components/PathInputDialog';
 import TemplateLibraryDialog from '@/components/launcher/TemplateLibraryDialog';
-import AddWorkspaceMenu from '@/components/launcher/AddWorkspaceMenu';
 import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
 import { useAddWorkspace } from '@/hooks/useAddWorkspace';
 import { getAllCronTasks, getCronRuns } from '@/api/cronTaskClient';
@@ -234,8 +233,11 @@ function ColdStartTemplates({
     const { t } = useTranslation('launcher');
     const [featured, ...rest] = templates;
 
+    // my-auto 而不是父级 justify-center：内容比可视区高时，justify-center 会把
+    // 首尾同时裁到滚动区外（顶部滚不回来），矮屏上会看不到 Mino 下方的 Sino；
+    // auto margin 在空间够时仍居中，空间不够时归零并从顶部完整滚动。
     return (
-        <div className="max-w-[560px] pt-6">
+        <div className="my-auto max-w-[560px] shrink-0 pt-6">
             <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-muted)]">
                 <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--accent)]" />
                 {t('talent.coldStart.eyebrow')}
@@ -535,26 +537,25 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                   而这一屏要说的是「先招一个人」，不是「你什么都没有」；
                 - 「新建成员」和主推的「招进来」是同一个目的地的两个黑底主按钮，
                   两个等重 CTA 等于没有主操作 —— 冷启动只留主推那一个。 */}
-            <header className="flex shrink-0 items-center gap-4 border-b border-[var(--line)] px-6 py-3">
+            <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--line)] px-6 py-3">
                 <h1 className="text-2xl font-semibold tracking-tight text-[var(--ink)]">{t('talent.title')}</h1>
                 {!isColdStart && (
-                <>
-                <span className="whitespace-nowrap text-xs text-[var(--ink-muted)]">
-                    <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.on}</b>
-                    {t('talent.count.on')}
-                </span>
-                <span className="whitespace-nowrap text-xs text-[var(--ink-muted)]">
-                    <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.builtin}</b>
-                    {t('talent.count.builtin')}
-                </span>
-                </>
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <span className="whitespace-nowrap text-xs text-[var(--ink-muted)]">
+                        <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.on}</b>
+                        {t('talent.count.on')}
+                    </span>
+                    <span className="whitespace-nowrap text-xs text-[var(--ink-muted)]">
+                        <b className="num mr-1 text-3xl font-semibold tracking-tight text-[var(--ink)]">{counts.builtin}</b>
+                        {t('talent.count.builtin')}
+                    </span>
+                </div>
                 )}
-                <div className="flex-1" />
                 {!isColdStart && (
                 <button
                     type="button"
                     onClick={() => setShowTemplates(true)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--button-primary-bg)] px-3.5 text-sm font-medium text-[var(--button-primary-text)] transition-colors hover:bg-[var(--button-primary-bg-hover)]"
+                    className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[var(--button-primary-bg)] px-3.5 text-sm font-medium text-[var(--button-primary-text)] transition-colors hover:bg-[var(--button-primary-bg-hover)]"
                 >
                     <Sparkles className="h-3.5 w-3.5" />
                     {t('talent.hire')}
@@ -607,7 +608,7 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                         顶在左上角留一大片空），横向保持与页头「团队」同一条左缘 ——
                         居中会把它推离页头，读起来像另一个页面。 */}
                     <div className={isColdStart
-                        ? 'talent-roster flex min-h-0 flex-1 flex-col justify-center overflow-y-auto pb-10'
+                        ? 'talent-roster flex min-h-0 flex-1 flex-col overflow-y-auto pb-10'
                         : 'talent-roster flex min-h-0 flex-1 flex-col overflow-y-auto pb-6'}>
                         {isColdStart ? (
                             <ColdStartTemplates
@@ -617,37 +618,14 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                                 onOpenLibrary={() => openTemplateLibrary(null)}
                             />
                         ) : (
-                        <>
-                        {visible.map(entry => (
-                            <RosterRow
-                                key={entry.agent.id}
-                                entry={entry}
-                                onStart={() => startChat(entry)}
-                                onProfile={() => void openProfile(entry)}
-                            />
-                        ))}
-
-                        {/* 空位：从模板新建，或把现有文件夹指定成一个成员。
-                            两条路都在这里 —— 和侧栏的「+」是同一个菜单组件。 */}
-                        <article className="flex flex-col items-center justify-center gap-2 border-t border-dashed border-[var(--line-strong)] px-4 py-6 text-center">
-                            <button
-                                type="button"
-                                onClick={() => setShowTemplates(true)}
-                                className="grid h-[42px] w-[42px] place-items-center rounded-full border border-dashed border-[var(--line-strong)] text-[var(--ink-muted)] transition-colors hover:border-[var(--ink-muted)] hover:text-[var(--ink)]"
-                                aria-label={t('talent.slot.title')}
-                            >
-                                <Users className="h-4 w-4" />
-                            </button>
-                            <span className="text-sm text-[var(--ink-secondary)]">{t('talent.slot.title')}</span>
-                            <span className="max-w-[320px] text-xs leading-relaxed text-[var(--ink-muted)]">
-                                {t('talent.slot.hint')}
-                            </span>
-                            <AddWorkspaceMenu
-                                onAddFolder={addWorkspace}
-                                onCreateFromTemplate={() => setShowTemplates(true)}
-                            />
-                        </article>
-                        </>
+                            visible.map(entry => (
+                                <RosterRow
+                                    key={entry.agent.id}
+                                    entry={entry}
+                                    onStart={() => startChat(entry)}
+                                    onProfile={() => void openProfile(entry)}
+                                />
+                            ))
                         )}
                     </div>
                 </section>
@@ -742,7 +720,7 @@ function RosterRow({ entry, onStart, onProfile }: RosterRowProps) {
             >
                 {entry.initial}
             </span>
-            <span className="w-[190px] shrink-0 min-w-0">
+            <span className="talent-row-identity w-[190px] shrink-0 min-w-0">
                 <span className="block truncate text-sm font-semibold leading-tight text-[var(--ink)]">{entry.name}</span>
                 <span className="mt-0.5 block truncate text-xs text-[var(--ink-muted)]">{entry.role}</span>
             </span>
@@ -766,7 +744,7 @@ function RosterRow({ entry, onStart, onProfile }: RosterRowProps) {
                     ))}
                 </span>
             )}
-            <span className="flex w-[148px] shrink-0 items-center justify-end gap-1">
+            <span className="talent-row-actions flex w-[148px] shrink-0 items-center justify-end gap-1">
                 {entry.enabled ? (
                     <button
                         type="button"
