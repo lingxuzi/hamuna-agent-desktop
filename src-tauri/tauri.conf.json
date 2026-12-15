@@ -66,8 +66,8 @@
       "../src-tauri/resources/FFMPEG-LICENSE.txt": "FFMPEG-LICENSE.txt",
       "../src-tauri/resources/cuse-latest.json": "cuse-latest.json",
       "../src-tauri/resources/assets/feedback_qr_code.png": "assets/feedback_qr_code.png",
-      "resources/agent-templates/mino": "mino",
-      "resources/agent-templates/sino": "sino",
+      "../agent-templates/mino": "mino",
+      "../agent-templates/sino": "sino",
       "infoplist/en.lproj/InfoPlist.strings": "en.lproj/InfoPlist.strings",
       "infoplist/zh-Hans.lproj/InfoPlist.strings": "zh-Hans.lproj/InfoPlist.strings"
     },
