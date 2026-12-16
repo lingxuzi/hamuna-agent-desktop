@@ -93,6 +93,10 @@ src-tauri/resources/hosted-mcps/agnes-video-25-mcp-x64/*
 # 与 nodejs、python-arm64 同待遇：只在本地存在，不进版本库。
 src-tauri/resources/media/*
 !src-tauri/resources/media/.gitkeep
+# 随包 Agent 模板的构建期暂存（scripts/prepare_agent_templates.mjs 生成，
+# 内容是 agent-templates/ 的过滤式副本 —— 排除 VCS 元数据 / 本地缓存 / 凭据目录）。
+# 真正的源仍是 agent-templates/，暂存只是构建输入，不进版本库。
+src-tauri/resources/agent-templates/
 # 已下线的 lemo 运行时载荷残留，留着只作构建新载荷的种子，永不提交。
 src-tauri/resources/lemo/
 

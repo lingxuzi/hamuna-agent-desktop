@@ -117,8 +117,9 @@ jobs:
           # checkout) so tauri-build's resource validation does not hard-fail —
           # it errors out on any missing bundle.resources path. Never write
           # unconditionally: `> CLAUDE.md` would truncate the real file.
-          # Kept in sync with the `../agent-templates/*` entries in
-          # tauri.conf.json::bundle.resources.
+          # The bundle ships the *staged* copy (src-tauri/resources/agent-templates/,
+          # produced by scripts/prepare_agent_templates.mjs from agent-templates/),
+          # so the list of templates lives in tauri.conf.json::bundle.resources.
           for tpl in mino; do
             mkdir -p "agent-templates/$tpl"
             [ -f "agent-templates/$tpl/CLAUDE.md" ] \

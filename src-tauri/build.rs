@@ -19,6 +19,7 @@ fn main() {
     expose_media_runtime_lock();
     expose_space_build_env();
     refresh_system_skills_const();
+    stage_agent_templates();
     // Layer A+: managed_codex.rs uses option_env!() for these. Without the
     // rerun-if-env-changed hints, changing them and re-running cargo build
     // would NOT trigger a recompile, so the build would still bake in the
@@ -60,6 +61,61 @@ fn refresh_system_skills_const() {
             "failed to spawn generate-system-skills: {error}. Node.js is required for the Rust build."
         ),
     }
+}
+
+/// 把 `agent-templates/` 过滤式暂存到 `src-tauri/resources/agent-templates/`。
+///
+/// 为什么不能直接把 `../agent-templates/<id>` 写进 `tauri.conf.json::bundle.resources`：
+/// tauri-build 用 walkdir **无过滤**遍历资源目录（tauri-utils `resources.rs`），
+/// 遍历到的错误（不可读文件）会冒泡成 build script panic
+/// （`Permission denied (os error 13)`），而遍历到的全部内容都会被复制进安装包
+/// —— 同一个遍历既是构建崩溃的根因，也是「仓库 clone 进模板目录 ⇒ 整套 git
+/// 历史进安装包」的泄漏面。暂存把这两件事一起解决。
+///
+/// 暂存脚本逐文件 emit `cargo:rerun-if-changed`（子进程 stdout 直接进 cargo 的
+/// 指令流），所以源文件被删除也会触发重建，不会留下过期副本。目标键仍是
+/// `mino` / `sino`，包内布局不变，运行期代码不用动。
+fn stage_agent_templates() {
+    let manifest_dir = env::var_os("CARGO_MANIFEST_DIR")
+        .map(PathBuf::from)
+        .expect("CARGO_MANIFEST_DIR is required");
+    let repo_root = manifest_dir.parent().expect("repo root").to_path_buf();
+    let script = repo_root.join("scripts/prepare_agent_templates.mjs");
+
+    println!("cargo:rerun-if-changed={}", script.display());
+
+    // 同上：build script 是独立 crate，够不着 `crate::process_cmd`，且这里没有
+    // GUI 场景（build script 跑在 cargo 自己的控制台里）。
+    #[allow(clippy::disallowed_methods)]
+    let status = std::process::Command::new("node")
+        .arg(&script)
+        .current_dir(&repo_root)
+        .env("HAMUNA_EMIT_CARGO_DIRECTIVES", "1")
+        .env("HAMUNA_BUNDLE_RESOURCE_DIR", bundle_resource_dir())
+        .status();
+    match status {
+        Ok(s) if s.success() => {}
+        Ok(s) => panic!("prepare_agent_templates exited {s}"),
+        Err(error) => panic!(
+            "failed to spawn prepare_agent_templates: {error}. Node.js is required for the Rust build."
+        ),
+    }
+}
+
+/// tauri-build 把 `bundle.resources` 复制到 `<target>/<profile>/` 下。OUT_DIR 是
+/// `<target>/<profile>/build/<pkg>-<hash>/out`，所以往上找到名为 `build` 的那一级，
+/// 它的父目录就是资源落地目录。tauri-build 只覆盖、不删除，上一轮漏进去的内容
+/// 会一直留在包里 —— 暂存脚本靠这个路径把残留清掉。
+fn bundle_resource_dir() -> PathBuf {
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is required"));
+    let build_dir = out_dir
+        .ancestors()
+        .find(|path| path.file_name().is_some_and(|name| name == "build"))
+        .expect("OUT_DIR must live under a build directory");
+    build_dir
+        .parent()
+        .expect("build directory must have a parent")
+        .to_path_buf()
 }
 
 fn expose_managed_codex_runtime_lock() {
