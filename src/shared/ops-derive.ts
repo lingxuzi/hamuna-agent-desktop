@@ -65,6 +65,10 @@ export interface OpsTopicRow {
   form: OpsContentForm | null;
   /** 人确认的画幅。`null` = 纯文字或还没开工。 */
   formAspect: OpsAspect | null;
+  /** 宣传的 SKU（`OpsSku.id`）。`null` = 还没定 / 纯内容选题。 */
+  skuId: string | null;
+  /** SKU 当前名称。SKU 被删 / 找不到时为 `null`（`skuId` 可能仍留着旧值）。 */
+  skuName: string | null;
   /** 选题状态。`idea` = 还没开工 —— 只有这一档给「开工」入口。 */
   status: OpsTopicStatus;
 }
@@ -721,6 +725,7 @@ export function deriveTopicView(state: OpsState, now: Date): OpsTopicView {
   const fromHotspot = poolTopics.filter((t) => t.source === 'hotspot').length;
 
   const sorted = [...poolTopics].sort(topicPriority);
+  const skuNames = new Map(state.skus.map((sku) => [sku.id, sku.name]));
   const pool: OpsTopicRow[] = sorted.map((t) => ({
     id: t.id,
     title: t.title,
@@ -729,6 +734,8 @@ export function deriveTopicView(state: OpsState, now: Date): OpsTopicView {
     hotness: t.hotness,
     form: t.form ?? null,
     formAspect: t.formAspect ?? null,
+    skuId: t.skuId ?? null,
+    skuName: t.skuId ? (skuNames.get(t.skuId) ?? null) : null,
     status: t.status,
   }));
 

@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- 运营物料库加入 SKU 分组：一个 SKU 挂多张图片与多段文本，图片全局只归属一个 SKU；选题新增结构化 `skuId`（CLI `--sku-id`、Rust store 存在性校验、删除 SKU 清引用），Agent 在选题前先读 `hamuna ops list sku --json`，卖点只引用台账原文。
+- 物料库图片可就地旋转 / 缩放 / 调色温（`cmd_workspace_edit_image`），文本类物料支持一键拆解为 SKU 文本（`/api/admin/ops/analyze-text`）；导入图片统一缩到最长边 1920；缩略图加磁盘缓存、并发解码上限与解码依赖编译优化。
+- 运营面板窄屏下辅助入口收进图标下拉菜单，媒体中心四态重做（账本带 / 进行中 / 作品墙 + 详情 / 生成节奏）。
+- AIGC 视频脑洞分支接入 `omniailab-ai-director` 导演层；无触发词时按对标爆款 `style` 标签（相对倍数 × 30 天时间衰减）在可行候选内自动选风格并落 `direction.md`，拆解爆款时自动打 `--style`。
+- 随包 Agent 模板改为构建期过滤暂存到 `src-tauri/resources/agent-templates/`，排除 VCS 元数据、本地缓存与凭据目录。
 - MiniApp `window.app.*` 补齐 OpenBitFun 对齐后的缺失能力面。`app.ai.*`（`complete` / `chat` / `getModels`，复用宿主已配置的 Provider，MiniApp 无需也拿不到 API Key）与 `app.agent.*`（`ensureSession` / `run` / `turnText` / `cancel` / `onEvent`，自有隐藏 Agent 会话）落地；两者权限开关**相互独立**（`permissions.ai.enabled` / `permissions.agent.enabled`），因为 `ai` 的模型 `tools: []` 无任何可调用对象，而 `agent` 有完整工具、能读写工作区，逃逸面高一档。`agent` 走 `session-engine` facade（CLAUDE.md 规定的唯一入口），工作区强制限制在 `{appdata}`，权限模式封顶 `acceptEdits`。
 - `app.dialog.*`（`open` / `save` / `message`，含 `kind:'confirm'`）与 `app.clipboard.*`（`readText` / `writeText`）实装。这两组是 Tauri 原生能力，sidecar 进程永远够不到，因此在 renderer 的 `appHostDispatch` 里**发请求之前**就地截走，而不是发去 sidecar 再返回"不可用"。
 - `app.fs` 补齐 `rmdir` / `unlink` / `lstat` / `access`，`app.storage` 补齐 `remove`。`lstat` 不跟随 symlink（MiniApp 用它做链接检测，跟随后永远返回 false）；`access` 对缺失路径返回 `false` 而非抛错。
@@ -18,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TurnOwner` 提升到 `src/shared/sessionCompletion.ts` 作为单一真源。此前该结构在 shared 与 server 各有一份内联字面量，加一个 `kind` 时 TS 只会在其中一份上报错，另一份静默保持旧联合类型。
 
 ### Fixed
+- `hamuna vc ... --prompt-file` 读错 flag 名（`flags['prompt-file']`），传了也不生效；改为读取 camelCase 后的 `flags.promptFile`。
 - `app.ai.cancel` 此前是暴露给作者却没有生产者的空壳 API —— 按文档调用只会拿到一句"取消失败"，而一个可能跑满 60s 的补全恰恰是最需要能被中止的那类。现接入 SDK 的 `abortController`，中止注册表（`miniapp-ai-abort.ts`）按 `<appId>:<runId>` 寻址而非只按 appId：同一 MiniApp 并行发起多个补全很常见，只记 appId 会让 cancel 命中"最近一个"而非作者手里那个 runId，**中止错对象比不能中止更糟**。注册表从 `miniapp-ai.ts` 拆出，因为"寻址与生命周期"是可纯测的逻辑，留在 I/O + SDK 的文件里就只能靠 mock 整个 SDK 来测（实测 mock 不生效，测试退化成等真实超时）。作者在请求返回后再 cancel 是正常时序，返回 `cancelled: false` 而非报错。
 - `app.agent.onEvent` 此前无生产者。现由 `agentEventBridge` 建立：按需 `invoke('cmd_miniapp_ensure_session')` 起 sidecar，`createSseConnection` 按 sessionId 订阅（MiniApp 独立进程天然隔离），把 `chat:message-chunk` / `complete` / `stopped` / `error` 映射为 `agent.*` 事件 postMessage 进 iframe。
 - `agentEventBridge` 的 `emit()` 在所有 `handlers` 退订后仍无条件 `deps.post()` —— 作者写了 `off()` 之后事件还在灌进 iframe，退订形同虚设。

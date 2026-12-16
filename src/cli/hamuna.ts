@@ -61,6 +61,11 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
     // would turn every topic's single value into an array. Two names, no
     // overload — the caller never has to guess which meaning applies.
     'tag', 'ref', 'shot', 'evidence-bar', 'pillar', 'gap', 'run-source',
+    // `ops ... sku --text a --text b`。单次出现仍折叠回 string（见函数尾部），
+    // browser / tts 的 `--text` 调用方不受影响。
+    'text',
+    // SKU 可挂多个文本资料文件。
+    'text-files',
     // `media concat --segment a --segment b` — 顺序即播放顺序，必须收成数组。
     'segment',
     // `vc t2i --param ratio=9:16 --param seed=7` —— 可重复，键不同。
@@ -209,6 +214,9 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
       i++;
     }
   }
+  // `--text` is single-valued for browser / tts, repeatable for `ops ... sku`.
+  // A single occurrence stays a string so existing callers see no shape change.
+  if (Array.isArray(flags.text) && flags.text.length === 1) flags.text = flags.text[0];
   return { positional, flags };
 }
 
@@ -282,7 +290,7 @@ function buildVideoCanvasGenerate(
   flags: Record<string, unknown>,
 ): Record<string, unknown> {
   const preset = VIDEO_CANVAS_OPS[vcAction]!;
-  const promptFile = firstFlagValue(flags['prompt-file']);
+  const promptFile = firstFlagValue(flags.promptFile);
   let prompt = firstFlagValue(flags.prompt) ?? '';
   if (promptFile) {
     try {
@@ -4040,6 +4048,7 @@ const OPS_KINDS = [
   'hit',
   'benchmark',
   'material',
+  'sku',
   'run',
 ] as const;
 
@@ -4074,6 +4083,8 @@ const OPS_NATURAL_KEY: Partial<Record<OpsKind, string[]>> = {
   // 「requires --id」，而 skill 文档和面板的「一键分析」简报教的正是这条命令 ——
   // 写描述这条路整个是死的。Rust 侧一直是按 path 找的，缺的是 CLI 的准入。
   material: ['path'],
+  // SKU 以名称/编码作为天然键；同名即同一条。
+  sku: ['name'],
 };
 
 interface OpsCommand {
@@ -4120,6 +4131,8 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'platform', flag: 'platform', type: 'text', required: true },
     // 这条选题归到哪一轮运营。`--run-id` 不传 = 独立选题（老记录 / 临时起意）。
     { field: 'runId', flag: 'runId', type: 'text' },
+    // 这条选题要宣传的 SKU（`skus[].id`）。不传 = 纯内容 / 还没定。
+    { field: 'skuId', flag: 'skuId', type: 'text' },
     { field: 'note', flag: 'note', type: 'text' },
     // `--angle` 是**必填**，不是可选项：`ops-produce` 靠这句话定开头钩子，
     // 空着它只能重新猜一遍，而 `SKILL.md:158` 早已写明「必填」。之前只有文档
@@ -4241,6 +4254,9 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // 两份分析都是长文本，照 --body-file 的先例走文件。
     { field: 'deconstruction', flag: 'deconstruction', type: 'text', fileFlag: 'deconstructionFile' },
     { field: 'copyAnalysis', flag: 'copyAnalysis', type: 'text', fileFlag: 'copyAnalysisFile' },
+    // 视频风格标签：talking-head / alien-science / ancient-absurd / brainhole / other。
+    // 选题定风格时按它聚合爆款权重，拆作品时顺手标，空 = 还没标。
+    { field: 'style', flag: 'style', type: 'text' },
     // 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是保鲜期起点。
     { field: 'sampledAt', flag: 'sampledAt', type: 'text' },
   ],
@@ -4266,6 +4282,16 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // `noteSource` 同样不在白名单里：它由写入门决定（人门 = user，CLI =
     // agent），调用方写不了。放进白名单就等于给了 Agent 一个自称「用户写的」
     // 的入口，而这一栏存在的全部意义就是防止这件事。
+  ],
+  sku: [
+    // 天然键：SKU 名称或编码。
+    { field: 'name', flag: 'name', type: 'text', required: true },
+    // 多张图片路径，可重复传。
+    { field: 'images', flag: 'image', type: 'list' },
+    // 多个文本资料文件路径，可重复传。
+    { field: 'textFiles', flag: 'textFiles', type: 'list' },
+    // 多段文本，可重复传。
+    { field: 'texts', flag: 'text', type: 'list' },
   ],
   run: [
     { field: 'platform', flag: 'platform', type: 'text' },
@@ -4295,6 +4321,7 @@ const OPS_SECTIONS: Array<{ key: string; kind: OpsKind; label: string }> = [
   { key: 'hits', kind: 'hit', label: 'Hits' },
   { key: 'benchmarks', kind: 'benchmark', label: 'Benchmarks' },
   { key: 'materials', kind: 'material', label: 'Materials' },
+  { key: 'skus', kind: 'sku', label: 'SKUs' },
   { key: 'runs', kind: 'run', label: 'Runs' },
 ];
 
@@ -4897,6 +4924,17 @@ function printOpsState(state: Record<string, unknown>, onlyKind: string): void {
         console.log(`  ${id}  ${String(record.fileName ?? '')}  ${source}`);
         console.log(`    ${String(record.path ?? '')}`);
         if (record.note) console.log(`    ${String(record.note)}`);
+      } else if (section.kind === 'sku') {
+        // SKU：名称 + 图片路径 + 文本资料 + 文本，逐条列出方便 Agent 直接挑图。
+        const images = Array.isArray(record.images) ? record.images.map(String) : [];
+        const textFiles = Array.isArray(record.textFiles) ? record.textFiles.map(String) : [];
+        const texts = Array.isArray(record.texts) ? record.texts.map(String) : [];
+        console.log(
+          `  ${id}  ${String(record.name ?? '')}  · ${images.length} 图 · ${textFiles.length} 文本文件 · ${texts.length} 段文本`,
+        );
+        for (const image of images) console.log(`    ${image}`);
+        for (const file of textFiles) console.log(`    ${file}`);
+        for (const text of texts) console.log(`    ${text}`);
       } else if (section.kind === 'run') {
         // 一轮运营：采样时刻 + 输入条数 + 停在哪。
         //

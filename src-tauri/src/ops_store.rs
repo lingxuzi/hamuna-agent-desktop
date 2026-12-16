@@ -307,6 +307,13 @@ pub struct OpsTopic {
     /// 反指只存一处，改挂就是改一条记录的一个字段。
     #[serde(default)]
     pub run_id: Option<String>,
+    /// 这条选题要宣传的 SKU（`skus[].id`）。`None` = 还没定 / 纯内容选题。
+    ///
+    /// 反指而不是在 SKU 里存 topic 列表：一个 SKU 可以被多条选题反复宣传，
+    /// 列表存两份就要在删除 / 改挂时同步两处。SKU 被删除时这里会被清空
+    /// （见 [`delete_item`]），不让选题挂着一个不存在的 id。
+    #[serde(default)]
+    pub sku_id: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -923,6 +930,11 @@ pub struct OpsHit {
     /// 文案分析（标题公式 / 开头句式 / 正文分段 / 结尾引导）。
     #[serde(default)]
     pub copy_analysis: String,
+    /// 视频风格标签：`talking-head` / `alien-science` / `ancient-absurd` /
+    /// `brainhole` / `other`，空 = 还没标。对应 `aigc-video` 的四份
+    /// `references/style-*.md`。选题定风格时按这个字段聚合爆款权重。
+    #[serde(default)]
+    pub style: String,
     /// 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是它的保鲜期起点。
     #[serde(default)]
     pub sampled_at: String,
@@ -979,6 +991,32 @@ pub struct OpsMaterial {
     /// 而人写的那段话才是唯一权威描述。
     #[serde(default)]
     pub brief: String,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+/// 一个 **SKU**：把同一商品的图片和文本资料聚成一组。
+///
+/// 图片和文本文件存的是 `ops/materials/` 下的工作区相对路径；一个文件最多
+/// 属于一个 SKU（`validate_state` 和 `upsert_sku` 都拦），否则「这张图是哪个
+/// 商品」会有两个答案。文本是规格、卖点、价格等说明，按给定顺序保存。
+///
+/// 天然键是 `name`：SKU 名称或编码全局唯一。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsSku {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub images: Vec<String>,
+    #[serde(default)]
+    pub text_files: Vec<String>,
+    #[serde(default)]
+    pub texts: Vec<String>,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
@@ -1352,6 +1390,9 @@ pub struct OpsState {
     /// 和 `assets` 是两件事 —— 见 [`OpsMaterial`] 的注释。
     #[serde(default)]
     pub materials: Vec<OpsMaterial>,
+    /// SKU：商品图片 + 文本的分组。天然键 `name`。见 [`OpsSku`]。
+    #[serde(default)]
+    pub skus: Vec<OpsSku>,
     /// 运营轮次：输入快照 + 结论。产出通过 `topic.runId` 反指。
     #[serde(default)]
     pub runs: Vec<OpsRun>,
@@ -1378,6 +1419,7 @@ impl OpsState {
             hits: Vec::new(),
             benchmarks: Vec::new(),
             materials: Vec::new(),
+            skus: Vec::new(),
             runs: Vec::new(),
             style: None,
             settings: None,
@@ -1401,6 +1443,7 @@ pub enum OpsItemKind {
     Hit,
     Benchmark,
     Material,
+    Sku,
     Run,
     Settings,
 }
@@ -1419,6 +1462,7 @@ impl OpsItemKind {
             OpsItemKind::Hit => "hit",
             OpsItemKind::Benchmark => "benchmark",
             OpsItemKind::Material => "material",
+            OpsItemKind::Sku => "sku",
             OpsItemKind::Run => "run",
             OpsItemKind::Settings => "settings",
         }
@@ -1751,6 +1795,7 @@ pub fn validate_state(state: &OpsState) -> Result<(), String> {
     check_ids("clue", state.clues.iter().map(|c| c.id.as_str()))?;
     check_ids("benchmark", state.benchmarks.iter().map(|b| b.id.as_str()))?;
     check_ids("material", state.materials.iter().map(|m| m.id.as_str()))?;
+    check_ids("sku", state.skus.iter().map(|s| s.id.as_str()))?;
     check_ids("run", state.runs.iter().map(|r| r.id.as_str()))?;
 
     // 轮次的输入是**快照**，URL 是一次性读完就再也不变的证据。形状不正的
@@ -1775,6 +1820,35 @@ pub fn validate_state(state: &OpsState) -> Result<(), String> {
         }
         if !seen_material_paths.insert(material.path.as_str()) {
             return Err(format!("Duplicate material path: {}", material.path));
+        }
+    }
+
+    // SKU 名称是天然键；图片和文本文件跨 SKU 唯一，同一文件不能同时挂在两个商品下。
+    let mut seen_sku_names: HashSet<&str> = HashSet::new();
+    let mut seen_sku_images: HashSet<&str> = HashSet::new();
+    let mut seen_sku_text_files: HashSet<&str> = HashSet::new();
+    for sku in &state.skus {
+        if sku.name.trim().is_empty() {
+            return Err(format!("SKU {} requires a name", sku.id));
+        }
+        if !seen_sku_names.insert(sku.name.as_str()) {
+            return Err(format!("Duplicate SKU name: {}", sku.name));
+        }
+        for image in &sku.images {
+            if image.trim().is_empty() {
+                return Err(format!("SKU {} has an empty image path", sku.id));
+            }
+            if !seen_sku_images.insert(image.as_str()) {
+                return Err(format!("Duplicate SKU image: {}", image));
+            }
+        }
+        for path in &sku.text_files {
+            if path.trim().is_empty() {
+                return Err(format!("SKU {} has an empty text file path", sku.id));
+            }
+            if !seen_sku_text_files.insert(path.as_str()) {
+                return Err(format!("Duplicate SKU text file: {}", path));
+            }
         }
     }
 
@@ -2120,6 +2194,7 @@ fn upsert_item_with_grant(
         OpsItemKind::Hit => upsert_hit(state, fields),
         OpsItemKind::Benchmark => upsert_benchmark(state, fields),
         OpsItemKind::Material => upsert_material(state, fields, actor),
+        OpsItemKind::Sku => upsert_sku(state, fields),
         OpsItemKind::Run => upsert_run(state, fields),
     })
 }
@@ -2355,6 +2430,19 @@ fn upsert_topic(
                 return Err(format!(
                     "[ops-store] runId {} does not exist in this ledger — a topic that points at a missing run never shows up in the run view. Create the run first (hamuna ops add run) and pass its id, or drop --run-id for a standalone topic.",
                     run_id
+                ));
+            }
+        }
+    }
+    // `skuId` 必须指向真的存在的 SKU。只在**这一轮真的动了 skuId** 时校验，
+    // 理由同 runId：老台账里可能留着指向已删 SKU 的 id，按整条记录校验会让
+    // 面板一打开就报错。清空（`null` / 空串）是合法的「脱钩」。
+    if patch.contains_key("skuId") {
+        if let Some(sku_id) = topic.sku_id.as_deref().map(str::trim).filter(|id| !id.is_empty()) {
+            if !state.skus.iter().any(|sku| sku.id == sku_id) {
+                return Err(format!(
+                    "[ops-store] skuId {} does not exist in this ledger — list SKUs with `hamuna ops list sku --json` and pass an existing id, or omit --sku-id.",
+                    sku_id
                 ));
             }
         }
@@ -2842,6 +2930,18 @@ fn upsert_hit(
     if hit.work_url.trim().is_empty() {
         return Err("hit requires a workUrl".to_string());
     }
+    hit.style = hit.style.trim().to_string();
+    if !hit.style.is_empty()
+        && !matches!(
+            hit.style.as_str(),
+            "talking-head" | "alien-science" | "ancient-absurd" | "brainhole" | "other"
+        )
+    {
+        return Err(
+            "hit style must be one of talking-head / alien-science / ancient-absurd / brainhole / other"
+                .to_string(),
+        );
+    }
     if hit.id.trim().is_empty() {
         hit.id = generate_id("hit");
     }
@@ -3010,6 +3110,104 @@ fn upsert_material(
     );
     material.updated_at = now_iso();
     upsert_by_id(&mut state.materials, material, |m| m.id.as_str())
+}
+
+/// 写 SKU。除了 id，**也认 `name` 作为天然键**：面板与 CLI 通常只知道
+/// 名称或编码，先 list 一次抄 id 是白跑一轮。
+///
+/// `images` 去空白、去重并按原顺序保存；同一张图片若已属于别的 SKU，直接
+/// 拒绝而不是静默从别人那里抢走。`texts` 去空白空串。
+fn upsert_sku(
+    state: &mut OpsState,
+    patch: serde_json::Map<String, serde_json::Value>,
+) -> Result<String, String> {
+    let id = patch_id(&patch);
+    let name = patch
+        .get("name")
+        .and_then(|value| value.as_str())
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+        .map(|value| value.to_string());
+
+    let existing = match id.as_deref() {
+        Some(id) => state.skus.iter().find(|sku| sku.id == id),
+        None => name
+            .as_deref()
+            .and_then(|name| state.skus.iter().find(|sku| sku.name == name)),
+    };
+
+    let mut sku: OpsSku = merge_patch(existing, &patch)?;
+    sku.name = sku.name.trim().to_string();
+    if sku.name.is_empty() {
+        return Err("sku requires a name".to_string());
+    }
+    if state
+        .skus
+        .iter()
+        .any(|other| other.id != sku.id && other.name == sku.name)
+    {
+        return Err(format!("SKU name already exists: {}", sku.name));
+    }
+    if sku.id.trim().is_empty() {
+        sku.id = generate_id("sku");
+    }
+
+    let mut seen_images: HashSet<String> = HashSet::new();
+    let mut images = Vec::new();
+    for image in &sku.images {
+        let image = image.trim();
+        if image.is_empty() {
+            continue;
+        }
+        if !seen_images.insert(image.to_string()) {
+            continue;
+        }
+        if let Some(owner) = state
+            .skus
+            .iter()
+            .find(|other| other.id != sku.id && other.images.iter().any(|p| p == image))
+        {
+            return Err(format!("Image {} already belongs to SKU {}", image, owner.name));
+        }
+        images.push(image.to_string());
+    }
+    sku.images = images;
+
+    let mut seen_text_files: HashSet<String> = HashSet::new();
+    let mut text_files = Vec::new();
+    for path in &sku.text_files {
+        let path = path.trim();
+        if path.is_empty() || !seen_text_files.insert(path.to_string()) {
+            continue;
+        }
+        if let Some(owner) = state
+            .skus
+            .iter()
+            .find(|other| other.id != sku.id && other.text_files.iter().any(|p| p == path))
+        {
+            return Err(format!("Text file {} already belongs to SKU {}", path, owner.name));
+        }
+        text_files.push(path.to_string());
+    }
+    sku.text_files = text_files;
+
+    let mut seen_texts: HashSet<String> = HashSet::new();
+    let mut texts = Vec::new();
+    for text in &sku.texts {
+        let text = text.trim();
+        if text.is_empty() || !seen_texts.insert(text.to_string()) {
+            continue;
+        }
+        texts.push(text.to_string());
+    }
+    sku.texts = texts;
+
+    sku.created_at = resolve_created_at(
+        existing.map(|old| old.created_at.as_str()),
+        &sku.created_at,
+    );
+    sku.updated_at = now_iso();
+    upsert_by_id(&mut state.skus, sku, |s| s.id.as_str())
 }
 
 /// 写一轮运营记录。
@@ -3212,6 +3410,17 @@ pub fn delete_item(
                 remove_by_id(&mut state.benchmarks, id, |b| b.id.as_str())
             }
             OpsItemKind::Material => remove_by_id(&mut state.materials, id, |m| m.id.as_str()),
+            OpsItemKind::Sku => {
+                let removed = remove_by_id(&mut state.skus, id, |s| s.id.as_str());
+                if removed {
+                    for topic in &mut state.topics {
+                        if topic.sku_id.as_deref() == Some(id) {
+                            topic.sku_id = None;
+                        }
+                    }
+                }
+                removed
+            }
             OpsItemKind::Run => remove_by_id(&mut state.runs, id, |r| r.id.as_str()),
             OpsItemKind::Style => {
                 let matched = state.style.as_ref().map(|s| s.id == id).unwrap_or(false);
@@ -3364,6 +3573,7 @@ mod tests {
             angle: format!("{} 的角度", id),
             platform: "douyin".to_string(),
             run_id: None,
+            sku_id: None,
             tags: Vec::new(),
             status: OpsTopicStatus::Idea,
             source: OpsTopicSource::Manual,
@@ -4423,6 +4633,50 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
+    /// 爆款风格标签：合法值落库、非法值被拒、不传保持空（老台账无字段照常读）。
+    #[test]
+    fn hit_style_is_validated_against_known_styles() {
+        let ws = make_test_workspace("ops-hit-style");
+        let (state, _) = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "benchmarkId": "benchmark-1a2b3c4d",
+                    "workUrl": "https://www.douyin.com/video/333",
+                    "style": "brainhole",
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect("合法风格");
+        assert_eq!(state.hits[0].style, "brainhole");
+
+        let err = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "benchmarkId": "benchmark-1a2b3c4d",
+                    "workUrl": "https://www.douyin.com/video/334",
+                    "style": "口播",
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+            OpsActor::Agent,
+        )
+        .expect_err("非法风格必须被拒");
+        assert!(err.contains("style"), "报错点名 style：{}", err);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
     /// `autoRun` 蕴含形态授权，反过来不成立。
     #[test]
     fn auto_run_implies_the_form_grant_in_settings() {
@@ -4805,6 +5059,53 @@ mod tests {
 
         let topic = state.topics.iter().find(|t| t.id == topic_id).expect("topic");
         assert_eq!(topic.run_id.as_deref(), Some(run_id.as_str()));
+    }
+
+    #[test]
+    fn a_topic_can_point_at_the_sku_it_promotes() {
+        let ws = make_test_workspace("ops-topic-sku-id");
+        let (_, sku_id) = upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Sku,
+                fields: serde_json::json!({ "name": "折叠桌-胡桃木" })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            },
+        )
+        .expect("sku");
+
+        let topic_patch = |extra: serde_json::Value| -> OpsUpsert {
+            let mut fields = serde_json::json!({
+                "title": "干菌子",
+                "platform": "douyin",
+                "angle": "反常识",
+            })
+            .as_object()
+            .cloned()
+            .expect("object");
+            fields.extend(extra.as_object().cloned().expect("object"));
+            OpsUpsert {
+                kind: OpsItemKind::Topic,
+                fields,
+            }
+        };
+
+        let (state, topic_id) = upsert_item(&ws, topic_patch(serde_json::json!({ "skuId": sku_id })))
+            .expect("topic with sku");
+        let topic = state.topics.iter().find(|t| t.id == topic_id).expect("topic");
+        assert_eq!(topic.sku_id.as_deref(), Some(sku_id.as_str()));
+
+        let err = upsert_item(&ws, topic_patch(serde_json::json!({ "skuId": "sku-missing" })))
+            .expect_err("missing sku must be rejected");
+        assert!(err.contains("skuId sku-missing"), "unexpected error: {}", err);
+
+        // 删除 SKU 后，选题上的反指被清空，不留悬空 id。
+        let state = delete_item(&ws, OpsItemKind::Sku, &sku_id).expect("delete sku");
+        let topic = state.topics.iter().find(|t| t.id == topic_id).expect("topic");
+        assert_eq!(topic.sku_id, None);
+        let _ = fs::remove_dir_all(&ws);
     }
 
     #[test]
@@ -6043,6 +6344,111 @@ mod tests {
 
         let err = read_state(&ws).expect_err("must reject");
         assert!(err.contains("Duplicate material"), "错误要说清是重复: {}", err);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    fn sku_patch(fields: serde_json::Value) -> OpsUpsert {
+        OpsUpsert {
+            kind: OpsItemKind::Sku,
+            fields: fields.as_object().cloned().expect("object"),
+        }
+    }
+
+    /// 同一个名称的 SKU 只合并成一条；图片和文本可以多条，顺序保留。
+    #[test]
+    fn sku_upsert_merges_by_name_and_keeps_multiple_images_and_texts() {
+        let ws = make_test_workspace("ops-sku-key");
+        let (state, first) = upsert_item(
+            &ws,
+            sku_patch(serde_json::json!({
+                "name": "折叠桌-胡桃木",
+                "images": ["ops/materials/a.jpg", " ops/materials/b.jpg ", "ops/materials/a.jpg"],
+                "textFiles": ["ops/materials/spec.md", " ops/materials/spec.md "],
+                "texts": ["尺寸 120×60", "承重 50kg"],
+            })),
+        )
+        .expect("first");
+        assert!(first.starts_with("sku-"), "id 应当带类型前缀: {}", first);
+        let sku = &state.skus[0];
+        assert_eq!(sku.images, vec!["ops/materials/a.jpg", "ops/materials/b.jpg"]);
+        assert_eq!(sku.text_files, vec!["ops/materials/spec.md"]);
+        assert_eq!(sku.texts, vec!["尺寸 120×60", "承重 50kg"]);
+
+        let (state, second) = upsert_item(
+            &ws,
+            sku_patch(serde_json::json!({
+                "name": "折叠桌-胡桃木",
+                "texts": ["尺寸 120×60", "承重 50kg", "包邮"],
+            })),
+        )
+        .expect("second");
+        assert_eq!(first, second, "同一个名称必须复用同一条 SKU");
+        assert_eq!(state.skus.len(), 1);
+        assert_eq!(state.skus[0].images.len(), 2, "只改文本不该冲掉图片");
+        assert_eq!(state.skus[0].text_files.len(), 1, "只改文本不该冲掉文本文件");
+        assert_eq!(state.skus[0].texts.len(), 3);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn sku_rejects_missing_name_and_image_claimed_by_another_sku() {
+        let ws = make_test_workspace("ops-sku-conflict");
+        let err = upsert_item(&ws, sku_patch(serde_json::json!({ "images": [] })))
+            .expect_err("must reject");
+        assert!(err.contains("name"), "错误要说清缺什么: {}", err);
+
+        upsert_item(
+            &ws,
+            sku_patch(serde_json::json!({
+                "name": "A",
+                "images": ["ops/materials/a.jpg"],
+            })),
+        )
+        .expect("create A");
+        let err = upsert_item(
+            &ws,
+            sku_patch(serde_json::json!({
+                "name": "B",
+                "images": ["ops/materials/a.jpg"],
+            })),
+        )
+        .expect_err("must reject shared image");
+        assert!(err.contains("already belongs"), "错误要说清冲突: {}", err);
+
+        let err = upsert_item(
+            &ws,
+            sku_patch(serde_json::json!({ "name": "A" })),
+        );
+        // 同名更新走合并，不重复建一条。
+        assert!(err.is_ok());
+        let state = read_state(&ws).expect("read");
+        assert_eq!(state.skus.len(), 1);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 删 SKU 只是拆掉分组，不删盘上的物料文件（material 记录也保留）。
+    #[test]
+    fn deleting_sku_keeps_materials() {
+        let ws = make_test_workspace("ops-sku-delete");
+        upsert_item(
+            &ws,
+            material_patch(serde_json::json!({ "path": "ops/materials/a.jpg", "note": "主图" })),
+        )
+        .expect("material");
+        let (_, sku_id) = upsert_item(
+            &ws,
+            sku_patch(serde_json::json!({
+                "name": "A",
+                "images": ["ops/materials/a.jpg"],
+                "texts": ["卖点"],
+            })),
+        )
+        .expect("sku");
+
+        let state = delete_item(&ws, OpsItemKind::Sku, &sku_id).expect("delete");
+        assert!(state.skus.is_empty());
+        assert_eq!(state.materials.len(), 1);
+        assert_eq!(state.materials[0].note, "主图");
         let _ = fs::remove_dir_all(&ws);
     }
 

@@ -87,6 +87,7 @@ hamuna ops remove <kind> --id <id>
 | `clue` | `--platform`、`--comment-id` | `--origin`（`own` 缺省 / `benchmark`）、`--benchmark-id`（`origin=benchmark` 时必填）、`--source-url`、`--asset-id`、`--parent-comment-id`、`--author-uid`、`--author-name`、`--content` / `--content-file`、`--intent`、`--status`、`--note` |
 | `benchmark` | `--platform`、`--profile-url` | `--name`、`--why` / `--why-file`、`--evidence` / `--evidence-file`、`--source user\|agent`、`--tier role\|partner\|reference` |
 | `material` | `--path` | `--note` / `--note-file`、`--brief` / `--brief-file`。文件名从 `path` 末段推，`noteSource` 由写入门定，都不给传 |
+| `sku` | `--name` | `--image`（重复）、`--text`（重复）。一个 SKU 挂多张图片和多段文本；图片路径全局只能属于一个 SKU |
 | `run` | 无 | `--platform`、`--goal` / `--goal-file`、`--sampled-at`、`--run-source`（JSON，每轮最多 5 条，缺 `url` 当场拒）、`--conclusion` / `--conclusion-file`、`--blocked-on` / `--blocked-on-file` |
 
 **`ops add topic` 的 `--run-id` 实际是必填的。** 上表 `topic` 行把它列在「其余可写」里，

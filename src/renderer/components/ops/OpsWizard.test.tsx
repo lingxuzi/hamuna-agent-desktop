@@ -198,6 +198,7 @@ describe('冷启动向导', () => {
     expect(mocks.copyPaths).toHaveBeenCalledWith({
       sourcePaths: ['/tmp/cover.png', '/tmp/intro.txt'],
       targetDir: 'ops/materials',
+      maxImageEdge: 1920,
     });
 
     await waitFor(() => expect(mocks.importBase64Files).toHaveBeenCalled());

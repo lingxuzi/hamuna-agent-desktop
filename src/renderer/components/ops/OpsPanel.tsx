@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Check, ChevronLeft, Pencil, Plus, X } from 'lucide-react';
+import { Check, ChevronLeft, MoreHorizontal, Pencil, Plus, X } from 'lucide-react';
 
 import {
   getSocialPlatform,
@@ -58,6 +58,7 @@ import { AssetForm, ReviewForm, TopicForm, TopicStartForm } from './OpsForms';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { Popover } from '@/components/ui/Popover';
 import { useCloseLayer } from '@/hooks/useCloseLayer';
 import './ops.css';
 
@@ -192,16 +193,29 @@ export default function OpsPanel({
 
   // 顶栏的辅助视图入口。已经停在这个视图时再点一次退回台账 —— 同一颗按钮
   // 既是「去这里」也是「离开这里」，不需要额外的返回按钮。
+  // 宽容器里四个按钮平铺；窄容器里（ops.css @container）收成一个图标 + 下拉，
+  // 否则它们会被顶栏横向滚动挤出视野。
+  const auxEntries: [Exclude<OpsPane, 'domains' | 'media'>, string][] = [
+    ['clues', 'ops.clue.open'],
+    ['hits', 'ops.hit.open'],
+    ['accounts', 'ops.account.open'],
+    ['materials', 'ops.material.open'],
+  ];
+  const togglePane = (target: Exclude<OpsPane, 'domains' | 'media'>) =>
+    setPane(pane === target ? 'domains' : target);
   const auxEntry = (target: Exclude<OpsPane, 'domains' | 'media'>, labelKey: string) => (
     <button
       type="button"
       className="ops-ghost"
       aria-pressed={pane === target}
-      onClick={() => setPane(pane === target ? 'domains' : target)}
+      onClick={() => togglePane(target)}
     >
       {t(labelKey)}
     </button>
   );
+  const [auxOpen, setAuxOpen] = useState(false);
+  const auxBtnRef = useRef<HTMLButtonElement>(null);
+  const auxActive = auxEntries.some(([target]) => pane === target);
 
   const notify = useCallback(
     (message: string) => {
@@ -514,10 +528,54 @@ export default function OpsPanel({
                 // 出来再选。「台账」本身是行话，摆在顶栏没人知道它指什么。
                 // pressed 态表示当前正停在这个视图；再点一次退回台账。
                 <>
-                  {auxEntry('clues', 'ops.clue.open')}
-                  {auxEntry('hits', 'ops.hit.open')}
-                  {auxEntry('accounts', 'ops.account.open')}
-                  {auxEntry('materials', 'ops.material.open')}
+                  <div className="ops-aux-inline">
+                    {auxEntries.map(([target, labelKey]) => (
+                      <Fragment key={target}>{auxEntry(target, labelKey)}</Fragment>
+                    ))}
+                  </div>
+                  <div className="ops-aux-menu">
+                    <button
+                      ref={auxBtnRef}
+                      type="button"
+                      className="ops-ghost ops-aux-trigger"
+                      aria-label={t('ops.aux.more')}
+                      title={t('ops.aux.more')}
+                      aria-haspopup="menu"
+                      aria-expanded={auxOpen}
+                      aria-pressed={auxActive}
+                      onClick={() => setAuxOpen((v) => !v)}
+                    >
+                      <MoreHorizontal size={16} aria-hidden="true" />
+                    </button>
+                    <Popover
+                      open={auxOpen}
+                      onClose={() => setAuxOpen(false)}
+                      anchorRef={auxBtnRef}
+                      placement="bottom-end"
+                      className="ops-aux-pop"
+                      style={{ minWidth: 140 }}
+                    >
+                      {auxEntries.map(([target, labelKey]) => {
+                        const active = pane === target;
+                        return (
+                          <button
+                            key={target}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={active}
+                            className="ops-aux-item"
+                            onClick={() => {
+                              setAuxOpen(false);
+                              togglePane(target);
+                            }}
+                          >
+                            <Check size={14} aria-hidden="true" />
+                            {t(labelKey)}
+                          </button>
+                        );
+                      })}
+                    </Popover>
+                  </div>
                 </>
               )}
             </div>
@@ -588,7 +646,7 @@ export default function OpsPanel({
       ) : pane === 'materials' ? (
         <div className="ops-body" data-ops-pane="materials">
           <div className="ops-main">
-            <OpsMaterials workspace={workspace} materials={state.materials} />
+            <OpsMaterials workspace={workspace} materials={state.materials} skus={state.skus} />
           </div>
         </div>
       ) : pane === 'settings' ? (
@@ -879,6 +937,7 @@ function FormHost({
           workspace={workspace}
           initial={request.kind === 'topic:edit' ? request.topic : undefined}
           runId={request.kind === 'topic:new' ? request.runId : undefined}
+          skus={state.skus}
           onClose={onClose}
           onDone={onDone}
         />

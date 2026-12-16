@@ -164,12 +164,15 @@ hamuna ops settings --json   # 取 viralThreshold: { minLikes, minSaves, minComm
 - **约数用来排序可以，落库时标口径。** 用约数算出来的位置写进文案分析或拆解的开头
   「按主页约数」，不把它当精确量级。
 
-### 3. 每条做两份分析，落一条 hit
+### 3. 每条自动做两份分析 + 风格标签，落一条 hit
 
 对每条选中的作品：
 
 1. **拆解分析** → `references/work-deconstruction.md` 五层，结果写进 `deconstruction`。
 2. **文案分析** → `references/copy-analysis.md` 四组，结果写进 `copyAnalysis`。
+3. **风格标签** → 看画面/结构自动判 `--style`：`talking-head`（口播）/ `alien-science`（外星人科普）/
+   `ancient-absurd`（古代荒诞）/ `brainhole`（自定义脑洞）/ `other`（判不出别硬猜）。
+   Agent 拆完顺手标，不需要人确认。
 
 ```bash
 hamuna ops add hit --platform douyin \
@@ -179,9 +182,11 @@ hamuna ops add hit --platform douyin \
   --likes 5600 --saves 320 --comments 85 \
   --deconstruction-file /tmp/hit-decon.md \
   --copy-analysis-file /tmp/hit-copy.md \
+  --style brainhole \
   --sampled-at "$(date +%FT%T%:z)"
 ```
 
+- **`--style` 必标**：`talking-head`（口播）/ `alien-science`（外星人科普）/ `ancient-absurd`（古代荒诞）/ `brainhole`（自定义脑洞）/ `other`（其它）。它对应 `aigc-video/references/style-*.md`；选题定风格时按它聚合爆款权重（见 `aigc-video/SKILL.md` §1.1）。拆完作品看不准就标 `other`，别猜。
 - **天然键是 `(platform, workUrl)`。** 同一条作品下次再扫到会就地合并、刷新数字，
   不会重复。所以可以放心每轮重扫，不必先查有没有。
 - **`--sampled-at` 写这一轮读数的时刻**，用 `date` 的输出，不要手填整点。

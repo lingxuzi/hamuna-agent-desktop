@@ -11,7 +11,10 @@
 //! both faster and safer.
 
 use std::fs;
+use std::io::Cursor;
 use std::path::Path;
+
+use image::ImageFormat;
 
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +24,75 @@ use super::path_safety::{
 };
 
 const MAX_COLLISION_SUFFIX: u32 = 9999;
+
+/// 导入图片时的尺寸上限。与 `thumbnail.rs` 一样，解码前先挡住异常大文件，
+/// 避免把几百 MB 的原图整张读进内存；1080p 级物料图（长边 1920）解码后只有
+/// 几 MB，后续缩略图与模型读图都不再需要处理原始大图。
+const MAX_IMAGE_SOURCE_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_IMAGE_DECODE_ALLOC: u64 = 192 * 1024 * 1024;
+const IMPORT_IMAGE_JPEG_QUALITY: u8 = 85;
+
+fn is_supported_image_name(name: &str) -> bool {
+    let ext = Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase());
+    matches!(ext.as_deref(), Some("jpg" | "jpeg" | "png" | "webp"))
+}
+
+/// 把图片按最长边缩到 `max_edge` 再写入目标。原图超过上限时**不保存原图**：
+/// 解码 → 缩放 → 按原格式重新编码；已经不超过上限的图片保留原字节，避免无意义
+/// 的重编码损失。透明通道由 PNG / WebP 原格式保留。
+fn write_resized_image(source: &Path, dest: &Path, max_edge: u32) -> Result<(), String> {
+    let metadata = fs::metadata(source).map_err(|e| format!("stat failed: {}", e))?;
+    if metadata.len() > MAX_IMAGE_SOURCE_BYTES {
+        return Err("image too large to import".to_string());
+    }
+    let bytes = fs::read(source).map_err(|e| format!("read failed: {}", e))?;
+    let mut reader = image::ImageReader::new(Cursor::new(&bytes))
+        .with_guessed_format()
+        .map_err(|e| format!("format sniff failed: {}", e))?;
+    let format = reader
+        .format()
+        .ok_or_else(|| "unrecognized image format".to_string())?;
+    if !matches!(format, ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP) {
+        return Err(format!("unsupported image format: {:?}", format));
+    }
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(MAX_IMAGE_DECODE_ALLOC);
+    reader.limits(limits);
+    let image = reader
+        .decode()
+        .map_err(|e| format!("decode failed: {}", e))?;
+
+    let output = if image.width().max(image.height()) <= max_edge {
+        bytes
+    } else {
+        let resized = image.thumbnail(max_edge, max_edge);
+        match format {
+            ImageFormat::Jpeg => {
+                let rgb = resized.to_rgb8();
+                let mut out = Vec::new();
+                image::codecs::jpeg::JpegEncoder::new_with_quality(
+                    &mut out,
+                    IMPORT_IMAGE_JPEG_QUALITY,
+                )
+                .encode_image(&rgb)
+                .map_err(|e| format!("encode failed: {}", e))?;
+                out
+            }
+            _ => {
+                let mut cursor = Cursor::new(Vec::new());
+                resized
+                    .write_to(&mut cursor, format)
+                    .map_err(|e| format!("encode failed: {}", e))?;
+                cursor.into_inner()
+            }
+        }
+    };
+
+    fs::write(dest, output).map_err(|e| format!("write failed: {}", e))
+}
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,6 +146,7 @@ pub async fn cmd_workspace_copy_paths(
     source_paths: Vec<String>,
     target_dir: String,
     auto_rename: Option<bool>,
+    max_image_edge: Option<u32>,
 ) -> Result<CopyResult, String> {
     if source_paths.is_empty() {
         return Err("sourcePaths is required".to_string());
@@ -85,23 +158,37 @@ pub async fn cmd_workspace_copy_paths(
         .map_err(|e| format!("Failed to create target directory: {}", e))?;
 
     let auto_rename = auto_rename.unwrap_or(true);
-    let mut copied: Vec<CopiedFile> = Vec::with_capacity(source_paths.len());
-    let mut errors: Vec<String> = Vec::new();
+    let max_image_edge = max_image_edge.filter(|edge| *edge > 0);
+    let workspace_root_for_loop = workspace_root.clone();
+    let target_root_for_loop = target_root.clone();
+    let (copied, errors) = tauri::async_runtime::spawn_blocking(move || {
+        let mut copied: Vec<CopiedFile> = Vec::with_capacity(source_paths.len());
+        let mut errors: Vec<String> = Vec::new();
 
-    for source in source_paths {
-        match copy_one_path(&source, &target_root, &workspace_root, auto_rename) {
-            Ok(item) => copied.push(item),
-            Err(err) => {
-                // Per-file failures continue the batch so the user keeps the
-                // files that did go through — but they must reach the caller,
-                // not just the log (cross-review 0.2.33, Codex W3).
-                // ulog_* (not log::*) per CLAUDE.md red-line — log::warn!
-                // doesn't reach `~/.hamuna/logs/unified-{date}.log`.
-                crate::ulog_warn!("[workspace_files::copy] skipping {}: {}", source, err);
-                errors.push(format!("{}: {}", source, err));
+        for source in source_paths {
+            match copy_one_path(
+                &source,
+                &target_root_for_loop,
+                &workspace_root_for_loop,
+                auto_rename,
+                max_image_edge,
+            ) {
+                Ok(item) => copied.push(item),
+                Err(err) => {
+                    // Per-file failures continue the batch so the user keeps the
+                    // files that did go through — but they must reach the caller,
+                    // not just the log (cross-review 0.2.33, Codex W3).
+                    // ulog_* (not log::*) per CLAUDE.md red-line — log::warn!
+                    // doesn't reach `~/.hamuna/logs/unified-{date}.log`.
+                    crate::ulog_warn!("[workspace_files::copy] skipping {}: {}", source, err);
+                    errors.push(format!("{}: {}", source, err));
+                }
             }
         }
-    }
+        (copied, errors)
+    })
+    .await
+    .map_err(|e| format!("copy task failed: {}", e))?;
 
     Ok(CopyResult {
         success: true,
@@ -226,6 +313,7 @@ fn copy_one_path(
     target_root: &Path,
     workspace_root: &Path,
     auto_rename: bool,
+    max_image_edge: Option<u32>,
 ) -> Result<CopiedFile, String> {
     let validated_source = validate_external_read_path(source)?;
     let metadata =
@@ -242,7 +330,11 @@ fn copy_one_path(
     if metadata.is_dir() {
         copy_dir_recursive(&validated_source, &dest)?;
     } else if metadata.is_file() {
-        fs::copy(&validated_source, &dest).map_err(|e| format!("copy failed: {}", e))?;
+        if let Some(max_edge) = max_image_edge.filter(|_| is_supported_image_name(&source_name)) {
+            write_resized_image(&validated_source, &dest, max_edge)?;
+        } else {
+            fs::copy(&validated_source, &dest).map_err(|e| format!("copy failed: {}", e))?;
+        }
     } else {
         return Err(format!("Unsupported file type for {}", source));
     }
@@ -482,6 +574,7 @@ mod tests {
             vec![src_file.to_string_lossy().to_string()],
             "hamuna_files".to_string(),
             None,
+            None,
         )
         .await
         .unwrap();
@@ -512,6 +605,7 @@ mod tests {
             vec![src_file.to_string_lossy().to_string()],
             "dir".to_string(),
             Some(true),
+            None,
         )
         .await
         .unwrap();
@@ -535,6 +629,7 @@ mod tests {
             ws.to_string_lossy().to_string(),
             vec![inner.to_string_lossy().to_string()],
             "imp".to_string(),
+            None,
             None,
         )
         .await
@@ -577,6 +672,7 @@ mod tests {
             vec![src_file.to_string_lossy().to_string()],
             "dir".to_string(),
             Some(true),
+            None,
         )
         .await
         .unwrap();
@@ -604,6 +700,7 @@ mod tests {
             ws.to_string_lossy().to_string(),
             vec![blacklisted.to_string()],
             "out".to_string(),
+            None,
             None,
         )
         .await
@@ -636,6 +733,7 @@ mod tests {
             vec![evil_source.to_string_lossy().to_string()],
             "out".to_string(),
             None,
+            None,
         )
         .await
         .unwrap();
@@ -646,4 +744,54 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
         let _ = fs::remove_dir_all(&staging);
     }
+    #[tokio::test]
+    async fn downscales_large_images_on_import() {
+        use image::{Rgb, RgbImage};
+
+        let ws = make_tmp_dir("ws");
+        let src_root = make_tmp_dir("src");
+        let big = src_root.join("big.png");
+        let mut img = RgbImage::new(3000, 1500);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            *px = Rgb([(x % 256) as u8, (y % 256) as u8, 128]);
+        }
+        img.save(&big).unwrap();
+        let small = src_root.join("small.png");
+        let mut tiny = RgbImage::new(64, 32);
+        for (_, _, px) in tiny.enumerate_pixels_mut() {
+            *px = Rgb([10, 20, 30]);
+        }
+        tiny.save(&small).unwrap();
+        let small_bytes = fs::read(&small).unwrap();
+
+        let res = cmd_workspace_copy_paths(
+            ws.to_string_lossy().to_string(),
+            vec![
+                big.to_string_lossy().to_string(),
+                small.to_string_lossy().to_string(),
+            ],
+            "materials".to_string(),
+            None,
+            Some(1920),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(res.copied_files.len(), 2);
+        let big_out = ws.join("materials").join("big.png");
+        let decoded = image::open(&big_out).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (1920, 960));
+        assert!(
+            fs::metadata(&big_out).unwrap().len() < fs::metadata(&big).unwrap().len(),
+            "large image must be stored at 1080p instead of the original"
+        );
+        assert_eq!(
+            fs::read(ws.join("materials").join("small.png")).unwrap(),
+            small_bytes,
+            "small images keep their original bytes"
+        );
+        let _ = fs::remove_dir_all(&ws);
+        let _ = fs::remove_dir_all(&src_root);
+    }
+
 }

@@ -18,7 +18,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
 import type { OpsState } from '../../../shared/ops';
-import { OPS_MATERIALS_RELATIVE_DIR } from '../../../shared/ops';
+import { OPS_MATERIALS_RELATIVE_DIR, OPS_MATERIAL_IMAGE_MAX_EDGE } from '../../../shared/ops';
 import { localDate } from '../../../shared/logTime';
 import { useWorkspaceFileService, type WorkspaceFileService } from '@/hooks/useWorkspaceFileService';
 import { OpsAccounts } from './OpsAccounts';
@@ -169,6 +169,7 @@ export default function OpsWizard({
         const copied = await fileService.copyPaths({
           sourcePaths: materialFiles,
           targetDir: OPS_MATERIALS_RELATIVE_DIR,
+          maxImageEdge: OPS_MATERIAL_IMAGE_MAX_EDGE,
         });
         // 逐文件失败不中断整批，但**必须让用户看见**：全被拒的批次看起来
         // 跟成功一模一样。

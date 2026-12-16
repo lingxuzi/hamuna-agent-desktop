@@ -42,6 +42,14 @@ export const OPS_ASSETS_RELATIVE_DIR = 'ops/assets';
 export const OPS_MATERIALS_RELATIVE_DIR = 'ops/materials';
 
 /**
+ * 物料图片导入时的最长边上限（1080p 档：16:9 即 1920×1080，竖图 1080×1920）。
+ *
+ * 原图动辄 5000px 宽，解码一次几十 MB；入库前统一缩到这个上限，后续缩略图
+ * 与 Agent 读图都不必再碰原始大图。只缩不放：本来就不超过上限的图片保留原样。
+ */
+export const OPS_MATERIAL_IMAGE_MAX_EDGE = 1920;
+
+/**
  * 五个域。排期不是独立实体，是素材排期字段的投影。
  *
  * `direction`（方向）是唯一一个**按平台**而不是按记录排的域：一个平台一条，
@@ -71,6 +79,7 @@ export type OpsItemKind =
   | 'hit'
   | 'benchmark'
   | 'material'
+  | 'sku'
   | 'run'
   | 'settings';
 
@@ -86,6 +95,7 @@ export const OPS_ITEM_KINDS: readonly OpsItemKind[] = [
   'hit',
   'benchmark',
   'material',
+  'sku',
   'run',
   'settings',
 ];
@@ -326,6 +336,12 @@ export interface OpsTopic {
    * 一个 topic 只属于一轮，一轮可以产 0..n 条，反指只存一处。
    */
   runId?: string | null;
+  /**
+   * 这条选题要宣传的 SKU（`OpsSku.id`）。
+   *
+   * `null` = 还没定 / 纯内容选题。反指：SKU 删除时 store 会清空这里。
+   */
+  skuId?: string | null;
   tags: string[];
   status: OpsTopicStatus;
   source: OpsTopicSource;
@@ -670,6 +686,17 @@ export type OpsBenchmarkTier = 'role' | 'partner' | 'reference';
 
 export const OPS_BENCHMARK_TIERS: readonly OpsBenchmarkTier[] = ['role', 'partner', 'reference'];
 
+/** 对标爆款的视频风格标签，与 `aigc-video/references/style-*.md` 一一对应。 */
+export type OpsHitStyle = 'talking-head' | 'alien-science' | 'ancient-absurd' | 'brainhole' | 'other';
+
+export const OPS_HIT_STYLES: readonly OpsHitStyle[] = [
+  'talking-head',
+  'alien-science',
+  'ancient-absurd',
+  'brainhole',
+  'other',
+];
+
 /**
  * 一条待确认的修订。
  *
@@ -823,6 +850,8 @@ export interface OpsHit {
   deconstruction: string;
   /** 文案分析（标题公式 / 开头句式 / 正文分段 / 结尾引导）。 */
   copyAnalysis: string;
+  /** 视频风格标签（对应 `aigc-video` 的四份 `style-*.md`）。空 = 还没标。 */
+  style: OpsHitStyle | '';
   /** 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是它的保鲜期起点。 */
   sampledAt: string;
   createdAt: string;
@@ -1032,6 +1061,26 @@ export interface OpsMaterial {
 }
 
 /**
+ * 一个 **SKU**（最小库存单位）：把同一商品的图片和文本资料聚成一组。
+ *
+ * 图片指向 `ops/materials/` 下的文件路径；一个文件最多属于一个 SKU，
+ * 这样「这张图是哪个商品」只有一个答案。文本是 SKU 自己的规格、卖点、
+ * 价格等说明，按顺序保存；文本文件是原始资料，拆解结果写进 `texts`。
+ */
+export interface OpsSku {
+  id: string;
+  /** SKU 名称或编码。**天然键**，全局唯一。 */
+  name: string;
+  /** 属于这个 SKU 的图片路径（`ops/materials/...`）。全局只能属于一个 SKU。 */
+  images: string[];
+  /** 属于这个 SKU 的文本文件路径（`ops/materials/...`）。全局只能属于一个 SKU。 */
+  textFiles: string[];
+  texts: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
  * 一轮运营里**看见的**一条输入：热榜的一条热点，或对标号的一篇作品。
  *
  * 存的是**当时的快照**（`title` / `metric` 是那一轮读到的原文），不是只存链接。
@@ -1100,6 +1149,8 @@ export interface OpsState {
   benchmarks: OpsBenchmark[];
   /** 物料：`ops/materials/` 里的原始文件。天然键 `path`。见 {@link OpsMaterial}。 */
   materials: OpsMaterial[];
+  /** SKU：商品图片 + 文本的分组。天然键 `name`。见 {@link OpsSku}。 */
+  skus: OpsSku[];
   /** 运营轮次：输入快照 + 结论。产出通过 `topic.runId` 反指。 */
   runs: OpsRun[];
   style: OpsStyle | null;
@@ -1121,6 +1172,7 @@ export function emptyOpsState(): OpsState {
     hits: [],
     benchmarks: [],
     materials: [],
+    skus: [],
     runs: [],
     style: null,
     settings: null,
@@ -1148,6 +1200,7 @@ export interface OpsUpsertFieldMap {
   hit: Partial<OpsHit>;
   benchmark: Partial<OpsBenchmark>;
   material: Partial<OpsMaterial>;
+  sku: Partial<OpsSku>;
   run: Partial<OpsRun>;
 }
 

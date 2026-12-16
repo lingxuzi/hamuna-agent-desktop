@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink, Image as ImageIcon, Play, PlugZap, RefreshCw, X } from 'lucide-react';
+import { ExternalLink, Image as ImageIcon, Play, PlugZap, RefreshCw } from 'lucide-react';
 
 import type {
   VideoCanvasAsset,
@@ -18,35 +18,18 @@ import VideoCanvasConnectDialog from './VideoCanvasConnectDialog';
 /**
  * 媒体中心：video-canvas 的工作台。
  *
- * 运营面板里其它几块是「台账」（人在本地维护的选题 / 素材 / 排期），这一块是
- * **远端平台的实时状态** —— 正在生成什么、最近生成过什么、一共花了多少积分、
- * 自己的产出节奏。它存在的理由是把「等 Agent 生成完再回来看」变成「一眼知道
- * 平台那边在做什么」。
+ * 四态：
+ *  - 未连接 → 引导卡
+ *  - 已连接但还没作品 → 余额 + 空态卡
+ *  - 已连接有数据 → 账本带 / 进行中 / 作品墙 + 详情 / 生成节奏
+ *  - 读失败 → 保留上一次的数字，只写出失败原因
  *
- * 四态，每一态都有一个明确的主动作，而不是只有「有数据」那态才可用：
- *  - 未连接 → 引导卡：图标 + 主文案 + 主按钮（就地打开连接对话框）
- *  - 已连接但还没作品 → 空态卡：说清作品会自动出现 + 刷新
- *  - 已连接有数据 → 余额卡 / 统计带 / 进行中 / 最近作品 / 生成节奏
- *  - 读失败 → 保留上一次的数字，只在下方写清失败原因（不清空）
- *
- * 余额卡在「有数据」与「空态」两态都出现：额度用完时什么都生成不出来，
- * 空态恰恰更需要看见余额与充值入口。
- *
- * 缩略图走平台 `<站点>/files/<key>?v=thumb`（无需鉴权，key 不可猜；绝对地址由
- * sidecar 补齐，这里拿到的不会是相对路径）。视频格子用 `preload="metadata"` 的
- * 静音 `<video>` 显示首帧 —— `?v=poster` 只在平台发布图片处理服务后才有，不能
- * 当唯一来源。点开预览才挂播放器（`controls`），格子里那一份不下音频、不响应
- * 指针，点击照常落到整格上。
+ * 窄容器（≤900px）时详情卡不再占右栏，而是紧跟当前选中的作品格子，
+ * 避免用户点完格子还要往下翻才能看到详情。
  */
 
-/** 一小时内的「新」用陶土色点标记；超过就不再提醒。 */
 const FRESH_MS = 60 * 60 * 1000;
 
-/**
- * 平台状态 → 胶囊语义色。进行中=蓝、成功=绿、失败=红、超时=琥珀、还没轮到 /
- * 已取消=灰。颜色说的是「平台那边处于哪一段」，不参与「要不要我现在动手」的
- * 排序，所以与台账行的 `.ops-chip` 共用同一套 class，不再另养一份。
- */
 const STATUS_TONE: Record<VideoCanvasTaskStatus, string> = {
   pending: 'mut',
   queued: 'mut',
@@ -58,15 +41,31 @@ const STATUS_TONE: Record<VideoCanvasTaskStatus, string> = {
   expired: 'warn',
 };
 
+type KindFilter = 'all' | 'image' | 'video';
+
 export default function OpsMediaCenter() {
   const { t, i18n } = useTranslation('chat');
   const toast = useToastOptional();
   const vc = useVideoCanvas();
   const media = useVideoCanvasMedia(vc.connected);
-  const [preview, setPreview] = useState<VideoCanvasAsset | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [filter, setFilter] = useState<KindFilter>('all');
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const locale = i18n.language || 'zh-CN';
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (typeof width === 'number') setNarrow(width <= 900);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [vc.connected]);
 
   const notifyError = useCallback(
     (err: unknown) => {
@@ -76,15 +75,8 @@ export default function OpsMediaCenter() {
     [toast],
   );
 
-  // 平台地址是构建期注进包的部署事实，用户改不了也不该看见，所以主按钮直接连，
-  // 不走「填地址」对话框。只有构建时没注入地址（本地开发 / 自建环境）才回退
-  // 到那个对话框 —— 那时确实没有别的办法。
   const embeddedUrl = defaultVideoCanvasUrl();
 
-  // 充值只能在平台自己那儿完成（积分商城是它的弹窗，受它自己的支付开关控制）。
-  // 所以这里只负责把用户送到平台的积分页；地址同样不显示，只当跳转目标用。
-  // ponytail: 落到 `/profile?tab=credits`，用户还要再点一次「充值积分」。
-  // 要一步到位得让平台 SPA 认一个 `?pay=1` 参数，那是另一个仓库的改动。
   const topUpUrl = useMemo(() => {
     const base = vc.status?.baseUrl;
     if (!base) return null;
@@ -119,24 +111,30 @@ export default function OpsMediaCenter() {
   }, [media.activity]);
 
   const openAsset = useCallback((asset: VideoCanvasAsset) => {
-    // 作品地址是稳定公开 URL（后端注释明确「key 不可猜测，不做鉴权」），
-    // 交给系统浏览器比在 WebView 里嵌 <img>/<video> 更省事，也不受 CSP 影响。
     void openExternal(asset.url);
   }, []);
 
-  // 渲染期不能读 `Date.now()`（React purity 红线，eslint react-hooks/purity 直接报错）：
-  // 挂载时取一次当参照。面板长时间挂着未刷新时提示会偏旧，新鲜度提示本身不是数据。
   const [openAt] = useState(() => Date.now());
   const { tasks, assets, stats } = media;
-  // 「刚生成」按每件作品各自算，不是整页一个开关：一小时里连出两条图和一条视频
-  // 是常态，只有刚出的那几格该亮。徽章压在格子里，不占卡头。
+
+  const filteredAssets = useMemo(() => {
+    if (filter === 'all') return assets;
+    return assets.filter((asset) => asset.kind === filter);
+  }, [assets, filter]);
+
+  const selected =
+    filteredAssets.find((asset) => asset.id === selectedId) ?? filteredAssets[0] ?? null;
+
   const isFresh = (createdAt: string) => {
     const ts = Date.parse(createdAt);
     return Number.isFinite(ts) && openAt - ts < FRESH_MS;
   };
 
-  // 未连接：一张引导卡。图标 + 主文案 + 主按钮（不是顶栏那颗小胶囊），
-  // 主按钮就地完成连接 —— 用户在这一屏就能连上，不必先回顶栏。
+  const refreshAll = useCallback(() => {
+    void media.refresh();
+    void vc.refreshCredits();
+  }, [media, vc]);
+
   if (!vc.connected) {
     return (
       <section className="ops-card ops-media-intro">
@@ -158,7 +156,6 @@ export default function OpsMediaCenter() {
               : t('ops.media.connectCta')}
           </button>
         </div>
-        {/* 只有没有内置地址时才需要这张对话框 —— 正式包里它永远不会打开。 */}
         {dialogOpen && (
           <VideoCanvasConnectDialog
             isOpen={dialogOpen}
@@ -172,70 +169,74 @@ export default function OpsMediaCenter() {
     );
   }
 
-  // 已连接但平台还什么都没生成：不摆一排 0 的统计格和一张空热力图占面积，
-  // 只留一张说清「作品会自动出现」的空态卡 + 刷新出口。
-  // 余额卡照常出现 —— 什么都没生成，恰恰可能是额度用完了。
   const isEmpty =
     stats !== null &&
     stats.total === 0 &&
     assets.length === 0 &&
     tasks.length === 0;
 
-  // 余额是这一页唯一「可操作」的数字（其余都是历史统计），所以单独一张卡：
-  // 标题 + 大数字 + 卡底两个动作。统计带里再塞一格会让 4 列变 5 列。
-  // 动作沉到卡底（margin-top:auto）而不是紧跟数字 —— 与统计卡并排时两张卡同高，
-  // 按钮贴底才对齐成一条线。
-  const balanceCard = (
-    <section className="ops-card ops-media-balance">
-      <div className="ops-card-head">
-        <h2>{t('ops.media.credits')}</h2>
-      </div>
-      <div className="ops-media-balance-value">
-        {vc.credits === null ? '—' : formatInteger(vc.credits, locale)}
-      </div>
-      <div className="ops-media-balance-acts">
+  const ledger = (
+    <section className="ops-media-ledger" aria-label={t('ops.media.statsLabel')}>
+      <div className="ops-media-credits">
+        <div>
+          <div className="ops-media-credits-label">{t('ops.media.credits')}</div>
+          <div className="ops-media-credits-value">
+            <span>{vc.credits === null ? '—' : formatInteger(vc.credits, locale)}</span>
+            <small>{t('ops.media.creditsUnit')}</small>
+          </div>
+        </div>
         <button
           type="button"
-          className="ops-act sm"
-          onClick={() => void vc.refreshCredits()}
-          disabled={!vc.connected}
-        >
-          <RefreshCw size={12} aria-hidden="true" />
-          {t('ops.media.refreshCredits')}
-        </button>
-        <button
-          type="button"
-          className="ops-act sm"
+          className="ops-media-topup"
           onClick={openTopUp}
-          disabled={!topUpUrl || !vc.connected}
+          disabled={!topUpUrl}
         >
           {t('ops.media.topUp')}
         </button>
       </div>
+      {!isEmpty && (
+        <dl className="ops-media-stats">
+          <div className="ops-media-stat">
+            <dd>{stats ? formatInteger(stats.total, locale) : '—'}</dd>
+            <dt>{t('ops.media.total')}</dt>
+          </div>
+          <div className="ops-media-stat">
+            <dd>{stats ? formatInteger(stats.last7d, locale) : '—'}</dd>
+            <dt>{t('ops.media.last7d')}</dt>
+          </div>
+          <div className="ops-media-stat">
+            <dd>{stats ? formatInteger(stats.spentCredits, locale) : '—'}</dd>
+            <dt>{t('ops.media.spent')}</dt>
+          </div>
+          <div className="ops-media-stat">
+            <dd>{stats ? formatInteger(stats.canvasCount, locale) : '—'}</dd>
+            <dt>{t('ops.media.canvases')}</dt>
+          </div>
+        </dl>
+      )}
+      <button
+        type="button"
+        className="ops-media-refresh"
+        aria-label={t('ops.media.refresh')}
+        title={t('ops.media.refresh')}
+        onClick={refreshAll}
+        disabled={media.loading}
+      >
+        <RefreshCw size={14} aria-hidden="true" className={media.loading ? 'ops-spin' : ''} />
+      </button>
     </section>
   );
 
   if (isEmpty) {
     return (
-      <div className="ops-media">
-        {balanceCard}
-        <section className="ops-card">
+      <div className="ops-media" ref={rootRef}>
+        {ledger}
+        {media.error && (
+          <p className="ops-media-error">{t('ops.media.readFailed', { reason: media.error })}</p>
+        )}
+        <section className="ops-card ops-media-empty-card">
           <div className="ops-card-head">
             <h2>{t('ops.media.emptyTitle')}</h2>
-            <span className="ops-sp" />
-            <button
-              type="button"
-              className="ops-act sm"
-              onClick={() => void media.refresh()}
-              disabled={media.loading}
-            >
-              <RefreshCw
-                size={12}
-                aria-hidden="true"
-                className={media.loading ? 'ops-spin' : ''}
-              />
-              {t('ops.media.refresh')}
-            </button>
           </div>
           <p className="ops-empty">{t('ops.media.emptyDesc')}</p>
         </section>
@@ -243,60 +244,112 @@ export default function OpsMediaCenter() {
     );
   }
 
-  return (
-    <div className="ops-media">
-      {/* 顶部两列：余额（1fr）+ 统计（1.7fr）。余额是「能不能生成」，
-          统计是「生成过什么」—— 一眼扫完这两个才需要往下滚。 */}
-      <div className="ops-media-top">
-        {balanceCard}
-        {/* 统计带：一行四个数，口径来自平台 /me/stats（排除试跑）。
-            标题写「生成统计」而不是「媒体中心」—— 胶囊已经说明了这一页是什么，
-            卡里再重复一遍等于白占一行。 */}
-        <section className="ops-card ops-media-stats">
-          <div className="ops-card-head">
-            <h2>{t('ops.media.statsLabel')}</h2>
-            <span className="ops-sp" />
-            <button
-              type="button"
-              className="ops-act sm"
-              onClick={() => void media.refresh()}
-              disabled={media.loading}
-            >
-              <RefreshCw size={12} aria-hidden="true" className={media.loading ? 'ops-spin' : ''} />
-              {t('ops.media.refresh')}
-            </button>
-          </div>
-          <dl className="ops-media-metrics">
-            <div>
-              <dd>{stats ? formatInteger(stats.total, locale) : '—'}</dd>
-              <dt>{t('ops.media.total')}</dt>
-            </div>
-            <div>
-              <dd>{stats ? formatInteger(stats.last7d, locale) : '—'}</dd>
-              <dt>{t('ops.media.last7d')}</dt>
-            </div>
-            <div>
-              <dd>{stats ? formatInteger(stats.spentCredits, locale) : '—'}</dd>
-              <dt>{t('ops.media.spent')}</dt>
-            </div>
-            <div>
-              <dd>{stats ? formatInteger(stats.canvasCount, locale) : '—'}</dd>
-              <dt>{t('ops.media.canvases')}</dt>
-            </div>
-          </dl>
-          {media.error && (
-            <p className="ops-media-error">{t('ops.media.readFailed', { reason: media.error })}</p>
+  const inspector = selected && (
+    <section className="ops-media-inspector" aria-label={t('ops.media.detailLabel')}>
+      <div className="ops-media-inspector-preview">
+        {selected.kind === 'video' ? (
+          <video
+            src={`${selected.url}#t=0.1`}
+            poster={thumbUrl(selected)}
+            preload="metadata"
+            muted
+            playsInline
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+        ) : (
+          <img src={thumbUrl(selected)} alt="" loading="lazy" decoding="async" />
+        )}
+        <span className="ops-media-inspector-kind">
+          {selected.kind === 'video' ? (
+            <Play size={12} fill="currentColor" aria-hidden="true" />
+          ) : (
+            <ImageIcon size={12} aria-hidden="true" />
           )}
-        </section>
+          {t(`ops.media.kind.${selected.kind}`)}
+        </span>
       </div>
+      <div className="ops-media-inspector-body">
+        <div className="ops-media-inspector-title">
+          {selected.prompt || t(`ops.media.kind.${selected.kind}`)}
+        </div>
+        <div className="ops-media-inspector-meta">
+          {[
+            selected.modelLabel,
+            selected.width && selected.height ? `${selected.width}×${selected.height}` : '',
+            shortDate(selected.createdAt, locale),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      </div>
+      <div className="ops-media-inspector-acts">
+        <button type="button" className="ops-act sm solid" onClick={() => openAsset(selected)}>
+          <ExternalLink size={14} aria-hidden="true" />
+          {t('ops.media.openFile')}
+        </button>
+      </div>
+    </section>
+  );
 
-      {/* 进行中：平台 ?status=active 的唯一非终态列表。空时整块收起。
-          每行是一条发丝线分隔的表格行，不是独立的小盒子 —— 这一块是「队列」，
-          盒子会让它读起来像一堆并列的卡。 */}
+  const heat = heatmap.length > 0 && (
+    <section className="ops-media-heat" aria-label={t('ops.media.activity')}>
+      <div className="ops-media-heat-head">
+        <h4>{t('ops.media.activity')}</h4>
+        <span className="ops-media-heat-meta">
+          {t('ops.media.activityMeta', {
+            weeks: heatmap.length,
+            count: media.activity ? formatInteger(media.activity.total, locale) : 0,
+          })}
+        </span>
+      </div>
+      <div className="ops-media-weeks" role="img" aria-label={t('ops.media.activity')}>
+        {heatmap.map((week, wi) => (
+          <div key={wi} className="ops-media-week">
+            {week.cells.map((cell, ci) => (
+              <span
+                key={ci}
+                className={`ops-media-cell ${cell ? `lv-${cell.level}` : 'lv-none'}`}
+                title={
+                  cell
+                    ? t('ops.media.cellTitle', { date: cell.date, count: cell.count })
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="ops-media-heat-legend" aria-hidden="true">
+        <span>{t('ops.media.legendLow')}</span>
+        {[0, 1, 2, 3, 4].map((lv) => (
+          <span key={lv} className={`ops-media-cell lv-${lv}`} />
+        ))}
+        <span>{t('ops.media.legendHigh')}</span>
+      </div>
+    </section>
+  );
+
+  const filters: Array<{ key: KindFilter; label: string }> = [
+    { key: 'all', label: t('ops.media.filterAll') },
+    { key: 'image', label: t('ops.media.kind.image') },
+    { key: 'video', label: t('ops.media.kind.video') },
+  ];
+
+  return (
+    <div className="ops-media" ref={rootRef}>
+      {ledger}
+      {media.error && (
+        <p className="ops-media-error">{t('ops.media.readFailed', { reason: media.error })}</p>
+      )}
+
       {tasks.length > 0 && (
-        <section className="ops-card">
-          <div className="ops-card-head">
-            <h2>{t('ops.media.running', { count: tasks.length })}</h2>
+        <section className="ops-media-running" aria-label={t('ops.media.running', { count: tasks.length })}>
+          <div className="ops-media-running-head">
+            <h3>
+              <span className="ops-media-pulse-dot" aria-hidden="true" />
+              {t('ops.media.running', { count: tasks.length })}
+            </h3>
           </div>
           <ul className="ops-media-tasks">
             {tasks.map((task) => (
@@ -304,12 +357,8 @@ export default function OpsMediaCenter() {
                 <span className={`ops-chip ${STATUS_TONE[task.status]}`}>
                   {t(`ops.media.status.${task.status}`)}
                 </span>
-                <span className="ops-media-task-kind">
-                  {t(`ops.media.kind.${task.kind}`)}
-                </span>
+                <span className="ops-media-task-kind">{t(`ops.media.kind.${task.kind}`)}</span>
                 <span className="ops-media-task-model">{task.modelId}</span>
-                {/* 平台不给进度就留一条空槽，不画一条 0% 的假进度；有进度就给
-                    一条细条 + 百分比，比一个孤零零的「62%」更容易读。 */}
                 <span className="ops-media-bar" aria-hidden="true">
                   {task.progress !== null && (
                     <span style={{ width: `${clampPct(task.progress)}%` }} />
@@ -326,180 +375,90 @@ export default function OpsMediaCenter() {
         </section>
       )}
 
-      {/* 最近作品：图与视频混排，按真实生成时间倒序（合并规则在服务端）。
-          日期 / 时长压在格子底部的渐变遮罩里，不占格子外的一行 —— 一行
-          元信息会把 8 格的网格撑成两倍高，还把格子和它的说明隔开。 */}
-      <section className="ops-card">
-        <div className="ops-card-head">
-          <h2>{t('ops.media.recent')}</h2>
-        </div>
-        {assets.length === 0 ? (
-          <p className="ops-empty">{t('ops.media.noAssets')}</p>
-        ) : (
-          <ul className="ops-media-grid">
-            {assets.map((asset) => (
-              <li key={asset.id}>
+      <div className="ops-media-layout">
+        <section className="ops-media-wall" aria-label={t('ops.media.recent')}>
+          <div className="ops-media-wall-head">
+            <h3>{t('ops.media.recent')}</h3>
+            <div
+              className="ops-media-seg"
+              role="group"
+              aria-label={t('ops.media.filterLabel')}
+            >
+              {filters.map((item) => (
                 <button
+                  key={item.key}
                   type="button"
-                  className="ops-media-tile"
-                  onClick={() => setPreview(asset)}
-                  aria-label={asset.prompt || t(`ops.media.kind.${asset.kind}`)}
+                  aria-pressed={filter === item.key}
+                  onClick={() => setFilter(item.key)}
                 >
-                  {asset.kind === 'video' ? (
-                    <>
-                      {/* 首帧当缩略图：平台没发布图片处理服务时 `?v=poster` 是 404，
-                          只靠 poster 的话每一格 video 永远是空的。`preload="metadata"`
-                          + `#t=` 只取元数据和第一帧，不会把几十 MB 的原片拖下来。
-                          poster 仍然挂着：一旦平台配上处理服务，首帧加载前就有图。 */}
-                      <video
-                        src={`${asset.url}#t=0.1`}
-                        poster={thumbUrl(asset)}
-                        preload="metadata"
-                        muted
-                        playsInline
-                        aria-hidden="true"
-                        tabIndex={-1}
-                      />
-                      <span className="ops-media-play" aria-hidden="true">
-                        <Play size={14} fill="currentColor" />
-                      </span>
-                    </>
-                  ) : (
-                    <img src={thumbUrl(asset)} alt="" loading="lazy" />
-                  )}
-                  {isFresh(asset.createdAt) && (
-                    <span className="ops-chip ops-media-fresh">{t('ops.media.fresh')}</span>
-                  )}
-                  <span className="ops-media-tile-meta">
-                    <span>{shortDate(asset.createdAt, locale)}</span>
-                    {asset.durationMs > 0 && (
-                      <span>{formatDuration(asset.durationMs)}</span>
-                    )}
-                  </span>
+                  {item.label}
                 </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* 生成节奏：一张日历热力图 —— 一列一周、每列 7 格（周一在上），底部色阶
-          图例，右上「近 N 周 · N 次」。不标星期和月份：这两排标签会把 12 周压成
-          一个需要逐字读的小表格，而这张图要回答的只是「密不密、稳不稳」，卡头
-          的「近 12 周」已经给了时间范围。补格逻辑在 mediaHeatmap.ts。 */}
-      {heatmap.length > 0 && (
-        <section className="ops-card">
-          <div className="ops-card-head">
-            <h2>{t('ops.media.activity')}</h2>
-            <span className="ops-sp" />
-            <span className="ops-media-heat-meta">
-              {t('ops.media.activityMeta', {
-                weeks: heatmap.length,
-                count: media.activity ? formatInteger(media.activity.total, locale) : 0,
-              })}
-            </span>
+              ))}
+            </div>
           </div>
-          <div className="ops-media-heat" role="img" aria-label={t('ops.media.activity')}>
-            {heatmap.map((week, wi) => (
-              <div key={wi} className="ops-media-week">
-                {week.cells.map((cell, ci) => (
-                  <span
-                    key={ci}
-                    className={`ops-media-cell ${cell ? `lv-${cell.level}` : 'lv-none'}`}
-                    title={
-                      cell
-                        ? t('ops.media.cellTitle', { date: cell.date, count: cell.count })
-                        : undefined
-                    }
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-          <div className="ops-media-heat-legend" aria-hidden="true">
-            <span className="ops-media-legend-label">{t('ops.media.legendLow')}</span>
-            {[0, 1, 2, 3, 4].map((lv) => (
-              <span key={lv} className={`ops-media-cell lv-${lv}`} />
-            ))}
-            <span className="ops-media-legend-label">{t('ops.media.legendHigh')}</span>
-          </div>
+          {filteredAssets.length === 0 ? (
+            <p className="ops-empty">{t('ops.media.filterEmpty')}</p>
+          ) : (
+            <div className="ops-media-wall-grid">
+              {filteredAssets.map((asset) => (
+                <Fragment key={asset.id}>
+                  <button
+                    type="button"
+                    className="ops-media-tile"
+                    aria-selected={selected?.id === asset.id}
+                    aria-label={asset.prompt || t(`ops.media.kind.${asset.kind}`)}
+                    onClick={() => setSelectedId(asset.id)}
+                  >
+                    {asset.kind === 'video' ? (
+                      <>
+                        <video
+                          src={`${asset.url}#t=0.1`}
+                          poster={thumbUrl(asset)}
+                          preload="metadata"
+                          muted
+                          playsInline
+                          aria-hidden="true"
+                          tabIndex={-1}
+                        />
+                        <span className="ops-media-tile-play" aria-hidden="true">
+                          <Play size={13} fill="currentColor" />
+                        </span>
+                      </>
+                    ) : (
+                      <img src={thumbUrl(asset)} alt="" loading="lazy" />
+                    )}
+                    {isFresh(asset.createdAt) && (
+                      <span className="ops-media-tile-badge">{t('ops.media.fresh')}</span>
+                    )}
+                    <span className="ops-media-tile-meta">
+                      <span>{shortDate(asset.createdAt, locale)}</span>
+                      {asset.durationMs > 0 && (
+                        <span>{formatDuration(asset.durationMs)}</span>
+                      )}
+                    </span>
+                  </button>
+                  {narrow && selected?.id === asset.id && inspector && (
+                    <div className="ops-media-inspector-cell">{inspector}</div>
+                  )}
+                </Fragment>
+              ))}
+            </div>
+          )}
         </section>
-      )}
 
-      {/* 预览：点一下看大图 / 原片信息。遮罩点外关闭。 */}
-      {preview && (
-        <div
-          className="ops-media-preview"
-          role="dialog"
-          aria-label={preview.prompt || t('ops.media.preview')}
-          onClick={() => setPreview(null)}
-        >
-          <div className="ops-media-preview-body" onClick={(e) => e.stopPropagation()}>
-            <div className="ops-media-preview-head">
-              <span className="ops-media-preview-kind">
-                {preview.kind === 'video' ? <Play size={14} /> : <ImageIcon size={14} />}
-                {t(`ops.media.kind.${preview.kind}`)}
-              </span>
-              <span className="ops-sp" />
-              <button
-                type="button"
-                className="ops-ghost"
-                onClick={() => void openAsset(preview)}
-              >
-                <ExternalLink size={14} aria-hidden="true" />
-                {t('ops.media.openFile')}
-              </button>
-              <button
-                type="button"
-                className="ops-ghost"
-                onClick={() => setPreview(null)}
-                aria-label={t('ops.close')}
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="ops-media-preview-media">
-              {preview.kind === 'video' ? (
-                <video
-                  src={preview.url}
-                  poster={thumbUrl(preview)}
-                  controls
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                />
-              ) : (
-                <img src={preview.url} alt={preview.prompt || ''} />
-              )}
-            </div>
-            <div className="ops-media-preview-meta">
-              {preview.prompt && <p className="ops-media-prompt">{preview.prompt}</p>}
-              <p className="ops-meta">
-                {[preview.modelLabel, preview.width && preview.height
-                  ? `${preview.width}×${preview.height}`
-                  : '', shortDate(preview.createdAt, locale)].filter(Boolean).join(' · ')}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+        <aside className="ops-media-inspector-col">
+          {!narrow && inspector}
+          {heat}
+        </aside>
+      </div>
     </div>
   );
 }
 
-/** 进度条宽度收进 0–100，防平台偶尔返回 101 / 负数。 */
 function clampPct(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
 
-/**
- * 变体地址：`?v=thumb` 只对图片有效，`?v=poster` 只对视频有效 —— 传错变体
- * 后端按 404 处理（`asset_variant.go` 的 variant/kind 校验在前）。
- *
- * 直接给 `<img src=原图>` 会把一张 4K 生成图拉进 110px 的格子里，平台有变体
- * 服务就该用。变体不可用时 img 的 onError 会隐藏，不留破图。
- */
 function thumbUrl(asset: VideoCanvasAsset): string {
   const variant = asset.kind === 'video' ? 'poster' : 'thumb';
   const sep = asset.url.includes('?') ? '&' : '?';

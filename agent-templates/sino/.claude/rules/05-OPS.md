@@ -242,8 +242,12 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
   --work-url "https://www.douyin.com/video/7xxxxxxxxxx" \
   --title "三件只带两件" --likes 5600 --saves 320 --comments 85 \
   --deconstruction-file /tmp/hit-decon.md --copy-analysis-file /tmp/hit-copy.md \
+  --style brainhole \
   --sampled-at "2026-12-11T22:05:00+08:00"
 ```
+
+- **`--style` 标视频风格**：`talking-head` / `alien-science` / `ancient-absurd` / `brainhole` / `other`。
+  它对应 `aigc-video` 的四份风格规范；选题定风格时按它聚合爆款权重（见 `aigc-video/SKILL.md` §1.1）。
 
 - **它是对标作品的一条观测，不是我们的选题。** 选题进 `topics`（带 `angle`）；爆款进 `hits`
   （带拆解分析 + 文案分析）。混在一起的话，「我们要做的」和「他爆的」会在同一个池子里。
@@ -340,6 +344,14 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 
 **混成一个集合就会灌水面板指标**：刚上传的十张产品图会被算成「制作中 +10」，
 真正在做的那条被淹没。
+
+### SKU 分组 `skus`
+
+物料之上多一层 `skus`：一个 SKU 有自己的 `name`（天然键）、多张图片 `images`
+（`ops/materials/...` 路径）和多段文本 `texts`（卖点、规格等）。它只做**归组**，
+不替代 `materials`：图片文件仍在 `ops/materials/`，对应 material 记录照旧存在，
+删除 SKU 只删分组。同一条图片路径全局只能属于一个 SKU。选题用 `skuId` 指向要宣传的
+SKU；SKU 删除时台账会清空所有指向它的 `skuId`。
 
 ### 物料描述 `note`
 

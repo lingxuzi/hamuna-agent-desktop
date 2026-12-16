@@ -1,6 +1,6 @@
 [package]
 name = "hamuna"
-version = "1.0.67"
+version = "1.0.68"
 description = "HamunaAgent - Desktop Claude Code for everyone"
 authors = ["HamunaAgent Team <hamuna.io@gmail.com>"]
 license = "Apache-2.0"
@@ -210,6 +210,16 @@ incremental = true # Compile your binary in smaller steps.
 # Drop to `0` if you want backtraces stripped entirely (fastest link).
 debug = 1
 
+# 图片解码是纯计算密集：debug 构建下 image / zune-jpeg 不优化会比 release
+# 慢一个数量级（24MP 照片解码可达 1s+），物料库缩略图会明显卡顿。只给这几个
+# 热点依赖开优化，应用自身代码仍保留完整调试信息与增量编译。
+[profile.dev.package.image]
+opt-level = 2
+[profile.dev.package.zune-jpeg]
+opt-level = 2
+[profile.dev.package.zune-core]
+opt-level = 2
+
 [profile.release]
 codegen-units = 1 # Allows LLVM to perform better optimization.
 lto = true # Enables link-time-optimizations.
@@ -217,3 +227,11 @@ incremental = true
 opt-level = 1 # Prioritizes small binary size. Use `3` if you prefer speed.
 panic = "abort" # Higher performance by disabling panic handlers.
 strip = true # Ensures debug symbols are removed.
+
+# 缩略图解码在 release 下也走整图解码，给解码热点开满优化换首屏出图速度。
+[profile.release.package.image]
+opt-level = 3
+[profile.release.package.zune-jpeg]
+opt-level = 3
+[profile.release.package.zune-core]
+opt-level = 3

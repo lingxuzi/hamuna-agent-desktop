@@ -119,6 +119,7 @@ function state(patch: Partial<OpsState> = {}): OpsState {
     hits: [],
     benchmarks: [],
     materials: [],
+    skus: [],
     runs: [],
     style: null,
     settings: null,
@@ -333,6 +334,31 @@ describe('选题域派生', () => {
   it('主角卡是热度最高的那条', () => {
     expect(view.dark).toMatchObject({ kind: 'topic', topicId: 't1', hotness: 86000 });
     expect(view.lead.focusId).toBe('t1');
+  });
+
+  it('选题带 skuId 时派生 SKU 名称，找不到时留空', () => {
+    const withSku = deriveTopicView(
+      state({
+        topics: [
+          topic({ id: 't1', skuId: 'sku-1' }),
+          topic({ id: 't2', skuId: 'sku-gone' }),
+        ],
+        skus: [
+          {
+            id: 'sku-1',
+            name: '折叠桌-胡桃木',
+            images: [],
+            textFiles: [],
+            texts: [],
+            createdAt: '2026-11-01T09:00:00',
+            updatedAt: '2026-11-01T09:00:00',
+          },
+        ],
+      }),
+      NOW,
+    );
+    expect(withSku.pool.find((r) => r.id === 't1')?.skuName).toBe('折叠桌-胡桃木');
+    expect(withSku.pool.find((r) => r.id === 't2')?.skuName).toBeNull();
   });
 });
 

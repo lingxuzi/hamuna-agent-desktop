@@ -289,6 +289,56 @@
   font-weight: 600;
 }
 
+/* 辅助入口两种排布：宽容器平铺，窄容器收进图标下拉（见 @container 900px）。
+   `.ops-aux-inline` 用 display:contents 让按钮继续当 navwrap 的直接 flex 项，
+   间距和宽屏时完全一致。 */
+.ops-aux-inline {
+  display: contents;
+}
+.ops-aux-menu {
+  display: none;
+  flex: none;
+  align-items: center;
+}
+.ops-aux-trigger {
+  padding: 0;
+  width: 32px;
+  justify-content: center;
+}
+.ops-aux-pop {
+  padding: 4px 0;
+}
+.ops-aux-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+  color: var(--ink-secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ops-aux-item svg {
+  flex: none;
+  visibility: hidden;
+}
+.ops-aux-item:hover {
+  background: var(--hover-bg);
+  color: var(--ink);
+}
+.ops-aux-item[aria-checked='true'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.ops-aux-item[aria-checked='true'] svg {
+  visibility: visible;
+}
+
 /* 关闭：圆形凹陷底。顶栏最后一个动作是「收起这块纸」，用圆而不是胶囊，
    跟一排文字胶囊拉开形状差。 */
 .ops-x {
@@ -413,6 +463,12 @@
 .ops-body[data-ops-pane='settings'] {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
+}
+/* 物料库 / 媒体中心是全高工作台：唯一一行吃掉余高，内部自己滚动。 */
+.ops-body[data-ops-pane='materials'],
+.ops-body[data-ops-pane='media'] {
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
 }
 /* 向导例外：它是三步表单，需要整块画布（步骤条贴底、按钮区贴底）。 */
 .ops-body[data-ops-pane='wizard'] {
@@ -2211,6 +2267,13 @@
    关闭按钮钉在右外侧，「辅助视图 + 关闭」那一段不参与滚动 —— 滚动区在
    `ops-sp` 之前把胶囊和按钮分成两段，关闭按钮永远可见。 */
 @container (max-width: 900px) {
+  /* 辅助入口收成一个图标 + 下拉：四个按钮平铺会被挤出面板右侧。 */
+  .ops-aux-inline {
+    display: none;
+  }
+  .ops-aux-menu {
+    display: flex;
+  }
   .ops-top {
     overflow-x: auto;
     scrollbar-width: none;
@@ -3108,28 +3171,6 @@ a.ops-clue-linked:hover {
 
 /* 物料库页：与线索页同一形状 —— 页头 / 说明铺在页面背景上，只有列表
    是一张白卡（设计稿 `mt.js:533` 的 `.ph` / `.scope` 在 `.card` 外面）。 */
-.ops-body[data-ops-pane='materials'] .ops-c-mat {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-/* 白卡与内边距挂在外层 `.ops-mat-host`，不挂 Virtuoso 的根节点：虚拟列表
-   会给自己的根节点设总高度，padding 算进去会把最后一行压掉一截。 */
-.ops-body[data-ops-pane='materials'] .ops-mat-host,
-.ops-body[data-ops-pane='materials'] .ops-mat-bar {
-  padding: 16px 18px;
-  border-radius: var(--theme-radius-lg);
-  background: var(--ops-card);
-  box-shadow: var(--ops-shadow);
-}
-/* 空态不套白卡：设计稿里「还没有物料」是卡内一句灰字，外面那层白纸由
-   `.mat-list` 提供。 */
-.ops-body[data-ops-pane='materials'] .ops-empty {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-
 /* 线索状态胶囊复用通用 `.ops-chip`（见上方「状态胶囊」），只补两处：
    它是按钮，要清掉浏览器默认边框和字体；点一次往后推一格。 */
 .ops-clue-status {
@@ -3145,142 +3186,1068 @@ a.ops-clue-linked:hover {
 }
 
 /* ── 物料库 ───────────────────────────────────────────
-   盘上原始文件的清单 + 每个文件一行描述。行结构与线索卡同一套（缩略图 +
-   文件名），子目录按 depth 缩进，不画树线 —— 路径里已有层级信息，再画线
-   只是噪音。
+   样册工作台：左侧 SKU 索引，右侧当前 SKU 的图片舞台 + 产品要点；
+   未分组文件仍走虚拟列表，但不抢 SKU 的位置。
 
-   描述为什么在行内右端而不是另起一行：物料清单通常十几行，每行再挂一个
-   整行输入框，一屏只能看见四五条 —— 而这一页的用法正是「从上往下扫一遍，
-   哪条缺描述补哪条」。右端给 180–300px 的固定槽位，扫的时候是一列空框。 */
+   全高布局：`.ops-body[data-ops-pane='materials']` 把唯一一行设成
+   `minmax(0,1fr)`，组件内部自己分配滚动（要点列表 / 虚拟列表），
+   避免整页被内容撑高后底部按钮掉出视口。窄容器退回页面滚动。 */
 
-/* 卡头三个按钮等高（UI 红线：并排控件高度一致）。 */
-.ops-mat-actions {
+.ops-c-mat {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ops-mat-head {
+  flex: none;
   display: flex;
   align-items: center;
-  /* 设计稿这三颗按钮直接排在 `.ph` 里，吃 `.ph` 的 10px 间距。写 8px 会让
-     整组右缘差 4px，三颗按钮的左缘也跟着整体偏移。 */
-  gap: 10px;
+  gap: 14px;
 }
-
-/* 一行 = 图标 / 缩略图 / 文件名（+ 徽章）/ 描述框。四列定死，描述框靠右：
-   名字长短差别再大，描述框的左缘都对齐，竖着扫过去是一条线。
-   描述框最小 120px —— 再窄就只剩省略号，输入框看不见自己写了什么。 */
-.ops-mat-row {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 16px 32px minmax(0, 1fr) minmax(180px, 300px);
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  /* 设计稿 `.mat-row` 的线挂在行上。挂到外层 li 上会多出 1px（线在 padding
-     之外），且最后一条也会带线。 */
-  border-bottom: 1px solid var(--line);
+.ops-mat-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
-/* 最后一行不画线：虚拟列表里「谁在最后」由行自己带（`MaterialRow` 的
-   `last`），`li:last-child` 那套选择器在 Virtuoso 的包裹层下已经不成立。 */
-.ops-mat-row.last {
-  border-bottom: 0;
-}
-/* 子目录缩进：一级缩进到缩略图列，二级到文件名列。缩进的是 padding 而不是
-   少一列 —— 列数不变，右侧描述框才始终对齐同一条竖线。 */
-/* 目录行：列定义**不变**（仍是四列），只让图标跨掉缩略图那一格。
-   换成三列会把目录名推到 x=312，而所有文件名在 380 —— 分组标题与内容
-   左边线错开 68px，一眼就是两套缩进。设计稿 `.mat-row` 的做法是 `grid-column:
-   1/3`（mt.js:528），列数保持一致。 */
-.ops-mat-row.dir .ops-mat-ic {
-  grid-column: 1 / 3;
-}
-.ops-mat-row[data-depth='1'] {
-  padding-left: 26px;
-}
-.ops-mat-row[data-depth='2'],
-.ops-mat-row[data-depth='3'] {
-  padding-left: 52px;
-}
-
-.ops-mat-ic {
-  /* 设计稿 `.mat-ic`（mt.css:394）只是一个行内 span，高度由「14px 字 × 1.5 行高」
-     撑成 21px，14px 图标坐在行盒里。所以这里**不能**写 `font-size: 0`：
-     行盒塌成 0 后 span 只剩图标自身高度，整行矮 6px，卡片跟着短。 */
-  /* 不写 width：设计稿 `.mat-ic`（mt.css:394）没有宽度，列宽由
-     grid-template-columns 的 16px 决定；目录行靠 `grid-column:1/3` 跨到
-     缩略图列，宽度自然变成 58px。钉死 16px 后跨列失效，目录图标与下面
-     的文件名对不齐（设计稿目录名从 x=354 起，真实会从 380 起）。 */
+.ops-mat-count {
+  margin-top: 3px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--ink-muted);
 }
-/* Tailwind preflight 把 svg 设成 `display: block`，块级子元素会吃掉外层行盒，
-   span 高度塌到图标自身的 14px。设计稿的 `.ic` 是行内 svg，撑出 21px 行盒，
-   图标跟着 baseline 落位。这里恢复行内，图标与文件名才在同一条基线上。 */
-.ops-mat-ic svg {
-  display: inline;
-  /* preflight 的 `vertical-align: middle` 会把 14px 图标压到行盒中线，
-     比设计稿的 baseline 位置低 2px，与旁边文件名基线错开。 */
-  vertical-align: baseline;
+
+.ops-mat-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 14px;
 }
 
-/* 缩略图与 .ops-thumb 同尺寸：切到线索卡时左缘不跳。
-
-   底色挂在 `img` 上而不是槽上：槽是每个图 / 视频行都有的占位格（保证
-   文件名左缘对齐），视频缩略图还没生成时槽里是空的 —— 槽自带灰底就把
-   「暂时没有预览」画成了一个灰方块，看上去像坏图。设计稿 `.mat-thumb`
-   （mt.css:395）本身没有底色，只有 `.scene` 才画。 */
-.ops-mat-thumb {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--theme-radius-sm);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+/* SKU 索引：窄容器变成横向滚动条。 */
+.ops-sku-rail {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.ops-rail-label {
+  padding: 0 10px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
   color: var(--ink-muted);
 }
-.ops-mat-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  background: var(--paper-inset);
-}
-
-/* 文件名不换行：长路径在窄栏里必须收成省略号，否则整张卡横向溢出。
-   徽章跟在名字后面，不进省略号截断（`flex: none`）。 */
-.ops-mat-name {
+.ops-sku-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 14px;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
   color: var(--ink);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--ops-dur) var(--ops-ease),
+    border-color var(--ops-dur) var(--ops-ease),
+    transform var(--ops-dur) var(--ops-ease);
 }
-.ops-mat-name > span:first-child {
+.ops-sku-item:hover {
+  background: color-mix(in srgb, var(--ops-card) 72%, transparent);
+}
+.ops-sku-item:active {
+  transform: scale(0.98);
+}
+.ops-sku-item[aria-current='true'] {
+  background: var(--ops-card);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--ops-line));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent),
+    0 6px 18px -16px rgb(28 22 18 / 0.35);
+}
+.ops-sku-item[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.ops-sku-item[data-drop-target='true'] {
+  background: var(--ops-accent-bg);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.ops-sku-thumb {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-inset);
+  color: var(--ink-muted);
+}
+.ops-sku-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.ops-sku-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ops-sku-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-sku-meta {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-rail-sep {
+  flex: none;
+  height: 1px;
+  margin: 10px 4px;
+  background: var(--ops-line);
+}
+.ops-rail-inbox {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ops-dur) var(--ops-ease);
+}
+.ops-rail-inbox:hover {
+  background: color-mix(in srgb, var(--ops-card) 72%, transparent);
+}
+.ops-rail-inbox[aria-current='true'] {
+  background: var(--ops-card);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ops-line);
+}
+.ops-rail-inbox > span:nth-child(2) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* 描述框比表单里的 .ops-input 小一号：列表里每行都有它，按表单尺寸排会把
-   清单撑成两倍长。28px 与同行的缩略图、卡头按钮同一密度。 */
-.ops-mat-note {
-  height: 28px;
+.ops-rail-badge {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ops-new-sku {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  margin-top: auto;
+  padding: 0 10px;
+  border: 1px dashed var(--ops-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease);
+}
+.ops-new-sku:hover {
+  border-color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  background: var(--ops-accent-bg);
+}
+.ops-new-sku:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ops-sku-create {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px;
+  border: 1px solid var(--ops-line);
+  border-radius: 10px;
+  background: var(--ops-card);
+}
+.ops-sku-create-input {
+  width: 100%;
+  height: 32px;
   padding: 0 10px;
   font-size: 12px;
-  /* 设计稿 `.inp.sm` 只改高度/内边距/字号，行高仍继承 1.5；`.ops-input` 的 1.4
-     是给多行文本框用的。描边与底色同理按 `.inp` 取 `--line2` 与 `--card`。 */
   line-height: 1.5;
   border-color: var(--line-strong);
   background: var(--paper-elevated);
 }
+.ops-sku-create-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
 
-
-.ops-mat-error,
-.ops-mat-truncated {
-  margin: 6px 0 0;
+/* 舞台：一张白卡，内部左右分栏（图片 1.55fr / 要点 250px）。 */
+.ops-sku-stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px;
+  border-radius: 14px;
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+  overflow: hidden;
+}
+.ops-sku-stage-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ops-sku-stage-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ops-sku-stage-title h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.ops-sku-name-input {
+  width: 100%;
+  margin-left: -5px;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  outline: 0;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-name-input:hover {
+  border-color: var(--ops-line);
+}
+.ops-sku-name-input:focus {
+  border-color: var(--accent);
+  background: var(--paper-elevated);
+}
+.ops-sku-stage-sub {
+  margin-top: 3px;
   font-size: 12px;
+  line-height: 1.5;
   color: var(--ink-muted);
 }
+.ops-sku-stage-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ops-sku-stage-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) 250px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ops-line);
+}
+
+/* 图片舞台。 */
+.ops-sku-gallery {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ops-sku-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-inset);
+  box-shadow: inset 0 0 0 1px var(--ops-line);
+}
+.ops-sku-main > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.ops-sku-main-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ops-sku-cover-tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 92px);
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ops-card) 90%, transparent);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 8px rgb(28 22 18 / 0.12);
+  backdrop-filter: blur(6px);
+}
+.ops-sku-round-tool {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ops-card) 90%, transparent);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(28 22 18 / 0.14);
+  backdrop-filter: blur(6px);
+  transition:
+    transform var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-round-tool:hover {
+  color: var(--ops-crit);
+  transform: translateY(-1px);
+}
+.ops-sku-round-tool:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ops-sku-caption-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+.ops-sku-caption-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--paper-inset);
+  color: var(--ink-muted);
+}
+.ops-sku-caption-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ops-line);
+  border-radius: 10px;
+  background: var(--ops-card);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    box-shadow var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-caption-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ops-sku-caption-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: 0;
+  color: var(--ink-secondary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ops-sku-caption-field input::placeholder {
+  color: var(--ink-muted);
+}
+.ops-sku-caption-field .ops-chip {
+  flex: none;
+}
+.ops-sku-thumbs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ops-sku-thumb-btn {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-inset);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    transform var(--ops-dur) var(--ops-ease),
+    border-color var(--ops-dur) var(--ops-ease),
+    box-shadow var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-thumb-btn:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--ops-line));
+}
+.ops-sku-thumb-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.ops-sku-thumb-btn > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.ops-sku-thumb-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 7px 5px;
+  background: linear-gradient(to top, rgb(20 16 12 / 0.68), transparent);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 产品要点：凹槽底，不和图片抢白卡。 */
+.ops-sku-notes {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 10px;
+  border-radius: 10px;
+  background: var(--paper-inset);
+  overflow: hidden;
+}
+.ops-sku-notes-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.ops-sku-notes-head h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--ink-secondary);
+}
+.ops-sku-notes-count {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ops-sku-note-list {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+}
+.ops-sku-note-item {
+  position: relative;
+  padding: 8px 34px 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ops-card) 76%, transparent);
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-note-item:hover {
+  border-color: var(--ops-line);
+  background: var(--ops-card);
+}
+.ops-sku-note-input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: 0;
+  color: var(--ink-secondary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.ops-sku-note-x {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  opacity: 0.78;
+  transition:
+    opacity var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-note-item:hover .ops-sku-note-x,
+.ops-sku-text-file:hover .ops-sku-note-x {
+  opacity: 1;
+}
+.ops-sku-note-x:hover {
+  color: var(--ops-crit);
+  background: color-mix(in srgb, var(--ops-card) 60%, var(--paper-inset));
+}
+.ops-sku-note-x:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ops-sku-text-files {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ops-sku-text-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 34px 6px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ops-card) 76%, transparent);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ops-sku-text-file > svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+.ops-sku-text-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-sku-text-file-add {
+  flex: none;
+  margin-top: 8px;
+}
+.ops-sku-text-file-add .ops-act {
+  width: 100%;
+  justify-content: center;
+}
+.ops-sku-note-add {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.ops-sku-note-add-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--ops-line);
+  border-radius: 8px;
+  background: var(--ops-card);
+  color: var(--ink-secondary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  outline: 0;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    box-shadow var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-note-add-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.ops-sku-note-add-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--ops-line);
+  border-radius: 8px;
+  background: var(--ops-card);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease);
+}
+.ops-sku-note-add-btn:hover {
+  border-color: var(--accent);
+  background: var(--ops-accent-bg);
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+}
+.ops-sku-note-add-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 未分组文件：grid card。全高工作台里 `.ops-body` 不再产生滚动高度，列表
+   必须自己滚 —— 宿主固定在舞台剩余高度里，VirtuosoGrid 默认滚动容器
+   （`.ops-mat-list`）撑满宿主，内部 `.ops-mat-grid` 是 CSS grid。 */
+.ops-mat-inbox-stage .ops-mat-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 2px 0;
+}
+.ops-mat-inbox-stage .ops-mat-list {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.ops-mat-inbox-stage .ops-empty {
+  margin: 0;
+}
+.ops-mat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 14px;
+  align-content: start;
+  padding: 2px 2px 14px;
+}
+.ops-mat-grid-item {
+  height: 224px;
+  min-width: 0;
+}
+.ops-mat-card {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ops-line);
+  border-radius: 14px;
+  background: var(--ops-card);
+  overflow: hidden;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent);
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    box-shadow var(--ops-dur) var(--ops-ease),
+    transform var(--ops-dur) var(--ops-ease);
+}
+.ops-mat-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--ops-line));
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--ink) 32%, transparent);
+  transform: translateY(-1px);
+}
+.ops-mat-card {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ops-mat-card[data-groupable='true'] {
+  cursor: grab;
+}
+.ops-mat-card[data-groupable='true']:active {
+  cursor: grabbing;
+}
+.ops-mat-drag-ghost {
+  position: fixed;
+  z-index: 400;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--ops-line));
+  border-radius: 999px;
+  background: var(--ops-card);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--ink) 35%, transparent);
+  pointer-events: none;
+  overflow: hidden;
+}
+.ops-mat-drag-ghost > svg {
+  flex: none;
+  color: var(--accent);
+}
+.ops-mat-drag-ghost > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-mat-card[data-selected='true'] {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent),
+    0 10px 24px -14px color-mix(in srgb, var(--ink) 32%, transparent);
+  transform: translateY(-1px);
+}
+.ops-mat-card[data-selected='true']::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--ops-card);
+}
+.ops-mat-card-preview {
+  position: relative;
+  flex: none;
+  height: 142px;
+  background: var(--paper-inset);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--ops-line);
+}
+/* 绝对定位铺满预览区：grid 容器的隐式行是 auto，直接写 height:100% 会按
+   图片固有比例解析（循环依赖），结果图片比容器高、只露出底部一条。 */
+.ops-mat-card-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform calc(var(--ops-dur) * 2) var(--ops-ease);
+}
+.ops-mat-card:hover .ops-mat-card-preview img {
+  transform: scale(1.03);
+}
+.ops-mat-card-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+.ops-mat-card.dir .ops-mat-card-body {
+  justify-content: center;
+}
+.ops-mat-card-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 20px;
+}
+.ops-mat-card-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-mat-card-meta .ops-chip {
+  flex: none;
+}
+.ops-mat-note {
+  flex: none;
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--theme-radius-md);
+  background: var(--paper-inset);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease);
+}
+.ops-mat-note > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops-mat-note[data-empty='true'] > span {
+  color: var(--ink-muted);
+}
+.ops-mat-note:hover {
+  border-color: var(--ops-line);
+}
+.ops-mat-note:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -1px;
+  border-color: var(--accent);
+  background: var(--paper-elevated);
+}
+.ops-mat-note-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ops-mat-error {
-  color: var(--error);
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ops-crit);
+}
+.ops-mat-truncated {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* 窄容器：索引横排、舞台单列、要点移到图下。 */
+@container (max-width: 900px) {
+  .ops-body[data-ops-pane='materials'] {
+    grid-template-rows: auto;
+    align-content: start;
+  }
+  .ops-c-mat {
+    min-height: 0;
+  }
+  .ops-mat-layout {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .ops-sku-rail {
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: visible;
+    padding-bottom: 4px;
+  }
+  .ops-rail-label,
+  .ops-rail-sep {
+    display: none;
+  }
+  .ops-sku-item {
+    flex: none;
+    width: 176px;
+    height: 60px;
+  }
+  .ops-rail-inbox {
+    flex: none;
+    width: auto;
+    height: 60px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .ops-new-sku {
+    flex: none;
+    width: auto;
+    height: 60px;
+    margin-top: 0;
+    padding: 0 14px;
+  }
+  .ops-sku-create {
+    flex: none;
+    width: 220px;
+    margin-top: 0;
+  }
+  .ops-sku-stage {
+    min-height: 560px;
+  }
+  .ops-mat-inbox-stage {
+    min-height: 0;
+    height: 420px;
+  }
+  .ops-sku-stage-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .ops-sku-main {
+    min-height: 260px;
+  }
+}
+@container (max-width: 760px) {
+  .ops-mat-grid {
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 12px;
+  }
+}
+@container (max-width: 600px) {
+  .ops-mat-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .ops-sku-stage {
+    padding: 12px;
+  }
+  .ops-sku-stage-title h3,
+  .ops-sku-name-input {
+    font-size: 18px;
+  }
+  .ops-sku-stage-head {
+    flex-wrap: wrap;
+  }
+  .ops-sku-stage-actions {
+    margin-left: 0;
+  }
+  .ops-sku-stage-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .ops-sku-main {
+    flex: none;
+    aspect-ratio: 16 / 10;
+    min-height: 0;
+  }
+  .ops-sku-notes {
+    flex: none;
+    max-height: none;
+  }
+  .ops-sku-caption-row {
+    align-items: flex-start;
+  }
+  .ops-sku-caption-field {
+    height: auto;
+    min-height: 32px;
+    flex-wrap: wrap;
+    padding: 7px 10px;
+    row-gap: 4px;
+  }
+  .ops-sku-caption-field input {
+    flex: 1 1 100%;
+  }
+  .ops-sku-caption-field .ops-chip {
+    margin-left: auto;
+  }
 }
 
 /* ── 对标账号卡 ───────────────────────────────────────
@@ -3586,25 +4553,27 @@ a.ops-clue-linked:hover {
 }
 
 /* ══ 媒体中心 ══════════════════════════════════════════
-   远端平台（video-canvas）的实时状态，与左邻右舍的「本地台账」不是一类东西：
-   那边是人维护的数据，这里是 Agent 在跑的结果。所以它不挤进四域网格，
-   而是单栏整块（`.ops-body[data-ops-pane='media']` 已是单列）。
-   视觉上沿用同一套白卡 + 发丝线，只多一个「数据带」语法。 */
+   远端平台（video-canvas）的工作台：账本带 → 进行中 → 作品墙 + 详情 → 生成节奏。
+   数据来自远端，不写本地台账；视觉沿用同一套白卡 + 发丝线。
+
+   全高布局：`.ops-body[data-ops-pane='media']` 唯一一行设成 `minmax(0,1fr)`，
+   作品墙自己吃掉余高；窄容器退回页面滚动。 */
 
 .ops-media {
-  display: grid;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  align-content: start;
 }
 
-/* 引导 / 空态卡：一张居中的卡，图标 + 标题 + 说明 + 主按钮。
-   不用「一句灰字 + 一大片空白」—— 那看起来像加载失败，也没有下一步可点。
-   背景跟 Hero 同一道暖色弥散：媒体中心这一屏只有这一块内容，它得顶上
-   Hero 的位置，否则别的视图顶上是一片陶土渐变、到这里突然变成纯白纸，
-   像换了个产品。 */
+/* 引导 / 空态卡：居中一块，图标 + 标题 + 说明 + 主按钮。 */
 .ops-media-intro {
+  min-height: 320px;
   display: grid;
   justify-items: center;
+  align-content: center;
   gap: 8px;
   padding: 40px 24px;
   text-align: center;
@@ -3624,15 +4593,14 @@ a.ops-clue-linked:hover {
   color: var(--ink-muted);
 }
 .ops-media-intro-title {
+  margin: 0;
   font-size: 16px;
   font-weight: 700;
   color: var(--ink);
 }
 .ops-media-intro-desc {
-  /* 用 em 不用 ch：ch 是数字 0 的宽度，中文一个字约等于两个 ch，40ch 只装得下
-     20 个汉字 —— 一句 30 来字的说明被折成两行，断点落在「正在进 / 行的任务」
-     这种词中间。34em ≈ 440px，中文一句一行，英文在词边界折行。 */
   max-width: 34em;
+  margin: 0;
   font-size: 14px;
   line-height: 1.6;
   color: var(--ink-muted);
@@ -3640,96 +4608,181 @@ a.ops-clue-linked:hover {
 .ops-media-intro .ops-acts {
   margin-top: 10px;
 }
-/* 空态卡的「画布感」由 body 的 align-content: stretch 提供（见上），这里只管
-   把内容摆到画布正中。留一个下限，免得窄视口下被压成一条。 */
-.ops-media-intro {
-  min-height: 320px;
-  align-content: center;
-}
 
-/* 顶部两列：余额 1fr / 统计 1.7fr。余额卡比统计卡窄 —— 它只有一个数字和
-   两个动作，给足 1.7fr 会变成一大片空纸。 */
-.ops-media-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+/* 账本带：余额 + 四格统计 + 刷新。 */
+.ops-media-ledger {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+}
+.ops-media-credits {
+  flex: none;
+  display: flex;
+  align-items: center;
   gap: 12px;
+  padding-right: 18px;
 }
-
-/* 统计带：四格等宽，用竖线分隔而不是各自套一个盒子 —— 四个独立小卡会把
-   「同一批数据」读成四件不相干的事。数字在标签之上，扫一眼就是四个数。 */
-.ops-media-stats .ops-media-metrics {
+.ops-media-credits-label {
+  margin-bottom: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.ops-media-credits-value {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: var(--ops-serif);
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ops-media-credits-value small {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+.ops-media-topup {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ops-accent-bg);
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--ops-dur) var(--ops-ease),
+    transform var(--ops-dur) var(--ops-ease);
+}
+.ops-media-topup:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--ops-card));
+}
+.ops-media-topup:active {
+  transform: scale(0.97);
+}
+.ops-media-topup:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ops-media-stats {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
   margin: 0;
+  padding: 0 0 0 4px;
 }
-.ops-media-metrics > div {
+.ops-media-stat {
   min-width: 0;
-  padding: 0 16px;
+  padding: 0 14px;
+  border-left: 1px solid var(--ops-line);
 }
-.ops-media-metrics > div:first-child {
-  padding-left: 0;
-}
-.ops-media-metrics > div:last-child {
-  padding-right: 0;
-}
-.ops-media-metrics > div + div {
-  border-left: 1px solid var(--line);
-}
-.ops-media-metrics dd {
+.ops-media-stat dd {
   margin: 0;
   font-family: var(--ops-serif);
   font-weight: 600;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1.2;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.ops-media-metrics dt {
-  margin-top: 4px;
+.ops-media-stat dt {
+  margin-top: 2px;
   font-size: 12px;
-  /* 设计稿 `.stat dt`（mt.css:413）没有单独行高，继承 1.5 → 18px；写 1.2 会让
-     四格统计带矮 3.6px，卡片高度跟着错。 */
   line-height: 1.5;
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
+.ops-media-refresh {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--ops-line);
+  border-radius: 8px;
+  background: var(--ops-card);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition:
+    border-color var(--ops-dur) var(--ops-ease),
+    background var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease);
+}
+.ops-media-refresh:hover {
+  border-color: var(--accent);
+  background: var(--ops-accent-bg);
+  color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+}
+.ops-media-refresh:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .ops-media-error {
-  margin: 12px 0 0;
+  flex: none;
+  margin: 0;
   font-size: 12px;
   line-height: 1.5;
-  color: var(--ink-muted);
+  color: var(--ops-crit);
+}
+.ops-media-empty-card .ops-empty {
+  margin: 0;
 }
 
-/* 余额卡：标题 + 大数字 + 卡底动作。
-   数字走衬线大字与统计格同一语法，字号大一档（28px）—— 它是这一页唯一
-   可操作的数字（其余是历史统计）。动作贴卡底（margin-top:auto），与右侧
-   更高的统计卡并排时，两张卡的按钮组落在同一条基线上。 */
-.ops-media-balance-value {
-  margin-top: 2px;
-  font-family: var(--ops-serif);
-  font-weight: 600;
-  font-size: 28px;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
+/* 进行中：一条窄带，不是一排卡。 */
+.ops-media-running {
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--ops-line));
+  background: color-mix(in srgb, var(--ops-accent-bg) 52%, var(--ops-card));
+  overflow: hidden;
 }
-.ops-media-balance-acts {
+.ops-media-running-head {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  margin-top: auto;
-  padding-top: 12px;
+  padding: 8px 12px 6px;
 }
-
-/* 进行中：一条队列，不是一排卡。行与行之间只有发丝线 —— 每条任务本来就
-   是同一张表里的一行（状态 / 种类 / 模型 / 进度 / 百分比），套盒子会让
-   队列读成并列的独立事件。
-   5 列固定：状态胶囊 / 种类 / 模型（可伸缩）/ 进度槽 / 百分比。 */
+.ops-media-running-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.ops-media-pulse-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
 .ops-media-tasks {
   margin: 0;
   padding: 0;
@@ -3737,21 +4790,20 @@ a.ops-clue-linked:hover {
 }
 .ops-media-task {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) 160px 48px;
+  grid-template-columns: auto auto minmax(0, 1fr) 150px 42px;
   align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-  color: var(--ink-secondary);
+  gap: 9px;
   min-width: 0;
+  padding: 7px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 12px;
+  color: var(--ink-secondary);
 }
-.ops-media-task:last-child {
-  border-bottom: 0;
+.ops-media-task .ops-chip {
+  height: 22px;
 }
 .ops-media-task-kind {
-  flex: none;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -3760,110 +4812,170 @@ a.ops-clue-linked:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
   color: var(--ink-muted);
 }
-/* 进度条：一条细槽 + 陶土填充，比一个孤零零的百分比更容易判断「跑到哪了」。
-   平台没给进度时槽仍在、只是空着 —— 行高与列宽不随进度有无跳动。 */
 .ops-media-bar {
-  height: 6px;
-  border-radius: var(--theme-radius-full);
-  background: var(--ops-inset-h);
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
   overflow: hidden;
 }
 .ops-media-bar > span {
   display: block;
   height: 100%;
-  background: var(--accent);
   border-radius: inherit;
+  background: var(--accent);
   transition: width var(--ops-dur) var(--ops-ease);
 }
 .ops-media-task-pct {
   text-align: right;
-  font-size: 12px;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* 「刚生成」徽章：压在格子左上角的实心绿 —— 它的底是图不是纸，浅底胶囊在
-   亮图上会看不见，所以这里用实心 + 白字（与图上遮罩同一套例外）。 */
-.ops-media-fresh {
-  position: absolute;
-  left: 6px;
-  top: 6px;
-  background: var(--ops-good);
-  color: #fff;
-}
-
-/* 最近作品：方格流。每个格子固定比例，图与视频同高。 */
-.ops-media-grid {
+/* 作品墙 + 右栏（详情 / 生成节奏）。 */
+.ops-media-layout {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: minmax(0, 1fr) 302px;
+  gap: 14px;
 }
-.ops-media-grid > li {
+.ops-media-wall {
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+  overflow: hidden;
+}
+.ops-media-wall-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ops-media-wall-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.ops-media-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--paper-inset);
+}
+.ops-media-seg button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease);
+}
+.ops-media-seg button:hover {
+  color: var(--ink-secondary);
+}
+.ops-media-seg button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.ops-media-wall-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 9px;
 }
 .ops-media-tile {
   position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
-  border: 0;
-  border-radius: var(--theme-radius-md);
-  /* 媒体底：永远垫在一张图下面，不跟主题走（与图上遮罩同一类例外）。
-     图没加载出来 / poster 不可用时，这一格要读成「这里缺一张图」——
-     用纸色的话它在浅色主题里会整个消失在卡片里。 */
-  background: #222;
+  border: 1px solid transparent;
+  border-radius: 10px;
   overflow: hidden;
+  /* 媒体底：永远垫在图下面，不跟主题走（与图上遮罩同一类例外）。 */
+  background: #241d18;
   cursor: pointer;
-  transition: transform var(--ops-dur) var(--ops-ease);
+  transition:
+    transform var(--ops-dur) var(--ops-ease),
+    border-color var(--ops-dur) var(--ops-ease),
+    box-shadow var(--ops-dur) var(--ops-ease);
 }
 .ops-media-tile:hover {
   transform: translateY(-2px);
+  box-shadow: 0 12px 24px -18px rgb(28 22 18 / 0.55);
 }
-.ops-media-tile img,
-.ops-media-tile video {
-  display: block;
+.ops-media-tile[aria-selected='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.ops-media-tile > img,
+.ops-media-tile > video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  display: block;
   object-fit: cover;
 }
-/* 首帧视频只是缩略图，点击要落到整格的 button 上 */
-.ops-media-tile video {
+.ops-media-tile > video {
   pointer-events: none;
 }
-.ops-media-play {
+.ops-media-tile-play {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.45);
+  background: rgb(0 0 0 / 0.42);
   color: #fff;
+  backdrop-filter: blur(4px);
 }
-/* 设计稿 `.mitem .play .ic`（mt.css:435）是 16px。圆点是 36px，图标小一圈
-   会看着像个句号。 */
-.ops-media-play svg {
-  width: 16px;
-  height: 16px;
-  /* 设计稿 `.mitem .play .ic` 的 2px 左偏移：三角形视觉重心偏左，不补
-     看着像被圆点吞了一半。 */
+.ops-media-tile-play svg {
   margin-left: 2px;
 }
-/* 元信息压在格子底部：渐变压暗 + 白字。放到格子外面单独一行时，8 格网格
-   会多出一倍高度，而且脱离图之后「12/7 0:15」看不出是在说哪一格。
-   渐变与白字不跟主题变 —— 它永远压在一张图上，图可以是任何明度。 */
+.ops-media-tile-badge {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ops-good);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .ops-media-tile-meta {
   position: absolute;
   left: 0;
@@ -3872,157 +4984,187 @@ a.ops-clue-linked:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 18px 8px 6px;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.62), rgb(0 0 0 / 0));
-  font-size: 12px;
-  /* 设计稿 `.m-meta` 没有单独行高，继承 1.5 → 18px。写 1.2 会让元信息带矮
-     3.6px，格子里「日期 / 时长」贴得比设计稿更紧。 */
-  line-height: 1.5;
+  gap: 8px;
+  padding: 20px 8px 6px;
+  background: linear-gradient(to top, rgb(16 12 9 / 0.72), transparent);
   color: #fff;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  font-size: 12px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* 生成节奏：一列一周，每列 7 格（周一在上）。列内用 grid 定死 7 行，行高就是
-   格子高 —— 不用 flex 靠内容撑，缺格（范围外）才不会把这一列压扁。
-   格子在 12→14px 之间挑，太小则一眼糊成一条，看不出节奏。 */
+/* 详情栏。 */
+.ops-media-inspector-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ops-media-inspector {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+  overflow: hidden;
+}
+.ops-media-inspector-preview {
+  position: relative;
+  flex: none;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-inset);
+}
+.ops-media-inspector-preview > img,
+.ops-media-inspector-preview > video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.ops-media-inspector-kind {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ops-card) 90%, transparent);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  backdrop-filter: blur(6px);
+}
+.ops-media-inspector-body {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 10px;
+  overflow: hidden;
+}
+.ops-media-inspector-title {
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ops-media-inspector-meta {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-media-inspector-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.ops-media-inspector-acts .ops-act {
+  flex: 1;
+  justify-content: center;
+}
+.ops-media-inspector-cell {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.ops-media-inspector-cell .ops-media-inspector {
+  flex: none;
+}
+
+/* 生成节奏：紧凑 11px 格。 */
 .ops-media-heat {
+  flex: none;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--ops-card);
+  box-shadow: var(--ops-shadow);
+}
+.ops-media-heat-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ops-media-heat-head h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.ops-media-heat-meta {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ops-media-weeks {
   display: flex;
   gap: 3px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+  overflow: hidden;
 }
 .ops-media-week {
   flex: none;
   display: grid;
-  grid-template-rows: repeat(7, 14px);
+  grid-template-rows: repeat(7, 11px);
   gap: 3px;
 }
 .ops-media-cell {
-  width: var(--ops-media-cell, 14px);
-  height: var(--ops-media-cell, 14px);
-  border-radius: var(--theme-radius-sm);
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
   background: var(--ops-inset-h);
 }
-/* 范围外的补格：整格不渲染（透明），不描边框 —— 描边会在日历左侧形成一条
-   虚线，看起来像是「有数据但为零」。 */
 .ops-media-cell.lv-none {
   background: transparent;
 }
-/* 有数据但当天 0 次：凹槽底色，与「范围外」区分开。 */
-.ops-media-cell.lv-0 { background: var(--ops-inset-h); }
-.ops-media-cell.lv-1 { background: color-mix(in srgb, var(--accent) 24%, var(--ops-card)); }
-.ops-media-cell.lv-2 { background: color-mix(in srgb, var(--accent) 46%, var(--ops-card)); }
-.ops-media-cell.lv-3 { background: color-mix(in srgb, var(--accent) 72%, var(--ops-card)); }
-.ops-media-cell.lv-4 { background: var(--accent); }
-
-/* 右上「近 N 周 · N 次」：和标题同一行的次级元信息。 */
-.ops-media-heat-meta {
-  font-size: 12px;
-  color: var(--ink-muted);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+.ops-media-cell.lv-0 {
+  background: var(--paper-inset);
 }
-
-/* 色阶图例：少 ▢▢▢▢▢ 多，让人知道深浅代表什么。压在日历左下角 —— 靠右
-   时会和右上「近 N 周」挤成同一列注释。 */
+.ops-media-cell.lv-1 {
+  background: color-mix(in srgb, var(--accent) 24%, var(--ops-card));
+}
+.ops-media-cell.lv-2 {
+  background: color-mix(in srgb, var(--accent) 46%, var(--ops-card));
+}
+.ops-media-cell.lv-3 {
+  background: color-mix(in srgb, var(--accent) 72%, var(--ops-card));
+}
+.ops-media-cell.lv-4 {
+  background: var(--accent);
+}
 .ops-media-heat-legend {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 10px;
-  /* 设计稿 `.heat-legend`（mt.css:452）整块是 12px + `--t2`。只给「少 / 多」
-     两个 label 写字号不够：容器自身的行高会撑出 21px，图例条比设计稿高 3px，
-     热力图卡跟着长。 */
+  gap: 3px;
+  margin-top: 8px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--ink-muted);
 }
-.ops-media-legend-label {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-/* 只有色块两侧留白：「少」「多」是裸文字，贴齐左边线才对得上上面的格子列。 */
 .ops-media-heat-legend .ops-media-cell {
-  margin: 0 4px;
-}
-.ops-media-heat-legend .ops-media-cell {
-  --ops-media-cell: 12px;
-}
-
-/* 预览：盖在面板内的层，不接管全屏。 */
-.ops-media-preview {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px;
-  background: rgb(20 16 12 / 0.62);
-}
-.ops-media-preview-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: min(860px, 100%);
-  max-height: 100%;
-  padding: 16px;
-  border-radius: var(--theme-radius-lg);
-  background: var(--paper-elevated);
-  border: 1px solid var(--line);
-  box-shadow: var(--theme-shadow-xl, 0 24px 48px rgb(28 22 18 / 0.24));
-  overflow: hidden;
-}
-.ops-media-preview-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-.ops-media-preview-head .ops-sp {
-  flex: 1;
-}
-.ops-media-preview-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.ops-media-preview-media {
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper-inset);
-  border-radius: var(--theme-radius-md);
-  overflow: hidden;
-}
-.ops-media-preview-media img,
-.ops-media-preview-media video {
-  display: block;
-  max-width: 100%;
-  max-height: 64vh;
-  object-fit: contain;
-}
-.ops-media-preview-meta {
-  flex: none;
-  display: grid;
-  gap: 6px;
-}
-.ops-media-prompt {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ink);
-  max-height: 4.5em;
-  overflow: auto;
-  white-space: pre-wrap;
+  width: 9px;
+  height: 9px;
 }
 
 /* 刷新图标旋转：只在读的时候转，不做常驻动效。 */
@@ -4033,22 +5175,94 @@ a.ops-clue-linked:hover {
   animation: ops-spin 900ms linear infinite;
 }
 
-/* 窄屏：统计带折成两列，预览内边距收窄。 */
-@media (max-width: 760px) {
-  .ops-media-stats .ops-media-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@container (max-width: 900px) {
+  .ops-body[data-ops-pane='media'] {
+    grid-template-rows: auto;
+    align-content: start;
   }
-  .ops-media-preview {
+  .ops-media {
+    height: auto;
+  }
+  .ops-media-ledger {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .ops-media-credits {
+    width: 100%;
+    justify-content: flex-start;
+    padding-right: 36px;
+  }
+  .ops-media-refresh {
+    position: absolute;
+    right: 14px;
+    top: 12px;
+    margin-left: 0;
+  }
+  .ops-media-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 10px;
+    padding-left: 0;
+  }
+  .ops-media-stat:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .ops-media-layout {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ops-media-wall {
+    overflow: visible;
+  }
+  .ops-media-wall-grid {
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+  .ops-media-wall-grid .ops-media-tile {
+    aspect-ratio: 4 / 3;
+  }
+  .ops-media-inspector-col {
+    flex-direction: column;
+  }
+  .ops-media-inspector {
+    flex: none;
+  }
+}
+@container (max-width: 600px) {
+  .ops-media-ledger {
     padding: 12px;
   }
-  /* 物料行折叠：描述框掉到文件名下面占满整行。四列在窄屏里会把文件名挤成
-     三四个字宽，描述框也被压到 180px 的下限以下。 */
-  .ops-mat-row {
-    grid-template-columns: 16px 32px minmax(0, 1fr);
+  .ops-media-credits-value {
+    font-size: 22px;
   }
-  .ops-mat-row .ops-mat-note {
-    grid-column: 3;
-    width: 100%;
+  .ops-media-task {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'pill model pct'
+      'bar bar bar';
+    row-gap: 6px;
+  }
+  .ops-media-task .ops-chip {
+    grid-area: pill;
+  }
+  .ops-media-task-kind {
+    display: none;
+  }
+  .ops-media-task-model {
+    grid-area: model;
+    color: var(--ink-secondary);
+  }
+  .ops-media-bar {
+    grid-area: bar;
+  }
+  .ops-media-task-pct {
+    grid-area: pct;
+  }
+}
+@container (max-width: 520px) {
+  .ops-settings-scan-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -4656,23 +5870,115 @@ a.ops-clue-linked:hover {
    （每列 95px，输入框里只剩「8」）。
 
    全部收到文件末尾，与上面 520 块同一个理由：覆盖规则必须晚于被覆盖的规则。 */
-@container (max-width: 860px) {
-  /* 设计稿 `.media-top`（mt.css:585，860 断点）：两张卡上下叠。 */
-  .ops-media-top {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @container (max-width: 520px) {
-  /* 设计稿 `.task-row`（mt.css:592-594）：进度槽整列去掉，宽度让给模型名。
-     留着槽位的话模型列被压到 0px —— 截图里只剩「视频」「图片」两个词。 */
-  .ops-media-task {
-    grid-template-columns: auto auto minmax(0, 1fr) 48px;
-  }
-  .ops-media-task .ops-media-bar {
-    display: none;
-  }
   /* 390 下三列每格只剩 ~95px，数字一多就看不见自己打的是什么。 */
   .ops-settings-scan-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ── 物料图片编辑弹窗 ────────────────────────────────────── */
+.ops-form.ops-image-edit {
+  max-width: 560px;
+}
+.ops-image-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 520 / 340;
+  border: 1px solid var(--ops-line);
+  border-radius: var(--theme-radius-md);
+  background: var(--paper-inset);
+  overflow: hidden;
+}
+.ops-image-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ops-image-stage-msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.ops-image-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ops-image-sliders {
+  display: grid;
+  gap: 8px;
+}
+.ops-image-range {
+  display: grid;
+  grid-template-columns: 56px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+}
+.ops-image-range-label {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-image-range input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.ops-image-range-value {
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ops-mat-card-edit {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ops-card) 92%, transparent);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(28 22 18 / 0.16);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--ops-dur) var(--ops-ease),
+    color var(--ops-dur) var(--ops-ease),
+    transform var(--ops-dur) var(--ops-ease);
+}
+.ops-mat-card:hover .ops-mat-card-edit,
+.ops-mat-card:focus-within .ops-mat-card-edit {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ops-mat-card-edit:hover {
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+.ops-sku-round-tool.edit {
+  right: 46px;
+}
+.ops-sku-round-tool.edit:hover {
+  color: var(--accent);
 }

@@ -254,7 +254,10 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
    自定义脑洞）。先读 `../aigc-video/SKILL.md` —— 它是风格路由表；定下风格后按它指的那份
    规范工作，**分镜、台词格式、硬门控都在那份规范里**，这里不重复第二套。
    **风格名不另立 plan 字段**：它体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。
-   拿不准风格就问一句，别自己挑 —— 挑错等于整条重做。
+   用户 / 题面没点名风格时**自己判**：读 `../aigc-video/SKILL.md` §1.1 —— 先按卖点与素材筛出
+   可行候选，再按 `ops list hit` 里同平台爆款的 `style` 权重排序（`role` / `partner`、30 天内、
+   样本 ≥3），把选择依据写进 `ops/assets/<assetId>/direction.md`。只有「有人在场且判据与权重
+   打架」才问一句，无人值守按 §1.1 直接选。
    然后按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场）。
 3. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
    有真实物料时优先拼**素材覆盖拼图**（本地 sharp 拼，零积分，`visual-director.md` §六有代码），

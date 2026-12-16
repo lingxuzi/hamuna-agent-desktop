@@ -251,6 +251,7 @@ function renderRows(
             <span className="t">
               <span className="ttl">
                 <strong>{row.title}</strong>
+                {row.skuName && <span className="ops-form-chip">{row.skuName}</span>}
                 {row.form && (
                   <span className="ops-form-chip">
                     {formLabel(t, row.form)}

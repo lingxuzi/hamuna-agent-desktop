@@ -39,7 +39,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 0. Intake 物料入库 | `ops-intake` | — | ✅ 已闭合（`4052ab47`） |
 | 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验） |
 | 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
-| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补） |
+| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；真跑未验） |
 | 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频四种风格进模板）<br>✅ 增量：商品优势先行（2026-12-14，卖点分析 → 卖点长进剧情与场景） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
 | 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条<br>**G6d** 发布后没有完整消费与自互动，「发出去」就结束了 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验）<br>🚧 G6d（2026-12-08，文档闭合，真页未验） |
@@ -71,6 +71,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「新开一轮需要检查旧轮次是否完成，如果未完成必须询问用户是否要 drop 还是继续」。判据只能落在 `conclusion` + `blockedOn`（run 没有 status 字段）。落点：`ops-pipeline`「每一轮是一张 run」新增三路分支（补写 / 问人 / 无人值守不新开不作废）+ 「作废不是 `remove run`」；sino `CLAUDE.md` 加同一道闸。详见下方 G34 条目。 |
 | **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
 | **G41** | Sino 工作区共用一个同名 KB；物料上传不进资料库；重传无精确替换 | 🚧 进行中（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） | 用户 2026-12-15 三项决定：① 每个工作区独立空 KB ② 文本类物料上传自动写入 ③ 同来源重传精确清理替换（不留旧实体/关系）。落点：`src/server/kb/{kb-schema,kb-merge,kb-store,kb-service}.ts`、`src/server/kb-ingest.ts`、`src/server/kb-relations.ts`、`src/renderer/api/kbClient.ts`、`src/renderer/components/ops/materialKbSync.ts`、`OpsMaterials.tsx`、`OpsWizard.tsx`、`useAddWorkspace.ts`。详见下方 G41 条目。 |
+| **G42** | 选题输入没有 SKU，角度落不到真实产品卖点 | 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；真跑未验） | 用户 2026-12-16 要求 Agent 在选题时读取 SKU 数据用于确定要宣传内容。落点：`src-tauri/src/ops_store.rs`（`OpsTopic.sku_id` + 存在性校验 + 删除 SKU 清引用）、`src/shared/ops.ts`、`src/cli/hamuna.ts`（`--sku-id`）、`src/shared/ops-derive.ts`（`skuName`）、`OpsForms.tsx`（SKU 下拉）、`OpsCards.tsx`（卡片显示 SKU）、`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（开工先读 `ops list sku --json`、落台账写 `--sku-id` + `--note` 写卖点、不编卖点 / 不把本地路径塞 `--ref`）、`05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md`。详见下方 G42 条目。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
 
@@ -760,6 +761,21 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 **验证方式**：在 App 运行、抖音 / 小红书登录态在的情况下重跑同一轮，三个方向里至少一个
 能拿到两条独立证据（含用户原话），且 `--note` 三样齐全。拿不到就说明通道设计还是错的。
 
+### G42 · 选题输入没有 SKU 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；真跑未验）
+
+**故障模式**：选题只看热点 / 对标 / 线索 / 存量 / 时令，不读 `skus`。Agent 能挑出一个「值得做」的角度，却落不到具体产品：不知道这条要宣传哪个 SKU、卖点是什么、有没有可用图片。下游 `ops-produce` 只能重新猜，或者把通用卖点当成产品事实。
+
+**改法**：
+
+- 数据层：`OpsTopic` 新增 `skuId: Option<String>`（TS `OpsTopic.skuId`）；`upsert_topic` 校验 id 存在于 `skus`，删除 SKU 时清空所有指向它的 `topic.sku_id`。
+- CLI：`hamuna ops add/update topic --sku-id <skus[].id>`；`OPS_FIELDS.topic` 映射 `skuId`；`bundled-skills/hamuna-cli/SKILL.md` 同步说明。
+- 面板：`TopicForm` 用 `CustomSelect` 选 SKU（含「不指定 SKU」）；`deriveTopicView` 派生 `skuName`，选题卡片显示 SKU 名称。
+- 文档：`ops-topic/SKILL.md` 开工先读 `hamuna ops list sku --json`，新增「SKU：这条要宣传什么」，落台账写 `--sku-id`，`--note` 写卖点原文，不编卖点 / 不把本地路径写进 `--ref`；`05-OPS.md` 记录 `skuId` 反指与删除清引用。
+
+**为什么是 🚧**：结构化字段、CLI、面板与文档已落，要等一轮真实选题跑完，看 `--sku-id` 是否真的带上主 SKU、卖点只引用原文，才能判闭合。
+
+**与 H9b 的关系**：同在 Topic 段，H9b（需求门取证降级链）仍是最靠前的未闭合项；G42 是用户 2026-12-16 点名的增量，不改变 H9b 的优先级。
+
 ### G32 · 对标爆款从「拆解」承接进「改写重生成」🚧 进行中（2026-12-09，文档闭合、真跑未验）
 
 **用户原话**：「选题还可以直接改写对标账号内容，加入对标账号爆款内容提取，包括图文 + 视频。
@@ -1422,6 +1438,34 @@ Agent 只有两个选：留在 `draft`（面板显示还在做，下一轮会再
 - 「主打卖点占前 10 秒」与古代 / 外星人的段 1 职责（商品钩子 / 叫停）**可能撞车**：
   段 1 同时要承担钩子和卖点展示时，谁优先没定 —— 真跑时按风格的段 1 职责优先，
   卖点前置到段 2。
+
+### 2026-12-15 · 增量：脑洞分支接入 omniailab-ai-director 导演层
+
+**当时的断点**：`omniailab-ai-director` v2.4.0 已整包随模板（2026-12-15 提交），
+但只有 `CLAUDE.md` 目录树提到它 —— `aigc-video` 的脑洞分支没有任何一处指向它。
+结果是镜头 / 布光 / 表演 / 站位全靠 Agent 临场编：写「悲伤地」得到死脸，
+每段只看景别不换角度，多人戏每镜重新掷一次站位。
+
+**决定**：只把**导演能力**接到脑洞分支，不接它的 P0–P6 流程与 OmniAiLab 画布。
+新增一份薄接法 `director-brainhole.md`，把六层能力改写到 **30s = 3 段 ×（2–3 镜）**、
+`hamuna vc`（10-12s / 段）与 `video_aigc` plan schema 上；细节一律指回包内原文档
+（判据只有一份，不抄 20 位导演预设 / 33 套布光 / 16 段块序）。明确写「不要通读
+`omniailab-ai-director/SKILL.md`」—— 123KB 会挤掉带货硬门控，且它的确认门在 sino 跑不通。
+
+**落点**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `agent-templates/sino/.claude/skills/aigc-video/references/director-brainhole.md` | 新增：导演取向一句话 / 机位布光结果语言 / 段内受控多镜 6–10 镜 / 单镜情绪引擎 / 表演任务法 / 站位基线 / 提示词铁律 / 导演层自检 |
+| `agent-templates/sino/.claude/skills/aigc-video/references/style-brainhole.md` | §1.2 指向导演层；§3 段内 2–3 镜与情绪节拍；§5 备选脑洞带导演取向；§6 防崩硬锁 + 正向锁定 / 一套光 / 站位 / 表演任务；§7 自检 + 导演层 |
+| `scripts/sino-template-references.unit.test.ts` | 出处登记册加 `omniailab-ai-director`；新增一条断言（只取接缝不整包、关键导演能力落到 30s 约束、不许抄导演预设副本、脑洞规范指得到） |
+
+**残留 / 未验**：
+
+- 没真跑过一轮脑洞带货：受控多镜在单条 10s 生成里能不能稳定切 2–3 镜、相邻镜换景别后
+  人物 / 商品是否还锁得住，只在契约层面成立。
+- 许可注意：包内 `LICENSE` 是 MIT，但多数 md 文件头写了「未经授权禁止复制、传播或二次分发」。
+  本文件是**改写**不是逐字搬运；对外分发前仍需确认以哪份为准。
 
 ---
 

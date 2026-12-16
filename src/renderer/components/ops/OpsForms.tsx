@@ -19,6 +19,7 @@ import type {
   OpsAsset,
   OpsContentForm,
   OpsReview,
+  OpsSku,
   OpsTopic,
 } from '../../../shared/ops';
 import { OPS_ASPECTS, canPublishFormTo } from '../../../shared/ops';
@@ -166,6 +167,7 @@ export function TopicForm({
   workspace,
   initial,
   runId,
+  skus,
   onClose,
   onDone,
 }: DialogProps & {
@@ -177,6 +179,7 @@ export function TopicForm({
    * 编辑态忽略它：一条选题属于哪一轮是当初那轮的判断，改标题不该顺手搬家。
    */
   runId?: string;
+  skus: OpsSku[];
   onDone: (message: string) => void;
 }) {
   const { t } = useTranslation('chat');
@@ -184,6 +187,7 @@ export function TopicForm({
   const [platform, setPlatform] = useState<SocialPlatformId>(initial?.platform ?? 'xiaohongshu');
   const [angle, setAngle] = useState(initial?.angle ?? '');
   const [note, setNote] = useState(initial?.note ?? '');
+  const [skuId, setSkuId] = useState(initial?.skuId ?? '');
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' });
 
   // 角度是必填：`ops-produce` 拿它定开头钩子，空着 Agent 只能重新猜一遍。
@@ -203,6 +207,7 @@ export function TopicForm({
         platform,
         angle: angle.trim(),
         note: note.trim(),
+        skuId: skuId || null,
         // 新建走默认值（idea / manual），编辑也不动这两个 —— 状态切换在
         // 列表行上做，来源由打这条选题的入口（热点 / 对标 / 手动）负责。
         ...(!initial && runId ? { runId } : {}),
@@ -219,6 +224,17 @@ export function TopicForm({
         <input className="ops-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
       </Field>
       <PlatformSelect label={t('ops.form.topic.platform')} value={platform} onChange={setPlatform} />
+      <Field label={t('ops.form.topic.sku')}>
+        <CustomSelect
+          value={skuId}
+          onChange={setSkuId}
+          placeholder={t('ops.form.topic.noSku')}
+          options={[
+            { value: '', label: t('ops.form.topic.noSku') },
+            ...skus.map((sku) => ({ value: sku.id, label: sku.name })),
+          ]}
+        />
+      </Field>
       <Field label={t('ops.form.topic.angle')}>
         <textarea className="ops-input" rows={2} value={angle} onChange={(e) => setAngle(e.target.value)} placeholder={t('ops.form.topic.anglePh')} />
       </Field>

@@ -206,6 +206,23 @@ interface GitignoreResult {
  * at runtime — the JSDoc above is the source-of-truth for which methods
  * are safe to call when the hook was instantiated with `null`.
  */
+export interface ImageEditOps {
+  /** 顺时针旋转角度，90 的倍数 */
+  rotate: number;
+  flipHorizontal: boolean;
+  flipVertical: boolean;
+  /** 缩放百分比，100 = 原尺寸 */
+  scale: number;
+  /** 色温 -100（冷）..100（暖） */
+  temperature: number;
+  /** 亮度 -100..100 */
+  brightness: number;
+  /** 对比度 -100..100 */
+  contrast: number;
+  /** 饱和度 -100..100 */
+  saturation: number;
+}
+
 export interface WorkspaceFileService {
   /** [requires workspace] Import base64-encoded files into `<workspace>/<targetDir>/`. */
   importBase64Files(args: {
@@ -217,6 +234,8 @@ export interface WorkspaceFileService {
     sourcePaths: string[];
     targetDir: string;
     autoRename?: boolean;
+    /** 仅对图片生效：超过该最长边时先缩放再落盘（传 1920 = 1080p）。 */
+    maxImageEdge?: number;
   }): Promise<CopyResult>;
   /** [requires workspace] Copy WORKSPACE-RELATIVE paths to another dir inside
    *  the same workspace (tree copy/paste). Collisions auto-rename. */
@@ -300,6 +319,9 @@ export interface WorkspaceFileService {
    *  panel once a folder holds more than a handful of photos. Rejects for
    *  non-image / oversized / undecodable files; callers fall back to a type icon. */
   readThumbnail(args: { path: string; size?: number }): Promise<{ dataUrl: string }>;
+  /** [requires workspace] 旋转 / 翻转 / 缩放 / 调色后原地写回图片文件。
+   *  仅支持 jpg/jpeg/png/webp；处理与落盘都在 Rust，避免大图经 IPC 往返。 */
+  editImage(args: { path: string; ops: ImageEditOps }): Promise<void>;
   /** [workspace-free] Read an absolute local file as a Blob URL (for image preview). */
   readLocalFileAsBlobUrl(args: { fullPath: string; workspace?: string | null }): Promise<BlobUrlHandle>;
   /** [requires workspace] Save edited content back to a workspace file.
@@ -371,13 +393,14 @@ export function useWorkspaceFileService(workspacePath: string | null): Workspace
   );
 
   const copyPaths: WorkspaceFileService['copyPaths'] = useCallback(
-    async ({ sourcePaths, targetDir, autoRename }) => {
+    async ({ sourcePaths, targetDir, autoRename, maxImageEdge }) => {
       const ws = requireWorkspace();
       return invokeIfTauri<CopyResult>('cmd_workspace_copy_paths', {
         workspace: ws,
         sourcePaths,
         targetDir,
         autoRename,
+        maxImageEdge,
       });
     },
     [requireWorkspace, invokeIfTauri],
@@ -681,6 +704,14 @@ export function useWorkspaceFileService(workspacePath: string | null): Workspace
     [requireWorkspace, invokeIfTauri],
   );
 
+  const editImage: WorkspaceFileService['editImage'] = useCallback(
+    async ({ path, ops }) => {
+      const ws = requireWorkspace();
+      await invokeIfTauri<void>('cmd_workspace_edit_image', { workspace: ws, path, ops });
+    },
+    [requireWorkspace, invokeIfTauri],
+  );
+
   const readLocalFileAsBlobUrl: WorkspaceFileService['readLocalFileAsBlobUrl'] = useCallback(
     async ({ fullPath, workspace }) => {
       const result = await downloadLocalFile({ fullPath, workspace });
@@ -789,6 +820,7 @@ export function useWorkspaceFileService(workspacePath: string | null): Workspace
       checkPaths,
       readFileAsBlobUrl,
       readThumbnail,
+      editImage,
       readLocalFileAsBlobUrl,
       saveFile,
       readClaudeMd,
@@ -828,6 +860,7 @@ export function useWorkspaceFileService(workspacePath: string | null): Workspace
       checkPaths,
       readFileAsBlobUrl,
       readThumbnail,
+      editImage,
       readLocalFileAsBlobUrl,
       saveFile,
       readClaudeMd,

@@ -2078,6 +2078,7 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   if (route === 'ops/read') return await api.handleOpsRead(payload as Parameters<typeof api.handleOpsRead>[0]);
   if (route === 'ops/settings') return await api.handleOpsSettings(payload as Parameters<typeof api.handleOpsSettings>[0]);
   if (route === 'ops/upsert') return await api.handleOpsUpsert(payload as Parameters<typeof api.handleOpsUpsert>[0]);
+  if (route === 'ops/analyze-text') return await api.handleOpsAnalyzeText(payload as Parameters<typeof api.handleOpsAnalyzeText>[0]);
   if (route === 'ops/delete') return await api.handleOpsDelete(payload as Parameters<typeof api.handleOpsDelete>[0]);
 
   // IM runtime commands. send-media + wake are session-scoped (require an

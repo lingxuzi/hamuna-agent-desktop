@@ -63,6 +63,7 @@ function stateWithHits(): OpsState {
         comments: 85,
         deconstruction: '选题：做减法；钩子：数字 + 反常识',
         copyAnalysis: '标题公式：数字 + 反常识 —— 可套到任何「做减法」的题材',
+        style: 'brainhole',
         sampledAt: '2026-12-11T22:05:00+08:00',
         createdAt: '2026-12-11T22:05:00.000Z',
         updatedAt: '2026-12-11T22:05:00.000Z',

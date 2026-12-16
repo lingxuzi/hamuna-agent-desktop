@@ -177,8 +177,13 @@ describe('OpsMediaCenter', () => {
     render(<OpsMediaCenter />);
     await waitFor(() => expect(screen.getAllByRole('button', { name: /newer|older/ })).toHaveLength(2));
 
-    const srcs = Array.from(document.querySelectorAll<HTMLImageElement>('img')).map((el) => el.getAttribute('src'));
-    expect(srcs).toContain('https://canvas.example.com/files/a?v=poster');
+    const posters = Array.from(document.querySelectorAll<HTMLVideoElement>('video')).map((el) =>
+      el.getAttribute('poster'),
+    );
+    const srcs = Array.from(document.querySelectorAll<HTMLImageElement>('img')).map((el) =>
+      el.getAttribute('src'),
+    );
+    expect(posters).toContain('https://canvas.example.com/files/a?v=poster');
     expect(srcs).toContain('https://canvas.example.com/files/b?v=thumb');
   });
 

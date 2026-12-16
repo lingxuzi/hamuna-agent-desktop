@@ -2393,6 +2393,42 @@ describe('hamuna CLI operations ledger', () => {
     expect(body.item).not.toHaveProperty('noteSource');
   });
 
+  it('adds a sku with repeatable --image, --text-files and --text', () => {
+    const { flags } = parseArgs([
+      '--name', '折叠桌-胡桃木',
+      '--image', 'ops/materials/1.jpg',
+      '--image', 'ops/materials/2.jpg',
+      '--text-files', 'ops/materials/spec.md',
+      '--text', '尺寸 120×60',
+      '--text', '承重 50kg',
+    ]);
+    const body = buildRequestBody('ops', 'add', ['sku'], flags) as { item: Record<string, unknown> };
+    expect(body.item).toEqual({
+      kind: 'sku',
+      name: '折叠桌-胡桃木',
+      images: ['ops/materials/1.jpg', 'ops/materials/2.jpg'],
+      textFiles: ['ops/materials/spec.md'],
+      texts: ['尺寸 120×60', '承重 50kg'],
+    });
+  });
+
+  it('updates a sku by its natural key without --id', () => {
+    const { flags } = parseArgs([
+      '--name', '折叠桌-胡桃木',
+      '--text', '承重 50kg',
+    ]);
+    const body = buildRequestBody('ops', 'update', ['sku'], flags) as { item: Record<string, unknown> };
+    expect(body.item).toEqual({
+      kind: 'sku',
+      name: '折叠桌-胡桃木',
+      texts: ['承重 50kg'],
+    });
+  });
+
+  it('keeps a single --text a string for browser / tts callers', () => {
+    expect(parseArgs(['--text', 'Sign in']).flags.text).toBe('Sign in');
+  });
+
   it('refuses a topic whose --angle is blank, not just missing', () => {
     // 数据里有三条空 angle 的选题：CLI 只查「flag 出现过」，`--angle ""` 就过了，
     // 而 ops-produce 靠这句话定开头钩子 —— 空串让它重新猜一遍。
@@ -2461,6 +2497,18 @@ describe('hamuna CLI operations ledger', () => {
     }) as { item: Record<string, unknown> };
 
     expect(body.item.runId).toBe('run-1a2b3c4d');
+  });
+
+  it('a topic points at the SKU it promotes', () => {
+    const body = buildRequestBody('ops', 'add', ['topic'], {
+      title: '一条选题',
+      platform: 'douyin',
+      angle: '专业解读：这一点没人说清',
+      runId: 'run-1a2b3c4d',
+      skuId: 'sku-1a2b3c4d',
+    }) as { item: Record<string, unknown> };
+
+    expect(body.item.skuId).toBe('sku-1a2b3c4d');
   });
 
   it('refuses a new topic with no run and names the runs that do exist', () => {

@@ -286,7 +286,7 @@ hamuna ops list topic                             # 只看某一类
 hamuna ops list --attention                       # 只列「现在卡在人那儿」的：待采纳修订 / 待升级规则 / 待开工选题 / 待回复问价 / 待回读核实 / 制作失败 / 停住的轮次
 hamuna ops list --attention --json                # 同上，结构化；`data.attention` 是派生列表，不进台账
 hamuna ops settings --json                        # 本工作区生效设置（autoRun / 自动复盘 / 抓评论 / 判线索模型 opsModel + clueHints + commentScan.windowDays / 爆款门槛 viralThreshold）
-hamuna ops add topic --title "标题" --platform douyin --run-id run-1a2b3c4d --angle "专业解读：这一点没人说清" --tag 热点 --ref "https://www.douyin.com/video/xxxxxxxx" --source hotspot
+hamuna ops add topic --title "标题" --platform douyin --run-id run-1a2b3c4d --sku-id sku-1a2b3c4d --angle "专业解读：这一点没人说清" --tag 热点 --ref "https://www.douyin.com/video/xxxxxxxx" --source hotspot
 hamuna ops update topic --id topic-1a2b3c4d --status produced
 hamuna ops remove topic --id topic-1a2b3c4d
 hamuna ops add asset --title "标题" --platform douyin --body-file script.md --progress 60 \
@@ -354,8 +354,11 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
     --likes 5600 --saves 320 --comments 85 \
     --deconstruction-file /tmp/hit-decon.md \
     --copy-analysis-file /tmp/hit-copy.md \
+    --style brainhole \
     --sampled-at "2026-12-11T22:05:00+08:00"
 ```
+
+`--style` 标这条爆款的视频风格：`talking-head` / `alien-science` / `ancient-absurd` / `brainhole` / `other`。
 
 `--origin benchmark` 必须同时给 `--benchmark-id`（store 会拒），否则一条线索看不出该回谁。
 `--source-url` 填那条**作品**的链接；获客线索按采集时间只留 3 天，`qualified` 之后不清。
@@ -368,6 +371,9 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 **`ops add topic` 必须带 `--run-id`，且它必须指向真的存在的 run。** CLI 写之前会读一次台账
 校验，store 也会拒；报错里直接列出最近几轮的 id。没有可挂的轮次就先 `ops add run` ——
 一条不属于任何一轮的选题在面板的轮次视图里永远不出现，而台账本身看不出异常。
+
+**`--sku-id` 指向这条选题要宣传的 SKU（`skus[].id`）。** 传不存在的 id 会被 store 拒；
+不传 = 纯内容 / 还没定。
 
 `--run-source` 的 `metric` 是**当时的原文**（`"5633 赞"`、`"热度 86000"`），不是解析出来的数字：
 同一个字段在不同平台是不同的量，写成数字就得回答「是哪种」。`kind` 由 store 从 url 派生，
@@ -435,6 +441,12 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 **物料同样按 `--path` 定位。** `hamuna ops update material --path ops/materials/1.jpg --note "…"`
 直接落在同一条上，`add` 同路径也会合并。`fileName` 从路径末段推、`noteSource` 由写入门
 （面板 = `user` / 我这扇门 = `agent`）决定，两个都不能传。
+
+**SKU 按 `--name` 定位，一个 SKU 可以挂多张图片和多段文本。**
+`hamuna ops add sku --name "折叠桌-胡桃木" --image ops/materials/1.jpg --image ops/materials/2.jpg --text "尺寸 120×60" --text "承重 50kg"`。
+`--image` / `--text` 都可重复；同一张图片只能属于一个 SKU（store 会拒冲突）。
+选题用 `--sku-id <skus[].id>` 指向要宣传的 SKU（store 会拒不存在的 id）；删除 SKU 时
+台账会清空所有指向它的 `skuId`。
 
 | 字段 | 取值 |
 |---|---|

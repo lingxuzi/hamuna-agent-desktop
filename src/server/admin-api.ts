@@ -3986,6 +3986,19 @@ export async function handleOpsUpsert(payload: {
   return wrapMgmtResponse(resp);
 }
 
+export async function handleOpsAnalyzeText(payload: {
+  text?: unknown;
+}): Promise<AdminResponse> {
+  const text = typeof payload.text === 'string' ? payload.text : '';
+  if (!text.trim()) return { success: false, error: 'text is required' };
+  try {
+    const { analyzeSkuText } = await import('./ops-sku-text');
+    return { success: true, data: await analyzeSkuText(text) };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function handleOpsDelete(payload: {
   workspace?: string;
   kind: OpsItemKind;

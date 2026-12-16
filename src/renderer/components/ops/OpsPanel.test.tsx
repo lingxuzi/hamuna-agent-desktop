@@ -526,6 +526,17 @@ describe('OpsPanel', () => {
     state.topics = [];
     state.assets = [];
     state.reviews = [];
+    state.skus = [
+      {
+        id: 'sku-1',
+        name: '折叠桌-胡桃木',
+        images: [],
+        textFiles: [],
+        texts: [],
+        createdAt: '2026-11-10T00:00:00.000Z',
+        updatedAt: '2026-11-10T00:00:00.000Z',
+      },
+    ];
     mocks.invoke
       .mockResolvedValueOnce(state)
       .mockResolvedValueOnce({ state, id: 'topic-new' });
@@ -535,6 +546,8 @@ describe('OpsPanel', () => {
     await screen.findByRole('dialog', { name: '新建选题' });
     await user.type(screen.getByLabelText('标题'), '夜间补光第二招');
     await user.type(screen.getByLabelText('切入角度'), '只讲一件最便宜的事');
+    await user.click(screen.getByLabelText('宣传 SKU'));
+    await user.click(screen.getByRole('button', { name: '折叠桌-胡桃木' }));
     await user.click(screen.getByRole('button', { name: '保存' }));
 
     await waitFor(() => {
@@ -543,6 +556,8 @@ describe('OpsPanel', () => {
       const [, args] = upsert as unknown as [string, { item: Record<string, unknown> }];
       // 不写 runId 的话这条会掉到「不属于任何轮次」，下一轮打开面板就找不到了。
       expect(args.item.runId).toBe('run1');
+      // SKU 走专门字段，不再混在 --note 文本里。
+      expect(args.item.skuId).toBe('sku-1');
       expect(args.item.id).toBeUndefined();
     });
   });

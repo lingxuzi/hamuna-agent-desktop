@@ -21,7 +21,10 @@ import { describe, expect, it } from 'vitest';
 // 2026-12-11 起）、用户沉淀（sino 工作区 `memory/topics/`
 // 里产品拥有者给的运营规范 —— `launch-standard.md` 的出处，2026-12-11 起）、
 // 随包 skill `marketing-ad-skill`（本仓库 `bundled-skills/marketing-ad-skill/`，运行期
-// seed 到 `~/.hamuna/skills/marketing-ad-skill`；口播创作判据的出处，2026-12-14 起）。
+// seed 到 `~/.hamuna/skills/marketing-ad-skill`；口播创作判据的出处，2026-12-14 起）、
+// `omniailab-ai-director` v2.4.0（OmniAiLab，MIT，整包随模板在
+// `agent-templates/sino/.claude/skills/omniailab-ai-director/`；aigc-video 脑洞分支的
+// 导演层出处，2026-12-15 起）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -80,11 +83,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / omniailab-ai-director）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|omniailab-ai-director/);
     }
   });
 
@@ -109,6 +112,7 @@ describe('sino 方法论文件的出处', () => {
       'aigc-video/references/style-alien-science.md',
       'aigc-video/references/style-ancient-absurd.md',
       'aigc-video/references/style-brainhole.md',
+      'aigc-video/references/director-brainhole.md',
     ]) {
       // join() 用平台分隔符：Windows 上是 `\`，写死 `/` 会让这条断言在 Windows
       // 上永远为 false（2026-12-11 实测），把「文件在不在」的守卫变成常红噪音。
@@ -572,6 +576,21 @@ describe('sino 方法论文件的出处', () => {
     expect(produce).toMatch(/风格先行/);
     // 风格名不进 plan（schema 不许加字段），它体现在每段 prompt 的锚点里。
     expect(produce).toMatch(/风格名不另立 plan 字段/);
+    // 没有触发词时按选题筛候选 + 爆款 style 权重排序；权重只在可行候选内排、不留探索位。
+    expect(body).toContain('1.1 没点名风格时');
+    expect(body).toContain('爆款权重排序');
+    expect(body).toContain('不留探索位');
+    expect(body).toContain('direction.md');
+    const bm = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(bm).toContain('--style');
+    for (const style of ['talking-head', 'alien-science', 'ancient-absurd', 'brainhole', 'other']) {
+      expect(bm, style).toContain(style);
+    }
+    // 风格判选与打标都是 Agent 自动做：produce 指向 §1.1，拆解顺手标 style。
+    expect(produce).toContain('§1.1');
+    expect(bm).toContain('自动判');
+    const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('--style');
   });
 
   it('自定义脑洞是带货版、按 30s 写 —— 原短剧规范不许原样搬', () => {
@@ -597,10 +616,60 @@ describe('sino 方法论文件的出处', () => {
     // 有人 / 无人值守两档都要写清：无人值守不能停在「等人回答」。
     expect(body).toContain('无人值守');
     expect(body).toMatch(/自审/);
+    // 原规范的「人物小传 + 故事梗概」要保留（写在创意摘要，不占 plan 字段）；
+    // 对标分析不重复做 —— 选题阶段已经做过。
+    expect(body).toContain('人物小传');
+    expect(body).toContain('故事梗概');
+    expect(body).not.toContain('ops-benchmark-analysis');
+    // 动笔前先判整体产品优势；台词要说人话、禁广告口号、数字必带单位。
+    expect(body).toContain('整体优势');
+    expect(body).toContain('说人话，不背广告词');
+    expect(body).toContain('每个数字都带单位');
+    // 剧本生成后必须用 shuorenhua 优化整份剧本和台词。
+    expect(body).toContain('shuorenhua');
     // 路由表与 frontmatter 都要能指到这份文件。
     const router = readFileSync(join(SKILLS_ROOT, 'aigc-video/SKILL.md'), 'utf8');
     expect(router).toContain('references/style-brainhole.md');
     expect(router).toContain('自定义脑洞创意');
+  });
+
+  it('脑洞分支接上 omniailab-ai-director 导演层 —— 只取接缝、不整包加载、不抄预设副本', () => {
+    // omniailab-ai-director 是 19MB / 748 文件的第三方完整流程（P0–P6 + OmniAiLab 画布）。
+    // 接进 30s 脑洞带货时只有导演能力有用：整包读 SKILL.md（123KB）会挤掉带货硬门控，
+    // 它自己的确认门和 OmniAiLab P6 在 sino 里又跑不通。所以脑洞分支只留一份薄接法：
+    // 30s 三段下的分镜 / 情绪 / 表演 / 站位 / 提示词铁律，细节指回包内文档。
+    const body = readFileSync(
+      join(SKILLS_ROOT, 'aigc-video/references/director-brainhole.md'),
+      'utf8',
+    );
+    expect(body).toMatch(/方法论来源/);
+    expect(body).toContain('omniailab-ai-director');
+    // 禁止整包加载；细节指回包内原文档（判据只有一份，不抄副本）。
+    expect(body).toMatch(/不要通读/);
+    expect(body).toContain('CAMERA-LIGHT SKILL.md');
+    expect(body).toContain('PROMPT-DOCTRINE SKILL.md');
+    expect(body).toContain('shot-emotion-engine.md');
+    expect(body).toContain('BLOCKING SKILL.md');
+    // 它真的把导演能力落到了 30s × 10s 的生成约束上，而不是复述第三方流程。
+    expect(body).toContain('受控多镜');
+    expect(body).toContain('6–10 镜');
+    expect(body).toContain('相邻镜换景别');
+    expect(body).toContain('正向锁定');
+    expect(body).toContain('表演任务');
+    expect(body).toContain('站位基线');
+    // 导演预设不许抄成副本（20 位导演的名字出现在这里 = 抄了）。
+    expect(body).not.toMatch(/斯皮尔伯格|希区柯克|库布里克/);
+    // 包本体还在：20 位预设与关键子文档没被搬空。
+    const vendor = join(SKILLS_ROOT, 'omniailab-ai-director');
+    expect(readdirSync(join(vendor, 'examples/director-presets')).length).toBeGreaterThanOrEqual(20);
+    // 脑洞规范必须指到这份导演层，否则永远不会被读到。
+    const brainhole = readFileSync(
+      join(SKILLS_ROOT, 'aigc-video/references/style-brainhole.md'),
+      'utf8',
+    );
+    expect(brainhole).toContain('director-brainhole.md');
+    expect(brainhole).toMatch(/导演取向/);
+    expect(brainhole).toMatch(/受控多镜/);
   });
 
   it('带货片先分析商品优势再定风格 —— 卖点必须长在剧情和场景里', () => {
@@ -2027,6 +2096,17 @@ describe('对标评论区的需求进选题', () => {
 
     const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
     expect(claude).toContain('找内容需求');
+  });
+
+  it('选题输入接 SKU：先读 SKU，卖点只引用原文，本地路径不进 --ref', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('hamuna ops list sku --json');
+    expect(topic).toContain('SKU：这条要宣传什么');
+    expect(topic).toContain('--sku-id');
+    expect(topic).toContain('用到的卖点：<引用 texts 原文或 brief 原句>');
+    expect(topic).not.toContain('topic 没有专门的 SKU 字段');
+    expect(topic).toContain('不要凭空编 SKU 卖点');
+    expect(topic).toContain('不要把本地图片路径写进 `--ref`');
   });
 });
 
