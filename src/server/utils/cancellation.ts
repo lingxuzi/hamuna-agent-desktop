@@ -26,7 +26,7 @@
  * correlation IDs (sessionId/tabId/turnId/requestId) into the LogEntry.
  */
 
-import { fetch as undiciFetch } from 'undici';
+import { fetch as undiciFetch, FormData as UndiciFormData } from 'undici';
 
 import { getGeneralRequestDispatcher } from '../proxy-state';
 
@@ -301,6 +301,25 @@ export async function cancellableFetch(
   );
 }
 
+/**
+ * 把 Node 全局 `FormData` 归一化成 npm `undici` 的 `FormData`。
+ *
+ * 本模块用的是 npm `undici` 的 fetch，它只认自己包里的 FormData 类。Node 运行时
+ * 全局的 FormData 来自内置 undici，类身份不同：`instanceof` 检查失败后 body 被当
+ * 普通对象 `String()` 成 `"[object FormData]"`，Content-Type 变 `text/plain`，
+ * 服务端只回 400 multipart。在这里（唯一出口）归一化，调用方不用关心底层实现。
+ */
+function normalizeUndiciBody(init?: RequestInit): RequestInit | undefined {
+  const body = init?.body;
+  if (!(body instanceof globalThis.FormData) || body instanceof UndiciFormData) return init;
+  const form = new UndiciFormData();
+  for (const [key, value] of body.entries()) {
+    if (typeof value === 'string') form.append(key, value);
+    else form.append(key, value, value.name || 'blob');
+  }
+  return { ...init, body: form as unknown as BodyInit };
+}
+
 /** Fetch through the current general network baseline without adding a timeout. */
 export async function fetchWithGeneralProxy(
   url: string,
@@ -308,7 +327,7 @@ export async function fetchWithGeneralProxy(
 ): Promise<Response> {
   const dispatcher = getGeneralRequestDispatcher();
   const response = await generalFetchTransport(url, {
-    ...(init ?? {}),
+    ...(normalizeUndiciBody(init) ?? {}),
     dispatcher,
   } as Parameters<typeof undiciFetch>[1]);
   return response as unknown as Response;

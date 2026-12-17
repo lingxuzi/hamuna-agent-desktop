@@ -128,4 +128,40 @@ describe('general request dispatcher', () => {
     expect(await directResponse.text()).toBe('direct-origin');
     expect(inheritedProxy.connectTargets).toHaveLength(inheritedConnectCount);
   });
+
+  it('serializes Node global FormData bodies as multipart', async () => {
+    let contentType = '';
+    let body = '';
+    const uploadServer = http.createServer((request, response) => {
+      contentType = request.headers['content-type'] ?? '';
+      const chunks: Buffer[] = [];
+      request.on('data', (chunk) => chunks.push(chunk as Buffer));
+      request.on('end', () => {
+        body = Buffer.concat(chunks).toString('utf8');
+        response.end('ok');
+      });
+    });
+    await new Promise<void>((resolve) => uploadServer.listen(0, '127.0.0.1', resolve));
+    const address = uploadServer.address();
+    if (!address || typeof address === 'string') throw new Error('upload server did not bind');
+    try {
+      const form = new FormData();
+      form.append('file', new Blob(['hello-image'], { type: 'image/png' }), 'ref.png');
+      const response = await fetchWithGeneralProxy(`http://127.0.0.1:${address.port}/api/v1/assets`, {
+        method: 'POST',
+        body: form,
+      });
+      expect(await response.text()).toBe('ok');
+      expect(contentType).toContain('multipart/form-data');
+      expect(body).toContain('name="file"; filename="ref.png"');
+      expect(body).toContain('hello-image');
+    } finally {
+      await closeTestServer({
+        server: uploadServer,
+        port: address.port,
+        connectTargets: [],
+        requestCount: 0,
+      });
+    }
+  });
 });
