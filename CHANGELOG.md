@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TurnOwner` 提升到 `src/shared/sessionCompletion.ts` 作为单一真源。此前该结构在 shared 与 server 各有一份内联字面量，加一个 `kind` 时 TS 只会在其中一份上报错，另一份静默保持旧联合类型。
 
 ### Fixed
+- `hamuna vc upload` 上传参考图一直报 400 multipart，导致 i2i / i2v 无法使用：`fetchWithGeneralProxy` 用 npm `undici` 的 fetch，它不认 Node 全局 `FormData` 类，body 被 `String()` 成 `"[object FormData]"`、Content-Type 变 `text/plain`。在 `fetchWithGeneralProxy` 唯一出口把全局 FormData 归一化成 undici 的 FormData。
 - `hamuna vc ... --prompt-file` 读错 flag 名（`flags['prompt-file']`），传了也不生效；改为读取 camelCase 后的 `flags.promptFile`。
 - `app.ai.cancel` 此前是暴露给作者却没有生产者的空壳 API —— 按文档调用只会拿到一句"取消失败"，而一个可能跑满 60s 的补全恰恰是最需要能被中止的那类。现接入 SDK 的 `abortController`，中止注册表（`miniapp-ai-abort.ts`）按 `<appId>:<runId>` 寻址而非只按 appId：同一 MiniApp 并行发起多个补全很常见，只记 appId 会让 cancel 命中"最近一个"而非作者手里那个 runId，**中止错对象比不能中止更糟**。注册表从 `miniapp-ai.ts` 拆出，因为"寻址与生命周期"是可纯测的逻辑，留在 I/O + SDK 的文件里就只能靠 mock 整个 SDK 来测（实测 mock 不生效，测试退化成等真实超时）。作者在请求返回后再 cancel 是正常时序，返回 `cancelled: false` 而非报错。
 - `app.agent.onEvent` 此前无生产者。现由 `agentEventBridge` 建立：按需 `invoke('cmd_miniapp_ensure_session')` 起 sidecar，`createSseConnection` 按 sessionId 订阅（MiniApp 独立进程天然隔离），把 `chat:message-chunk` / `complete` / `stopped` / `error` 映射为 `agent.*` 事件 postMessage 进 iframe。
