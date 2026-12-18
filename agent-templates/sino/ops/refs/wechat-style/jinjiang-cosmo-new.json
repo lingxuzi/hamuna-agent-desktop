@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "name": "锦江发布·复杂拼贴排版（COSMO 新店）",
+  "source": {
+    "url": "https://mp.weixin.qq.com/s/o12OMgJKq77xWYd0g41N_w",
+    "account": "锦江发布",
+    "sampledCount": 1,
+    "sampledAt": "2026-12-18",
+    "confidence": "low"
+  },
+  "layout": {
+    "tokens": {
+      "color": "#3e3e3e",
+      "muted": "#6f6a8b",
+      "meta": "#6f6a8b",
+      "strong": "#232324",
+      "accent": "#5d81d5",
+      "accentLine": "#8da9e9",
+      "codeBg": "#f0f6fa",
+      "border": "#d9e2f0",
+      "quoteColor": "#3e3e3e",
+      "fontSize": "16px",
+      "lineHeight": "32px",
+      "paraGap": "0px",
+      "chapterGap": "36px",
+      "chapterFirstGap": "24px",
+      "titleSize": "20px",
+      "chapterNumberSize": "20px",
+      "imageGap": "24px",
+      "imageRadius": "4px",
+      "imagePadding": "10px",
+      "captionSize": "13px",
+      "bodyAlign": "center",
+      "titleAlign": "center"
+    },
+    "features": {
+      "chapterNumber": false,
+      "chapterLabel": false,
+      "imageFrame": true,
+      "imageCaption": true,
+      "quoteBorderLeft": false,
+      "emphasis": [
+        "bold"
+      ]
+    },
+    "roles": {
+      "root": {
+        "padding": "0 18px",
+        "backgroundColor": "#ffffff"
+      },
+      "chapter": {
+        "margin": "36px 0 20px"
+      },
+      "title": {
+        "backgroundColor": "#ffffff",
+        "border": "2px solid #5d81d5",
+        "borderRadius": "10px",
+        "padding": "4px 16px",
+        "boxShadow": "3px 3px 0 #8da9e9",
+        "transform": "rotate(-2deg)"
+      },
+      "body": {
+        "letterSpacing": "1px"
+      },
+      "imageFrame": {
+        "backgroundColor": "#ffffff",
+        "border": "1px solid #e5e5e5",
+        "borderRadius": "2px",
+        "padding": "10px 10px 26px",
+        "boxShadow": "0 6px 16px rgba(0,0,0,0.08)"
+      },
+      "imageEl": {
+        "borderRadius": "0px"
+      },
+      "caption": {
+        "color": "#6f6a8b"
+      },
+      "quote": {
+        "backgroundColor": "#f0f6fa",
+        "padding": "18px 16px",
+        "borderRadius": "10px"
+      },
+      "note": {
+        "backgroundColor": "#5d81d5",
+        "color": "#ffffff",
+        "padding": "14px 16px",
+        "borderRadius": "10px",
+        "fontWeight": "700"
+      },
+      "inlineHighlight": {
+        "backgroundColor": "#aad8ff",
+        "borderRadius": "4px",
+        "padding": "1px 4px"
+      }
+    },
+    "notes": [
+      "1 篇样本（2026-12-18）：正文 16px/32px 居中短句；章节标题是白底蓝描边、右下错位阴影、轻微旋转的贴纸样式；配图带白边拍立得框和投影",
+      "引用块/提示卡片用淡蓝底 #f0f6fa 与蓝色标签条 #8da9e9；行内重点用浅蓝高亮 chip",
+      "原文另有折纸纹理背景图、手绘描边文字与胶带贴纸（绝对定位拼贴），这是源文章的位图素材，不随 token 复制；需要时用 roles.backgroundImage 指向本地素材路径复刻",
+      "页脚往期精选蓝条 #8da9e9 + 淡蓝卡片 rgba(170,216,255,.74) 属于模板固定块，不靠 Markdown 语法生成"
+    ]
+  },
+  "writing": {
+    "confidence": "low",
+    "sampledCount": 1,
+    "titlePatterns": [
+      "「开新店！COSMO 成都上新」式短促感叹 + 商圈名"
+    ],
+    "openingHooks": [
+      "「近日」「上新」起手，先交代地点与总览"
+    ],
+    "paragraphShape": "一句话一行，短句居中换行",
+    "sentenceRhythm": "短句排比 + 设问",
+    "person": "第三人称转述，面向读者用「你」「大家」",
+    "transitions": [
+      "以地点/主题名作小标题切段"
+    ],
+    "endingCta": "「欢迎在评论区摆一摆」或「温馨提示」",
+    "avoid": [
+      "长段落",
+      "第一人称叙事",
+      "抽象形容词堆砌"
+    ],
+    "evidence": [
+      "原文标题与章节均以地点/主题名作小标题"
+    ]
+  }
+}

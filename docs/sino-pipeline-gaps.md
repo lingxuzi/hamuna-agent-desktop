@@ -53,6 +53,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落，真机字段名未验） |
 | 横切 · 对标爆款采集 | `ops-benchmark-analysis` | **G39** 对标只有账号级参照系，没有作品级的「他最近哪几条真的爆了」；爆款判据写死相对倍数，用户改不了；只有拆解没有文案分析 | 🚧 G39（2026-12-12，`hits` 集合 + `viralThreshold` 设置 + `copy-analysis.md` + 面板「爆款」页已落；真采集未跑） |
 | 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；真跑未验；标题候选等 H9b 闭合） |
+| 横切 · 公众号风格蒸馏 | `ops-benchmark-analysis` / `ops-produce` | **G45** 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ G45（2026-12-18，探针 + 蒸馏规范 + `--style` 已落；真实公众号链接已验证） |
 | 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
@@ -72,6 +73,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
 | **G41** | Sino 工作区共用一个同名 KB；物料上传不进资料库；重传无精确替换 | 🚧 进行中（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） | 用户 2026-12-15 三项决定：① 每个工作区独立空 KB ② 文本类物料上传自动写入 ③ 同来源重传精确清理替换（不留旧实体/关系）。落点：`src/server/kb/{kb-schema,kb-merge,kb-store,kb-service}.ts`、`src/server/kb-ingest.ts`、`src/server/kb-relations.ts`、`src/renderer/api/kbClient.ts`、`src/renderer/components/ops/materialKbSync.ts`、`OpsMaterials.tsx`、`OpsWizard.tsx`、`useAddWorkspace.ts`。详见下方 G41 条目。 |
 | **G42** | 选题输入没有 SKU，角度落不到真实产品卖点 | 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；真跑未验） | 用户 2026-12-16 要求 Agent 在选题时读取 SKU 数据用于确定要宣传内容。落点：`src-tauri/src/ops_store.rs`（`OpsTopic.sku_id` + 存在性校验 + 删除 SKU 清引用）、`src/shared/ops.ts`、`src/cli/hamuna.ts`（`--sku-id`）、`src/shared/ops-derive.ts`（`skuName`）、`OpsForms.tsx`（SKU 下拉）、`OpsCards.tsx`（卡片显示 SKU）、`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（开工先读 `ops list sku --json`、落台账写 `--sku-id` + `--note` 写卖点、不编卖点 / 不把本地路径塞 `--ref`）、`05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md`。详见下方 G42 条目。 |
+| **G45** | 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ 已闭合（2026-12-18，真实链接「锦江发布·萌宠周末」+ 复杂排版文章已验证） | 用户 2026-12-18 要求「微信公众号排版可否加入排版风格蒸馏功能，用户提供链接，蒸馏对应链接的排版还有文字风格」。落点：新增 `ops-benchmark-analysis/references/wechat-style-distill.md`（公开页读取 / 探针 / 排版 token 档案 / 文字风格 / 先参考再升格 / 同账号 ≥3 篇才落 rule）与 `wechat_style_probe.js`（浏览器内提取正文段落、强调元素、图片、图注、边框盒子、分割线）；`wechat_html.mjs` 新增 `--style <profile.json>`（白名单 token 覆盖，颜色 / px 校验，非法退出码 2）；`ops-benchmark-analysis/SKILL.md`、`ops-produce/SKILL.md`、`wechat-mp-article.md` 接入；`scripts/wechat-html.unit.test.ts` 新增 `--style` 正反用例；`scripts/sino-template-references.unit.test.ts` 登记新 reference 与断言。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
 
@@ -3286,6 +3288,29 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 
 - **App 真跑未验**：Tauri 文件对话框上传、真实 sidecar KB 往返未在运行中的 App 里点过一遍。
 - 仅支持 GlobalKbPanel 已有解析格式（md/txt/pdf/docx/xlsx/csv）；其它纯文本扩展名未纳入。
+
+
+### G45 · 公众号风格蒸馏：从用户给的链接提取排版 + 文字风格 ✅ 已闭合（2026-12-18，真实链接已验证）
+
+**问题**：用户丢来一篇公众号文章链接，希望「按这篇的排版和文字风格来」，Sino 没有读取单篇链接并蒸馏风格的能力，也没有把参考版式接进 `wechat_html.mjs` 的入口。
+
+**用户拍板（2026-12-18）**：
+- 蒸馏出的排版风格**先参考再升格**：默认只作当前稿参考（`--style` 传入），不改默认主题；要固化为账号长期主题须用户明确确认。
+- 文字风格**同账号 3 篇起**才写成正式规则（`rule`）；单篇只算低置信度参考。
+
+**落点**：
+- 取数探针：`agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/wechat_style_probe.js`（在已打开的公开页上提取 `#js_content` 的正文段落样式、标题/强调候选、图片、图注、边框盒子、分割线、正文文本；只读，不写台账）。
+- 蒸馏规范：`ops-benchmark-analysis/references/wechat-style-distill.md`（公开页读取 → 探针 → 写 `ops/refs/wechat-style/<slug>.json` → 文字风格四组 + 认知层 → `--style` 用到当前稿 → 升格条件与 `ops add rule --source manual` 命令；硬约束：先参考再升格 / 单一来源 / 单篇低置信度 / 不抄原文 / 读不到不猜）。
+- 转换器：`ops-produce/references/wechat_html.mjs` 新增 `--style <profile.json>`，读取 `layout.tokens`，只接受白名单 token（颜色 `#rgb` / `#rrggbb`、长度 `0–200px`），未知 key 或非法值退出码 2；token 叠在当前主题上。
+- 接入：`ops-benchmark-analysis/SKILL.md`（单篇链接走新 reference）、`ops-produce/SKILL.md`（`wechat-mp` 命令加 `[--style …]`）、`wechat-mp-article.md`（§4 版式说明与转换器命令）。
+- 测试：`scripts/wechat-html.unit.test.ts` 新增 `--style` 覆盖与拒绝用例；`scripts/sino-template-references.unit.test.ts` 登记新 reference 并断言硬约束。
+
+**实测（2026-12-18）**：同账号「锦江发布」3 篇真实链接跑通探针 → 档案 `agent-templates/sino/ops/refs/wechat-style/jinjiang-pet-weekend.json`（`sampledCount: 3`、`confidence: medium`）→ `--style` 套 demo 稿 → `wechat_layout_audit.cjs` 无错误、无溢出、无长段（仅 demo 文案自身 3–10 条孤行告警）。实测结论：正文 16px / 行高 32px / 字距 1–2px / #3e3e3e–#232324 / 短句居中、无首行缩进；小标题 20px 加粗深灰；图片无框无圆角、图注 13px 浅灰「▲」起头；浅灰底块 #f7f7f7、暖底圆角卡片 #fff9f6、蓝色装饰 #5d81d5 / #8da9e9；文字风格为「近日」或对话起手、一句一行、地点名切段、设问排比、「温馨提示」或评论区提问收尾。达到 3 篇门槛，`writing` 可落 `rule`（本次未写入台账）；未改 `THEMES`。
+
+**能力融合与复杂排版（2026-12-18）**：按用户「不需要单独模板，把蒸馏复刻能力融合进现有工具链」与「还支持 o12OMgJKq77xWYd0g41N_w 这种复杂排版」的要求，把能力沉进转换器与档案契约而不是新建模板：`wechat_html.mjs` 的 `--style` 现在读取 `layout.tokens` + `layout.features`（关闭章节编号/标签/图框/图注/引用左边框）+ `layout.roles`（17 个角色名的追加样式：气泡标题、拍立得图框、彩色提示卡、高亮 chip、旋转/阴影，属性/值白名单校验，非法退出码 2；`backgroundImage` 只收本地/相对/http(s) `url(...)`）；新增 `::: note … :::` 提示块与 `{{文字}}` 行内高亮语法；`wechat_style_probe.js` 补采根宽/背景图/图片渲染宽高与父级 transform/boxShadow、`bgImages` 列表；`jinjiang-pet-weekend.json` 升级为 roles 版，另从复杂文章蒸馏 `ops/refs/wechat-style/jinjiang-cosmo-new.json`（贴纸描边标题 + 拍立得框 + 淡蓝卡片 + 高亮 chip）并用短稿渲染验证；`scripts/wechat-html.unit.test.ts` 新增 features/roles/note/highlight 正反用例；`wechat-style-distill.md` 与 `wechat-mp-article.md` 补写角色契约、位图素材路径与不可 token 化边界（绝对定位拼贴、手绘描边、页脚固定块）。未改 `THEMES`，蒸馏仍只作当篇 `--style` 参考。
+
+**1:1 复刻与骨架（2026-12-18）**：按「锦江发布·萌宠周末」原文 DOM 计算样式与实测坐标做了 350px 内容宽复刻页（`/tmp/wechat-replica/index.html`，配图 42 张本地化，整篇长图 `/tmp/wechat-replica/replica.png` 对照 `original.png`）。骨架：顶部双横幅 → 贴纸主视觉（350×308 绝对定位拼贴）→ 居中短句正文（16/32、字距 1px、行距 0）→ 灰底重点行 `#f7f7f7`（padding 10px 40px、16px 加粗）→ 章节头（左右 30×41 爪印 + 20px 加粗浅灰气泡绿色描边 + 175×28 绿色下划线，上下各空 52px/52px）→ 内容区左右 10px 内缩（图 330px 无框无圆角，图与文间距 32–40px，相邻图 10px）→ 引用块 `rgba(246,245,250,.51)` padding 20px + 160px 并排双图 → 绿色高亮「温馨提示」`#8ec965` → 装饰分割图 350×54 → 14px 署名（`#6f6a8b` 标签）→ `#5d81d5` 页脚 + `#f0f6fa` 卡片 → `#8da9e9` 往期精选条 + `rgba(170,216,255,.74)` 卡片。为此 `wechat_html.mjs` 补 `bodyAlign` 白名单 token（`left|center|justify`，默认 `justify`），档案补 `bodyAlign: center`，单测补正向与注入拒绝用例。
+
 
 ---
 

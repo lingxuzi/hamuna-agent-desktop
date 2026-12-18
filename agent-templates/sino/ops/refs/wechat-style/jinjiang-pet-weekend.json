@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "name": "锦江发布·公众号排版与文字风格",
+  "source": {
+    "url": "https://mp.weixin.qq.com/s/YtQg6v6U7ZLL7IwrEsPtbg",
+    "sampledUrls": [
+      "https://mp.weixin.qq.com/s/YtQg6v6U7ZLL7IwrEsPtbg",
+      "https://mp.weixin.qq.com/s/o12OMgJKq77xWYd0g41N_w",
+      "https://mp.weixin.qq.com/s/2wyzPGRpW_VlW8rW3gZepA"
+    ],
+    "account": "锦江发布",
+    "sampledCount": 3,
+    "sampledAt": "2026-12-18",
+    "confidence": "medium"
+  },
+  "layout": {
+    "tokens": {
+      "color": "#3e3e3e",
+      "muted": "#6f6a8b",
+      "meta": "#6f6a8b",
+      "strong": "#3e3e3e",
+      "accent": "#5d81d5",
+      "accentLine": "#8da9e9",
+      "codeBg": "#f7f7f7",
+      "border": "#e5e5e5",
+      "quoteColor": "#3e3e3e",
+      "fontSize": "16px",
+      "lineHeight": "32px",
+      "paraGap": "0px",
+      "chapterGap": "36px",
+      "chapterFirstGap": "24px",
+      "titleSize": "20px",
+      "chapterNumberSize": "20px",
+      "imageGap": "24px",
+      "imageRadius": "0px",
+      "imagePadding": "0px",
+      "captionSize": "13px",
+      "bodyAlign": "center",
+      "titleAlign": "center"
+    },
+    "features": {
+      "chapterNumber": false,
+      "chapterLabel": false,
+      "imageFrame": false,
+      "imageCaption": true,
+      "quoteBorderLeft": false,
+      "emphasis": [
+        "bold"
+      ]
+    },
+    "notes": [
+      "3 篇同账号样本一致：正文 16px / 行高 32px / 居中短句 / 段落 margin 0 / 无首行缩进；字距 1–2px，正文色 #3e3e3e–#232324",
+      "小标题 20px 加粗深灰（地点或主题名），部分文章用「一字之差 / 隔着渡口听涛声」式两行标题",
+      "图片满宽、无边框、无圆角；图注 13px 浅灰 #949294，居中，用「▲」起头",
+      "重点信息用浅灰底块 #f7f7f7；另有浅暖底圆角卡片 #fff9f6 + 描边标题标签（#fcdcb3）",
+      "蓝色 #5d81d5 / #8da9e9 只用于装饰块；署名区 14px，#6f6a8b 标签配 #484747 姓名",
+      "3 篇样本：2026-12-18 采集，均为锦江发布公开文章页",
+      "1:1 复刻（2026-12-18）：正文 350px 内容宽、居中短句 32px 行高；灰底重点行 #f7f7f7（padding 10px 40px、16px 加粗）；章节标题＝左右爪印 + 浅灰气泡（20px 加粗、绿色描边）+ 175×28 绿色下划线；内容图 330px 宽（左右各 10px 内缩）无框无圆角；引用块 #f6f5fa 0.51 透明底 padding 20px + 并排 160px 双图；「温馨提示」绿底 #8ec965 白字；署名 14px/#6f6a8b 标签；页脚蓝块 #5d81d5 + 淡蓝卡片 #f0f6fa、往期精选蓝条 #8da9e9 + 淡蓝卡片 rgba(170,216,255,.74)",
+      "能力融合（2026-12-18）：features 与 roles 已接入 wechat_html.mjs；章节标题居中小气泡、正文居中、图片内缩 10px、引用卡片、温馨提示绿底走 roles；正文可加原子角色样式覆盖。"
+    ],
+    "roles": {
+      "root": {
+        "padding": "0 20px",
+        "backgroundColor": "#ffffff"
+      },
+      "title": {
+        "backgroundColor": "#f7f7f7",
+        "border": "2px solid #8ec965",
+        "borderRadius": "14px",
+        "padding": "6px 16px"
+      },
+      "body": {
+        "letterSpacing": "1px"
+      },
+      "quote": {
+        "backgroundColor": "#f6f5fa",
+        "padding": "20px",
+        "borderRadius": "6px"
+      },
+      "note": {
+        "backgroundColor": "#8ec965",
+        "color": "#ffffff",
+        "padding": "14px 16px",
+        "borderRadius": "8px",
+        "fontWeight": "700"
+      },
+      "image": {
+        "padding": "0 10px"
+      },
+      "caption": {
+        "color": "#949294"
+      }
+    }
+  },
+  "writing": {
+    "confidence": "medium",
+    "sampledCount": 3,
+    "titlePatterns": [
+      "在<地名>，和“<对象>”一起解锁<体验>（地点 + 对象 + 情绪词）",
+      "「全国首展！西南首展！」式短促感叹开场 + 商圈/动作（首发经济类）",
+      "「锦江故事 | “引语” “引语”」栏目名 + 对话/悬念引语（在地文化类）"
+    ],
+    "openingHooks": [
+      "「近日」「冬日」起手，先交代发布方和事件，再给总览数字",
+      "故事类用两三人对话或引语开场，先制造误会再解开"
+    ],
+    "paragraphShape": "一句话一行、每行不超过 20 字；一个信息点一段，靠换行分句；正文基本不出现长段落",
+    "sentenceRhythm": "短句为主，动词开头；连续「想……？」设问排比后各给答案；收束用对仗短句",
+    "person": "第三人称转述为主；面向读者时用「铲屎官」「毛孩子」「你」「大家」拉近距离；故事类会直接用四川方言词",
+    "transitions": [
+      "以地点名/主题名作小标题切段（COSMO成都 / 环贸 ICD / 水璟唐；一字之差 / 昔日市井 / 今日繁华）",
+      "用「此外」「同样」「在……之余」承接；故事类用时间线（古时 → 民国 → 上世纪 50 年代 → 如今）"
+    ],
+    "endingCta": "两种收尾：①「温馨提示」列 3 条具体行动建议；② 提问引导评论区（「欢迎在评论区摆一摆」）。之后接记者/编辑署名、锦江融媒出品与转载声明",
+    "avoid": [
+      "长段落和复杂从句",
+      "第一人称叙事",
+      "抽象形容词堆砌，多用可核实的具体细节（宠物饮水、便便袋、码头数量、码头位置）",
+      "标题里堆叠网络流行语"
+    ],
+    "evidence": [
+      "标题：「在锦江，和“萌宠”一起解锁松弛感周末」「全国首展！西南首展！春熙路商圈持续上新」「锦江故事 | “我到水津街了，你到哪了？”」",
+      "开头：「近日 / 成都市文广旅局、市商务局联合发布」「冬日锦江，新意不断」「“我到水津街了，你到哪了？”」",
+      "排比：「想动一动？……想拍美照？……玩累了？……需要清洁？」",
+      "收尾：「温馨提示 / 文明携宠出行 / 记得牵好牵引绳」「欢迎在评论区摆一摆 / 你与这两条老街的独家故事」"
+    ]
+  }
+}
