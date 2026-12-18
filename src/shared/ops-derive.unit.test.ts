@@ -462,6 +462,61 @@ describe('失败素材（failed）的派生口径', () => {
   });
 });
 
+describe('草稿已建素材（in_draft_box）的派生口径', () => {
+  // 平台草稿箱里已经有了、等本人群发：内容算做完了，但还没见光。
+  // 不能混进「制作中」，也不能算「到过 publish」。
+  const WITH_DRAFT_BOX = state({
+    assets: [
+      asset({ id: 'd1', title: '还在做', status: 'draft', updatedAt: '2026-11-13T08:00:00' }),
+      asset({
+        id: 'b1',
+        title: '草稿已建',
+        status: 'in_draft_box',
+        progress: 100,
+        updatedAt: '2026-11-13T09:00:00',
+      }),
+      asset({
+        id: 'r1',
+        title: '做好了',
+        status: 'ready',
+        progress: 100,
+        updatedAt: '2026-11-13T07:00:00',
+      }),
+    ],
+  });
+
+  it('归到 in_draft_box 一档，不混进草稿或待排期', () => {
+    expect(assetSlot(WITH_DRAFT_BOX.assets[1])).toBe('in_draft_box');
+    const view = deriveAssetView(WITH_DRAFT_BOX, NOW);
+    expect(view.dist.map((d) => [d.key, d.value])).toEqual([
+      ['draft', 1],
+      ['pending', 1],
+      ['in_draft_box', 1],
+    ]);
+  });
+
+  it('不算「制作中」，也不进「制作中」池子 —— 等的是本人群发', () => {
+    const view = deriveAssetView(WITH_DRAFT_BOX, NOW);
+    expect(view.metrics[0].value).toBe(1);
+    expect(view.pool.map((row) => row.id)).toEqual(['d1', 'r1']);
+  });
+
+  it('算「本周完成」—— 内容已经交到平台上了', () => {
+    const view = deriveAssetView(WITH_DRAFT_BOX, NOW);
+    expect(view.metrics[2].value).toBe(2);
+  });
+
+  it('不算到过 publish —— 草稿箱不是见光', () => {
+    const R1 = run({ id: 'r1' });
+    const s = state({
+      runs: [R1],
+      topics: [topic({ id: 't1', runId: 'r1' })],
+      assets: [asset({ id: 'a1', topicId: 't1', status: 'in_draft_box' })],
+    });
+    expect(deriveRunView(s, R1, NOW).reached).toBe('asset');
+  });
+});
+
 describe('排期域派生', () => {
   const view = deriveScheduleView(FULL, NOW);
 

@@ -80,7 +80,7 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 | 实体 | 允许的状态 | 迁移 |
 |---|---|---|
 | 选题 | `idea` → `planned` → `produced` | `dropped` 可从任一状态进 |
-| 素材 | `draft` → `ready` → （`published` / `unverified`）；`draft` → `failed` | 见下 |
+| 素材 | `draft` → `ready` → （`in_draft_box` →）（`published` / `unverified`）；`draft` → `failed` | 见下 |
 | 规则 | `proposed` → `active` | 提出来先进 `proposed`，攒到证据再 `active` |
 | 线索 | `new` → `qualified` → `archived` | `archived` 可回到 `new`（捡回来） |
 
@@ -93,6 +93,7 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 | 制作 / 生成 | 从来没提交过 | `failed` |
 | 发布：按钮点不动 / 被平台拒 / 页面没变 | 什么都没提交 | 保持 `ready` |
 | 发布：点了但读不到判词 | 可能已经提交 | `unverified` |
+| 发布：平台草稿箱回读到了草稿（目前 `wechat-mp`） | 只在草稿箱，未见光 | `in_draft_box` |
 
 素材的失败有两种，后果完全相反，所以不能共用一个值。
 
@@ -100,6 +101,15 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 - **发布失败**已经在平台边界上了。写 `failed` 会把它从「可能已经发出去了」挪回「可以再发一次」，绕过下面 `unverified` 那道防双发闸。所以按钮点不动就留在 `ready`，点了但没判词就写 `unverified`。
 
 `failed` 不许直接跳 `published` / `unverified`。人决定重试时，先把状态显式改回 `draft`，再走一遍制作流程。
+
+### `in_draft_box`：草稿已建 ≠ 已发布
+
+只有平台明确是「先存草稿、再由本人群发 / 发表」的分支（目前是 `wechat-mp`）才用这个值：
+
+- **写它要有回读证据**：回到平台草稿箱列表里真的看到这条草稿，才写 `in_draft_box`。没看到 → 保持 `ready`，把卡点写进 `--note`。
+- 它表示「内容已经交到平台上了，但还没见光」。不算「到达 publish」，不算已发布，也不进「制作中」池子；它出现在「待你处理」里（`assetDrafted`：等本人群发）。
+- 本人群发后，Agent 回读已发表列表：读到作品 id 与发布时间 → `published --platform-work-id … --published-at …`；读不到作品 id → `unverified --published-at …`。
+- **不许从 `in_draft_box` 直接写 `published`**（没有作品 id 本来就过不了校验），也不许回退成 `ready` 重做（草稿还在，重做会多建一份）。
 
 ### `unverified` ≠ `published`
 
@@ -339,7 +349,7 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 |---|---|---|
 | 是什么 | 人投进来的原始文件（产品图 / 实拍 / 参考） | 做出来的内容成品 |
 | 放在哪 | `ops/materials/`（平面目录） | `ops/assets/<assetId>/` |
-| 状态 | **没有状态** | `draft → ready → published / unverified`，制作失败 `draft → failed` |
+| 状态 | **没有状态** | `draft → ready →（in_draft_box →）published / unverified`，制作失败 `draft → failed` |
 | 谁建 | 人上传（面板自动登记）或 `ops-intake` | `ops-produce` |
 
 **混成一个集合就会灌水面板指标**：刚上传的十张产品图会被算成「制作中 +10」，

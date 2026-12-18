@@ -56,6 +56,7 @@ export type OpsAttentionReason =
   | 'clueIntent'
   | 'assetUnverified'
   | 'assetFailed'
+  | 'assetDrafted'
   | 'runBlocked';
 
 /**
@@ -70,10 +71,12 @@ export type OpsAttentionReason =
  * | `topic.status` | `idea` | 落库了但没开工，下一步是人选形态 |
  * | `clue.status` + `intent` | `new` 且有商业意图 | `qualified` / `archived` 只有人能标 |
  * | `asset.status` | `unverified` | 提交过没证据，要人看一眼 |
+ * | `asset.status` | `in_draft_box` | 平台草稿箱已有，群发要本人点 |
  * | `asset.status` | `failed` | 制作失败，重试与否是人决定（重试要花钱） |
  * | `run.blockedOn` | 非空 | 这一轮自己说了停在哪 |
  *
- * **同一实体最多一条**：`asset` 的两条判据互斥（`failed` / `unverified` 不可能同时成立）。
+ * **同一实体最多一条**：`asset` 的三条判据互斥（`failed` / `in_draft_box` / `unverified`
+ * 不可能同时成立）。
  */
 export function collectAttention(state: OpsAttentionSource): OpsAttentionItem[] {
   const items: OpsAttentionItem[] = [];
@@ -142,6 +145,18 @@ export function collectAttention(state: OpsAttentionSource): OpsAttentionItem[] 
         reason: '制作失败，需人决定是否重试',
         reasonKey: 'assetFailed',
         evidence: asset.note || asset.downgradeNote || null,
+        source: 'asset.status',
+      });
+      continue;
+    }
+    if (asset.status === 'in_draft_box') {
+      items.push({
+        kind: 'asset',
+        id: asset.id,
+        title: asset.title,
+        reason: '草稿已建，等本人群发',
+        reasonKey: 'assetDrafted',
+        evidence: asset.note || null,
         source: 'asset.status',
       });
       continue;

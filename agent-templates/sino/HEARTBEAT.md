@@ -83,9 +83,10 @@ HEARTBEAT_OK
 5. **失败就停，别改状态。** 浏览器发布动作失败（按钮点不动、页面结构变了、上传卡住）→ 把卡点写进 `memory/YYYY-MM-DD.md`，通知用户。素材留在 `ready`，下一轮再看。**不要自动重试发布动作**，等用户确认页面状态或手动处理后，再按用户指令重试。详见 `05-OPS.md` 的「发布纪律」一节。登录态掉了：只跳过这个平台，发一条提醒，**同一轮不要再碰这个平台**；其他平台该发继续发。见 `CLAUDE.md` 的红线「登录态失效只停那个平台」。
 6. **发布只能用 `hamuna browser publish`。** 不要用 `browser click --text "发布"` 代替 —— `click` 走自动放行、不弹审批、不留记录，等于绕过整套发布闸。见 `05-OPS.md` 的「发布纪律」一节。
 
-   > **素材状态只有五个值**：`draft / ready / published / unverified / failed`。`blocked` 和
+   > **素材状态只有这六个值**：`draft / ready / in_draft_box / published / unverified / failed`。`blocked` 和
    > `making` 都不存在，`--blocked` 这个 flag 也不存在。卡点写进 `memory/`，不要
    > 硬造一个状态 —— `hamuna ops update asset --status blocked` 会被 store 拒。
+   > `in_draft_box` 只用于平台草稿箱已回读到草稿、等本人群发的分支（目前 `wechat-mp`）。
    >
    > **`failed` 只用于制作阶段**（生成失败 / 结果未知）。**发布动作失败不写 `failed`** ——
    > 按钮点不动就留在 `ready`，点了但没判词就写 `unverified`。发布失败和制作失败的后果

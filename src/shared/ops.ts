@@ -213,7 +213,13 @@ export function canPublishFormTo(spec: SocialPlatformSpec, form: OpsContentForm)
 }
 
 /**
- * 素材状态：草稿 → 定稿 → （已投放 | 未核实）。
+ * 素材状态：草稿 → 定稿 →（平台草稿已建 →）（已投放 | 未核实）。
+ *
+ * `in_draft_box` = 平台草稿箱里已经有这条内容的草稿（回读草稿箱确认过），
+ * 但**还没群发 / 发表**。微信公众号是唯一走这一态的路径：Agent 只能存草稿，
+ * 群发留给本人（见 `ops-publish/references/wechat-mp-publish.md`）。
+ * 它和 `ready` 的区别是「内容已经交到平台上了，只是等人按群发」，和
+ * `published` 的区别是「还没见光」。
  *
  * `unverified` = 已经点过提交，但**没有平台侧证据**证明它真的发出去了。
  * 它和 `published` 的区别就是这一条证据：`published` 只由发布后的回读
@@ -223,11 +229,18 @@ export function canPublishFormTo(spec: SocialPlatformSpec, form: OpsContentForm)
  * `failed` 只覆盖**制作/生成阶段**：平台侧从未有过任何提交，没有对外副作用，
  * 标失败安全。**发布阶段的失败不写 `failed`**（见 `05-OPS.md` 的阶段分流）。
  */
-export type OpsAssetStatus = 'draft' | 'ready' | 'published' | 'unverified' | 'failed';
+export type OpsAssetStatus =
+  | 'draft'
+  | 'ready'
+  | 'in_draft_box'
+  | 'published'
+  | 'unverified'
+  | 'failed';
 
 export const OPS_ASSET_STATUSES: readonly OpsAssetStatus[] = [
   'draft',
   'ready',
+  'in_draft_box',
   'published',
   'unverified',
   'failed',

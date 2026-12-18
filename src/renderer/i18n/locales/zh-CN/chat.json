@@ -1332,6 +1332,7 @@
         "failed": "制作失败",
         "pending": "待排期",
         "scheduled": "已排期",
+        "in_draft_box": "草稿已建",
         "unverified": "待核实",
         "published": "已发布"
       }

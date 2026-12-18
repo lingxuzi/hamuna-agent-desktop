@@ -56,6 +56,7 @@ describe('ops 枚举', () => {
     // 它不是「排期 / 位置」那类派生值，而是素材真实的结局：做砸了。
     // 发布阶段的失败不走这里（发布失败保持 ready / 写 unverified），见 05-OPS.md。
     expect(isOpsAssetStatus('failed')).toBe(true);
+    expect(isOpsAssetStatus('in_draft_box')).toBe(true);
   });
 
   it('规则状态与来源分别判定', () => {

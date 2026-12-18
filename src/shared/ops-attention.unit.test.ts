@@ -97,6 +97,10 @@ describe('collectAttention：七条判据', () => {
     });
     expect(unverified[0]).toMatchObject({ reasonKey: 'assetUnverified', evidence: null });
 
+    expect(
+      collectAttention({ assets: [asset({ status: 'in_draft_box', note: '草稿已建 2026-12-18' })] })[0],
+    ).toMatchObject({ reasonKey: 'assetDrafted', evidence: '草稿已建 2026-12-18' });
+
     for (const status of ['draft', 'ready', 'published']) {
       expect(collectAttention({ assets: [asset({ status })] })).toEqual([]);
     }

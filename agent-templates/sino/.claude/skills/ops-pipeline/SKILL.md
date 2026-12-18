@@ -236,7 +236,7 @@ hamuna ops list topic --json    # 只看选题
 | 对象 | 关键状态/字段 | 谁能推进 | 说明 |
 |---|---|---|---|
 | Topic | 选题记录、状态 | 用户确认进入制作；Agent 不擅自改状态语义 | 选题是决策记录，不是成品 |
-| Asset | `draft` / `ready` / `published` / `unverified` / `failed` （只有这五个） | 子 skill 按规则通过 CLI 更新 | `ready` 只表示可投放，不表示已投放；`failed` 只用于制作阶段 |
+| Asset | `draft` / `ready` / `in_draft_box` / `published` / `unverified` / `failed`（只有这六个） | 子 skill 按规则通过 CLI 更新 | `ready` 只表示可投放，不表示已投放；`in_draft_box` 只表示平台草稿箱已有、等人群发；`failed` 只用于制作阶段 |
 | Schedule | `scheduledAt`, `platform` | `ops-schedule` | 到点是触发提醒条件，不是发布完成 |
 | Review | `reviews` / `clues` / `rules` | `ops-review` | 规则要带采样/置信度/过期意识 |
 

@@ -1332,6 +1332,7 @@
         "failed": "Failed",
         "pending": "Unscheduled",
         "scheduled": "Scheduled",
+        "in_draft_box": "Draft saved",
         "unverified": "Unverified",
         "published": "Published"
       }

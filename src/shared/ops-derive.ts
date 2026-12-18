@@ -528,7 +528,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * 素材在管线里的位置。`pending` / `scheduled` 由 `scheduledAt` 派生，不是存储
- * 状态；`unverified` 是存储状态（`OpsAssetStatus`），单独成一档是因为它和
+ * 状态；`in_draft_box` 是存储状态（`OpsAssetStatus`），单独成一档是因为它和
+ * `unverified` / `published` 之间差的不是流程位置，而是「平台那边到哪一步了」：
+ * 草稿箱里有了但还没见光。`unverified` 同样是存储状态，单独成一档是因为它和
  * `published` 之间差的不是流程位置，而是「有没有平台侧证据」——混在一起显示
  * 会让「提交了」看起来像「发出去了」。
  *
@@ -540,6 +542,7 @@ export type OpsAssetSlot =
   | 'failed'
   | 'pending'
   | 'scheduled'
+  | 'in_draft_box'
   | 'unverified'
   | 'published';
 
@@ -550,6 +553,7 @@ const ASSET_SLOT_ORDER: readonly OpsAssetSlot[] = [
   'failed',
   'pending',
   'scheduled',
+  'in_draft_box',
   'unverified',
   'published',
 ];
@@ -685,6 +689,7 @@ function sumEntries<T>(items: T[], keyOf: (item: T) => string, valueOf: (item: T
 export function assetSlot(asset: OpsAsset): OpsAssetSlot {
   if (asset.status === 'published') return 'published';
   if (asset.status === 'unverified') return 'unverified';
+  if (asset.status === 'in_draft_box') return 'in_draft_box';
   // 必须排在兜底之前：否则失败件被当成草稿，混进「制作中」池。
   if (asset.status === 'failed') return 'failed';
   if (asset.status === 'ready') return asset.scheduledAt ? 'scheduled' : 'pending';
@@ -778,7 +783,12 @@ export function deriveAssetView(state: OpsState, now: Date): OpsAssetView {
 
   // 白名单：只有真正推进到「可发 / 已发」才算完成。`draft` 没做完，`failed`
   // 做失败了 —— 两者都不算业绩，黑名单写法会把 `failed` 漏成「本周完成」。
-  const doneStatuses: readonly OpsAsset['status'][] = ['ready', 'published', 'unverified'];
+  const doneStatuses: readonly OpsAsset['status'][] = [
+    'ready',
+    'in_draft_box',
+    'published',
+    'unverified',
+  ];
   const doneThisWeek = state.assets.filter((a) => {
     if (!doneStatuses.includes(a.status)) return false;
     const updated = parseDate(a.updatedAt);
@@ -788,10 +798,16 @@ export function deriveAssetView(state: OpsState, now: Date): OpsAssetView {
   // 制作中的池子只放「还在做」的。`unverified` 不是在做——内容已经提交出去了，
   // 差的是核实，混进来会让「卡在 100% 好几天」看起来像制作停滞。
   // `failed` 也不是在做——做砸了，等的是人决定，不是等进度条。
-  // ponytail: 未核实 / 失败素材目前只在状态分布条与「待你处理」聚合视图可见；
+  // `in_draft_box` 也不是在做 —— 内容已经交到平台草稿箱，等的是本人按群发，
+  // 混进「制作中」会让人以为还要动进度条。
+  // ponytail: 未核实 / 失败 / 草稿已建素材目前只在状态分布条与「待你处理」聚合视图可见；
   // 需要一个专门的角落时再加。
   const notPublished = state.assets.filter(
-    (a) => a.status !== 'published' && a.status !== 'unverified' && a.status !== 'failed',
+    (a) =>
+      a.status !== 'published' &&
+      a.status !== 'unverified' &&
+      a.status !== 'failed' &&
+      a.status !== 'in_draft_box',
   );
   // 三段排序 = 三件不同的事（设计稿 `mt.js:287`）：草稿等人动手、做完没排
   // 等人定日子、已排的谁都不等。两段（草稿 / 非草稿）会把「已排」和「待排期」

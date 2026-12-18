@@ -1004,6 +1004,9 @@
 .ops-c-bars [data-key='scheduled'] {
   --ops-dc: var(--info);
 }
+.ops-c-bars [data-key='in_draft_box'] {
+  --ops-dc: var(--accent);
+}
 .ops-c-bars [data-key='unverified'] {
   --ops-dc: var(--accent-sky);
 }

@@ -154,11 +154,15 @@ impl<'de> Deserialize<'de> for OpsSourceRef {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum OpsAssetStatus {
     #[default]
     Draft,
     Ready,
+    /// 平台草稿箱里已经有这一条，但**还没群发 / 发表**。唯一能回读到的证据
+    /// 是草稿箱列表里那条草稿本身 —— 所以它既不是「已发布」也不是「待发布」。
+    /// 目前在 `wechat-mp` 分支用：Agent 保存草稿并回读成功后置此态，等本人群发。
+    InDraftBox,
     Published,
     /// 已提交，但**没有平台侧证据**。只有回读到作品列表里的这一条，才升为
     /// `Published`。这个值存在的意义是不让「点过提交」冒充「发出去了」。
@@ -6599,7 +6603,7 @@ mod parity_tests {
 
     #[test]
     fn asset_status_values_exist_in_ts_contract() {
-        for value in ["draft", "ready", "published", "unverified", "failed"] {
+        for value in ["draft", "ready", "in_draft_box", "published", "unverified", "failed"] {
             assert_ts_array_has(TS_OPS, "OPS_ASSET_STATUSES", value);
         }
     }
