@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canResumeProviderHistoryForSwitch,
   isExistingSessionSwitch,
+  isNewPendingSessionTransition,
   isPinnedProviderUnavailable,
   isResetSessionBirth,
   resolveBuiltinPermissionMode,
@@ -623,6 +624,33 @@ describe('session-load transition classification (#255)', () => {
       isPendingSession: false,
       isResetSessionBirth: true,
     })).toBe(false);
+  });
+});
+
+describe('isNewPendingSessionTransition', () => {
+  const base = {
+    prevSessionId: 'real-old-session',
+    sessionId: 'pending-tab-1',
+    isPendingSession: true,
+    wasPendingSession: false,
+  };
+
+  it('fires on real -> pending (App.handleNewSession while old sidecar runs)', () => {
+    expect(isNewPendingSessionTransition(base)).toBe(true);
+  });
+
+  it('does not fire on initial null -> pending mount', () => {
+    expect(isNewPendingSessionTransition({ ...base, prevSessionId: null })).toBe(false);
+    expect(isNewPendingSessionTransition({ ...base, prevSessionId: undefined })).toBe(false);
+  });
+
+  it('does not fire on pending -> real upgrade or real -> real switch', () => {
+    expect(isNewPendingSessionTransition({ ...base, wasPendingSession: true })).toBe(false);
+    expect(isNewPendingSessionTransition({ ...base, sessionId: 'real-new', isPendingSession: false })).toBe(false);
+  });
+
+  it('does not fire when the pending id is unchanged', () => {
+    expect(isNewPendingSessionTransition({ ...base, prevSessionId: 'pending-tab-1' })).toBe(false);
   });
 });
 

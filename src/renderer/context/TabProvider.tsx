@@ -75,7 +75,7 @@ import { appendUnifiedLog as appendUnifiedLogEntry, clearUnifiedLogsForTab } fro
 import { getTabServerUrl, proxyFetch, isTauri, getSessionActivation, getSessionPort, ensureSessionSidecar, resetTabServerUrlCache, setActiveCorrelation } from '@/api/tauriClient';
 import { fetchJsonLargeValueRef } from '@/api/largeValueRef';
 import { resolveAttachmentUrl } from '@/utils/attachmentUrl';
-import { isExistingSessionSwitch, isResetSessionBirth, shouldDegradedLoad } from '@/utils/optionResolve';
+import { isExistingSessionSwitch, isNewPendingSessionTransition, isResetSessionBirth, shouldDegradedLoad } from '@/utils/optionResolve';
 import { getSessionDisplayText } from '@/utils/sessionDisplay';
 import { listenWithCleanup } from '@/utils/tauriListen';
 import type { PermissionMode } from '@/config/types';
@@ -894,10 +894,14 @@ export default function TabProvider({
         loadingOlderRef.current = false;
     }, []);
 
-    const resetSession = useCallback(async (): Promise<boolean> => {
-        console.log(`[TabProvider ${tabId}] resetSession: starting...`);
-
-        // 1. Clear frontend state immediately for responsive UI
+    // Shared local UI clear for every "fresh session" boundary: resetSession,
+    // adoptMigratedSession, and the real->pending prop transition from
+    // App.handleNewSession (old sidecar still running in background completion).
+    // Without this the mounted tab keeps showing the previous session's
+    // messages/streaming/title as a "copied" conversation.
+    // NOTE: Do NOT clear currentSessionId here — resetSession needs the old id
+    // to locate the sidecar port for the /chat/reset call.
+    const clearSessionUiState = useCallback(() => {
         setHistoryMessages([]);
         resetPaginationState();
         setStreamingMessage(null);
@@ -911,9 +915,6 @@ export default function TabProvider({
             ...EMPTY_LIVE_REVISION_FENCE,
             restoreToken: liveRevisionFenceRef.current.restoreToken + 1,
         };
-        isNewSessionRef.current = true;
-        resetBirthPendingRef.current = true;
-        resetBirthSessionIdRef.current = null;
         clearSessionActive();
         toolNameMapRef.current.clear();
         // Pattern 3 §3.2.2 — reset delta buffers; stale fragments from a prior
@@ -948,13 +949,18 @@ export default function TabProvider({
         // new one (or a Tab that just switched to builtin runtime).
         setRuntimeDiagnostics(null);
         clearInteractiveState();
-        // NOTE: Do NOT clear currentSessionId here. The old session ID is the only way
-        // to find the ready sidecar port for the /chat/reset call. Once the backend
-        // returns its freshly-minted sessionId we adopt it immediately; chat:system-init
-        // remains the fallback confirmation path.
-
         // Reset tab title so SortableTabItem falls back to folder name
         onTitleChangeRef.current?.('New Chat');
+    }, [tabId, setStreamingMessage, clearInteractiveState, clearSessionActive, resetPaginationState]);
+
+    const resetSession = useCallback(async (): Promise<boolean> => {
+        console.log(`[TabProvider ${tabId}] resetSession: starting...`);
+
+        // 1. Clear frontend state immediately for responsive UI
+        clearSessionUiState();
+        isNewSessionRef.current = true;
+        resetBirthPendingRef.current = true;
+        resetBirthSessionIdRef.current = null;
 
         // 2. Tell backend to reset (this will also broadcast chat:init)
         try {
@@ -995,7 +1001,7 @@ export default function TabProvider({
             console.error(`[TabProvider ${tabId}] resetSession error:`, error);
             return false;
         }
-    }, [tabId, postJson, setStreamingMessage, clearInteractiveState, clearSessionActive, resetPaginationState]);
+    }, [tabId, postJson, clearSessionUiState]);
 
     /**
      * Local-only session swap for the IM-handover "新对话保留绑定" flow.
@@ -1028,51 +1034,8 @@ export default function TabProvider({
         resetBirthPendingRef.current = false;
         resetBirthSessionIdRef.current = newSessionId;
 
-        // Mirror resetSession's local clear (kept in lockstep to avoid drift).
-        setHistoryMessages([]);
-        resetPaginationState();
-        setStreamingMessage(null);
-        liveContextUsageSessionIdRef.current = null;
-        setContextUsage(null);  // PRD 0.2.32 — 新会话无持久占用；仅清展示态（不碰后端持久数据）
-        setAgentPlanTodos(null);
-        setSdkSlashCommands([]);
-        seenIdsRef.current.clear();
-        restoredSessionIdRef.current = null;  // new session: no REST-restored history → replay normally
-        liveRevisionFenceRef.current = {
-            ...EMPTY_LIVE_REVISION_FENCE,
-            restoreToken: liveRevisionFenceRef.current.restoreToken + 1,
-        };
-        clearSessionActive();
-        toolNameMapRef.current.clear();
-        pendingToolResultDeltasRef.current.clear();
-        pendingToolInputDeltasRef.current.clear();
-        pendingSubagentToolResultDeltasRef.current.clear();
-        pendingSubagentToolInputDeltasRef.current.clear();
-        // Reveal state is per-tab; a session swap/reset must not let a stale reveal loop or
-        // un-revealed pending text bleed into the next session. (Loop-stop is inlined rather
-        // than calling stopRevealLoop — these reset callbacks are declared before it, so
-        // referencing it in their dep arrays would be a TDZ error. Refs are safe in the body.
-        // Staleness of any already-enqueued commit is handled by the message-id guard.)
-        pendingTextRef.current = '';
-        if (revealRafRef.current != null) { cancelAnimationFrame(revealRafRef.current); revealRafRef.current = null; }
-        revealAccRef.current = 0;
-        revealLastRef.current = 0;
-        adoptedStreamRef.current = false;
-        setIsLoading(false);
-        setSessionState('idle');
-        setSystemStatus(null);
-        setSystemNotice(null);
-        setAgentError(null);
-        setLastTerminalReason(null);
-        // 日志列表归 unifiedLogStore：这里只清本 tab 自己的条目，别 tab 的与全局日志留着。
-        clearUnifiedLogsForTab(tabId);
-        setLogs([]);
-        setSessionMeta(null);
-        setSessionRuntimeSource(null);
-        clearInteractiveState();
-
-        // Reset tab title so SortableTabItem falls back to folder name.
-        onTitleChangeRef.current?.('New Chat');
+        // Same local clear as resetSession (single shared helper, no drift).
+        clearSessionUiState();
 
         // Adopt the migrate-minted id locally + push it up so App.tsx's
         // Tab.sessionId reflects the swap. The session-aware SSE useEffect
@@ -1080,7 +1043,7 @@ export default function TabProvider({
         currentSessionIdRef.current = newSessionId;
         setCurrentSessionId(newSessionId);
         return true;
-    }, [tabId, setStreamingMessage, clearInteractiveState, clearSessionActive, resetPaginationState]);
+    }, [tabId, clearSessionUiState]);
 
     // Lightweight id-only adopt — used when the backend rewind path mints a new
     // session id (branch C of rewindSession) but the UI state (messages, tools,
@@ -4781,6 +4744,24 @@ export default function TabProvider({
             initialSessionLoadedRef.current = false;
         }
 
+        // App.handleNewSession while the old sidecar is still running in
+        // background completion re-points the tab at a fresh pending id
+        // (real -> pending). The mounted TabProvider keeps the previous
+        // session's messages/streaming/title unless cleared here; Case 1 below
+        // skips loadSession and chat:init won't clear non-empty history, so the
+        // UI would look like a "copied" conversation of the old session.
+        if (isNewPendingSessionTransition({
+            prevSessionId,
+            sessionId,
+            isPendingSession,
+            wasPendingSession,
+        })) {
+            clearSessionUiState();
+            isNewSessionRef.current = true;
+            resetBirthPendingRef.current = true;
+            resetBirthSessionIdRef.current = null;
+        }
+
         // Not connected yet - wait. For a real (non-pending) session, arm the
         // degraded-load fallback so a never-connecting SSE doesn't hang the tab.
         if (!isConnected) {
@@ -4865,7 +4846,7 @@ export default function TabProvider({
         }
         initialSessionLoadedRef.current = true;
         void loadSession(sessionId, { previousSessionId: prevSessionId ?? null });
-    }, [sessionId, isConnected, tabId, loadSession, armSseAttachFallback, clearSseAttachFallback]);
+    }, [sessionId, isConnected, tabId, loadSession, armSseAttachFallback, clearSseAttachFallback, clearSessionUiState]);
 
     // Cancel a queued message — returns the original text (for restoring to input)
     const cancelQueuedMessage = useCallback(async (queueId: string): Promise<string | null> => {

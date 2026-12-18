@@ -407,6 +407,26 @@ export function isExistingSessionSwitch(args: {
 }
 
 /**
+ * Real -> pending transition means the tab was re-pointed at a brand-new
+ * pending session (App.handleNewSession while the old sidecar is still
+ * running in background completion). The tab's mounted TabProvider keeps its
+ * old messages/streaming/title unless we treat this as a fresh-session
+ * boundary, so the loading effect must clear local UI state exactly like
+ * resetSession does. Initial null -> pending mount is NOT a transition.
+ */
+export function isNewPendingSessionTransition(args: {
+  prevSessionId: string | null | undefined;
+  sessionId: string | null | undefined;
+  isPendingSession: boolean;
+  wasPendingSession: boolean;
+}): boolean {
+  return args.isPendingSession
+    && !args.wasPendingSession
+    && Boolean(args.prevSessionId)
+    && args.prevSessionId !== args.sessionId;
+}
+
+/**
  * Desktop Tab config writes always go to the session snapshot first.
  *
  * Earlier #305 logic skipped snapshot writes for pure IM sessions. That matched
