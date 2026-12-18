@@ -189,12 +189,12 @@ node .claude/skills/ops-produce/references/tile.mjs \
 |---|---|
 | 单镜默认 | 1–3 秒 |
 | 未获明确同意 | 不超过 5 秒 |
-| 上限 | **模型 `params.duration.max`**（2026-12-04：agnes 12 秒 / seedance 10 秒），且不超过 15 秒 |
+| 上限 | **当前默认模型 `capabilities.params.duration.max`**（`hamuna vc status --json` 看 `videoModel`，`hamuna vc models --kind video --json` 读能力），且不超过 15 秒 |
 
 **「15 秒」是这条流水线的自我约束，不是模型能力。** 真到生成那一步，模型的
 `duration.max` 才是硬墙 —— 超过它会被拒或被截断，不会替你拆镜。所以 plan 里的
 `durationSec` 要同时满足这两条：先按叙事需要排（默认 1–3 秒），再看选中模型的
-max 收口。`generation-channels.md` §3.6 有当前两个模型的实测区间。
+max 收口。`generation-channels.md` §3.6 有区间读法，分镜判据见 `../creative-aigc/references/model-capability-gate.md`。
 
 「口播一句话配一个长镜头」是最常见的失败形状：画面一停，完播率就掉。
 

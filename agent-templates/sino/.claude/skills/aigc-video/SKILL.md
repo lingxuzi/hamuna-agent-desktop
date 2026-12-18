@@ -18,6 +18,8 @@ description: >-
 `../ops-produce/references/generation-channels.md` §〇 与 §三，由 `ops-produce` 拍板。
 带货片要真实产品画面，代码渲染交不出 —— 这条不由本 skill 重新论证。
 
+**创意叙事 / 短剧 / 剧本诊断 / 资产库 / 非带货创意片不归这里**，走 `../creative-aigc/SKILL.md`；带货 30s 四风格仍由本 skill 路由。有商品时商品规则沿用本 skill §2。
+
 ## 1. 路由表
 
 **先过 §2（商品优势）再定风格** —— 卖点没定就挑风格，等于给一个空壳选壳子。
@@ -108,7 +110,7 @@ description: >-
 
 | 规则 | 说明 |
 |---|---|
-| 段长上限 | 按 `hamuna vc models --kind video` 的 `seconds.max`。agnes 12s，seedance（i2v）10s |
+| 段长上限 | 按 `hamuna vc models --kind video --json` 里当前默认视频模型的 `capabilities.params.duration.max`（默认模型看 `hamuna vc status --json` 的 `videoModel`）；别背模型名，每次读。分镜判据见 `../creative-aigc/references/model-capability-gate.md` |
 | 30s 默认切法 | 3 段 × 10s（续拍链），或 12 + 12 + 6 |
 | 段边界 = 切镜边界 | 一段内只做本段该做的事；跨场景 / 跨视角必须分段 |
 | 每段自带锚点 | 段首复述身份、商品外观、场景、光线 —— 模型不跨段记忆 |
@@ -203,7 +205,7 @@ ops/assets/<assetId>/
 - [ ] 风格路由对了吗？读了对应规范吗？
 - [ ] 没有触发词时：先筛了可行候选、按 hit 权重排序（`role`/`partner`、30 天内、样本 ≥3）、把依据写进了 `direction.md`？
 - [ ] 分镜 / 剧本先给用户确认过吗？
-- [ ] 每段 ≤ 模型 `seconds.max`，段边界和切镜边界对齐？
+- [ ] 每段 ≤ 当前默认模型的 `params.duration.max`（`--json` 读），段边界和切镜边界对齐？
 - [ ] 每段都复述了身份 / 商品 / 场景锚点？
 - [ ] 台词全用 `角色：「台词」`（口播走音频块），同句没跨段重复？
 - [ ] 视频 prompt 里没有字幕关键词、没有价格字符？

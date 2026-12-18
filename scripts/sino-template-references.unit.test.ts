@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 // 只能盯「有出处行 + 出处指向一个已登记的上游」：**「源文件还在不在」这一半在这儿断不了** ——
 // Easel / Beav 都不在本仓库里，本地 CI 看不见它们。源文件的存在性靠人同步时确认。
 //
-// 上游目前有七个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
+// 上游目前有八个：Easel（运营方法论的大头）、Beav（内容制作 / 蹭热点：封面与分镜导演、
 // 候选批产与排序）、MatrixMedia（各平台创作者后台的取数端点 —— 本地参考仓库
 // `~/Projects/referer/MatrixMedia`）、rea-video（视频逐镜拆解与复刻 —— GitHub 公开仓库
 // https://github.com/JuneYaooo/rea-video）、blogger-distiller（对标账号的三层蒸馏 ——
@@ -24,7 +24,9 @@ import { describe, expect, it } from 'vitest';
 // seed 到 `~/.hamuna/skills/marketing-ad-skill`；口播创作判据的出处，2026-12-14 起）、
 // `omniailab-ai-director` v2.4.0（OmniAiLab，MIT，整包随模板在
 // `agent-templates/sino/.claude/skills/omniailab-ai-director/`；aigc-video 脑洞分支的
-// 导演层出处，2026-12-15 起）。
+// 导演层出处，2026-12-15 起）、`script-writing-studio`（用户本地下载
+// `/home/hmcz/下载/script-writing-studio`，无 LICENSE 且自带版权声明与固定开场白 ——
+// 只蒸馏剧本诊断 / 资产 / 分镜方法论，不复制原文件；creative-aigc 的出处，2026-12-18 起）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -87,7 +89,7 @@ describe('sino 方法论文件的出处', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|omniailab-ai-director/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|omniailab-ai-director|script-writing-studio/);
     }
   });
 
@@ -113,6 +115,11 @@ describe('sino 方法论文件的出处', () => {
       'aigc-video/references/style-ancient-absurd.md',
       'aigc-video/references/style-brainhole.md',
       'aigc-video/references/director-brainhole.md',
+      'creative-aigc/references/creative-workflow.md',
+      'creative-aigc/references/script-diagnosis.md',
+      'creative-aigc/references/asset-library.md',
+      'creative-aigc/references/model-capability-gate.md',
+      'creative-aigc/references/storyboard.md',
     ]) {
       // join() 用平台分隔符：Windows 上是 `\`，写死 `/` 会让这条断言在 Windows
       // 上永远为 false（2026-12-11 实测），把「文件在不在」的守卫变成常红噪音。
@@ -2174,5 +2181,118 @@ describe('访问运营数据只能从后台点进去', () => {
   it('红线文件里写着这条规则', () => {
     const rules = readFileSync(join(root, '.claude/rules/05-OPS.md'), 'utf8');
     expect(rules).toContain('从后台点进去，不拼 URL');
+  });
+});
+
+describe('创意 AIGC 技能（creative-aigc）', () => {
+  const readSkill = (rel: string) => readFileSync(join(SKILLS_ROOT, rel), 'utf8');
+
+  it('ops-produce / aigc-video 把创意叙事路由到 creative-aigc，带货四风格不搬家，模型时长不再写死', () => {
+    const produce = readSkill('ops-produce/SKILL.md');
+    const aigcVideo = readSkill('aigc-video/SKILL.md');
+    expect(produce).toContain('../creative-aigc/SKILL.md');
+    expect(aigcVideo).toContain('../creative-aigc/SKILL.md');
+    expect(aigcVideo).toContain('style-talking-head');
+    // 旧的写死字段 / 模型秒数不该再出现
+    expect(aigcVideo).not.toContain('seconds.max');
+    expect(readSkill('aigc-video/references/style-brainhole.md')).not.toContain('seconds.max');
+    expect(produce).not.toContain('agnes 12 秒');
+  });
+
+  it('分镜先读默认视频模型能力：status --json + models --kind video --json', () => {
+    const skill = readSkill('creative-aigc/SKILL.md');
+    for (const token of [
+      'vc status --json',
+      'vc models --kind video --json',
+      'capabilities.refs.image.max',
+      'params.duration',
+      'videoModel',
+      'prompt_format',
+      '无人值守',
+    ]) {
+      expect(skill, token).toContain(token);
+    }
+    const gate = readSkill('creative-aigc/references/model-capability-gate.md');
+    for (const token of [
+      'vc status --json',
+      'vc models --kind video --json',
+      'videoModel === null',
+      '最严交集',
+      'capabilities.refs.image.max',
+      'prompt_format',
+      'prompt.max_length',
+    ]) {
+      expect(gate, token).toContain(token);
+    }
+    // 生成分镜时必须把选定模型能力转成硬约束，而不是只在 skill 里提一句
+    const storyboardGate = readSkill('creative-aigc/references/storyboard.md');
+    for (const token of [
+      '生成分镜时必须',
+      'Phase 0.5',
+      '分镜约束表',
+      'params.duration.min',
+      'params.duration.max',
+      'refs.image.max',
+      'prompt.max_length',
+      'prompt_format',
+      'open === false',
+      '本轮能力快照',
+      '重新读',
+    ]) {
+      expect(storyboardGate, token).toContain(token);
+    }
+    // 不把上游适配器写死的旧上限带进新流程
+    for (const body of [skill, gate, storyboardGate]) {
+      expect(body).not.toMatch(/最多\s*9\s*张|最多\s*30\s*张|≤\s*9\s*张|4[–-]15\s*s|4[–-]30\s*s/);
+    }
+  });
+
+  it('产物落盘与 plan 遵守 video_aigc schema，不越权生成', () => {
+    const storyboard = readSkill('creative-aigc/references/storyboard.md');
+    for (const token of [
+      'estimatedDurationSec',
+      'aspectRatio',
+      'formAspect',
+      '图 N：',
+      'prompt_format',
+      'hamuna media concat',
+      '下一段衔接',
+    ]) {
+      expect(storyboard, token).toContain(token);
+    }
+    const skill = readSkill('creative-aigc/SKILL.md');
+    expect(skill).toContain('不调用付费生成');
+    expect(skill).toContain('video_aigc');
+    for (const ref of [
+      'creative-workflow.md',
+      'script-diagnosis.md',
+      'asset-library.md',
+      'model-capability-gate.md',
+      'storyboard.md',
+    ]) {
+      expect(skill).toContain(`references/${ref}`);
+      expect(existsSync(join(SKILLS_ROOT, 'creative-aigc/references', ref)), ref).toBe(true);
+    }
+  });
+
+  it('只蒸馏方法论：不搬原版权声明、固定开场白；短剧工作流要点齐全', () => {
+    const files = [
+      'creative-aigc/SKILL.md',
+      'creative-aigc/references/creative-workflow.md',
+      'creative-aigc/references/script-diagnosis.md',
+      'creative-aigc/references/asset-library.md',
+      'creative-aigc/references/storyboard.md',
+    ];
+    for (const file of files) {
+      const body = readSkill(file);
+      expect(body, file).not.toContain('朋友，准备好开启咱们的爆款短剧之旅了吗');
+      expect(body, file).not.toContain('朋友，我们今天想搞个什么样的故事');
+      expect(body, file).not.toContain('版权所有');
+      expect(body, file).not.toContain('未经授权禁止复制');
+    }
+    const workflow = readSkill('creative-aigc/references/creative-workflow.md');
+    for (const token of ['450–550 字', '不铺垫', '前三秒', '钩子', '人物小传', '故事梗概']) {
+      expect(workflow, token).toContain(token);
+    }
   });
 });

@@ -75,7 +75,7 @@ plan schema 没有这个字段，**不塞进 `steps`**。每段 `prompt` 复述�
 | 段 2 | 10-20s | 爽点或反转：商品亮出，局面被它改写 |
 | 段 3 | 20-30s | 结果落地 + 结尾钩子（停在最想看的点上） |
 
-- 每段 ≤ 模型 `seconds.max`（agnes 12s / i2v 10s，续拍链走 `vc i2v`）。
+- 每段 ≤ 当前默认视频模型的 `capabilities.params.duration.max`（`hamuna vc status --json` 看选中模型、`hamuna vc models --kind video --json` 读能力，不背模型名；续拍链走 `vc i2v`）。
 - 30s 也可按 12 + 12 + 6 切；段边界 = 切镜边界，跨场景 / 跨视角必须分段。
 - **一段内 2–3 镜（受控多镜）**：全片 6–10 镜；相邻镜换景别 / 角度，不连续 3 镜同景别
   （`director-brainhole.md` §3）。

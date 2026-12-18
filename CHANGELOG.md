@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sino 模板新增 `creative-aigc` 创意 AIGC 前期工作台：短剧 / 创意叙事片的创意工作流（主题、大纲、分集剧本、人物小传）、剧本诊断与台词精修、资产库设计、按媒体中心选定默认视频模型能力编译 `video_aigc` 分镜 plan；不改动带货 30s 四风格路由。分镜把当前默认模型的 `params.duration.min/max`、`refs.image.max`、`prompt.max_length`、`prompt_format` 当作硬闸（无本轮能力快照不出分镜，模型变更即作废重排），`videoModel: null` 按单模型 / 问人 / 无人值守最严交集处理，不写死模型数字。`aigc-video`、`ops-produce` 与视觉导演的段长上限同步改为读取实时模型能力。
+- video-canvas 模型契约补全 `capabilities.refs.image.{on,max,max_mb}`（`video` / `audio` 同形）与 `capabilities.params.<name>.min/max/options/default/open`，并把 `duration` 的 `min/max` 作为分镜时长合法区间写入类型注释。
 - 运营物料库加入 SKU 分组：一个 SKU 挂多张图片与多段文本，图片全局只归属一个 SKU；选题新增结构化 `skuId`（CLI `--sku-id`、Rust store 存在性校验、删除 SKU 清引用），Agent 在选题前先读 `hamuna ops list sku --json`，卖点只引用台账原文。
 - 物料库图片可就地旋转 / 缩放 / 调色温（`cmd_workspace_edit_image`），文本类物料支持一键拆解为 SKU 文本（`/api/admin/ops/analyze-text`）；导入图片统一缩到最长边 1920；缩略图加磁盘缓存、并发解码上限与解码依赖编译优化。
 - 运营面板窄屏下辅助入口收进图标下拉菜单，媒体中心四态重做（账本带 / 进行中 / 作品墙 + 详情 / 生成节奏）。

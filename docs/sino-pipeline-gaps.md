@@ -40,7 +40,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验） |
 | 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
 | 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；真跑未验） |
-| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频四种风格进模板）<br>✅ 增量：商品优势先行（2026-12-14，卖点分析 → 卖点长进剧情与场景） |
+| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频四种风格进模板）<br>✅ 增量：商品优势先行（2026-12-14，卖点分析 → 卖点长进剧情与场景）<br>✅ 增量：创意 AIGC（2026-12-18，创意工作流 / 剧本诊断 / 资产库 / 模型感知分镜） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
 | 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条<br>**G6d** 发布后没有完整消费与自互动，「发出去」就结束了 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验）<br>🚧 G6d（2026-12-08，文档闭合，真页未验） |
 | 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算<br>**G31** 复盘没有曝光量，判不出「平台没给量」还是「给了量没人点」 | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证）<br>✅ G31（2026-12-08，曝光字段 + 点击率 + 漏斗判据；面板录入与单作品曝光端点未落） |
@@ -1467,6 +1467,51 @@ Agent 只有两个选：留在 `draft`（面板显示还在做，下一轮会再
 - 许可注意：包内 `LICENSE` 是 MIT，但多数 md 文件头写了「未经授权禁止复制、传播或二次分发」。
   本文件是**改写**不是逐字搬运；对外分发前仍需确认以哪份为准。
 
+### 2026-12-18 · 增量：创意 AIGC（创意工作流 + 剧本诊断 + 资产库 + 模型感知分镜）
+
+**当时的断点**：Sino 模板只有带货 30s 的 `aigc-video` 四风格路由。创意叙事 / 短剧 / 创意片没有落点：
+剧本创作靠临场发挥，剧本诊断和台词精修没有判据，资产编号与图 N 映射缺失；分镜时长和参考图上限
+要么没约束、要么照抄上游适配器写死的旧模型数字（Seedance 的时长区间与图数），用户换个默认视频
+模型就不成立。`docs/story_brainstorm.md` 里的短剧创意工作流也只有草稿、没有进模板。
+
+**决定**：新增兄弟 skill `creative-aigc`，挂在 `ops-produce` 的 `video_aigc` 之下，与 `aigc-video`
+并列，不抢带货四风格：本 skill 只做前期（创意 → 诊断 → 资产 → 分镜 → 编译 `video_aigc` plan），
+不调用付费生成；通道 / 形态 / 画幅 / plan schema 仍归 `ops-produce`。分镜前强制读取用户默认视频
+模型能力：`hamuna vc status --json`（`videoModel`）+ `hamuna vc models --kind video --json`
+（`capabilities.refs.image.max` / `params.duration` / `prompt.max_length` / `prompt_format`），
+并把 `videoModel: null`（平台默认但不可识别）明确处理成「单模型 / 问人 / 无人值守按最严交集」，
+不许编造默认。`story_brainstorm.md` 的 450–550 字/集只作文学剧本长度，分镜时长按模型能力切；
+`script-writing-studio` 无 LICENSE 且带版权声明和固定开场白，只蒸馏方法论，原文不进模板。
+
+**落点**：
+
+| 文件 | 改了什么 |
+|---|---|
+| `agent-templates/sino/.claude/skills/creative-aigc/SKILL.md` | 新增：边界、路由、模型能力门、产物落盘、有人/无人值守、硬规则、自检 |
+| `agent-templates/sino/.claude/skills/creative-aigc/references/creative-workflow.md` | 新增：短剧创意工作流（情感需求、不铺垫/强冲突/快节奏、450–550 字/集、前三秒与集尾钩子、人物小传、梗概） |
+| `agent-templates/sino/.claude/skills/creative-aigc/references/script-diagnosis.md` | 新增：剧本医生会诊（防捧杀、强制分歧、输出骨架）与台词精修七维 |
+| `agent-templates/sino/.claude/skills/creative-aigc/references/asset-library.md` | 新增：资产前缀 / 版本状态 / ST·CL·NP 三把锁 / 角色四视图 / SCV·SB·MAP·CR / 图 N 映射（预算取模型 `refs.image.max`） |
+| `agent-templates/sino/.claude/skills/creative-aigc/references/model-capability-gate.md` | 新增：只读命令、`videoModel` 解析、能力项硬约束、快照模板、异常清单；分镜 / 修订 / 改时长 / 改参考图数 / 编译 plan 前重读，快照先换算成 `storyboard.md` 的分镜约束表 |
+| `agent-templates/sino/.claude/skills/creative-aigc/references/storyboard.md` | 新增：分段调度、情绪锚点、11 字段镜头、跨段衔接卡、镜头语言方法、编译 `video_aigc` plan；新增**生成分镜时必须考虑选定模型能力**硬闸：无本轮能力快照不出分镜，Phase 0.5 把 `params.duration.min/max`、`refs.image.on/max`、`prompt.max_length`、`prompt_format`、`ops`、其他参数转成分镜约束表，Phase 4/5/6 与 plan 编译逐项验算，模型中途更换即作废重排 |
+| `agent-templates/sino/.claude/skills/ops-produce/SKILL.md` | `video_aigc` 路由补 `../creative-aigc/SKILL.md`；单镜时长改读 `params.duration.max`，去掉写死的模型秒数 |
+| `agent-templates/sino/.claude/skills/aigc-video/SKILL.md` | 加创意叙事边界指向 `../creative-aigc/SKILL.md`；段长上限与自检改读 `params.duration.max` |
+| `agent-templates/sino/.claude/skills/aigc-video/references/style-brainhole.md` | 段长上限改读 `params.duration.max` |
+| `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md` | 修正模型能力读取说明：人类可读 `models` 不带能力与「当前选择」，必须 `--json`，选择看 `status --json`；`refs.image` 改为 on/max 参考图数 |
+| `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md` | 镜头时长上限改读当前默认模型 `capabilities.params.duration.max`，不再写死模型秒数 |
+| `src/shared/videoCanvasModels.ts` | 补全 video-canvas 模型契约：`refs.image.max` / `on` / `max_mb`；`params` 项增加 `min` / `max`（duration 区间的合法范围），渲染器与 CLI 消费方不再丢失这些字段 |
+| `agent-templates/sino/CLAUDE.md` | 技能树加 `creative-aigc/` |
+| `scripts/sino-template-references.unit.test.ts` | 出处登记册加 `script-writing-studio`；钉住 5 份新 reference；新增原型 / 能力门 / plan / 版权开场白断言，并断言 storyboard 的模型能力硬闸与 Phase 0.5 分镜约束表 |
+
+**残留 / 未验**：
+
+- 没真跑一轮「创意 → 诊断 → 资产 → 分镜 → 生成」：当前只过契约测试与文档检查，实际模型生成质量、
+  `--json` 返回的 `params` 里是否总带 `min`/`max`、以及 `prompt_format` 多镜是否稳定都未实测。
+- `videoModel: null` 且存在多个视频模型时，接口无法识别平台默认；已在文档中规定问人 / 最严交集，
+  但仍需用户在媒体中心确认真实默认，或后续给 `status --json` 补默认模型标识。
+- `generation-channels.md` 同时修正了两处旧描述（人类可读 `models` 输出、`refs.image` 写成的 MB），
+  属文档纠偏，未涉及代码行为。
+- video-canvas 接口契约已补 `min` / `max` / `refs.image.max`，但平台 `/api/v1/models` 的线上返回
+  仍需逐个模型确认真有这些字段（`HamunaAgent` 侧只透传，字段缺失时按能力门异常处理停下报人）。
 ---
 
 ## 阶段 5–7 · Schedule / Publish / Review ✅

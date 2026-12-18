@@ -28,6 +28,31 @@ export interface VideoCanvasModelPricing {
   tiers?: { on?: boolean; unit?: number }[];
 }
 
+/** 参考素材的一种：是否接收、最多几个、单个最大多少 MB。 */
+export interface VideoCanvasRefSpec {
+  on?: boolean;
+  /** 一次任务能带几个这种素材（参考图上限即 `refs.image.max`）。 */
+  max?: number;
+  /** 单个文件最大 MB。 */
+  max_mb?: number;
+}
+
+/** 生成参数的一项（平台 `capabilities.params.<name>`）。 */
+export interface VideoCanvasParamField {
+  type?: 'enum' | 'number' | 'boolean';
+  label?: string;
+  /** 只接受 `true`；`false` 不在面板出现，传了也按 default 走。 */
+  open?: boolean;
+  /** enum 可选值。 */
+  options?: unknown[];
+  default?: unknown;
+  /** number 参数的最小值。 */
+  min?: number;
+  /** number 参数的最大值。 */
+  max?: number;
+  unit?: string;
+}
+
 /** GET /api/v1/models 的一项（只列界面 / Agent 用到的字段，其余透传）。 */
 export interface VideoCanvasModel {
   key: string;
@@ -39,10 +64,17 @@ export interface VideoCanvasModel {
     ops?: string[];
     prompt?: { max_length?: number };
     prompt_format?: string;
-    /** 参考图能力：`on` + `max`（能收几张）。 */
-    refs?: { image?: { on?: boolean; max?: number } };
-    /** 参数清单；只有 `open: true` 的会被接受，`open: false` 的传了静默取默认。 */
-    params?: Record<string, { open?: boolean; default?: unknown }>;
+    /** 参考素材能力：`on` 开关、`max` 数量上限（能收几张）、`max_mb` 单个大小上限。 */
+    refs?: {
+      image?: VideoCanvasRefSpec;
+      video?: VideoCanvasRefSpec;
+      audio?: VideoCanvasRefSpec;
+    };
+    /**
+     * 参数清单；只有 `open: true` 的会被接受，`open: false` 的传了静默取默认。
+     * number 参数（如 `duration`）的 `min` / `max` 是平台配置的合法区间，分镜时长必须落在其中。
+     */
+    params?: Record<string, VideoCanvasParamField>;
   };
 }
 

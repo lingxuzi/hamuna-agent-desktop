@@ -275,29 +275,27 @@ IMAGE_ID=$($VC upload "ops/materials/折叠桌-正面.jpg")   # 打印数字 id
 ### 3.4 先看模型能力，再决定怎么生成
 
 ```bash
-$VC models --kind video        # 视频模型（默认）
-$VC models --kind image        # 图片模型
+$VC models --kind video --json        # 视频模型（默认，含 capabilities）
+$VC models --kind image --json        # 图片模型
 ```
 
 **图片和视频各看各的** —— 两个模型列表不通用，`--kind image` 的模型不能用 `--kind video` 的
 参数名，反过来也一样。
 
-每个模型给 `key` / `label` / `capabilities`。**从能力里选，不要背模型名**：
+人读的 `$VC models --kind video` 只打 `key  label`，**能力字段必须加 `--json`** 才看得到。每个模型给 `key` / `label` / `pricing` / `capabilities`。**从能力里选，不要背模型名**：
 
 | 字段 | 怎么用 |
 |---|---|
 | `capabilities.ops` | 能用的生成方式，也就是 `hamuna vc` 的子命令。要带产品图就必须含图生那档（视频是 `omni`，图片是 `i2i`）；只有 `t2v` / `t2i` 的模型做不了产品图 |
-| `capabilities.refs.image` | `on` + `max`：能收几张参考图、单张多少 MB |
+| `capabilities.refs.image` | `on` + `max`：能否带参考图、每个任务最多收几张参考图（角色 + 场景 + 道具 + 首帧等合计） |
 | `capabilities.prompt.max_length` | 提示词字符上限，超了会被拒 |
-| `capabilities.params` | 可传的生成参数（画幅 / 时长 / 分辨率…），**取值范围只认这里** |
+| `capabilities.params` | 可传的生成参数（画幅 / 时长 / 分辨率…），`open` / `default` / `min` / `max` **取值范围只认这里** |
 | `capabilities.prompt_format` | `seedance` / `h3` = 支持多镜写法（见 3.6，只有视频有） |
 
 命中多个就选 `label` 里明确写着产品/参考图的那个；说不清就问人，**不要按价格猜**。
 
-**用哪个模型，默认听用户在 设置 → 生成通道 里选的那一个**（`hamuna vc status` 的
-`imageModel` / `videoModel`）。`models` 末尾那行「当前选择」就是它，不传 `--model` 时用的
-也是它。只有当这一镜确实需要换一个模型（用户说要换，或能力对不上）才显式写 `--model`，
-并在汇报里说明换成了哪个、为什么。
+**用哪个模型，默认听用户在 设置 → 生成通道 里选的那一个**：`hamuna vc status --json` 的
+`imageModel` / `videoModel` 就是它，不传 `--model` 时用的也是它（人读输出没有「当前选择」尾注，能力也打不出来）。`videoModel: null` 表示平台默认，但接口不告诉默认是哪一项：只有一个视频模型就直接用它；多个就停下来问人（或让他在 设置 → 生成通道 选定），无人值守按全部视频模型的最严交集规划并记录，不许自己猜一个当默认。只有当这一镜确实需要换一个模型（用户说要换，或能力对不上）才显式写 `--model`，并在汇报里说明换成了哪个、为什么。分镜阶段的时长 / 参考图上限规划见 `../../creative-aigc/references/model-capability-gate.md`（两处共用同一份判据）。
 
 ### 3.5 提交生成
 
@@ -339,7 +337,7 @@ TASK_ID=$($VC i2i \
 - `--image` 是**素材 id**，可重复；数量按 `capabilities.refs.image.max` 收。
 - `--param k=v` 的参数名**只认 `capabilities.params` 里 `open: true` 的**（图片模型和视频
   模型的参数名常常不一样，别照抄）。`open: false` 的传了会被静默丢掉、按它的 `default` 跑 ——
-  `$VC models` 把这两类分两行打出来。数字参数写数字（`--param duration=5`），CLI 会转成数值 ——
+  `open` 真假在 `$VC models --kind video --json` 的 `capabilities.params` 里读（人读输出不打这些字段）。数字参数写数字（`--param duration=5`），CLI 会转成数值 ——
   平台的 number 参数不收字符串。
 - **一次提交 = 一个任务 = 一个产物。** 当前两个视频模型的 `params` 里没有数量 / fanout 参数；
   多镜头就分多次提交，每次换 `--key`。
@@ -408,7 +406,7 @@ CLI 非 0 退出但 stderr 里没有 `error_message`、产物下不下来。这�
 | `doubao-seedance-2-5-260628` | 5–10 秒 | 默认 5 |
 
 `SKILL.md` 里「单镜控制在 15 秒内」说的是**不得超过**，不是「能生成 15 秒」。
-真按 15 秒写进 plan，会撞到模型的 max 被拒或被截断。**写 plan 时按上表的 max 排时长。**
+真按 15 秒写进 plan，会撞到模型的 max 被拒或被截断。**上表只是 2026-12-04 的快照，每次仍以 `hamuna vc status --json` + `hamuna vc models --kind video --json` 的实时读数为准**（用户换了默认模型就变了）。
 
 ### 3.6b 计费：按秒，且和 `generate_audio` / `resolution` 挂钩
 

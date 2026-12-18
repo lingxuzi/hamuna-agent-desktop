@@ -259,11 +259,12 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
    样本 ≥3），把选择依据写进 `ops/assets/<assetId>/direction.md`。只有「有人在场且判据与权重
    打架」才问一句，无人值守按 §1.1 直接选。
    然后按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场）。
+   **创意叙事 / 短剧 / 剧本诊断 / 资产设计 / 分镜**不走带货四风格：读 `../creative-aigc/SKILL.md`。它承接短剧创意工作流（`docs/story_brainstorm.md` 蒸馏）、剧本会诊与台词精修、资产库、以及按当前默认视频模型能力（时长区间 / 最大参考图 / `prompt_format`）编译分镜的完整流程，产物同样是 `video_aigc` plan。有商品时仍先过本节第 2 条「商品优势先行」；带货 30s 四风格仍走 `../aigc-video/SKILL.md`，本 skill 只承接叙事 / 短剧 / 创意片。
 3. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
    有真实物料时优先拼**素材覆盖拼图**（本地 sharp 拼，零积分，`visual-director.md` §六有代码），
    它能先暴露「某镜没有实拍」这类硬缺口。
-   单镜时长要同时过两关：叙事需要（默认 1–3 秒，未获同意不超 5 秒）和**模型的
-   `params.duration.max`**（2026-12-04 实测：agnes 12 秒 / seedance 10 秒）。
+   单镜时长要同时过两关：叙事需要（默认 1–3 秒，未获同意不超 5 秒）和**当前默认模型的
+   `capabilities.params.duration.max`**（`hamuna vc status --json` 看 `videoModel`，`hamuna vc models --kind video --json` 读能力，不背模型名）。
    「15 秒」只是上限，不是模型能生成的长度。
 4. **确认后按 `references/generation-channels.md` §三 调生成**：媒体中心（App 的
    设置 → 生成通道）。没连就停下报人，**不换通道**。产物要吸收 `ops/materials/` 里的
