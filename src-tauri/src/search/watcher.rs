@@ -31,7 +31,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use notify_debouncer_full::{new_debouncer, notify::RecursiveMode, DebounceEventResult};
+use notify_debouncer_full::notify::event::{AccessKind, AccessMode, EventKind};
+use notify_debouncer_full::notify::RecursiveMode;
+use notify_debouncer_full::{new_debouncer, DebounceEventResult};
 
 use crate::perf_trace::{elapsed_ms, emit_perf_trace, trace_start, PerfTrace, PerfTraceName};
 use crate::utils::bom::strip_bom;
@@ -130,6 +132,12 @@ fn run_watcher(data_dir: PathBuf, session_index: Arc<SessionIndex>) -> Result<()
         let mut sessions_json_changed = false;
 
         for event in events {
+            // notify's Linux backend also reports reads (IN_OPEN / IN_CLOSE_NOWRITE).
+            // Reindexing itself reads the JSONL files, so reacting to those events
+            // creates a self-sustaining reindex loop that never goes quiet.
+            if !changes_file_content(&event.event.kind) {
+                continue;
+            }
             for path in &event.event.paths {
                 // Match structurally rather than by absolute-path equality:
                 // on macOS, notify may report APFS firmlink paths (e.g.
@@ -196,15 +204,17 @@ fn run_watcher(data_dir: PathBuf, session_index: Arc<SessionIndex>) -> Result<()
                 ulog_warn!("[search] reindex_session({}) failed: {}", id, e);
             }
         }
-        emit_perf_trace(
-            PerfTrace::new(PerfTraceName::BackgroundJob, "search_watcher_batch")
-                .duration_ms(elapsed_ms(trace_started))
-                .count(changed_count + deleted_count)
-                .status(if error_count == 0 { "ok" } else { "error" })
-                .detail("changed", changed_count)
-                .detail("deleted", deleted_count)
-                .detail("errors", error_count),
-        );
+        if changed_count > 0 || deleted_count > 0 || error_count > 0 {
+            emit_perf_trace(
+                PerfTrace::new(PerfTraceName::BackgroundJob, "search_watcher_batch")
+                    .duration_ms(elapsed_ms(trace_started))
+                    .count(changed_count + deleted_count)
+                    .status(if error_count == 0 { "ok" } else { "error" })
+                    .detail("changed", changed_count)
+                    .detail("deleted", deleted_count)
+                    .detail("errors", error_count),
+            );
+        }
     }
 
     // The channel only closes when the debouncer is dropped. We explicitly
@@ -212,6 +222,20 @@ fn run_watcher(data_dir: PathBuf, session_index: Arc<SessionIndex>) -> Result<()
     // under normal operation and just documents ownership.
     drop(debouncer);
     Ok(())
+}
+
+
+/// Whether an fs event can change a file's indexed content or metadata.
+///
+/// `notify`'s inotify backend emits `Access(Open)` / `Access(Close(Read))`
+/// for plain reads. The indexer itself reads session files, so treating
+/// reads as changes makes every reindex schedule the next one forever.
+fn changes_file_content(kind: &EventKind) -> bool {
+    match kind {
+        EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_) => true,
+        EventKind::Access(AccessKind::Close(AccessMode::Write)) => true,
+        _ => false,
+    }
 }
 
 /// Result of classifying a path reported by the watcher. We only react to
@@ -291,4 +315,36 @@ fn read_snapshot(sessions_file: &Path) -> HashMap<String, SessionSnapshot> {
         );
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use notify_debouncer_full::notify::event::{CreateKind, DataChange, ModifyKind, RemoveKind};
+
+    #[test]
+    fn ignores_read_only_access_events() {
+        assert!(!changes_file_content(&EventKind::Access(AccessKind::Open(
+            AccessMode::Any,
+        ))));
+        assert!(!changes_file_content(&EventKind::Access(AccessKind::Close(
+            AccessMode::Read,
+        ))));
+        assert!(!changes_file_content(&EventKind::Access(AccessKind::Read)));
+    }
+
+    #[test]
+    fn reacts_to_writes_renames_and_deletes() {
+        assert!(changes_file_content(&EventKind::Access(AccessKind::Close(
+            AccessMode::Write,
+        ))));
+        assert!(changes_file_content(&EventKind::Modify(ModifyKind::Data(
+            DataChange::Content,
+        ))));
+        assert!(changes_file_content(&EventKind::Modify(ModifyKind::Name(
+            notify_debouncer_full::notify::event::RenameMode::Both,
+        ))));
+        assert!(changes_file_content(&EventKind::Create(CreateKind::File)));
+        assert!(changes_file_content(&EventKind::Remove(RemoveKind::File)));
+    }
 }
