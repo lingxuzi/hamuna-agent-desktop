@@ -124,7 +124,14 @@
     "selectTemplate": "选择一个模板",
     "deleteDialogTitle": "删除模板",
     "deleteDialogMessage": "确定要从模板库中删除「{{name}}」吗？模板文件将被永久删除。",
-    "creating": "创建中…"
+    "creating": "创建中…",
+    "workspace": "工作区",
+    "workspaceModeNew": "新建工作区",
+    "workspaceModeExisting": "选择已有工作区",
+    "pickExistingWorkspaceTitle": "选择已有工作区文件夹",
+    "pickExistingWorkspace": "选择文件夹",
+    "existingWorkspacePlaceholder": "未选择工作区",
+    "existingWorkspaceInUse": "该工作区已在团队中"
   },
   "workspaceEdit": {
     "cancel": "取消"

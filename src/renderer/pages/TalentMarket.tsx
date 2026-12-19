@@ -687,6 +687,7 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
                     onCreateWorkspace={createFromTemplate}
                     onClose={() => setShowTemplates(false)}
                     initialTemplateId={initialTemplateId}
+                    existingWorkspacePaths={projects.filter(p => !p.internal).map(p => p.path)}
                 />
             )}
             {pathDialogProps && <PathInputDialog {...pathDialogProps} />}

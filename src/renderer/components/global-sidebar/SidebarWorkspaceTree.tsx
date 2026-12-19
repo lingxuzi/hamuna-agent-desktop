@@ -284,6 +284,7 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
         <TemplateLibraryDialog
           onCreateWorkspace={createFromTemplate}
           onClose={() => setShowTemplates(false)}
+          existingWorkspacePaths={projects.filter(p => !p.internal).map(p => p.path)}
         />
       )}
 

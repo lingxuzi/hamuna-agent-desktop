@@ -17,6 +17,7 @@ import { loadUserTemplates, addUserTemplate, removeUserTemplate, updateUserTempl
 import { ALL_WORKSPACE_ICON_IDS, DEFAULT_WORKSPACE_ICON } from '@/assets/workspace-icons';
 import { isBrowserDevMode } from '@/utils/browserMock';
 import { shortenPathForDisplay } from '@/utils/pathDetection';
+import { workspacePathsEqual } from '../../../shared/workspacePath';
 import WorkspaceIcon from './WorkspaceIcon';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Popover } from '@/components/ui/Popover';
@@ -34,12 +35,16 @@ interface TemplateLibraryDialogProps {
      * did nothing. Omitted → the first preset, the historical behaviour.
      */
     initialTemplateId?: string | null;
+    /** Paths of workspaces already configured in the app; selecting one in
+     *  "existing workspace" mode would not create a new member. */
+    existingWorkspacePaths?: readonly string[];
 }
 
 export default memo(function TemplateLibraryDialog({
     onCreateWorkspace,
     onClose,
     initialTemplateId,
+    existingWorkspacePaths = [],
 }: TemplateLibraryDialogProps) {
     const { t } = useTranslation('launcher');
     useCloseLayer(() => { onClose(); return true; }, 200);
@@ -50,6 +55,8 @@ export default memo(function TemplateLibraryDialog({
         initialTemplateId ?? PRESET_TEMPLATES[0]?.id ?? '',
     );
     const [targetDir, setTargetDir] = useState('');
+    const [workspaceMode, setWorkspaceMode] = useState<'new' | 'existing'>('new');
+    const [existingDir, setExistingDir] = useState('');
     const [projectName, setProjectName] = useState('');
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -143,6 +150,28 @@ export default memo(function TemplateLibraryDialog({
         }
     }, [t]);
 
+    // Pick an existing folder as the member's workspace (no template copy).
+    const handlePickExistingDir = useCallback(async () => {
+        if (isBrowserDevMode()) return;
+        try {
+            const selected = await open({
+                directory: true,
+                multiple: false,
+                title: t('templateLibrary.pickExistingWorkspaceTitle'),
+            });
+            if (selected && typeof selected === 'string') {
+                setExistingDir(selected);
+                try {
+                    setProjectName(await basename(selected));
+                } catch {
+                    // keep current name
+                }
+            }
+        } catch (err) {
+            console.warn('[TemplateLibrary] Failed to pick existing folder:', err);
+        }
+    }, [t]);
+
     // Add user template from local folder
     const handleAddTemplate = useCallback(async () => {
         if (isBrowserDevMode()) return;
@@ -222,27 +251,36 @@ export default memo(function TemplateLibraryDialog({
         return join(dir, `${name}-${Date.now()}`);
     }, []);
 
-    // Create workspace from selected template
+    const existingDirConfigured = existingDir.length > 0
+        && existingWorkspacePaths.some(p => workspacePathsEqual(p, existingDir));
+
+    // Create workspace from selected template (new folder) or bind the member
+    // to an existing folder as-is.
     const handleCreate = useCallback(async () => {
-        if (!selectedTemplate || !targetDir || !projectName.trim()) return;
+        if (!selectedTemplate || !projectName.trim()) return;
+        if (workspaceMode === 'new' && !targetDir) return;
+        if (workspaceMode === 'existing' && (!existingDir || existingDirConfigured)) return;
         setCreating(true);
         setError(null);
 
         try {
-            const destPath = await findAvailablePath(targetDir, projectName.trim());
+            let destPath = existingDir;
+            if (workspaceMode === 'new') {
+                destPath = await findAvailablePath(targetDir, projectName.trim());
 
-            if (selectedTemplate.isBuiltin) {
-                await invoke('cmd_create_workspace_from_bundled_template', {
-                    templateId: selectedTemplate.id,
-                    destPath,
-                });
-            } else if (selectedTemplate.path) {
-                await invoke('cmd_create_workspace_from_template', {
-                    sourcePath: selectedTemplate.path,
-                    destPath,
-                });
-            } else {
-                throw new Error('Template has no source path');
+                if (selectedTemplate.isBuiltin) {
+                    await invoke('cmd_create_workspace_from_bundled_template', {
+                        templateId: selectedTemplate.id,
+                        destPath,
+                    });
+                } else if (selectedTemplate.path) {
+                    await invoke('cmd_create_workspace_from_template', {
+                        sourcePath: selectedTemplate.path,
+                        destPath,
+                    });
+                } else {
+                    throw new Error('Template has no source path');
+                }
             }
 
             // displayName = user's project name input (not template name)
@@ -254,7 +292,7 @@ export default memo(function TemplateLibraryDialog({
         } finally {
             setCreating(false);
         }
-    }, [selectedTemplate, targetDir, projectName, findAvailablePath, onCreateWorkspace, onClose, t]);
+    }, [selectedTemplate, targetDir, projectName, findAvailablePath, onCreateWorkspace, onClose, t, workspaceMode, existingDir, existingDirConfigured]);
 
     const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
         if (e.key === 'Escape') {
@@ -523,39 +561,100 @@ export default memo(function TemplateLibraryDialog({
                                     />
                                 </div>
 
-                                {/* Target directory */}
-                                <div className="mb-6">
-                                    <label className="mb-2 block text-sm font-medium text-[var(--ink)]">{t('templateLibrary.targetDir')}</label>
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex min-w-0 flex-1 items-center rounded-[6px] border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5">
-                                            <span className="truncate text-sm text-[var(--ink-muted)]">
-                                                {shortenPathForDisplay(targetDir)}
-                                            </span>
-                                            {projectName && (
-                                                <>
-                                                    <ChevronRight className="mx-1 h-3 w-3 shrink-0 text-[var(--ink-subtle)]" />
-                                                    <span className="shrink-0 text-sm font-medium text-[var(--ink)]">
-                                                        {projectName}
-                                                    </span>
-                                                </>
-                                            )}
-                                        </div>
+                                {/* Workspace mode: create new folder from template, or reuse an existing folder */}
+                                <div className="mb-5">
+                                    <label className="mb-2 block text-sm font-medium text-[var(--ink)]">{t('templateLibrary.workspace')}</label>
+                                    <div className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--paper)] p-0.5" role="tablist">
                                         <button
                                             type="button"
-                                            onClick={handleChangeDir}
-                                            className="shrink-0 rounded-lg bg-[var(--button-secondary-bg)] px-3 py-2.5 text-sm font-medium text-[var(--button-secondary-text)] transition-colors hover:bg-[var(--button-secondary-bg-hover)]"
+                                            role="tab"
+                                            aria-selected={workspaceMode === 'new'}
+                                            onClick={() => setWorkspaceMode('new')}
+                                            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                                                workspaceMode === 'new'
+                                                    ? 'bg-[var(--accent)] text-[var(--button-primary-text)]'
+                                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                                            }`}
                                         >
-                                            {t('templateLibrary.changeDir')}
+                                            {t('templateLibrary.workspaceModeNew')}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={workspaceMode === 'existing'}
+                                            onClick={() => setWorkspaceMode('existing')}
+                                            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                                                workspaceMode === 'existing'
+                                                    ? 'bg-[var(--accent)] text-[var(--button-primary-text)]'
+                                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                                            }`}
+                                        >
+                                            {t('templateLibrary.workspaceModeExisting')}
                                         </button>
                                     </div>
                                 </div>
 
-                                {/* Path exists warning */}
-                                {pathExists && !error && (
-                                    <div className="mb-4 flex items-center gap-1.5 text-xs text-[var(--warning)]">
-                                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                        <span>{t('templateLibrary.pathExistsWarning')}</span>
-                                    </div>
+                                {workspaceMode === 'new' ? (
+                                    <>
+                                        {/* Target directory */}
+                                        <div className="mb-6">
+                                            <label className="mb-2 block text-sm font-medium text-[var(--ink)]">{t('templateLibrary.targetDir')}</label>
+                                            <div className="flex items-center gap-2">
+                                                <div className="flex min-w-0 flex-1 items-center rounded-[6px] border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5">
+                                                    <span className="truncate text-sm text-[var(--ink-muted)]">
+                                                        {shortenPathForDisplay(targetDir)}
+                                                    </span>
+                                                    {projectName && (
+                                                        <>
+                                                            <ChevronRight className="mx-1 h-3 w-3 shrink-0 text-[var(--ink-subtle)]" />
+                                                            <span className="shrink-0 text-sm font-medium text-[var(--ink)]">
+                                                                {projectName}
+                                                            </span>
+                                                        </>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleChangeDir}
+                                                    className="shrink-0 rounded-lg bg-[var(--button-secondary-bg)] px-3 py-2.5 text-sm font-medium text-[var(--button-secondary-text)] transition-colors hover:bg-[var(--button-secondary-bg-hover)]"
+                                                >
+                                                    {t('templateLibrary.changeDir')}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {pathExists && !error && (
+                                            <div className="mb-4 flex items-center gap-1.5 text-xs text-[var(--warning)]">
+                                                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                                <span>{t('templateLibrary.pathExistsWarning')}</span>
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <>
+                                        {/* Existing workspace folder */}
+                                        <div className="mb-6">
+                                            <div className="flex items-center gap-2">
+                                                <div className="flex min-w-0 flex-1 items-center rounded-[6px] border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5">
+                                                    <span className={`truncate text-sm ${existingDir ? 'text-[var(--ink)]' : 'text-[var(--ink-muted)]'}`}>
+                                                        {existingDir ? shortenPathForDisplay(existingDir) : t('templateLibrary.existingWorkspacePlaceholder')}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={handlePickExistingDir}
+                                                    className="shrink-0 rounded-lg bg-[var(--button-secondary-bg)] px-3 py-2.5 text-sm font-medium text-[var(--button-secondary-text)] transition-colors hover:bg-[var(--button-secondary-bg-hover)]"
+                                                >
+                                                    {t('templateLibrary.pickExistingWorkspace')}
+                                                </button>
+                                            </div>
+                                        </div>
+                                        {existingDirConfigured && !error && (
+                                            <div className="mb-4 flex items-center gap-1.5 text-xs text-[var(--warning)]">
+                                                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                                                <span>{t('templateLibrary.existingWorkspaceInUse')}</span>
+                                            </div>
+                                        )}
+                                    </>
                                 )}
 
                                 {/* Error */}
@@ -568,7 +667,7 @@ export default memo(function TemplateLibraryDialog({
                                     <button
                                         type="button"
                                         onClick={handleCreate}
-                                        disabled={creating || !projectName.trim()}
+                                        disabled={creating || !projectName.trim() || (workspaceMode === 'existing' && (!existingDir || existingDirConfigured))}
                                         className="flex items-center gap-1.5 rounded-full bg-[var(--button-primary-bg)] px-5 py-2.5 text-sm font-medium text-[var(--button-primary-text)] transition-all hover:bg-[var(--button-primary-bg-hover)] hover:shadow-sm disabled:opacity-50"
                                     >
                                         {creating ? (

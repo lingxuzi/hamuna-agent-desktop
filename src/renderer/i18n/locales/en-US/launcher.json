@@ -124,7 +124,14 @@
     "selectTemplate": "Select a template",
     "deleteDialogTitle": "Delete Template",
     "deleteDialogMessage": "Delete \"{{name}}\" from the template library? Template files will be permanently deleted.",
-    "creating": "Creating…"
+    "creating": "Creating…",
+    "workspace": "Workspace",
+    "workspaceModeNew": "New workspace",
+    "workspaceModeExisting": "Use existing workspace",
+    "pickExistingWorkspaceTitle": "Choose an existing workspace folder",
+    "pickExistingWorkspace": "Choose folder",
+    "existingWorkspacePlaceholder": "No workspace selected",
+    "existingWorkspaceInUse": "This workspace is already in your team"
   },
   "workspaceEdit": {
     "cancel": "Cancel"
