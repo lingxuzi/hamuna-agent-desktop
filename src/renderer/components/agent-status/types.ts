@@ -16,6 +16,15 @@ export interface TodoItem {
 
 export type SubagentMode = 'sync' | 'background';
 
+export interface SubagentCallStep {
+  id: string;
+  name: string;
+  /** 从工具输入里提炼的一句目标；没有可读字段时为空 */
+  detail: string;
+  isLoading: boolean;
+  isError: boolean;
+}
+
 export interface SubagentStatus {
   /**
    * Task tool 的 tool_use_id（SDK 全局唯一），同时作为：
@@ -34,6 +43,8 @@ export interface SubagentStatus {
   inputTokens: number;
   outputTokens: number;
   toolCount: number;
+  /** 嵌套工具调用轨迹（按发生顺序），用于只读详情里回答「正在干什么」 */
+  calls: SubagentCallStep[];
 }
 
 export interface AgentStatusSummary {

@@ -141,7 +141,19 @@
     "expand": "Expand Agent status panel",
     "collapse": "Collapse Agent status panel",
     "background": "Background",
-    "backgroundTooltip": "[Background]"
+    "backgroundTooltip": "[Background]",
+    "mainAgent": "Main Agent",
+    "working": "Working",
+    "idle": "Idle",
+    "compacting": "Compacting",
+    "readOnly": "Read-only",
+    "currentWork": "Now doing",
+    "waitingNextStep": "Waiting for next step",
+    "recentSteps": "Recent steps",
+    "jumpToTool": "View in chat",
+    "closeDetail": "Close details",
+    "expandTodos": "Expand todos",
+    "collapseTodos": "Collapse todos"
   },
   "workspaceTree": {
     "collapseFolder": "Collapse folder",

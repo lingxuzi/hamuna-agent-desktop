@@ -141,7 +141,19 @@
     "expand": "展开 Agent 状态面板",
     "collapse": "收起 Agent 状态面板",
     "background": "后台",
-    "backgroundTooltip": "[后台]"
+    "backgroundTooltip": "[后台]",
+    "mainAgent": "主 Agent",
+    "working": "工作中",
+    "idle": "待命",
+    "compacting": "压缩上下文中",
+    "readOnly": "只读",
+    "currentWork": "正在做什么",
+    "waitingNextStep": "等待下一步",
+    "recentSteps": "最近步骤",
+    "jumpToTool": "在对话中查看",
+    "closeDetail": "关闭详情",
+    "expandTodos": "展开 Todo",
+    "collapseTodos": "收起 Todo"
   },
   "workspaceTree": {
     "collapseFolder": "收起文件夹",

@@ -26,7 +26,8 @@ import {
   isTerminalStatus,
 } from '@/utils/backgroundTaskStatus';
 
-import type { AgentStatusState, SubagentStatus, TodoItem } from './types';
+import { summarizeToolInput } from './agentActivity';
+import type { AgentStatusState, SubagentCallStep, SubagentStatus, TodoItem } from './types';
 
 /**
  * 从 messages 派生当前面板状态。
@@ -144,6 +145,7 @@ export function useAgentStatusState(
         inputTokens: 0,
         outputTokens: 0,
         toolCount: 0,
+        calls: [],
       });
     }
 
@@ -237,7 +239,19 @@ function buildSubagentStatus(
     inputTokens: tool.taskStats?.inputTokens ?? 0,
     outputTokens: tool.taskStats?.outputTokens ?? 0,
     toolCount: tool.taskStats?.toolCount ?? tool.subagentCalls?.length ?? 0,
+    calls: mapSubagentCalls(tool.subagentCalls),
   };
+}
+
+function mapSubagentCalls(calls: ToolUseSimple['subagentCalls']): SubagentCallStep[] {
+  if (!calls?.length) return [];
+  return calls.map((call) => ({
+    id: call.id,
+    name: call.name,
+    detail: summarizeToolInput(call.parsedInput ?? call.input),
+    isLoading: call.isLoading === true,
+    isError: call.isError === true,
+  }));
 }
 
 function getStringProp(input: unknown, key: string): string | undefined {
