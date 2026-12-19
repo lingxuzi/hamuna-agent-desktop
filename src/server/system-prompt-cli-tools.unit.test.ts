@@ -4,7 +4,7 @@ vi.mock('./utils/cli-tools-registry', () => ({
   getUserToolsPromptSection: () => '<hamuna-user-tools>registered</hamuna-user-tools>',
 }));
 
-const { buildCliToolsAppend } = await import('./system-prompt-cli-tools');
+const { buildCliToolsAppend, buildWidgetSection } = await import('./system-prompt-cli-tools');
 const { IMAGE_UNDERSTANDING_TOOL_ID } = await import('../shared/official-tools');
 
 describe('buildCliToolsAppend', () => {
@@ -62,6 +62,29 @@ describe('buildCliToolsAppend', () => {
     expect(imGroupText).not.toContain('hamuna goal create');
     expect(agentChannelGroupText).not.toContain('<hamuna-cli-goal>');
     expect(agentChannelGroupText).not.toContain('hamuna goal create');
+  });
+
+  it('offers both desktop visual media (widget + answer-me-with-html) only in desktop prompts', () => {
+    const desktopText = buildWidgetSection({ type: 'desktop' });
+    const imText = buildWidgetSection({
+      type: 'im',
+      platform: 'feishu',
+      sourceType: 'private',
+    });
+    const cronText = buildWidgetSection({
+      type: 'cron',
+      taskId: 'task-1',
+      intervalMinutes: 5,
+      aiCanExit: true,
+    });
+
+    expect(desktopText).toContain('<generative-ui-widget>');
+    expect(desktopText).toContain('answer-me-with-html');
+    expect(desktopText).toContain('<answer-page');
+    expect(imText).not.toContain('answer-me-with-html');
+    expect(imText).not.toContain('<answer-page');
+    expect(cronText).not.toContain('answer-me-with-html');
+    expect(cronText).not.toContain('<answer-page');
   });
 
   it('includes user-registered CLI tools only when explicitly enabled', () => {

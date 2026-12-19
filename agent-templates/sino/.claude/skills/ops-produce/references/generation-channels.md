@@ -15,7 +15,7 @@
 
 | `form` | 通道 | 产物 |
 |---|---|---|
-| `image_text` / `image_only` | **huashu-design HTML 排版 → `xhs_render.mjs` 出图（§3.9）**。**图文不出「正常 AI 图」** —— 交付物是有设计感的多图卡片，文字和版式是主体。真实素材取自 `ops/materials/`；AI 生图只在缺必要画面时补，且**必须带参考图** | 逐张 PNG（封面 + 内页），画布由 `formAspect` 定 |
+| `image_text` / `image_only` | **huashu-design HTML 排版 → `xhs_render.mjs` 出图（§3.9）**。**图文不出「正常 AI 图」** —— 交付物是有设计感的多图卡片，文字和版式是主体。真实素材取自 `ops/materials/`；封面 / 首图按 fresh 封面规范的风格选通道：实拍风格本地无可用真实物料时用 AIGC 无字底图（有参考图就带，没有就文生图），文字仍用 huashu-design HTML 叠在底图上；其他风格走 HTML 设计，不走 AIGC 底图 | 逐张 PNG（封面 + 内页），画布由 `formAspect` 定 |
 | `text_only` | 不调生成，直接写 | 长文 |
 | `video_aigc` | **媒体中心视频（§三）** | 逐镜生成 → `hamuna media concat` 拼接 |
 | `video_clip` | **huashu-art-motion（§0.1）** | 一次出成片。**有真实素材就满幅用素材，没有就纯代码渲染** |
@@ -295,7 +295,7 @@ $VC models --kind image --json        # 图片模型
 命中多个就选 `label` 里明确写着产品/参考图的那个；说不清就问人，**不要按价格猜**。
 
 **用哪个模型，默认听用户在 设置 → 生成通道 里选的那一个**：`hamuna vc status --json` 的
-`imageModel` / `videoModel` 就是它，不传 `--model` 时用的也是它（人读输出没有「当前选择」尾注，能力也打不出来）。`videoModel: null` 表示平台默认，但接口不告诉默认是哪一项：只有一个视频模型就直接用它；多个就停下来问人（或让他在 设置 → 生成通道 选定），无人值守按全部视频模型的最严交集规划并记录，不许自己猜一个当默认。只有当这一镜确实需要换一个模型（用户说要换，或能力对不上）才显式写 `--model`，并在汇报里说明换成了哪个、为什么。分镜阶段的时长 / 参考图上限规划见 `../../creative-aigc/references/model-capability-gate.md`（两处共用同一份判据）。
+`imageModel` / `videoModel` 就是它，不传 `--model` 时用的也是它（人读输出没有「当前选择」尾注，能力也打不出来）。`videoModel: null` 表示平台默认，但接口不告诉默认是哪一项：只有一个视频模型就直接用它；多个就停下来问人（或让他在 设置 → 生成通道 选定），无人值守按全部视频模型的最严交集规划并记录，不许自己猜一个当默认。只有当这一镜确实需要换一个模型（用户说要换，或能力对不上）才显式写 `--model`，并在汇报里说明换成了哪个、为什么。分镜阶段的时长 / 参考图上限规划见 `model-capability-gate.md`（两处共用同一份判据）。
 
 ### 3.5 提交生成
 
@@ -443,10 +443,10 @@ CLI 非 0 退出但 stderr 里没有 `error_message`、产物下不下来。这�
   只是给发布时挑曲子用的意图记录，**不是**生成参数，也没有任何通道能把音频文件
   合进 mp4。
 
-### 3.8 封面文字：本地合成，不进模型
+### 3.8 封面文字：huashu-design HTML 叠字，不进模型
 
 图片模型写中文几乎必然出错（错字、缺笔画、糊成一团），而且一次付费生成改不了。所以
-**模型只出无字底图，文字由本机 sharp 叠上去**。
+**模型只出无字底图，文字用 `huashu-design` skill 写 HTML 浮在底图上**，再走 `xhs_render.mjs` 渲染。
 
 **底图 prompt 必须写**「画面中不要出现任何文字、字母、数字、水印、logo」。出图后先看：
 底图上多出任何一个字，这张就作废重跑 —— 叠上去的字和模型画出来的字会叠在一起。
@@ -461,24 +461,17 @@ $VC i2i --prompt-file /tmp/cover.txt \
   --wait --out "ops/assets/$ASSET_ID"
 mv "ops/assets/$ASSET_ID"/vc-*.png "ops/assets/$ASSET_ID/cover-base.png"
 
-node .claude/skills/ops-produce/references/cover-text.mjs \
-  --in "ops/assets/$ASSET_ID/cover-base.png" \
-  --out "ops/assets/$ASSET_ID/cover.png" \
-  --title "主标题" --subtitle "可选副标题" --position bottom
+# 写 HTML：cover-base.png 作 background-image 铺满画布，标题/副标题/版式都在 HTML/CSS/SVG 里
+node "$HOME/.hamuna/skills/huashu-design/scripts/xhs_render.mjs" \
+  "ops/assets/$ASSET_ID/cover.html" --out "ops/assets/$ASSET_ID" --jpg
 ```
 
-| 参数 | 用法 |
-|---|---|
-| `--title` | 必填。压到 12 字以内（`hook-title-formulas.md` 挑），超了自动折行 |
-| `--subtitle` | 可选。一行补充；字号是标题的 55% |
-| `--position` | `top` / `bottom`，默认 `bottom`。**必须和底图留的负空间对上** —— 底图左上留了空就往 `top` |
-| `--color` | 字色，默认 `#ffffff`。浅底上用深色字（`#1a1a1a`），描边跟着字色走 |
-
-**字号按短边 6.5% 算，不写死 px**，所以 9:16 / 1:1 / 16:9 同一份命令都能用。
-描边跟字色同色，作用是在缩略图上把字形撑粗一号；能不能读得出靠的是底图留的负空间。
+- 画布由 HTML 决定（9:16 写 1080×1920），底图按 `background-size: cover` 铺满；文字自己排版，不用固定模板。
+- 底图上方要留出文字负空间：深色图可在 HTML 里叠一层渐变保证字可读。
+- `cover-base.png` 留着 —— 换文案重排 HTML 不用再花一次积分。
+- `cover-text.mjs` 只在没有 `huashu-design` 或只要纯文字兜底时用，默认不走它。
 
 **出图后自己看一眼再报人**：字有没有溢出、贴不贴边、缩略图上认不认得出。
-`cover-base.png` 留着 —— 换文案重叠不用再花一次积分。
 
 ### 3.9 图文：huashu-design 排版出图，不出「正常 AI 图」
 
@@ -488,7 +481,7 @@ node .claude/skills/ops-produce/references/cover-text.mjs \
 | 要什么 | 走哪 |
 |---|---|
 | 版式、字体、网格、色彩系统 | **`huashu-design` skill**（随包，`~/.hamuna/skills/huashu-design`） |
-| 真实产品 / 场景 / 人物画面 | `ops/materials/` 里的原件，或带参考图生成（§二） |
+| 真实产品 / 场景 / 人物画面 | `ops/materials/` 里的原件；实拍风格且无可用真实物料时按封面规范用 AIGC 无字底图（有参考图就带，没有就文生图），文字用 `huashu-design` HTML 叠在底图上 |
 | 纯文字卡片、数据、图解、封面大字 | HTML 直接排，**不进模型** |
 
 **顺序反过来会白花钱**：先想清楚这一组图要怎么排（几张、每张讲什么、字放哪），
@@ -524,21 +517,18 @@ node "$HD/scripts/xhs_render.mjs" "ops/assets/$ASSET_ID/cards.html" \
 
 #### 素材：真实画面从哪来
 
-- **有真实产品图** → 先 `$VC upload` 拿素材 id（§3.3），生成时当参考图传进去。不要纯文生图。
-- **画面只是氛围 / 背景 / 抽象纹理** → HTML + CSS 自己画（渐变、噪点、网格、SVG 图形）。
-  这一档本来就更像设计稿，比生成图更可控。
-- **必须有真实画面但 `ops/materials/` 里没有** → **停下报人**，说清缺什么（「缺产品正面图」），
-  不要拿生成图顶替。§二 那条「不许用生成画面顶替真实产品」在这里同样成立。
+- **实拍风格 + 有真实产品图** → 先 `$VC upload` 拿素材 id（§3.3），当底图或参考图传进去，不要纯文生图；文字用 `huashu-design` HTML 叠在底图上。
+- **实拍风格 + 本地确实没有可用真实物料** → 用 AIGC 生图补**无字底图**（有参考图就带，没有就文生图），文字用 `huashu-design` HTML 叠在底图上；plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。
+- **其他风格**（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等，含纯氛围 / 背景 / 抽象纹理）→ 用 `huashu-design` skill 写 HTML 设计封面（CSS + SVG 排版），**不走 AIGC 底图**。
 - **需要真实视频展示** → 图文做不了这件事。停下报人，并给出拍摄方法（拍什么、怎么拍、
   多长、什么画幅），让人决定是拍一段还是换形态。
 
-#### AI 生图的三条限制
+#### AI 生图的限制
 
-1. **只在必要时**：缺一张必须有的真实画面，且素材库里没有。
-2. **必须带参考图**：把 `ops/materials/` 里的产品 / 场景原件上传成素材 id 再传进去。
-   纯文生图一定画歪，且没法解释给用户。
+1. **只走实拍风格**：只有对标封面规范是实拍风格、且本地确实没有可用真实物料时才用 AIGC 生图；其他风格一律走 `huashu-design` HTML 设计。
+2. **有参考图就带**：把 `ops/materials/` 里的产品 / 场景原件上传成素材 id 再传进去；确实没有任何可用真实物料时才纯文生图，并在 plan 写明「无真实物料，AIGC 补底图」。不许把生成画面说成实拍。
 3. **画面里不能有字**：底图 prompt 写明「画面中不要出现任何文字、字母、数字、水印、logo」，
-   文字一律 HTML 排（§3.8 是同一个道理）。
+   文字一律用 `huashu-design` HTML 排（§3.8 是同一个道理）。
 
 #### 设计纪律（不遵守会一眼看出是 AI 拼的）
 

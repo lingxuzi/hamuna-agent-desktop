@@ -4765,6 +4765,7 @@ async function persistMessagesToStorage(
   targetMessageCount = transcriptState.messages.length,
   lastActiveAt?: string,
   metadataDisposition: 'update' | 'skip' = 'update',
+  options?: { forceRewrite?: boolean },
 ): Promise<void> {
   return scheduleTranscriptPersist({
     sessionId,
@@ -4772,6 +4773,7 @@ async function persistMessagesToStorage(
     targetMessageCount,
     lastActiveAt,
     metadataDisposition,
+    forceRewrite: options?.forceRewrite,
   });
 }
 
@@ -10191,11 +10193,6 @@ export async function rewindSession(userMessageId: string): Promise<{
     if (targetIndex < 0) return { success: false as const, error: 'Message not found' };
     const targetMessage = transcriptState.messages[targetIndex];
 
-    // Track the new session id minted by branch C so the frontend can re-sync
-    // currentSessionIdRef before the next resend (otherwise /chat/send writes
-    // the new id to SessionStore while the UI keeps showing the orphan old id).
-    let rewindNewSessionId: string | undefined;
-
     // 2. 两个 UUID 分离：
     //    - lastAssistantUuid → 用于 resumeSessionAt（截断 SDK 会话历史到目标前的 assistant）
     //    - targetMessage.sdkUuid → 用于 rewindFiles（文件检查点按 user message 打点）
@@ -10248,7 +10245,7 @@ export async function rewindSession(userMessageId: string): Promise<{
     // 6. 截断消息
     truncateMessages(targetIndex);
     truncateTranscriptPersistenceForRewind();
-    await persistMessagesToStorage();
+    await persistMessagesToStorage(transcriptState.messages.length, undefined, 'update', { forceRewrite: true });
 
     // 7. 设置下次 query 的对话截断点 — 三分支决策树
     //    UUID 有效性校验（OR 逻辑）：
@@ -10259,7 +10256,7 @@ export async function rewindSession(userMessageId: string): Promise<{
     //    分支：
     //      A. uuidIsLive=true        → 设 anchor，传给 SDK 截断
     //      B. 锚点 stale 但 session 仍活跃 → 仅清 anchor，**保留 session id** (#189 修复)
-    //      C. 没有锚点 / session 未注册 → 真正的 fresh start，新建 session id
+    //      C. 没有锚点 / session 未注册 → SDK 侧 fresh transcript，app session id 不变
     //
     //    **注意**：这两个集合只是 HamunaAgent 自己的视角，**不是 SDK 持久化状态的权威 proxy**。
     //    HamunaAgent 的 JSONL 与 SDK 的 JSONL (~/.claude/projects/.../*.jsonl) 是双份存储、
@@ -10292,12 +10289,26 @@ export async function rewindSession(userMessageId: string): Promise<{
       //   (a) lastAssistantUuid 为 undefined：rewind 到第一条 user message 之前 / 无 SDK
       //       tracked assistant —— 没有 SDK 上下文可保留
       //   (b) sessionRegistered=false：SDK 从未注册过这个 session（首次 pre-warm 失败等）
+      //
+      // 只换 SDK 侧 transcript id，保留 app Session 身份（与
+      // resetForProviderHistoryBoundary 同一不变量）：sidecar 单方面改名会让
+      // 前端 tab / Rust port 映射仍绑旧 id，下一次发送写进新 id → 侧边栏多出
+      // 一条会话且当前 tab 的 SSE / 历史全部错位。
       pendingResumeSessionAt = undefined;
       sessionRegistered = false;
-      setCurrentSessionId(randomUUID());
-      rewindNewSessionId = sessionId;
-      hasInitialPrompt = false; // Reset so next message creates metadata for the new session
+      pendingFreshSdkTranscriptId = randomUUID();
+      setPendingReloadAnchor(undefined);
+      setSystemInitInfo(null);
+      setSdkControlReady(false);
+      // 保留 metadata 的会话在清空后仍算已建档（下次首条消息走标题更新，不重建 row）。
+      hasInitialPrompt = getSessionMetadata(sessionId) !== null;
       resetSessionMaterializationState({ allowLazySessionMaterialization: true });
+      if (targetIndex === 0) {
+        const meta = getSessionMetadata(sessionId);
+        if (meta && meta.titleSource !== 'user' && meta.title !== 'New Chat') {
+          await updateSessionMetadata(sessionId, { title: 'New Chat', titleSource: 'default' });
+        }
+      }
     }
 
     // 8. 预热下次 session
@@ -10305,7 +10316,6 @@ export async function rewindSession(userMessageId: string): Promise<{
 
     return {
       success: true as const,
-      ...(rewindNewSessionId ? { sessionId: rewindNewSessionId } : {}),
       content: removedContent,
       attachments: removedAttachments,
     };

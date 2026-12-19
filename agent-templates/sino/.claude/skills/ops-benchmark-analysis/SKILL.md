@@ -20,11 +20,12 @@ description: >-
 
 ## 什么时候跑
 
-- 台账里有 benchmark，但**还没拆过**（`ops list rule` 里没有 `对标@<账号名>` 开头的）→ 拆
+- 台账里有 benchmark，但**还没拆过**（`ops list rule` 里没有 `对标@<账号名>` 开头的涨粉规则，或没有 `对标@<账号名> 封面设计规范`）→ 拆；缺哪条补哪条
 - 上次拆的结论**过期了**（那条 rule 的 `freshness` 是 `stale`）→ 重拆，**更新那一条**，不要新开一条
 - 用户点名要拆某个对标 → 拆
 - **要起号了**（方向定了、还没发过几条）→ 拆一次。起号方案要拿「他靠什么涨粉」当依据，
   没拆过就没有依据，`ops-direction` 只能凭空给一个节奏
+- 用户丢来**单篇公众号文章链接**要参考它的排版 / 文字风格 → 走 `references/wechat-style-distill.md`（只读公开页，产出当篇参考档案；不改账号固定主题）
 
 **不要每次巡检都拆。** 拆解要登录态 + 浏览器，是重活。结论有 30 天保鲜期，期内直接用。
 
@@ -32,7 +33,7 @@ description: >-
 
 ```bash
 hamuna ops list benchmark --json   # 拆谁
-hamuna ops list rule --json        # 有没有拆过（找 `对标@` 开头的）
+hamuna ops list rule --json        # 有没有拆过（找 `对标@` 开头的涨粉规则 + `封面设计规范`）
 hamuna ops list direction --json   # 我们的方向 —— 差异化的对照面
 ```
 
@@ -40,13 +41,14 @@ hamuna ops list direction --json   # 我们的方向 —— 差异化的对照�
 
 ## 怎么读一个对标账号
 
-取数层见 `references/data-collection.md`。抖音直接跑
-`hamuna browser bench-find --platform douyin --profile-url <主页URL> --json`：它读的是渲染后的
-DOM（带工作区登录态），不直连平台接口，所以不会被限流；发布日期从作品 id 推，置顶自动剔除。
+取数层见 `references/data-collection.md`。**拆解的是台账里已经落库的账号**，不是找候选；
+候选搜索只走 `ops-benchmark` 的 `bench-find`（唯一入口，支持抖音 / 小红书，`--platform` 默认 `douyin`，只收关键词 ——
+它没有 `--profile-url` 参数）。
 
-别的平台或手写探测：`hamuna browser open <主页URL>`（台账里的 `profileUrl` / `bench-find`
-结果，不是从 uid 拼的）→ `scroll` → `browser eval` 结构化读，只读公开页。
-登录态可以用，但只读不互动。**作品详情页从主页列表点进去，不拼 `/video/<id>`。**
+读主页：`hamuna browser open <benchmark.profileUrl>`（不是从 uid 拼的）→ `scroll` →
+`browser eval` 结构化读渲染后的 DOM（带工作区登录态），只读公开页。发布日期从作品 id 推，
+置顶自动剔除。登录态可以用，但只读不互动。
+**作品详情页从主页列表点进去，不拼 `/video/<id>`。**
 
 UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browser net --match <接口片段> --index 0`
 读页面自己取回的 JSON（记录在页面内存里，导航一次就没了 —— 顺序是先 open、等加载完、再 net）。
@@ -67,8 +69,10 @@ UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browse
 
 - **账号整体的规律** → `viral-patterns.md`（爆款判据、更新节奏、涨粉引擎）。
 - **他相信什么** → `references/cognitive-layer.md`（认知层：核心信念 / 观点张力 / 思维模式 / 价值立场 / 创作禁区）。
+- **他的封面系统** → `references/cover-design.md`（账号级封面设计规范：骨架 / 文字 / 文案 / 色彩 / 画面 / 品牌锤 / 可借不可借）。
 - **单条爆款为什么爆** → `references/work-deconstruction.md`（五层拆法、能借什么、拆到哪停）。
 - **这条具体怎么写出来的** → `references/copy-analysis.md`（标题公式 / 开头句式 / 正文分段 / 结尾引导）。
+- **单篇公众号链接的排版与文字风格蒸馏** → `references/wechat-style-distill.md`（浏览器探针 + 排版 token 档案 + 文字风格；单篇低置信度，同账号 ≥3 篇才落 rule）。
 - **多个对标横向比** → `analysis-templates.md` 的「竞争矩阵」一节。
 
 **两个号要不要横向比：拆完第二个再比。** 只有一个号时矩阵没有列可比，填出来是一张
@@ -132,6 +136,17 @@ UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browse
 **「选题空白」不做。** 「竞品没做但受众有需求」要赛道整体供需数据才能下结论，
 那是蓝海选题的活，不在这里下判断。
 
+## 封面设计规范（每轮对标分析同时做）
+
+拆完账号规律后，**同一轮顺手拆出这个号的封面设计规范**，落一条专门的 `rule`，不单独跑第二轮浏览器。
+做法、样本口径、八项维度和落库模板全在 `references/cover-design.md`。
+
+- 看的是近 30 天（不足 10 篇放宽 90 天）作品卡上的真实封面，至少 6 张有效样本，覆盖爆款和普通；不足就把缺口写进 `--gap`。
+- `--name "对标@<账号名> 封面设计规范"`，`--source benchmark --status proposed --basis inference`；重拆时 update 同名旧规则，不新开一条。
+- `--rule` 必须包含固定骨架、文字系统、文案公式、色彩、画面、品牌锤、爆款差异、可借、不可借和档位；`画面：` 开头先标 `实拍风格` 或 `设计风格`；`reference` 档只记趋势，标注不可仿。
+- 只取骨架，不带原图、字体文件、他人画像或原句；拆完不把封面副本留在 `ops/`。
+- 下游 `ops-produce` 做封面前会读这条 `fresh` 的规范，在 `styleRationale` 写明借了哪一项、换掉了什么；并按风格选通道：实拍风格无真实物料走 AIGC 无字底图 + `huashu-design` HTML 叠字，其他风格走 `huashu-design` HTML 设计（见 `references/cover-design.md` 第五节）。
+
 ## 爆款抓取：门槛 → 拆解 → 文案（每轮对标分析自动做）
 
 拆完一个号的规律之后，接着把它**近期过了门槛的作品**逐条抓下来，每条做两份分析，
@@ -186,7 +201,7 @@ hamuna ops add hit --platform douyin \
   --sampled-at "$(date +%FT%T%:z)"
 ```
 
-- **`--style` 必标**：`talking-head`（口播）/ `alien-science`（外星人科普）/ `ancient-absurd`（古代荒诞）/ `brainhole`（自定义脑洞）/ `other`（其它）。它对应 `aigc-video/references/style-*.md`；选题定风格时按它聚合爆款权重（见 `aigc-video/SKILL.md` §1.1）。拆完作品看不准就标 `other`，别猜。
+- **`--style` 必标**：`talking-head`（口播）/ `alien-science`（外星人科普）/ `ancient-absurd`（古代荒诞）/ `brainhole`（自定义脑洞）/ `other`（其它）。它对应 `script-writing-studio` 的短剧 / 风格脚本规范；选题定风格时按它聚合爆款权重（见 `ops-produce/SKILL.md` 的 `video_aigc` 第 3 步）。拆完作品看不准就标 `other`，别猜。
 - **天然键是 `(platform, workUrl)`。** 同一条作品下次再扫到会就地合并、刷新数字，
   不会重复。所以可以放心每轮重扫，不必先查有没有。
 - **`--sampled-at` 写这一轮读数的时刻**，用 `date` 的输出，不要手填整点。
@@ -246,24 +261,32 @@ hamuna ops add hit --platform douyin \
 
 - 走 `references/video-decomposition.md`：四步（memory → survey → decompose → summary）、
   taxonomy、拆解包格式全在那里。
-- 抽帧用 `references/frames.mjs`（随模板同步，不需要新 CLI 动词）。
-- **镜头级产物（镜头表、复刻提示词、抽帧）落 `ops/refs/<platform>-<workId>/`**，
-  不进台账 —— 那是逐镜细节，按 7 天 TTL 清掉。同一轮的**结论**（为什么爆、怎么写）
-  进 `hit.deconstruction` / `hit.copyAnalysis`，两者不混：`ops/refs/` 是工作底稿，
-  `hit` 是留在台账里的观测。
-- 跨条规律照旧进 `rules`；拆解包只放单条的事实（镜头表、复刻提示词），两者不混。
+- **分镜主引擎是 `video-storyboard` skill**（`.claude/skills/video-storyboard/SKILL.md`）：
+  `analyze` 产候选切点 / 联系表，`frame` 做 `t-0.1 / t / t+0.1` 三帧核对，写
+  `storyboard.csv` 后 `validate` 必须 0 error，再 `export --format md`。旧的
+  `references/frames.mjs` 只作历史兼容，不再作为主流程。
+- **镜头级产物（storyboard.csv / timeline / shots / 复刻提示词）落
+  `ops/refs/<platform>-<workId>/`**，不进台账 —— 那是逐镜细节，按 7 天 TTL 清掉。
+  同一轮的**结论**（为什么爆、怎么写）进 `hit.deconstruction` / `hit.copyAnalysis`，
+  两者不混：`ops/refs/` 是工作底稿，`hit` 是留在台账里的观测。
+- **拆完沉淀可复刻模板**：按 `references/video-template.md` 提炼槽位骨架 / 变量槽 /
+  复刻提示词骨架，落 `ops/templates/video/<platform>-<workId>.md`（模板 ID
+  `VT-<platform>-<workId>`）。该目录**不在 7 天 TTL 内**，是后续选题和制作的耐久输入。
+- 跨条规律照旧进 `rules`；拆解包只放单条的事实（镜头表、复刻提示词），模板只放可复用结构，三者不混。
 - **审批次数 = 要拆的条数。** 先把这一轮要拆的清单算完，再一次下完原片。
-- 帧和原片在 `hamuna_files/temp/`，拆完立刻删；`ops/` 下只留纯文字。
-- 拆完一句交接：「这套镜头表能直接填进 `video_aigc` 的 `scenes[]`，要现在进制作吗」
-  —— 制作不在这一步做。
+- 帧、联系表和原片在 `hamuna_files/temp/`，拆完立刻删；`ops/` 下只留纯文字。
+- 拆完一句交接：「这条的可复刻模板已落 `ops/templates/video/<platform>-<workId>.md`，
+  镜头表能填进 `video_aigc` 的 `scenes[]`；要现在进制作吗」—— 制作不在这一步做。
 
 ## 结论落到哪
 
-四个落点，都用现有台账，不新造结构。
+结论落现有台账或工作区耐久文件，不新造台账集合。
 
 | 拆出什么 | 落到哪 |
 |---|---|
-| **他靠什么涨粉**（爆款拉新 / 稳定输出 / 系列养粉）、爆款选题类型、封面模板、开头钩子、互动结构 | `hamuna ops add rule --source benchmark` |
+| **他靠什么涨粉**（爆款拉新 / 稳定输出 / 系列养粉）、爆款选题类型、开头钩子、互动结构 | `hamuna ops add rule --source benchmark` |
+| **可复刻视频模板**（槽位骨架 / 节奏 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md`（见 `references/video-template.md`） |
+| **账号级封面设计规范**（骨架 / 文字 / 文案公式 / 色彩 / 画面 / 品牌锤 / 爆款差异 / 可借不可借） | `hamuna ops add rule --source benchmark`，名称 `对标@<账号名> 封面设计规范`（已有则 update，见 `references/cover-design.md`） |
 | **他近期过了门槛的单条作品**（含拆解 + 文案分析） | `hamuna ops add hit ...`（天然键 `(platform, workUrl)`，见上面「爆款抓取」） |
 | 具体能做的选题（他做过、我们没做、且值得做） | `hamuna ops add topic --source benchmark` |
 | **最近爆款清单**（这一轮里真的爆了的那几条作品） | 同上，`ops add topic --source benchmark`，`--ref` 用作品链接 |
@@ -293,6 +316,7 @@ hamuna ops add rule \
 - **`--status proposed`** —— 竞品规律默认就是提议。凭什么转 `active`？见 `ops-review`。
 - **`--name` 以 `对标@<账号名>` 开头** —— 下次重拆时靠它认出「这条是拆这个号得的」，
   然后 **update 那一条**，不新开一条。台账里躺着两份说法相反的结论，比一条旧的更坏。
+  「他靠什么涨粉」与「封面设计规范」各占一条，名称和落库方式见 `references/cover-design.md`。
 - **`--rule` 要写得出「靠什么涨粉」** —— 「他主要做装备对比」是描述，
   「爆款拉新型：4 篇爆款里 3 篇是装备对比，篇均互动靠这几条拉起来」才是结论。
   `ops-direction` 要靠这条规则定起号方案，描述它用不上。
@@ -371,5 +395,5 @@ store 会按域名和路径自动判 `kind`：
 一句话说清**拆出了什么可用的结论**，不逐条复述字段：
 
 「拆了@露营老张：他是爆款拉新型 —— 4 篇爆款里 3 篇是装备对比，占近 30 天作品的 1/4，
-其余篇目不动。封面是大字报比实拍高一倍互动，他周更 3 条固定周三晚上。
-已落成 1 条规则、2 条选题。要不要照着这个打法起号，你点一下 —— 我把方案提给方向那一段。」
+其余篇目不动。封面固定左上账号名 + 大字报主标题，爆款封面字更短、对比更强；周更 3 条固定周三晚上。
+已落成 2 条规则（涨粉 + 封面设计规范）、2 条选题。要不要照着这个打法起号，你点一下 —— 我把方案提给方向那一段。」

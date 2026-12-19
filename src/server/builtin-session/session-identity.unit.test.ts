@@ -73,3 +73,28 @@ describe('resetForProviderHistoryBoundary', () => {
     expect(body).toContain('pendingFreshSdkTranscriptId');
   });
 });
+
+
+describe('rewindSession fresh-start branch', () => {
+  /**
+   * 回归：新对话只有一条 user message 时回溯到它之前 → 没有 lastAssistantUuid，
+   * 进入 fresh-start 分支。旧实现 `setCurrentSessionId(randomUUID())` 让 sidecar
+   * 单方面换 app session id，前端 tab / Rust port 映射仍绑旧 id → 下次发送写入
+   * 新 id，侧边栏多出一条会话且当前 tab 历史错位。
+   */
+  it('只换 SDK transcript id，不改 app session id，并强制截断落盘', () => {
+    const source = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', 'agent-session.ts'),
+      'utf8',
+    );
+    const start = source.indexOf('export async function rewindSession(');
+    expect(start).toBeGreaterThan(0);
+    const end = source.indexOf('/**\n * Fork session:', start);
+    expect(end).toBeGreaterThan(start);
+    const body = source.slice(start, end);
+
+    expect(body).not.toContain('setCurrentSessionId');
+    expect(body).toContain('pendingFreshSdkTranscriptId = randomUUID();');
+    expect(body).toContain('forceRewrite: true');
+  });
+});

@@ -257,7 +257,7 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 ```
 
 - **`--style` 标视频风格**：`talking-head` / `alien-science` / `ancient-absurd` / `brainhole` / `other`。
-  它对应 `aigc-video` 的四份风格规范；选题定风格时按它聚合爆款权重（见 `aigc-video/SKILL.md` §1.1）。
+  它对应 `script-writing-studio` 的短剧 / 风格脚本规范；选题定风格时按它聚合爆款权重（见 `ops-produce/SKILL.md` 的 `video_aigc` 第 3 步）。
 
 - **它是对标作品的一条观测，不是我们的选题。** 选题进 `topics`（带 `angle`）；爆款进 `hits`
   （带拆解分析 + 文案分析）。混在一起的话，「我们要做的」和「他爆的」会在同一个池子里。

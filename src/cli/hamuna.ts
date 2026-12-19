@@ -536,7 +536,7 @@ Examples:
   hamuna browser net --match aweme/post          # what the page itself fetched (exact numbers live here)
   hamuna browser net --match aweme/post --index 2  # print that request's response body
   hamuna browser download "<media URL>" --output hamuna_files/temp/clip.mp4  # fetch one clip into the workspace
-  hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino  # 候选对标号（只读，不落库）
+  hamuna browser bench-find "野生菌" --platform douyin --workspace ~/.hamuna/projects/sino  # 候选对标号（只读，不落库）
   hamuna browser publish --platform douyin --text "发布"   # the gated publish path
   hamuna platforms                              # publish specs for every social platform
   hamuna platforms douyin                       # one platform's forms, limits and URLs
@@ -677,6 +677,11 @@ async function callApi(route: string, body: Record<string, unknown> = {}): Promi
       process.exit(3);
     }
     throw err;
+  } finally {
+    // 所有 CLI 浏览器调用都在这里统一停顿：单步命令、browser script 的每一步、
+    // bench-find 的内部调用都必须经过 callApi，不能各自决定要不要等。
+    const action = browserActionForRoute(route);
+    if (action) await sleep(humanPauseMs(action));
   }
 }
 
@@ -3313,16 +3318,42 @@ export function printBrowserResult(action: string, result: Record<string, unknow
 //   3. 置顶卡的时间可以是一年前。不排除它，「近期发布」立刻失真。
 //   4. `statistics.play_count` 恒为 0（实测），唯一可算的热度是点赞。把「点赞」
 //      写进文档叫「播放量」= 编数，所以门槛口径固定为点赞均值。
-//   5. 节奏要像人：一次跳 2500px、连续开 3 个主页，是限流的主要原因。分段滚动 +
-//      随机停顿比「省时间」重要得多。
+//   5. 节奏要像人：一次跳 2500px、连续开 3 个主页，是限流的主要原因。每个浏览器
+//      操作之后都按操作类型随机停顿（导航 / 读页 / 滚动各自的范围），分段滚动 + 随机
+//      停顿比「省时间」重要得多。
 // 这些写成散文，下一轮 Agent 换个实现就又踩一遍。写成命令，口径只有一处。
 //
 // 它**只读、不写台账**：候选要人点头才 `ops add benchmark --source agent`。
 
+export type BenchPlatformId = 'douyin' | 'xiaohongshu';
+
+export const BENCH_PLATFORMS: readonly BenchPlatformId[] = ['douyin', 'xiaohongshu'];
+
+export function isBenchPlatform(value: string): value is BenchPlatformId {
+  return (BENCH_PLATFORMS as readonly string[]).includes(value);
+}
+
+/** 搜索页地址。小红书默认落在综合结果页，用户卡与笔记卡同页渲染。 */
+export function benchSearchUrl(platform: BenchPlatformId, keyword: string): string {
+  const q = encodeURIComponent(keyword);
+  if (platform === 'xiaohongshu') {
+    return `https://www.xiaohongshu.com/search_result?keyword=${q}&source=web_search_result_notes`;
+  }
+  return `https://www.douyin.com/search/${q}?type=user`;
+}
+
+/** 主页地址。两个平台的 id 形态不同：抖音是 MS4w… / 数字，小红书是 24 位十六进制。 */
+export function benchProfileUrl(platform: BenchPlatformId, userId: string): string {
+  if (platform === 'xiaohongshu') return `https://www.xiaohongshu.com/user/profile/${userId}`;
+  return `https://www.douyin.com/user/${userId}`;
+}
+
 /** 一条会话内算出来的候选，供 `--json` 与人读两张表共用。 */
 export interface BenchCandidate {
+  platform: BenchPlatformId;
   nickname: string;
-  secUid: string;
+  /** 平台侧用户 id：抖音 secUid，小红书 userId。 */
+  userId: string;
   profileUrl: string;
   followerCount: number | null;
   totalFavorited: number | null;
@@ -3385,8 +3416,9 @@ export function pickTopByFollowers<T extends { followerCount: number | null }>(
 /** 判定两条门槛，填出 `passes` 与 `note`。纯函数。 */
 export function judgeCandidate(
   base: {
+    platform?: BenchPlatformId;
     nickname: string;
-    secUid: string;
+    userId: string;
     followerCount: number | null;
     totalFavorited: number | null;
     sampleSize: number;
@@ -3407,9 +3439,11 @@ export function judgeCandidate(
   if (!passesSample) reasons.push(`只读到 ${base.sampleSize} 条作品（需 ${gates.sampleSize} 条才能算均值）`);
   if (base.avgLikes === null) reasons.push('点赞均值未知');
   else if (!passesLikes) reasons.push(`最近 ${gates.sampleSize} 条点赞均值 ${base.avgLikes} < ${gates.minLikes}`);
+  const platform = base.platform ?? 'douyin';
   return {
     ...base,
-    profileUrl: `https://www.douyin.com/user/${base.secUid}`,
+    platform,
+    profileUrl: benchProfileUrl(platform, base.userId),
     passesFollowers,
     passesLikes,
     passesSample,
@@ -3451,8 +3485,9 @@ function printBenchCandidates(
   }
   const passed = sorted.filter((r) => r.passes).length;
   console.log(`\n${passed}/${sorted.length} 过门槛。候选要人点头才落库：`);
+  const platform = sorted[0]?.platform ?? 'douyin';
   console.log(
-    '  hamuna ops add benchmark --platform douyin --name "…" --profile-url "…" --why "…" --source agent --tier partner',
+    `  hamuna ops add benchmark --platform ${platform} --name "…" --profile-url "…" --why "…" --source agent --tier partner`,
   );
 }
 
@@ -3543,7 +3578,7 @@ export function cardFromLines(awemeId: string, lines: string[]): DomWorkCard {
 }
 
 export interface SearchUserCard {
-  secUid: string;
+  userId: string;
   nickname: string;
   followerCount: number | null;
   totalFavorited: number | null;
@@ -3555,7 +3590,7 @@ export interface SearchUserCard {
  * 抖音号本身也全是数字，和获赞数连在一起分不开 —— 所以获赞那半边不可信（本函数
  * 只取粉丝数用于排序，不把获赞当热度）。粉丝数紧挨 `粉丝` 二字，不吃这个歧义。
  */
-export function userCardFromLines(secUid: string, lines: string[]): SearchUserCard {
+export function userCardFromLines(userId: string, lines: string[]): SearchUserCard {
   const skipNick = new Set(['', '关注', '已关注', '认证徽章', '店铺账号', '互相关注']);
   const joined = lines.join('\n');
   const stats = /([\d.]+(?:万|w|W)?)获赞\s*([\d.]+(?:万|w|W)?)粉丝/.exec(joined);
@@ -3574,11 +3609,101 @@ export function userCardFromLines(secUid: string, lines: string[]): SearchUserCa
     break;
   }
   return {
-    secUid,
+    userId,
     nickname: nickname || '(unnamed)',
     followerCount: stats ? parseCount(stats[2]!) : null,
     totalFavorited: stats ? parseCount(stats[1]!) : null,
   };
+}
+
+/**
+ * 小红书的达人卡文字行 → 结构化卡。
+ *
+ * 卡片文案有两种排法：「1.2万粉丝」或「粉丝 1.2万」；获赞同理（小红书合并成
+ * 「获赞与收藏」）。两种都收，解析不出来保留 null —— 搜索页本身不登录不给结果，
+ * 但登录态和卡片结构都可能改版，宁可少一个数也不要编一个。
+ */
+export function xhsUserCardFromLines(userId: string, lines: string[]): SearchUserCard {
+  const skipNick = new Set(['', '关注', '已关注', '互相关注', '回关', '直播']);
+  const joined = lines.join('\n');
+  const num = '([\\d.]+(?:万|w|W|萬|亿)?)';
+  // 只吃同一行里的空白，不能跨行 —— 「2.5万\n获赞与收藏」会被误读成获赞数。
+  // 分隔符同时收中点 `·` 和片假名中点 `・`（小红书用户卡实际用的是 `粉丝・3242`）。
+  const sep = '[·・•:： \\t]*';
+  const followers =
+    new RegExp(`${num}[ \\t]*粉丝数?`).exec(joined) ??
+    new RegExp(`粉丝数?${sep}${num}`).exec(joined);
+  const favorited =
+    new RegExp(`${num}[ \\t]*(?:获赞与收藏|获赞)`).exec(joined) ??
+    new RegExp(`(?:获赞与收藏|获赞)${sep}${num}`).exec(joined);
+  let nickname = '';
+  for (const line of lines) {
+    const text = line
+      .replace(/^\s*[*-]\s+/, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\]\([^)]*\)/g, '')
+      .replace(/[[\]!]/g, '')
+      .trim();
+    if (!text || skipNick.has(text)) continue;
+    if (/粉丝|获赞|小红书号|笔记/.test(text)) continue;
+    if (/更新$/.test(text)) continue;
+    nickname = text;
+    break;
+  }
+  return {
+    userId,
+    nickname: nickname || '(unnamed)',
+    followerCount: followers ? parseCount(followers[1]!) : null,
+    totalFavorited: favorited ? parseCount(favorited[1]!) : null,
+  };
+}
+
+export type BrowserActionKind = 'navigate' | 'click' | 'eval' | 'scroll';
+
+/** 每类浏览器操作之后的拟人停顿范围（毫秒）。 */
+export const HUMAN_ACTION_PAUSE_MS: Record<BrowserActionKind, readonly [number, number]> = {
+  navigate: [2000, 5000],
+  click: [300, 900],
+  eval: [600, 1600],
+  scroll: [400, 1100],
+};
+
+/** 从操作类型对应的范围内取一个随机停顿；抽成纯函数便于单测。 */
+export function humanPauseMs(action: BrowserActionKind, random = Math.random): number {
+  const [minMs, maxMs] = HUMAN_ACTION_PAUSE_MS[action];
+  return Math.round(minMs + random() * (maxMs - minMs));
+}
+
+const BROWSER_ROUTE_ACTION: Record<string, BrowserActionKind> = {
+  navigate: 'navigate',
+  open: 'navigate',
+  search: 'navigate',
+  login: 'navigate',
+  download: 'navigate',
+  scroll: 'scroll',
+  'scroll-at': 'scroll',
+  click: 'click',
+  'click-xy': 'click',
+  dblclick: 'click',
+  hover: 'click',
+  fill: 'click',
+  press: 'click',
+  paste: 'click',
+  'select-option': 'click',
+  upload: 'click',
+  submit: 'click',
+  publish: 'click',
+  select: 'click',
+  close: 'click',
+};
+
+/**
+ * CLI 的 `browser/*` 路由映射到停顿类型；非浏览器路由返回 null。
+ * 未列出的新 browser 路由默认按 eval 处理，避免新增命令静默绕过拟人延迟。
+ */
+export function browserActionForRoute(route: string): BrowserActionKind | null {
+  if (!route.startsWith('browser/')) return null;
+  return BROWSER_ROUTE_ACTION[route.slice('browser/'.length)] ?? 'eval';
 }
 
 /** 拟人停顿：固定 sleep 的节奏一眼就是脚本。 */
@@ -3589,8 +3714,9 @@ function humanPause(minMs = 220, maxMs = 620): Promise<void> {
 /**
  * 分段滚动 —— 一次跳 2500px 和「人」没有关系，也更容易让页面直接把请求拒掉。
  *
- * 拆成 200–500px 的几段、每段之间停 200–600ms，滚动事件的数量和节奏都接近
- * 手滑。`browser scroll` 本身是现成接口，这里只是改调用方式，不动 Rust。
+ * 拆成 200–500px 的几段；每段滚动后由 `callApi` 的统一延迟随机停顿，
+ * 滚动事件的数量和节奏都接近手滑。`browser scroll` 本身是现成接口，这里只是改
+ * 调用方式，不动 Rust。
  */
 async function humanScroll(
   base: Record<string, unknown>,
@@ -3605,7 +3731,6 @@ async function humanScroll(
     const data = (res.data ?? {}) as Record<string, unknown>;
     if (data.moved === true) moved = true;
     remaining -= step;
-    await humanPause();
     if (data.atBottom === true) return { ok: true, atBottom: true, moved };
   }
   return { ok: true, atBottom: false, moved };
@@ -3665,6 +3790,44 @@ const PROFILE_CARD_QUERY = `(() => {
   return out;
 })()`;
 
+/**
+ * 小红书主页作品卡。模板来自公开 PC 端 bundle：`section.note-item[data-note-id]`，
+ * 标题在 `.footer .title`，点赞在 `.like-wrapper .count`（0 赞时文案是「赞」），
+ * 置顶标记是 `.top-wrapper` 里的「置顶」。类名是稳定语义名（不像抖音是哈希），
+ * 但仍保留 `/explore/<id>` 链接兜底，页面换壳时还能读到 id。
+ */
+const XHS_PROFILE_CARD_QUERY = `(() => {
+  const seen = new Set();
+  const out = [];
+  const roots = Array.from(document.querySelectorAll('section.note-item, .note-item'));
+  if (!roots.length) {
+    for (const a of document.querySelectorAll('a[href*="/explore/"]')) {
+      const root = a.closest('section') || a.parentElement;
+      if (root) roots.push(root);
+    }
+  }
+  const textOf = (el) => (el && el.innerText ? el.innerText.trim() : '');
+  for (const root of roots) {
+    let id = root.getAttribute('data-note-id') || '';
+    if (!/^[0-9a-f]{24}$/i.test(id)) {
+      const a = root.querySelector('a[href*="/explore/"]');
+      const m = /\\/explore\\/([0-9a-f]{24})/i.exec((a && a.getAttribute('href')) || '');
+      id = m ? m[1] : '';
+    }
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const top = root.querySelector('.top-wrapper') || root.querySelector('.top-tag-area');
+    const pinned = !!top && /置顶/.test(textOf(top));
+    const countEl = root.querySelector('.like-wrapper .count');
+    const likesEl = countEl || root.querySelector('.like-wrapper');
+    // 没有任何点赞节点才算「未知」（null）；节点存在但文案为空 = 0 赞。
+    const likesText = likesEl ? textOf(likesEl) : null;
+    const titleEl = root.querySelector('.footer .title') || root.querySelector('.title');
+    out.push({ id, pinned, likesText, title: textOf(titleEl) });
+  }
+  return out;
+})()`;
+
 /** 搜索结果页的达人卡：`/user/MS4w…` 链接 + 卡内文字（含「…获赞…粉丝」）。 */
 const SEARCH_USER_QUERY = `(() => {
   const seen = new Set();
@@ -3684,13 +3847,72 @@ const SEARCH_USER_QUERY = `(() => {
         break;
       }
     }
-    out.push({ secUid: m[1], lines });
+    out.push({ userId: m[1], lines });
   }
   return out;
 })()`;
 
+/**
+ * 小红书搜索结果页的达人卡。
+ *
+ * 只认 `.user-list-item`，不扫全页 `/user/profile/` 链接：默认的「全部」结果里
+ * 笔记作者也是 `/user/profile/<id>`，混进来会把笔记作者当候选。用户卡有稳定的
+ * `.user-name` 与 `.user-desc-box`（粉丝 / 笔记数），按节点取，不猜行序。
+ */
+const XHS_SEARCH_USER_QUERY = `(() => {
+  const seen = new Set();
+  const out = [];
+  for (const root of document.querySelectorAll('.user-list-item')) {
+    const a = root.querySelector('a[href*="/user/profile/"]');
+    if (!a) continue;
+    const m = /\\/user\\/profile\\/([0-9a-f]{24})/i.exec(a.getAttribute('href') || '');
+    if (!m || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    const lines = [];
+    const nameEl = root.querySelector('.user-name');
+    const name = nameEl ? (nameEl.innerText || '').trim() : '';
+    if (name) lines.push(name);
+    for (const el of root.querySelectorAll('.user-desc-box')) {
+      const text = (el.innerText || '').trim();
+      if (text) lines.push(text);
+    }
+    if (!lines.length) {
+      lines.push(...(root.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean));
+    }
+    out.push({ userId: m[1], lines });
+  }
+  return out;
+})()`;
+
+function benchSearchUserQuery(platform: BenchPlatformId): string {
+  return platform === 'xiaohongshu' ? XHS_SEARCH_USER_QUERY : SEARCH_USER_QUERY;
+}
+
+function benchProfileCardQuery(platform: BenchPlatformId): string {
+  return platform === 'xiaohongshu' ? XHS_PROFILE_CARD_QUERY : PROFILE_CARD_QUERY;
+}
+
+function xhsCardsFromEval(raw: unknown): DomWorkCard[] {
+  if (!Array.isArray(raw)) return [];
+  const cards: DomWorkCard[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Record<string, unknown>;
+    const id = typeof row.id === 'string' ? row.id : '';
+    if (!/^[0-9a-f]{24}$/i.test(id)) continue;
+    // 小红书 0 赞在结果页显示「赞」，在主页网格里文案为空；两种都按 0 计。
+    // 只有完全没有点赞节点（null）才算未知，不能把未知混成 0。
+    const likesText = typeof row.likesText === 'string' ? row.likesText.trim() : null;
+    const likes = likesText === null ? null : likesText === '' || likesText === '赞' ? 0 : parseCount(likesText);
+    const title = typeof row.title === 'string' ? row.title.trim() : '';
+    cards.push({ awemeId: id, pinned: row.pinned === true, likes, title });
+  }
+  return cards;
+}
+
 /** 页面返回的原始卡 → `DomWorkCard`。查询结果不是数组就是「没读到」。 */
-export function cardsFromEval(raw: unknown): DomWorkCard[] {
+export function cardsFromEval(raw: unknown, platform: BenchPlatformId = 'douyin'): DomWorkCard[] {
+  if (platform === 'xiaohongshu') return xhsCardsFromEval(raw);
   if (!Array.isArray(raw)) return [];
   const cards: DomWorkCard[] = [];
   for (const item of raw) {
@@ -3705,18 +3927,23 @@ export function cardsFromEval(raw: unknown): DomWorkCard[] {
 }
 
 /** 页面返回的原始达人卡 → `SearchUserCard`。 */
-export function usersFromEval(raw: unknown): SearchUserCard[] {
+export function usersFromEval(raw: unknown, platform: BenchPlatformId = 'douyin'): SearchUserCard[] {
   if (!Array.isArray(raw)) return [];
-  const bySecUid = new Map<string, SearchUserCard>();
+  const isXhs = platform === 'xiaohongshu';
+  const validId = isXhs ? /^[0-9a-f]{24}$/i : /^MS4w[A-Za-z0-9_-]{10,}$/;
+  const byId = new Map<string, SearchUserCard>();
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const row = item as Record<string, unknown>;
-    const secUid = typeof row.secUid === 'string' ? row.secUid : '';
-    if (!/^MS4w[A-Za-z0-9_-]{10,}$/.test(secUid) || bySecUid.has(secUid)) continue;
+    const userId = typeof row.userId === 'string' ? row.userId : '';
+    if (!validId.test(userId) || byId.has(userId)) continue;
     const lines = Array.isArray(row.lines) ? row.lines.filter((l): l is string => typeof l === 'string') : [];
-    bySecUid.set(secUid, userCardFromLines(secUid, lines));
+    byId.set(
+      userId,
+      isXhs ? xhsUserCardFromLines(userId, lines) : userCardFromLines(userId, lines),
+    );
   }
-  return [...bySecUid.values()];
+  return [...byId.values()];
 }
 
 /**
@@ -3729,6 +3956,22 @@ export function usersFromEval(raw: unknown): SearchUserCard[] {
  * `stalled` = 连滚两轮拿不到新页（登录墙 / 没有滚动容器），再滚也是空转。
  */
 export type ProfileWalkDecision = 'covered' | 'stalled' | 'continue';
+
+/**
+ * 可计入门槛的样本数：小红书主页缺少点赞节点的卡不能让滚动提前停止，
+ * 只数真正拿到点赞数的样本（只有「缺失点赞节点」才算未知，空文案按 0 计）。
+ */
+export function usableProfileSampleCount(
+  items: Array<Record<string, unknown>>,
+  needed: number,
+  platform: BenchPlatformId,
+): number {
+  if (platform !== 'xiaohongshu') return items.length;
+  return items.slice(0, needed).filter((item) => {
+    const stats = item.statistics as Record<string, unknown> | undefined;
+    return typeof stats?.digg_count === 'number';
+  }).length;
+}
 
 export function profileWalkDecision(state: {
   walkedToEnd: boolean;
@@ -3751,7 +3994,6 @@ export function profileWalkDecision(state: {
  */
 const PROFILE_MAX_ROUNDS = 16;
 const PROFILE_SCROLL_PX = 1400;
-const PROFILE_SCROLL_SETTLE_MS = 900;
 
 interface ProfileWalk {
   /** 喂 `summarizeRecentLikes`（要 `create_time` 排序、`statistics.digg_count` 取均值）。 */
@@ -3775,6 +4017,7 @@ interface ProfileWalk {
 async function captureProfilePages(
   base: Record<string, unknown>,
   needed: number,
+  platform: BenchPlatformId,
 ): Promise<ProfileWalk> {
   const byId = new Map<string, Record<string, unknown>>();
   let walkedToEnd = false;
@@ -3783,23 +4026,44 @@ async function captureProfilePages(
   for (let round = 0; round < PROFILE_MAX_ROUNDS; round += 1) {
     rounds = round + 1;
     let learnedAnything = false;
-    for (const card of cardsFromEval(await evalInPage(base, PROFILE_CARD_QUERY))) {
+    const raw = await evalInPage(base, benchProfileCardQuery(platform));
+    for (const card of cardsFromEval(raw, platform)) {
       // 置顶卡不是「最近发布」，排除。它的 id 仍会出现在推荐流里，靠这个标志区分。
       if (card.pinned) continue;
-      if (byId.has(card.awemeId)) continue;
-      const created = awemeIdToSec(card.awemeId);
-      if (created === null) continue;
+      const existing = byId.get(card.awemeId);
+      if (existing) {
+        // 小红书卡片离屏时点赞节点还没水合；滚动后同一 id 带出数值时要补上。
+        const stats = existing.statistics as Record<string, unknown> | undefined;
+        if (card.likes !== null && typeof stats?.digg_count !== 'number') {
+          existing.statistics = { digg_count: card.likes };
+          learnedAnything = true;
+        }
+        continue;
+      }
+      let item: Record<string, unknown>;
+      if (platform === 'douyin') {
+        const created = awemeIdToSec(card.awemeId);
+        if (created === null) continue;
+        item = {
+          aweme_id: card.awemeId,
+          create_time: created,
+          statistics: card.likes === null ? {} : { digg_count: card.likes },
+        };
+      } else {
+        // 小红书 note id 不是雪花号，推不出发布时间；主页默认按最新排序，
+        // DOM 顺序就是时间顺序（置顶已剔除），不做假时间排序。
+        item = {
+          note_id: card.awemeId,
+          statistics: card.likes === null ? {} : { digg_count: card.likes },
+        };
+      }
       learnedAnything = true;
-      byId.set(card.awemeId, {
-        aweme_id: card.awemeId,
-        create_time: created,
-        statistics: card.likes === null ? {} : { digg_count: card.likes },
-      });
+      byId.set(card.awemeId, item);
     }
 
     const decision = profileWalkDecision({
       walkedToEnd,
-      itemCount: byId.size,
+      itemCount: usableProfileSampleCount([...byId.values()], needed, platform),
       needed,
       learnedAnything,
       round,
@@ -3812,7 +4076,6 @@ async function captureProfilePages(
     if (scroll.atBottom) walkedToEnd = true;
     // 滚到底却一条新的都没有：剩下的作品早就被渲染过，再滚是空转。
     if (scroll.atBottom && !scroll.moved) learnedAnything = false;
-    await sleep(PROFILE_SCROLL_SETTLE_MS);
   }
 
   return { items: [...byId.values()], rounds };
@@ -3821,11 +4084,14 @@ async function captureProfilePages(
 /**
  * 一条门槛说明，人读 + JSON 都用它，口径只有一处。
  */
-function benchGateLine(gates: BenchGates): string {
+function benchGateLine(gates: BenchGates, platform: BenchPlatformId): string {
+  const heatNote =
+    platform === 'xiaohongshu'
+      ? '热度只认点赞均值，不写成播放量'
+      : '热度只认点赞，抖音 play_count 恒为 0，不写成播放量';
   return (
     `口径：粉丝 ≥${gates.minFollowers}（搜索页取粉丝 top${gates.topFans}）/ ` +
-    `最近 ${gates.sampleSize} 条作品点赞均值 ≥${gates.minLikes}` +
-    `（热度只认点赞，抖音 play_count 恒为 0，不写成播放量）`
+    `最近 ${gates.sampleSize} 条作品点赞均值 ≥${gates.minLikes}（${heatNote}）`
   );
 }
 
@@ -3847,6 +4113,9 @@ async function runBenchFind(
   jsonMode: boolean,
 ): Promise<Record<string, unknown>> {
   const keyword = String(body.keyword ?? '').trim();
+  const platform: BenchPlatformId =
+    typeof body.platform === 'string' && isBenchPlatform(body.platform) ? body.platform : 'douyin';
+  const platformLabel = platform === 'xiaohongshu' ? '小红书' : '抖音';
   const gates: BenchGates = {
     minLikes: Number(body.minLikes),
     minFollowers: Number(body.minFollowers),
@@ -3858,18 +4127,28 @@ async function runBenchFind(
   const base: Record<string, unknown> = {};
   if (typeof body.sessionId === 'string') base.sessionId = body.sessionId;
   if (typeof body.workspace === 'string') base.workspace = body.workspace;
-  const searchUrl = `https://www.douyin.com/search/${encodeURIComponent(keyword)}?type=user`;
+  const searchUrl = benchSearchUrl(platform, keyword);
 
   const opened = await callApi('browser/navigate', { ...base, url: searchUrl });
   if (!opened.success) {
     console.error(`Error: 打不开搜索页 — ${String(opened.error ?? 'unknown error')}`);
     return { success: false, error: 'SEARCH_UNREACHABLE' };
   }
+  if (platform === 'xiaohongshu') {
+    // 小红书搜索页默认落在「全部」笔记结果；达人结果在「用户」tab 单独渲染，
+    // URL 的 type=user 不生效，只能像人一样点 tab。
+    const switched = await callApi('browser/click', {
+      ...base,
+      selector: '#user',
+    });
+    if (!switched.success) {
+      console.error(`Warning: 切换到「用户」搜索结果失败 — ${String(switched.error ?? 'unknown error')}`);
+    }
+  }
   // 结果卡片是客户端渲染的，导航返回时 DOM 还可能是空的。轮询到出现达人卡为止。
   let users: SearchUserCard[] = [];
   for (let i = 0; i < 10; i += 1) {
-    await humanPause(600, 1100);
-    users = usersFromEval(await evalInPage(base, SEARCH_USER_QUERY));
+    users = usersFromEval(await evalInPage(base, benchSearchUserQuery(platform)), platform);
     if (users.length > 0) break;
   }
 
@@ -3879,7 +4158,7 @@ async function runBenchFind(
     // 措辞要让下一轮 Agent 区分「未知」和「没有」。
     console.error(
       'Error: 搜索页没有解析到达人。这通常是登录态或页面渲染问题，' +
-        '不是「这个词没有人」。确认浏览器已登录抖音后重试：\n' +
+        `不是「这个词没有人」。确认浏览器已登录${platformLabel}后重试：\n` +
         `  hamuna browser open "${searchUrl}" --workspace <本工作区>`,
     );
     return { success: false, error: 'NO_CANDIDATES' };
@@ -3895,20 +4174,25 @@ async function runBenchFind(
   for (const [index, p] of pool.entries()) {
     // 每个主页之间停一会儿：连续开 3 个主页的节奏对真人来说太快，也是限流的主因。
     if (index > 0) await humanPause(1500, 3200);
-    const profileUrl = `https://www.douyin.com/user/${p.secUid}`;
+    const profileUrl = benchProfileUrl(platform, p.userId);
     const nav = await callApi('browser/navigate', { ...base, url: profileUrl });
     if (!nav.success) {
       console.error(`  ${p.nickname}: 打不开主页 — ${String(nav.error ?? 'unknown error')}`);
     }
-    const walked = await captureProfilePages(base, gates.sampleSize);
-    // 「最近 N 条」按发布时刻排，不靠 DOM 顺序 —— 推荐流插卡的顺序不可信。
-    const byNewest = [...walked.items].sort((a, b) => Number(b.create_time) - Number(a.create_time));
-    const summary = summarizeRecentLikes(byNewest, gates.sampleSize);
+    const walked = await captureProfilePages(base, gates.sampleSize, platform);
+    // 抖音按雪花 id 推出发布时刻倒序排，不靠推荐流 DOM 顺序；小红书的 note id
+    // 不含时间，主页本身就是最新倒序，保留 DOM 顺序。
+    const ordered =
+      platform === 'douyin'
+        ? [...walked.items].sort((a, b) => Number(b.create_time) - Number(a.create_time))
+        : walked.items;
+    const summary = summarizeRecentLikes(ordered, gates.sampleSize);
     rows.push(
       judgeCandidate(
         {
+          platform,
           nickname: p.nickname,
-          secUid: p.secUid,
+          userId: p.userId,
           followerCount: p.followerCount,
           totalFavorited: p.totalFavorited,
           // 没读到作品 = 未知（`avgLikes: null` / sampleSize 0），不是「点赞为 0」。
@@ -3925,15 +4209,19 @@ async function runBenchFind(
     return {
       success: true,
       data: {
+        platform,
         keyword,
         gates,
-        note: '点赞均值是唯一可算的热度；抖音 statistics.play_count 恒为 0，不要当播放量用。',
+        note:
+          platform === 'xiaohongshu'
+            ? '点赞均值是唯一可算的热度；小红书作品卡只给点赞数，收藏/评论不进均值。'
+            : '点赞均值是唯一可算的热度；抖音 statistics.play_count 恒为 0，不要当播放量用。',
         candidates: rows,
       },
     };
   }
 
-  printBenchCandidates(rows, benchGateLine(gates));
+  printBenchCandidates(rows, benchGateLine(gates, platform));
   return { success: true, data: { candidates: rows } };
 }
 
@@ -6350,7 +6638,20 @@ export function buildRequestBody(
       const keyword = (typeof flags.keyword === 'string' ? flags.keyword : rest.join(' ')).trim();
       if (!keyword) {
         console.error('Error: browser bench-find requires a keyword.');
-        console.error('  Usage: hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino');
+        console.error(
+          '  Usage: hamuna browser bench-find "野生菌" [--platform douyin|xiaohongshu] --workspace ~/.hamuna/projects/sino',
+        );
+        process.exit(2);
+      }
+      if (flags.platform !== undefined && typeof flags.platform !== 'string') {
+        console.error('Error: browser bench-find --platform needs a value.');
+        process.exit(2);
+      }
+      const platform = typeof flags.platform === 'string' ? flags.platform.trim() : 'douyin';
+      if (!isBenchPlatform(platform)) {
+        console.error(
+          `Error: browser bench-find --platform must be one of: ${BENCH_PLATFORMS.join(', ')}.`,
+        );
         process.exit(2);
       }
       const num = (flag: string, fallback: number, min: number): number => {
@@ -6372,6 +6673,7 @@ export function buildRequestBody(
       return {
         ...base,
         keyword,
+        platform,
         minLikes: num('minLikes', 500, 0),
         minFollowers: num('minFollowers', 1_000_000, 0),
         // 样本 0 条算不出均值 → 每个号都会被判「未知」；至少 1 条。

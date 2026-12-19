@@ -23,6 +23,7 @@ hamuna ops list direction --json   # 账号定位：七维里「账号匹配」�
 hamuna ops list sku --json         # 现有 SKU：名称、图片路径、卖点文本；选题要落到具体 SKU
 hamuna ops list topic --json       # 现在有什么选题、哪些角度已经做过
 hamuna ops list rule --json        # 复盘沉淀下来的规律
+ls ops/templates/video/ 2>/dev/null  # 对标爆款沉淀的可复刻视频模板（没有就先跳过）
 ```
 
 **先看最近一轮。** 上一轮停在哪、为什么停，决定了这一轮是从它接着做还是另开一轮。
@@ -40,6 +41,7 @@ hamuna ops list rule --json        # 复盘沉淀下来的规律
 | 评论线索 | `ops list clue --json` | 未处理的 `intent=topic` 线索，优先看；它们是观众自己说想看的 |
 | 对标账号 | `ops list benchmark --json` | 看对手最近在做什么、哪里能做出差异 |
 | 对标爆款清单 | `ops list topic --json` 里 `source=benchmark` 且 `sourceRefs` 里有 `kind=work` 的那几条 | 拆解时顺手落的「他最近真的爆了的那几条」，拿具体钩子和封面去改 |
+| 可复刻视频模板 | `ops/templates/video/*.md` | 逐镜拆解后沉淀的槽位骨架 / 节奏 / 变量槽 / 复刻提示词骨架；选题借某条结构时在 `--note` 写模板 ID 与借用项，格式见 `../ops-benchmark-analysis/references/video-template.md` |
 | 复盘规律 | `ops list rule --json` | `active` 且没过期 = 硬约束；`proposed` = 灵感，可以印证但不能写进选题依据（见下） |
 | SKU | `ops list sku --json` | 现有 SKU 的 `name` / `images`（`ops/materials/...`）/ `texts`（卖点、规格）。选题要落到具体 SKU 的真实卖点和可用图片上 |
 | 用户直接给的题 | 对话 | 用户点名的题目，跳过发现，直接进判断 |
@@ -112,6 +114,8 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 3. **对标拆解**。扫对标账号最近发了什么，找能借的角度。拆法见 `ops-benchmark-analysis`。
    那边拆解时会顺手落「最近爆款清单」（`source=benchmark` 且 `sourceRefs` 里有 `kind=work`），
    直接拿来当方向的原料 —— 那是具体的钩子、封面、开头，不是抽象规律。
+   拆完的视频还会沉淀可复刻模板到 `ops/templates/video/`，选题时把它当结构输入：借哪条骨架、
+   换掉哪些变量，写进 `--note`（模板 ID：`VT-<platform>-<workId>`）；只借结构，不借原片字节。
 4. **存量裂变**。从自己跑赢过的选题里换角度再做一条。前提是那条选题已经有复盘结论，不能凭感觉复刻。
 5. **时令 / evergreen 储备**。节气节日（能提前排期，见 `candidate-batch.md` 第三节）和
    不过时的选题，攒着等内容荒的时候顶上。
@@ -324,6 +328,8 @@ hamuna ops add topic \
 - **SKU 写进 `--sku-id`**：填主 SKU 的 `id`（不是名称）；store 会拒不存在的 id。
   `--note` 里写「用到的卖点：<引用 texts 原文或 brief 原句>」。SKU 的图片路径留在台账
   `skus[].images` 里，不写进 `--ref`。
+- **借视频模板写进 `--note`**：格式 `模板：VT-<platform>-<workId>（借用：<槽位 / 节奏 / 钩子类型>）`。
+  模板是本地文件，**不塞进 `--ref`**（只收 http(s) 链接）；作品链接照旧单独传。
 
 > **没有 `--competitor`。** 对标信息走 `--ref`（作品或主页链接）+ `--note`（哪条对标、
 > 借了什么）。CLI 里没有这个 flag，写了会被静默丢弃 —— 不报错，只是没存进去。

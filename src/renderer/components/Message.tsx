@@ -8,7 +8,8 @@ import BlockGroup from '@/components/BlockGroup';
 import Markdown from '@/components/Markdown';
 import { useToastOptional } from '@/components/Toast';
 import WidgetRenderer from '@/components/tools/WidgetRenderer';
-import { parseWidgetTags, hasWidgetTags } from '@/components/tools/widgetTagParser';
+import AnswerPageRenderer from '@/components/tools/AnswerPageRenderer';
+import { parseMessageTags, hasMessageTags } from '@/components/tools/widgetTagParser';
 import { describeWidgetAction, parseWidgetAction, widgetIdFor } from '../../shared/widget-action';
 import Tip from '@/components/Tip';
 import ToolAttachmentGallery from '@/components/tools/ToolAttachmentGallery';
@@ -280,7 +281,7 @@ function renderWidgetSegments(
   isLoading: boolean,
   { messageId, interactive, onWidgetAction }: RenderWidgetSegmentsOptions,
 ): ReactNode {
-  const segments = parseWidgetTags(text);
+  const segments = parseMessageTags(text);
   return segments.map((seg, si) => {
     if (seg.type === 'text') {
       return (
@@ -288,6 +289,14 @@ function renderWidgetSegments(
           <div className="ai-message-content w-full max-w-none text-[var(--ink)] select-text">
             <Markdown>{seg.content}</Markdown>
           </div>
+        </div>
+      );
+    }
+
+    if (seg.type === 'answer-page') {
+      return (
+        <div key={`a-${si}`} className="w-full px-1">
+          <AnswerPageRenderer path={seg.src} title={seg.title} />
         </div>
       );
     }
@@ -541,7 +550,7 @@ const Message = memo(function Message({ message, isLoading = false, onRewind, on
 
   // Assistant message
   if (typeof message.content === 'string') {
-    const hasWidgets = hasWidgetTags(message.content);
+    const hasWidgets = hasMessageTags(message.content);
     return (
       <div className="flex justify-start w-full px-4 py-2 select-none" data-role="assistant">
         <div className="w-full max-w-none">
@@ -616,7 +625,7 @@ const Message = memo(function Message({ message, isLoading = false, onRewind, on
               if (!Array.isArray(item)) {
                 if (item.type === 'text' && item.text) {
                   // Check for <widget> tags in the text
-                  if (hasWidgetTags(item.text)) {
+                  if (hasMessageTags(item.text)) {
                     return (
                       <div key={index} className="w-full space-y-3">
                         {renderWidgetSegments(item.text, isLoading, {

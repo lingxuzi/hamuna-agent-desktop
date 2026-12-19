@@ -41,9 +41,10 @@ hamuna browser scroll --down 10              # 触发懒加载，一次约 +10 �
 hamuna browser eval --stdin < probe.js       # 结构化读卡片（见下）
 ```
 
-  整条采集流程已经封装成 `hamuna browser bench-find --platform douyin --profile-url <url> --json`，
-  它走的就是 DOM：发布日期从作品 id 的雪花高位推（`int(aweme_id) >> 32` 即发布秒级时间戳），
-  自动剔除「置顶」，滚动和翻页按人类节奏停顿。手写一次性探测才用下面的 `eval` 拆解步骤。
+  这条主页拆解流程（`open` → `scroll` → `eval`）只用于拆解已落库账号；**搜索对标账号必须走
+  `ops-benchmark` 的 `hamuna browser bench-find "<关键词>"`**（唯一入口，支持抖音 / 小红书，`--platform` 默认 `douyin`，只收关键词，
+  没有 `--profile-url`）。拆解时发布日期从作品 id 的雪花高位推
+  （`int(aweme_id) >> 32` 即发布秒级时间戳），自动剔除「置顶」，滚动按人类节奏停顿。
 
 - **精确统计在单条作品页，不在主页。** 点开一条作品（`/video/<id>`）后，页面自己会请求
   `aweme/v1/web/aweme/detail/`，响应里 `aweme_detail.statistics` 带精确互动数。
@@ -87,8 +88,8 @@ hamuna browser net --match 'aweme/detail' --index 0           # 读它的正文�
 - 作者主页的作品流**严格按发布时间倒序** —— 这是「对方最近的节奏」的唯一准入口。
   **但列表顶部有「置顶」**：置顶帖可能是一年前的，混进来会让「最近 10 条」的均值变成假数。
   置顶卡片的文本里有独立的 `置顶` 一行（共创帖是 `共创`，不是置顶），按整行比对剔除。
-- **主页作品列表读渲染后的 DOM**（`hamuna browser bench-find`，或手写 `browser open` +
-  `browser scroll --down N` + `browser eval`）。不要拿 `browser net --match aweme/post` 当源：
+- **主页作品列表读渲染后的 DOM**（`browser open` + `browser scroll --down N` + `browser eval`；
+  `bench-find` 只用于搜索对标账号候选，不是主页读法）。不要拿 `browser net --match aweme/post` 当源：
   这个请求在主页会发，但限流时给空体 / `status_code=0`，且 40 条环形缓冲会被心跳挤出，
   读到的「0 条」是假象而不是这号没作品。
 - **发布日期从作品 id 推，不从页面读**。卡片上没有日期文本，但 id 是雪花号：
@@ -98,7 +99,7 @@ hamuna browser net --match 'aweme/detail' --index 0           # 读它的正文�
   要精确播放量 / 完播数据只能进单条作品页，读 `aweme/detail` 的 `statistics`（要登录态）。
 - **播放量恒读不到 0**：抖音卡片和 `statistics.play_count` 都是 0，能算的热度只有点赞。
 - 搜索结果页的「最新」可能隔好几周，拿它当更新频率会算错。
-- 平台内的对标账号入口见 `hamuna platforms douyin --json` 的 `benchmarkEntry`。
+- 候选搜索只走 `ops-benchmark` 的 `bench-find`，平台内的对标账号入口不能替代它。
 
 ---
 
@@ -128,17 +129,17 @@ hamuna browser net --match 'aweme/detail' --index 0           # 读它的正文�
 
 ## 采集顺序（逐级降级）
 
-1. **主页直取** — 抖音跑 `hamuna browser bench-find --platform douyin --profile-url <主页URL> --json`
-   （DOM 渲染后读，带发布日期的雪花推导，置顶剔除，拟人滚动）。手动补读用
-   `hamuna browser open` + `scroll --down N` + `browser eval`（作品列表是 DOM 懒加载，
-   不滚动只给首屏），提取简介、粉丝量级、近期作品标题与互动量级。主页卡片是点赞约数。
-   **需要精确值**（判爆款、算互动结构）时点开单条作品页（`/video/<id>`），
+> 这里只处理**已经落库的账号**；搜索对标账号必须走 `ops-benchmark` 的 `bench-find`
+> （唯一入口，支持抖音 / 小红书），不许用下面的浏览方式找候选。
+
+1. **主页直取** — `hamuna browser open <benchmark.profileUrl>` + `scroll --down N` +
+   `browser eval`（作品列表是 DOM 懒加载，不滚动只给首屏；日期由作品 id 雪花推导，
+   置顶剔除，滚动按人类节奏停顿），提取简介、粉丝量级、近期作品标题与互动量级。
+   主页卡片是点赞约数。**需要精确值**（判爆款、算互动结构）时点开单条作品页（`/video/<id>`），
    `browser net --match 'aweme/detail' --index 0` 读页面自己取回的 `statistics` ——
    顺序是「先 open、等加载完、再 net」，导航会把记录清空。
-2. **平台内搜索补全** — 主页读不出来时（空内容 / 登录墙 / 风控页）：
-   - 抖音：搜索页 →「筛选」面板→「达人」或「对标账号」，再从结果进作者主页。
-   - 其它平台：平台内搜索账号名，或 web 搜索 `{账号昵称} {平台}`、`site:<平台域名> {账号昵称}`、
-     `{账号昵称} 爆款`、`{账号昵称} 数据 / 粉丝` —— 从第三方公开报道取量级。
+2. **主页读不出来时先报人** — 遇到空内容 / 登录墙 / 风控页，先确认登录态并如实记缺口；
+   不许另开平台内搜索、公开搜索或手开主页去「补全」对标账号信息，也不许编数字。
 3. **样本抽取** — 拉不全量作品时，抽近 30 天的作品手动归类（不足 10 篇放宽到 90 天；窗口口径统一见 `viral-patterns.md`），标注"基于样本，非全量统计"。
 4. **热点交叉** — 借势分析走平台公开热榜：`hamuna browser open <热榜URL>` → `hamuna browser read`。
    抖音热榜是页面内 fetch 出来的，`browser read` 能读到。
@@ -147,15 +148,18 @@ hamuna browser net --match 'aweme/detail' --index 0           # 读它的正文�
 
 ## 各平台在本项目里的读法与降级
 
-| 平台 | 本项目怎么读 | 读不到就退到 |
+| 平台 | 本项目怎么读 | 读不到怎么补（仅已落库账号） |
 |------|-------------|-------------|
-| 抖音 | `hamuna browser bench-find`（DOM 渲染后读，日期由作品 id 雪花推导，置顶剔除）；精确统计进单条作品页读 `aweme/detail` 的 `statistics` | 搜索页筛选面板「达人」/「对标账号」 |
+| 抖音 | `hamuna browser open <profileUrl>` + `scroll` + `eval`（DOM 渲染后读，日期由作品 id 雪花推导，置顶剔除）；精确统计进单条作品页读 `aweme/detail` 的 `statistics` | 读不到先查登录态，仍读不到就报人并记 `--gap`（候选搜索只走 `bench-find`） |
 | 小红书 | 主页 + 作品页（登录态可用） | 平台内搜索、web 搜索 `site:xiaohongshu.com` |
 | 快手 | 主页（作品流入口待核实） | 平台内搜索 + web 搜索 |
 | 视频号 | 主页（作品流入口待核实） | 平台内搜索 + web 搜索 |
 | B站 | **不要 fetch 视频页**（返回 -352 / 验证码） | web 搜索取 UP 主公开数据、三连量级 |
 | 知乎 | 主页 / 回答页多可直取 | web 搜索补全 |
 | 公众号 | 文章可读，账号页难取 | 搜文章标题聚合，推断更新频率与选题 |
+
+**这张表的「读不到」只针对已经落库的账号**；搜索对标账号候选一律走 `ops-benchmark` 的
+`bench-find`（支持抖音 / 小红书），其它平台没有入口就报缺口。
 
 **「待核实」的意思是「还没找到入口」**，不是「读不到」—— 找到入口就记进
 `memory/topics/<平台>.md`，下次直接用。

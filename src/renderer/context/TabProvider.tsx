@@ -1045,25 +1045,6 @@ export default function TabProvider({
         return true;
     }, [tabId, clearSessionUiState]);
 
-    // Lightweight id-only adopt — used when the backend rewind path mints a new
-    // session id (branch C of rewindSession) but the UI state (messages, tools,
-    // permission state) is already kept in sync optimistically by the caller.
-    // Compare with adoptMigratedSession (heavy = id + full UI clear) — this
-    // variant touches ONLY currentSessionIdRef/setCurrentSessionId and the
-    // parent onSessionIdChangeRef propagation. Returns true on success, false
-    // if the parent refused the id change.
-    const adoptSessionId = useCallback((nextSessionId: string): boolean => {
-        if (currentSessionIdRef.current === nextSessionId) return true;
-        const changed = onSessionIdChangeRef.current?.(nextSessionId);
-        if (changed === false) {
-            console.error(`[TabProvider ${tabId}] adoptSessionId aborted: parent refused id change to ${nextSessionId}`);
-            return false;
-        }
-        currentSessionIdRef.current = nextSessionId;
-        setCurrentSessionId(nextSessionId);
-        return true;
-    }, [tabId]);
-
     const trackSessionNewForBirth = useCallback((
         newSessionId: string,
         fallback: PendingSessionBirthContext,
@@ -5023,7 +5004,6 @@ export default function TabProvider({
         loadOlderMessages,
         resetSession,
         adoptMigratedSession,
-        adoptSessionId,
         // Tab-scoped API functions
         apiGet: apiGetJson,
         apiPost: postJson,
@@ -5037,7 +5017,7 @@ export default function TabProvider({
     }), [
         tabId, agentDir, currentSessionId, messages, historyMessages, streamingMessage, firstItemIndex, hasMoreBefore, isLoading, isSessionLoading, sessionState, sessionRuntime, sessionRuntimeSource, sessionMeta,
         logs, systemInitInfo, sdkSlashCommands, runtimeDiagnostics, agentError, systemStatus, systemNotice, contextUsage, agentPlanTodos, lastTerminalReason, pendingPermission, pendingAskUserQuestion, pendingExitPlanMode, pendingEnterPlanMode, toolCompleteCount, queuedMessages, isConnected, knowledgeGraph, knowledgeExtracting,
-        setMessages, appendLog, appendUnifiedLog, sendMessage, stopResponse, loadSession, loadOlderMessages, resetSession, adoptMigratedSession, adoptSessionId,
+        setMessages, appendLog, appendUnifiedLog, sendMessage, stopResponse, loadSession, loadOlderMessages, resetSession, adoptMigratedSession,
         apiGetJson, postJson, apiPutJson, apiDeleteJson, respondPermission, respondAskUserQuestion, respondExitPlanMode, cancelQueuedMessage, forceExecuteQueuedMessage
     ]);
 

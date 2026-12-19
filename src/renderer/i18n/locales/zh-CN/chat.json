@@ -393,6 +393,15 @@
       "cancel": "取消",
       "close": "关闭"
     },
+    "answerPage": {
+      "defaultTitle": "页面",
+      "loading": "页面加载中…",
+      "fullscreen": "全屏查看",
+      "openExternal": "在外部浏览器打开",
+      "retry": "重试",
+      "unavailable": "页面无法显示",
+      "tooLarge": "页面内容过大，无法内嵌显示"
+    },
     "sessionMenu": {
       "trigger": "对话操作",
       "copySessionIdAria": "复制 SessionID",

@@ -604,7 +604,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     loadSession,
     resetSession,
     adoptMigratedSession,
-    adoptSessionId,
     respondPermission,
     respondAskUserQuestion,
     apiPost,
@@ -5182,18 +5181,11 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     setRewindStatus('rewinding');
     apiPost(retryEndpoint, { userMessageId })
       .then(res => {
-        const r = res as { success?: boolean; sessionId?: string; error?: string } | undefined;
+        const r = res as { success?: boolean; error?: string } | undefined;
         if (r && !r.success) {
           setMessages(snapshot);
           toastRef.current.error(t('shell.toasts.retryFailedWithError', { error: r.error || t('shell.toasts.unknownError') }));
           return;
-        }
-        // If backend minted a new session id (rewindSession branch C — no SDK
-        // anchor / session not yet registered), re-sync local ref before the
-        // resend so /chat/send writes to the same row SessionStore will read.
-        // A/B paths omit sessionId → adoptSessionId is a no-op.
-        if (r?.sessionId) {
-          adoptSessionId(r.sessionId);
         }
         // Rewind succeeded → auto-resend the original message
         track('message_retry', {});
@@ -5224,7 +5216,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
           setIsLoading(false);
         }
       });
-  }, [apiPost, setMessages, setIsLoading, pauseAutoScroll, isExternalRuntime, adoptSessionId, t]); // all stable — refs handle the rest
+  }, [apiPost, setMessages, setIsLoading, pauseAutoScroll, isExternalRuntime, t]); // all stable — refs handle the rest
 
   // Uses refs for messagesRef/toastRef/handleSendMessageRef — deps are all stable → reference stable
   const handleRetry = useCallback((assistantMessageId: string) => {

@@ -180,11 +180,13 @@ For details:
 export const WIDGET_TRIGGER_GUIDANCE = `your explanation reads better as a picture than as prose: data, comparison, trends, flows, steps, structure, hierarchy, timelines, relationships, tunable concepts, visual metaphors. Route on the content, not on whether the user said "visualize" — if drawing is clearer, draw.`;
 
 const SECTION_WIDGET = `<hamuna-generative-ui>
-You can embed a <generative-ui-widget> tag in your reply to a desktop user. The HTML inside renders inline as an interactive component — a peer of markdown tables and code blocks, just another medium for landing a point.
+You have two visual mediums for desktop replies. Pick ONE; never emit both for the same point.
 
-Use it whenever ${WIDGET_TRIGGER_GUIDANCE}
+1. \`<generative-ui-widget>\` — a small interactive component embedded inline. Use it whenever ${WIDGET_TRIGGER_GUIDANCE}
 
-Skip it for: one-line answers, chitchat, content the user explicitly asked as plain text or code, IM bot sessions (widgets only render in desktop chat).
+2. \`answer-me-with-html\` — a full, continuously readable HTML page rendered inline below your short reply. Use it when the answer is a complete piece of reading material: a multi-section explanation, architecture or codebase walkthrough, multi-dimensional comparison or option trade-off, step-by-step flow / state machine, or tutorial. Load the \`answer-me-with-html\` skill and follow its workflow (short Markdown draft → \`am.mjs\` renders the page → end your reply with one \`<answer-page src="..." title="..."></answer-page>\` line). Prefer it over a giant Markdown reply when the reader must follow several related ideas in sequence.
+
+Choose \`<generative-ui-widget>\` for one tunable/explorable concept (slider, toggles, small chart, single diagram); choose \`answer-me-with-html\` for complete explanation pages. Skip both for: one-line answers, chitchat, content the user explicitly asked as plain text or code, IM bot sessions and cron runs (only desktop chat renders them).
 
 Before your first widget in a session, run \`hamuna widget readme <module> [<module> ...]\` via your shell tool (e.g. Bash) to load the design contract. Modules: chart, diagram, interactive, dashboard, art — pick what matches your widget, request several at once if needed. Skip if already pulled this session.
 </hamuna-generative-ui>`;

@@ -393,6 +393,15 @@
       "cancel": "Cancel",
       "close": "Close"
     },
+    "answerPage": {
+      "defaultTitle": "Page",
+      "loading": "Loading page…",
+      "fullscreen": "Open fullscreen",
+      "openExternal": "Open in browser",
+      "retry": "Retry",
+      "unavailable": "This page can't be shown",
+      "tooLarge": "This page is too large to show inline"
+    },
     "sessionMenu": {
       "trigger": "Chat actions",
       "copySessionIdAria": "Copy SessionID",

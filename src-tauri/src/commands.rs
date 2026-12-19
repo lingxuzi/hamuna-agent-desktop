@@ -2502,7 +2502,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // last frame is the next shot's first frame. Without this verb an installed CLI
 // can only do `t2v`, so a storyboard of separate shots cannot be chained and the
 // agent silently falls back to unrelated clips.
-const CLI_VERSION: &str = "99";
+const CLI_VERSION: &str = "102";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2876,7 +2876,10 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // platform has no i2v" — true only for the agnes video model, not the platform.
 // Installed copies carrying that line would keep storyboards on `t2v` and
 // silently lose shot-to-shot continuity.
-const SYSTEM_SKILLS_VERSION: &str = "127";
+// 133: adds `answer-me-with-html` — complex desktop answers render as an inline
+// HTML page via `<answer-page>`; without the bundled skill the agent has no
+// renderer and cannot produce pages at all.
+const SYSTEM_SKILLS_VERSION: &str = "133";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3667,8 +3670,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "99");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "127");
+        assert_eq!(CLI_VERSION, "102");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "133");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not
@@ -4207,7 +4210,7 @@ pub(crate) fn normalize_security_path(path: PathBuf) -> PathBuf {
 }
 
 #[cfg(any(windows, test))]
-fn normalize_windows_path_identity(path: &Path) -> String {
+pub(crate) fn normalize_windows_path_identity(path: &Path) -> String {
     normalize_windows_security_path(path)
         .to_string_lossy()
         .replace('\\', "/")
@@ -4215,7 +4218,7 @@ fn normalize_windows_path_identity(path: &Path) -> String {
         .to_lowercase()
 }
 
-fn path_starts_with_identity(path: &Path, root: &Path) -> bool {
+pub(crate) fn path_starts_with_identity(path: &Path, root: &Path) -> bool {
     #[cfg(windows)]
     {
         let candidate = normalize_windows_path_identity(path);

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,11 +13,15 @@ import {
   buildSpaceCompleteOperationKey,
   awemeIdToSec,
   judgeCandidate,
+  HUMAN_ACTION_PAUSE_MS,
+  humanPauseMs,
+  browserActionForRoute,
   parseCount,
   cardsFromEval,
   usersFromEval,
   pickTopByFollowers,
   profileWalkDecision,
+  usableProfileSampleCount,
   summarizeRecentLikes,
   TOP_HELP,
   normalizeScheduleFlag,
@@ -1494,6 +1498,7 @@ describe('hamuna CLI browser bench-find', () => {
     // 口径：最近 10 条点赞均值 ≥500，粉丝 ≥100 万（搜索页取粉丝 top3）。
     expect(buildRequestBody('browser', 'bench-find', ['野生菌'], {})).toEqual({
       keyword: '野生菌',
+      platform: 'douyin',
       minLikes: 500,
       minFollowers: 1_000_000,
       sampleSize: 10,
@@ -1507,6 +1512,45 @@ describe('hamuna CLI browser bench-find', () => {
         workspace: '/w/sino',
       }),
     ).toMatchObject({ keyword: '露营', minLikes: 200, topFans: 5, workspace: '/w/sino' });
+  });
+
+  it('accepts --platform xiaohongshu and rejects unknown platforms', () => {
+    expect(
+      buildRequestBody('browser', 'bench-find', ['露营'], { platform: 'xiaohongshu' }),
+    ).toMatchObject({ platform: 'xiaohongshu', keyword: '露营' });
+    const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code})`);
+    }) as typeof process.exit);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() =>
+        buildRequestBody('browser', 'bench-find', ['x'], { platform: 'weibo' }),
+      ).toThrow('process.exit(2)');
+      expect(() => buildRequestBody('browser', 'bench-find', ['x'], { platform: true })).toThrow(
+        'process.exit(2)',
+      );
+    } finally {
+      exit.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('uses the platform profile URL in judgeCandidate', () => {
+    const out = judgeCandidate(
+      {
+        platform: 'xiaohongshu',
+        nickname: 'A',
+        userId: '5abc6f17e8ac2b109179dfdf',
+        followerCount: 2_000_000,
+        totalFavorited: 9_000_000,
+        sampleSize: 10,
+        avgLikes: 800,
+        worksScanned: 12,
+      },
+      GATES,
+    );
+    expect(out.profileUrl).toBe('https://www.xiaohongshu.com/user/profile/5abc6f17e8ac2b109179dfdf');
+    expect(out.platform).toBe('xiaohongshu');
   });
 
   it('allows lowering a gate to 0 instead of treating it as missing', () => {
@@ -1576,10 +1620,10 @@ describe('hamuna CLI browser bench-find', () => {
 
   it('picks the top-N creators by followers, unknown followers last', () => {
     const cards = [
-      { nickname: 'C', secUid: 'c', followerCount: 100 },
-      { nickname: 'A', secUid: 'a', followerCount: 900 },
-      { nickname: 'noid', secUid: 'n', followerCount: null },
-      { nickname: 'B', secUid: 'b', followerCount: 400 },
+      { nickname: 'C', userId: 'c', followerCount: 100 },
+      { nickname: 'A', userId: 'a', followerCount: 900 },
+      { nickname: 'noid', userId: 'n', followerCount: null },
+      { nickname: 'B', userId: 'b', followerCount: 400 },
     ];
     expect(pickTopByFollowers(cards, 3).map((c) => c.nickname)).toEqual(['A', 'B', 'C']);
     expect(pickTopByFollowers(cards, 4).map((c) => c.nickname)).toEqual(['A', 'B', 'C', 'noid']);
@@ -1590,7 +1634,7 @@ describe('hamuna CLI browser bench-find', () => {
   it('passes a candidate only when all gates hold', () => {
     const base = {
       nickname: 'A',
-      secUid: 'a',
+      userId: 'a',
       followerCount: 1_600_000,
       totalFavorited: 10_000_000,
       sampleSize: 10,
@@ -1619,7 +1663,7 @@ describe('hamuna CLI browser bench-find', () => {
     const unknown = judgeCandidate(
       {
         nickname: 'A',
-        secUid: 'a',
+        userId: 'a',
         followerCount: null,
         totalFavorited: null,
         sampleSize: 0,
@@ -1653,12 +1697,69 @@ describe('hamuna CLI browser bench-find', () => {
     ).toBe('covered');
   });
 
+  it('counts only hydrated xhs like counts among the recent slice', () => {
+    const items = [
+      { note_id: 'a', statistics: { digg_count: 3 } },
+      { note_id: 'b', statistics: {} },
+      { note_id: 'c', statistics: { digg_count: 0 } },
+      { note_id: 'd', statistics: { digg_count: 9 } },
+    ];
+    expect(usableProfileSampleCount(items, 2, 'xiaohongshu')).toBe(1);
+    expect(usableProfileSampleCount(items, 3, 'xiaohongshu')).toBe(2);
+    expect(usableProfileSampleCount(items, 2, 'douyin')).toBe(4);
+  });
+
   it('gives up after two rounds that learn nothing', () => {
     // 登录墙 / 没有滚动容器：滚了也不出新卡。第一轮给页面一次机会，之后放弃。
     const stuck = { walkedToEnd: false, itemCount: 0, needed: 10 };
     expect(profileWalkDecision({ ...stuck, learnedAnything: true, round: 0 })).toBe('continue');
     expect(profileWalkDecision({ ...stuck, learnedAnything: false, round: 1 })).toBe('continue');
     expect(profileWalkDecision({ ...stuck, learnedAnything: false, round: 2 })).toBe('stalled');
+  });
+
+  it('pauses a different random duration after each browser action kind', () => {
+    for (const action of ['navigate', 'click', 'eval', 'scroll'] as const) {
+      const [minMs, maxMs] = HUMAN_ACTION_PAUSE_MS[action];
+      expect(minMs).toBeGreaterThan(0);
+      expect(maxMs).toBeGreaterThan(minMs);
+      expect(humanPauseMs(action, () => 0)).toBe(minMs);
+      expect(humanPauseMs(action, () => 0.5)).toBeGreaterThan(minMs);
+      expect(humanPauseMs(action, () => 0.5)).toBeLessThan(maxMs);
+      expect(humanPauseMs(action, () => 0.999)).toBeLessThanOrEqual(maxMs);
+    }
+  });
+
+  it('applies a dynamic pause to every CLI browser route through callApi', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/cli/hamuna.ts'), 'utf8');
+    const start = source.indexOf('async function callApi(');
+    const end = source.indexOf('// video-canvas', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const callApi = source.slice(start, end);
+    expect(callApi).toContain('const action = browserActionForRoute(route);');
+    expect(callApi).toContain('if (action) await sleep(humanPauseMs(action));');
+
+    expect(browserActionForRoute('ops/read')).toBeNull();
+    expect(browserActionForRoute('browser/navigate')).toBe('navigate');
+    expect(browserActionForRoute('browser/open')).toBe('navigate');
+    expect(browserActionForRoute('browser/click')).toBe('click');
+    expect(browserActionForRoute('browser/fill')).toBe('click');
+    expect(browserActionForRoute('browser/scroll')).toBe('scroll');
+    expect(browserActionForRoute('browser/eval')).toBe('eval');
+    expect(browserActionForRoute('browser/status')).toBe('eval');
+    expect(browserActionForRoute('browser/unknown-future-verb')).toBe('eval');
+
+    // bench-find 只走统一 callApi，不能再自己包一层造成双重停顿。
+    const scrollStart = source.indexOf('async function humanScroll(');
+    const scrollEnd = source.indexOf('function printMcpOAuth(');
+    expect(scrollStart).toBeGreaterThan(-1);
+    expect(scrollEnd).toBeGreaterThan(scrollStart);
+    const benchSection = source.slice(scrollStart, scrollEnd);
+    expect(benchSection).not.toContain('humanBrowserCall');
+    expect(benchSection).toContain("callApi('browser/navigate'");
+    expect(benchSection).toContain("callApi('browser/eval'");
+    expect(benchSection).toContain("callApi('browser/scroll'");
+    expect(benchSection).toContain("callApi('browser/click'");
   });
 });
 
@@ -1767,11 +1868,11 @@ describe('hamuna CLI DOM 搜索达人卡', () => {
   // 真实搜索结果页的卡内文字：统计行把抖音号和获赞数连在一起，昵称单独一行。
   const RAW = [
     {
-      secUid: 'MS4wLjABAAAAdZIZXTMudi1CZufPA6-QEhfgMqsiCXpdM2rlKqdYGkfaRa2HsYeBBpaXLOK0yM7T',
+      userId: 'MS4wLjABAAAAdZIZXTMudi1CZufPA6-QEhfgMqsiCXpdM2rlKqdYGkfaRa2HsYeBBpaXLOK0yM7T',
       lines: ['野生菌', '关注', '抖音号: Kacajun78.1万获赞5.3万粉丝'],
     },
     {
-      secUid: 'MS4wLjABAAAAT61GAZ21aaxvZbv-SaK-_pamlxcf8opO29HjrcIuIYU3OQOccXutORYosdsTFVPI',
+      userId: 'MS4wLjABAAAAT61GAZ21aaxvZbv-SaK-_pamlxcf8opO29HjrcIuIYU3OQOccXutORYosdsTFVPI',
       lines: ['小刚野生菌严选店', '抖音号: shunlongxian629.7万获赞163.7万粉丝'],
     },
   ];
@@ -1780,7 +1881,7 @@ describe('hamuna CLI DOM 搜索达人卡', () => {
     const users = usersFromEval(RAW);
     expect(users.map((u) => u.nickname)).toEqual(['野生菌', '小刚野生菌严选店']);
     expect(users.map((u) => u.followerCount)).toEqual([53000, 1637000]);
-    expect(users[0]!.secUid.startsWith('MS4w')).toBe(true);
+    expect(users[0]!.userId.startsWith('MS4w')).toBe(true);
   });
 
   it('does not count the 关注 button as a nickname', () => {
@@ -1790,13 +1891,100 @@ describe('hamuna CLI DOM 搜索达人卡', () => {
 
   it('returns no users for an unrendered or blocked page', () => {
     expect(usersFromEval(null)).toEqual([]);
-    expect(usersFromEval([{ secUid: 'nope', lines: ['关注'] }])).toEqual([]);
+    expect(usersFromEval([{ userId: 'nope', lines: ['关注'] }])).toEqual([]);
   });
 
   it('does not let the douyin id inflate the likes number', () => {
     // `抖音号: Kacajun78` + `1万获赞` 粘一起时，获赞数不可信；粉丝数才是干净的。
     const [user] = usersFromEval(RAW);
     expect(user!.followerCount).toBe(53000);
+  });
+});
+
+describe('hamuna CLI 小红书 DOM 卡', () => {
+  const XHS_USER_ID = '5abc6f17e8ac2b109179dfdf';
+  const XHS_NOTE_ID = '65f0a1b2c3d4e5f6a7b8c9d0';
+
+  it('reads nickname and followers from xhs search card lines', () => {
+    const users = usersFromEval(
+      [
+        {
+          userId: XHS_USER_ID,
+          lines: ['露营老张', '关注', '小红书号：laozhang', '1.2万粉丝', '获赞与收藏 3.4万'],
+        },
+      ],
+      'xiaohongshu',
+    );
+    expect(users).toHaveLength(1);
+    expect(users[0]!.nickname).toBe('露营老张');
+    expect(users[0]!.followerCount).toBe(12000);
+    expect(users[0]!.totalFavorited).toBe(34000);
+  });
+
+  it('reads xhs user-card form with katakana middle dot and skips tab noise', () => {
+    const users = usersFromEval(
+      [
+        {
+          userId: XHS_USER_ID,
+          lines: ['彩云之珍', '粉丝・12.4万', '笔记・5606'],
+        },
+        {
+          userId: '5abc6f17e8ac2b109179dfe0',
+          lines: ['直播', '户外野生菌', '9小时前更新', '粉丝・3242', '笔记・343', '关注'],
+        },
+      ],
+      'xiaohongshu',
+    );
+    expect(users.map((u) => u.nickname)).toEqual(['彩云之珍', '户外野生菌']);
+    expect(users.map((u) => u.followerCount)).toEqual([124000, 3242]);
+  });
+
+  it('reads label-first xhs follower form and drops invalid ids', () => {
+    const users = usersFromEval(
+      [
+        { userId: XHS_USER_ID, lines: ['露营老张', '粉丝 2.5万', '获赞与收藏：1.1万'] },
+        { userId: 'MS4wNotXhs', lines: ['x', '1万粉丝'] },
+      ],
+      'xiaohongshu',
+    );
+    expect(users).toHaveLength(1);
+    expect(users[0]!.followerCount).toBe(25000);
+    expect(users[0]!.totalFavorited).toBe(11000);
+  });
+
+  it('reads xhs note cards, mapping 赞 to zero and pin marker', () => {
+    const cards = cardsFromEval(
+      [
+        { id: XHS_NOTE_ID, pinned: true, likesText: '3114', title: '置顶帖' },
+        { id: '65f0a1b2c3d4e5f6a7b8c9d1', pinned: false, likesText: '赞', title: '没人看' },
+        { id: '65f0a1b2c3d4e5f6a7b8c9d2', pinned: false, likesText: '1.2万', title: '爆款' },
+        { id: '65f0a1b2c3d4e5f6a7b8c9d3', pinned: false, likesText: '', title: '主页网格 0 赞' },
+        { id: '65f0a1b2c3d4e5f6a7b8c9d4', pinned: false, likesText: null, title: '没有点赞节点' },
+      ],
+      'xiaohongshu',
+    );
+    expect(cards.map((c) => c.likes)).toEqual([3114, 0, 12000, 0, null]);
+    expect(cards[0]!.pinned).toBe(true);
+    expect(cards[1]!.pinned).toBe(false);
+  });
+
+  it('feeds xhs cards into gate math without inventing a publish time', () => {
+    const cards = cardsFromEval(
+      [
+        { id: XHS_NOTE_ID, pinned: false, likesText: '400', title: 'a' },
+        { id: '65f0a1b2c3d4e5f6a7b8c9d1', pinned: false, likesText: '600', title: 'b' },
+      ],
+      'xiaohongshu',
+    );
+    const items = cards.map((card) => ({
+      note_id: card.awemeId,
+      statistics: card.likes === null ? {} : { digg_count: card.likes },
+    }));
+    expect(summarizeRecentLikes(items, 10)).toEqual({
+      avgLikes: 500,
+      sampleSize: 2,
+      worksScanned: 2,
+    });
   });
 });
 

@@ -53,7 +53,7 @@
 
 | 原料 | 从哪读 | 成本 |
 |---|---|---|
-| 标题 | DOM 作品卡（`hamuna browser bench-find`） | 已在手 |
+| 标题 | DOM 作品卡（`browser open` + `browser eval` 读取） | 已在手 |
 | 正文 `desc` | 单条作品页 → `browser net --match 'aweme/detail' --index 0` → `desc` | 一次浏览器往返 / 条 |
 | **口播逐字稿** | `hamuna media transcribe <原片> --out <txt>`（离线 SenseVoice，不花积分） | 一次转写 / 条 |
 

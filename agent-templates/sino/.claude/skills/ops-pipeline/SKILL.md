@@ -39,6 +39,9 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 删之前确认目录里的结论已经落进台账（`ops add rule` 或 `topic --source benchmark`），
 没落的先落再删。
 
+**`ops/templates/video/` 不在清理范围。** 那里是对标拆解沉淀的可复刻模板（纯文字、无版权
+素材），是后续选题与制作的耐久方向；它不随拆解包的 7 天 TTL 删除。
+
 ## 每一轮是一张 run
 
 `runs` 记的是**这一轮看过什么、定下什么、停在哪**。它不替代任何一段，只把「当初为什么

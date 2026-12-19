@@ -75,7 +75,8 @@ sino 的对标不挑「同层」——不在台账里存规模档位，存了就
 hamuna browser bench-find "<关键词>" --top-fans 20 --min-followers 100000 --sample-size 30
 ```
 
-`bench-find` 只做候选初筛；收进台账前按三层筛判，`source: agent` 的仍要人点头。
+`bench-find` 是搜索对标账号的唯一入口（支持抖音 / 小红书，其余平台未接入就报缺口）；它只产出候选池，
+收进台账前按三层筛判，`source: agent` 的仍要人点头。
 
 点赞是唯一可算的热度量：抖音 `statistics.play_count` 恒为 0，`digg_count` 才真实存在。
 **点赞均值不写成「播放量」。**

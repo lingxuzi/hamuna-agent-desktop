@@ -37,12 +37,12 @@ signal（热点）是 topic 的输入，排在其前。
 | 阶段 | skill | 缺口 | 状态 |
 |---|---|---|---|
 | 0. Intake 物料入库 | `ops-intake` | — | ✅ 已闭合（`4052ab47`） |
-| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验） |
+| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验；2026-12-19 起主引擎升级为 `video-storyboard`，见 G47） |
 | 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
-| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；真跑未验） |
+| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑：三方向全卡可行性门、零选题，卡 SKU texts 为空） |
 | 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频四种风格进模板）<br>✅ 增量：商品优势先行（2026-12-14，卖点分析 → 卖点长进剧情与场景）<br>✅ 增量：创意 AIGC（2026-12-18，创意工作流 / 剧本诊断 / 资产库 / 模型感知分镜） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
-| 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条<br>**G6d** 发布后没有完整消费与自互动，「发出去」就结束了 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验）<br>🚧 G6d（2026-12-08，文档闭合，真页未验） |
+| 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条<br>**G6d** 发布后没有完整消费与自互动，「发出去」就结束了<br>**G44** 公众号只有零散排版规则，没有内容规范与内联样式转换；草稿 / 群发 / 回读链路靠人工，草稿状态在状态机里没有落点 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验）<br>🚧 G6d（2026-12-08，文档闭合，真页未验）<br>🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + 草稿已建状态 `in_draft_box` 已落；真公众号后台未验） |
 | 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算<br>**G31** 复盘没有曝光量，判不出「平台没给量」还是「给了量没人点」 | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证）<br>✅ G31（2026-12-08，曝光字段 + 点击率 + 漏斗判据；面板录入与单作品曝光端点未落） |
 | 横切 · 无人值守 | 设置页 + `ops-pipeline` | **G19** 无人值守时整条链走不到发布；沉淀进不了选题；开关可被自我授权、关掉后不停<br>**G19c** 授权是全局的、面板无处可拨、评论采集没有入口<br>**G19d** 拨了开关不生效，要等下次切 Tab | ✅ 已闭合（2026-12-05，见 G19）<br>✅ 已闭合（2026-12-05，见 G19「修正」）<br>✅ 已闭合（2026-12-05，见 G19「拨开关即时生效」） |
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
@@ -52,8 +52,12 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 对标认知层 | `ops-benchmark-analysis` | **G38** 对标只拆「他做了什么、效果如何」，没有「他相信什么」——爆款诀窍只学动作学不到 | 🚧 G38（2026-12-11，文档 + 契约测试 + 真跑一轮已落：拆 88.3 万粉号，18 条正文，落 5 条 rule；口播未转写、`data-collection.md` 深链禁令待收窄） |
 | 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落，真机字段名未验） |
 | 横切 · 对标爆款采集 | `ops-benchmark-analysis` | **G39** 对标只有账号级参照系，没有作品级的「他最近哪几条真的爆了」；爆款判据写死相对倍数，用户改不了；只有拆解没有文案分析 | 🚧 G39（2026-12-12，`hits` 集合 + `viralThreshold` 设置 + `copy-analysis.md` + 面板「爆款」页已落；真采集未跑） |
-| 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；真跑未验；标题候选等 H9b 闭合） |
+| 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；2026-12-16 搜索对标账号收口为 `bench-find` 唯一入口；真跑未验；标题候选等 H9b 闭合） |
+| 横切 · 对标封面规范 | `ops-benchmark-analysis` / `ops-produce` | **G43** 拆解对标账号只拆账号规律和单条封面特征，没有沉淀成可复用的账号级封面设计规范 | 🚧 G43（2026-12-17，文档 + 契约测试已落；封面拆解真跑已验，produce 读取未验） |
+| 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
 | 横切 · 公众号风格蒸馏 | `ops-benchmark-analysis` / `ops-produce` | **G45** 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ G45（2026-12-18，探针 + 蒸馏规范 + `--style` 已落；真实公众号链接已验证） |
+| 横切 · 剧本创作工作室 | `ops-produce` / `script-writing-studio` | **G46** 短剧创作 workflow 与 script-writing-studio 全能力未进模板，`video_aigc` 没有必调的剧本 / 分镜 skill（旧 `aigc-video` / `creative-aigc` / `omniailab-ai-director` 已删） | ✅ 已闭合（2026-12-18，整包迁移 + 00 workflow + video_aigc 必调） |
+| 横切 · 爆款视频分镜与模板 | `ops-benchmark-analysis` / `video-storyboard` / `ops-topic` / `ops-produce` | **G47** 对标爆款拆解靠旧 `frames.mjs`，没有 0.1s 精度分镜与可校验时间轴；拆解结论随 7 天 TTL 清掉，沉淀不成可复刻模板，下游选题/制作接不上 | ✅ 已闭合（2026-12-19，`video-storyboard` 随包移植 + `ops/templates/video/` 耐久模板 + topic/produce 消费；契约测试绿，真片未验） |
 | 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
@@ -72,7 +76,9 @@ signal（热点）是 topic 的输入，排在其前。
 | **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「新开一轮需要检查旧轮次是否完成，如果未完成必须询问用户是否要 drop 还是继续」。判据只能落在 `conclusion` + `blockedOn`（run 没有 status 字段）。落点：`ops-pipeline`「每一轮是一张 run」新增三路分支（补写 / 问人 / 无人值守不新开不作废）+ 「作废不是 `remove run`」；sino `CLAUDE.md` 加同一道闸。详见下方 G34 条目。 |
 | **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
 | **G41** | Sino 工作区共用一个同名 KB；物料上传不进资料库；重传无精确替换 | 🚧 进行中（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） | 用户 2026-12-15 三项决定：① 每个工作区独立空 KB ② 文本类物料上传自动写入 ③ 同来源重传精确清理替换（不留旧实体/关系）。落点：`src/server/kb/{kb-schema,kb-merge,kb-store,kb-service}.ts`、`src/server/kb-ingest.ts`、`src/server/kb-relations.ts`、`src/renderer/api/kbClient.ts`、`src/renderer/components/ops/materialKbSync.ts`、`OpsMaterials.tsx`、`OpsWizard.tsx`、`useAddWorkspace.ts`。详见下方 G41 条目。 |
-| **G42** | 选题输入没有 SKU，角度落不到真实产品卖点 | 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；真跑未验） | 用户 2026-12-16 要求 Agent 在选题时读取 SKU 数据用于确定要宣传内容。落点：`src-tauri/src/ops_store.rs`（`OpsTopic.sku_id` + 存在性校验 + 删除 SKU 清引用）、`src/shared/ops.ts`、`src/cli/hamuna.ts`（`--sku-id`）、`src/shared/ops-derive.ts`（`skuName`）、`OpsForms.tsx`（SKU 下拉）、`OpsCards.tsx`（卡片显示 SKU）、`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（开工先读 `ops list sku --json`、落台账写 `--sku-id` + `--note` 写卖点、不编卖点 / 不把本地路径塞 `--ref`）、`05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md`。详见下方 G42 条目。 |
+| **G42** | 选题输入没有 SKU，角度落不到真实产品卖点 | 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑三方向全卡可行性门、零选题，卡 SKU texts 为空） | 用户 2026-12-16 要求 Agent 在选题时读取 SKU 数据用于确定要宣传内容。落点：`src-tauri/src/ops_store.rs`（`OpsTopic.sku_id` + 存在性校验 + 删除 SKU 清引用）、`src/shared/ops.ts`、`src/cli/hamuna.ts`（`--sku-id`）、`src/shared/ops-derive.ts`（`skuName`）、`OpsForms.tsx`（SKU 下拉）、`OpsCards.tsx`（卡片显示 SKU）、`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（开工先读 `ops list sku --json`、落台账写 `--sku-id` + `--note` 写卖点、不编卖点 / 不把本地路径塞 `--ref`）、`05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md`。详见下方 G42 条目。 |
+| **G43** | 拆解对标账号只拆账号规律和单条封面特征，没有沉淀成可复用的账号级封面设计规范 | 🚧 进行中（2026-12-17，文档 + 契约测试已落；封面拆解真跑已验，produce 读取未验） | 用户 2026-12-17 要求「拆解对标账号时同时要拆解内容封面设计规范」。落点：新增 `ops-benchmark-analysis/references/cover-design.md`（八项维度 / 样本口径 / 落 rule 模板 / produce 读取）；`ops-benchmark-analysis/SKILL.md` 每轮同步拆并落 `对标@<账号名> 封面设计规范`；`ops-produce/SKILL.md` + `visual-director.md` 规划封面时读 fresh 规范写进 `styleRationale`；`work-deconstruction.md` / `viral-patterns.md` / `analysis-templates.md` 指同一份；契约测试登记与断言。详见下方 G43 条目。 |
+| **G44** | 公众号只有零散排版规则，没有内容规范与内联样式转换；草稿 / 群发 / 回读链路靠人工，草稿状态在状态机里没有落点 | 🚧 进行中（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真公众号后台未验） | 用户 2026-12-18 批准三项补齐：① 内容/结构规范 ② 微信内联样式 HTML 排版转换 ③ 草稿箱 / 人工群发 / 回读链路。落点：新增 `ops-produce/references/wechat-mp-article.md`（硬指标 / 8 结构 / 钩子 / 反 AI / 行内标记 / 封面）与 `wechat_html.mjs`（零依赖 Markdown → 内联样式 HTML + preview，转义与危险链接降级）；新增 `ops-publish/references/wechat-mp-publish.md`（现场找入口 / 查重 / 填草稿 / 只用 `browser publish --text "保存为草稿"` / 回读草稿箱 / 本人群发后回读置 `published`）；`ops-produce/SKILL.md`、`platform-profiles.md`、`content-formats.md`、`ops-publish/SKILL.md`、`publish-gates.md` 接入；`scripts/wechat-html.unit.test.ts` 新增，`scripts/sino-template-references.unit.test.ts` 登记两份新文档并断言公众号 token。**未验**：真公众号后台入口 / 按钮文字 / 草稿回读；**已拍板**：新增素材状态 `in_draft_box`（草稿已建，等本人群发）—— Rust `OpsAssetStatus::InDraftBox`（serde 改 `snake_case`）+ TS `OPS_ASSET_STATUSES` + 派生槽位（不算 publish / 不进制作中池 / 算本周完成）+ 待办 `assetDrafted` + 中英文标签 + 分布条颜色 + `05-OPS.md` / HEARTBEAT / ops-pipeline / ops-produce / ops-publish / `bundled-skills/hamuna-cli/SKILL.md`（`SYSTEM_SKILLS_VERSION` 131→132），公众号分支回读草稿后改写 `in_draft_box`。
 | **G45** | 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ 已闭合（2026-12-18，真实链接「锦江发布·萌宠周末」+ 复杂排版文章已验证） | 用户 2026-12-18 要求「微信公众号排版可否加入排版风格蒸馏功能，用户提供链接，蒸馏对应链接的排版还有文字风格」。落点：新增 `ops-benchmark-analysis/references/wechat-style-distill.md`（公开页读取 / 探针 / 排版 token 档案 / 文字风格 / 先参考再升格 / 同账号 ≥3 篇才落 rule）与 `wechat_style_probe.js`（浏览器内提取正文段落、强调元素、图片、图注、边框盒子、分割线）；`wechat_html.mjs` 新增 `--style <profile.json>`（白名单 token 覆盖，颜色 / px 校验，非法退出码 2）；`ops-benchmark-analysis/SKILL.md`、`ops-produce/SKILL.md`、`wechat-mp-article.md` 接入；`scripts/wechat-html.unit.test.ts` 新增 `--style` 正反用例；`scripts/sino-template-references.unit.test.ts` 登记新 reference 与断言。 |
 
 **O1 要在 O2 之后或同时做** —— O1 跑到 `video_canvas` 那一步就会撞上 O2。
@@ -776,7 +782,31 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 
 **为什么是 🚧**：结构化字段、CLI、面板与文档已落，要等一轮真实选题跑完，看 `--sku-id` 是否真的带上主 SKU、卖点只引用原文，才能判闭合。
 
+**2026-12-17 实地测试**：按 `ops-topic` 五步在 sino 工作区跑了一轮新选题（`run-99bb7aeb`，4 个对标主页 + 知乎问题页作 `run-source`）。输入归并 3 个低相关方向后，逐方向在非抖音平台取证（知乎问题页 + 小红书公开搜索页，浏览器通道可读）：方向 A 新手部位/涮秒数、方向 B 辨别合成肉/注水肉、方向 C 聚餐招待/包间点菜。结果三方向全部卡在可行性门，按规则零选题落库、未写 `--sku-id`、未编卖点：A 与已 produced 的 `topic-7142f649` / `topic-76d50678` 撞角度；B 卖点与 `topic-76d50678` 重叠；C 需求与差异化成立、`sku-83266eb3` 的 9 张图（包房/廊道/门头/大堂）正好匹配，但 `skus[].texts` 为空、`ops/materials/` 无 `brief-*.md`，无法引用套餐内容/卖点原文。另暴露：`sku-83266eb3` 的 9 张 images 全是门店环境图，牛肉切面、薄切肉片塔、菌汤锅、品牌墙、检疫证等产品图只在 `materials` 里未挂进 SKU。仍为 🚧：`skuId` 读侧与「不编卖点」闸门已真跑验证，但还没有一条带 `--sku-id` 的选题落库；等用户补 SKU texts（或 brief）后重跑即可闭合。
+
 **与 H9b 的关系**：同在 Topic 段，H9b（需求门取证降级链）仍是最靠前的未闭合项；G42 是用户 2026-12-16 点名的增量，不改变 H9b 的优先级。
+
+### G43 · 拆对标账号时同时拆内容封面设计规范 🚧 进行中（2026-12-17，文档 + 契约测试已落，真跑未验）
+
+**用户原话**：「拆解对标账号时同时要拆解内容封面设计规范」。
+
+**断点**：`ops-benchmark-analysis` 只把封面当成单条作品的一个特征（`work-deconstruction.md` 第 3 层 / 第七节）和七项规律里的一个观察点（`viral-patterns.md`「封面有没有视觉锤」），拆完没有账号级、可执行的封面设计规范。下游 `ops-produce` 做封面时只能看单条爆款描述或凭空发挥，同一个对标号的封面骨架 / 文字层级 / 配色 / 品牌锤无法稳定复用。
+
+**决定**：
+
+- 拆账号规律同一轮顺手拆封面规范，不另开浏览器采集；口径与八项维度（固定骨架 / 文字系统 / 文案公式 / 色彩 / 画面 / 品牌锤 / 爆款差异 / 可借不可借）落在新文件 `ops-benchmark-analysis/references/cover-design.md`。
+- 落点复用现有 `rules`：每个对标账号多一条名称固定为 `对标@<账号名> 封面设计规范` 的 rule，`--source benchmark --status proposed --basis inference`；重拆 update 同一条；样本量填封面张数，证据写样本分布与作品链接，缺口写进 `--gap`。`reference` 档只记趋势并显式标注不可仿。
+- 红线沿既有：只借骨架，不保存原封面图 / 字体文件 / 他人肖像 / 原句；封面样本只在只读公开页里看。
+- `ops-produce` 在「先规划，再动手」及 `visual-director.md` 封面表前读取 `fresh` 的对应规范，在 `styleRationale` 写明借了哪一项、换掉了什么；`stale` / `unknown` 与 `reference` 档不当模板。
+- 2026-12-17 用户补充封面通道：规范 `画面：` 开头先标 `实拍风格` / `设计风格`（两套并行写 `实拍风格+设计风格`，按选题选对应通道；旧规则无标记按描述判断）；实拍风格优先用本地真实物料，本地确实没有可用真实物料时允许 AIGC 生图出无字底图（有参考图就带，没有就文生图，plan 写明「无真实物料，AIGC 补底图」，不许说成实拍），文字用 `huashu-design` skill 写 HTML 浮在底图上（走 `xhs_render.mjs` 渲染），不把文字交给图片模型生成；其他风格用 `huashu-design` skill 写 HTML 设计封面（字与版式在 HTML/CSS/SVG，走 `xhs_render.mjs` 渲染），不走 AIGC 底图。无 fresh 规范时按选题机制判断（实拍 / 真人 / 真实场景归实拍风格，其余归设计风格）。
+
+**落点**：新增 `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/cover-design.md`（含用户沉淀出处行）；更新 `ops-benchmark-analysis/SKILL.md`（何时跑 / 拆什么 / 封面设计规范节 / 结论落点 / 写 rule / 交接）、`references/work-deconstruction.md`、`references/viral-patterns.md`、`references/analysis-templates.md`、`ops-produce/SKILL.md`、`ops-produce/references/visual-director.md`、`ops-produce/references/generation-channels.md`；`scripts/sino-template-references.unit.test.ts` 登记新 reference 并加契约断言。2026-12-17 通道补充同步落到 `cover-design.md` 第三节 / 第四节 / 第五节、`ops-benchmark-analysis/SKILL.md`、`ops-produce/SKILL.md`（「先规划，再动手」+ `image_text`/`image_only` 第 4、6 步）、`visual-director.md` 第五节（通道表 + AIGC 底图硬边界）、`generation-channels.md`（§3.9 真实画面来源 + AI 生图限制），契约测试加风格标记与两条通道断言。
+
+**为什么是 🚧**：文档与契约测试已落，还没在真实对标账号上跑一轮，验证封面规范 rule 是否被 `ops-produce` 在 plan 里实际读到并写进 `styleRationale`。
+
+**2026-12-17 实地测试**：在 sino 工作区对 `benchmark-ff25dbef`（八合里潮汕鲜牛肉火锅）按 `cover-design.md` 跑了一轮。近 30 天仅 7 条 <10，放宽到 90 天窗口共 25 条，看过 19 张封面（视频 19 / 图文 0，自有 17 / 共创 2，点赞 ≥1000 初筛爆款 11 / 普通 8），归纳出两套并行系统（红金品牌/活动海报；热梗/人物/无字氛围封面）与爆款差异，落成 `rule-47177bf8`「对标@八合里潮汕鲜牛肉火锅 封面设计规范」（`source benchmark` / `status proposed` / `basis inference` / `confidence 0.6` / `sampledCount 19`，5 个样本作品链接，4 条 `--gap`）。跑通点：样本口径（不足 10 篇放宽窗口并注明）、八项维度、`--rule` 单段必备字段、重拆不新开第二条、样本只在只读公开页看且不把原图落 `ops/`、`reference` 档不可仿。未验：`ops-produce` 做封面时读取该 fresh rule 并写进 `styleRationale` 的那一步尚未真跑；仍为 🚧。
+
+**2026-12-17 封面通道实地测试**：用 `rule-47177bf8`（`画面：实拍风格+设计风格并行`）对 `topic-7142f649`「大雪后第一顿牛肉火锅，云南人先涮哪一片？」两条通道各出一张 9:16 成品，输出放 `hamuna_files/temp/cover-test-1217/`，未写 `ops/`、未建 asset/topic。设计风格：按 `huashu-design` 写 1080×1920 HTML（深绿底 + 金色书法大字 + 品牌落款 + 底部信息条，借八合里骨架但换掉红金/logo/原句），`xhs_render.mjs` 渲染出 `design/export/01.jpg`，首版暴露标题折行与「三把火」印章换行，缩字号后复看通过。实拍风格无真实物料：`hamuna vc t2i`（`agnes-image-2.5-flash`，9:16，1K，4 积分，任务 1384）出 736×1312 无字底图（雪夜沸腾清汤牛肉火锅 + 鲜切牛肉盘，画面无字/无 logo）；首版用 `cover-text.mjs` 叠字，用户 2026-12-17 纠正「AIGC不要直接生成文字（容易乱码），可以生成无文字图片作为背景，然后用huashu_design设计浮在上面的文字」后，改用 `huashu-design` 写 1080×1920 HTML（底图 `background-image: cover` + 顶部渐变 + 大字标题/金色副标题/底部品牌），`xhs_render.mjs` 出 `aigc/export/01.jpg`，复看文字可读、无遮挡；规则同步改为「AIGC 只出无字底图，文字一律 huashu-design HTML 叠字，`cover-text.mjs` 仅兜底」。暴露：`xhs_render.mjs` 在本机找不到随包 playwright-core，需 `MEDIA_RUNTIME_HOME` 指向仓库 `node_modules` 才能跑；`vc t2i` 1K 9:16 实际输出 736×1312，HTML 画布按 1080×1920 铺满仍清晰。仍为 🚧：两条通道出图已验，`ops-produce` 完整流程里读取 fresh rule 写 `styleRationale` 仍未真跑。
 
 ### G32 · 对标爆款从「拆解」承接进「改写重生成」🚧 进行中（2026-12-09，文档闭合、真跑未验）
 
@@ -1514,6 +1544,7 @@ Agent 只有两个选：留在 `draft`（面板显示还在做，下一轮会再
   属文档纠偏，未涉及代码行为。
 - video-canvas 接口契约已补 `min` / `max` / `refs.image.max`，但平台 `/api/v1/models` 的线上返回
   仍需逐个模型确认真有这些字段（`HamunaAgent` 侧只透传，字段缺失时按能力门异常处理停下报人）。
+
 ---
 
 ## 阶段 5–7 · Schedule / Publish / Review ✅
@@ -3164,7 +3195,7 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 - **面板「爆款」页只读不写**：删一条有（走 `ops delete`），改一条没有 —— 改的是分析文字，
   应该由采集那轮重写，不是人手动改。
 
-### G40 · 对标入口与对标质量：候选怎么找、怎么判「像」、大佬怎么用 🚧 进行中（2026-12-13，文档 + 代码 + 契约测试已落，真跑未验）
+### G40 · 对标入口与对标质量：候选怎么找、怎么判「像」、大佬怎么用 🚧 进行中（2026-12-13，文档 + 代码 + 契约测试已落；2026-12-16 搜索入口收口为 `bench-find` 唯一入口，真跑未验）
 
 **用户原话**（2026-12-13）：「参考 `/home/hmcz/Projects/referer/social-account-doctor` 优化 Sino
 模板 对标账号寻找逻辑，账号诊断逻辑，选题内容制作方向和规范。请先完整扫描参考 skill，
@@ -3196,7 +3227,8 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 3. **候选发现固定成六步**：4–6 个本质词（品类词不算）→ 每个词一条显式 `bench-find`
    （`--top-fans 20 --min-followers 100000 --sample-size 30`）→ 按 `profileUrl` 去重成
    15–30 候选池 → 五维相似卡（载体形态 / 人群处境 / 情绪锚点 / 内容结构 / 反差点，
-   ≥3 维「像」才算方向相近）→ 其它平台走 `benchmarkEntry` → 体检 → 分档给 2–3 个。
+   ≥3 维「像」才算方向相近）→ 搜索入口只有 `bench-find`（支持抖音 / 小红书，
+   `--platform` 默认 `douyin`；其它平台未接入就报缺口，不降级到 `benchmarkEntry`）→ 体检 → 分档给 2–3 个。
    **为什么不建候选池实体**：候选是「这一轮的讨论材料」，进台账的唯一时机是人点头之后；
    给候选建集合会让「没点头的候选」和「已授权的对标」混在一个可查询的池子里。
 4. **无人值守轮次不写 `agent` 候选。** 定时任务 / 心跳 / IM 没人点头，把候选和五维卡写进
@@ -3212,6 +3244,15 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
   样本是我们最近 3 条 + 每个 partner/role 对标最近 3 条，`reference` 排除；六维 1–10 分，
   只有差 ≥2 分才写成 rule（`--source benchmark`，`--gap` 记 3 条样本依据）；
   **漏斗只判自己** —— 对标号的曝光 / 点击率是私域数据，公开页读不到，不许反推。
+
+**2026-12-16 追加（用户原话：「搜索对标账号必须用 bench-find，目前 bench-find 感觉变成兜底的了」）**：
+根因有三处 —— `ops-benchmark` 把其它平台导向 `benchmarkEntry` / 公开搜索 / `browser open`，
+多份文档把 `bench-find` 叫「候选初筛」；`ops-benchmark-analysis` 与 `data-collection.md`
+教了不存在的 `bench-find --platform douyin --profile-url ... --json`，调用失败后 Agent 转手
+手开主页；候选池失守后自然感觉 `bench-find` 成了兜底。决定：**搜索对标账号唯一入口 =
+`bench-find`**；不存在的参数用法全部删除；拆解已落库主页仍走 `browser open` + `scroll` +
+`eval`（与搜索入口分开写清）；非抖音平台目前无 `bench-find` 路径，未接入就报缺口，
+不用搜索页 / 榜单 / 公开搜索 / 手开主页兜底。落点同步到契约测试。
 
 **落点**：
 
@@ -3229,7 +3270,23 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 | `ops-produce/references/hook-title-formulas.md` | H/T/C/V 稳定编号 |
 | `ops-benchmark-analysis/references/copy-analysis.md` | 四组指标改用共享编号 |
 | `sino/CLAUDE.md` / `05-OPS.md` | `--tier` 取值、默认值、`reference` 不许当模板 |
-| `scripts/sino-template-references.unit.test.ts` | 三条契约测试：tier 全链一致 / 公式编号存在且被引用 / 横向体检的四条判据 |
+**2026-12-16 追加（用户原话：「bench-find可否加入其他平台」→「小红书」）**：
+
+`bench-find` 增加 `--platform`（默认 `douyin` 兼容旧调用），接入小红书：
+- 搜索页 `search_result?keyword=...` 解析 `/user/profile/<24位id>` 用户卡；主页解析
+  `.note-item` 作品卡（`.like-wrapper .count`，0 赞文案「赞」按 0 计），置顶剔除，
+  无发布时间字段按主页最新顺序保留 DOM 顺序（不编时间）。
+- **2026-12-17 真机验证（sino 工作区已登录）**：搜索页 URL 的 `type=user` 不生效，
+  必须先点 `#user` tab；只扫 `.user-list-item`（默认「全部」里的笔记作者也是
+  `/user/profile/<id>` 会误入候选）。用户卡粉丝文案是 `粉丝・3242`（片假名中点）。
+  主页点赞在结果页 0 赞显示「赞」、主页网格空白，两者都按 0 计；无点赞节点才算未知。
+- 连续实跑会触发小红书「安全验证」拼图（captcha），页面落 `/website-login/captcha`，
+  此时后几个主页会读到 0 条；属平台限流，需人工先过验证再重试。
+- 其余平台（快手 / 视频号 / B站 / 知乎 / 公众号）传 `--platform` 被拒，明确报缺口。
+
+| `scripts/sino-template-references.unit.test.ts` | 三条契约测试：tier 全链一致 / 公式编号存在且被引用 / 横向体检的四条判据；2026-12-16 追加「搜索对标账号只走 `bench-find`」护栏（禁「候选初筛」与不存在的 `--platform --profile-url` 命令） |
+| `ops-benchmark/SKILL.md`、`ops-benchmark-analysis/{SKILL.md,references/data-collection.md,viral-patterns.md,cognitive-layer.md}`、`ops-direction/references/{launch-standard.md,launch-stages.md}`、`ops-review/SKILL.md`、`sino/CLAUDE.md` | 2026-12-16 收口：`bench-find` 是搜索对标账号唯一入口，删「候选初筛」与错误命令，其它平台报缺口；主页拆解改用 `browser open` + `scroll` + `eval` |
+| `bundled-skills/hamuna-cli/SKILL.md` + `src-tauri/src/commands.rs` + `src/shared/systemSkills.ts` | CLI skill 同步唯一入口口径；`SYSTEM_SKILLS_VERSION` 128→129（CLI_VERSION 已在 2026-12-16 动态延迟改动中 99→100） |
 
 **残留 / 未验**：
 
@@ -3289,6 +3346,22 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 - **App 真跑未验**：Tauri 文件对话框上传、真实 sidecar KB 往返未在运行中的 App 里点过一遍。
 - 仅支持 GlobalKbPanel 已有解析格式（md/txt/pdf/docx/xlsx/csv）；其它纯文本扩展名未纳入。
 
+### G44 · 公众号内容规范 + 排版转换 + 草稿 / 群发 / 回读分支 🚧 进行中（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验）
+
+**问题**：Sino 对公众号只有零散的通用图文规则，没有独立的内容 / 结构规范，排版近乎空白（手写 HTML 或临时凑），发布链路也没写过「只存草稿、本人群发、怎么回读」。
+
+**落点**：
+
+- 内容规范：`agent-templates/sino/.claude/skills/ops-produce/references/wechat-mp-article.md`（标题 1–64 / 摘要 0–120 / 正文 1000–3000 推荐、上限 20000 / 封面 2.35:1 900×383 / 8 种结构 / 7 种钩子 / 反 AI 9 条 / 行内标记 / 配图与封面 / 自检）。
+- 排版转换：`ops-produce/references/wechat_html.mjs`（零依赖 Node ESM，全内联样式；文本先转义，链接只收 http(s) / mailto，图片只收 http(s) / 相对路径，其余降级为文字；主题 preset（默认，赭金 15px/30px 无底色）/ blue / warm；`--preview` 出 677px 审稿页）。已并入自有公众号排版 Skill：阅读契约（每段 ≤6 行、孤字四步、语义分段、首屏摘要）、版式参数（章节编号槽 / 图片细框 / 三种强调黑粗+赭金标签+赭金下划线）、`wechat_layout_audit.cjs`（375/390px 体检）、封面双构图母图与发布清单。正文仍逐字来自 `ops/assets/<id>.copy.md`。
+- 发布分支：`ops-publish/references/wechat-mp-publish.md` + `ops-publish/SKILL.md` 新节。从 `creatorHomeUrl` 现场找草稿箱入口（不猜 URL）；先查重；填草稿；保存只用 `hamuna browser publish --platform wechat-mp --text "保存为草稿"`（按钮文字以 `browser fields` 为准），**不点群发**；wechat-mp 无判词词表，必须回读草稿箱看到草稿；回读看到草稿写 `in_draft_box` + `--note`；本人群发后回读已发表列表，读到作品 id 和真实时间才写 `published --platform-work-id … --published-at …`，读不到才 `unverified --published-at …`。
+- 接入：`platform-profiles.md`、`content-formats.md`、`ops-produce/SKILL.md`、`publish-gates.md` 指向上面三份；`scripts/sino-template-references.unit.test.ts` 登记两份 md 并断言 token；新增 `scripts/wechat-html.unit.test.ts`。
+
+**为什么 🚧**：代码与文档已落、两个测试文件绿；真公众号后台的入口 / 按钮文字 / 草稿回读未实测（首次真跑后把路径写进 `memory/topics/wechat-mp.md`）。
+
+**状态机冲突（已拍板，2026-12-18）**：用户同意新增「草稿已建」状态 `in_draft_box`。落点：`src-tauri/src/ops_store.rs`（`OpsAssetStatus::InDraftBox`，serde `rename_all` 改 `snake_case`，契约测试加值）、`src/shared/ops.ts`（类型 + 数组）、`src/shared/ops-derive.ts`（新槽位 `in_draft_box`；不进 `notPublished` 制作中池；算本周完成；不算 `deriveRunView` 到过 publish）、`src/shared/ops-attention.ts`（`assetDrafted`：草稿已建，等本人群发）、i18n zh 草稿已建 / en Draft saved、`ops.css` 分布条色、`05-OPS.md` 状态机与专节、HEARTBEAT / ops-pipeline / ops-produce / ops-publish 与 `wechat-mp-publish.md`（§6 写 `--status in_draft_box`，§9 状态对照表）、`bundled-skills/hamuna-cli/SKILL.md`（补 `in_draft_box` 与 `failed` 行）并 bump `SYSTEM_SKILLS_VERSION` 131→132。**理由**：`published` 必须有 `platformWorkId`（store 拒无 id），`unverified` 语义是「可能已发出去」；草稿已建两者都不是，只能单独成态。**未做**：`platformDraftId` 字段（暂无稳定 id 回读来源）。
+
+---
 
 ### G45 · 公众号风格蒸馏：从用户给的链接提取排版 + 文字风格 ✅ 已闭合（2026-12-18，真实链接已验证）
 
@@ -3314,6 +3387,43 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 
 ---
 
+### G46 · script-writing-studio 整包迁移 + 短剧 workflow 成为 video_aigc 必调 skill ✅ 已闭合（2026-12-18）
+
+**用户原话**：「我想完整迁移/home/hmcz/下载/script-writing-studio的所有能力并结合剧本创作workflow … 到sino模板，作为video_aigc能力必须调用的skill」「我想先调用：[短剧 workflow] 提示词选定脑洞后启用子Agent写剧本，然后再调用script-writing-studio 中能力完成整个短剧」。
+
+**断点**：旧 `aigc-video` / `creative-aigc` / `omniailab-ai-director` 三套 skill 已从模板删除（763 个文件），`ops-produce` 的 `video_aigc` 仍指向它们，剧本创作能力与短剧工作流全部空置；模型能力门（`model-capability-gate.md`）随 `creative-aigc` 一起消失。
+
+**决定**：
+- 整包迁移 `agent-templates/sino/.claude/skills/script-writing-studio/`（SKILL.md / 使用手册.md / agents/openai.yaml / 37 份 references，含原固定开场白、原版权声明；每份 reference 补 `方法论来源` 行）。
+- 新增入口层 `references/00-short-drama-workflow.md`：原样保留用户 workflow 规范（开场白 → 2–3 个候选脑洞 → 分集大纲确认 → **必须启用子 Agent 逐集写剧本**（Task / Subagent，每集独立任务，450–550 字，≥1 爽点/反转，集尾钩子，`script.md`，**不要把整篇剧本贴回主对话**）→ 人物小传 + 故事梗概）→ 再按 `02 → 03 → 05 → 04 → 06 → 07` 做完整部短剧；写清「对话模式 vs sino 流水线 / 无人值守」两档（后者跳过开场白与反问、假设进 `direction.md` + memory、确认映射到预览硬门、不卡在等人回答）。
+- `ops-produce/SKILL.md` 的 `video_aigc` 第 3 步改为 **必须调用 `../script-writing-studio/SKILL.md`**（先读 `00-short-drama-workflow.md`，不许跳过直接写分镜/prompt），保留「商品优势先行」在它之前（货品卖点先长进剧情和场景）；风格权重按 `ops list hit` + `direction.md`，风格名仍不另立 plan 字段。
+- 模型能力门迁到 `ops-produce/references/model-capability-gate.md`（`hamuna vc status --json` + `hamuna vc models --kind video --json`；`videoModel === null`、最严交集、`prompt_format`、`duration`、`refs.image.max`、`prompt.max_length`），`visual-director.md` 与 `generation-channels.md` 改指它。
+- 清理旧指针：`CLAUDE.md` skills 树、`05-OPS.md`、`ops-benchmark-analysis/SKILL.md`（保留 `--style` 五个取值）；`scripts/sino-template-references.unit.test.ts` 重写相关断言（旧 AIGC 路由测试 → script-writing-studio 必调 / 完整迁移 / 模型门 / 商品优势先行 / 无人值守断言，并断言三个旧 skill 目录与指针不存在）。
+
+**落点**：`agent-templates/sino/.claude/skills/script-writing-studio/**`（含 2026-12-19 追加 30 秒带货 / 种草短剧独立赛道：4 字/秒、30 秒 = 120 字、高密度对白、3 秒钩子，不套 450–550 字常规口径；2026-12-19 再接入脚本创作分镜前必读媒体中心选定模型能力：`capabilities.refs` 参考资产类型/上限、`params.duration` 秒数范围、`ops` / `prompt_format`，覆盖 04/05/06 与 SKILL.md，模型能力门优先于 Seedance 默认口径；**2026-12-19 按用户最新版 `docs/story_brainstorm.md` 全量改为单集口语径**：`00-short-drama-workflow.md` 改为「只输出单集、不逐集展开」，字数改为「目标时长秒数 × 6 字/秒」动态计算（替换固定 450–550 字与 30 秒 × 4 字/秒 = 120 字），单集 ≥3 个爽点或反转，前三秒强钩子 + 结尾完整收束不设钩子，带货 / 种草改为「必须先索取产品资料或产品图 → 分析产品特点 / 使用场景 / 用户痛点 → 大纲含特点—场景—痛点映射 → 定稿附融合说明」，子 Agent 改为单集统稿；`SKILL.md`、`ops-produce/SKILL.md` 与 `scripts/sino-template-references.unit.test.ts` 同步改断言）、`agent-templates/sino/.claude/skills/ops-produce/SKILL.md`、`ops-produce/references/model-capability-gate.md`、`ops-produce/references/visual-director.md`、`ops-produce/references/generation-channels.md`、`agent-templates/sino/CLAUDE.md`、`.claude/rules/05-OPS.md`、`ops-benchmark-analysis/SKILL.md`、`scripts/sino-template-references.unit.test.ts`。测试：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（94 passed）。
+
+**未验**：真实 `video_aigc` 轮次跑通整个短剧流程与子 Agent 写剧本尚未实跑；同轮对话开场白与 sino 无人值守的折中按两档写清，尚未用真模型评估。
+
+---
+
+### G47 · 爆款视频 0.1s 分镜 + 可复刻模板耐久沉淀 ✅ 已闭合（2026-12-19，契约测试绿，真片未验）
+
+**用户原话**：「加入https://github.com/pher9527/video-storyboard-skill.git 这个skill用于对标爆款视频拆解和学习，拆解后内容变成可复刻模板用于后续内容制作方向」。
+
+**断点**：视频拆解已有 `video-decomposition.md`，但分镜靠旧的 `frames.mjs` 抽帧 + 人工读图，没有 0.1s 时间轴、闭合性校验和联系表三帧核对；拆解包落 `ops/refs/<platform>-<workId>/`，7 天 TTL 清掉后「这条结构怎么借」随之消失；`ops-topic` / `ops-produce` 没有读取可复刻模板的入口。
+
+**决定**：
+- 上游 MIT skill 整包移植到 `agent-templates/sino/.claude/skills/video-storyboard/`（`LICENSE` + `VERSION` + `SKILL.md` + `scripts/video_storyboard.mjs`）。脚本从上游 Python/Pillow/openpyxl 重写为随包 Node ESM：ffmpeg 走 `HAMUNA_FFMPEG_PATH` / `--ffmpeg`，联系表走 App 自带 sharp（`resolveSharp`），只导出 Markdown（xlsx 明确拒绝，CSV 可直接导入 Excel）。规则与原版一致：`HH:MM:SS.s` 0.1s 精度、时间轴闭合、`low/medium/high` 三档、`validate` 0 error 才能 `export`。
+- 拆解事实层（`VIDEO.md` / `timeline.md` / `shots/` / `storyboard.csv` / `storyboard.md`）仍落 `ops/refs/<platform>-<workId>/`，7 天 TTL 不变；旧 `frames.mjs` 文件保留但降级为历史兼容，主流程改走 `video-storyboard`。
+- 新增 `ops-benchmark-analysis/references/video-template.md`：每条值得跟的爆款拆完立刻提炼 3–7 个叙事槽位（证据镜号回指 `storyboard.csv`）、镜头语法、变量槽、复刻提示词骨架、换皮边界与 `[待核对]`；耐久落 `ops/templates/video/<platform>-<workId>.md`，ID `VT-<platform>-<workId>`，不在 Rust `read_state` 的 7 天清理范围，不新增台账 schema / 集合。只借结构（镜数、节奏、槽位顺序、构图关系、运镜、字幕版式），不借像素 / 音轨 / 字体 / 他人实拍 / 原句。
+- 下游消费：`ops-topic` 开工先 `ls ops/templates/video/`，借模板时在 `--note` 写 `模板：VT-...（借用：…）`；`ops-produce` 的 `video_aigc` / `video_clip` 规划前读模板，按变量槽改写，借用说明写进 `direction.md` 或 plan `styleRationale`（不新增 plan 字段）；`ops-pipeline` 清理节明确 7 天 TTL 只清 `ops/refs/` 与 `hamuna_files/temp/benchv/`，不清 `ops/templates/video/`。
+
+**落点**：`agent-templates/sino/.claude/skills/video-storyboard/{LICENSE,VERSION,SKILL.md,scripts/video_storyboard.mjs}`、`ops-benchmark-analysis/references/{video-template.md,video-decomposition.md,work-deconstruction.md}`、`ops-benchmark-analysis/SKILL.md`、`ops-topic/SKILL.md`、`ops-produce/SKILL.md`、`ops-pipeline/SKILL.md`、`agent-templates/sino/CLAUDE.md`、`scripts/sino-template-references.unit.test.ts`（登记 `video-storyboard` 上游与 provenance 白名单、`video-template.md` 必在清单、vendored 依赖与下游消费契约）。
+
+**未验**：真实爆款视频跑一遍 `analyze → 联系表核对 → validate → export → 提炼模板`，以及 `ops-topic` / `ops-produce` 在真实轮次里消费模板尚未实跑。
+
+---
+
 ## 防线
 
 `scripts/sino-template-references.unit.test.ts` 把上面大部分结论钉成了断言：
@@ -3325,6 +3435,7 @@ video-canvas 的四处静默失败点不许被写松、
 口播的创作判据只能有一份（模板里那份是指针，不许是副本）、
 带货片必须先分析商品优势再定风格（FAB 判据只有一份，在 `copy-frameworks.md`），
 且卖点必须长在剧情 / 场景里而不是只在台词里。
+公众号分支：排版走 `wechat_html.mjs`、只存草稿不群发、草稿已建保持 `ready` + `--note`、本人群发后回读才置 `published`。
 
 **改 sino 文档后 MUST 跑**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`
 

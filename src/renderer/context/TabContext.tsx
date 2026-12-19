@@ -232,15 +232,6 @@ export interface TabContextValue extends TabState {
      * session. No backend call is made.
      */
     adoptMigratedSession: (newSessionId: string, options?: AdoptMigratedSessionOptions) => Promise<boolean>;
-    /**
-     * Lightweight id-only adopt — for paths where the backend already minted a
-     * new session id (e.g. rewindSession branch C) and the caller has kept UI
-     * state (messages / tools / permissions) in sync optimistically. Touches
-     * ONLY `currentSessionIdRef` + `setCurrentSessionId` + parent propagation;
-     * no UI clearing. Same id is a no-op. Compare with adoptMigratedSession
-     * (heavy = id + full UI clear) — this is the "light" sibling.
-     */
-    adoptSessionId: (nextSessionId: string) => boolean;
 
     // Tab-scoped API functions (use this Tab's Sidecar)
     // `opts.signal` cancels the call from the renderer side (e.g., useEffect
@@ -323,7 +314,6 @@ const defaultContextValue: TabContextValue = {
     loadOlderMessages: async () => { },
     resetSession: async () => false,
     adoptMigratedSession: async () => false,
-    adoptSessionId: () => false,
     apiGet: async () => { throw new Error('Not in TabProvider'); },
     apiPost: async () => { throw new Error('Not in TabProvider'); },
     apiPut: async () => { throw new Error('Not in TabProvider'); },

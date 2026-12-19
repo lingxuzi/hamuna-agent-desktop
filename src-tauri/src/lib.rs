@@ -1,6 +1,7 @@
 // HamunaAgent Tauri Application
 // Main entry point with sidecar lifecycle management
 
+pub mod answer_pages;
 pub mod app_dirs;
 pub mod attachment_protocol;
 pub mod browser;
@@ -649,6 +650,7 @@ pub fn run() {
             workspace_files::tree::cmd_workspace_dir_expand,
             workspace_files::read_preview::cmd_workspace_read_preview,
             workspace_files::read_preview::cmd_read_local_preview,
+            answer_pages::cmd_read_answer_page,
             workspace_files::download::cmd_workspace_download_file,
             workspace_files::download::cmd_workspace_download_bytes,
             workspace_files::download::cmd_download_local_file,

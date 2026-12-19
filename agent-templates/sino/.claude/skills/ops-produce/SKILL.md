@@ -150,6 +150,12 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 - `topic.note` 里有对标拆解的「可借」时，plan 必须写明借了哪条骨架、换掉了什么；没有可借就明说
   「从零起」。借的是骨架，字节不借 —— 判据见
   `../ops-benchmark-analysis/references/work-deconstruction.md` 第四节（视频）与第七节（图文）。
+  若 `topic.note` 指向 `ops/templates/video/VT-*.md`，做视频（`video_aigc` / `video_clip`）前先读该模板：
+  按槽位顺序、镜数区间、节奏与不变量规划，把变量槽换成这条选题的主题 / 产品 / 卖点 / 台词；
+  在 `ops/assets/<assetId>/direction.md` 写明借了哪条模板、换了哪些变量、保留了哪些不变量。
+  模板只借结构，不复制原片像素 / 音轨 / 字体 / 台词；格式与边界见
+  `../ops-benchmark-analysis/references/video-template.md`。
+- **做封面 / 首图前**读 `hamuna ops list rule --json`，找出 `source=benchmark`、名称形如 `对标@<账号名> 封面设计规范` 且 `freshness=fresh` 的规则（`stale` / `unknown` 不用）；`--rule` 里标了 `reference` 档的不当模板。在 `styleRationale` 里写明借了这条规范的哪一项、为选题换掉了什么；没有适用规范就写「从零起」，别硬套。判据见 `../ops-benchmark-analysis/references/cover-design.md`。**封面通道按规范 `画面：` 开头的风格标记分**（`实拍风格` / `设计风格` / 两套并行 `实拍风格+设计风格`，并行时按本条选题选用的那套走；旧规则无标记按描述判断）：实拍风格先用本地真实物料，确实没有可用真实物料时用 AIGC 生图出无字底图，文字用 `huashu-design` skill 写 HTML 浮在底图上；其他风格用 `huashu-design` skill 写 HTML 设计封面，不走 AIGC 底图。
 - 按 `form` 出一份 plan，写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
 - **脚本过两道门：合规关 + 去 AI 味门**，都过了才往下走。见下面「合规关跑两次」与
   `references/ai-flavor-gate.md` —— 不过就重喂 `shuorenhua`，改到过为止。
@@ -216,13 +222,14 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
    按 `generation-channels.md` §3.9 的「选题 → 范式」表打分，只渲染选中的那个；
    另两个各写一句为什么没选，和选中理由一起进 plan 的 `styleRationale`。
    写成 `.xhs-page` 的 HTML。**这一步不花积分。**
-4. **画面从哪来**：`ops/materials/` 里的真实产品 / 场景原件优先（看不到就用 `$VC` 上传拿素材 id
-   当参考图）；纯氛围 / 纹理 / 图解本来就用 CSS + SVG 自己画。**AI 生图只在缺一张必须有的
-   真实画面时补，且必须带参考图**；画面里不许有字。
+4. **画面从哪来（先按封面规范选通道）**：
+   - **实拍风格**（fresh 封面规范 `画面：` 标 `实拍风格`，或没有规范时选题要真实影像）：优先用 `ops/materials/` 与 SKU `images` 的真实产品 / 场景原件（看不到就用 `$VC` 上传拿素材 id 当参考图）。**本地确实没有可用真实物料时，允许用 AIGC 生图补无字底图**（有参考图就带，没有就文生图），在 plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。文字用 `huashu-design` skill 写 HTML 浮在底图上（字与版式都在 HTML/CSS/SVG 里），再走第 5 步渲染，不把文字交给图片模型生成。
+   - **其他风格**（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等）：用 `huashu-design` skill 写 HTML 设计封面（字与版式都在 HTML/CSS/SVG 里），再走第 5 步渲染，不走 AIGC 底图。
+   - 画面里不许有字（AIGC 底图与真实物料都一样，文字由 `huashu-design` HTML 叠上去）。
 5. **出图**：`node "$HOME/.hamuna/skills/huashu-design/scripts/xhs_render.mjs" <cards.html> --out ops/assets/<id>/export --jpg`。
    它查字号底线 / 出页面 / 长卷跨缝 / 字压字，**✗ 必须改完重跑**。再逐张看原尺寸，
    查不出版式塌掉。
-6. **缺真实素材就停**：要不来产品图就报人「缺 X」，不要拿生成图顶替。
+6. **缺真实素材**：实拍风格封面 / 首图本地没有可用真实物料时，按第 4 步用 AIGC 补无字底图，不停；
    **需要真实视频展示的，图文做不了，停下报人并给出拍摄方法**（拍什么、多长、什么画幅）。
 7. 过质量闸：`ai-flavor-gate.md`（先跑 `shuorenhua` 得到 `copy.md`，正文与 `title` 都取自它）+ `quality-gate.md`。命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，重喂 `shuorenhua` 再往下。
 
@@ -233,6 +240,11 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 1. 结构：`copy-structure-templates.md` 选长文骨架，`copy-frameworks.md` 定论证方式。
 2. 正文：按 outline 写，章节之间要有过渡，不要 bullet 拼盘。知乎 / 公众号口径分别看 `platform-profiles.md`。
 3. 过质量闸：同上（先跑 `shuorenhua` 得到 `copy.md`，plan 的 `title` / `body` 逐字取自它）。长文额外看事实密度和段落节奏。
+4. **平台是 `wechat-mp` 时**：先读 `references/wechat-mp-article.md`，正文按它的
+   结构 / 钩子 / 反 AI 9 条写完并跑过 `shuorenhua`，再用
+   `node .claude/skills/ops-produce/references/wechat_html.mjs ops/assets/<id>.copy.md --theme <preset|blue|warm> [--style ops/refs/wechat-style/<slug>.json] --out ops/assets/<id>/wechat.html --preview ops/assets/<id>/wechat-preview.html`
+   生成内联样式排版；用户给了参考链接要按它的排版来时才传 `--style`（蒸馏流程见 `../ops-benchmark-analysis/references/wechat-style-distill.md`，默认只作当篇参考）。封面按文章 §5 准备（2.35:1，900×383）。`image_text` 走
+   `wechat-mp` 时排版同样走这一条，图片上传与封面在发布阶段处理。
 
 ### `video_aigc`
 
@@ -245,28 +257,20 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 1. **画幅还没定就停**。
 2. **商品优势先行**：带货片的卖点必须长在剧情和场景里，不能只是台词里的一句夸奖。
-   按 `../aigc-video/SKILL.md` §2 走：取事实（`ops/materials/brief-<日期>.md` 里的卖点与
-   禁用词、台账物料的 `note`；**没人写过卖点就停下问人**，别自己编）→ 用 FAB 提炼
-   （判据看 `references/copy-frameworks.md` 的 FAB 一节，**不另定一套**）→ 定主打卖点 1 个
-   + 辅助 2-3 个 → 每个卖点变成剧情 / 场景里的一个具体元素（动作 / 道具 / 场景变化 /
-   反转的成因 / 人物处境）。
-3. **风格先行，脚本在后**：带货 AIGC 片有固定几种风格（口播 / 外星人科普 / 古代荒诞 /
-   自定义脑洞）。先读 `../aigc-video/SKILL.md` —— 它是风格路由表；定下风格后按它指的那份
-   规范工作，**分镜、台词格式、硬门控都在那份规范里**，这里不重复第二套。
-   **风格名不另立 plan 字段**：它体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。
-   用户 / 题面没点名风格时**自己判**：读 `../aigc-video/SKILL.md` §1.1 —— 先按卖点与素材筛出
-   可行候选，再按 `ops list hit` 里同平台爆款的 `style` 权重排序（`role` / `partner`、30 天内、
-   样本 ≥3），把选择依据写进 `ops/assets/<assetId>/direction.md`。只有「有人在场且判据与权重
-   打架」才问一句，无人值守按 §1.1 直接选。
-   然后按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场）。
-   **创意叙事 / 短剧 / 剧本诊断 / 资产设计 / 分镜**不走带货四风格：读 `../creative-aigc/SKILL.md`。它承接短剧创意工作流（`docs/story_brainstorm.md` 蒸馏）、剧本会诊与台词精修、资产库、以及按当前默认视频模型能力（时长区间 / 最大参考图 / `prompt_format`）编译分镜的完整流程，产物同样是 `video_aigc` plan。有商品时仍先过本节第 2 条「商品优势先行」；带货 30s 四风格仍走 `../aigc-video/SKILL.md`，本 skill 只承接叙事 / 短剧 / 创意片。
-3. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
+   取事实（`ops/materials/brief-<日期>.md` 里的卖点与禁用词、台账物料的 `note`；**没人写过卖点就停下问人**，别自己编；无人值守轮次缺卖点事实来源就停在 draft 并写 `memory/YYYY-MM-DD.md`，不编卖点）→ 用 FAB 提炼（判据看 `references/copy-frameworks.md` 的 FAB 一节，**不另定一套**）→ 定主打卖点 1 个 + 辅助 2-3 个 → 每个卖点变成剧情 / 场景里的一个具体元素（动作 / 道具 / 场景变化 / 反转的成因 / 人物处境）。
+3. **必须调用 `../script-writing-studio/SKILL.md`**：`video_aigc` 的剧本、短剧、创意叙事、分镜、资产与提示词全部走这个 skill，不许跳过它直接写分镜或 prompt。
+   - 先读它的 `../script-writing-studio/references/00-short-drama-workflow.md`：短剧 / 创意叙事按其 workflow 执行（开场白 + 确认本集目标时长 → 候选脑洞 → 确认单集完整故事大纲 → **启用子 Agent 写单集剧本** → 人物小传 + 故事梗概），再按其路由用 `02 → 03 → 05 → 04 → 06 → 07` 完成后续链路。
+   - 带货片同样先经该 skill 的 workflow 定设定与脚本；有商品时先过本节第 2 条「商品优势先行」，并按其「带货 / 种草单集」节：必须先拿到产品资料或产品图，分析产品特点—使用场景—用户痛点，再设计单集；未获得前不编造产品特点。
+   - **风格名不另立 plan 字段**：它体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。题面没点名风格时，按 `ops list hit` 里同平台爆款的 `style` 权重排序（`role` / `partner`、30 天内、样本 ≥3）并结合卖点与素材自判，把选择依据写进 `ops/assets/<assetId>/direction.md`；只有「有人在场且判据与权重打架」才问一句，无人值守直接选。
+   - 剧本落 `ops/assets/<assetId>/script.md`；再按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场），分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），判据见 `references/model-capability-gate.md`。
+   - 选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，写 `scenes[]` 前先按 `video-template.md` 的「可复刻骨架 / 变量槽」逐槽展开，把借用与替换写进 `direction.md`；模板不替代 `script-writing-studio`，剧本与分镜仍走它。
+4. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
    有真实物料时优先拼**素材覆盖拼图**（本地 sharp 拼，零积分，`visual-director.md` §六有代码），
    它能先暴露「某镜没有实拍」这类硬缺口。
    单镜时长要同时过两关：叙事需要（默认 1–3 秒，未获同意不超 5 秒）和**当前默认模型的
    `capabilities.params.duration.max`**（`hamuna vc status --json` 看 `videoModel`，`hamuna vc models --kind video --json` 读能力，不背模型名）。
    「15 秒」只是上限，不是模型能生成的长度。
-4. **确认后按 `references/generation-channels.md` §三 调生成**：媒体中心（App 的
+5. **确认后按 `references/generation-channels.md` §三 调生成**：媒体中心（App 的
    设置 → 生成通道）。没连就停下报人，**不换通道**。产物要吸收 `ops/materials/` 里的
    真实产品图（先上传换成素材 id，再当参考图传进去，不是在 prompt 里描写）。
    **有产品实拍就必须用实拍当参照**，不许拿生成画面顶替真实产品。
@@ -275,9 +279,9 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
    （见 `generation-channels.md` §3.6）。2026-12-04 实测两个视频模型**都没有** `prompt_format`。
    **拆分时守住两条**，否则拼接会直接拒：所有镜头的宽高比一致；音轨要么全有（都走
    seedance + `generate_audio=true`），要么全无（都走 agnes）。
-5. 生成完过 QA（首帧钩子、节奏、字幕可读、AI 味硬伤）。主体变形就加死锚点重跑，
+6. 生成完过 QA（首帧钩子、节奏、字幕可读、AI 味硬伤）。主体变形就加死锚点重跑，
    每张重跑前问一句。工具缺 / 余额不足 → 报人，**不要自己降级形态**。
-6. **音轨按实际有没有报，用 `ffprobe` 查，别按模型名猜。** 2026-12-05 实测默认模型
+7. **音轨按实际有没有报，用 `ffprobe` 查，别按模型名猜。** 2026-12-05 实测默认模型
    `agnes-video-2.5-flash` 的产物**自带音轨**（aac 立体声，RMS -15.2 dB，不是静音占位）：
    `generate_audio: open: false` 说的是这个开关改不了，不是没有音轨。
    `hamuna media concat` 只让每段**自带的**音轨跟着拼，**没有**任何动词能把外部音轨（TTS 口播 / BGM 文件）混进 mp4，要自己配口播就报人「模型没出音轨，且没有混音通道」，别假装已经合成了。
@@ -294,6 +298,9 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
    默认不用，只有实做卡全打不到时才启用，并在 `styleRationale` 里写明理由。
 3. **写 plan**：`scenes[]` 每项写 `durationSec` + `onScreenText` / `narration`；有档案素材
    再加 `materialRef`（原件路径）。`aspectRatio` 由人定，照 `topic.formAspect`。
+   选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，先读模板按槽位骨架规划 `scenes[]`，
+   在 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；
+   模板不替代 `generation-channels.md` 的语法选择。
 4. **过合规关**：同上，文字部分先审。
 5. **出片**：按 `references/generation-channels.md` §0.1 跑 huashu-art-motion。画幅从 `formAspect`
    映射；研究配方（38–55）不是实做档，做正式片优先选实做卡。
@@ -337,8 +344,8 @@ hamuna ops update asset <id> --progress 60
 ```
 
 `progress` 是 0–100 的整数，**只升不降**。卡住了**不要乱改状态**——素材状态只有
-`draft / ready / published / unverified / failed` 五个，没有 `making` / `blocked`；
-`--blocked` 这个 flag 也不存在，传了会被拒。
+`draft / ready / in_draft_box / published / unverified / failed` 六个，没有 `making` / `blocked`；
+`--blocked` 这个 flag 也不存在，传了会被拒。`in_draft_box` 是发布侧（公众号存草稿）才写的状态，制作阶段不写它。
 
 ### 生成结果未知就写 `failed`，别原地重试
 

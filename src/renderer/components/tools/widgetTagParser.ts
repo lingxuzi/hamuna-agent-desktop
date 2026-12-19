@@ -1,17 +1,20 @@
 /**
- * Widget Tag Parser — Extracts <generative-ui-widget> tags from streaming text.
+ * Message tag parser — extracts <generative-ui-widget> and <answer-page>
+ * tags from text (including still-streaming text) and splits it into
+ * text + renderable segments.
  *
- * Splits text content into segments: plain text and widget blocks.
- * Used by Message.tsx to render widgets inline with Markdown content.
+ * Shared scan core:
+ * - Code fences and inline code spans are NUL-masked before scanning so tag
+ *   mentions in prose/code are not treated as real tags.
+ * - Each tag type supplies a finder; the earliest candidate in the remaining
+ *   text wins, so widget and answer-page segments keep their original order.
+ * - Masks are sliced alongside the remaining text (never reused at offset 0)
+ *   so a later code-region mention cannot escape masking after an earlier tag.
  *
- * Handles:
- * - Complete widgets: <generative-ui-widget title="xxx">HTML</generative-ui-widget>
- * - Partial/streaming widgets: <generative-ui-widget title="xxx">partial HTML...
- * - Multiple widgets in a single text block
- * - Text before, between, and after widgets
- * - Tags inside code fences are ignored (not treated as real widgets)
- * - Single or double quotes for title attribute
- * - Extra attributes on the tag (ignored, only title extracted)
+ * Widget rules: see findNextWidget (line-start may stream incomplete;
+ * mid-line needs a closed widget whose body starts with an HTML element).
+ * Answer-page rules: own line only, paired `</answer-page>`, absolute
+ * `.html`/`.htm` src, optional title; an unclosed tag renders nothing.
  */
 
 export interface WidgetSegment {
@@ -21,12 +24,18 @@ export interface WidgetSegment {
   isComplete: boolean;
 }
 
+export interface AnswerPageSegment {
+  type: 'answer-page';
+  src: string;
+  title: string;
+}
+
 export interface TextSegment {
   type: 'text';
   content: string;
 }
 
-export type Segment = TextSegment | WidgetSegment;
+export type Segment = TextSegment | WidgetSegment | AnswerPageSegment;
 
 // Tag name used for widget output — unique enough to avoid accidental collisions
 const TAG_NAME = 'generative-ui-widget';
@@ -41,12 +50,36 @@ const WIDGET_OPEN_SRC = `<${TAG_NAME}(?:\\s+[^>]*?title\\s*=\\s*["']([^"']+)["']
 // Match closing tag
 const WIDGET_CLOSE_STR = `</${TAG_NAME}>`;
 
+const ANSWER_PAGE_TAG = 'answer-page';
+const ANSWER_PAGE_OPEN_RE = new RegExp(
+  `<${ANSWER_PAGE_TAG}\\b([^>]*)>`,
+  'gi',
+);
+const ANSWER_PAGE_CLOSE_STR = `</${ANSWER_PAGE_TAG}>`;
+const ANSWER_PAGE_ATTR_RE =
+  /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+
 interface FoundWidget {
   openStart: number;
   openEnd: number;
   title: string;
   closeIdx: number; // absolute index of the closing tag, or -1 if none (streaming)
   isComplete: boolean;
+}
+
+interface FoundTag {
+  openStart: number;
+  closeEnd: number; // absolute index after the closing tag; -1 when incomplete
+  isComplete: boolean;
+  buildSegment: (remaining: string) => Segment | null;
+}
+
+type TagFinder = (masked: string, original: string) => FoundTag | null;
+
+function isLineStartAt(masked: string, index: number): boolean {
+  let j = index;
+  while (j > 0 && (masked[j - 1] === ' ' || masked[j - 1] === '\t')) j--;
+  return j === 0 || masked[j - 1] === '\n';
 }
 
 /**
@@ -73,11 +106,7 @@ function findNextWidget(masked: string, original: string): FoundWidget | null {
     if (m[0].length === 0) { openRe.lastIndex++; continue; } // defensive
     const openStart = m.index;
     const openEnd = m.index + m[0].length;
-
-    // Line start = preceded by start-of-text or `\n` (after optional indent).
-    let j = openStart;
-    while (j > 0 && (masked[j - 1] === ' ' || masked[j - 1] === '\t')) j--;
-    const isLineStart = j === 0 || masked[j - 1] === '\n';
+    const isLineStart = isLineStartAt(masked, openStart);
 
     // Bound the close search by the next LINE-START widget open, so widget A
     // can't consume a genuinely separate widget B's closing tag. We bound only
@@ -97,9 +126,7 @@ function findNextWidget(masked: string, original: string): FoundWidget | null {
     let searchEnd = masked.length;
     let bm: RegExpExecArray | null;
     while ((bm = boundRe.exec(masked)) !== null) {
-      let bk = bm.index;
-      while (bk > 0 && (masked[bk - 1] === ' ' || masked[bk - 1] === '\t')) bk--;
-      if (bk === 0 || masked[bk - 1] === '\n') { searchEnd = bm.index; break; }
+      if (isLineStartAt(masked, bm.index)) { searchEnd = bm.index; break; }
     }
     const closeRel = masked.slice(openEnd, searchEnd).toLowerCase().lastIndexOf(closeStr);
     const closeIdx = closeRel === -1 ? -1 : openEnd + closeRel;
@@ -119,9 +146,146 @@ function findNextWidget(masked: string, original: string): FoundWidget | null {
   return null;
 }
 
+function decodeBasicEntities(value: string): string {
+  return value.replace(
+    /&(?:#(\d+)|#x([0-9a-fA-F]+)|(amp|lt|gt|quot|apos));/g,
+    (match, dec: string | undefined, hex: string | undefined, named: string | undefined) => {
+      if (dec) {
+        const cp = Number(dec);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+      }
+      if (hex) {
+        const cp = parseInt(hex, 16);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+      }
+      switch (named) {
+        case 'amp': return '&';
+        case 'lt': return '<';
+        case 'gt': return '>';
+        case 'quot': return '"';
+        case 'apos': return "'";
+        default: return match;
+      }
+    },
+  );
+}
+
+function parseAnswerPageAttrs(rawAttrs: string): { src: string; title: string } {
+  const attrs: Record<string, string> = {};
+  const re = new RegExp(ANSWER_PAGE_ATTR_RE.source, ANSWER_PAGE_ATTR_RE.flags);
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(rawAttrs)) !== null) {
+    const name = m[1].toLowerCase();
+    const value = m[2] ?? m[3] ?? m[4] ?? '';
+    if (!(name in attrs)) attrs[name] = decodeBasicEntities(value);
+  }
+  return { src: attrs.src ?? '', title: attrs.title ?? '' };
+}
+
+function isAbsoluteHtmlPath(src: string): boolean {
+  if (!src || src.includes('\0')) return false;
+  const absolute = src.startsWith('/') || /^[A-Za-z]:[\\/]/.test(src) || src.startsWith('\\\\');
+  return absolute && /\.html?$/i.test(src);
+}
+
+interface FoundAnswerPage {
+  openStart: number;
+  openEnd: number;
+  src: string;
+  title: string;
+  closeIdx: number; // -1 when unclosed
+  isComplete: boolean;
+}
+
+/**
+ * Find the next answer-page tag. Must sit on its own line (leading spaces/tabs
+ * allowed), be paired with `</answer-page>`, and carry an absolute `.html` /
+ * `.htm` src. An unclosed tag is returned as incomplete so the parser can drop
+ * the dangling tag while text is still streaming (it is not renderable yet).
+ * Invalid candidates (relative path, wrong extension, mid-line mention) are
+ * skipped and remain plain text.
+ */
+function findNextAnswerPage(masked: string, _original: string): FoundAnswerPage | null {
+  const openRe = new RegExp(ANSWER_PAGE_OPEN_RE.source, ANSWER_PAGE_OPEN_RE.flags);
+  const closeStr = ANSWER_PAGE_CLOSE_STR.toLowerCase();
+  let m: RegExpExecArray | null;
+  while ((m = openRe.exec(masked)) !== null) {
+    if (!isLineStartAt(masked, m.index)) continue;
+
+    const openStart = m.index;
+    const openEnd = m.index + m[0].length;
+    const { src, title } = parseAnswerPageAttrs(m[1]);
+    if (!isAbsoluteHtmlPath(src)) continue;
+
+    // Bound the close search by the next line-start answer-page opening tag so
+    // one unclosed tag cannot swallow a later tag's closing tag.
+    const boundRe = new RegExp(ANSWER_PAGE_OPEN_RE.source, ANSWER_PAGE_OPEN_RE.flags);
+    boundRe.lastIndex = openEnd;
+    let searchEnd = masked.length;
+    let bm: RegExpExecArray | null;
+    while ((bm = boundRe.exec(masked)) !== null) {
+      if (isLineStartAt(masked, bm.index)) { searchEnd = bm.index; break; }
+    }
+    const closeRel = masked.slice(openEnd, searchEnd).toLowerCase().indexOf(closeStr);
+    const closeIdx = closeRel === -1 ? -1 : openEnd + closeRel;
+
+    return {
+      openStart,
+      openEnd,
+      src: src.trim(),
+      title: title.trim(),
+      closeIdx,
+      isComplete: closeIdx !== -1,
+    };
+  }
+  return null;
+}
+
+function widgetTagFinder(masked: string, original: string): FoundTag | null {
+  const found = findNextWidget(masked, original);
+  if (!found) return null;
+  return {
+    openStart: found.openStart,
+    closeEnd: found.isComplete ? found.closeIdx + WIDGET_CLOSE_STR.length : -1,
+    isComplete: found.isComplete,
+    buildSegment: (remaining) => ({
+      type: 'widget',
+      title: found.title,
+      code: found.isComplete
+        ? remaining.slice(found.openEnd, found.closeIdx)
+        : remaining.slice(found.openEnd),
+      isComplete: found.isComplete,
+    }),
+  };
+}
+
+function answerPageTagFinder(masked: string, original: string): FoundTag | null {
+  const found = findNextAnswerPage(masked, original);
+  if (!found) return null;
+  return {
+    openStart: found.openStart,
+    closeEnd: found.isComplete ? found.closeIdx + ANSWER_PAGE_CLOSE_STR.length : -1,
+    isComplete: found.isComplete,
+    buildSegment: () => (
+      found.isComplete
+        ? { type: 'answer-page', src: found.src, title: found.title }
+        : null
+    ),
+  };
+}
+
+function findEarliestTag(masked: string, original: string, finders: TagFinder[]): FoundTag | null {
+  let best: FoundTag | null = null;
+  for (const finder of finders) {
+    const found = finder(masked, original);
+    if (found && (best === null || found.openStart < best.openStart)) best = found;
+  }
+  return best;
+}
+
 /**
  * Mask code regions (fenced blocks AND inline code spans) before scanning for
- * widget tags. Without inline-code masking, a literal mention like
+ * tags. Without inline-code masking, a literal mention like
  * `` `<generative-ui-widget>` `` matches the open regex and the parser then
  * treats everything up to a (non-existent) closing tag as widget HTML.
  * Same-length NUL placeholder preserves character indices for downstream slicing.
@@ -137,20 +301,14 @@ function maskCodeRegions(text: string): { masked: string } {
   return { masked };
 }
 
-/**
- * Parse text into segments of plain text and widget blocks.
- * Supports streaming: if text ends mid-widget (no closing tag), returns
- * the widget with isComplete=false.
- * Tags inside code fences (```) are ignored.
- */
-export function parseWidgetTags(text: string): Segment[] {
+function parseWithFinders(text: string, finders: TagFinder[]): Segment[] {
   const segments: Segment[] = [];
   let remaining = text;
   let maskedRemaining = maskCodeRegions(text).masked;
 
   while (remaining.length > 0) {
     // Search in masked text (code regions replaced) to avoid false positives.
-    const found = findNextWidget(maskedRemaining, remaining);
+    const found = findEarliestTag(maskedRemaining, remaining, finders);
 
     if (!found) {
       if (remaining.trim()) {
@@ -159,38 +317,42 @@ export function parseWidgetTags(text: string): Segment[] {
       break;
     }
 
-    // Text before the widget tag (bare mid-line mentions stay folded in here).
+    // Text before the tag (bare mid-line mentions stay folded in here).
     const textBefore = remaining.slice(0, found.openStart);
     if (textBefore.trim()) {
       segments.push({ type: 'text', content: textBefore });
     }
 
-    if (found.isComplete) {
-      segments.push({
-        type: 'widget',
-        title: found.title,
-        code: remaining.slice(found.openEnd, found.closeIdx),
-        isComplete: true,
-      });
-      const afterClose = found.closeIdx + WIDGET_CLOSE_STR.length;
-      remaining = remaining.slice(afterClose);
-      // Slice the running masked window, NOT the original masked text — the
-      // two would only agree when starting at offset 0, so reusing the
-      // original drifts the mask window after the first close.
-      maskedRemaining = maskedRemaining.slice(afterClose);
-    } else {
-      // Partial widget (still streaming, line-start only — see findNextWidget)
-      segments.push({
-        type: 'widget',
-        title: found.title,
-        code: remaining.slice(found.openEnd),
-        isComplete: false,
-      });
-      break;
-    }
+    const segment = found.buildSegment(remaining);
+    if (segment) segments.push(segment);
+
+    if (!found.isComplete) break;
+
+    remaining = remaining.slice(found.closeEnd);
+    // Slice the running masked window, NOT the original masked text — the
+    // two would only agree when starting at offset 0, so reusing the
+    // original drifts the mask window after the first close.
+    maskedRemaining = maskedRemaining.slice(found.closeEnd);
   }
 
   return segments;
+}
+
+/**
+ * Parse text into plain-text and widget segments (existing API).
+ * Supports streaming: an unclosed line-start widget yields isComplete=false.
+ */
+export function parseWidgetTags(text: string): Segment[] {
+  return parseWithFinders(text, [widgetTagFinder]);
+}
+
+/**
+ * Parse text into plain-text, widget and answer-page segments in source order.
+ * Unclosed answer-page tags produce no segment (the dangling tag is dropped
+ * until its closing tag arrives). Unclosed line-start widgets still stream.
+ */
+export function parseMessageTags(text: string): Segment[] {
+  return parseWithFinders(text, [widgetTagFinder, answerPageTagFinder]);
 }
 
 /**
@@ -198,4 +360,16 @@ export function parseWidgetTags(text: string): Segment[] {
  */
 export function hasWidgetTags(text: string): boolean {
   return findNextWidget(maskCodeRegions(text).masked, text) !== null;
+}
+
+/**
+ * Quick check: does the text contain an answer-page tag (including an unclosed
+ * streaming one, which parseMessageTags will hide until complete)?
+ */
+export function hasAnswerPageTags(text: string): boolean {
+  return findNextAnswerPage(maskCodeRegions(text).masked, text) !== null;
+}
+
+export function hasMessageTags(text: string): boolean {
+  return hasWidgetTags(text) || hasAnswerPageTags(text);
 }

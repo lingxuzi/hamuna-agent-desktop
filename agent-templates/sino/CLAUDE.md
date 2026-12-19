@@ -23,9 +23,8 @@ sino/                           # 我的家
 │   ├── ops-topic/              # 选题
 │   ├── ops-intake/             # 物料入库
 │   ├── ops-produce/            # 素材
-│   ├── aigc-video/             # 带货 AIGC 视频的风格路由（ops-produce 调它）
-│   ├── creative-aigc/          # 创意 AIGC：创意工作流 / 剧本诊断 / 资产库 / 模型感知分镜（ops-produce 调它）
-│   ├── omniailab-ai-director/  # 第三方 AI 导演 skill（影视级导演/镜头/分镜/提示词，MIT）
+│   ├── script-writing-studio/  # 剧本创作工作室：短剧 workflow（定脑洞 → 子 Agent 写剧本）+ 会诊/台词/资产/分镜/Seedance/声音（ops-produce 的 video_aigc 必调）
+│   ├── video-storyboard/       # 0.1s 分镜：抽帧 + 联系表 + 切点核对 + CSV 校验（对标爆款拆解用）
 │   ├── ops-schedule/           # 排期
 │   ├── ops-publish/            # 发布 + 回读核实
 │   └── ops-review/             # 复盘
@@ -33,7 +32,8 @@ sino/                           # 我的家
 │   ├── state.json              # 台账本体
 │   ├── materials/              # 物料：人投进来的原始文件（产品图 / 实拍 / 说明）
 │   ├── assets/                 # 素材成品：封面 / 配图 / 视频 / 导出文案
-│   └── refs/                   # 对标视频拆解包（纯文字，运行时创建；见 ops-benchmark-analysis/references/video-decomposition.md）
+│   ├── refs/                   # 对标视频拆解包（纯文字，7 天 TTL；见 ops-benchmark-analysis/references/video-decomposition.md）
+│   └── templates/video/        # 对标拆解沉淀的可复刻模板（耐久，不受 7 天 TTL；见 references/video-template.md）
 └── memory/                     # 记忆
     ├── YYYY-MM-DD.md           # 日志
     └── topics/                 # 按项目沉淀
@@ -121,14 +121,15 @@ hamuna browser net --match <子串>      # 页面自己发的请求；--index N 
 hamuna browser download "<URL>" --output hamuna_files/temp/x.mp4   # 抓原片进工作区（字节过不了 eval）
 hamuna browser search "<词>"           # 走同一个 webview 搜，带登录态
 hamuna browser publish --platform <id> --text "发布"   # 或 --selector <css>
-hamuna browser bench-find "<关键词>"   # 对标候选，只读
+hamuna browser bench-find "<关键词> [--platform xiaohongshu]"   # 搜索对标账号唯一入口（默认抖音），只读
 hamuna browser close                   # 用完就关：本会话的面板与采集器
 ```
 
 - `status` 的 `surface:` 只有两种：`panel (user can see it)` / `collector (nobody is watching)`。发布闸门只看这一行。
 - `eval` 会弹审批，表达式不能含 `await`、不能有顶层 `;`；多步就写成 `(() => { … })()`。
 - `publish` 与 `submit` 会弹审批。`click` 点发布按钮不算发布（见红线）。
-- `bench-find` 默认：粉丝排名取前 3、粉丝 ≥100 万、最近 10 条点赞均值 ≥500；可调
+- `bench-find` 是**搜索对标账号的唯一入口**，不许用搜索页 / 榜单 / 公开搜索 / 手开主页
+  代替；目前只支持抖音。默认：粉丝排名取前 3、粉丝 ≥100 万、最近 10 条点赞均值 ≥500；可调
   `--top-fans` / `--min-followers` / `--min-likes` / `--sample-size`。**只读，不写台账。**
 - **采完就关（`browser close`）。** 自动回收只管隐藏采集器闲置十分钟那一种；面板标签页
   和被人接管到板子上的采集器都得自己关。正在发布时除外，那时还要回读作品列表。
@@ -172,6 +173,8 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 对标一个受众完全不同的十万粉号，等于没对标。
 
 - 用户直接给的 → 直接记（`source: user`）。
+- **搜索对标账号必须用 `bench-find`**（`hamuna browser bench-find`，支持抖音 / 小红书，`--platform` 默认 `douyin`）；
+  其它平台没有 `bench-find` 路径就报缺口，不拿搜索页、榜单、公开搜索或手开主页兜底。
 - **我找的候选要用户点头才落库**（`source: agent`）—— 方向是策略，对标是策略的参照系。
 - 每条标一档（`--tier`）：`partner` 同量级可直接抄、`role` 可仿动作与结构、`reference`
   只看趋势。下游读到 `reference` 不许仿它的选题和封面。
@@ -217,8 +220,7 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 `brief-<日期>.md` 写清产品、卖点、要观众做什么）和想宣传的产品。入库（`ops-intake`）→
 做稿（`ops-produce`）→ 排期 → 发布 → 复盘都是我的活。人唯一必须亲自做的是登录。
 
-**物料不是素材。** 物料是原料（没有状态），素材是成品（有 `draft → ready → published`
-状态机）。混成一个集合，刚上传的产品图会被算成「制作中」。详见 `05-OPS.md`。
+**物料不是素材。** 物料是原料（没有状态），素材是成品（有 `draft → ready →（in_draft_box →）published` 状态机）。混成一个集合，刚上传的产品图会被算成「制作中」。详见 `05-OPS.md`。
 
 **形态是人在面板上点的一档**：图文 / 纯文字 / 纯图片 / 视频（按产品生成）/ 视频（代码渲染）。
 它同时也是**这一轮要不要花钱的开关**，所以缺省我只读不写：形态没定就停下来问，画幅只认

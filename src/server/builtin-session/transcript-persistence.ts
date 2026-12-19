@@ -40,6 +40,13 @@ export type ScheduleTranscriptPersistOptions = {
   targetMessageCount?: number;
   lastActiveAt?: string;
   metadataDisposition?: 'update' | 'skip';
+  /**
+   * Rewind may truncate the in-memory transcript to a prefix the cursor already
+   * equals (notably 0). The cursor alone cannot tell "disk already matches" from
+   * "disk still has the truncated suffix", so rewind forces one rewrite through
+   * saveSessionMessages (which shrinks the JSONL when needed).
+   */
+  forceRewrite?: boolean;
 };
 
 export function stripPlaywrightResults(content: ContentBlock[]): ContentBlock[] {
@@ -126,6 +133,7 @@ export function scheduleTranscriptPersist(options: ScheduleTranscriptPersistOpti
       targetMessageCount,
       lastActiveAt: options.lastActiveAt,
       metadataDisposition: options.metadataDisposition,
+      forceRewrite: options.forceRewrite,
     });
   });
   transcriptState.persistChainBySession.set(key, next);
@@ -142,6 +150,7 @@ export async function persistTranscriptNow(options: {
   targetMessageCount?: number;
   lastActiveAt?: string;
   metadataDisposition?: 'update' | 'skip';
+  forceRewrite?: boolean;
 }): Promise<void> {
   if (transcriptState.lastPersistedIndex > transcriptState.messages.length) {
     console.warn(`[agent-session] persist cursor (${transcriptState.lastPersistedIndex}) exceeds transcriptState.messages.length (${transcriptState.messages.length}); resetting`);
@@ -153,7 +162,7 @@ export async function persistTranscriptNow(options: {
 
   const targetMessageCount = options.targetMessageCount ?? transcriptState.messages.length;
   const boundedTargetCount = Math.min(targetMessageCount, transcriptState.messages.length);
-  if (transcriptState.lastPersistedIndex >= boundedTargetCount) {
+  if (!options.forceRewrite && transcriptState.lastPersistedIndex >= boundedTargetCount) {
     if (options.lastActiveAt && options.metadataDisposition !== 'skip') {
       try {
         await updateSessionMetadata(options.sessionId, { lastActiveAt: options.lastActiveAt });

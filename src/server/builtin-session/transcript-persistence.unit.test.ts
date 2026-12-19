@@ -19,6 +19,7 @@ import {
   scheduleTranscriptPersist,
   stampTurnUsageOnPendingAssistant,
   stripPlaywrightResults,
+  truncateTranscriptPersistenceForRewind,
 } from './transcript-persistence';
 import type { MessageWire } from './types';
 
@@ -210,6 +211,25 @@ describe('transcript-persistence owner', () => {
 
     expect(saveSessionMessages).toHaveBeenCalledOnce();
     expect(updateSessionMetadata).not.toHaveBeenCalled();
+  });
+
+  it('forceRewrite writes an empty transcript so rewind to the first message shrinks the JSONL', async () => {
+    loadTranscriptFromSessionMessages([
+      { id: '0', role: 'user', content: 'first message', timestamp: '2026-07-14T10:00:00.000Z' },
+    ]);
+    // Rewind 到第一条 user message 之前：内存清空并重置游标后，游标(0) 已经
+    // 等于目标条数(0)；只有 forceRewrite 才能让空 transcript 真正落盘。
+    transcriptState.messages.length = 0;
+    truncateTranscriptPersistenceForRewind();
+    vi.mocked(saveSessionMessages).mockResolvedValueOnce(okSave(0));
+
+    await persistTranscriptNow({
+      sessionId: 'session-1',
+      metadataDisposition: 'skip',
+      forceRewrite: true,
+    });
+
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-1', []);
   });
 
   it('persists terminal activity without rewriting an unchanged transcript', async () => {

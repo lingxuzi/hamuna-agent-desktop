@@ -113,6 +113,9 @@ hamuna browser click --text "<发布入口>"
 `publishUrl` 只有在平台规格里标了「实测 <日期>」时才能直接 `open`；标「未实测」的按没核实
 处理，照样点进去。走通一次就把路径记进 `memory/topics/<平台>.md`，下一轮照着点。
 
+**平台是 `wechat-mp` 时，整个流程改走后面的「公众号（wechat-mp）分支」** —— 不传图文、
+不点群发，只把草稿箱填好。
+
 ## 3. 摸清这一页
 
 ```bash
@@ -176,8 +179,8 @@ hamuna browser click --selector "#sino-cover-thumb"
 | 选择封面 | 从已上传的图里挑一张，上下滑动选裁切区域 | 封面就在配图里（默认第一张） |
 | 上传封面 | **单独传一张封面图，不占配图张数** | 封面要专门做一张，或配图里没有合适的 |
 
-「添加文字」tab 能在封面上叠字 —— **不要用**。字应该在图里（`ops-produce` 的
-`cover-text.mjs` 合成），发布页叠的字不进 `ops/assets/`，下一轮复盘看不到、也复用不了。
+「添加文字」tab 能在封面上叠字 —— **不要用**。字应该在图里（`ops-produce` 用
+`huashu-design` HTML 合成），发布页叠的字不进 `ops/assets/`，下一轮复盘看不到、也复用不了。
 
 底部「确定 / 取消」。点「取消」回到编辑页，**已填的标题和正文不会丢**（SPA 内存保留，实测）。
 
@@ -682,6 +685,20 @@ node .claude/skills/ops-publish/references/publish-lock.mjs release --asset-id a
 `release` 返回 `ok: false, reason: notOwner` 说明租约已经过期并被别人接管了 —— 别人的锁不删
 是正确行为。这时先去看那条素材现在被别人发到哪一步了，别再动手。
 
+## 公众号（wechat-mp）分支：存草稿 → 本人群发 → 回读
+
+完整步骤见 `references/wechat-mp-publish.md`。要点：
+
+1. **进后台现场找入口**（`browser open https://mp.weixin.qq.com/` → `browser fields` 找草稿箱 / 新的创作），不拼深链；走通的路径写 `memory/topics/wechat-mp.md`。
+2. **草稿箱查重**（按标题前 12 字），必要时先看已发表列表。
+3. **填草稿**：标题 / 摘要逐字取 `copy.md`；正文粘贴 `ops/assets/<id>/wechat.html` 的片段（编辑器剥掉 `<style>` / class，只认内联样式）；图片按占位逐张上传；封面 2.35:1（900×383）；有「阅读原文」链接就填。
+4. **保存只用** `hamuna browser publish --platform wechat-mp --text "保存为草稿"`（按钮文字以 `browser fields` 现场为准），**不点群发**。wechat-mp 没有判词词表，输出必然不是 `accepted`。
+5. **必须回读草稿箱**看到这条草稿，才算草稿已建。
+6. **回读看到草稿就是草稿已建**：写 `--status in_draft_box --note "草稿已建 <时间>（未群发，等本人群发）"`。`in_draft_box` 的语义是「平台草稿箱里有了，等本人群发」——不算已发布，也不要写 `unverified`（语义是「可能已发出去」）。草稿没建成 → 保持 `ready` + note 写错误。
+7. **用户本人群发后**：回读「已发表」列表，按标题找到 → 读到作品 id 和真实发布时间写 `published --platform-work-id ... --published-at ...`；读不到 id 写 `unverified --published-at ...`。`publishedAt` 写真实发布时间。
+8. 第 9 步自互动不适用于存草稿阶段；第 10 步复盘从 `publishedAt` 起算。
+9. 本人群发后：回读已发表列表，读到作品 id 与发布时间 → `published --platform-work-id … --published-at …`；读不到作品 id → `unverified --published-at …`。不要替本人点群发。
+
 ## 9. 完整消费 + 自互动
 
 **只在第 8 步置成 `published` 之后做。** `unverified` 时手上没有确切的作品页，做不了也不该做。
@@ -896,3 +913,4 @@ hamuna ops update asset --id asset-1a2b3c4d \
 - 不改 `ops/state.json`（`05-OPS.md`）。
 - 不在同一轮里发第二条：平台限流和重复内容判定都在你这边。
 - 规格里没核实的 URL 不去猜；从 `creatorHomeUrl` 出发现场找，找到记进记忆。
+- **公众号不点群发**：只存草稿；回读草稿箱确认后写 `in_draft_box`（等本人群发），本人群发并回读后才置 `published` / `unverified`。

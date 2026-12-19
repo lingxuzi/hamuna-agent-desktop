@@ -22,11 +22,12 @@ import { describe, expect, it } from 'vitest';
 // 里产品拥有者给的运营规范 —— `launch-standard.md` 的出处，2026-12-11 起）、
 // 随包 skill `marketing-ad-skill`（本仓库 `bundled-skills/marketing-ad-skill/`，运行期
 // seed 到 `~/.hamuna/skills/marketing-ad-skill`；口播创作判据的出处，2026-12-14 起）、
-// `omniailab-ai-director` v2.4.0（OmniAiLab，MIT，整包随模板在
-// `agent-templates/sino/.claude/skills/omniailab-ai-director/`；aigc-video 脑洞分支的
-// 导演层出处，2026-12-15 起）、`script-writing-studio`（用户本地下载
-// `/home/hmcz/下载/script-writing-studio`，无 LICENSE 且自带版权声明与固定开场白 ——
-// 只蒸馏剧本诊断 / 资产 / 分镜方法论，不复制原文件；creative-aigc 的出处，2026-12-18 起）。
+// `script-writing-studio`（用户本地下载 `/home/hmcz/下载/script-writing-studio`，
+// 2026-12-18 起整包迁进 `agent-templates/sino/.claude/skills/script-writing-studio/`，
+// 保留原版权声明、固定开场白与全部模块；ops-produce 的 `video_aigc` 必须调用它）、
+// `video-storyboard`（GitHub https://github.com/pher9527/video-storyboard-skill，MIT；
+// 2026-12-19 起移植为随包 Node 脚本放进 `agent-templates/sino/.claude/skills/video-storyboard/`，
+// 0.1s 分镜拆解爆款视频，结论沉淀为 `ops/templates/video/` 可复刻模板）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -85,11 +86,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / omniailab-ai-director）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / script-writing-studio）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|omniailab-ai-director|script-writing-studio/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|script-writing-studio|video-storyboard/);
     }
   });
 
@@ -100,6 +101,7 @@ describe('sino 方法论文件的出处', () => {
       'ops-benchmark-analysis/references/viral-patterns.md',
       'ops-benchmark-analysis/references/cognitive-layer.md',
       'ops-benchmark-analysis/references/work-deconstruction.md',
+      'ops-benchmark-analysis/references/cover-design.md',
       'ops-benchmark-analysis/references/copy-analysis.md',
       'ops-benchmark-analysis/references/video-decomposition.md',
       'ops-benchmark/references/account-health.md',
@@ -110,16 +112,21 @@ describe('sino 方法论文件的出处', () => {
       'ops-produce/references/visual-director.md',
       'ops-review/references/platform-metrics.md',
       'ops-review/references/scoring-and-benchmarks.md',
-      'aigc-video/references/style-talking-head.md',
-      'aigc-video/references/style-alien-science.md',
-      'aigc-video/references/style-ancient-absurd.md',
-      'aigc-video/references/style-brainhole.md',
-      'aigc-video/references/director-brainhole.md',
-      'creative-aigc/references/creative-workflow.md',
-      'creative-aigc/references/script-diagnosis.md',
-      'creative-aigc/references/asset-library.md',
-      'creative-aigc/references/model-capability-gate.md',
-      'creative-aigc/references/storyboard.md',
+      'ops-produce/references/model-capability-gate.md',
+      'script-writing-studio/references/00-short-drama-workflow.md',
+      'script-writing-studio/references/01-script-creation.md',
+      'script-writing-studio/references/01b-script-drafting.md',
+      'script-writing-studio/references/02-script-doctor.md',
+      'script-writing-studio/references/03-dialogue-expert.md',
+      'script-writing-studio/references/05-asset-library.md',
+      'script-writing-studio/references/04-ai-video-storyboard.md',
+      'script-writing-studio/references/06-seedance2-adapter.md',
+      'script-writing-studio/references/06-seedance25-adapter.md',
+      'script-writing-studio/references/07-post-music-sound-design.md',
+      'ops-produce/references/wechat-mp-article.md',
+      'ops-publish/references/wechat-mp-publish.md',
+      'ops-benchmark-analysis/references/wechat-style-distill.md',
+      'ops-benchmark-analysis/references/video-template.md',
     ]) {
       // join() 用平台分隔符：Windows 上是 `\`，写死 `/` 会让这条断言在 Windows
       // 上永远为 false（2026-12-11 实测），把「文件在不在」的守卫变成常红噪音。
@@ -349,6 +356,40 @@ describe('sino 方法论文件的出处', () => {
     expect(skill).toMatch(/hamuna ops add hit/);
   });
 
+
+  it('公众号风格蒸馏：先参考再升格、单篇低置信度、不抄原文', () => {
+    // 用户 2026-12-18 拍板：蒸馏出的排版只作当篇参考，升格为账号固定主题必须用户确认；
+    // 文字风格同账号 3 篇起才落 rule，单篇只算低置信度参考。
+    const body = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/wechat-style-distill.md'),
+      'utf8',
+    );
+    expect(body).toMatch(/先参考再升格/);
+    expect(body).toMatch(/不改 `wechat_html\.mjs` 的 `THEMES`|不改默认主题/);
+    expect(body).toMatch(/≥3 篇/);
+    expect(body).toMatch(/不抄原文|不复制整段原句/);
+    expect(body).toMatch(/不凭标题猜内容|读不到.*不.*编/);
+    // 转换器必须真有 `--style` 入口，且只收白名单 token。
+    const script = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/wechat_html.mjs'),
+      'utf8',
+    );
+    expect(script).toMatch(/--style/);
+    expect(script).toMatch(/sanitizeTokens/);
+    expect(script).toMatch(/未知排版 token/);
+    // 探针只读采集，不落台账、不写数据。
+    const probe = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/wechat_style_probe.js'),
+      'utf8',
+    );
+    expect(probe).toMatch(/getComputedStyle/);
+    expect(probe).not.toMatch(/fetch\(|XMLHttpRequest|localStorage\.setItem/);
+    // SKILL.md 是入口：单篇链接必须能从入口找到蒸馏规范。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(skill).toContain('references/wechat-style-distill.md');
+    expect(skill).toMatch(/单篇公众号/);
+  });
+
   it('候选批产的排序不把榜位冒充播放量', () => {
     // Beav 的综合分是「热度 60% + 关联度 40%」，它的热度来自有热度数值的数据源。
     // sino 的热榜只给标题和榜位，--hotness 的口径是参考内容的播放量。
@@ -566,192 +607,220 @@ describe('sino 方法论文件的出处', () => {
     expect([...listed].sort()).toEqual([...onDisk].sort());
   });
 
-  it('带货 AIGC 视频的风格路由在模板里，且 ops-produce 的 video_aigc 指向它', () => {
-    // 路由表和接线点缺一个，这条能力就等于不存在：Agent 读到「带货视频」，
-    // 不知道有风格规范可查；或者有规范，但 produce 段不叫它，永远不会被读到。
-    const router = join(SKILLS_ROOT, 'aigc-video/SKILL.md');
-    expect(existsSync(router)).toBe(true);
-    const body = readFileSync(router, 'utf8');
-    // 四种风格各有一份规范，路由表四行都指得过去。
-    for (const style of ['style-talking-head.md', 'style-alien-science.md', 'style-ancient-absurd.md', 'style-brainhole.md']) {
-      expect(body, style).toContain(`references/${style}`);
-      expect(existsSync(join(SKILLS_ROOT, 'aigc-video/references', style)), style).toBe(true);
+  it('script-writing-studio 是 video_aigc 必调 skill —— 旧 AIGC 视频路由已下线', () => {
+    const studio = join(SKILLS_ROOT, 'script-writing-studio/SKILL.md');
+    expect(existsSync(studio)).toBe(true);
+    const body = readFileSync(studio, 'utf8');
+    // 入口 workflow 与 01–07 专科模块都必须从 SKILL.md 路由得到。
+    for (const ref of [
+      'references/00-short-drama-workflow.md',
+      'references/02-script-doctor.md',
+      'references/03-dialogue-expert.md',
+      'references/05-asset-library.md',
+      'references/04-ai-video-storyboard.md',
+      'references/06-seedance2-adapter.md',
+      'references/06-seedance25-adapter.md',
+      'references/07-post-music-sound-design.md',
+    ]) {
+      expect(body, ref).toContain(ref);
     }
-    // 接线点：produce 段必须先定风格再出分镜。
     const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
-    expect(produce).toContain('../aigc-video/SKILL.md');
-    expect(produce).toMatch(/风格先行/);
+    expect(produce).toContain('../script-writing-studio/SKILL.md');
+    expect(produce).toContain('../script-writing-studio/references/00-short-drama-workflow.md');
+    expect(produce).toMatch(/必须调用/);
+    expect(produce).toMatch(/不许跳过/);
+    expect(produce).toContain('script.md');
+    expect(produce).toContain('direction.md');
     // 风格名不进 plan（schema 不许加字段），它体现在每段 prompt 的锚点里。
     expect(produce).toMatch(/风格名不另立 plan 字段/);
-    // 没有触发词时按选题筛候选 + 爆款 style 权重排序；权重只在可行候选内排、不留探索位。
-    expect(body).toContain('1.1 没点名风格时');
-    expect(body).toContain('爆款权重排序');
-    expect(body).toContain('不留探索位');
-    expect(body).toContain('direction.md');
+    expect(produce).toContain('ops list hit');
+    expect(produce).toContain('style');
     const bm = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
     expect(bm).toContain('--style');
     for (const style of ['talking-head', 'alien-science', 'ancient-absurd', 'brainhole', 'other']) {
       expect(bm, style).toContain(style);
     }
-    // 风格判选与打标都是 Agent 自动做：produce 指向 §1.1，拆解顺手标 style。
-    expect(produce).toContain('§1.1');
-    expect(bm).toContain('自动判');
     const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
     expect(ops).toContain('--style');
-  });
-
-  it('自定义脑洞是带货版、按 30s 写 —— 原短剧规范不许原样搬', () => {
-    // 原规范是纯短剧（无商品）、每集 450-550 字、带开场白和逐轮问答。搬进 sino 时
-    // 三处都要改，不改就会静默出问题：
-    // (a) 没商品 → 不再是带货，绕过 video_aigc 的商业性判据；
-    // (b) 450-550 字 → 一条要念 2-3 分钟，跟起号期 30 秒上限差一个量级；
-    // (c) 开场白「朋友，准备好…」→ 违反 SOUL.md（不许套话），且规则里不许有等不到的
-    //     人机对话（无人值守会卡死）。
-    const body = readFileSync(
-      join(SKILLS_ROOT, 'aigc-video/references/style-brainhole.md'),
-      'utf8',
-    );
-    // 带货保留：商品是爽点 / 反转的载体，不是道具。
-    expect(body).toContain('仍然带货');
-    expect(body).toContain('商品必须是爽点或反转的核心载体');
-    // 长度按 30s 算。
-    expect(body).toContain('一集 = 一条 30s 视频');
-    expect(body).toContain('90-120 字');
-    // 原来那套交互开场白不许原样搬回来。
-    expect(body).not.toContain('朋友，准备好开启咱们的爆款短剧之旅了吗');
-    expect(body).not.toContain('朋友，我们今天想搞个什么样的故事');
-    // 有人 / 无人值守两档都要写清：无人值守不能停在「等人回答」。
-    expect(body).toContain('无人值守');
-    expect(body).toMatch(/自审/);
-    // 原规范的「人物小传 + 故事梗概」要保留（写在创意摘要，不占 plan 字段）；
-    // 对标分析不重复做 —— 选题阶段已经做过。
-    expect(body).toContain('人物小传');
-    expect(body).toContain('故事梗概');
-    expect(body).not.toContain('ops-benchmark-analysis');
-    // 动笔前先判整体产品优势；台词要说人话、禁广告口号、数字必带单位。
-    expect(body).toContain('整体优势');
-    expect(body).toContain('说人话，不背广告词');
-    expect(body).toContain('每个数字都带单位');
-    // 剧本生成后必须用 shuorenhua 优化整份剧本和台词。
-    expect(body).toContain('shuorenhua');
-    // 路由表与 frontmatter 都要能指到这份文件。
-    const router = readFileSync(join(SKILLS_ROOT, 'aigc-video/SKILL.md'), 'utf8');
-    expect(router).toContain('references/style-brainhole.md');
-    expect(router).toContain('自定义脑洞创意');
-  });
-
-  it('脑洞分支接上 omniailab-ai-director 导演层 —— 只取接缝、不整包加载、不抄预设副本', () => {
-    // omniailab-ai-director 是 19MB / 748 文件的第三方完整流程（P0–P6 + OmniAiLab 画布）。
-    // 接进 30s 脑洞带货时只有导演能力有用：整包读 SKILL.md（123KB）会挤掉带货硬门控，
-    // 它自己的确认门和 OmniAiLab P6 在 sino 里又跑不通。所以脑洞分支只留一份薄接法：
-    // 30s 三段下的分镜 / 情绪 / 表演 / 站位 / 提示词铁律，细节指回包内文档。
-    const body = readFileSync(
-      join(SKILLS_ROOT, 'aigc-video/references/director-brainhole.md'),
-      'utf8',
-    );
-    expect(body).toMatch(/方法论来源/);
-    expect(body).toContain('omniailab-ai-director');
-    // 禁止整包加载；细节指回包内原文档（判据只有一份，不抄副本）。
-    expect(body).toMatch(/不要通读/);
-    expect(body).toContain('CAMERA-LIGHT SKILL.md');
-    expect(body).toContain('PROMPT-DOCTRINE SKILL.md');
-    expect(body).toContain('shot-emotion-engine.md');
-    expect(body).toContain('BLOCKING SKILL.md');
-    // 它真的把导演能力落到了 30s × 10s 的生成约束上，而不是复述第三方流程。
-    expect(body).toContain('受控多镜');
-    expect(body).toContain('6–10 镜');
-    expect(body).toContain('相邻镜换景别');
-    expect(body).toContain('正向锁定');
-    expect(body).toContain('表演任务');
-    expect(body).toContain('站位基线');
-    // 导演预设不许抄成副本（20 位导演的名字出现在这里 = 抄了）。
-    expect(body).not.toMatch(/斯皮尔伯格|希区柯克|库布里克/);
-    // 包本体还在：20 位预设与关键子文档没被搬空。
-    const vendor = join(SKILLS_ROOT, 'omniailab-ai-director');
-    expect(readdirSync(join(vendor, 'examples/director-presets')).length).toBeGreaterThanOrEqual(20);
-    // 脑洞规范必须指到这份导演层，否则永远不会被读到。
-    const brainhole = readFileSync(
-      join(SKILLS_ROOT, 'aigc-video/references/style-brainhole.md'),
-      'utf8',
-    );
-    expect(brainhole).toContain('director-brainhole.md');
-    expect(brainhole).toMatch(/导演取向/);
-    expect(brainhole).toMatch(/受控多镜/);
-  });
-
-  it('带货片先分析商品优势再定风格 —— 卖点必须长在剧情和场景里', () => {
-    // 用户 2026-12-14 提问：「带货要先分析商品优势和特性，然后把优势和特性融合到剧情
-    // 和场景中，目前是否有考虑到」—— 核查结论是没考虑到：四种风格规范里没有这一步，
-    // 卖点要么只是输入项里的一个词，要么是「大家震惊了」这种与商品无关的通用反应。
-    //
-    // 缺这一步的失败是静默的：片子看着有剧情、有冲突、有商品，商品却只是道具，
-    // 卖点和剧情之间没有因果 —— 观众看完记不住这货好在哪。
-    //
-    // 判据只有一份：FAB（特性 → 优势 → 利益）在
-    // `ops-produce/references/copy-frameworks.md`，带货视频路径接那一份，不另造。
-    const router = readFileSync(join(SKILLS_ROOT, 'aigc-video/SKILL.md'), 'utf8');
-    expect(router).toContain('商品优势先行');
-    expect(router).toContain('FAB');
-    expect(router).toContain('copy-frameworks.md');
-    // 卖点的事实来源：人写的 brief 与物料 note，不是 Agent 自己编的。
-    expect(router).toContain('brief-');
-    expect(router).toMatch(/停下来问人|停下问人/);
-    // 无人值守轮次问不到人：不能编卖点，也不能无限等 —— 停在 draft + 写 memory。
-    // 少了这条，「停下来问人」在 autoRun / 定时任务 / IM 轮次里就是死锁。
-    expect(router).toMatch(/无人值守/);
-    expect(router).toMatch(/缺卖点事实来源/);
-    expect(router).toContain("memory/YYYY-MM-DD.md");
-    // 融合判据：卖点必须变成剧情 / 场景里的一个具体元素。
-    expect(router).toContain('没融合，重做');
-    // FAB 的定义不许被抄进模板 —— 判据只有一份。
-    expect(router).not.toMatch(/Feature 特性/);
-    expect(router).not.toMatch(/Benefit 利益/);
-    // 顺序：卖点在风格之前（§2 的 SOP 第 1 步 vs 第 2 步）。
-    expect(router.indexOf('商品优势先行')).toBeLessThan(router.indexOf('读对应规范文件'));
-
-    // 四份风格各写「卖点怎么进这一档的戏」——通用步骤不重复，承载方式各不相同。
-    for (const style of [
-      'style-talking-head.md',
-      'style-alien-science.md',
-      'style-ancient-absurd.md',
-      'style-brainhole.md',
-    ]) {
-      const body = readFileSync(join(SKILLS_ROOT, 'aigc-video/references', style), 'utf8');
-      expect(body, style).toContain('卖点怎么进这一档的戏');
-      expect(body, style).toContain('卖点');
+    // 旧三套技能已删，模板里不许再留指针。
+    for (const dead of ['aigc-video', 'creative-aigc', 'omniailab-ai-director']) {
+      expect(existsSync(join(SKILLS_ROOT, dead)), dead).toBe(false);
+      expect(produce, dead).not.toContain(dead);
+      expect(bm, dead).not.toContain(dead);
+      expect(ops, dead).not.toContain(dead);
     }
+  });
 
-    // produce 的 `video_aigc` 段顺序也必须对：先商品优势，再风格，最后脚本。
+  it('video-storyboard 随包移植 + 爆款拆解沉淀为耐久可复刻模板，下游能消费', () => {
+    // 用户 2026-12-19 要求引入 video-storyboard 拆对标爆款，并把结论变成可复刻模板。
+    // 关键约束：不能要求用户装 Python/Pillow/openpyxl；模板必须脱离 7 天 TTL 的拆解包，
+    // 否则学到的结构一周后就没了；下游（topic / produce）必须真的读它，否则模板是死文件。
+    const dir = join(SKILLS_ROOT, 'video-storyboard');
+    for (const file of ['LICENSE', 'VERSION', 'SKILL.md', 'scripts/video_storyboard.mjs']) {
+      expect(existsSync(join(dir, file)), file).toBe(true);
+    }
+    const skill = readFileSync(join(dir, 'SKILL.md'), 'utf8');
+    expect(skill).toContain('video_storyboard.mjs analyze');
+    expect(skill).toContain('video_storyboard.mjs frame');
+    expect(skill).toContain('video_storyboard.mjs validate');
+    expect(skill).toContain('video_storyboard.mjs export');
+    expect(skill).toMatch(/0\.1\s*秒/);
+    expect(skill).toContain('HAMUNA_FFMPEG_PATH');
+    expect(skill).not.toMatch(/^\s*python3? /m);
+    const script = readFileSync(join(dir, 'scripts/video_storyboard.mjs'), 'utf8');
+    expect(script).toContain('HAMUNA_FFMPEG_PATH');
+    expect(script).toMatch(/function resolveSharp/);
+    expect(script).toMatch(/0\.1/);
+    expect(script).toMatch(/只支持 --format md/);
+
+    const dissection = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/video-decomposition.md'),
+      'utf8',
+    );
+    expect(dissection).toContain('video-storyboard');
+    expect(dissection).toContain('storyboard.csv');
+    expect(dissection).toContain('ops/templates/video/');
+    const template = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/video-template.md'),
+      'utf8',
+    );
+    expect(template).toContain('ops/templates/video/<platform>-<workId>.md');
+    expect(template).toContain('VT-<platform>-<workId>');
+    expect(template).toContain('变量槽');
+    expect(template).toContain('换皮边界');
+    expect(template).toContain('[待核对]');
+    const bm = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(bm).toContain('video-storyboard');
+    expect(bm).toContain('ops/templates/video/');
+    expect(bm).toMatch(/不在.*7 天 TTL|不受.*TTL/);
+
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('ops/templates/video/');
+    expect(topic).toContain('VT-<platform>-<workId>');
+    expect(topic).toMatch(/--note/);
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('ops/templates/video/VT-*.md');
+    expect(produce).toContain('direction.md');
+    expect(produce).toContain('styleRationale');
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).toMatch(/ops\/templates\/video\/` 不在清理范围/);
+  });
+
+  it('短剧 workflow 对齐单集口径：开场白 / 版权声明 / 时长×6字/秒 / 子 Agent 写剧本', () => {
+    const workflow = readFileSync(
+      join(SKILLS_ROOT, 'script-writing-studio/references/00-short-drama-workflow.md'),
+      'utf8',
+    );
+    // 固定开场白与版权声明必须保留。
+    expect(workflow).toContain('朋友，准备好开启咱们的爆款短剧之旅了吗？告诉我，你脑子里现在有什么好玩的故事灵感？');
+    expect(workflow).toContain('朋友，我们今天想搞个什么样的故事？是战神归来，还是萌宝助攻？或者你心里有啥模糊的想法，说出来，我们一起盘盘！');
+    expect(workflow).toContain('版权声明：本 Skill 为原创开发，请认准正版，谨防盗版。');
+    // 2026-12-19 按最新版 story_brainstorm 改为单集口径：字数按目标时长动态算，不再固定 450–550。
+    expect(workflow).toContain('目标时长秒数×6字/秒');
+    expect(workflow).toContain('单集内必须至少有三个爽点或反转');
+    expect(workflow).toContain('结尾以完整故事收束，不设计“欲罢不能”的结尾钩子');
+    expect(workflow).toContain('前三秒仍必须有反常识、反套路');
+    expect(workflow).toContain('不铺垫、强冲突、快节奏');
+    expect(workflow).toContain('爽点');
+    expect(workflow).toContain('反转');
+    expect(workflow).toContain('钩子');
+    expect(workflow).toContain('人物小传');
+    expect(workflow).toContain('故事梗概');
+    expect(workflow).not.toMatch(/450[–-]550\s*字/);
+    // 选定脑洞 / 确认大纲后必须启用子 Agent 写单集剧本，主上下文只 brief 与验收。
+    expect(workflow).toContain('必须启用子 Agent（Task / Subagent）写单集剧本');
+    expect(workflow).toContain('整个单集由一个子 Agent 任务统稿');
+    expect(workflow).toContain('不要把整篇剧本贴回主对话');
+    expect(workflow).toContain('ops/assets/<assetId>/script.md');
+    // 带货 / 种草：先拿产品资料，再做特点—场景—痛点映射与融合说明。
+    expect(workflow).toContain('必须要求用户提供产品资料或产品图');
+    expect(workflow).toContain('产品特点—场景—痛点映射');
+    expect(workflow).toContain('产品卖点与剧情融合说明');
+    // 两种运行模式：对话模式保留开场白/反问；sino 无人值守跳过开场白、不卡在等人回答。
+    expect(workflow).toContain('对话模式');
+    expect(workflow).toContain('sino 流水线');
+    expect(workflow).toContain('跳过开场白');
+    expect(workflow).toContain('预览硬门');
+    // 入口层不是第二套能力：定完脑洞/剧本后必须回到 02→03→05→04→06→07 专科模块。
+    for (const mod of ['02-script-doctor.md', '03-dialogue-expert.md', '05-asset-library.md', '04-ai-video-storyboard.md', '06-seedance2-adapter.md', '07-post-music-sound-design.md']) {
+      expect(workflow, mod).toContain(mod);
+    }
+    const body = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/SKILL.md'), 'utf8');
+    expect(body).toContain('版权声明：本 Skill 为原创开发，请认准正版，谨防盗版。');
+    expect(body).toContain('00-short-drama-workflow.md');
+  });
+
+  it('分镜前读默认视频模型能力：能力门归 ops-produce，script-writing-studio 不调付费生成', () => {
+    const gate = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/model-capability-gate.md'),
+      'utf8',
+    );
+    for (const token of [
+      'hamuna vc status --json',
+      'hamuna vc models --kind video --json',
+      'videoModel === null',
+      '最严交集',
+      'capabilities.refs.image',
+      'params.duration',
+      'prompt.max_length',
+      'prompt_format',
+      'hamuna media concat',
+      'direction.md',
+    ]) {
+      expect(gate, token).toContain(token);
+    }
+    const workflow = readFileSync(
+      join(SKILLS_ROOT, 'script-writing-studio/references/00-short-drama-workflow.md'),
+      'utf8',
+    );
+    expect(workflow).toContain('../ops-produce/references/model-capability-gate.md');
+    expect(workflow).toContain('hamuna vc status --json');
+    expect(workflow).toContain('hamuna vc models --kind video --json');
+    expect(workflow).toContain('prompt_format');
+    expect(workflow).toContain('hamuna media concat');
+    expect(workflow).toContain('estimatedDurationSec');
+    expect(workflow).toContain('aspectRatio');
+    expect(workflow).toContain('formAspect');
+    expect(workflow).toContain('图 N：<角色>');
+    expect(workflow).toContain('不调用付费生成');
+    expect(workflow).toContain('对白总字数「目标时长秒数 × 6 字/秒」是');
+    // 带货 / 种草单集：先要产品资料，6 字/秒口径，高密度对白，3 秒强钩子。
+    for (const token of [
+      '带货 / 种草单集',
+      '先要产品资料再设计',
+      '高密度对白',
+      '开头 3 秒（约 18 字，按 6 字/秒）必须有反常识、反套路强钩子',
+      '商品优势先行',
+    ]) {
+      expect(workflow, token).toContain(token);
+    }
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('model-capability-gate.md');
+    expect(produce).toContain('hamuna vc status --json');
+    expect(produce).toContain('hamuna vc models --kind video --json');
+    for (const rel of ['visual-director.md', 'generation-channels.md']) {
+      const text = readFileSync(join(SKILLS_ROOT, 'ops-produce/references', rel), 'utf8');
+      expect(text, rel).toContain('model-capability-gate.md');
+      expect(text, rel).not.toMatch(/creative-aigc/);
+    }
+  });
+
+  it('带货片先分析商品优势再调 skill —— 卖点必须长在剧情和场景里', () => {
     const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(produce).toContain('商品优势先行');
-    expect(produce.indexOf('商品优势先行')).toBeLessThan(produce.indexOf('风格先行'));
+    expect(produce).toContain('FAB');
     expect(produce).toContain('copy-frameworks.md');
-  });
-
-  it('口播的判据只有一份 —— 模板里那份只能是指针，不许是副本', () => {
-    // 随包 skill `marketing-ad-skill` 是口播创作判据的唯一权威（主播脸谱、
-    // 5 维跨镜恒定、12s 4 段式、10 块 prompt 编译、硬负向…）。模板里再抄一份，
-    // 就是多一个会过期的地方：上游改了判据，模板那份不会跟着改，Agent 读到
-    // 哪份取决于它先打开哪个文件 —— 两条互相矛盾的判据同时成立，比少一条更难查。
-    const thin = readFileSync(
-      join(SKILLS_ROOT, 'aigc-video/references/style-talking-head.md'),
-      'utf8',
-    );
-    // 指针：说清权威在哪。
-    expect(thin).toMatch(/marketing-ad-skill/);
-    // 副本的判据：这些正文出现在模板里 = 抄了第四份。
-    expect(thin).not.toMatch(/T1 清冷高级/);          // 主播脸谱表
-    expect(thin).not.toMatch(/Dynamic Description/);   // 10 块 prompt 编译
-    expect(thin).not.toMatch(/second_by_second/);      // 逐秒分镜卡
-    expect(thin).not.toMatch(/per-scene realistic hand count/); // 手部解剖约束
-    expect(thin).not.toMatch(/no subtitles/);          // 硬负向块
-    // 权威那份还在、内容没被搬空。
-    const authority = readFileSync(
-      join(process.cwd(), 'bundled-skills/marketing-ad-skill/references/ugc-talking-video-ref.md'),
-      'utf8',
-    );
-    expect(authority).toMatch(/主播脸谱/);
-    expect(authority).toMatch(/Dynamic Description/);
+    expect(produce).toContain('brief-');
+    expect(produce).toMatch(/停下来问人|停下问人/);
+    expect(produce).toMatch(/无人值守/);
+    expect(produce).toContain('缺卖点事实来源');
+    expect(produce).toContain('memory/YYYY-MM-DD.md');
+    expect(produce).toContain('每个卖点变成剧情 / 场景里的一个具体元素');
+    // FAB 的定义不许被抄进模板 —— 判据只有一份。
+    expect(produce).not.toMatch(/Feature 特性/);
+    expect(produce).not.toMatch(/Benefit 利益/);
+    // 顺序：商品优势先行在必调 skill 之前。
+    expect(produce.indexOf('商品优势先行')).toBeLessThan(produce.indexOf('必须调用'));
   });
 
   it('合规规则只有一份 —— 两份会分叉成「制作时放行、发布时拦下」', () => {
@@ -1148,21 +1217,22 @@ describe('sino 方法论文件的出处', () => {
     expect(skill).toMatch(/`paradigm`/);
   });
 
-  it('封面文字本地合成：底图无字 + cover-text.mjs 叠字', () => {
+  it('封面文字 huashu-design HTML 叠字：底图无字，文字不进模型', () => {
     // 图片模型写中文几乎必然出错（错字、缺笔画、糊成一团），而且一次付费生成改不了。
-    // 所以文字不进模型：底图 prompt 明确禁止文字，文字由本机 sharp 叠。
+    // 所以文字不进模型：底图 prompt 明确禁止文字，文字用 huashu-design 写 HTML 浮在底图上。
     //
     // 这条契约有两个失败形状，都静默：
     // (a) 底图 prompt 没写「不要出现任何文字」→ 模型画了字，又叠一层字，封面作废。
-    // (b) 脚本不存在 / 手写 SVG 而不复用 → 三个画幅各调一套 px，换画幅就崩。
+    // (b) 只写「文字本地合成」不指明 HTML 设计 → 又退回模型画字或固定模板压字。
     const channels = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
     );
-    expect(channels).toMatch(/### 3\.8 封面文字：本地合成，不进模型/);
+    expect(channels).toMatch(/### 3\.8 封面文字：huashu-design HTML 叠字，不进模型/);
     expect(channels).toMatch(/画面中不要出现任何文字、字母、数字、水印、logo/);
-    expect(channels).toMatch(/cover-text\.mjs/);
-    // 底图留着，换文案重叠不花第二次积分 —— 这是本地合成的收益，没写就没人这么做。
+    expect(channels).toMatch(/huashu-design/);
+    expect(channels).toMatch(/xhs_render\.mjs/);
+    // 底图留着，换文案重排 HTML 不花第二次积分 —— 这是本地合成的收益，没写就没人这么做。
     expect(channels).toMatch(/cover-base\.png/);
 
     // 视觉导演那一节要给同一套做法，不然两个文件各说一套。
@@ -1170,10 +1240,11 @@ describe('sino 方法论文件的出处', () => {
       join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'),
       'utf8',
     );
-    expect(director).toMatch(/模型只出底图，文字本地合成/);
-    expect(director).toMatch(/cover-text\.mjs/);
+    expect(director).toMatch(/先按风格选通道，文字不进模型/);
+    expect(director).toMatch(/huashu-design` skill 写 HTML 浮在底图上/);
+    expect(director).toMatch(/xhs_render\.mjs/);
 
-    // 脚本必须真的在，且不写死 px（按短边比例算才对得上三个画幅）。
+    // cover-text.mjs 仍保留为无 huashu-design 时的兜底，且不写死 px。
     const scriptPath = join(SKILLS_ROOT, 'ops-produce/references/cover-text.mjs');
     expect(existsSync(scriptPath)).toBe(true);
     const script = readFileSync(scriptPath, 'utf8');
@@ -1202,12 +1273,14 @@ describe('sino 方法论文件的出处', () => {
     for (const dim of ['1080px × 1920px', '1080px × 1080px', '1920px × 1080px']) {
       expect(channels, dim).toContain(dim);
     }
-    // 三条 AI 生图限制：只在必要时 / 必须带参考图 / 画面里不能有字。
-    expect(channels).toMatch(/只在必要时/);
-    expect(channels).toMatch(/必须带参考图/);
+    // AI 生图限制（2026-12-17 按封面通道规则改）：只走实拍风格 / 有参考图就带 /
+    // 画面里不能有字；其他风格走 huashu-design HTML 设计，不走 AIGC 底图。
+    expect(channels).toMatch(/只走实拍风格/);
+    expect(channels).toMatch(/有参考图就带/);
     expect(channels).toMatch(/画面里不能有字/);
-    // 缺真实素材要停，不能拿生成图顶替 —— 这条和 §二 是同一条红线。
-    expect(channels).toMatch(/不要拿生成图顶替/);
+    expect(channels).toMatch(/实拍风格 \+ 本地确实没有可用真实物料/);
+    expect(channels).toMatch(/其他风格.*huashu-design.*不走 AIGC 底图/);
+    expect(channels).toMatch(/不许把生成画面说成实拍/);
     // 需要真实视频时必须给拍摄方法，而不是硬做图文。
     expect(channels).toMatch(/给出拍摄方法/);
     // 跑不了的 py 脚本要点名，否则 Agent 会照着 SKILL.md 去调 polish.py 然后卡住。
@@ -1477,11 +1550,12 @@ describe('sino 方法论文件的出处', () => {
     }
   });
 
-  it('对标准入按起号三层筛，bench-find 只是初筛，热度只认点赞', () => {
+  it('对标准入按起号三层筛，bench-find 是搜索对标账号唯一入口，热度只认点赞', () => {
     // 口径演进：2026-12-03 的「粉丝 > 100 万」是给**参考标杆**设的；2026-12-11 产品
     // 拥有者给的 `起号通用标准` 明确「不找赛道最大的号」，学习对象是粉丝 10–100 万、
     // 最近 30 天有爆款、爆款-平销比健康的号。最终判据只有一处：
-    // `launch-standard.md` 第三节 5（三层筛）。bench-find 降为候选初筛工具。
+    // `launch-standard.md` 第三节 5（三层筛）。2026-12-16 用户明确「搜索对标账号必须用
+    // bench-find」—— 它是唯一入口，不再称「候选初筛」，也不许绕路兜底。
     //
     // 抖音实测 statistics.play_count 恒为 0，播放量读不到 —— 热度只认点赞。
     // 准入判据和拆解用的 30 天窗口（viral-patterns.md）是两件事，别合成一个。
@@ -1490,7 +1564,8 @@ describe('sino 方法论文件的出处', () => {
     // 起号期调参：不能照默认值跑（默认 100 万会把 10–100 万的号滤掉）。
     expect(bench).toMatch(/--top-fans 20/);
     expect(bench).toMatch(/--min-followers 100000/);
-    expect(bench).toMatch(/候选初筛/);
+    expect(bench).toMatch(/搜索对标账号必须用 `bench-find`/);
+    expect(bench).not.toMatch(/候选初筛/);
     // 指向唯一判据（相对路径，跨 skill）。
     expect(bench).toMatch(/\.\.\/ops-direction\/references\/launch-standard\.md/);
     // 样本不足和点赞不达标必须分开报 —— 合成一个「没通过」就分不清「没法判」和「判了不行」。
@@ -1517,6 +1592,47 @@ describe('sino 方法论文件的出处', () => {
     expect(standard).toMatch(/强钩子置顶/);
     expect(standard).toMatch(/对比度 ≥7:1/);
     expect(standard).toMatch(/封面中部文字 = 标题前 15 字/);
+  });
+
+  it('搜索对标账号只走 bench-find，其它平台报缺口、不教不存在的参数', () => {
+    const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    expect(bench).toMatch(/搜索入口只有 `bench-find`，不许绕过它/);
+    expect(bench).toMatch(/其它平台目前没有/);
+    expect(bench).toMatch(/不绕过 `bench-find` 搜对标账号/);
+
+    const docs = [
+      'ops-benchmark/SKILL.md',
+      'ops-benchmark-analysis/SKILL.md',
+      'ops-benchmark-analysis/references/data-collection.md',
+      'ops-benchmark-analysis/references/viral-patterns.md',
+      'ops-direction/references/launch-standard.md',
+      'ops-direction/references/launch-stages.md',
+    ];
+    for (const rel of docs) {
+      const body = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
+      // 不存在的命令用法把 Agent 逼去手开主页，正是 bench-find 变兜底的入口。
+      // `--platform` 已真实支持（抖音 / 小红书），但不存在的 `--profile-url` 仍不许教。
+      expect(body, rel).not.toMatch(/bench-find[^\n]*--profile-url\s+</);
+      expect(body, rel).not.toMatch(/候选初筛/);
+    }
+
+    const analysis = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'),
+      'utf8',
+    );
+    expect(analysis).toMatch(/拆解的是台账里已经落库的账号/);
+    expect(analysis).toMatch(/没有 `--profile-url` 参数/);
+
+    const dataCollection = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'),
+      'utf8',
+    );
+    expect(dataCollection).toMatch(/这里只处理\*\*已经落库的账号\*\*/);
+    expect(dataCollection).toMatch(/不许另开平台内搜索、公开搜索或手开主页/);
+
+    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(rootClaude).toMatch(/搜索对标账号必须用 `bench-find`/);
+    expect(rootClaude).toMatch(/目前只支持抖音/);
   });
 
   it('找对标先拆本质词、五维相似卡过 3 维，落库分 role / partner / reference 三档', () => {
@@ -1995,6 +2111,73 @@ describe('sino 方法论文件的出处', () => {
     expect(produce).toMatch(/借了哪条骨架/);
   });
 
+  it('拆对标账号同时拆账号级封面设计规范，下游 produce 读取并写进 styleRationale', () => {
+    // 用户原话（2026-12-17）：「拆解对标账号时同时要拆解内容封面设计规范」。
+    // 单条封面特征（work-deconstruction）只答「这一张怎么做的」；账号级规范
+    // 必须落成独立 rule，否则 produce 做封面时没有稳定的骨架 / 品牌锤可复用，
+    // 要么照抄某一条爆款，要么凭空发挥。
+    const doc = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/cover-design.md'),
+      'utf8',
+    );
+    for (const field of [
+      '固定骨架',
+      '文字系统',
+      '文案公式',
+      '色彩',
+      '画面',
+      '品牌锤',
+      '爆款差异',
+      '可借',
+      '不可借',
+    ]) {
+      expect(doc, field).toContain(field);
+    }
+    expect(doc).toMatch(/对标@<账号名> 封面设计规范/);
+    // 与既有版权红线一致：只取骨架，不带走原图 / 字体 / 肖像 / 原句。
+    expect(doc).toMatch(/只取骨架，不带字节/);
+
+    const skill = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'),
+      'utf8',
+    );
+    expect(skill).toMatch(/封面设计规范（每轮对标分析同时做）/);
+    expect(skill).toMatch(/references\/cover-design\.md/);
+    expect(skill).toMatch(/对标@<账号名> 封面设计规范/);
+
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toMatch(/封面设计规范/);
+    expect(produce).toMatch(/styleRationale/);
+    expect(produce).toMatch(/reference.*不当模板/);
+
+    // 用户原话（2026-12-17）：「如果对标账号封面为实拍风格，但本地没有真实物料可以使用
+    // AIGC 生图。如果是其他风格使用 huashu-design skill 使用 HTML 设计」。
+    // 风格标记写在 rule 的 `画面：` 开头，produce 据此选通道，避免两套通道靠感觉挑。
+    expect(doc).toMatch(/`画面：` 开头先标风格/);
+    expect(doc).toMatch(/实拍风格/);
+    expect(doc).toMatch(/设计风格/);
+    expect(doc).toMatch(/实拍风格\+设计风格/);
+    expect(doc).toMatch(/huashu-design/);
+    expect(doc).toMatch(/xhs_render\.mjs/);
+    expect(doc).toMatch(/AIGC 生图出\*\*无字底图\*\*/);
+    // 用户原话（2026-12-17）：「AIGC不要直接生成文字（容易乱码），可以生成无文字图片
+    // 作为背景，然后用huashu_design设计浮在上面的文字」。
+    expect(doc).toMatch(/再用 `huashu-design` skill 写 HTML 把文字浮在底图上/);
+    expect(produce).toMatch(/本地确实没有可用真实物料时，允许用 AIGC 生图补无字底图/);
+    expect(produce).toMatch(/文字用 `huashu-design` skill 写 HTML 浮在底图上/);
+    expect(produce).toMatch(/huashu-design` skill 写 HTML 设计封面/);
+    expect(produce).toMatch(/不走 AIGC 底图/);
+    const director = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'),
+      'utf8',
+    );
+    expect(director).toMatch(/实拍风格/);
+    expect(director).toMatch(/AIGC 生图出无字底图/);
+    expect(director).toMatch(/文字用 `huashu-design` skill 写 HTML 浮在底图上/);
+    expect(director).toMatch(/huashu-design` skill 写 HTML 设计封面/);
+    expect(director).toMatch(/不走 AIGC 底图/);
+  });
+
   it('Rust 的拆解产物 TTL 与 skill 文档是同一个数', () => {
     // App 侧在 `read_state` 里清 `ops/refs/` 与 `hamuna_files/temp/benchv/`，
     // 用的是 ops_store.rs 的 BENCHMARK_REF_TTL_DAYS；skill 文档写的是 7 天。
@@ -2184,115 +2367,197 @@ describe('访问运营数据只能从后台点进去', () => {
   });
 });
 
-describe('创意 AIGC 技能（creative-aigc）', () => {
+describe('剧本创作工作室（script-writing-studio）', () => {
   const readSkill = (rel: string) => readFileSync(join(SKILLS_ROOT, rel), 'utf8');
 
-  it('ops-produce / aigc-video 把创意叙事路由到 creative-aigc，带货四风格不搬家，模型时长不再写死', () => {
-    const produce = readSkill('ops-produce/SKILL.md');
-    const aigcVideo = readSkill('aigc-video/SKILL.md');
-    expect(produce).toContain('../creative-aigc/SKILL.md');
-    expect(aigcVideo).toContain('../creative-aigc/SKILL.md');
-    expect(aigcVideo).toContain('style-talking-head');
-    // 旧的写死字段 / 模型秒数不该再出现
-    expect(aigcVideo).not.toContain('seconds.max');
-    expect(readSkill('aigc-video/references/style-brainhole.md')).not.toContain('seconds.max');
-    expect(produce).not.toContain('agnes 12 秒');
+  it('整包迁移：SKILL.md / 使用手册 / agents / 37 份 reference 都在，出处已登记', () => {
+    const skill = readSkill('script-writing-studio/SKILL.md');
+    expect(skill).toContain('版权声明：本 Skill 为原创开发，请认准正版，谨防盗版。');
+    expect(skill).toContain('00-short-drama-workflow.md');
+    expect(existsSync(join(SKILLS_ROOT, 'script-writing-studio/使用手册.md'))).toBe(true);
+    expect(existsSync(join(SKILLS_ROOT, 'script-writing-studio/agents/openai.yaml'))).toBe(true);
+    const refsDir = join(SKILLS_ROOT, 'script-writing-studio/references');
+    const refs = readdirSync(refsDir).filter((name) => name.endsWith('.md'));
+    expect(refs.length).toBeGreaterThanOrEqual(37);
+    for (const ref of refs) {
+      const body = readFileSync(join(refsDir, ref), 'utf8');
+      const line = body.split(/\r?\n/).find((l) => l.startsWith('> **方法论来源**：'));
+      expect(line, ref).toBeTruthy();
+      expect(line, ref).toContain('script-writing-studio');
+    }
+    // 原包专科模块一个不少，路由能指到。
+    for (const ref of [
+      '01-script-creation.md',
+      '01b-script-drafting.md',
+      '02-script-doctor.md',
+      '03-dialogue-expert.md',
+      '05-asset-library.md',
+      '04-ai-video-storyboard.md',
+      '04b-camera-action-cheatsheet.md',
+      '04b-free-combat.md',
+      '04b-wuxia-weapons.md',
+      '04b-superpower-action.md',
+      '04b-battlefield-action.md',
+      '06-seedance2-adapter.md',
+      '06-seedance25-adapter.md',
+      '07-post-music-sound-design.md',
+    ]) {
+      expect(existsSync(join(refsDir, ref)), ref).toBe(true);
+    }
   });
 
-  it('分镜先读默认视频模型能力：status --json + models --kind video --json', () => {
-    const skill = readSkill('creative-aigc/SKILL.md');
+  it('ops-produce 的 video_aigc 必调 script-writing-studio，产物与 plan 对齐 sino 接口', () => {
+    const produce = readSkill('ops-produce/SKILL.md');
+    expect(produce).toContain('../script-writing-studio/SKILL.md');
+    expect(produce).toContain('../script-writing-studio/references/00-short-drama-workflow.md');
+    const workflow = readSkill('script-writing-studio/references/00-short-drama-workflow.md');
     for (const token of [
-      'vc status --json',
-      'vc models --kind video --json',
-      'capabilities.refs.image.max',
-      'params.duration',
-      'videoModel',
+      'ops/assets/<assetId>/script.md',
+      'ops/assets/<assetId>/diagnosis.md',
+      'ops/assets/<assetId>/assets.md',
+      'ops/assets/<assetId>/storyboard.md',
+      'ops/assets/<assetId>/direction.md',
+      'ops/assets/<assetId>.plan.json',
+      'formAspect',
+      'estimatedDurationSec',
+      'aspectRatio',
+      '图 N：<角色>',
       'prompt_format',
-      '无人值守',
+      'hamuna media concat',
+      '不调用付费生成',
+      '对白总字数「目标时长秒数 × 6 字/秒」是',
     ]) {
-      expect(skill, token).toContain(token);
+      expect(workflow, token).toContain(token);
     }
-    const gate = readSkill('creative-aigc/references/model-capability-gate.md');
+    // 生成通道 / 模型能力门仍归 ops-produce，skill 不越权。
+    const gate = readSkill('ops-produce/references/model-capability-gate.md');
     for (const token of [
-      'vc status --json',
-      'vc models --kind video --json',
+      'hamuna vc status --json',
+      'hamuna vc models --kind video --json',
       'videoModel === null',
       '最严交集',
-      'capabilities.refs.image.max',
-      'prompt_format',
+      'capabilities.refs.image',
+      'params.duration',
       'prompt.max_length',
+      'prompt_format',
+      'hamuna media concat',
     ]) {
       expect(gate, token).toContain(token);
     }
-    // 生成分镜时必须把选定模型能力转成硬约束，而不是只在 skill 里提一句
-    const storyboardGate = readSkill('creative-aigc/references/storyboard.md');
-    for (const token of [
-      '生成分镜时必须',
-      'Phase 0.5',
-      '分镜约束表',
-      'params.duration.min',
-      'params.duration.max',
-      'refs.image.max',
-      'prompt.max_length',
-      'prompt_format',
-      'open === false',
-      '本轮能力快照',
-      '重新读',
-    ]) {
-      expect(storyboardGate, token).toContain(token);
-    }
-    // 不把上游适配器写死的旧上限带进新流程
-    for (const body of [skill, gate, storyboardGate]) {
-      expect(body).not.toMatch(/最多\s*9\s*张|最多\s*30\s*张|≤\s*9\s*张|4[–-]15\s*s|4[–-]30\s*s/);
-    }
+    // 分镜判据不再写死模型秒数 / 固定张数。
+    expect(produce).not.toContain('agnes 12 秒');
+    expect(produce).toContain('model-capability-gate.md');
   });
 
-  it('产物落盘与 plan 遵守 video_aigc schema，不越权生成', () => {
-    const storyboard = readSkill('creative-aigc/references/storyboard.md');
+  it('分镜前必读媒体中心选定模型能力：参考资产数量/类型、秒数范围、prompt_format 都落进分镜', () => {
+    const skill = readSkill('script-writing-studio/SKILL.md');
+    const storyboard = readSkill('script-writing-studio/references/04-ai-video-storyboard.md');
+    const core = readSkill('script-writing-studio/references/04-core-workflow.md');
+    const assets = readSkill('script-writing-studio/references/05-asset-library.md');
+    const seedance2 = readSkill('script-writing-studio/references/06-seedance2-adapter.md');
+    const seedance25 = readSkill('script-writing-studio/references/06-seedance25-adapter.md');
+    const workflow = readSkill('script-writing-studio/references/00-short-drama-workflow.md');
+    for (const [name, text] of [
+      ['SKILL.md', skill],
+      ['04-ai-video-storyboard.md', storyboard],
+      ['04-core-workflow.md', core],
+      ['05-asset-library.md', assets],
+      ['06-seedance2-adapter.md', seedance2],
+      ['06-seedance25-adapter.md', seedance25],
+      ['00-short-drama-workflow.md', workflow],
+    ] as const) {
+      expect(text, name).toContain('../ops-produce/references/model-capability-gate.md');
+    }
     for (const token of [
-      'estimatedDurationSec',
-      'aspectRatio',
-      'formAspect',
-      '图 N：',
+      'hamuna vc status --json',
+      'hamuna vc models --kind video --json',
+      'capabilities.refs',
+      'refs.image',
+      'on !== true',
+      'capabilities.params.duration',
+      'min',
+      'max',
+      'default',
+      'open',
+      'capabilities.ops',
       'prompt_format',
       'hamuna media concat',
-      '下一段衔接',
+      '模型能力门优先',
     ]) {
-      expect(storyboard, token).toContain(token);
+      expect(skill, token).toContain(token);
     }
-    const skill = readSkill('creative-aigc/SKILL.md');
-    expect(skill).toContain('不调用付费生成');
-    expect(skill).toContain('video_aigc');
-    for (const ref of [
-      'creative-workflow.md',
-      'script-diagnosis.md',
-      'asset-library.md',
-      'model-capability-gate.md',
-      'storyboard.md',
+    expect(storyboard).toContain('模型能力硬前置');
+    expect(storyboard).toContain('模型能力对账');
+    expect(core).toContain('模型能力快照');
+    expect(assets).toContain('capabilities.refs');
+    expect(seedance2).toContain('模型能力门优先');
+    expect(seedance25).toContain('模型能力门优先');
+  });
+
+  it('sino 无人值守适配：跳过开场白、不卡在等人回答，假设写进 direction.md 与 memory', () => {
+    const workflow = readSkill('script-writing-studio/references/00-short-drama-workflow.md');
+    for (const token of [
+      '跳过开场白',
+      '不能停在等人回答',
+      '预览硬门',
+      '假设与取舍写进',
+      'memory/YYYY-MM-DD.md',
+      '对话模式',
+      'sino 流水线',
     ]) {
-      expect(skill).toContain(`references/${ref}`);
-      expect(existsSync(join(SKILLS_ROOT, 'creative-aigc/references', ref)), ref).toBe(true);
+      expect(workflow, token).toContain(token);
+    }
+    // 短剧写作用子 Agent：主上下文不贴整篇剧本，单集独立任务。
+    for (const token of [
+      '必须启用子 Agent（Task / Subagent）写单集剧本',
+      '整个单集由一个子 Agent 任务统稿',
+      '不要把整篇剧本贴回主对话',
+      '目标时长秒数 × 6 字/秒',
+      '不铺垫、强冲突、快节奏',
+      '人物小传',
+      '故事梗概',
+    ]) {
+      expect(workflow, token).toContain(token);
     }
   });
 
-  it('只蒸馏方法论：不搬原版权声明、固定开场白；短剧工作流要点齐全', () => {
-    const files = [
-      'creative-aigc/SKILL.md',
-      'creative-aigc/references/creative-workflow.md',
-      'creative-aigc/references/script-diagnosis.md',
-      'creative-aigc/references/asset-library.md',
-      'creative-aigc/references/storyboard.md',
-    ];
-    for (const file of files) {
-      const body = readSkill(file);
-      expect(body, file).not.toContain('朋友，准备好开启咱们的爆款短剧之旅了吗');
-      expect(body, file).not.toContain('朋友，我们今天想搞个什么样的故事');
-      expect(body, file).not.toContain('版权所有');
-      expect(body, file).not.toContain('未经授权禁止复制');
+  it('公众号分支：排版走转换器，只存草稿不群发，回读后才写 published', () => {
+    // 公众号没有已核实的发布页 / 判词词表：browser publish 点下去只会回
+    // 「nothing confirmed it」，分清草稿与发布是本分支的核心约束。
+    const article = readSkill('ops-produce/references/wechat-mp-article.md');
+    for (const token of ['1–64', '0–120', '20000', '900×383', 'wechat_html.mjs', '阅读原文']) {
+      expect(article, token).toContain(token);
     }
-    const workflow = readSkill('creative-aigc/references/creative-workflow.md');
-    for (const token of ['450–550 字', '不铺垫', '前三秒', '钩子', '人物小传', '故事梗概']) {
-      expect(workflow, token).toContain(token);
+    const produce = readSkill('ops-produce/SKILL.md');
+    expect(produce).toContain('wechat-mp-article.md');
+    expect(produce).toContain('wechat_html.mjs');
+
+    const publish = readSkill('ops-publish/SKILL.md');
+    expect(publish).toContain('wechat-mp-publish.md');
+    expect(publish).toContain('保存为草稿');
+    expect(publish).toContain('草稿已建');
+    expect(publish).toMatch(/不点群发|不替本人/);
+
+    const branch = readSkill('ops-publish/references/wechat-mp-publish.md');
+    for (const token of [
+      '保存为草稿',
+      '草稿已建 ≠ 已发布',
+      'in_draft_box',
+      '--note',
+      'platform-work-id',
+      'unverified',
+    ]) {
+      expect(branch, token).toContain(token);
     }
+    expect(publish).toContain('--status in_draft_box');
+    const opsRules = readFileSync(
+      join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'),
+      'utf8',
+    );
+    expect(opsRules).toContain('in_draft_box');
+    // 转换器文件必须真在 references 目录里，不是只被文档点名。
+    expect(
+      existsSync(join(SKILLS_ROOT, 'ops-produce/references/wechat_html.mjs')),
+    ).toBe(true);
   });
 });

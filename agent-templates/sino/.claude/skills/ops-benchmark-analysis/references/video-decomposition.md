@@ -1,9 +1,10 @@
 # 视频怎么逐镜拆
 
 > **方法论来源**：rea-video（https://github.com/JuneYaooo/rea-video，Apache-2.0）的四步 pipeline
-> （memory → survey → decompose → summary）与 videomd 的 taxonomy（`docs/en/what-it-detects.md`）。
-> **只搬方法论，不搬代码。** 那套工具要 Python 3.10 + UVR 模型 + `pip install videomd`，
-> 本项目不依赖用户系统里装了什么运行时；抽帧用随包带的 ffmpeg，判读用 Agent 自己看图。
+> （memory → survey → decompose → summary）与 videomd 的 taxonomy（`docs/en/what-it-detects.md`）；
+> 0.1s 分镜、联系表核对与 CSV 校验来自 video-storyboard（https://github.com/pher9527/video-storyboard-skill，MIT，已内置为 `video-storyboard` skill）。
+> **只搬方法论，不搬代码。** rea-video 要 Python 3.10 + UVR 模型 + `pip install videomd`，
+> 本项目不依赖用户系统里装了什么运行时；分镜用内置 `video-storyboard`（Node + 随包 ffmpeg + sharp），判读用 Agent 自己看图。
 >
 > rea-video 那边改了这里要跟着改。这行出处别删。
 
@@ -71,7 +72,7 @@ hamuna browser net --match 'aweme/detail' --index 0
 - 有没有固定版式（字幕位置、角标、片头片尾）
 - 声音策略（口播 / BGM 卡点 / 没有人声）
 
-镜数还没算出来时先用 `frames.mjs` 的扫切点结果（它会同时给出 `durationSec` 和 `cuts`），
+镜数还没算出来时先用 `video-storyboard analyze` 的 `meta.json` / `cuts.json`（给出时长、分辨率、候选切点），
 不必先看完整片。
 
 ### 第 3 步：decompose —— 抽帧 + 逐镜判读
@@ -82,10 +83,11 @@ hamuna browser click --text "<作品标题前 12 字>"
 hamuna browser net --match 'aweme/detail' --index 0 | jq -r '.video.download_addr.url_list[0]'
 hamuna browser download "<上一步的 URL>" --output hamuna_files/temp/benchv/<id>.mp4
 
-# 2) 切镜 + 每镜取一张代表帧
-node .claude/skills/ops-benchmark-analysis/references/frames.mjs \
-  --input hamuna_files/temp/benchv/<id>.mp4 \
-  --out hamuna_files/temp/shots/<id>/
+# 2) 0.1s 分镜：元数据 + 候选切点 + 抽帧 + 联系表 + draft.csv
+#    工作目录放 benchv 下，拆完随原片一起删
+node .claude/skills/video-storyboard/scripts/video_storyboard.mjs analyze \
+  hamuna_files/temp/benchv/<id>.mp4 --level medium \
+  --out hamuna_files/temp/benchv/<id>-storyboard
 
 # 3) 口播内容要逐句台词时，用本地语音识别（离线 SenseVoice，不花积分）
 hamuna media transcribe hamuna_files/temp/benchv/<id>.mp4 --out hamuna_files/temp/benchv/<id>.txt
@@ -95,19 +97,23 @@ hamuna media transcribe hamuna_files/temp/benchv/<id>.mp4 --out hamuna_files/tem
 错字、把专有名词听错；引用台词时注明「语音识别，未校对」。转写产物的时间码是近似的
 （按句末标点切段），不要当逐字字幕的时间轴用。
 
-`frames.mjs` 对 stdout 输出 JSON：`durationSec` / `cuts` / `shots[]`（每镜含 `startSec` /
-`endSec` / `durSec` / `frame`）/ `warnings[]`。
+`analyze` 产出 `meta.json` / `cuts.json` / `frames/` / `sheets/sheet_XX.jpg` / `draft.csv` /
+`report.md`。默认 `medium`；快剪、逐镜复刻用 `--level high`，长片粗拆才用 `low`。
 
-- **切点靠场景变化检测**（默认阈值 `0.3`）。固定机位长镜切不出来是正常的，`warnings` 会提示。
-- **切得比预期碎**（转场、闪白、快速变焦都算场景变化）：调高 `--threshold 0.45` 重跑。
-- **切得太粗**（漏掉软切）：调低 `--threshold 0.15` 重跑。
-- **镜数超过 `--max 40`** 时不合并，只警告 —— 结构本身就是要拆的东西。
+- **切点候选不是最终答案**：先读 `report.md` 和 `cuts.json`，再逐张看 `sheets/`。
+- **核对边界**：对可疑切点用 `frame` 抽 `t-0.1 / t / t+0.1` 三帧确认：
+  `node .claude/skills/video-storyboard/scripts/video_storyboard.mjs frame <mp4> --time 00:00:08.6 --out <work>/check.jpg`
+- **连续运镜算一镜**；极短闪切在 `medium` 可合并、`high` 按独立画面判断。
+- 写 `storyboard.csv`（列名固定：`shot_id,start,end,duration,shot_size,camera_move,visual_action,audio_dialogue,transition,notes`），
+  然后 `validate --level <档位> --duration <meta 时长>` 必须 0 error；通过后再
+  `export --format md --out <work>/storyboard.md`。把 `storyboard.csv` / `storyboard.md` 复制进拆解包。
+- 旧的 `references/frames.mjs` 只作历史兼容，不再作为主流程入口。
 
-然后**逐张读帧**（Agent 的读图能力）：
+然后**逐张读帧 / 联系表**（Agent 的读图能力）：
 
 ```bash
-# 帧落在这个目录，按 shot-001.jpg / shot-002.jpg 顺序读
-ls hamuna_files/temp/shots/<id>/
+ls hamuna_files/temp/benchv/<id>-storyboard/sheets/
+ls hamuna_files/temp/benchv/<id>-storyboard/frames/
 ```
 
 每一镜判：
@@ -123,10 +129,11 @@ ls hamuna_files/temp/shots/<id>/
 
 ### 第 4 步：summary —— 写拆解包
 
-按第五节的三文件格式落 `ops/refs/<platform>-<workId>/`：
+按第五节的三文件格式落 `ops/refs/<platform>-<workId>/`（含 `storyboard.csv` / `storyboard.md`），
+并按 `video-template.md` 把结构提炼成耐久可复刻模板 `ops/templates/video/<platform>-<workId>.md`：
 
 ```bash
-mkdir -p ops/refs/<platform>-<workId>/video/shots
+mkdir -p ops/refs/<platform>-<workId>/video/shots ops/templates/video
 ```
 
 **目录是运行时创建的，不是模板文件。** 模板 manifest 把 `ops/` 整个标成 `userOwned`，
@@ -201,14 +208,18 @@ mkdir -p ops/refs/<platform>-<workId>/video/shots
 ```
 ops/refs/<platform>-<workId>/
 ├── VIDEO.md              # 卡片 + 结论 + 复刻概要 + 地图
+├── storyboard.csv        # 0.1s 分镜表（video-storyboard validate 通过）
+├── storyboard.md         # 同表的可读导出
 └── video/
-    ├── timeline.md       # 一行一镜
+    ├── timeline.md       # 一行一镜（taxonomy 判读）
     └── shots/
         ├── 001.md        # 每镜一页，按需展开
         └── 002.md
+
+ops/templates/video/<platform>-<workId>.md   # 耐久可复刻模板（跨 7 天 TTL）
 ```
 
-只留纯文字。**帧和原片都在 `hamuna_files/temp/`，写完就删**（第七节）。
+只留纯文字。**帧、联系表和原片都在 `hamuna_files/temp/`，写完就删**（第七节）。
 
 ### `VIDEO.md` 四块
 
@@ -289,9 +300,10 @@ narration: <这一镜要配的旁白>
 
 - 原片落 `hamuna_files/temp/benchv/<id>.mp4`，**拆完立刻删**：
   `rm hamuna_files/temp/benchv/<id>.mp4`
-- 帧落 `hamuna_files/temp/shots/<id>/`，**写完拆解包立刻删**：
-  `rm -rf hamuna_files/temp/shots/<id>`
+- 分镜工作目录落 `hamuna_files/temp/benchv/<id>-storyboard/`（帧 / 联系表 / 草稿），**写完拆解包和模板立刻删**：
+  `rm -rf hamuna_files/temp/benchv/<id>-storyboard`
 - `ops/refs/` 下**只有文字**。原片和帧是别人的版权素材，留在工作区等于留了一份可被误用的副本。
+- 模板在 `ops/templates/video/`，同样是纯文字，不嵌帧、不嵌音频、不嵌字体文件。
 - 帧不进 `ops/materials/`、不做封面、不做素材、不进 `ops/assets/`、不二次上传。
 
 **删帧前确认拆解包已经写完。** 帧是唯一能回看的证据；没写完就删，下一轮要复用只能重下、
@@ -301,9 +313,13 @@ narration: <这一镜要配的旁白>
 
 | 产物 | 落点 | 不进哪 |
 |---|---|---|
-| 逐镜事实（timeline / shots / 复刻提示词） | `ops/refs/<platform>-<workId>/` | 不进台账 —— `ops add` 没有对应 kind |
+| 逐镜事实（storyboard.csv / timeline / shots / 复刻提示词） | `ops/refs/<platform>-<workId>/` | 不进台账 —— `ops add` 没有对应 kind；7 天 TTL |
+| **可复刻模板**（槽位骨架 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md` | 不进 `ops/refs/`（会随 TTL 被清）；格式见 `video-template.md` |
 | 跨条规律（「他每条前 3 秒必出产品」） | `hamuna ops add rule --source benchmark` | 不进 `ops/refs/` —— 那里只放单条的事实 |
 | 值得做的选题（≤3 条） | `hamuna ops add topic --source benchmark` | 见 `SKILL.md`「最近爆款清单」 |
+
+**模板和拆解包分开放的理由**：拆解包是 7 天工作底稿，模板是后续选题 / 制作的耐久输入；
+混在一起，一周后 TTL 一清，学到的结构就没了。模板不是新台账集合，不进 `ops/state.json`。
 
 **规律和事实分开放的理由**：规律会过期（30 天，`05-OPS.md`「结论会过期」），事实不会 ——
 一条视频的镜头表十年后还是那样。混在一起写，过期判断会连带把事实丢掉。

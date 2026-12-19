@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
-import { hasWidgetTags, parseWidgetTags } from './widgetTagParser';
+import {
+  hasAnswerPageTags,
+  hasMessageTags,
+  hasWidgetTags,
+  parseMessageTags,
+  parseWidgetTags,
+} from './widgetTagParser';
 
 describe('widget tag false-positive guards', () => {
   // Repro of image 2 bug: literal `<generative-ui-widget>` in inline code
@@ -194,5 +200,114 @@ describe('widget tag false-positive guards', () => {
     expect(segs.map((s) => s.type)).toEqual(['widget', 'text']);
     expect(segs[0]).toMatchObject({ type: 'widget', title: 'x', isComplete: true });
     expect((segs[1] as { content: string }).content).toContain('Trailing prose.');
+  });
+});
+
+
+describe('answer-page tag parsing', () => {
+  test('parses a line-start paired answer-page tag with title and entities', () => {
+    const input = [
+      'Short conclusion.',
+      '',
+      '<answer-page src="/Users/me/.answer-me-with-html/pages/a.html" title="A &amp; B"></answer-page>',
+    ].join('\n');
+
+    expect(hasAnswerPageTags(input)).toBe(true);
+    expect(hasMessageTags(input)).toBe(true);
+    const segs = parseMessageTags(input);
+    expect(segs).toEqual([
+      { type: 'text', content: 'Short conclusion.\n\n' },
+      {
+        type: 'answer-page',
+        src: '/Users/me/.answer-me-with-html/pages/a.html',
+        title: 'A & B',
+      },
+    ]);
+  });
+
+  test('allows leading spaces, single-quoted attrs, Windows paths and .HTM extension', () => {
+    const input =
+      '  <answer-page src=\'C:\\Users\\me\\page.HTM\' title=\'Win\'></answer-page>';
+    const segs = parseMessageTags(input);
+    expect(segs).toEqual([
+      { type: 'answer-page', src: 'C:\\Users\\me\\page.HTM', title: 'Win' },
+    ]);
+  });
+
+  test('keeps unclosed streaming answer-page hidden until the closing tag arrives', () => {
+    const partial = 'Text\n<answer-page src="/tmp/p.html" title="P">';
+    expect(hasAnswerPageTags(partial)).toBe(true);
+    expect(hasMessageTags(partial)).toBe(true);
+    // Dangling tag is dropped; no renderable answer-page segment yet.
+    expect(parseMessageTags(partial)).toEqual([
+      { type: 'text', content: 'Text\n' },
+    ]);
+
+    const complete = `${partial}</answer-page>`;
+    expect(parseMessageTags(complete)).toEqual([
+      { type: 'text', content: 'Text\n' },
+      { type: 'answer-page', src: '/tmp/p.html', title: 'P' },
+    ]);
+  });
+
+  test('rejects relative paths, wrong extensions and mid-line mentions as plain text', () => {
+    for (const bad of [
+      '<answer-page src="pages/a.html"></answer-page>',
+      '<answer-page src="/tmp/a.png"></answer-page>',
+      'see <answer-page src="/tmp/a.html"></answer-page> inline',
+    ]) {
+      expect(hasAnswerPageTags(bad)).toBe(false);
+      expect(parseMessageTags(bad)).toEqual([{ type: 'text', content: bad }]);
+    }
+  });
+
+  test('ignores answer-page tags inside fenced and inline code', () => {
+    const fenced = [
+      'Example:',
+      '```html',
+      '<answer-page src="/tmp/a.html"></answer-page>',
+      '```',
+    ].join('\n');
+    expect(hasAnswerPageTags(fenced)).toBe(false);
+    expect(parseMessageTags(fenced)).toEqual([{ type: 'text', content: fenced }]);
+
+    const inline = 'Write `<answer-page src="/tmp/a.html"></answer-page>` here';
+    expect(hasAnswerPageTags(inline)).toBe(false);
+    expect(parseMessageTags(inline)).toEqual([{ type: 'text', content: inline }]);
+  });
+
+  test('does not let an answer-page tag inside a widget body split the widget', () => {
+    const input = [
+      '<generative-ui-widget title="w">',
+      '<div>&lt;answer-page src=&quot;/tmp/a.html&quot;&gt;&lt;/answer-page&gt;</div>',
+      '<answer-page src="/tmp/inside.html"></answer-page>',
+      '</generative-ui-widget>',
+    ].join('\n');
+    const segs = parseMessageTags(input);
+    expect(segs).toHaveLength(1);
+    expect(segs[0]).toMatchObject({ type: 'widget', title: 'w', isComplete: true });
+    expect(segs[0].type === 'widget' && segs[0].code).toContain('inside.html');
+  });
+
+  test('preserves source order across widgets and multiple answer pages', () => {
+    const input = [
+      'Intro',
+      '<answer-page src="/tmp/one.html"></answer-page>',
+      '<generative-ui-widget title="w">',
+      '<div>hi</div>',
+      '</generative-ui-widget>',
+      '<answer-page src="/tmp/two.html" title="Two"></answer-page>',
+      'Outro',
+    ].join('\n');
+    const segs = parseMessageTags(input);
+    expect(segs.map((s) => s.type)).toEqual([
+      'text',
+      'answer-page',
+      'widget',
+      'answer-page',
+      'text',
+    ]);
+    expect(segs[1]).toMatchObject({ src: '/tmp/one.html' });
+    expect(segs[3]).toMatchObject({ src: '/tmp/two.html', title: 'Two' });
   });
 });

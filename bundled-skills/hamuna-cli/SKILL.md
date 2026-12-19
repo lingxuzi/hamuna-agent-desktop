@@ -497,8 +497,10 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 |---|---|
 | `draft` | 在制作 |
 | `ready` | 定稿，可以发 |
+| `in_draft_box` | **平台草稿箱里已有这一条，但还没群发 / 发表**（目前仅 `wechat-mp`：Agent 存草稿并回读确认，群发留给本人） |
 | `unverified` | **已提交，但没有平台侧证据**。发布后回读不到它，就只能停在这里 |
 | `published` | 回读到平台作品列表里真的有这一条才算 |
+| `failed` | **制作 / 生成阶段**失败或结果未知；发布阶段失败不写它（保持 `ready` 或写 `unverified`） |
 
 **`unverified` 不是 `published` 的近义词**，是它的未证状态。没有回读证据就把素材标成 `published`，等于对用户撒谎——界面上「已发布」意味着它真的在线。
 
@@ -914,6 +916,8 @@ EOF
 **`submit` / `publish` / `download` / `image-data` / `login` 不在 `page` 上**——它们各有
 独立的审批闸，必须单独调用，不能塞进脚本绕过。
 
+**所有 `hamuna browser` 调用（单步命令、`script` 的每一步、`bench-find`）都会在每个操作后按类型随机停顿**：导航 2–5s、点击/输入 0.3–0.9s、读页 0.6–1.6s、滚动 0.4–1.1s。等页面优先用 `waitForSelector` / `waitForURL`，别靠这段停顿。
+
 单步调试 / 一次性动作仍可用下面的原子命令：
 
 ```bash
@@ -955,7 +959,8 @@ hamuna browser fields                            # 列出可见表单控件 / �
 hamuna browser net --match aweme/post            # 页面自己发过的请求（UI 上是约数的精确值在这）
 hamuna browser net --match aweme/post --index 2  # 打印第 2 条请求的响应正文
 hamuna browser download "<媒体 URL>" --output hamuna_files/temp/clip.mp4  # 把一条视频/音频/文件抓进工作区
-hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino  # 对标账号候选（只读）
+hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino  # 搜索对标账号唯一入口（默认抖音），只读
+hamuna browser bench-find "露营" --platform xiaohongshu --workspace ~/.hamuna/projects/sino  # 小红书
 hamuna browser publish --platform douyin --text "发布"  # 发布（受审批闸控制，见下）
 hamuna browser submit --selector "#form"         # 提交表单（会弹审批）
 hamuna browser images                            # 列出可见图片 + 索引
@@ -1013,10 +1018,14 @@ hamuna browser download "<上面的 URL>" --output hamuna_files/temp/benchv/clip
 - **会弹审批**（与 `image-data` 同类：新发起外部请求 + 写工作区）。
 - 长视频按 5 分钟总超时算；超时是失败，不是部分成功。
 
-**对标账号发现（`bench-find`）：**
+**搜索对标账号（`bench-find`，支持抖音 / 小红书，`--platform` 默认 `douyin`）：**
+
+**搜索对标账号必须用 `bench-find`**，不许用平台搜索页 / 榜单 / 公开搜索 / 手开主页
+兜底；其它平台未接入就报缺口。拆解已落库主页走 `browser open` + `scroll` + `eval`。
 
 ```bash
-hamuna browser bench-find "野生菌" --workspace <本工作区>   # 默认：粉丝 top3 / 粉丝 ≥100万 / 最近 10 条点赞均值 ≥500
+hamuna browser bench-find "野生菌" --workspace <本工作区>   # 抖音，默认：粉丝 top3 / 粉丝 ≥100万 / 最近 10 条点赞均值 ≥500
+hamuna browser bench-find "露营" --platform xiaohongshu --workspace <本工作区>
 hamuna browser bench-find "露营" --top-fans 5 --min-followers 500000 --min-likes 1000 --json
 ```
 
@@ -1025,22 +1034,28 @@ hamuna browser bench-find "露营" --top-fans 5 --min-followers 500000 --min-lik
 候选要人点头才 `hamuna ops add benchmark --source agent`。
 
 - **数据全部来自渲染后的 DOM**（`browser eval` 的结构化读取，见「读取页面数据」）。
-  不调抖音的 `aweme/post`，所以没有接口限流、不需要 a_bogus 签名。读的是工作区
-  profile 里的登录态渲染出来的页面 —— 这正是「无人值守采集」能成立的原因。
-- **发布日期来自作品 id。** 卡里没有日期文本，但 `/video/<id>` 的 id 是雪花号，
-  高 32 位就是发布时刻（与真实 `create_time` 差 0–1 秒）。「最近 10 条」按它排序，
-  不靠推荐流插卡的 DOM 顺序。
+  不调平台接口，所以没有接口限流、不需要签名。读的是工作区 profile 里的登录态
+  渲染出来的页面 —— 这正是「无人值守采集」能成立的原因。
+- **抖音**：作品卡取 `/video/<id>`，发布日期来自雪花 id（高 32 位是发布时刻），
+  「最近 10 条」按它倒序排，不靠推荐流插卡的 DOM 顺序；不调 `aweme/post`。
+- **小红书**：搜索页会先点到「用户」tab，只认 `.user-list-item` 用户卡（不把「全部」里的
+  笔记作者当候选），主页取 `.note-item` 作品卡。`.like-wrapper .count` 点赞，0 赞在结果页
+  显示「赞」、主页网格文案为空，两者都按 0 计；只有完全没有点赞节点才算未知。note id
+  不含时间，主页本身按最新排序，保留 DOM 顺序、不编时间。小红书搜索页需登录态，未登录
+  会返回登录墙；连续访问可能触发「安全验证」拼图，需要人工先过验证。
 - **置顶卡被排除。** 置顶作品可以是一年前的，混进「最近 10 条」就是假数据。
 - **热度只认点赞。** 抖音 `statistics.play_count` 实测恒为 0，`digg_count` 才是唯一可算的
-  量。任何文档、汇报里都不许把点赞均值写成「播放量」。
+  量；小红书作品卡仅给点赞数。任何文档、汇报里都不许把点赞均值写成「播放量」。
+- **未接入的平台**（快手 / 视频号 / B站 / 知乎 / 公众号）传 `--platform` 会被拒，报缺口。
 - **`null` 不是 0。** 主页一个 `a[href*='/video/']` 都没读到（登录墙 / 未渲染完 / 换版）
   时，均值是未知，工具写「未知」并判不通过，不会把「没读到」算成「没人看」。
 - **样本不足 ≠ 不达标。** 只读到 3 条作品时，均值不成立，note 会写「只读到 3 条作品
   （需 10 条才能算均值）」，和「点赞太低」是两回事。
 - **翻页是必须的。** 一屏只渲染十几个卡，凑不满 10 条就停会把合格号判成样本不足。
   命令会分段滚动（拟人节奏）继续读，直到够 10 条、或滚到底/滚不动。
-- **节奏像人。** 分段滚动 200–500px、随机停顿、主页之间停 1.5–3s。这是限流的主因，
-  不是可有可无的装饰。
+- **节奏像人。** 所有浏览器调用已由 CLI 统一在操作后动态停顿（导航 2–5s、读页
+  0.6–1.6s、每段滚动 400–1100ms）；`bench-find` 的滚动本身拆成 200–500px 一段，
+  主页之间再停 1.5–3.2s。不是固定间隔，也不可省略 —— 节奏过密是限流的主因。
 - 搜索页没登录时整轮会失败并提示登录，不会返回空候选表。
 
 **读取页面数据（eval）：**
