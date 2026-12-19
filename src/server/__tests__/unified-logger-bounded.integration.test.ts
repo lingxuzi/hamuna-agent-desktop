@@ -139,6 +139,34 @@ describe('UnifiedLogger — bounded queue + drop counter', () => {
     expect(grew).toBe(true);
   });
 
+  it('(d) release build rotates the unified log once it exceeds 5MB', () => {
+    const prevMode = process.env.HAMUNA_BUILD_MODE;
+    process.env.HAMUNA_BUILD_MODE = 'release';
+    try {
+      const rotatedBefore = [...snapshot().files.keys()].filter(
+        f => f.startsWith('unified-') && f.endsWith('.log') && f.split('.').length >= 3,
+      ).length;
+
+      // Oversized single entry → current file exceeds 5MB; the next flush
+      // must rotate it before writing.
+      appendUnifiedLog({
+        ...makeEntry(9001),
+        message: `[bench] huge ${'x'.repeat(5 * 1024 * 1024)}`,
+      });
+      _flushUnifiedLogForTests();
+      appendUnifiedLog(makeEntry(9002));
+      _flushUnifiedLogForTests();
+
+      const rotatedAfter = [...snapshot().files.keys()].filter(
+        f => f.startsWith('unified-') && f.endsWith('.log') && f.split('.').length >= 3,
+      ).length;
+      expect(rotatedAfter).toBeGreaterThan(rotatedBefore);
+    } finally {
+      if (prevMode === undefined) delete process.env.HAMUNA_BUILD_MODE;
+      else process.env.HAMUNA_BUILD_MODE = prevMode;
+    }
+  });
+
   it('(c) recent-lines ring buffer caps at capacity', () => {
     const burstSize = 5000;
     for (let i = 0; i < burstSize; i++) {

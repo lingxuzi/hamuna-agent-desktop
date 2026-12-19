@@ -71,6 +71,8 @@ import { LOGS_DIR, ensureLogsDir } from './logUtils';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const GB = 1024 * 1024 * 1024;
+/** Hard cap for the entire `~/.hamuna/logs/` tree (all sources + crash dir). */
+const TOTAL_LOGS_DIR_MAX_BYTES = 50 * 1024 * 1024;
 
 interface SourcePolicy {
   /** Stable identifier used in audit logs and result objects. */
@@ -144,6 +146,10 @@ export interface LogRetentionResult {
   sweptAt: string;
   durationMs: number;
   sources: SourceSweepResult[];
+  /** Whole-tree enforcement after per-source sweeps. */
+  totalEvicted: number;
+  totalEvictedFiles: string[];
+  totalBytesAfter: number;
 }
 
 export interface SweepOptions {
@@ -162,6 +168,10 @@ export interface SweepOptions {
    * Override "now" for deterministic tests. Defaults to Date.now().
    */
   now?: number;
+  /**
+   * Override the whole-directory byte cap for tests. Defaults to 50MB.
+   */
+  maxTotalBytes?: number;
 }
 
 /**
@@ -195,11 +205,95 @@ export function runLogRetentionSweep(opts: SweepOptions = {}): LogRetentionResul
     sources.push(sweepOneSource(policy, allFilenames, activePaths, refTime, dir));
   }
 
+  const global = enforceTotalDirBudget(
+    dir,
+    activePaths,
+    opts.maxTotalBytes ?? TOTAL_LOGS_DIR_MAX_BYTES,
+  );
+
   return {
     sweptAt: new Date(refTime).toISOString(),
     durationMs: Date.now() - wallStart,
     sources,
+    totalEvicted: global.evicted,
+    totalEvictedFiles: global.evictedFiles,
+    totalBytesAfter: global.totalBytes,
   };
+}
+
+interface TreeFile {
+  path: string;
+  relName: string;
+  mtimeMs: number;
+  size: number;
+}
+
+function collectFilesRecursive(dir: string, base: string, out: TreeFile[]): void {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const fullPath = join(dir, entry.name);
+    const relName = base ? `${base}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      collectFilesRecursive(fullPath, relName, out);
+    } else if (entry.isFile()) {
+      try {
+        const s = statSync(fullPath);
+        out.push({ path: fullPath, relName, mtimeMs: s.mtimeMs, size: s.size });
+      } catch {
+        // file vanished between readdir and stat
+      }
+    }
+  }
+}
+
+/**
+ * Hard cap for the whole logs tree: evict oldest files until total <= max.
+ * Ignores the per-source retention floor — the 50MB directory ceiling is a
+ * user-facing product guarantee, not a best-effort hint. Active files are
+ * skipped first; only if they alone exceed the cap do we stop and report it.
+ */
+function enforceTotalDirBudget(
+  dir: string,
+  activePaths: ReadonlySet<string>,
+  maxBytes: number,
+): { evicted: number; evictedFiles: string[]; totalBytes: number } {
+  const files: TreeFile[] = [];
+  collectFilesRecursive(dir, '', files);
+  let total = files.reduce((acc, f) => acc + f.size, 0);
+  const evictedFiles: string[] = [];
+  if (total <= maxBytes) {
+    return { evicted: 0, evictedFiles, totalBytes: total };
+  }
+  files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+  for (const f of files) {
+    if (total <= maxBytes) break;
+    if (activePaths.has(f.path)) continue;
+    try {
+      unlinkSync(f.path);
+      total -= f.size;
+      evictedFiles.push(f.relName);
+    } catch {
+      // skip — may be open on Windows
+    }
+  }
+  if (evictedFiles.length > 0) {
+    safeStderr(
+      `[log-retention] logs dir over ${(maxBytes / (1024 * 1024)).toFixed(1)}MB cap; ` +
+      `evicted ${evictedFiles.length} oldest file(s): ${evictedFiles.join(', ')}`,
+    );
+  }
+  if (total > maxBytes) {
+    safeStderr(
+      `[log-retention] logs dir still ${(total / (1024 * 1024)).toFixed(2)}MB after ` +
+      `eviction (active files alone exceed ${(maxBytes / (1024 * 1024)).toFixed(1)}MB cap)`,
+    );
+  }
+  return { evicted: evictedFiles.length, evictedFiles, totalBytes: total };
 }
 
 function sweepOneSource(

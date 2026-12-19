@@ -2,7 +2,7 @@
  * Unified-log level floor for the Node side.
  *
  * The GUI decides the floor (`logger.rs::min_level`) because it is the only
- * process that knows the build mode: release keeps `error` and nothing else,
+ * process that knows the build mode: release keeps `warn` and above (warn + error),
  * debug builds keep everything. Node cannot read `debug_assertions`, so Rust
  * hands the answer over as `HAMUNA_LOG_LEVEL` when it spawns the Sidecar —
  * and the same value is what the user can set by hand to get a verbose run

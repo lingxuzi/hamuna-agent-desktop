@@ -248,3 +248,44 @@ describe('runLogRetentionSweep — diagnostic numbers', () => {
 // Avoid unused import warnings
 void mkdirSync;
 void statSync;
+
+describe('runLogRetentionSweep — whole-directory 50MB hard cap', () => {
+  it('evicts oldest files across sources and subdirectories until under cap', () => {
+    // Budget override keeps the test fast; production cap is 50MB.
+    makeFile('unified-2026-05-01.log', 600, 2); // newer
+    makeFile('2026-05-01-session.log', 600, 4); // older → evicted first
+    mkdirSync(join(scratch, 'crash'), { recursive: true });
+    const crashPath = join(scratch, 'crash', 'old-crash.log');
+    writeFileSync(crashPath, 'x'.repeat(600));
+    const old = new Date(NOW - 6 * 24 * 60 * 60 * 1000);
+    utimesSync(crashPath, old, old); // oldest → evicted first
+
+    const result = runLogRetentionSweep({
+      logsDir: scratch,
+      now: NOW,
+      maxTotalBytes: 1200,
+    });
+
+    expect(result.totalBytesAfter).toBeLessThanOrEqual(1200);
+    expect(result.totalEvicted).toBeGreaterThan(0);
+    expect(existing().has('crash/old-crash.log')).toBe(false);
+    expect(existing().has('unified-2026-05-01.log')).toBe(true);
+  });
+
+  it('never evicts active files while inactive files can satisfy the cap', () => {
+    const activePath = join(scratch, 'unified-2026-05-01.log');
+    makeFile('unified-2026-05-01.log', 700, 1); // active, newest
+    makeFile('2026-05-01-session.log', 700, 2); // inactive
+
+    const result = runLogRetentionSweep({
+      logsDir: scratch,
+      now: NOW,
+      maxTotalBytes: 700,
+      activeFilePaths: new Set([activePath]),
+    });
+
+    expect(existsSync(activePath)).toBe(true);
+    expect(existing().has('2026-05-01-session.log')).toBe(false);
+    expect(result.totalBytesAfter).toBeLessThanOrEqual(700);
+  });
+});

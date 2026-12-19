@@ -26,7 +26,7 @@
 //     (kv pairs above) or implicitly from `LogContext::current()`
 //     (`tokio::task_local!` set by the HTTP handler before calling
 //     downstream code — see `local_http.rs` request entry).
-//   - Buffered async writer: one tokio task owns a `BufWriter<File>` and
+//   - Buffered async writer: one tokio task owns a pending byte buffer and
 //     drains a bounded `mpsc` channel (capacity 1024). Replaces the old
 //     "open / append / close per line" pattern (Audit G P2 finding).
 //     Drop counter on overflow, periodic warning every 60s, exit-time
@@ -34,8 +34,8 @@
 
 use serde::Serialize;
 use std::fs::{self, OpenOptions};
-use std::io::{BufWriter, Write};
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -82,10 +82,11 @@ impl LogLevel {
 
 /// The lowest level the unified log keeps.
 ///
-/// Release builds keep **only `Error`**. A representative week of real usage
-/// wrote ~40k lines / 8MB per day, of which >90% were DEBUG/INFO perf and HTTP
-/// traces — the handful of lines anyone greps for were buried in them.
-/// Debug builds (and `tauri dev`) keep everything, unchanged.
+/// Release builds keep **`Warn` and above** (warnings + errors). A
+/// representative week of real usage wrote ~40k lines / 8MB per day, of which
+/// >90% were DEBUG/INFO perf and HTTP traces — the handful of lines anyone
+/// greps for were buried in them. Debug builds (and `tauri dev`) keep
+/// everything, unchanged.
 ///
 /// `HAMUNA_LOG_LEVEL=debug|info|warn|error` overrides the floor for a single
 /// launch. That escape hatch is not a preference: without it a release user's
@@ -101,7 +102,7 @@ fn min_level() -> LogLevel {
         requested.unwrap_or(if cfg!(debug_assertions) {
             LogLevel::Debug
         } else {
-            LogLevel::Error
+            LogLevel::Warn
         })
     })
 }
@@ -145,6 +146,12 @@ pub fn plugin_level_filter() -> log::LevelFilter {
 /// volume.
 pub fn apply_log_level_env(cmd: &mut std::process::Command) {
     cmd.env("HAMUNA_LOG_LEVEL", min_level().as_env_value());
+    // Node also owns the unified-log rotation cap; it can't read
+    // `debug_assertions`, so hand the build mode over explicitly.
+    cmd.env(
+        "HAMUNA_BUILD_MODE",
+        if cfg!(debug_assertions) { "debug" } else { "release" },
+    );
 }
 
 /// Log entry sent to frontend.
@@ -271,15 +278,6 @@ fn get_logs_dir() -> PathBuf {
         .clone()
 }
 
-/// Ensure logs directory exists
-fn ensure_logs_dir() -> std::io::Result<()> {
-    let logs_dir = get_logs_dir();
-    if !logs_dir.exists() {
-        fs::create_dir_all(&logs_dir)?;
-    }
-    Ok(())
-}
-
 /// Get today's unified log file path
 fn get_log_file_path() -> PathBuf {
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -288,13 +286,72 @@ fn get_log_file_path() -> PathBuf {
 
 // ── Buffered writer (Pattern 6 §6.3.3) ─────────────────────────────────
 //
-// One tokio task owns the `BufWriter<File>`; all `ulog_*!` calls send a
-// pre-formatted `String` over a bounded mpsc channel. The writer task
-// flushes on a 200ms tick or when the channel hits a high-water mark.
+// One tokio task owns the pending byte buffer; all `ulog_*!` calls send a
+// pre-formatted `String` over a bounded mpsc channel. The writer task flushes
+// on a 200ms tick or when the pending buffer hits a high-water mark.
 // On overflow we increment a drop counter and emit a warning every 60s.
+//
+// Writes go through `append_unified_bytes` (open-append-close + size check)
+// instead of holding a long-lived `File`: both the GUI and the Node sidecars
+// append to the same `unified-{date}.log`, so a held fd would keep writing
+// into the old file after another process renamed it during rotation.
 
 const WRITER_CHANNEL_CAPACITY: usize = 1024;
 const WRITER_FLUSH_INTERVAL_MS: u64 = 200;
+const WRITER_FLUSH_BYTES: usize = 64 * 1024;
+
+/// Release builds only keep ERROR lines, so 5MB is plenty of headroom while
+/// keeping a day's log cheap to copy/upload. Debug builds keep verbosity.
+const UNIFIED_LOG_MAX_BYTES_RELEASE: u64 = 5 * 1024 * 1024;
+const UNIFIED_LOG_MAX_BYTES_DEBUG: u64 = 50 * 1024 * 1024;
+
+fn unified_log_max_bytes() -> u64 {
+    if cfg!(debug_assertions) {
+        UNIFIED_LOG_MAX_BYTES_DEBUG
+    } else {
+        UNIFIED_LOG_MAX_BYTES_RELEASE
+    }
+}
+
+/// Path for the rotated copy: `unified-<date>.<utc-timestamp>[-n].log`.
+fn rotated_log_path(path: &Path) -> PathBuf {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("unified");
+    let ts = chrono::Utc::now().format("%Y-%m-%dT%H-%M-%S%.3fZ");
+    let mut candidate = parent.join(format!("{stem}.{ts}.log"));
+    let mut suffix = 1u32;
+    while candidate.exists() {
+        candidate = parent.join(format!("{stem}.{ts}-{suffix}.log"));
+        suffix += 1;
+    }
+    candidate
+}
+
+fn append_unified_bytes(path: &Path, bytes: &[u8], max_bytes: u64) {
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    // Check the on-disk size right before writing: another writer may have
+    // rotated or added lines since we last looked.
+    let current_size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if current_size > 0 && current_size.saturating_add(bytes.len() as u64) > max_bytes {
+        let rotated = rotated_log_path(path);
+        // ENOENT means another process rotated first — just write to the
+        // fresh file. Any other failure falls through to appending over cap.
+        let _ = fs::rename(path, rotated);
+    }
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = f.write_all(bytes);
+    }
+}
+
+fn flush_pending(path: &Path, pending: &mut Vec<u8>) {
+    if pending.is_empty() {
+        return;
+    }
+    let bytes = std::mem::take(pending);
+    append_unified_bytes(path, &bytes, unified_log_max_bytes());
+}
 
 static WRITER_SENDER: OnceLock<tokio::sync::mpsc::Sender<String>> = OnceLock::new();
 static SYNC_WRITE_FALLBACK: Mutex<()> = Mutex::new(());
@@ -326,9 +383,9 @@ pub fn init_buffered_writer() {
         return;
     }
     tauri::async_runtime::spawn(async move {
-        // Open the current day's file. Re-open on day rollover.
+        // Re-open (and rotate if needed) on day rollover.
         let mut current_path = get_log_file_path();
-        let mut writer: Option<BufWriter<std::fs::File>> = None;
+        let mut pending: Vec<u8> = Vec::new();
         let mut interval =
             tokio::time::interval(std::time::Duration::from_millis(WRITER_FLUSH_INTERVAL_MS));
 
@@ -337,29 +394,17 @@ pub fn init_buffered_writer() {
                 maybe_line = rx.recv() => {
                     let Some(line) = maybe_line else { break }; // channel closed
                     let path = get_log_file_path();
-                    if writer.is_none() || path != current_path {
-                        if let Err(e) = ensure_logs_dir() {
-                            log::error!("Failed to create logs directory: {}", e);
-                            continue;
-                        }
-                        current_path = path.clone();
-                        writer = OpenOptions::new()
-                            .create(true)
-                            .append(true)
-                            .open(&current_path)
-                            .ok()
-                            .map(BufWriter::new);
+                    if path != current_path {
+                        flush_pending(&current_path, &mut pending);
+                        current_path = path;
                     }
-                    if let Some(w) = writer.as_mut() {
-                        if let Err(e) = w.write_all(line.as_bytes()) {
-                            log::error!("Failed to write to log file: {}", e);
-                        }
+                    pending.extend_from_slice(line.as_bytes());
+                    if pending.len() >= WRITER_FLUSH_BYTES {
+                        flush_pending(&current_path, &mut pending);
                     }
                 }
                 _ = interval.tick() => {
-                    if let Some(w) = writer.as_mut() {
-                        let _ = w.flush();
-                    }
+                    flush_pending(&current_path, &mut pending);
                     // Periodic drop-counter warning (Pattern 6 §6.3.5).
                     let dropped = DROPPED.swap(0, Ordering::Relaxed);
                     if dropped > 0 {
@@ -379,9 +424,7 @@ pub fn init_buffered_writer() {
                 }
             }
         }
-        if let Some(mut w) = writer {
-            let _ = w.flush();
-        }
+        flush_pending(&current_path, &mut pending);
     });
 }
 
@@ -405,11 +448,8 @@ fn enqueue_or_sync_append(line: String) {
     }
     // Sync fallback (used pre-init and at shutdown). Held briefly.
     let _guard = SYNC_WRITE_FALLBACK.lock();
-    let _ = ensure_logs_dir();
     let path = get_log_file_path();
-    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
-        let _ = f.write_all(line.as_bytes());
-    }
+    append_unified_bytes(&path, line.as_bytes(), unified_log_max_bytes());
 }
 
 fn format_line(entry: &LogEntry) -> String {
@@ -778,6 +818,31 @@ mod log_level_tests {
         for level in all {
             assert!(level_enabled_at(level, LogLevel::Debug));
         }
+    }
+
+    #[test]
+    fn rotates_unified_log_when_cap_reached() {
+        let dir = std::env::temp_dir().join(format!(
+            "hamuna-log-rotate-{}-{}",
+            std::process::id(),
+            now_ms()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("unified-2026-12-19.log");
+
+        append_unified_bytes(&path, b"1234567890", 10);
+        append_unified_bytes(&path, b"abcdefghij", 10);
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "abcdefghij");
+        let rotated: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path() != path)
+            .collect();
+        assert_eq!(rotated.len(), 1, "expected exactly one rotated file");
+        assert_eq!(fs::read_to_string(rotated[0].path()).unwrap(), "1234567890");
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

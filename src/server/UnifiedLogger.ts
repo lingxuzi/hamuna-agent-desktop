@@ -10,7 +10,7 @@
  *     that emits a single warning every 60s.
  *   - The flusher uses a single `openSync` + batched `writeSync` +
  *     `closeSync` per drain — far cheaper than per-entry sync write.
- *   - Per-file 50MB cap → rotate to `unified-<date>.<iso>.log`.
+ *   - Per-file cap (5MB release / 50MB debug) → rotate to `unified-<date>.<iso>.log`.
  *   - Directory budget + age retention live in `./log-retention.ts`
  *     (#121, 2026-05) so unified + per-session logs share one coherent
  *     policy. This module owns the active-write path (queue, flush,
@@ -46,8 +46,15 @@ import { isLevelEnabled } from './logLevel';
 const FLUSH_INTERVAL_MS = 100;
 /** Hard cap on in-memory queue length. Overflow increments drop counter. */
 const QUEUE_MAX_ENTRIES = 1000;
-/** Per-file size cap before rotation. */
-const PER_FILE_MAX_BYTES = 50 * 1024 * 1024; // 50MB
+/** Per-file size cap before rotation. Release logs keep warn+error only → 5MB is plenty. */
+const PER_FILE_MAX_BYTES_RELEASE = 5 * 1024 * 1024;
+const PER_FILE_MAX_BYTES_DEBUG = 50 * 1024 * 1024;
+
+function perFileMaxBytes(): number {
+  return process.env.HAMUNA_BUILD_MODE?.trim().toLowerCase() === 'release'
+    ? PER_FILE_MAX_BYTES_RELEASE
+    : PER_FILE_MAX_BYTES_DEBUG;
+}
 /** Drop-warning emit interval (only emits if dropped > 0 since last warn). */
 const DROP_WARN_INTERVAL_MS = 60_000;
 /** In-memory ring buffer for crash-log tail capture. */
@@ -59,7 +66,6 @@ const RECENT_LINES_CAPACITY = 200;
 // ── State ───────────────────────────────────────────────────────────────
 let currentDate: string | null = null;
 let currentFilePath: string | null = null;
-let currentFileSize = 0;
 
 const queue: string[] = [];
 let dropped = 0;
@@ -77,12 +83,6 @@ function getLogFilePath(): string {
   if (currentDate !== today) {
     currentDate = today;
     currentFilePath = join(LOGS_DIR, `unified-${today}.log`);
-    // Refresh size cache on day rollover.
-    try {
-      currentFileSize = existsSync(currentFilePath) ? statSync(currentFilePath).size : 0;
-    } catch {
-      currentFileSize = 0;
-    }
   }
   return currentFilePath!;
 }
@@ -118,24 +118,49 @@ function formatLogEntry(entry: LogEntry): string {
 }
 
 // ── Rotation / eviction ────────────────────────────────────────────────
-function rotateIfNeeded(addBytes: number): boolean {
-  if (!currentFilePath) return false;
-  if (currentFileSize + addBytes <= PER_FILE_MAX_BYTES) return false;
-  // Rotate: rename current to <name>.<timestamp>.log
+function rotateIfNeeded(filePath: string, addBytes: number): boolean {
+  // Stat right before writing instead of trusting a cached size: the Rust
+  // GUI and other sidecar processes append to and rotate the same file.
+  let size = 0;
+  try {
+    size = statSync(filePath).size;
+  } catch {
+    size = 0;
+  }
+  if (size === 0 || size + addBytes <= perFileMaxBytes()) return false;
+  // Rotate: rename current to <stem>.<timestamp>[-n].log
   try {
     const ts = new Date().toISOString().replace(/[:]/g, '-');
-    const dot = currentFilePath.lastIndexOf('.');
-    const rotatedPath =
-      dot >= 0
-        ? `${currentFilePath.slice(0, dot)}.${ts}${currentFilePath.slice(dot)}`
-        : `${currentFilePath}.${ts}`;
-    renameSync(currentFilePath, rotatedPath);
+    const dot = filePath.lastIndexOf('.');
+    const stem = dot >= 0 ? filePath.slice(0, dot) : filePath;
+    const ext = dot >= 0 ? filePath.slice(dot) : '.log';
+    let rotatedPath = `${stem}.${ts}${ext}`;
+    let suffix = 1;
+    while (existsSync(rotatedPath)) {
+      rotatedPath = `${stem}.${ts}-${suffix}${ext}`;
+      suffix += 1;
+    }
+    renameSync(filePath, rotatedPath);
+    return true;
   } catch {
-    // If rotation fails, fall through — we'll keep appending.
+    // If rotation fails (e.g. another process already renamed it), keep
+    // appending — openSync('a') creates the current path when missing.
     return false;
   }
-  currentFileSize = 0;
-  return true;
+}
+
+function appendPayload(filePath: string, payload: string): boolean {
+  ensureLogsDir();
+  const didRotate = rotateIfNeeded(filePath, Buffer.byteLength(payload));
+  // Use a single open/write/close per flush — far cheaper than per-entry
+  // sync writes because we batch up to 1000 entries.
+  const fd = openSync(filePath, 'a');
+  try {
+    writeSync(fd, payload);
+  } finally {
+    closeSync(fd);
+  }
+  return didRotate;
 }
 
 /**
@@ -177,29 +202,15 @@ function flushNow(): void {
   // payload is already newline-terminated per-line.
   let didRotate = false;
   try {
-    ensureLogsDir();
-    const filePath = getLogFilePath();
-    didRotate = rotateIfNeeded(payload.length);
-    // Use a single open/write/close per flush — far cheaper than per-entry
-    // sync writes because we batch up to 1000 entries.
-    const fd = openSync(filePath, 'a');
-    try {
-      writeSync(fd, payload);
-    } finally {
-      closeSync(fd);
-    }
-    currentFileSize += payload.length;
+    didRotate = appendPayload(getLogFilePath(), payload);
   } catch {
     // Re-queue on failure? No — that risks unbounded growth if the disk is
     // dead. Drop instead and let the warn timer surface it.
     dropped += lines.length;
     lines = [];
   }
-  // Eager directory-budget enforcement when we just rotated. `rotateIfNeeded`
-  // resets `currentFileSize` to 0 on rotation, so we MUST trigger off the
-  // rotation event itself rather than checking the post-write size — checking
-  // size would only fire on a single-flush > 50MB payload, which is essentially
-  // never. Sweeps are stat-only and fast.
+  // Eager directory-budget enforcement when we just rotated, so rotated
+  // copies don't linger past the source budget. Sweeps are stat-only and fast.
   if (didRotate) {
     runLogRetentionSweep({
       activeFilePaths: getProtectedActivePaths(),
@@ -241,13 +252,7 @@ function installExitHooks(): void {
       // Same batched open/write/close as the regular flusher path, just
       // run synchronously now because the process is exiting.
       const payload = queue.splice(0, queue.length).join('');
-      ensureLogsDir();
-      const fd = openSync(getLogFilePath(), 'a');
-      try {
-        writeSync(fd, payload);
-      } finally {
-        closeSync(fd);
-      }
+      appendPayload(getLogFilePath(), payload);
     } catch { /* best effort */ }
   };
   process.on('exit', drain);
