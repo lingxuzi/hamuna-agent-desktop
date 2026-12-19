@@ -1842,6 +1842,7 @@ export default function TabProvider({
                     status: string | null;
                     compactResult?: 'success' | 'failed';
                     compactError?: string;
+                    compactErrorRetryable?: boolean;
                 } | null;
                 setSystemStatus(payload?.status ?? null);
                 if (payload?.compactResult === 'success') {
@@ -1852,12 +1853,15 @@ export default function TabProvider({
                     });
                 } else if (payload?.compactResult === 'failed') {
                     const message = payload.compactError?.trim() || appText('tabProvider.compactFailed');
+                    const retryable = payload.compactErrorRetryable === true;
                     setSystemNotice({
                         kind: 'compact',
                         level: 'error',
-                        message,
+                        message: retryable ? appText('tabProvider.compactRetryPending') : message,
                     });
-                    setAgentError(message);
+                    if (!retryable) {
+                        setAgentError(message);
+                    }
                 }
                 break;
             }

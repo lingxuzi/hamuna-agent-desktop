@@ -40,7 +40,7 @@ import { isBrowserCommandAutoAllowed, parseBrowserGatedCommand } from './utils/b
 import { shouldDenyForBrowserSearch, browserSearchDenyReason } from './utils/browser-search-gate';
 import { decideMiniAppTool, loadMiniAppGrantsForApp } from './miniapp-permission-gate';
 import { planRetraction } from './utils/message-retraction';
-import type { TransientProviderTextRetryDecision } from './session-core/turn-result-policy';
+import { classifyTransientProviderTextError, type TransientProviderTextRetryDecision } from './session-core/turn-result-policy';
 import {
   buildResumeAnchorReplayItem,
   extractSdkMissingResumeMessageUuid,
@@ -12188,6 +12188,12 @@ async function startStreamingSession(preWarm = false): Promise<void> {
           status: statusResult.status,
           compactResult: statusResult.compactResult ?? undefined,
           compactError: statusResult.compactError ?? undefined,
+          // Transient transport drop during auto-compact is not a failed user
+          // turn: the SDK retries compaction on the next request. Keep it as an
+          // inline notice instead of painting the terminal agent-error banner.
+          compactErrorRetryable:
+            statusResult.compactError != null &&
+            classifyTransientProviderTextError(statusResult.compactError)?.kind === 'connection_lost',
         });
 
         // Detect SDK-initiated plan mode changes (EnterPlanMode is auto-allowed by SDK).

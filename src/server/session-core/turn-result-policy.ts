@@ -23,7 +23,8 @@ export type InjectedTurnDecision = {
 export type TransientProviderTextErrorKind =
   | 'concurrency_limit'
   | 'rate_limit'
-  | 'temporarily_overloaded';
+  | 'temporarily_overloaded'
+  | 'connection_lost';
 
 export type TransientProviderTextError = {
   kind: TransientProviderTextErrorKind;
@@ -47,6 +48,7 @@ export type TransientProviderTextRetryDecision =
     };
 
 export const TRANSIENT_PROVIDER_TEXT_RETRY_DELAYS_MS = [15_000, 30_000, 60_000] as const;
+export const TRANSIENT_CONNECTION_RETRY_DELAYS_MS = [1_000, 3_000, 8_000] as const;
 
 function normalizeProviderErrorText(text: string): string {
   return text
@@ -72,6 +74,17 @@ export function classifyTransientProviderTextError(text: string): TransientProvi
     'try again later',
     'retry later',
   ]);
+
+  if (
+    (hasErrorPrefix || normalized.startsWith('connection lost')) &&
+    normalized.includes('connection lost')
+  ) {
+    return {
+      kind: 'connection_lost',
+      rawText,
+      userMessage: '与模型服务的连接中断，回答可能不完整。',
+    };
+  }
 
   if (
     normalized.includes('concurrency limit exceeded') &&
@@ -136,13 +149,32 @@ export function decideTransientProviderTextRetry(params: {
   currentAttempt: number;
   retryDelaysMs?: readonly number[];
 }): TransientProviderTextRetryDecision {
-  const retryDelaysMs = params.retryDelaysMs ?? TRANSIENT_PROVIDER_TEXT_RETRY_DELAYS_MS;
-  const maxRetries = retryDelaysMs.length;
-  if (params.isError || params.isAbortResult || params.apiErrorStatus != null) {
-    return { retry: false, error: null, exhausted: false, maxRetries };
+  const error = classifyTransientProviderTextError(params.resultText);
+  const connectionLostRetry = error?.kind === 'connection_lost';
+
+  if (params.isAbortResult || params.apiErrorStatus != null) {
+    return {
+      retry: false,
+      error: null,
+      exhausted: false,
+      maxRetries: params.retryDelaysMs?.length ?? TRANSIENT_PROVIDER_TEXT_RETRY_DELAYS_MS.length,
+    };
   }
 
-  const error = classifyTransientProviderTextError(params.resultText);
+  // Connection loss surfaces as an SDK error result with no HTTP status; other
+  // provider text errors still rely on the existing success-shaped-only path.
+  if (params.isError && !connectionLostRetry) {
+    return {
+      retry: false,
+      error: null,
+      exhausted: false,
+      maxRetries: params.retryDelaysMs?.length ?? TRANSIENT_PROVIDER_TEXT_RETRY_DELAYS_MS.length,
+    };
+  }
+
+  const retryDelaysMs = params.retryDelaysMs
+    ?? (connectionLostRetry ? TRANSIENT_CONNECTION_RETRY_DELAYS_MS : TRANSIENT_PROVIDER_TEXT_RETRY_DELAYS_MS);
+  const maxRetries = retryDelaysMs.length;
   if (!error) {
     return { retry: false, error: null, exhausted: false, maxRetries };
   }

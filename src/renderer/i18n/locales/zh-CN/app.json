@@ -75,6 +75,7 @@
   "tabProvider": {
     "compactSuccess": "上下文已压缩",
     "compactFailed": "上下文压缩失败",
+    "compactRetryPending": "上下文压缩连接中断，将自动重试",
     "hiddenSystemMessage": "系统消息",
     "sendFailed": "发送失败",
     "networkError": "网络错误",

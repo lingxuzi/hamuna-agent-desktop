@@ -468,6 +468,27 @@ describe('turn-lifecycle owner', () => {
     expect(deps.persistTranscript).not.toHaveBeenCalled();
   });
 
+
+  it('auto-retries an SDK error result caused by a mid-response connection drop before tools run', () => {
+    const { deps, broadcasts } = makeDeps({
+      scheduleTransientProviderRetry: vi.fn(() => true),
+    });
+    const lifecycle = createBuiltinTurnLifecycle(deps);
+    const raw = 'API Error: Connection lost mid-response. The response above may be incomplete.';
+
+    lifecycle.handleSdkResult(makeResult({ is_error: true, result: raw }));
+
+    expect(deps.scheduleTransientProviderRetry).toHaveBeenCalledWith(expect.objectContaining({
+      retry: true,
+      attempt: 1,
+      maxRetries: 3,
+      delayMs: 1_000,
+      error: expect.objectContaining({ kind: 'connection_lost' }),
+    }));
+    expect(broadcasts.map(item => item.event)).not.toContain('chat:message-error');
+    expect(broadcasts.map(item => item.event)).not.toContain('chat:message-complete');
+  });
+
   it('does not auto-retry transient provider text after tool side effects', () => {
     const { deps, broadcasts } = makeDeps({
       scheduleTransientProviderRetry: vi.fn(() => true),

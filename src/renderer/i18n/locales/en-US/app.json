@@ -75,6 +75,7 @@
   "tabProvider": {
     "compactSuccess": "Context compressed",
     "compactFailed": "Context compression failed",
+    "compactRetryPending": "Context compression was interrupted by a connection drop. Retrying automatically.",
     "hiddenSystemMessage": "System message",
     "sendFailed": "Send failed",
     "networkError": "Network error",

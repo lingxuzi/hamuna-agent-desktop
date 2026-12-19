@@ -164,6 +164,48 @@ describe('turn-result-policy', () => {
     });
   });
 
+
+  it('classifies and auto-retries a mid-response connection drop when no tools ran', () => {
+    const raw = 'API Error: Connection lost mid-response. The response above may be incomplete.';
+    expect(classifyTransientProviderTextError(raw)).toMatchObject({ kind: 'connection_lost' });
+
+    expect(decideTransientProviderTextRetry({
+      resultText: raw,
+      isError: true,
+      apiErrorStatus: null,
+      toolUseCount: 0,
+      currentAttempt: 0,
+    })).toEqual({
+      retry: true,
+      error: expect.objectContaining({ kind: 'connection_lost' }),
+      attempt: 1,
+      maxRetries: 3,
+      delayMs: 1_000,
+    });
+
+    expect(decideTransientProviderTextRetry({
+      resultText: raw,
+      isError: true,
+      apiErrorStatus: null,
+      toolUseCount: 1,
+      currentAttempt: 0,
+    })).toMatchObject({
+      retry: false,
+      error: expect.objectContaining({ kind: 'connection_lost' }),
+    });
+
+    expect(decideTransientProviderTextRetry({
+      resultText: raw,
+      isError: true,
+      apiErrorStatus: null,
+      currentAttempt: 3,
+    })).toMatchObject({
+      retry: false,
+      exhausted: true,
+      maxRetries: 3,
+    });
+  });
+
   it('does not replay turns that already used tools', () => {
     expect(decideTransientProviderTextRetry({
       resultText: '[Error]: Concurrency limit exceeded for account, please retry later',
