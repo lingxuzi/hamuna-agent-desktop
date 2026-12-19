@@ -34,6 +34,7 @@ import NxgdOnboardingWizard, {
 import { useNxgdOnboardingGate } from '@/hooks/useNxgdOnboardingGate';
 import { useToast } from '@/components/Toast';
 import { useUpdater, type CheckUpdateResult } from '@/hooks/useUpdater';
+import { useHasRunningTasks } from '@/hooks/useHasRunningTasks';
 import { useTrayEvents } from '@/hooks/useTrayEvents';
 import { useHelperAgentModelDefaults } from '@/hooks/useHelperAgentModelDefaults';
 import { useConfig } from '@/hooks/useConfig';
@@ -547,6 +548,11 @@ export default function App() {
  // TabProvider / sidecar until first activation — see MemoizedTabContent).
  const [restoreCandidate] = useState(() => buildRestoredTabs());
  const [tabs, setTabs] = useState<Tab[]>(() => [createNewTab()]);
+ // Updater popups must never interrupt an executing task: defer them while any
+ // Chat turn is generating or a scheduled/background task is running. The
+ // titlebar "Restart to Update" button stays available meanwhile.
+ const hasRunningTasks = useHasRunningTasks(forceUpdateActive || (pendingUpdateOnStartup !== null && !updatePreparing));
+ const updaterPopupBlocked = hasRunningTasks || tabs.some(tab => tab.isGenerating);
  const [activeTabId, setActiveTabIdState] = useState<string | null>(() => tabs[0]?.id ?? null);
  const [externalNotificationBadges, setExternalNotificationBadges] = useState<NotificationBadgeItem[]>([]);
 
@@ -4238,7 +4244,7 @@ export default function App() {
           cache/disk state. Comes back into view automatically when the
           download completes (the dialog reads pendingUpdateOnStartup, which
           is unchanged; only the visibility gate is `updatePreparing`). */}
-    {pendingUpdateOnStartup && !updatePreparing && !forceUpdateActive && (
+    {pendingUpdateOnStartup && !updatePreparing && !forceUpdateActive && !updaterPopupBlocked && (
      <ConfirmDialog
       title={t('appChrome.newVersionTitle')}
       message={t('appChrome.newVersionMessage', { version: pendingUpdateOnStartup })}
@@ -4264,7 +4270,7 @@ export default function App() {
           `tray:confirm-exit` channel — same path the tray "Quit" menu takes,
           which lets the main run-loop's ExitRequested interceptor run its
           cleanup (vs. forcing exit(0) from this command). */}
-    {forceUpdateActive && (
+    {forceUpdateActive && !updaterPopupBlocked && (
      <ForceUpdateModal
       updateVersion={updateVersion}
       updating={updateInstalling}
