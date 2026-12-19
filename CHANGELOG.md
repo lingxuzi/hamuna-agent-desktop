@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- 对话页常驻 Agent Dock：展示主 Agent 状态与子 Agent 头像/动态昵称标签，点击子 Agent 展开只读活动详情（当前工具、最近步骤、耗时、工具数、token）；子 Agent 仍不可对话，可跳回对话中的工具卡片。
+- 从模板新建成员支持「选择已有工作区」：直接绑定已有文件夹作为成员工作区，不复制模板目录；已配置过的路径会提示并禁用创建，避免同一目录被两个成员重复占用。
 - Sino 模板新增 `creative-aigc` 创意 AIGC 前期工作台：短剧 / 创意叙事片的创意工作流（主题、大纲、分集剧本、人物小传）、剧本诊断与台词精修、资产库设计、按媒体中心选定默认视频模型能力编译 `video_aigc` 分镜 plan；不改动带货 30s 四风格路由。分镜把当前默认模型的 `params.duration.min/max`、`refs.image.max`、`prompt.max_length`、`prompt_format` 当作硬闸（无本轮能力快照不出分镜，模型变更即作废重排），`videoModel: null` 按单模型 / 问人 / 无人值守最严交集处理，不写死模型数字。`aigc-video`、`ops-produce` 与视觉导演的段长上限同步改为读取实时模型能力。
 - video-canvas 模型契约补全 `capabilities.refs.image.{on,max,max_mb}`（`video` / `audio` 同形）与 `capabilities.params.<name>.min/max/options/default/open`，并把 `duration` 的 `min/max` 作为分镜时长合法区间写入类型注释。
 - 运营物料库加入 SKU 分组：一个 SKU 挂多张图片与多段文本，图片全局只归属一个 SKU；选题新增结构化 `skuId`（CLI `--sku-id`、Rust store 存在性校验、删除 SKU 清引用），Agent 在选题前先读 `hamuna ops list sku --json`，卖点只引用台账原文。
@@ -25,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TurnOwner` 提升到 `src/shared/sessionCompletion.ts` 作为单一真源。此前该结构在 shared 与 server 各有一份内联字面量，加一个 `kind` 时 TS 只会在其中一份上报错，另一份静默保持旧联合类型。
 
 ### Fixed
+- 流式回答中途遇到 `API Error: Connection lost mid-response` 时自动退避重试（1s / 3s / 8s），不再直接把残缺回答当终态失败；已执行过工具的 turn 不重放。自动压缩期间遇到同样错误只显示「将自动重试」提示，不再把 `agentError` 标成终态错误。
+- 自动更新弹窗不再打断正在执行的 Chat / 定时任务 / 后台会话：有任务运行时暂缓显示，任务结束后再出现；标题栏的「重启更新」按钮仍可主动触发。
+- 日志目录统一受 `~/.hamuna/logs` 全树 50MB 硬上限约束（含 crash 子目录，按 mtime 淘汰最旧文件并跳过正在写的文件）；release 默认日志级别改为 Warn，unified 日志单文件 5MB 轮转（debug 50MB），Rust 与 Node 共用同一文件和上限。
+- 搜索索引 watcher 忽略只读 `Access` 事件，修复 Linux 下索引器读文件触发自身监听、导致 `search_watcher_batch` 空转刷屏的问题。
 - `hamuna vc upload` 上传参考图一直报 400 multipart，导致 i2i / i2v 无法使用：`fetchWithGeneralProxy` 用 npm `undici` 的 fetch，它不认 Node 全局 `FormData` 类，body 被 `String()` 成 `"[object FormData]"`、Content-Type 变 `text/plain`。在 `fetchWithGeneralProxy` 唯一出口把全局 FormData 归一化成 undici 的 FormData。
 - `hamuna vc ... --prompt-file` 读错 flag 名（`flags['prompt-file']`），传了也不生效；改为读取 camelCase 后的 `flags.promptFile`。
 - `app.ai.cancel` 此前是暴露给作者却没有生产者的空壳 API —— 按文档调用只会拿到一句"取消失败"，而一个可能跑满 60s 的补全恰恰是最需要能被中止的那类。现接入 SDK 的 `abortController`，中止注册表（`miniapp-ai-abort.ts`）按 `<appId>:<runId>` 寻址而非只按 appId：同一 MiniApp 并行发起多个补全很常见，只记 appId 会让 cancel 命中"最近一个"而非作者手里那个 runId，**中止错对象比不能中止更糟**。注册表从 `miniapp-ai.ts` 拆出，因为"寻址与生命周期"是可纯测的逻辑，留在 I/O + SDK 的文件里就只能靠 mock 整个 SDK 来测（实测 mock 不生效，测试退化成等真实超时）。作者在请求返回后再 cancel 是正常时序，返回 `cancelled: false` 而非报错。
