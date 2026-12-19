@@ -21,7 +21,7 @@ import {
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
 import CustomSelect, { type SelectOption } from '@/components/CustomSelect';
-import { useTabApiOptional } from '@/context/TabContext';
+import { useTabActive, useTabApiOptional } from '@/context/TabContext';
 import { useAvailableProviders } from '@/hooks/useAvailableProviders';
 import { useConfig } from '@/hooks/useConfig';
 import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
@@ -76,17 +76,27 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
   // `kb/*` 那组只读路由）；用 `apiGet` 打过来会 404，而 `.catch` 会把 404 当成
   // 「运行时没装」—— 面板于是永远显示「内置语音还没就绪」，哪怕 venv 和音色清单
   // 都在（2026-12-12 实测：POST 返回 54 个音色，GET 返回 Not Found）。
+  //
+  // **切回这个 Tab 时必须重查。** 设置页是另一个 Tab，而 Tab 切换只是把旧 Tab
+  // 藏起来（不卸载）；用户在这里看到「还没就绪」→ 去设置页下载媒体运行时 →
+  // 切回来，组件全程带着旧的 `voicesUnavailable=true`。只有把 `isActive` 纳入
+  // 依赖并在失活时跳过，回来才会重新拉一次并恢复正常态。
   const [voices, setVoices] = useState<TtsVoice[]>([]);
   const [voicesUnavailable, setVoicesUnavailable] = useState(false);
   const apiPost = tabApi?.apiPost;
+  const isActive = useTabActive();
   useEffect(() => {
-    if (!apiPost) return;
+    if (!apiPost || !isActive) return;
     let cancelled = false;
     void apiPost<{ success: boolean; data?: { voices?: TtsVoice[] } }>('/api/admin/tts/voices', {})
       .then((res) => {
         if (cancelled) return;
-        if (res.success && res.data?.voices?.length) setVoices(res.data.voices);
-        else setVoicesUnavailable(true);
+        if (res.success && res.data?.voices?.length) {
+          setVoices(res.data.voices);
+          setVoicesUnavailable(false);
+        } else {
+          setVoicesUnavailable(true);
+        }
       })
       .catch(() => {
         if (!cancelled) setVoicesUnavailable(true);
@@ -94,7 +104,7 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
     return () => {
       cancelled = true;
     };
-  }, [apiPost]);
+  }, [apiPost, isActive]);
 
   // ── 试听 ────────────────────────────────────────────────────────────
   //
