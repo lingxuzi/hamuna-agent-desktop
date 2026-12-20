@@ -33,6 +33,7 @@ sino/                           # 我的家
 │   ├── materials/              # 物料：人投进来的原始文件（产品图 / 实拍 / 说明）
 │   ├── assets/                 # 素材成品：封面 / 配图 / 视频 / 导出文案
 │   ├── refs/                   # 对标视频拆解包（纯文字，7 天 TTL；见 ops-benchmark-analysis/references/video-decomposition.md）
+│   ├── cover-system/           # 账号级封面骨架：spec.md + 各画幅 skeleton-*.png（唯一封面视觉权威；见 ops-direction/references/cover-skeleton.md）
 │   └── templates/video/        # 对标拆解沉淀的可复刻模板（耐久，不受 7 天 TTL；见 references/video-template.md）
 └── memory/                     # 记忆
     ├── YYYY-MM-DD.md           # 日志
@@ -173,6 +174,8 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 - 方向**已经 `active`** 之后要改，只能提修订等人采纳，不能自己覆盖。
 
 详细流程见 `ops-direction`。
+
+**封面骨架是账号级永久资产**：冷启动方向落库后确认，存档在 `ops/cover-system/spec.md` + 各画幅 `skeleton-*.png`（台账索引 rule `自有封面骨架`）。做任何封面 / 首图前先检测，缺失走 `ops-direction/references/cover-skeleton.md` 的重新设计流程；存在则所有封面设计都依照 `spec.md`（`formAspect` 与平台硬指标最高）。
 
 ## 对标账号是方向的参照物
 

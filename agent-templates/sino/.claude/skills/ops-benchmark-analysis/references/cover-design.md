@@ -62,11 +62,12 @@ hamuna ops add rule \
 
 ## 五、下游怎么用
 
-- **`ops-produce` 做封面 / 首图前**先读 `hamuna ops list rule --json`，找 `source=benchmark`、名称以 `对标@` 结尾为 `封面设计规范` 且 `freshness=fresh` 的规则；`stale` / `unknown` 不当依据。
+- **先检测账号封面骨架（唯一权威）**：`ops-produce` 做封面 / 首图前先确认三样齐全——台账 rule `name=自有封面骨架`、`source=manual`、`status=active`（永久资产，**不看 `freshness`**）；`ops/cover-system/spec.md`；本条所需画幅的 `ops/cover-system/skeleton-*.png`（`wechat-mp` 还要 `skeleton-2.35x1.png` + `skeleton-1x1.png`）。**任一缺失 = 没有默认封面骨架**：有人在的会话立刻按 `ops-direction/references/cover-skeleton.md` 重新设计流程请用户确认并存档；无人值守轮次不能自己确认，停在 `draft`，写进当天 memory 与轮次汇报。检测通过后，**所有封面设计都依照 `ops/cover-system/spec.md`**，本文件的账号级拆解规范只作参考，与骨架冲突时以骨架为准。
+- **骨架通过后再读对标规范**：读 `hamuna ops list rule --json`，找 `source=benchmark`、名称以 `对标@` 结尾为 `封面设计规范` 且 `freshness=fresh` 的规则；`stale` / `unknown` 不当依据。只在骨架不冲突的 `可借` 范围内参考。
 - 只借 `可借` 里的版式、文案骨架和配色关系，不照搬样本的图、人、字句；`档位：reference` 的不当模板。
-- **封面通道按风格分**（看规范 `画面：` 开头的风格标记）：
+- **封面通道按风格分**（以骨架 `spec.md` 的通道字段为准，对标规范 `画面：` 开头的风格标记仅作对照）：
   - **实拍风格**：先用 `ops/materials/` 与 SKU `images` 里的真实物料；本地确实没有可用真实物料时，用 AIGC 生图出**无字底图**（有参考图就带参考图，没有就文生图），再用 `huashu-design` skill 写 HTML 把文字浮在底图上（字与版式都在 HTML/CSS/SVG 里，走 `xhs_render.mjs` 渲染），不把文字交给图片模型生成。plan 里写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。
   - **其他风格**（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等）：用 `huashu-design` skill 写 HTML 设计封面（字与版式都在 HTML/CSS/SVG 里），再用它的 `xhs_render.mjs` 渲染，不走 AIGC 底图。
-  - 没有 fresh 规范时按本条选题的视觉机制判断：实拍 / 真人 / 真实场景归实拍风格，其余归设计风格；规范标 `实拍风格+设计风格` 时按本条选题选用的那套系统走对应通道。
-- 在 plan 的 `styleRationale` 里写明借了这条封面规范的哪一项、为选题换掉了什么，以及选了哪条通道；没有适用的规则就写「从零起」，只按 `ops-produce/references/visual-director.md` 与起号期硬指标做。
-- 封面验收仍走 `visual-director.md` 的「一眼就懂」三问和 `launch-standard.md` 的起号期硬指标；两者与本规范冲突时，以 `topic.formAspect` 和平台硬指标为准（画幅缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`），并在 `styleRationale` 里说明取舍。
+  - 骨架标 `实拍风格+设计风格` 时按本条选题选用的那套系统走对应通道；骨架缺失时不会走到选通道这一步（先走重新设计）。
+- 在 plan 的 `styleRationale` 里写明遵循骨架的哪几项、借了这条封面规范的哪一项（如有）、为选题换掉了什么，以及选了哪条通道；没有适用的对标规则就写「无可用对标参考」，一切以骨架为准。
+- 封面验收仍走 `visual-director.md` 的「一眼就懂」三问和 `launch-standard.md` 的起号期硬指标；两者与骨架 / 本规范冲突时，以 `topic.formAspect` 和平台硬指标为准（画幅缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`），并在 `styleRationale` 里说明取舍。

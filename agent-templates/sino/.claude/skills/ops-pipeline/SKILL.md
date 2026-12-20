@@ -203,7 +203,7 @@ hamuna ops list topic --json    # 只看选题
 - **进**：用户确认的 topic（`autoRun` 开着时含主控在自动档落下的 `topic`），或用户明确点名的素材。
 - **做**：按形态出正文/脚本/封面/配图/视频，更新 progress。
 - **出**：内容成品落盘，asset 变 `ready`（或明确阻塞原因）。
-- **门槛**：形态/画幅未定不调付费生成；不伪造完成；未授权时不自己改 `form/formAspect`（开了「允许 Agent 自动定形态」或「自动运营」才放行，见 `05-OPS.md`）。
+- **门槛**：形态/画幅未定不调付费生成；不伪造完成；未授权时不自己改 `form/formAspect`（开了「允许 Agent 自动定形态」或「自动运营」才放行，见 `05-OPS.md`）。做封面 / 首图前先检测账号封面骨架（`ops/cover-system/spec.md` + 画幅样张 + `自有封面骨架` rule）；缺失时有人在先走重新设计确认，无人值守停 `draft`（见 `../ops-direction/references/cover-skeleton.md`）。
 - **Skill**：`ops-produce`
 
 ### 5. Schedule — 排期

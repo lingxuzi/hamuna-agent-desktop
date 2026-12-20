@@ -71,8 +71,15 @@ hamuna ops list rule --json         # 复盘沉淀的规律，方向要能解释
 一句话写不进的东西（「25-35 岁女性，怕买错，收藏党」）放 `rules` 和 `memory/topics/`，
 **不要新开 `personas` 集合**。没有后台数据时，人口统计那几项留空标「待观察」，不许猜。
 
-方向定完，**下一步是定对标账号**（`ops-benchmark`）—— 方向说「我们要往哪走」，
+方向定完，**先确认账号封面骨架，再定对标账号**（`ops-benchmark`）—— 方向说「我们要往哪走」，
 对标说「走这条路时旁边那个人长什么样」。没有对标，选题会退化成凭空想。
+
+### 冷启动最后一步：确认账号封面骨架
+
+方向落库后、找对标前，和用户确认一套**账号级封面骨架**（之后所有制作内容的封面统一按它做；`ops-produce` 做封面前会检测，缺了就回到这里重新设计）。流程、6 维选型菜单、≤4 题确认、存档格式与检测硬闸见 `references/cover-skeleton.md`。
+
+- 有人在场的会话：给推荐 + 2 个备选，最多 4 题问完，本地 HTML 渲染零积分样张，**用户点头**后存档到 `ops/cover-system/spec.md` + 各画幅 `skeleton-*.png`，并落一条 `name=自有封面骨架` 的台账 rule（`source=manual`、`status=active`），同时把 `03-USER.md` 的「封面风格」指向 `ops/cover-system/spec.md`。
+- 无人值守轮次没有人可点头：**不自己定骨架**，把「缺封面骨架，待用户确认」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，`ops-produce` 侧把这条素材停在 `draft`，继续其它活。
 
 ```bash
 hamuna ops update direction --platform douyin \

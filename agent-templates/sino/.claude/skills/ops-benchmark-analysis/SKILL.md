@@ -137,7 +137,7 @@ UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browse
 ## 封面设计规范（每轮对标分析同时做）
 
 拆完账号规律后，**同一轮顺手拆出这个号的封面设计规范**，落一条专门的 `rule`，不单独跑第二轮浏览器。
-做法、样本口径、八项维度和落库模板全在 `references/cover-design.md`。
+做法、样本口径、八项维度和落库模板全在 `references/cover-design.md`。**它只作参考**：下游做封面时以账号封面骨架 `ops/cover-system/spec.md` 为唯一权威（骨架确认与检测见 `../ops-direction/references/cover-skeleton.md`），与骨架冲突时以骨架为准。
 
 - 看的是近 30 天（不足 10 篇放宽 90 天）作品卡上的真实封面，至少 6 张有效样本，覆盖爆款和普通；不足就把缺口写进 `--gap`。
 - `--name "对标@<账号名> 封面设计规范"`，`--source benchmark --status proposed --basis inference`；重拆时 update 同名旧规则，不新开一条。

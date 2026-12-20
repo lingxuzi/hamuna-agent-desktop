@@ -11,7 +11,8 @@
 - **不直接读写 `ops/state.json`。** 不用 `Read`、不用 `cat`、不用 `jq`、不用 `Edit`、不用 `sed`。要看台账就 `hamuna ops list --json`。
 - **不用脚本改它。** 「先读出来、改一个字段、写回去」正是会把并发写吞掉的形状。
 - **不自己造 id。** `ops add` 由后端生成并打印 id，后续 `update` / `remove` 用它。
-- **不在 `ops/assets/` 之外放封面和配图**。素材的相对路径是相对工作区根的，放别处面板就找不到。
+- **不在 `ops/assets/` 之外放单条成品封面和配图**。素材的相对路径是相对工作区根的，放别处面板就找不到。
+  例外：`ops/cover-system/` 只放账号级封面骨架母版（`spec.md` + 各画幅 `skeleton-*.png`，见 `ops-direction/references/cover-skeleton.md`），不放单条成品封面。
 - **不搬 `ops/materials/` 里的文件。** 那是人投进来的原件，落在哪就留在哪；成品才进 `ops/assets/<assetId>/`。
 
 ## 补丁语义
@@ -416,6 +417,10 @@ SKU；SKU 删除时台账会清空所有指向它的 `skuId`。
 
 **看不到的东西写进缺口，别猜数字填。** 缺口只留在这一轮的上下文里，下一轮就蒸发了；
 写进台账，下一轮才知道还欠什么。缺口和样本量一起，结论才复核得动。
+
+## 账号级封面骨架（永久资产，不过期）
+
+`name=自有封面骨架` 的 rule 是 `ops/cover-system/spec.md` 的台账索引（`source=manual`、`status=active`、`--basis verified`、`--confidence 1`）；`--rule` 只写指针，不复制规格正文。它不随采样过期：**检测时不看 `freshness`**，也不需要 `--sampledAt`。改骨架走 `ops-direction/references/cover-skeleton.md` 的重新设计流程并请用户点头（无人值守不能定骨架），不直接改这条 rule 或 `spec.md`。
 
 ## 结论会过期
 

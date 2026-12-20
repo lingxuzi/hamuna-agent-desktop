@@ -163,7 +163,8 @@ plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过�
   在 `ops/assets/<assetId>/direction.md` 写明借了哪条模板、换了哪些变量、保留了哪些不变量。
   模板只借结构，不复制原片像素 / 音轨 / 字体 / 台词；格式与边界见
   `../ops-benchmark-analysis/references/video-template.md`。
-- **做封面 / 首图前**读 `hamuna ops list rule --json`，找出 `source=benchmark`、名称形如 `对标@<账号名> 封面设计规范` 且 `freshness=fresh` 的规则（`stale` / `unknown` 不用）；`--rule` 里标了 `reference` 档的不当模板。在 `styleRationale` 里写明借了这条规范的哪一项、为选题换掉了什么；没有适用规范就写「从零起」，别硬套。判据见 `../ops-benchmark-analysis/references/cover-design.md`。**封面通道按规范 `画面：` 开头的风格标记分**（`实拍风格` / `设计风格` / 两套并行 `实拍风格+设计风格`，并行时按本条选题选用的那套走；旧规则无标记按描述判断）：实拍风格先用本地真实物料，确实没有可用真实物料时用 AIGC 生图出无字底图，文字用 `huashu-design` skill 写 HTML 浮在底图上；其他风格用 `huashu-design` skill 写 HTML 设计封面，不走 AIGC 底图。
+- **做封面 / 首图前先检测账号封面骨架（硬闸）**：`hamuna ops list rule --json` 找 `name=自有封面骨架`、`source=manual`、`status=active`（账号级永久资产，**不看 `freshness`**），再确认 `ops/cover-system/spec.md` 与选题所需画幅的 `ops/cover-system/skeleton-<画幅>.png`（`wechat-mp` 还要 `skeleton-2.35x1.png` + `skeleton-1x1.png`）都存在。**任一缺失 = 没有默认封面骨架**：有人的会话立刻按 `../ops-direction/references/cover-skeleton.md` 的重新设计流程先请用户确认并存档，再回来做封面；无人值守轮次不能自己确认骨架 → 停在 `draft`，把「缺封面骨架」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。检测通过后**所有封面设计都依照 `ops/cover-system/spec.md`**（唯一账号级视觉权威；`topic.formAspect` 与平台硬指标永远最高），在 `styleRationale` 写明遵循骨架的哪几项、本条只换了什么。
+- **对标规范只作参考**：再读 `hamuna ops list rule --json`，找出 `source=benchmark`、名称形如 `对标@<账号名> 封面设计规范` 且 `freshness=fresh` 的规则（`stale` / `unknown` 不用）；`--rule` 里标了 `reference` 档的不当模板。只在骨架不冲突的 `可借` 范围内参考，冲突时以骨架为准并在 `styleRationale` 说明丢掉哪项；没有适用对标规范就写「无可用对标参考」，别硬套。判据见 `../ops-benchmark-analysis/references/cover-design.md`。**封面通道按骨架 spec 的通道字段（对标规范 `画面：` 开头的风格标记只作对照）分**（`实拍风格` / `设计风格` / 两套并行 `实拍风格+设计风格`，并行时按本条选题选用的那套走）：实拍风格先用本地真实物料，确实没有可用真实物料时用 AIGC 生图出无字底图，文字用 `huashu-design` skill 写 HTML 浮在底图上；其他风格用 `huashu-design` skill 写 HTML 设计封面，不走 AIGC 底图。
 - 文案基稿过完 `shuorenhua` 后，按 `form` 把定稿写进 plan（`title` / `body` / `script` / `narration` 逐字取自 `copy.md`），写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
 - **脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸**，都过了才往下走。见下面「合规关跑两次」与
   `references/ai-flavor-gate.md` —— 写前先过第零层真实素材闸门（没真东西就停下问人，不编经历），
@@ -231,14 +232,14 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 1. **先定文案**：标题逐字取 `topic.title`（已在 `ops-topic` 过 `shuorenhua`，不另拟、不改）；`copy-frameworks.md` 选框架 → `content-formats.md` 选结构（只有带货 / 详情页 / 信息流这类明确推产品时才用 `copy-structure-templates.md`） → `hook-title-formulas.md` 写钩子 → `hashtag-strategy.md` 配话题，写成文案草稿（**还不写进 plan**）。平台口径看 `platform-profiles.md`。
 2. **文案先过三道闸，再动图**（按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ `ai-flavor-gate.md` 第零层真实素材 → 陌生人视角 → 真跑 `shuorenhua` 得到 `ops/assets/<id>.copy.md` → 人话保真 → 自审简报 → 过质量闸（`quality-gate.md`））。`copy.md` 的标题逐字取 `topic.title`，正文 / 话题逐字取本步定稿；定稿后再写 plan，`title` / `body` / `hashtags` 逐字取自 `copy.md`；命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，重喂 `shuorenhua` 再往下。**不过不许排图 / 出图，也不许调任何付费生成** —— 先改文字便宜，改图是钱。
-3. **再定一组图怎么排**：几张、每张讲什么、哪张是封面、字放哪。画幅**只用 `topic.formAspect`**（9:16 → 1080×1920，1:1 → 1080×1080，16:9 → 1920×1080），不要自己挑。
+3. **再定一组图怎么排**：几张、每张讲什么、哪张是封面、字放哪。画幅**只用 `topic.formAspect`**（9:16 → 1080×1920，1:1 → 1080×1080，16:9 → 1920×1080），不要自己挑。封面版式照 `ops/cover-system/spec.md` 与对应画幅骨架（检测见「先规划，再动手」）；确需偏离骨架先请用户点头并更新 `spec.md`，无人值守不许偏离。
 4. **排版走 `huashu-design`**（随包 system skill，`~/.hamuna/skills/huashu-design`）：
    读它的 `references/modules/xiaohongshu.md`。**三个方向在内部想完、自己挑一个** ——
    按 `generation-channels.md` §3.9 的「选题 → 范式」表打分，只渲染选中的那个；
    另两个各写一句为什么没选，和选中理由一起进 plan 的 `styleRationale`。
    写成 `.xhs-page` 的 HTML。**这一步不花积分。**
-5. **画面从哪来（先按封面规范选通道）**：
-   - **实拍风格**（fresh 封面规范 `画面：` 标 `实拍风格`，或没有规范时选题要真实影像）：优先用 `ops/materials/` 与 SKU `images` 的真实产品 / 场景原件（看不到就用 `hamuna vc` 上传拿素材 id 当参考图）。**本地确实没有可用真实物料时，允许用 AIGC 生图补无字底图**（有参考图就带，没有就文生图），在 plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。文字用 `huashu-design` skill 写 HTML 浮在底图上（字与版式都在 HTML/CSS/SVG 里），再走第 6 步渲染，不把文字交给图片模型生成。
+5. **画面从哪来（先按骨架 spec 的通道字段选通道；对标规范只作对照）**：
+   - **实拍风格**（按 `ops/cover-system/spec.md` 的通道；与对标规范 `画面：` 标记冲突时以骨架为准）：优先用 `ops/materials/` 与 SKU `images` 的真实产品 / 场景原件（看不到就用 `hamuna vc` 上传拿素材 id 当参考图）。**本地确实没有可用真实物料时，允许用 AIGC 生图补无字底图**（有参考图就带，没有就文生图），在 plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。文字用 `huashu-design` skill 写 HTML 浮在底图上（字与版式都在 HTML/CSS/SVG 里），再走第 6 步渲染，不把文字交给图片模型生成。
    - **其他风格**（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等）：用 `huashu-design` skill 写 HTML 设计封面（字与版式都在 HTML/CSS/SVG 里），再走第 6 步渲染，不走 AIGC 底图。
    - 画面里不许有字（AIGC 底图与真实物料都一样，文字由 `huashu-design` HTML 叠上去）。
 6. **出图**：`node "$HOME/.hamuna/skills/huashu-design/scripts/xhs_render.mjs" <cards.html> --out ops/assets/<id>/export --jpg`。
@@ -420,7 +421,7 @@ hamuna ops update topic --id <topicId> --status produced
 `ready` 之前过一遍：
 
 - 标题 / 正文 / 话题符合 `platform-profiles.md` 对应平台口径；硬上限已用 `hamuna platforms <id> --json` 核过。
-- 封面 / 首帧缩略图可读（小字在手机上看得清）。
+- 封面 / 首帧缩略图可读（小字在手机上看得清），且依照 `ops/cover-system/spec.md` 的对应画幅骨架（检测通过，`styleRationale` 写了遵循与变体）。
 - 事实、数字、引述有来源；没有就别写死。
 - 标题逐字来自 `topic.title`（`ops-topic` 过过 `shuorenhua`），正文 / 话题逐字来自 `ops/assets/<assetId>.copy.md`（这一步过过 `shuorenhua`）；`copy.md` 与实际交付一致。
 - 综合质量闸成品阶段跑过：按 `references/quality-gate.md` 查图片 / 视频类产物（文件存在、尺寸 / 格式、内容匹配、时长、拼接）并复评五维；不过不置 `ready`。
@@ -434,6 +435,7 @@ hamuna ops update topic --id <topicId> --status produced
 - 不要把 `ready` 当成 `published`；发布动作走 `ops-schedule` / 浏览器发布流，发完再回写 published。
 - 不要漏写 `topic --status produced`。留在 `planned` 等于告诉主控「这条还没做」，下一轮会被重新派工。
 - 不要跳过 `form` / `formAspect` 门禁；也不要自己脑补默认画幅。
+- 不要跳过封面骨架检测：没骨架不自己定（有人请用户确认、无人值守停 `draft`），有骨架不偏离 `ops/cover-system/spec.md`。
 - 不要跳过 `ai-flavor-gate.md`（含视频两条分支）：没写过 `copy.md`、没真跑 `shuorenhua` 的稿不许置 `ready`。
 - 不要在没确认 plan 的情况下开始产出成品（确认 = 有人点头，或 `autoRun` 下自审三道闸通过并标 `autoApproved`）。
 - 不要直接改 `ops/state.json`。所有字段变更走 `hamuna ops update asset`。

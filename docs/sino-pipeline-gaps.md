@@ -135,6 +135,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `script-writing-studio/references/03-dialogue-expert.md` / `06-seedance25-adapter.md` / `06-seedance2-adapter.md` / `ops-produce/references/ai-flavor-gate.md` / `platform-profiles.md` / `ops-benchmark-analysis/references/wechat-style-distill.md` / `ops-publish/references/publish-douyin.md` | **G129** 三条无人值守缺口：`03-dialogue-expert.md:44`「遇到模糊立即停下追问」与 `ai-flavor-gate.md:11`「先问能给什么」缺分支；`06-seedance25-adapter.md:15/:17` 两处提醒用户 + `06-seedance2-adapter.md:94`「先修正或提示用户确认」缺分支；`wechat-style-distill.md:13` 主题升格点头（与 G128 镜像）+ `publish-douyin.md:190`「问用户要不要用作品页看完」+ `platform-profiles.md:28`「form 不在只做的 form 里就停」缺分支。三条裁决按推荐项自定落地，✅ 已闭合（2026-12-20），详见文末 G129 条目。 |
 | 横切 · 内容制作 SOP | `script-writing-studio/SKILL.md` / `references/01b-script-drafting.md` / `01b-startup-triggers.md` / `02-startup-workflow.md` / `02-script-doctor.md` / `05-handoff-output.md` / `03-dialogue-expert.md` / `ops-direction/SKILL.md` / `ops-review/SKILL.md` / `ops-publish/references/publish-douyin.md` / `video-storyboard/SKILL.md` | **G130** 三条无人值守缺口：`script-writing-studio/SKILL.md` 总控 5 处（能力门报人 / 阶段告知 / 信息不足追问 / 模板告知 / 任务已确认后追问）+ `03-dialogue-expert.md:623` 速记同款；`publish-douyin.md:198`「`-1`/`Infinity` → 停，报人」+ `01b-script-drafting.md:125` 冲突追问 + `02-script-doctor.md:84` 优先级告知 + `05-handoff-output.md:560` 增强提示 + `video-storyboard/SKILL.md:18` 缺路径追问；`01b-startup-triggers.md:180/:227/:287` + `02-startup-workflow.md:100/:162` 追问/拒绝 + `ops-direction/SKILL.md:36/:63/:150` 与 `ops-review/SKILL.md:192/:762` 点头类。三条裁决按推荐项自定落地，✅ 已闭合（2026-12-20），详见文末 G130 条目。 |
 | 横切 · 内容制作 SOP | `script-writing-studio/references/06-core-format.md` / `04-ai-video-storyboard.md` | **G131** 一条无人值守缺口：`06-core-format.md:274`「发现图号混用时先修正或提示用户确认」是 G129 已补的 `06-seedance2-adapter.md:94` 同句镜像漏补；`04-ai-video-storyboard.md:55`「等按能力门停下报人」与同文件 :53（G118 已补）同段漏补。✅ 已闭合（2026-12-20），详见文末 G131 条目。 |
+| 横切 · 内容制作 SOP | `ops-direction/references/cover-skeleton.md` / `ops-direction/SKILL.md` / `ops-produce/SKILL.md` / `visual-director.md` / `cover-design.md` / `ops-benchmark-analysis/SKILL.md` / `ops-pipeline/SKILL.md` / `rules/05-OPS.md` / `rules/03-USER.md` / `CLAUDE.md` | **G132** 账号封面骨架：冷启动确认并存档账号级唯一视觉权威（`ops/cover-system/spec.md` + 各画幅 `skeleton-*.png` + 台账 `自有封面骨架` 指针 rule）；制作任何封面 / 首图前先检测骨架（不看 freshness），缺失走重新设计（有人确认，无人值守停 `draft`）；对标封面规范降级为参考。✅ 已闭合（2026-12-20），详见文末 G132 条目。 |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
 | 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
@@ -5119,5 +5120,31 @@ video-canvas 的四处静默失败点不许被写松、
 - `agent-templates/sino/.claude/skills/script-writing-studio/references/06-core-format.md:274`：「提示用户确认」后补「（无人值守轮次没有人可确认：先自行修正，修不好就停在 `draft`，把混用的编号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
 - `agent-templates/sino/.claude/skills/script-writing-studio/references/04-ai-video-storyboard.md:55`：「停下报人」后补「（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
 - 测试：`scripts/sino-template-references.unit.test.ts` 新增 G131 describe（1 个用例，2 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 330/330 通过。
+
+**残留**：无。
+
+### G132 · 账号封面骨架：确认、存档与制作前检测 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「按建议做，默认封面骨架设计后存档，未来所有设计都要依照规范。制作封面前先检测，如果检测没有默认封面骨架，走重新设计流程」。
+
+**为什么**：
+- 之前封面视觉没有账号级权威：每轮只参照对标号拆出的 `对标@<账号名> 封面设计规范`（会过期、是别人的体系），同一账号不同封面容易漂移；冷启动也只定方向 / 对标，没定自己的视觉系统。
+- 封面骨架应是**永久资产**，不是按 30 天采样的推论：不传 `--sampledAt`、检测时忽略 `freshness`，否则半年后会被误判过期而重做视觉。
+- 参考 `/home/hmcz/Projects/referer/baoyu-skills/skills/baoyu-cover-image` 只借六维选型（type / palette / rendering / text / mood / font）、26 个风格预设和「推荐 + 备选 + 用户点头」确认策略；**不搬**它的 raster-only、禁止 HTML 叠字、文字交给图片模型与自带生成后端 —— sino 仍走真实物料 / AIGC 无字底图 / `huashu-design` HTML + `xhs_render.mjs`。
+- 无人值守（`autoRun` / 定时任务 / 心跳 / IM）没人可点头：不自己定骨架、不落 `spec.md`、不建 rule；正在做的素材停 `draft`，写当天 memory 与轮次汇报，避免自动档越权替用户定账号视觉系统。
+- 检测三样齐全才算有骨架：台账 rule（`name=自有封面骨架`、`source=manual`、`status=active`）+ `ops/cover-system/spec.md` + 所需画幅 `skeleton-*.png`（`wechat-mp` 需 `skeleton-2.35x1.png` + `skeleton-1x1.png`）。任一缺失 = 没有默认封面骨架 → 重新设计；部分缺失只补缺、不推翻已确认部分。
+
+**落点**：
+- 新建 `agent-templates/sino/.claude/skills/ops-direction/references/cover-skeleton.md`：六维菜单 + 26 预设 + 优先级（`formAspect` / 平台硬指标 > 骨架 spec > 对标规范 > visual-director）、≤4 题确认流程（本地 HTML 零积分样张、不用 AIGC 出样张）、无人值守分支、出图通道、`spec.md` 模板、`skeleton-<画幅>.png` 命名、`自有封面骨架` rule 字段与存档流程、制作前检测硬闸。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md`：新增「冷启动最后一步：确认账号封面骨架」节（有人：确认 + 存档 + 落 rule + 回写 `03-USER.md`；无人值守：不自己定骨架）。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：「先规划，再动手」加封面骨架检测硬闸与缺失分支；版式 / 通道 / 自检 / 不要做全部改为依照 `ops/cover-system/spec.md`；对标规范降为参考。
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`：第五节改为先检测骨架，缺失按 `cover-skeleton.md` 重新设计；通道表改为「骨架 spec 风格（对标规范仅对照）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/cover-design.md`：第五节先检测骨架；对标规范只作参考、冲突以骨架为准；通道以骨架 spec 为准。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md`：封面设计规范节标明只作参考，唯一权威是 `ops/cover-system/spec.md`。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`：Produce 门槛补封面骨架检测硬闸，缺失时有人重新设计 / 无人值守停 `draft`。
+- `agent-templates/sino/.claude/rules/05-OPS.md`：「不在 `ops/assets/` 之外放成品」加 `ops/cover-system/` 例外（仅骨架母版）；新增「账号级封面骨架（永久资产，不过期）」节。
+- `agent-templates/sino/.claude/rules/03-USER.md`：封面风格指向 `ops/cover-system/spec.md`。
+- `agent-templates/sino/CLAUDE.md`：目录树加 `cover-system/`；说明骨架是账号级永久资产与制作前检测。
+- 测试：`scripts/sino-template-references.unit.test.ts` 登记 `baoyu-cover-image` 上游、expected 列表加 `cover-skeleton.md`、新增 G132 describe（2 个用例，50 条 expect 断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 332/332 通过。
 
 **残留**：无。

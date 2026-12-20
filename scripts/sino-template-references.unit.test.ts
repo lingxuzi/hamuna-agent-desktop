@@ -28,6 +28,8 @@ import { describe, expect, it } from 'vitest';
 // `video-storyboard`（GitHub https://github.com/pher9527/video-storyboard-skill，MIT；
 // 2026-12-19 起移植为随包 Node 脚本放进 `agent-templates/sino/.claude/skills/video-storyboard/`，
 // 0.1s 分镜拆解爆款视频，结论沉淀为 `ops/templates/video/` 可复刻模板）。
+// `baoyu-cover-image`（用户本地参考 `/home/hmcz/Projects/referer/baoyu-skills/skills/baoyu-cover-image`，
+// 2026-12-20 起只借封面六维选型 / 26 个风格预设 / 确认策略；出图仍走 sino 通道，不搬其 raster-only 红线）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -86,11 +88,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / script-writing-studio）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / script-writing-studio / video-storyboard / baoyu-cover-image）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|script-writing-studio|video-storyboard/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|script-writing-studio|video-storyboard|baoyu-cover-image/);
     }
   });
 
@@ -106,6 +108,7 @@ describe('sino 方法论文件的出处', () => {
       'ops-benchmark-analysis/references/video-decomposition.md',
       'ops-benchmark/references/account-health.md',
       'ops-direction/references/launch-standard.md',
+      'ops-direction/references/cover-skeleton.md',
       'ops-signal/references/hot-riding.md',
       'ops-signal/references/hotlist-sources.md',
       'ops-topic/references/candidate-batch.md',
@@ -4797,5 +4800,79 @@ describe('G131 一条裁决（2026-12-20）', () => {
     expect(cf).toContain('发现图号混用时先修正或提示用户确认（无人值守轮次没有人可确认：先自行修正，修不好就停在 `draft`，把混用的编号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不直接交付。');
     const av = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-ai-video-storyboard.md'), 'utf8');
     expect(av).toContain('（按最严交集，见能力门）等按能力门停下报人（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+});
+describe('G132 账号封面骨架：确认、存档与制作前检测（2026-12-20）', () => {
+  it('cover-skeleton.md 六维 / 26 预设 / ≤4 题确认 / 存档格式与 rule 索引 / 检测三样 / 无人值守停 draft / 不搬 baoyu 红线', () => {
+    const cs = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cover-skeleton.md'), 'utf8');
+    expect(cs).toContain('baoyu-cover-image');
+    for (const dim of ['**type**', '**palette**', '**rendering**', '**text**', '**mood**', '**font**']) expect(cs, dim).toContain(dim);
+    for (const preset of ['`elegant`', '`watercolor`', '`pixel-art`', '`cinematic`', '`vector-illustration`', '`editorial-infographic`']) expect(cs, preset).toContain(preset);
+    expect(cs).toContain('**26 个风格预设**');
+    expect(cs).toContain('不超过 4 题');
+    expect(cs).toContain('**先出样张再确认**');
+    expect(cs).toContain('**不用 AIGC 出样张**');
+    expect(cs).toContain('**用户点头才算确认。**');
+    expect(cs).toContain('ops/cover-system/spec.md');
+    expect(cs).toContain('`skeleton-9x16.png` / `skeleton-1x1.png` / `skeleton-16x9.png` / `skeleton-2.35x1.png`');
+    expect(cs).toContain('--name "自有封面骨架"');
+    expect(cs).toContain('--source manual');
+    expect(cs).toContain('--status active');
+    expect(cs).toContain('不传 `--sampledAt`，检测时也不看 `freshness`');
+    expect(cs).toContain('明确不照搬 baoyu-cover-image 的以下做法');
+    expect(cs).toContain('禁止 HTML 叠字');
+    expect(cs).toContain('无人值守轮次（`autoRun` / 定时任务 / 心跳 / IM）没有人可点头');
+    expect(cs).not.toContain('先出色板再确认');
+    expect(cs).toContain('**任一缺失 = 没有默认封面骨架 → 走重新设计流程：**');
+    expect(cs).toContain('`topic.formAspect` 与平台硬指标');
+    expect(cs).toContain('`wechat-mp` 封面固定 `2.35:1` 900×383 + `1:1` 上下双构图母图');
+    expect(cs).toContain('停在 `draft`');
+  });
+  it('冷启动（ops-direction）与制作侧（ops-produce / visual-director / cover-design / ops-pipeline / 05-OPS / 03-USER / CLAUDE.md）接线', () => {
+    const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(dir).toContain('### 冷启动最后一步：确认账号封面骨架');
+    expect(dir).toContain('见 `references/cover-skeleton.md`');
+    expect(dir).toContain('**用户点头**后存档到 `ops/cover-system/spec.md`');
+    expect(dir).toContain('无人值守轮次没有人可点头：**不自己定骨架**');
+
+    const pr = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(pr).toContain('**做封面 / 首图前先检测账号封面骨架（硬闸）**');
+    expect(pr).toContain('**任一缺失 = 没有默认封面骨架**');
+    expect(pr).toContain('**所有封面设计都依照 `ops/cover-system/spec.md`**');
+    expect(pr).toContain('封面版式照 `ops/cover-system/spec.md` 与对应画幅骨架');
+    expect(pr).toContain('无人值守不许偏离');
+    expect(pr).toContain('且依照 `ops/cover-system/spec.md` 的对应画幅骨架');
+    expect(pr).toContain('不要跳过封面骨架检测');
+
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).toContain('**做之前先检测并读账号封面骨架 `ops/cover-system/spec.md` + 对应画幅 `skeleton-*.png`**');
+    expect(vd).toContain('检测三样');
+    expect(vd).toContain('缺任一按 `../../ops-direction/references/cover-skeleton.md` 走重新设计流程');
+
+    const cd = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/cover-design.md'), 'utf8');
+    expect(cd).toContain('**先检测账号封面骨架（唯一权威）**');
+    expect(cd).toContain('**任一缺失 = 没有默认封面骨架**');
+    expect(cd).toContain('所有封面设计都依照 `ops/cover-system/spec.md`');
+    expect(cd).toContain('本文件的账号级拆解规范只作参考');
+
+    const bm = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(bm).toContain('**它只作参考**：下游做封面时以账号封面骨架 `ops/cover-system/spec.md` 为唯一权威');
+
+    const pl = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pl).toContain('做封面 / 首图前先检测账号封面骨架');
+    expect(pl).toContain('缺失时有人在先走重新设计确认，无人值守停 `draft`');
+
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('例外：`ops/cover-system/` 只放账号级封面骨架母版');
+    expect(ops).toContain('## 账号级封面骨架（永久资产，不过期）');
+    expect(ops).toContain('检测时不看 `freshness`');
+    expect(ops).toContain('不直接改这条 rule 或 `spec.md`');
+
+    const usr = readFileSync(join(SKILLS_ROOT, '../rules/03-USER.md'), 'utf8');
+    expect(usr).toContain('以工作区 `ops/cover-system/spec.md` 为准');
+
+    const cl = readFileSync(join(SKILLS_ROOT, '../../CLAUDE.md'), 'utf8');
+    expect(cl).toContain('cover-system/           # 账号级封面骨架');
+    expect(cl).toContain('**封面骨架是账号级永久资产**');
   });
 });

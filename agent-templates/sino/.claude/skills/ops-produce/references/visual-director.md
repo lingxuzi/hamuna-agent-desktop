@@ -83,9 +83,9 @@
 
 ## 五、封面：先按风格选通道，文字不进模型
 
-封面是这组图里最要紧的一张——**缩略图上大字要认得出**。做之前先读 `ops list rule --json` 里新鲜的 `对标@<账号名> 封面设计规范`，看 `画面：` 开头的风格标记（`实拍风格` / `设计风格` / 两套并行 `实拍风格+设计风格`；旧规则无标记按描述判断；没有 fresh 规范时按选题机制判断：实拍 / 真人 / 真实场景归实拍风格，其余归设计风格），再按这张表选通道（并行时按本条选题选用的那套系统走）：
+封面是这组图里最要紧的一张——**缩略图上大字要认得出**。**做之前先检测并读账号封面骨架 `ops/cover-system/spec.md` + 对应画幅 `skeleton-*.png`**（检测三样：台账 `自有封面骨架` rule `source=manual status=active` 不看 freshness、`spec.md`、所需画幅样张；缺任一按 `../../ops-direction/references/cover-skeleton.md` 走重新设计流程——有人请用户确认，无人值守停 `draft` 写 memory 与汇报，不走下面）。**有骨架时版式、字号、色位、品牌锤、通道一律按 `spec.md`**，并在 `styleRationale` 写明遵循项与只替换了什么。之后再读 `ops list rule --json` 里新鲜的 `对标@<账号名> 封面设计规范` 只作参考（看 `画面：` 风格标记仅作对照；与骨架冲突时丢掉对标项、以骨架为准；没有 fresh 规范就按骨架的通道走）。按这张表选通道（并行时按本条选题选用的那套系统走）：
 
-| 规范风格 | 本地有可用真实物料 | 通道 |
+| 骨架 spec 风格（对标规范仅对照） | 本地有可用真实物料 | 通道 |
 |---|---|---|
 | 实拍风格 | 有 | 用 `ops/materials/` / SKU `images` 的真实物料当底图或参考图，文字用 `huashu-design` skill 写 HTML 浮在底图上 |
 | 实拍风格 | 无 | **AIGC 生图出无字底图**（有参考图就带，没有就文生图），文字用 `huashu-design` skill 写 HTML 浮在底图上；plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍 |
@@ -94,7 +94,7 @@
 实拍风格走 AIGC 时，模型只出**无字底图**：图片模型画中文几乎必然出错（错字、缺笔画、糊成一团），文字用 `huashu-design` skill 写 HTML 浮在底图上，走 `xhs_render.mjs` 渲染。这样字永远是对的、可改、可复用。其他风格整张封面都由 HTML 设计完成，不经过模型。
 
 生成前先给这张表（`image_text` 走）：
-（把借用的骨架和选了哪条通道写进 plan 的 `styleRationale`；判断口径见 `../../ops-benchmark-analysis/references/cover-design.md`。）
+（把遵循骨架的哪几项、借用的对标参考（如有）、本条只换了什么和选了哪条通道写进 plan 的 `styleRationale`；骨架定义见 `../../ops-direction/references/cover-skeleton.md`，对标判据见 `../../ops-benchmark-analysis/references/cover-design.md`。）
 
 ```markdown
 | 图 | 角色 | 吸睛机制 | 画面策略（不含字） | 叠字 |
