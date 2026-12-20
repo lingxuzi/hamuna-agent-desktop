@@ -2543,6 +2543,22 @@ Examples:
   hamuna goal update --status complete
   hamuna goal update --status blocked`,
 
+  media: `hamuna media — Local media work (bundled ffmpeg + SenseVoice)
+
+  concat --segment <f> --segment <f> ... --out <f>
+      Join storyboard clips in playback order. Needs at least two --segment.
+      All segments must share the same resolution / aspect ratio.
+  transcribe <file> [--out out.srt|out.json|out.txt] [--lang auto|zh|en|ja|ko|yue]
+      Speech-to-text with SenseVoice; output format follows --out extension
+      (omit --out to get the transcript back in the command output).
+  frame <video> --out <image.png> [--at first|last|<seconds>]
+      Extract one frame (default: last). Use the previous clip's last frame
+      as the next clip's i2v start frame so shots join without a hard cut.
+
+Paths may be workspace-relative or absolute; inputs must exist inside the
+workspace and outputs must land inside it. Runs inside the Sidecar with the
+bundled ffmpeg — do not shell out to a system ffmpeg.`,
+
   vc: `hamuna vc — The generation channel (video-canvas platform)
 
 Queries:
