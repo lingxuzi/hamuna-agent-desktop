@@ -83,6 +83,39 @@
 
 ---
 
+## 结论落盘与校验（机器闸门）
+
+规则判「这句话会不会被平台处理」靠人读，机器判不了。机器能卡的是三件事：**跑没跑过、结论是什么、是不是发布前刚跑的**。
+所以每跑完一次，把结论写进 `ops/assets/<assetId>.plan.json` 的 `compliance` 字段，再用脚本校验：
+
+| 时机 | 写哪一格 | 校验命令 |
+|---|---|---|
+| plan 确认前（`ops-produce`） | `compliance.plan` | `node .claude/skills/ops-produce/references/compliance-check.mjs --stage plan --file ops/assets/<id>.plan.json` |
+| 发布前（`ops-publish` 第 6 步） | `compliance.publish` | `node .claude/skills/ops-produce/references/compliance-check.mjs --stage publish --file ops/assets/<id>.plan.json` |
+
+形状（写在 plan.json 顶层，与 `version` / `steps` 并列）：
+
+```json
+"compliance": {
+  "plan": { "verdict": "pass", "checkedAt": "2026-12-20T10:30:00+08:00", "rounds": 1 },
+  "publish": { "verdict": "pass", "checkedAt": "2026-12-21T09:05:00+08:00", "rounds": 1 }
+}
+```
+
+- `verdict` 只有 `pass` / `fail`。**不通过也要写**（`fail` + 第几轮）：3 轮还不过就写 `fail` 停 `draft` 报人；脚本看到 `fail` 会拦住发布，不会当成「还没跑」糊过去。
+- `checkedAt` 用带时区的 ISO 时间（本机时间带 `+08:00`）。机器按它判断顺序和新鲜度。
+- `rounds` 可选，1–3 的整数：第几轮通过的（自改循环最多 3 轮）。
+- 结论是**这一次**的判断：改过文案 / 画面 / 素材就要重跑并重写，旧记录不算数。
+
+脚本校验什么（退出码 0 = 放行；7 = 不许往下走；2 = 用法错误）：
+
+| `--stage` | 必须成立 |
+|---|---|
+| `plan` | `compliance.plan` 存在、`verdict: "pass"`、`checkedAt` 合法且不晚于 `confirmedAt`（已确认时） |
+| `publish` | `compliance.plan` 与 `compliance.publish` 都 `pass`；`publish.checkedAt` 不早于 `plan.checkedAt`、在 24 小时内、不在未来 |
+
+stdout 只有 JSON：`{ ok, stage, problems:[…] }`（通过时带 `verdict` / `checkedAt`）。退出码 7 就把 `problems` 当要改的东西逐条处理，不要绕过。
+
 ## 出站敏感信息（机器闸门）
 
 合规关里有一条**不是靠人读稿判断**的：内容里有没有掺进内部设置。这条由脚本扫，

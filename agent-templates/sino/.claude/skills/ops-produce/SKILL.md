@@ -198,6 +198,16 @@ plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过�
 node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<id>.plan.json
 ```
 
+**结论要落盘，机器闸门才认。** 跑完这一关把结论写进 plan 的 `compliance.plan`
+（`{ verdict: "pass" | "fail", checkedAt: "<带时区 ISO>", rounds?: 1–3 }`），再跑：
+
+```bash
+node .claude/skills/ops-produce/references/compliance-check.mjs --stage plan --file ops/assets/<id>.plan.json
+```
+
+退出码 7 = 结论缺失 / `fail` / 时间不对，**不许确认 plan**（不写 `confirmedAt`，无人值守不写 `autoApproved`）。
+形状与判据见 `references/compliance-gate.md`「结论落盘与校验（机器闸门）」。
+
 **为什么第一次必须在花钱之前**：媒体中心按张、按秒、按分镜各自扣积分 —— 图片和视频一样计费。
 文字先审、过了再生成，和先生成、发布前再审，差的是整套图的积分（视频差一整条）；
 而且改文字便宜，改图和重跑视频都是钱。
@@ -211,7 +221,7 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 ### Plan schema（v1）
 
-所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空）、`confirmedAt`（人确认时写入，未确认为空）、`autoApproved?`（无人值守自审通过时写 `true`；有人确认就不写）、`autoApprovedBasis?`（自审通过依据的条目名，`string[]`；仅 `autoApproved: true` 时填）、`steps`。
+所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空）、`confirmedAt`（人确认时写入，未确认为空）、`autoApproved?`（无人值守自审通过时写 `true`；有人确认就不写）、`autoApprovedBasis?`（自审通过依据的条目名，`string[]`；仅 `autoApproved: true` 时填）、`compliance?`（合规关结论：`{ plan?: {verdict, checkedAt, rounds?}, publish?: {verdict, checkedAt, rounds?} }`；plan 确认前写 `plan`，发布前由 `ops-publish` 第 6 步写 `publish`，见 `references/compliance-gate.md`「结论落盘与校验（机器闸门）」）、`steps`。
 
 各 `form` 的 `steps` 形状固定，内容自由发挥：
 

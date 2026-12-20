@@ -234,7 +234,7 @@ hamuna browser upload --selector "<file input 的选择器>" --file <工作区�
 | 关 | 查什么 | 不过怎么办 |
 |---|---|---|
 | 一、完整性 | 该有的都有：正文、封面 / 配图（张数按 `limits.maxImages`）、话题（`#` 写进简介）、**背景音乐**（只有无音轨视频必选，有原声 / 口播不加；小红书 / 公众号 / 知乎图文没有 BGM 字段，见第 5 步）、格式硬要求。**封面走「一眼就懂」三问**（`../ops-produce/references/visual-director.md`）：缩到 200px 读得出主标题、读完知道这条讲什么、底图和字说同一件事。**关联热点必搜一次**（搜到才挂、搜不到放弃，见第 5 步）；位置是可选，`## 发布设置` 没写就不填 | 补齐再发 |
-| 二、合规 | 规则在 `../ops-produce/references/compliance-gate.md`。文案在 plan 阶段已经过了一遍，这里补**画面本身**：首帧、封面实际渲染出来的字、字幕、素材实际用了哪一批。再跑一遍 `../ops-produce/references/content-guard.mjs` 扫内部设置泄露：`node …/content-guard.mjs --file ops/assets/<id>.plan.json`，同时把最终文案拼进去 | 改掉再发；改不动就停。脚本退出码 7 = BLOCK 命中，**不发** |
+| 二、合规 | 规则在 `../ops-produce/references/compliance-gate.md`。文案在 plan 阶段已经过了一遍，这里补**画面本身**：首帧、封面实际渲染出来的字、字幕、素材实际用了哪一批。再跑一遍 `../ops-produce/references/content-guard.mjs` 扫内部设置泄露：`node …/content-guard.mjs --file ops/assets/<id>.plan.json`，同时把最终文案拼进去。跑完把结论写进 plan 的 `compliance.publish`（`{ verdict, checkedAt, rounds? }`），再跑 `node .claude/skills/ops-produce/references/compliance-check.mjs --stage publish --file ops/assets/<id>.plan.json` | 改掉再发；改不动就停。脚本退出码 7 = BLOCK 命中或合规结论缺失 / `fail` / 超过 24 小时没重跑，**不发** |
 | 三、原创度与版权 | 洗稿特征、引用出处、素材授权、品牌商标 | 补引用 / 换素材 / 重写 |
 
 **平台硬指标以 `hamuna platforms <id> --json` 为准**（`limits.maxTitleLength` / `maxBodyLength` /

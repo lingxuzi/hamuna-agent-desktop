@@ -138,6 +138,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `ops-direction/references/cover-skeleton.md` / `ops-direction/SKILL.md` / `ops-produce/SKILL.md` / `visual-director.md` / `cover-design.md` / `ops-benchmark-analysis/SKILL.md` / `ops-pipeline/SKILL.md` / `rules/05-OPS.md` / `rules/03-USER.md` / `CLAUDE.md` | **G132** 账号封面骨架：冷启动确认并存档账号级唯一视觉权威（`ops/cover-system/spec.md` + 各画幅 `skeleton-*.png` + 台账 `自有封面骨架` 指针 rule）；制作任何封面 / 首图前先检测骨架（不看 freshness），缺失走重新设计（有人确认，无人值守停 `draft`）；对标封面规范降级为参考。✅ 已闭合（2026-12-20），详见文末 G132 条目。 |
 | 横切 · 内容制作 SOP | `ops-produce/references/compliance-gate.md` / `ops-topic/SKILL.md` / `ops-topic/references/candidate-batch.md` / `ops-produce/SKILL.md` / `ops-publish/references/publish-gates.md` / `ops-produce/references/platform-profiles.md` | **G133** 违规避免规范不完备：7 平台只有小红书 / 抖音两节特化，快手 / 视频号 / B站 / 知乎 / 公众号只有 `platform-profiles` 一行「禁忌」；AIGC 标识只有 `publish-gates` 一行「部分平台要求标注」；选题合规门没有同源判据；无违规后处置。✅ 已闭合（2026-12-20），详见文末 G133 条目。 |
 | 横切 · 内容制作 SOP | `ops-produce/references/compliance-gate.md` / `sinoDailyReview.ts` / `sinoRuleCheckClient.ts` / `Chat.tsx` / `CLAUDE.md` | **G134** 平台规则来源表没有定期回读：平台规则是动态文档，G133 调研当天写死的版本日期会静默过期，没有人按 30 天重核。App 建常驻任务 `sino-rule-check`（每月 1 日 09:00，约 30 天，无开关），prompt 指向 `compliance-gate.md`「规则来源回读」一节（没变 / 变了 / 打不开三条分支）。✅ 已闭合（2026-12-20），详见文末 G134 条目。 |
+| 横切 · 内容制作 SOP | `ops-produce/references/compliance-check.mjs` / `compliance-gate.md` / `ops-produce/SKILL.md` / `ops-publish/SKILL.md` / `publish-gates.md` | **G135** 合规关仍是 prompt 约束，没有代码强制：忘跑、跑了不通过、通过后改了文案，发布照走（唯一机器闸门 `content-guard.mjs` 只扫敏感信息）。plan.json 增加 `compliance: { plan?, publish? }`（verdict + 带时区 checkedAt + rounds?），新增 `compliance-check.mjs --stage plan\|publish` 校验「有结论且 pass、时间顺序对、publish 在 24 小时内」，退出码 7 拦住确认 / 发布。✅ 已闭合（2026-12-20），详见文末 G135 条目。 |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
 | 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
@@ -5195,3 +5196,22 @@ video-canvas 的四处静默失败点不许被写松、
 - 测试：`src/renderer/components/ops/sinoDailyReview.test.ts` 新增 rule-check 两个用例；`scripts/sino-template-references.unit.test.ts` 新增 G134 describe（2 个用例）；两个文件 347/347 通过。
 
 **残留**：模板仓库与工作区副本不自动同步 —— 工作区里改了规则只在汇报里提醒「同步回模板仓库」，回流仍靠人；任务真机触发未验（与另外三条常驻任务同一路径，首次触发要等到下个月 1 日）。
+
+### G135 · 合规关结论落盘 + 机器闸门（`compliance-check.mjs`） ✅ 已闭合（2026-12-20）
+
+**用户原话**：「好」（回应「要不要我把合规关也做成机器闸门（比如 `plan.json` 里写 `compliance: { checkedAt, verdict }`，发布前脚本校验「有结论且通过」才放行）？」）。
+
+**为什么**：
+- G133 / G134 把合规规则和来源回读补全了，但合规关仍是 prompt / SOP 约束，没有代码强制：`hamuna ops` CLI、`browser publish`、`publish-lock.mjs` 都不检查合规结论，`plan.json` 没有合规字段；唯一机器闸门是 `content-guard.mjs`，它只扫出站敏感信息，不回答「合规判定跑没跑、过没过、是不是发布前刚跑的」。
+- 合规判定（这句话违不违规）靠人读规则，机器判不了；机器能卡的是「有没有跑过、结论是什么、是不是发布前刚跑的」—— 把这三件事落成 plan.json 字段 + 脚本校验，忘跑 / 不通过 / 过期三种情况就不再能静默放行。
+- 不通过也要落盘（`verdict: "fail"`）：否则「跑了 3 轮没过」和「还没跑」在机器眼里一样都是缺字段，分不出该继续改还是该停。
+
+**落点**：
+- 新建 `agent-templates/sino/.claude/skills/ops-produce/references/compliance-check.mjs`：`--stage plan|publish --file <plan.json>`（位置参数等价 `--file`）；退出码 0 = 放行、7 = 不许往下走、2 = 用法错误；stdout JSON `{ ok, stage, problems:[…] }`。校验：`compliance.plan` / `compliance.publish` 存在且 `verdict: "pass"`、`checkedAt` 带时区 ISO、`rounds` 1–3；plan 阶段结论不晚于 `confirmedAt`；publish 阶段要求 plan 与 publish 都 pass、publish 不早于 plan、在 24 小时内、不在未来。`fail` 会被明确拦下，不当成「还没跑」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md`：新增「结论落盘与校验（机器闸门）」节：两阶段各写哪一格、校验命令、JSON 形状、字段说明、判据表。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：「合规关跑两次」补落盘 `compliance.plan` + `--stage plan` 校验，退出码 7 不许确认 plan（不写 `confirmedAt`，无人值守不写 `autoApproved`）；Plan schema envelope 加 `compliance?`。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md` 第 6 步二、合规：补写 `compliance.publish` + `--stage publish` 校验，退出码 7 不许进第 7 步。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-gates.md` §二：补「结论落盘是机器闸门」段指向脚本。
+- 测试：新建 `scripts/sino-compliance-check.unit.test.ts`（15 个用例，spawn 真脚本覆盖 plan / publish 放行与拦住、时区、顺序、24 小时过期、未来时间、rounds、用法错误）；`scripts/sino-template-references.unit.test.ts` 新增 G135 describe（2 个用例）；`npx vitest run --project unit scripts/sino-compliance-check.unit.test.ts scripts/sino-template-references.unit.test.ts` 353/353 通过。
+
+**残留**：闸门靠 SOP 调用（与 `content-guard.mjs` 同一层），没嵌进 `hamuna browser publish` 或 `publish-lock.mjs acquire` —— 跳过脚本直接发布仍不受机器阻拦；记录由 Agent 自己写，机器校验的是「记录存在且自洽」，不是「判定真的做对了」；真发布链路未验。

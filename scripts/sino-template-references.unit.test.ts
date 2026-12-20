@@ -4925,3 +4925,30 @@ describe('G134 平台规则来源每 30 天回读提醒（2026-12-20）', () => 
     expect(claude).toContain('它由 App 建，不归 Agent 建');
   });
 });
+
+describe('G135 合规关结论落盘 + 机器闸门（2026-12-20）', () => {
+  const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+  it('compliance-gate.md 有「结论落盘与校验（机器闸门）」一节，写清字段、两阶段命令与判据', () => {
+    expect(gate).toContain('## 结论落盘与校验（机器闸门）');
+    expect(gate).toContain('compliance-check.mjs --stage plan');
+    expect(gate).toContain('compliance-check.mjs --stage publish');
+    expect(gate).toContain('compliance.plan');
+    expect(gate).toContain('compliance.publish');
+    expect(gate).toContain('"verdict": "pass"');
+    expect(gate).toContain('24 小时内');
+    expect(gate).toContain('`rounds` 可选');
+  });
+  it('produce / publish 的 SOP 都要求写结论并跑闸门，脚本文件在', () => {
+    expect(existsSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-check.mjs'))).toBe(true);
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('compliance-check.mjs --stage plan');
+    expect(produce).toContain('compliance.plan');
+    expect(produce).toContain('`compliance?`');
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toContain('compliance-check.mjs --stage publish');
+    expect(publish).toContain('compliance.publish');
+    const publishGates = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
+    expect(publishGates).toContain('compliance-check.mjs --stage publish');
+    expect(publishGates).toContain('结论落盘是机器闸门');
+  });
+});

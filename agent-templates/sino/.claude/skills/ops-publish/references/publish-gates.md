@@ -71,6 +71,11 @@
 
 判定写法、自改循环、到上限怎么办，全在那一份里。
 
+**结论落盘是机器闸门。** 判定由人读规则得出，机器卡「有没有跑、结论是什么、是不是发布前刚跑的」：
+发布前这一遍跑完，把结论写进 plan 的 `compliance.publish`，再跑
+`node .claude/skills/ops-produce/references/compliance-check.mjs --stage publish --file ops/assets/<assetId>.plan.json`，
+退出码 7 不许发。形状与判据见 `../../ops-produce/references/compliance-gate.md`「结论落盘与校验（机器闸门）」。
+
 ---
 
 ## 三、原创度与版权关
