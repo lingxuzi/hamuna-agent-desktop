@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { generateInputError, mergeRecent, resolveAssetUrl } from './video-canvas';
+import { generateInputError, generateParamError, mergeRecent, resolveAssetUrl } from './video-canvas';
 import type { VideoCanvasAsset } from '../shared/videoCanvasMedia';
 
 function asset(id: number, kind: VideoCanvasAsset['kind'], createdAt: string): VideoCanvasAsset {
@@ -102,6 +102,60 @@ describe('resolveAssetUrl', () => {
  * 那里会放弃能力，而不是修正参数。所以每条非法组合都要在发请求之前，以能照着
  * 修的文字退回来。
  */
+describe('generateParamError', () => {
+  // 2026-12-20 实战：Agent 传 --param ratio=9:16，模型认的是 aspect_ratio。
+  // 平台静默丢弃未知参数 → 7 段视频全按默认 16:9 出成横屏，积分照扣。
+  const model = {
+    key: 'agnes-video-2.5-flash',
+    capabilities: {
+      params: {
+        aspect_ratio: {
+          type: 'enum' as const,
+          open: true,
+          options: ['16:9', '9:16'],
+          default: '16:9',
+        },
+        duration: { type: 'number' as const, open: true, default: 12, min: 5, max: 12 },
+        generate_audio: { type: 'boolean' as const, open: false, default: false },
+        count: { type: 'enum' as const, open: false, options: [1], default: 1 },
+      },
+    },
+  };
+
+  it('accepts valid params and no params at all', () => {
+    expect(generateParamError({ aspect_ratio: '9:16', duration: 8 }, model)).toBeNull();
+    expect(generateParamError({}, model)).toBeNull();
+  });
+
+  it('rejects an unknown key and names the usable parameters', () => {
+    const error = generateParamError({ ratio: '9:16' }, model);
+    expect(error).toContain('ratio');
+    expect(error).toContain('aspect_ratio');
+    expect(error).toContain('9:16');
+  });
+
+  it('rejects open:false parameters instead of letting the platform drop them', () => {
+    expect(generateParamError({ generate_audio: true }, model)).toContain('generate_audio');
+    expect(generateParamError({ count: 1 }, model)).toContain('count');
+  });
+
+  it('rejects enum values outside the declared options', () => {
+    expect(generateParamError({ aspect_ratio: '2:1' }, model)).toContain('16:9 / 9:16');
+  });
+
+  it('checks number type and range', () => {
+    expect(generateParamError({ duration: '8' }, model)).toContain('数字');
+    expect(generateParamError({ duration: 3 }, model)).toContain('下限 5');
+    expect(generateParamError({ duration: 20 }, model)).toContain('上限 12');
+  });
+
+  it('rejects params when the model declares none or is unknown', () => {
+    expect(generateParamError({ aspect_ratio: '9:16' }, { key: 'plain', capabilities: {} }))
+      .toContain('没有可调参数');
+    expect(generateParamError({ aspect_ratio: '9:16' }, undefined)).toBeNull();
+  });
+});
+
 describe('generateInputError', () => {
   const base = { kind: 'image', op: 't2i', prompt: '一只猫', images: [], paramKeys: [] };
 

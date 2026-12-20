@@ -33,7 +33,7 @@ import type {
   VideoCanvasStats,
   VideoCanvasTask,
 } from '../shared/videoCanvasMedia';
-import type { VideoCanvasModel } from '../shared/videoCanvasModels';
+import type { VideoCanvasModel, VideoCanvasParamField } from '../shared/videoCanvasModels';
 
 /**
  * OAuth 状态库里的 serverId。
@@ -524,6 +524,76 @@ export function generateInputError(input: {
   return null;
 }
 
+/** 一项参数的取值说明，用在报错里让调用方照着改。 */
+function describeParam(name: string, field: VideoCanvasParamField): string {
+  const parts: string[] = [];
+  if (field.type === 'enum' && Array.isArray(field.options) && field.options.length) {
+    parts.push(field.options.map(String).join(' / '));
+  } else if (field.type === 'number') {
+    if (field.min !== undefined || field.max !== undefined) {
+      parts.push(`${field.min ?? '…'}–${field.max ?? '…'}`);
+    }
+  } else if (field.type === 'boolean') {
+    parts.push('true / false');
+  }
+  if (field.default !== undefined) parts.push(`默认 ${String(field.default)}`);
+  return parts.length ? `${name}（${parts.join('，')}）` : name;
+}
+
+/**
+ * 校验生成参数是否被所选模型接受。
+ *
+ * 平台对未知 / 未开放的参数名**静默丢弃**，按默认值跑 —— 2026-12-20 实战：
+ * 传 `ratio=9:16`，模型认的是 `aspect_ratio`，结果 7 段 9:16 的镜头全按默认
+ * 16:9 生成成横屏，积分照扣、产物出来才发现。所以必须在提交前按模型的
+ * `capabilities.params` 拦，把正确参数名当场报出来。
+ */
+export function generateParamError(
+  params: Record<string, unknown>,
+  model: Pick<VideoCanvasModel, 'key' | 'capabilities'> | null | undefined,
+): string | null {
+  const keys = Object.keys(params);
+  if (keys.length === 0 || !model) return null;
+  const declared = model.capabilities?.params ?? {};
+  const openFields = Object.entries(declared).filter(([, field]) => field?.open === true);
+  const usable = openFields.map(([name, field]) => describeParam(name, field)).join('；');
+  const usableHint = openFields.length
+    ? `模型 ${model.key} 可用参数：${usable}（以 \`hamuna vc models --kind <video|image> --json\` 的 capabilities.params 为准）`
+    : `模型 ${model.key} 没有可调参数`;
+
+  const unknown = keys.filter((key) => !(key in declared));
+  if (unknown.length) {
+    return `未知参数 ${unknown.join('、')}：平台会静默丢弃它并按默认值跑。${usableHint}`;
+  }
+  const closed = keys.filter((key) => declared[key]?.open !== true);
+  if (closed.length) {
+    return `参数 ${closed.join('、')} 在模型 ${model.key} 上未开放（open:false），传了不生效。${usableHint}`;
+  }
+  for (const key of keys) {
+    const field = declared[key];
+    const value = params[key];
+    if (field.type === 'enum' && Array.isArray(field.options) && field.options.length) {
+      const ok = field.options.some((option) => String(option) === String(value));
+      if (!ok) {
+        return `参数 ${key}=${JSON.stringify(value)} 不合法，可选：${field.options.map(String).join(' / ')}`;
+      }
+    } else if (field.type === 'number') {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return `参数 ${key} 要数字，收到 ${JSON.stringify(value)}`;
+      }
+      if (typeof field.min === 'number' && value < field.min) {
+        return `参数 ${key}=${value} 小于下限 ${field.min}`;
+      }
+      if (typeof field.max === 'number' && value > field.max) {
+        return `参数 ${key}=${value} 大于上限 ${field.max}`;
+      }
+    } else if (field.type === 'boolean' && typeof value !== 'boolean') {
+      return `参数 ${key} 要 true / false，收到 ${JSON.stringify(value)}`;
+    }
+  }
+  return null;
+}
+
 export interface VideoCanvasCreatedTask {
   id: number;
   status: string;
@@ -583,9 +653,16 @@ export async function createVideoCanvasTask(req: {
     );
   }
 
+  const params = req.params ?? {};
+  if (Object.keys(params).length > 0) {
+    const models = await listVideoCanvasModels(req.kind);
+    const paramError = generateParamError(params, models.find((m) => m.key === model));
+    if (paramError) throw new Error(paramError);
+  }
+
   const input: Record<string, unknown> = { prompt: req.prompt, op: req.op };
   if (req.images?.length) input.images = req.images;
-  Object.assign(input, req.params ?? {});
+  Object.assign(input, params);
 
   // 同一个键重发返回同一个任务、只冻结一次积分。平台列宽 128，内部还会拼
   // `#<序号>` 后缀，所以主动截到 120 —— 超长报错跟真正原因看不出关系。
