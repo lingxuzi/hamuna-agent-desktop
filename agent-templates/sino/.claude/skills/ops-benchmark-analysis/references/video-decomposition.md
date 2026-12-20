@@ -316,7 +316,7 @@ narration: <这一镜要配的旁白>
 | 逐镜事实（storyboard.csv / timeline / shots / 复刻提示词） | `ops/refs/<platform>-<workId>/` | 不进台账 —— `ops add` 没有对应 kind；7 天 TTL |
 | **可复刻模板**（槽位骨架 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md` | 不进 `ops/refs/`（会随 TTL 被清）；格式见 `video-template.md` |
 | 跨条规律（「他每条前 3 秒必出产品」） | `hamuna ops add rule --source benchmark` | 不进 `ops/refs/` —— 那里只放单条的事实 |
-| 值得做的选题（≤3 条） | `hamuna ops add topic --source benchmark` | 见 `SKILL.md`「最近爆款清单」 |
+| 值得做的选题（≤3 条） | `hamuna ops add topic --source benchmark`（先过 `ops-topic/SKILL.md`「自检门」，带 `--selfcheck-file`） | 见 `SKILL.md`「最近爆款清单」 |
 
 **模板和拆解包分开放的理由**：拆解包是 7 天工作底稿，模板是后续选题 / 制作的耐久输入；
 混在一起，一周后 TTL 一清，学到的结构就没了。模板不是新台账集合，不进 `ops/state.json`。

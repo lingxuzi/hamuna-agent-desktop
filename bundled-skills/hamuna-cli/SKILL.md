@@ -317,7 +317,8 @@ hamuna ops add run --platform douyin --goal "找一条能复用的夜间场景" 
     --run-source '{"url":"https://www.xiaohongshu.com/explore/abc","metric":"点赞 1.2w","benchmarkId":"benchmark-1a2b3c4d"}' \
     --conclusion "夜间场景在小红书跑得动，先做一期" --blockedOn "等 form 授权"
 hamuna ops list run                               # 本轮之前各轮：采样日期 · 平台 · 记下几条
-hamuna ops add topic --title "..." --platform douyin --run-id run-1a2b3c4d --angle "..." --source hotspot
+hamuna ops add topic --title "..." --platform douyin --run-id run-1a2b3c4d --angle "..." --source hotspot \
+    --selfcheck-file ops/topics/<slug>.check.json
 
 # 运营方向：每个平台一条，按 platform 定位（不用 --id）
 hamuna ops update direction --platform douyin --brief "想让人记住我们懂露营装备"

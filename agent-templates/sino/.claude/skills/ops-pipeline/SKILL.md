@@ -195,7 +195,7 @@ hamuna ops list topic --json    # 只看选题
 - **进**：方向明确，有素材/规则/热点/对标输入。
 - **做**：判断值不值得做，给出选题记录。
 - **出**：台账里的 topic，带判断依据。
-- **门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。
+- **门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。**Agent 新建选题必须过自检门**：写 `ops/topics/<slug>.check.json`（五道硬门 + 同质取证 + 自我批判四问）、`selfcheck.mjs --stage topic` 退出码 0、落库带 `--selfcheck-file`；缺文件 / 不过 store 直接拒（`ops-topic/SKILL.md`「自检门」）。
 - **Skill**：`ops-topic`
 
 ### 4. Produce — 制作
@@ -203,7 +203,7 @@ hamuna ops list topic --json    # 只看选题
 - **进**：用户确认的 topic（`autoRun` 开着时含主控在自动档落下的 `topic`），或用户明确点名的素材。
 - **做**：按形态出正文/脚本/封面/配图/视频，更新 progress。
 - **出**：内容成品落盘，asset 变 `ready`（或明确阻塞原因）。
-- **门槛**：形态/画幅未定不调付费生成；不伪造完成；未授权时不自己改 `form/formAspect`（开了「允许 Agent 自动定形态」或「自动运营」才放行，见 `05-OPS.md`）。做封面 / 首图前先检测账号封面骨架（`ops/cover-system/spec.md` + 画幅样张 + `自有封面骨架` rule）；缺失时有人在先走重新设计确认，无人值守停 `draft`（见 `../ops-direction/references/cover-skeleton.md`）。
+- **门槛**：形态/画幅未定不调付费生成；不伪造完成；未授权时不自己改 `form/formAspect`（开了「允许 Agent 自动定形态」或「自动运营」才放行，见 `05-OPS.md`）。做封面 / 首图前先检测账号封面骨架（`ops/cover-system/spec.md` + 画幅样张 + `自有封面骨架` rule）；缺失时有人在先走重新设计确认，无人值守停 `draft`（见 `../ops-direction/references/cover-skeleton.md`）。**Agent 首次置素材 `ready` 前**，`ops/assets/<assetId>.plan.json` 的 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含 `platformSpec`）必须全 `pass` 且过时间规则（`selfcheck.mjs --stage plan|ready`）；store 校验不过直接拒（`ops-produce/SKILL.md`「制作自检：三闸落盘」）。
 - **Skill**：`ops-produce`
 
 ### 5. Schedule — 排期
@@ -337,10 +337,10 @@ hamuna ops settings --json       # settings.autoRun 为 true = 这一轮可以�
 1. **复盘结果已经在台账里了** —— 这条任务排在 `sino-daily-review`（10:00）之后，
    直接 `hamuna ops list rule --json` 读今天刚沉淀的规则。**不要自己再跑一遍复盘**：
    两条任务采同一批数据，`reviews` 会被灌成噪声。
-2. `ops-signal` → `ops-topic`：出候选、选一条、落 `topic`。
+2. `ops-signal` → `ops-topic`：出候选、选一条、落 `topic`（先过 `ops-topic/SKILL.md`「自检门」：写 `ops/topics/<slug>.check.json`、跑 `selfcheck.mjs --stage topic`，落库带 `--selfcheck-file`）。
    形态与画幅自己定（「自动运营」已蕴含形态授权，这里不用另开「允许 Agent 自动定形态」；
    被 store 拒了就说明两个开关都没开：按 `ops-produce` 的「无人值守」通则处理 —— 把「两个开关都没开」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不要换写法绕）。
-3. `ops-produce`：按形态出内容。付费生成前照旧看余额；预览硬门在 `autoRun` 下由自审三道闸代点头（`ops-produce/SKILL.md`「无人值守」），拼图自检照做，不等真人确认。
+3. `ops-produce`：按形态出内容。付费生成前照旧看余额；预览硬门在 `autoRun` 下由自审三道闸代点头（`ops-produce/SKILL.md`「无人值守」），拼图自检照做，不等真人确认。置 `ready` 前写 `selfCheck.plan` / `selfCheck.ready`（含 `platformSpec`）并过 `selfcheck.mjs --stage ready`，store 会校验 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`。
 4. `ops-schedule`：写 `scheduledAt`。
 5. `ops-publish`：发出去、回读、按证据写 `published` / `unverified`。
 6. 收尾：`run` 的 `conclusion` / `blockedOn` 回写，汇报写进

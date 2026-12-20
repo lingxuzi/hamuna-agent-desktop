@@ -183,9 +183,15 @@ hamuna ops add topic \
   --run-id run-xxxxxxxx \
   --source hotspot \
   --angle "专业解读：这条里没人说清的一点是…" \
+  --selfcheck-file ops/topics/<slug>.check.json \
   --note "爆发期（2 小时前）/ 热度 A / 关联度高 / 风险：政策相关，已避开 —— 因为…" \
   --ref "https://热榜或原话题链接"
 ```
+
+**落库前先过选题自检门**（`ops-topic/SKILL.md`「自检门」）：写 `ops/topics/<slug>.check.json`
+（五道硬门 verdict + evidence、差异化门 `similarity` 同质取证、`selfCritique` 四问），
+跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`
+退出码 0 再落库。Agent 新建不带 `--selfcheck-file` 会被 store 直接拒。
 
 `--run-id` 就是扫这次热榜那一轮的 id。扫热点必须开一轮（`ops-pipeline` 里建的），
 选题挂不上去，这一轮在面板上就是空的。

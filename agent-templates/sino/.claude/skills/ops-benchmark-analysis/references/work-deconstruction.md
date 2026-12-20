@@ -24,7 +24,7 @@
 | | 回答什么 | 判据 | 落点 | 多久过期 |
 |---|---|---|---|---|
 | **规律** | 他靠什么涨粉 | 拿近 30 天全部作品比（`viral-patterns.md`） | `ops add rule --source benchmark` | 30 天 |
-| **这一条** | 他这条为什么爆 | 只跟这条自己的选题、开头、封面比 | `ops add topic --source benchmark`，`--ref` 用作品链接 | 不按时间过期（作品不会变性质），但他可能已经换赛道 |
+| **这一条** | 他这条为什么爆 | 只跟这条自己的选题、开头、封面比 | `ops add topic --source benchmark`，`--ref` 用作品链接（Agent 落库先过 `ops-topic/SKILL.md`「自检门」，带 `--selfcheck-file`） | 不按时间过期（作品不会变性质），但他可能已经换赛道 |
 
 **先有规律，再拆单条。** 没有规律时拆单条，会拆出一堆「这条钩子好、那条钩子也好」，
 分不清哪个是可复用的公式、哪个是这条的运气。
@@ -121,6 +121,8 @@ Beav 的「形式迁移理解」分三档（形式 / 主题与知识点 / 人设
 ## 五、拆完怎么写进爆款清单
 
 落到 `ops add topic`，`--source benchmark`，`--ref` 用**作品链接**（不是主页）。
+**Agent 新建选题要先过 `ops-topic/SKILL.md`「自检门」**：写 `ops/topics/<slug>.check.json`、
+跑 `selfcheck.mjs --stage topic` 退出码 0，再带 `--selfcheck-file` 落库。
 `--note` 里按这个顺序写，缺哪项就空着、不要编：
 
 ```

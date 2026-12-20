@@ -5049,4 +5049,28 @@ describe('G137 选题 + 制作自检门（2026-12-20）', () => {
     expect(cliSkill).toContain('selfcheck.mjs --stage topic');
     expect(cliSkill).toContain('selfCheck.ready');
   });
+
+  it('会落选题 / 置 ready 的每一层 SOP 入口都指向自检门，命令示例不再漏 flag', () => {
+    const topicEntryPoints = [
+      'ops-signal/references/hot-riding.md',
+      'ops-benchmark-analysis/SKILL.md',
+      'ops-benchmark-analysis/references/work-deconstruction.md',
+      'ops-benchmark-analysis/references/video-decomposition.md',
+      'ops-topic/references/candidate-batch.md',
+      'ops-pipeline/SKILL.md',
+    ];
+    for (const rel of topicEntryPoints) {
+      const text = readFileSync(join(SKILLS_ROOT, rel), 'utf8');
+      expect(text, `${rel} 缺自检门指向`).toContain('自检门');
+      expect(text, `${rel} 缺 --selfcheck-file`).toContain('--selfcheck-file');
+    }
+
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).toContain('selfCheck.plan');
+    expect(pipeline).toContain('selfCheck.ready');
+    expect(pipeline).toContain('selfcheck.mjs --stage topic');
+
+    const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
+    expect(cliSkill).toContain('--selfcheck-file ops/topics/<slug>.check.json');
+  });
 });

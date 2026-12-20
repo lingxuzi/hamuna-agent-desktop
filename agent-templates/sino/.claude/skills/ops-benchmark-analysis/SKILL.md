@@ -286,8 +286,8 @@ hamuna ops add hit --platform douyin \
 | **可复刻视频模板**（槽位骨架 / 节奏 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md`（见 `references/video-template.md`） |
 | **账号级封面设计规范**（骨架 / 文字 / 文案公式 / 色彩 / 画面 / 品牌锤 / 爆款差异 / 可借不可借） | `hamuna ops add rule --source benchmark`，名称 `对标@<账号名> 封面设计规范`（已有则 update，见 `references/cover-design.md`） |
 | **他近期过了门槛的单条作品**（含拆解 + 文案分析） | `hamuna ops add hit ...`（天然键 `(platform, workUrl)`，见上面「爆款抓取」） |
-| 具体能做的选题（他做过、我们没做、且值得做） | `hamuna ops add topic --source benchmark` |
-| **最近爆款清单**（这一轮里真的爆了的那几条作品） | 同上，`ops add topic --source benchmark`，`--ref` 用作品链接 |
+| 具体能做的选题（他做过、我们没做、且值得做） | `hamuna ops add topic --source benchmark`（Agent 落库先过 `ops-topic/SKILL.md`「自检门」，带 `--selfcheck-file`） |
+| **最近爆款清单**（这一轮里真的爆了的那几条作品） | 同上，`ops add topic --source benchmark`，`--ref` 用作品链接，带 `--selfcheck-file` |
 | 我们自己的起号方案（目标 / 节奏 / 支柱 / 前 10 条测试发什么） | 走 `ops-direction` —— **要人点头**（无人值守轮次没有人可问：不自己写方案，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再走 `ops-direction`） |
 
 ### 写 rule
@@ -336,9 +336,16 @@ hamuna ops add topic \
   --run-id run-xxxxxxxx \
   --source benchmark \
   --angle "实测视角：两把椅子收起来只差 2 厘米，后备箱放不放得下差在这一处" \
+  --selfcheck-file ops/topics/<slug>.check.json \
   --ref "https://www.douyin.com/video/xxxxxxxx" \
   --note "对标@露营老张 的爆款选题类型，他的对比类篇均互动是其它类型的 3 倍"
 ```
+
+**落库前先过选题自检门**（`ops-topic/SKILL.md`「自检门」）：对标拆解只提供需求 / 差异化证据，
+五道硬门的 verdict + evidence、差异化门的 `similarity` 同质取证（`queries`、目标平台 + `"web"`、
+`verdict`、`searchedAt`）、`selfCritique` 四问照样要补齐写进 `ops/topics/<slug>.check.json`，
+跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`
+退出码 0 再落库。Agent 新建不带 `--selfcheck-file` 会被 store 直接拒。
 
 `--run-id` 指向拆对标这一轮的 run。拆对标本身就是「开一轮」的一种（P4 / P5 都算），
 所以这一轮应该在 `ops-pipeline` 里已经建好；没建就先建，再回来落选题。

@@ -190,7 +190,7 @@
 - 入库不等于过关：用之前照样过五道门；证据超过 30 天要当轮重新验证。
 - 每轮开题先扫库，有已带痛点和证据的优先拿来；没用上的留库，不落台账、不占 3 个方向名额。
 - 状态只在库里改（待用 / 已用 / 已弃），不写 `ops/state.json`；真落库选题仍走
-  `hamuna ops add topic`。
+  `hamuna ops add topic`，并按 `ops-topic/SKILL.md`「自检门」交 `ops/topics/<slug>.check.json`（`--selfcheck-file`）。
 
 ## 七、这一节不管什么
 
