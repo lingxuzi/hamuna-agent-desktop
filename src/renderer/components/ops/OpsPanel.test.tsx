@@ -76,6 +76,7 @@ function stateWithData(): OpsState {
         publishedAt: null,
         platformWorkId: null,
         progress: 80,
+        prediction: '',
         createdAt: '2026-11-10T00:00:00.000Z',
         updatedAt: '2026-11-11T00:00:00.000Z',
       },

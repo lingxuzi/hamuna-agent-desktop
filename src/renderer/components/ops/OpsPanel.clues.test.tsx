@@ -49,6 +49,7 @@ function stateWithClues(): OpsState {
         publishedAt: '2026-11-10T00:00:00.000Z',
         platformWorkId: null,
         progress: 100,
+        prediction: '',
         createdAt: '2026-11-10T00:00:00.000Z',
         updatedAt: '2026-11-10T00:00:00.000Z',
       },

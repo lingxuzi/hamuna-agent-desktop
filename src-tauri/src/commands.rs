@@ -2502,7 +2502,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // last frame is the next shot's first frame. Without this verb an installed CLI
 // can only do `t2v`, so a storyboard of separate shots cannot be chained and the
 // agent silently falls back to unrelated clips.
-const CLI_VERSION: &str = "102";
+const CLI_VERSION: &str = "106";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2879,7 +2879,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 133: adds `answer-me-with-html` — complex desktop answers render as an inline
 // HTML page via `<answer-page>`; without the bundled skill the agent has no
 // renderer and cannot produce pages at all.
-const SYSTEM_SKILLS_VERSION: &str = "133";
+const SYSTEM_SKILLS_VERSION: &str = "138";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3670,8 +3670,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "102");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "133");
+        assert_eq!(CLI_VERSION, "106");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "138");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

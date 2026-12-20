@@ -51,6 +51,7 @@ function asset(patch: Partial<OpsAsset> & Pick<OpsAsset, 'id'>): OpsAsset {
     publishedAt: null,
     platformWorkId: null,
     progress: 0,
+    prediction: '',
     createdAt: '2026-11-01T09:00:00',
     updatedAt: '2026-11-01T09:00:00',
     ...patch,
@@ -73,6 +74,7 @@ function review(patch: Partial<OpsReview> & Pick<OpsReview, 'id'>): OpsReview {
       completionRate: null,
     },
     note: '',
+    predictionVerdict: null,
     createdAt: '2026-11-10T10:00:00',
     ...patch,
   };

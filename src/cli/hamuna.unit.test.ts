@@ -1501,6 +1501,8 @@ describe('hamuna CLI browser bench-find', () => {
       platform: 'douyin',
       minLikes: 500,
       minFollowers: 1_000_000,
+      maxFollowers: 0,
+      targetFollowers: 0,
       sampleSize: 10,
       topFans: 3,
     });
@@ -1627,6 +1629,25 @@ describe('hamuna CLI browser bench-find', () => {
     ];
     expect(pickTopByFollowers(cards, 3).map((c) => c.nickname)).toEqual(['A', 'B', 'C']);
     expect(pickTopByFollowers(cards, 4).map((c) => c.nickname)).toEqual(['A', 'B', 'C', 'noid']);
+    // 先剔掉超过上限的大号，再取 topN —— 否则同量级的号永远被大号挤出候选池。
+    const big = [
+      { nickname: 'mega', userId: 'm', followerCount: 5_000_000 },
+      { nickname: 'near', userId: 'n', followerCount: 4_000 },
+      { nickname: 'small', userId: 's', followerCount: 300 },
+    ];
+    expect(pickTopByFollowers(big, 1, 10_000).map((c) => c.nickname)).toEqual(['near']);
+    // 给了目标粉丝数时按离它最近排序：区间内不再偏向区间上限。
+    const sameRange = [
+      { nickname: 'high', userId: 'h', followerCount: 24_000 },
+      { nickname: 'close', userId: 'c', followerCount: 8_500 },
+      { nickname: 'low', userId: 'l', followerCount: 4_000 },
+    ];
+    expect(
+      pickTopByFollowers(sameRange, 2, 24_000, 8_000).map((c) => c.nickname),
+    ).toEqual(['close', 'low']);
+    expect(
+      buildRequestBody('browser', 'bench-find', ['x'], { targetFollowers: '8000' }),
+    ).toMatchObject({ targetFollowers: 8000 });
   });
 
   const GATES = { minLikes: 500, minFollowers: 1_000_000, sampleSize: 10 };
@@ -1652,6 +1673,13 @@ describe('hamuna CLI browser bench-find', () => {
     const fewFollowers = judgeCandidate({ ...base, followerCount: 300_000 }, GATES);
     expect(fewFollowers.passes).toBe(false);
     expect(fewFollowers.note).toContain('粉丝 300000');
+
+    const tooManyFollowers = judgeCandidate(
+      { ...base, followerCount: 5_000_000 },
+      { ...GATES, minFollowers: 100_000, maxFollowers: 3_000_000 },
+    );
+    expect(tooManyFollowers.passes).toBe(false);
+    expect(tooManyFollowers.note).toContain('粉丝 5000000 > 3000000');
 
     // 样本不足 = 「没法判」，不是「点赞低」。两者的 note 必须能区分开。
     const thin = judgeCandidate({ ...base, sampleSize: 3 }, GATES);
@@ -2240,6 +2268,30 @@ describe('hamuna CLI operations ledger', () => {
     });
   });
 
+  it('carries the pre-publish prediction and review verdict through to the ledger', () => {
+    // 押注是复盘的锚：flag 没登记进 OPS_FIELDS 会被静默丢掉，台账里永远
+    // 没有可对账的预测，而 store 的 ready 闸门只会报「缺押注」。
+    const asset = buildRequestBody('ops', 'update', ['asset'], {
+      id: 'asset-1',
+      prediction: '说中折叠桌痛点，播放能过中位',
+    }) as { item: Record<string, unknown> };
+    expect(asset.item).toMatchObject({
+      kind: 'asset',
+      id: 'asset-1',
+      prediction: '说中折叠桌痛点，播放能过中位',
+    });
+
+    const review = buildRequestBody('ops', 'update', ['review'], {
+      id: 'review-1',
+      predictionVerdict: 'hit',
+    }) as { item: Record<string, unknown> };
+    expect(review.item).toMatchObject({
+      kind: 'review',
+      id: 'review-1',
+      predictionVerdict: 'hit',
+    });
+  });
+
   it('carries the source-ref through so intake can point back at the raw material', () => {
     // sourceRef is the only pointer from a ledger entry back to the batch of
     // raw files the human dropped in. If it gets dropped here, the produce
@@ -2771,6 +2823,7 @@ describe('hamuna CLI operations ledger', () => {
       expect(() =>
         buildRequestBody('ops', 'add', ['run'], {
           goal: 'x',
+          sampledAt: '2026-12-16T09:00:00+08:00',
           runSource: [JSON.stringify({ title: '只有标题' })],
         }),
       ).toThrow('EXIT');
@@ -2793,7 +2846,11 @@ describe('hamuna CLI operations ledger', () => {
     );
     try {
       expect(() =>
-        buildRequestBody('ops', 'add', ['run'], { goal: 'x', runSource: six }),
+        buildRequestBody('ops', 'add', ['run'], {
+          goal: 'x',
+          sampledAt: '2026-12-16T09:00:00+08:00',
+          runSource: six,
+        }),
       ).toThrow('EXIT');
       const message = err.mock.calls.flat().join('\n');
       expect(message).toContain('at most 5');
@@ -2802,9 +2859,29 @@ describe('hamuna CLI operations ledger', () => {
       err.mockClear();
       const body = buildRequestBody('ops', 'add', ['run'], {
         goal: 'x',
+        sampledAt: '2026-12-16T09:00:00+08:00',
         runSource: six.slice(0, 5),
       }) as { item: Record<string, unknown> };
       expect((body.item.sources as unknown[]).length).toBe(5);
+    } finally {
+      exit.mockRestore();
+      err.mockRestore();
+    }
+  });
+
+  it('refuses a new run without goal or sampledAt', () => {
+    // 这两个字段是 store 侧的必填项；CLI 提前拦，报错落在能看懂的位置。
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('EXIT');
+    }) as never);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() =>
+        buildRequestBody('ops', 'add', ['run'], {}),
+      ).toThrow('EXIT');
+      const message = err.mock.calls.flat().join('\n');
+      expect(message).toContain('--goal');
+      expect(message).toContain('--sampled-at');
     } finally {
       exit.mockRestore();
       err.mockRestore();

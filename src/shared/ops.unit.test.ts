@@ -15,6 +15,7 @@ import {
   OPS_TOPIC_SOURCES,
   OPS_TOPIC_STATUSES,
   SINO_TEMPLATE_ID,
+  allowedFormsForPlatform,
   canPublishFormTo,
   emptyOpsState,
   isOpsAssetStatus,
@@ -189,10 +190,9 @@ describe('形态能不能投这个平台', () => {
     expect(canPublishFormTo(spec('zhihu'), 'text_only')).toBe(true);
   });
 
-  it('图文投不了只收文章的知乎', () => {
-    // 带封面配图的图文在知乎是另一种产物，不能为了"都能发"放宽。
+  it('知乎也收图文（2026-12-19 起知乎允许纯文本或图文）', () => {
     expect(canPublishFormTo(spec('douyin'), 'image_text')).toBe(true);
-    expect(canPublishFormTo(spec('zhihu'), 'image_text')).toBe(false);
+    expect(canPublishFormTo(spec('zhihu'), 'image_text')).toBe(true);
   });
 
   it('视频两档只看平台收不收 video，与画面从哪来无关', () => {
@@ -203,5 +203,22 @@ describe('形态能不能投这个平台', () => {
 
   it('纯图片走图文的通道 —— 平台没有单独的纯图类型', () => {
     expect(mediaKindsForForm('image_only')).toEqual(['image-text']);
+  });
+});
+
+describe('每个平台只做的形态（OPS_PLATFORM_FORMS）', () => {
+  const allowed = (id: Parameters<typeof getSocialPlatformSpec>[0]) =>
+    allowedFormsForPlatform(getSocialPlatformSpec(id));
+
+  it('抖音 / 快手 / 视频号 / B站只做视频两档', () => {
+    for (const id of ['douyin', 'kuaishou', 'weixin-channels', 'bilibili'] as const) {
+      expect(allowed(id).sort()).toEqual(['video_aigc', 'video_clip']);
+    }
+  });
+
+  it('小红书 / 公众号只做图文；知乎做纯文本或图文', () => {
+    expect(allowed('xiaohongshu')).toEqual(['image_text']);
+    expect(allowed('wechat-mp')).toEqual(['image_text']);
+    expect(allowed('zhihu').sort()).toEqual(['image_text', 'text_only']);
   });
 });

@@ -349,7 +349,7 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
   },
   {
     id: 'kuaishou',
-    mediaKinds: ['image-text'],
+    mediaKinds: ['image-text', 'video'],
     creatorHomeUrl: 'https://cp.kuaishou.com/',
     analyticsUrl: 'https://cp.kuaishou.com/article/manage/video',
     source: '只核实了后台首页；发布页与作品列表页待实测。',
@@ -357,7 +357,7 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
   },
   {
     id: 'weixin-channels',
-    mediaKinds: ['image-text'],
+    mediaKinds: ['image-text', 'video'],
     creatorHomeUrl: 'https://channels.weixin.qq.com/',
     publishUrl: 'https://channels.weixin.qq.com/platform/post/create',
     analyticsUrl: 'https://channels.weixin.qq.com/platform',
@@ -366,7 +366,7 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
   },
   {
     id: 'bilibili',
-    mediaKinds: ['image-text'],
+    mediaKinds: ['image-text', 'video'],
     creatorHomeUrl: 'https://member.bilibili.com/',
     publishUrl: 'https://member.bilibili.com/platform/upload/video/frame',
     analyticsUrl: 'https://member.bilibili.com/platform/home',
@@ -375,7 +375,7 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
   },
   {
     id: 'zhihu',
-    mediaKinds: ['article'],
+    mediaKinds: ['article', 'image-text'],
     creatorHomeUrl: 'https://www.zhihu.com/creator',
     source: '只核实了创作中心首页；发布页待实测。',
     verifiedAt: '2026-11-15',

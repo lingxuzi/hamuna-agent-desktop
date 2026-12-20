@@ -30,12 +30,7 @@ vi.mock('@/hooks/useWorkspaceFileService', () => ({
 const WORKSPACE = '/ws/sino';
 const NOW = '2026-11-17T08:00:00.000Z';
 
-/**
- * 一个「已经登录 + 写过方向」的台账。
- *
- * 三步走完会自动派工，而派工的前提是有方向 —— 没有方向，向导会退回第 ② 步，
- * 派工那条路根本走不到。
- */
+/** 一个只登录了小红书账号的台账 —— 向导只剩登录一步。 */
 function stateFixture(): OpsState {
   return {
     ...emptyOpsState(),
@@ -48,25 +43,6 @@ function stateFixture(): OpsState {
         lastCheckedAt: NOW,
         createdAt: NOW,
         updatedAt: NOW,
-      },
-    ],
-    directions: [
-      {
-        id: 'dir-xiaohongshu',
-        platform: 'xiaohongshu',
-        brief: '想让人记住我们是懂露营装备的',
-        positioning: '',
-        audience: '',
-        pillars: [],
-        goal: '',
-        cadence: '',
-        status: 'draft',
-        proposal: null,
-        createdAt: NOW,
-        updatedAt: NOW,
-        finalizedAt: null,
-        lastTouchedBy: null,
-        dispatchedAt: null,
       },
     ],
   };
@@ -113,11 +89,11 @@ describe('运营台向导模式', () => {
     expect(document.querySelector('.ops-steps')).toBeNull();
   });
 
-  it('向导模式的顶栏是三步的步骤条', async () => {
+  it('向导模式的顶栏只剩登录一步', async () => {
     renderPanel({ wizardStep: 'login' });
 
     const steps = document.querySelectorAll('.ops-steps button');
-    expect(steps).toHaveLength(3);
+    expect(steps).toHaveLength(1);
     expect(screen.getByRole('tab', { name: /登录账号/ })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -126,9 +102,9 @@ describe('运营台向导模式', () => {
 
   it('向导派工走普通交接 —— 面板先关，Agent 的提问卡才看得见', async () => {
     const user = userEvent.setup();
-    const { onSendToAgent } = renderPanel({ wizardStep: 'material' });
+    const { onSendToAgent } = renderPanel({ wizardStep: 'login' });
 
-    // 走完第 ③ 步 = 自动派工，人不再点一次「开工」。
+    // 确认关闭向导 = 自动派工，人不再点一次「开工」。
     await user.click(await screen.findByRole('button', { name: '完成，交给 Sino' }));
 
     await waitFor(() => expect(onSendToAgent).toHaveBeenCalled());

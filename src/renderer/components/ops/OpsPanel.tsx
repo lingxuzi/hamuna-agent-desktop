@@ -609,14 +609,13 @@ export default function OpsPanel({
             {t('ops.status.retry')}
           </button>
         </div>
-      ) : inWizard && wizardStep && onWizardStep ? (
+      ) : wizardStep && onWizardStep ? (
         <div className="ops-body" data-ops-pane="wizard">
           <div className="ops-main">
             <OpsWizard
               workspace={workspace}
               state={state}
               step={wizardStep}
-              onStep={onWizardStep}
               onLogin={startLogin}
               // 向导的交接走**同一条**普通交接：面板先关，Agent 的提问卡才看得见。
               // 面板浮在对话区上方，留着它 = 提问卡被盖住，人答不了 —— 那正是

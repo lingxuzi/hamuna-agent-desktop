@@ -3405,12 +3405,36 @@ export function summarizeRecentLikes(
   };
 }
 
-/** 按粉丝降序取前 topN。粉丝未知的排最后，但不剔除 —— 名字仍值得人看一眼。 */
+/**
+ * 取候选池：默认按粉丝降序取前 topN；给了 `targetFollowers > 0` 时按
+ * `|粉丝数 - targetFollowers|` 升序取最近 topN（同距离时粉丝多的在前）。
+ * 粉丝未知的排最后，但不剔除 —— 名字仍值得人看一眼。
+ * `maxFollowers > 0` 时先剔掉粉丝超过上限的卡片：搜索页按粉丝降序时，
+ * 不先剔掉大号，topN 名额会被它们占满，跟自己对标同量级的号永远进不了池子。
+ */
 export function pickTopByFollowers<T extends { followerCount: number | null }>(
   cards: T[],
   topN: number,
+  maxFollowers = 0,
+  targetFollowers = 0,
 ): T[] {
-  return [...cards].sort((a, b) => (b.followerCount ?? -1) - (a.followerCount ?? -1)).slice(0, topN);
+  const eligible =
+    maxFollowers > 0
+      ? cards.filter((c) => c.followerCount === null || c.followerCount <= maxFollowers)
+      : cards;
+  const sorted = [...eligible].sort((a, b) => {
+    if (targetFollowers > 0) {
+      if (a.followerCount === null && b.followerCount === null) return 0;
+      if (a.followerCount === null) return 1;
+      if (b.followerCount === null) return -1;
+      const da = Math.abs(a.followerCount - targetFollowers);
+      const db = Math.abs(b.followerCount - targetFollowers);
+      if (da !== db) return da - db;
+      return b.followerCount - a.followerCount;
+    }
+    return (b.followerCount ?? -1) - (a.followerCount ?? -1);
+  });
+  return sorted.slice(0, topN);
 }
 
 /** 判定两条门槛，填出 `passes` 与 `note`。纯函数。 */
@@ -3425,17 +3449,24 @@ export function judgeCandidate(
     avgLikes: number | null;
     worksScanned: number;
   },
-  gates: { minLikes: number; minFollowers: number; sampleSize: number },
+  gates: { minLikes: number; minFollowers: number; maxFollowers?: number; sampleSize: number },
 ): BenchCandidate {
   // 粉丝数读不到（搜索页卡片没解析出来）当未知，不当作「不足门槛」：
   // 未知和 0 在后面的排序与展示里都不同。
-  const passesFollowers = base.followerCount !== null && base.followerCount >= gates.minFollowers;
+  const hasMax = typeof gates.maxFollowers === 'number' && gates.maxFollowers > 0;
+  const passesFollowers =
+    base.followerCount !== null &&
+    base.followerCount >= gates.minFollowers &&
+    (!hasMax || base.followerCount <= (gates.maxFollowers as number));
   const passesSample = base.sampleSize >= gates.sampleSize;
   const passesLikes = base.avgLikes !== null && base.avgLikes >= gates.minLikes;
   const passes = passesFollowers && passesSample && passesLikes;
   const reasons: string[] = [];
   if (base.followerCount === null) reasons.push('粉丝数未知');
-  else if (!passesFollowers) reasons.push(`粉丝 ${base.followerCount} < ${gates.minFollowers}`);
+  else if (base.followerCount < gates.minFollowers) reasons.push(`粉丝 ${base.followerCount} < ${gates.minFollowers}`);
+  else if (hasMax && base.followerCount > (gates.maxFollowers as number)) {
+    reasons.push(`粉丝 ${base.followerCount} > ${gates.maxFollowers}`);
+  }
   if (!passesSample) reasons.push(`只读到 ${base.sampleSize} 条作品（需 ${gates.sampleSize} 条才能算均值）`);
   if (base.avgLikes === null) reasons.push('点赞均值未知');
   else if (!passesLikes) reasons.push(`最近 ${gates.sampleSize} 条点赞均值 ${base.avgLikes} < ${gates.minLikes}`);
@@ -4089,8 +4120,16 @@ function benchGateLine(gates: BenchGates, platform: BenchPlatformId): string {
     platform === 'xiaohongshu'
       ? '热度只认点赞均值，不写成播放量'
       : '热度只认点赞，抖音 play_count 恒为 0，不写成播放量';
+  const fanRange =
+    gates.maxFollowers > 0
+      ? `${gates.minFollowers}–${gates.maxFollowers}`
+      : `≥${gates.minFollowers}`;
+  const rankNote =
+    gates.targetFollowers > 0
+      ? `按离 ${gates.targetFollowers} 最近取 top${gates.topFans}`
+      : `搜索页取粉丝 top${gates.topFans}`;
   return (
-    `口径：粉丝 ≥${gates.minFollowers}（搜索页取粉丝 top${gates.topFans}）/ ` +
+    `口径：粉丝 ${fanRange}（${rankNote}）/ ` +
     `最近 ${gates.sampleSize} 条作品点赞均值 ≥${gates.minLikes}（${heatNote}）`
   );
 }
@@ -4098,6 +4137,8 @@ function benchGateLine(gates: BenchGates, platform: BenchPlatformId): string {
 interface BenchGates {
   minLikes: number;
   minFollowers: number;
+  maxFollowers: number;
+  targetFollowers: number;
   sampleSize: number;
   topFans: number;
 }
@@ -4119,6 +4160,8 @@ async function runBenchFind(
   const gates: BenchGates = {
     minLikes: Number(body.minLikes),
     minFollowers: Number(body.minFollowers),
+    maxFollowers: Number(body.maxFollowers ?? 0),
+    targetFollowers: Number(body.targetFollowers ?? 0),
     sampleSize: Number(body.sampleSize),
     topFans: Number(body.topFans),
   };
@@ -4152,7 +4195,7 @@ async function runBenchFind(
     if (users.length > 0) break;
   }
 
-  const pool = pickTopByFollowers(users, gates.topFans);
+  const pool = pickTopByFollowers(users, gates.topFans, gates.maxFollowers, gates.targetFollowers);
   if (!pool.length) {
     // 没达人不等于「这个词没有人」：没登录 / 验证码 / 页面还没渲染都会是空。
     // 措辞要让下一轮 Agent 区分「未知」和「没有」。
@@ -4460,6 +4503,8 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'downgradeNote', flag: 'downgradeNote', type: 'text' },
     // 这条成品拿去怎么用。`noteSource` 不进白名单，理由同 material。
     { field: 'note', flag: 'note', type: 'text', fileFlag: 'noteFile' },
+    // 发布前「一句话押注」。置 ready 前必填（store 拒空），发布后冻结。
+    { field: 'prediction', flag: 'prediction', type: 'text', fileFlag: 'predictionFile' },
   ],
   review: [
     { field: 'assetId', flag: 'assetId', type: 'text', required: true },
@@ -4468,6 +4513,8 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'note', flag: 'note', type: 'text' },
     // 一条观众原话：复盘结论的证据常常就是这一句。留原文，长文本走文件。
     { field: 'commentSample', flag: 'commentSample', type: 'text', fileFlag: 'commentSampleFile' },
+    // 发布前押注的对账结果：hit / partial / miss。空 = 还没对账。
+    { field: 'predictionVerdict', flag: 'predictionVerdict', type: 'text' },
     // 曝光量：平台推出去多少次。和播放量是两个口径，点评率靠两者相除。
     { field: 'impressions', flag: 'impressions', type: 'number', group: 'metrics' },
     { field: 'views', flag: 'views', type: 'number', group: 'metrics' },
@@ -4583,8 +4630,10 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
   ],
   run: [
     { field: 'platform', flag: 'platform', type: 'text' },
-    { field: 'goal', flag: 'goal', type: 'text', fileFlag: 'goalFile' },
-    { field: 'sampledAt', flag: 'sampledAt', type: 'text' },
+    // goal / sampledAt 是新建的骨架：没有目标就不知道这一轮要看什么，没有采样
+    // 时刻就分不清输入过期没有。store 同样会拒空，这里提前拦是为了少一次往返。
+    { field: 'goal', flag: 'goal', type: 'text', fileFlag: 'goalFile', required: true },
+    { field: 'sampledAt', flag: 'sampledAt', type: 'text', required: true },
     // 输入快照，每条一个 JSON 对象 `{"url","title","metric","benchmarkId"}`。
     // 用 JSON 而不是 `url|title` 这种分隔串：metric 里常自带 `|` 以外的中文，
     // 而标题里出任何分隔符都会把一条输入劈成两条假记录。
@@ -6676,6 +6725,10 @@ export function buildRequestBody(
         platform,
         minLikes: num('minLikes', 500, 0),
         minFollowers: num('minFollowers', 1_000_000, 0),
+        // 0 = 不设上限，兼容旧调用。
+        maxFollowers: num('maxFollowers', 0, 0),
+        // 0 = 按粉丝降序；传了则按离目标粉丝数最近排序（同量级对标用）。
+        targetFollowers: num('targetFollowers', 0, 0),
         // 样本 0 条算不出均值 → 每个号都会被判「未知」；至少 1 条。
         sampleSize: num('sampleSize', 10, 1),
         topFans: num('topFans', 3, 1),

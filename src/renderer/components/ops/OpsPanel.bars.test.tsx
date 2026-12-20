@@ -72,6 +72,7 @@ function asset(id: string, patch: Partial<OpsState['assets'][number]> = {}) {
     publishedAt: null,
     platformWorkId: null,
     progress: 0,
+    prediction: '',
     createdAt: '2026-11-01T09:00:00.000Z',
     updatedAt: '2026-11-01T09:00:00.000Z',
     ...patch,

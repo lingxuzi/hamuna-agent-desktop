@@ -419,6 +419,12 @@ pub struct OpsAsset {
     /// 制作完成度 0–100。Agent 每次改素材更新一次。
     #[serde(default)]
     pub progress: u32,
+    /// 发布前的一句话押注：这条发出去会怎样、凭什么。
+    ///
+    /// 置 `Ready` 之前必须写；`InDraftBox` / `Published` / `Unverified` 之后
+    /// 冻结，防止拿结果改预测（马后炮）。
+    #[serde(default)]
+    pub prediction: String,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
@@ -451,6 +457,15 @@ pub struct OpsReviewMetrics {
     pub completion_rate: Option<f64>,
 }
 
+/// 发布前押注的复盘对账结果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OpsPredictionVerdict {
+    Hit,
+    Partial,
+    Miss,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpsReview {
@@ -470,6 +485,9 @@ pub struct OpsReview {
     /// 才算证据。留**原文**，不改写。空 = 没留样。
     #[serde(default)]
     pub comment_sample: String,
+    /// 对发布前押注的对账结果。`None` = 还没对账 / 非定论复盘。
+    #[serde(default)]
+    pub prediction_verdict: Option<OpsPredictionVerdict>,
     #[serde(default)]
     pub created_at: String,
 }
@@ -2525,6 +2543,36 @@ fn upsert_asset(
             );
         }
     }
+    // 发布前押注是复盘对账的锚：没有它，后面所有「有效动作 / 无效动作」
+    // 都是看答案编出来的解释。
+    let existing_prediction = existing.map(|old| old.prediction.trim()).unwrap_or("");
+    let prediction_changed = asset.prediction.trim() != existing_prediction;
+    let prediction_frozen = existing.is_some_and(|old| {
+        matches!(
+            old.status,
+            OpsAssetStatus::InDraftBox | OpsAssetStatus::Published | OpsAssetStatus::Unverified
+        )
+    });
+    if prediction_changed && prediction_frozen {
+        return Err(
+            "asset prediction is frozen once it enters draft box / published / unverified \
+             — write the prediction before marking ready"
+                .to_string(),
+        );
+    }
+    if asset.status == OpsAssetStatus::Ready && asset.prediction.trim().is_empty() {
+        // 老台账里已经 ready 且没押注的记录允许继续改进度 / 其它字段，
+        // 但不能由非 ready 新升成无押注的 ready。
+        let legacy_ready_without_prediction =
+            existing.is_some_and(|old| old.status == OpsAssetStatus::Ready);
+        if !legacy_ready_without_prediction {
+            return Err(
+                "asset cannot be marked ready without a one-sentence prediction \
+                 (use --prediction \"...\") — write what you expect and why before publishing"
+                    .to_string(),
+            );
+        }
+    }
     if asset.id.trim().is_empty() {
         asset.id = generate_id("asset");
     }
@@ -3223,12 +3271,25 @@ fn upsert_sku(
 /// `sourceRefs`：老数据不许让整份台账读不出来。
 ///
 /// `kind` 由 [`OpsRunSource`] 的反序列化从 `url` 重算，调用方传什么都会被丢弃。
+///
+/// 新建（不是 update）还有三道门，和 `topic.angle` 一样落在 store 而不是只靠
+/// prompt：谁写都一样，CLI / 管理 API / 测试都逃不掉。
+///
+/// 1. `goal` 与 `sampledAt` 非空 —— 一轮的价值是「当时要拿到什么」「看清输入的
+///    时刻」，缺任何一个都只是一条查不出用途的空记录。老台账里可能有空值，
+///    所以只在真的动了这个字段时校验（新建一律算动了），不按整条记录查。
+/// 2. 上一轮没收尾不许叠新轮（G34）—— 判据只能是 `conclusion` 与 `blockedOn`
+///    都空（run 没有 status 字段）。之前只写在 `ops-pipeline` 里，Agent 照样
+///    叠出两条半成品轮次；现在由 store 拒绝，报错给出上一轮 id 和补写命令。
+/// 3. 只有会产出选题的轮次才该开 run —— 「这一轮会不会出选题」store 判不了，
+///    仍靠 SOP 约束；这里只管字段完整性与不叠轮。
 fn upsert_run(
     state: &mut OpsState,
     patch: serde_json::Map<String, serde_json::Value>,
 ) -> Result<String, String> {
     let id = patch_id(&patch);
     let existing = id.as_deref().and_then(|id| state.runs.iter().find(|run| run.id == id));
+    let creating = existing.is_none();
 
     if let Some(serde_json::Value::Array(values)) = patch.get("sources") {
         if values.len() > OPS_RUN_MAX_SOURCES {
@@ -3257,6 +3318,34 @@ fn upsert_run(
     // 决定面板把它归到哪一栏，写个「抖音」进去等于建了第八个平台。
     if !run.platform.is_empty() {
         check_platform(&run.platform)?;
+    }
+    if creating || patch.contains_key("goal") {
+        if run.goal.trim().is_empty() {
+            return Err(
+                "[ops-store] a run requires a goal — one sentence on what this round set out to produce (e.g. 给干菌子找一条能做的角度). Pass --goal-file goal.md."
+                    .to_string(),
+            );
+        }
+    }
+    if creating || patch.contains_key("sampledAt") {
+        if run.sampled_at.trim().is_empty() {
+            return Err(
+                "[ops-store] a run requires sampledAt — when these inputs were actually seen (ISO 8601), not now. Pass --sampledAt <iso>."
+                    .to_string(),
+            );
+        }
+    }
+    if creating {
+        // 最近一条按 createdAt（与面板 `deriveRunViewList` 的 sampledAt 排序不同，
+        // 这里守的是开轮时刻的先后：谁最后建的谁就是「上一轮」）。
+        if let Some(prev) = state.runs.iter().max_by(|a, b| a.created_at.cmp(&b.created_at)) {
+            if prev.conclusion.trim().is_empty() && prev.blocked_on.trim().is_empty() {
+                return Err(format!(
+                    "[ops-store] previous run {} is unfinished — it has neither conclusion nor blockedOn, and a new run on top of it would mix two rounds' inputs. Close it first: if you know how it ended, write it back (hamuna ops update run --id {} --conclusion-file … / --blocked-on-file …); if you don't and someone is there, ask them whether to continue that run or void it (void = update --conclusion \"作废：…\", never remove the run). If this is production/publishing work on existing topics, reuse that run's id instead of opening a new round — only rounds that produce topics open a run.",
+                    prev.id, prev.id
+                ));
+            }
+        }
     }
     if run.id.trim().is_empty() {
         run.id = generate_id("run");
@@ -3609,6 +3698,7 @@ mod tests {
             published_at: None,
             platform_work_id: None,
             progress: 0,
+            prediction: String::new(),
             downgrade_note: None,
             note: String::new(),
             note_source: None,
@@ -4976,6 +5066,7 @@ mod tests {
             &ws,
             run_upsert(serde_json::json!({
                 "goal": "这周做什么",
+                "sampledAt": "2026-12-16T09:00:00+08:00",
                 "sources": [
                     { "url": "https://www.douyin.com/user/MS4wLjABAAAA", "kind": "work", "title": "菌彩" },
                     { "url": "https://www.douyin.com/video/7300000000000000000", "title": "翻车" }
@@ -4999,6 +5090,7 @@ mod tests {
             &ws,
             run_upsert(serde_json::json!({
                 "goal": "x",
+                "sampledAt": "2026-12-16T09:00:00+08:00",
                 "sources": [{ "url": "https://www.douyin.com/video/1 这条爆了" }]
             })),
         )
@@ -5015,7 +5107,7 @@ mod tests {
             let sources: Vec<_> = (0..n)
                 .map(|i| serde_json::json!({ "url": format!("https://www.douyin.com/hot/{}", i) }))
                 .collect();
-            serde_json::json!({ "goal": "cap", "sources": sources })
+            serde_json::json!({ "goal": "cap", "sampledAt": "2026-12-16T09:00:00+08:00", "sources": sources })
         };
 
         upsert_item(&ws, run_upsert(make(5))).expect("exactly five is fine");
@@ -5031,15 +5123,115 @@ mod tests {
     fn run_platform_is_optional_but_checked_when_present() {
         let ws = make_test_workspace("ops-run-platform");
         // 空平台 = 通盘扫，合法。
-        upsert_item(&ws, run_upsert(serde_json::json!({ "goal": "通盘" })))
-            .expect("platformless run");
+        upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "goal": "通盘", "sampledAt": "2026-12-16T09:00:00+08:00" })),
+        )
+        .expect("platformless run");
 
         let err = upsert_item(
             &ws,
-            run_upsert(serde_json::json!({ "goal": "x", "platform": "抖音" })),
+            run_upsert(serde_json::json!({ "goal": "x", "sampledAt": "2026-12-16T09:00:00+08:00", "platform": "抖音" })),
         )
         .expect_err("中文平台名必须被拒");
         assert!(err.contains("Unknown platform"), "unexpected error: {}", err);
+    }
+
+    #[test]
+    fn run_requires_goal_and_sampled_at() {
+        let ws = make_test_workspace("ops-run-required");
+        let err = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "sampledAt": "2026-12-16T09:00:00+08:00" })),
+        )
+        .expect_err("缺 goal 必须被拒");
+        assert!(err.contains("requires a goal"), "unexpected error: {}", err);
+
+        let err = upsert_item(&ws, run_upsert(serde_json::json!({ "goal": "找角度" })))
+            .expect_err("缺 sampledAt 必须被拒");
+        assert!(err.contains("requires sampledAt"), "unexpected error: {}", err);
+
+        // 显式写空串也不行 —— 必填 = 不能空。update 把必填清回去同样要被拒。
+        let (_, id) = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "goal": "找角度", "sampledAt": "2026-12-16T09:00:00+08:00" })),
+        )
+        .expect("valid run");
+        let err = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "id": id, "goal": "  " })),
+        )
+        .expect_err("update 不能把 goal 清空");
+        assert!(err.contains("requires a goal"), "unexpected error: {}", err);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn new_run_is_rejected_while_previous_run_is_unfinished() {
+        let ws = make_test_workspace("ops-run-unfinished-gate");
+        let (_, first) = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({
+                "goal": "找角度",
+                "sampledAt": "2026-12-16T09:00:00+08:00",
+            })),
+        )
+        .expect("first run");
+
+        let err = upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({
+                "goal": "第二轮",
+                "sampledAt": "2026-12-17T09:00:00+08:00",
+            })),
+        )
+        .expect_err("上一轮没收尾必须被拒");
+        assert!(err.contains(&first), "error should name the unfinished run: {}", err);
+        assert!(err.contains("unfinished"), "unexpected error: {}", err);
+
+        // 补写 conclusion 或 blockedOn 任一就算收尾，之后可以开新轮。
+        upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "id": first, "conclusion": "这一轮没有值得做的选题" })),
+        )
+        .expect("close previous run");
+
+        upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({
+                "goal": "第二轮",
+                "sampledAt": "2026-12-17T09:00:00+08:00",
+            })),
+        )
+        .expect("second run allowed after previous is closed");
+
+        // 只要 blockedOn 非空也算收尾。
+        let (_, second) = {
+            let state = read_state(&ws).expect("read");
+            let id = state
+                .runs
+                .iter()
+                .find(|r| r.goal == "第二轮")
+                .expect("second run")
+                .id
+                .clone();
+            (state, id)
+        };
+        upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({ "id": second, "blockedOn": "等用户补 SKU 卖点" })),
+        )
+        .expect("close via blockedOn");
+        upsert_item(
+            &ws,
+            run_upsert(serde_json::json!({
+                "goal": "第三轮",
+                "sampledAt": "2026-12-18T09:00:00+08:00",
+            })),
+        )
+        .expect("third run allowed after blockedOn is written");
+
+        let _ = fs::remove_dir_all(&ws);
     }
 
     #[test]
@@ -5047,7 +5239,7 @@ mod tests {
         let ws = make_test_workspace("ops-topic-run-id");
         let (_, run_id) = upsert_item(
             &ws,
-            run_upsert(serde_json::json!({ "goal": "找角度" })),
+            run_upsert(serde_json::json!({ "goal": "找角度", "sampledAt": "2026-12-16T09:00:00+08:00" })),
         )
         .expect("run");
 
@@ -5342,6 +5534,73 @@ mod tests {
     }
 
     #[test]
+    fn prediction_is_required_before_ready_and_frozen_after_publish() {
+        let ws = make_test_workspace("ops-asset-prediction");
+        let draft = serde_json::json!({
+            "kind": "asset", "title": "折叠桌", "platform": "douyin"
+        });
+        let item: OpsUpsert = serde_json::from_value(draft).expect("deserialize");
+        let (_, asset_id) = upsert_item(&ws, item).expect("create draft");
+
+        // 没有押注不能置 ready。
+        let no_prediction = serde_json::json!({
+            "kind": "asset", "id": asset_id, "status": "ready"
+        });
+        let item: OpsUpsert = serde_json::from_value(no_prediction).expect("deserialize");
+        let err = upsert_item(&ws, item).expect_err("ready without prediction must fail");
+        assert!(err.contains("prediction"), "unexpected error: {}", err);
+
+        // 写了押注可以置 ready。
+        let with_prediction = serde_json::json!({
+            "kind": "asset", "id": asset_id, "status": "ready",
+            "prediction": "说中折叠桌痛点，播放能过同题材中位"
+        });
+        let item: OpsUpsert = serde_json::from_value(with_prediction).expect("deserialize");
+        let (state, _) = upsert_item(&ws, item).expect("ready with prediction");
+        assert_eq!(state.assets[0].prediction, "说中折叠桌痛点，播放能过同题材中位");
+
+        // 发布（有回读证据）后不许改押注 —— 否则就是看答案编预测。
+        let published = serde_json::json!({
+            "kind": "asset", "id": asset_id, "status": "published",
+            "platformWorkId": "7462xxxxxxxx"
+        });
+        let item: OpsUpsert = serde_json::from_value(published).expect("deserialize");
+        upsert_item(&ws, item).expect("publish with evidence");
+
+        let rewrite = serde_json::json!({
+            "kind": "asset", "id": asset_id, "prediction": "我早就知道会爆"
+        });
+        let item: OpsUpsert = serde_json::from_value(rewrite).expect("deserialize");
+        let err = upsert_item(&ws, item).expect_err("must not rewrite prediction after publish");
+        assert!(err.contains("prediction"), "unexpected error: {}", err);
+
+        // 复盘对账结果落库。
+        let review = serde_json::json!({
+            "kind": "review", "assetId": asset_id, "platform": "douyin",
+            "publishedAt": "2026-11-16T20:00:00+08:00", "predictionVerdict": "miss"
+        });
+        let item: OpsUpsert = serde_json::from_value(review).expect("deserialize");
+        let (state, _) = upsert_item(&ws, item).expect("review with verdict");
+        assert_eq!(
+            state.reviews[0].prediction_verdict,
+            Some(OpsPredictionVerdict::Miss)
+        );
+
+        // 枚举外的值被 serde 拒。
+        let bad = serde_json::json!({
+            "kind": "review", "assetId": asset_id, "platform": "douyin",
+            "publishedAt": "2026-11-16T20:00:00+08:00", "predictionVerdict": "maybe"
+        });
+        let item: OpsUpsert = serde_json::from_value(bad).expect("shape ok");
+        assert!(
+            upsert_item(&ws, item).is_err(),
+            "unknown verdict must be rejected by merge_patch"
+        );
+
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
     fn only_the_user_can_qualify_a_clue() {
         let ws = make_test_workspace("ops-clue-qualified");
         let add = serde_json::json!({
@@ -5475,6 +5734,7 @@ mod tests {
             },
             note: String::new(),
             comment_sample: String::new(),
+            prediction_verdict: None,
             created_at: "2026-11-01T09:00:00".to_string(),
         };
         upsert_item(&ws, upsert(OpsItemKind::Review, &review)).expect("seed");

@@ -294,15 +294,23 @@ hamuna ops add asset --title "标题" --platform douyin --body-file script.md --
     --source-ref ops/assets/imported/2026-11-15/折叠桌批次 \
     --video ops/assets/asset-1a2b3c4d.mp4 \
     --downgrade-note "视频生成返回余额不足，已降级为图文"
+# 发布前一句话押注：置 ready 前必填（store 拒空），发布后冻结不改
+hamuna ops update asset --id asset-1a2b3c4d --status ready --progress 100 \
+    --prediction "说中折叠桌痛点，播放能过同题材中位"
 hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin \
     --published-at 2026-11-10T09:00:00+00:00 --impressions 150000 --views 12000 --likes 300 \
     --comment-sample "这个折叠桌多少钱？"
+# 定论复盘对账发布前押注：hit / partial / miss
+hamuna ops update review --id review-1a2b3c4d --predictionVerdict hit
 hamuna ops add rule --name "开头要有数字" --rule "标题前 3 秒给出数字" --confidence 0.7 \
     --basis inference --sampledCount 3 --sampledAt "2026-11-18T09:30:00+08:00" \
     --gap "只有 3 条样本，没有跨平台对照" \
     --evidence-bar '{"name":"有数字","val":"1.8x","pct":100}'
 
-# 运营轮次：一次「看了什么 → 定下什么」。上一轮开过就带着 id 往下挂选题
+# 运营轮次：一次「看了什么 → 定下什么」。只有会出选题的轮次才开 run；
+# --goal 和 --sampledAt 必填（store 拒空）；上一轮 conclusion/blockedOn 都空时新建会被拒，
+# 先补写结论或问人继续/作废（作废用 update --conclusion，不 remove）。
+# 上一轮开过就带着 id 往下挂选题
 hamuna ops add run --platform douyin --goal "找一条能复用的夜间场景" \
     --sampledAt "2026-12-02T09:10:00+08:00" \
     --run-source '{"url":"https://www.douyin.com/video/7xxxx","title":"出租屋灯光改造","metric":"5633 赞"}' \
@@ -403,7 +411,7 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 
 **`--ref` 每条只放一个 http(s) 链接**，说明文字写 `--note`。store 从链接派生 `kind`（`work` 作品页 / `profile` 主页 / `other` 认不出），写者传什么都覆盖；「URL + 日期 + 一段话」这种老笔记会被拒。读回来按 `sourceRefs[].kind` 判是作品还是主页，不靠猜。
 
-**选题的 `form` / `formAspect` 只有人能写。** `--form image_text|text_only|image_only|video_clip|video_aigc`
+**选题的 `form` / `formAspect` 只有人能写。** `--form image_text|text_only|video_clip|video_aigc`
 是「这一条要做成什么」，`--form-aspect 9:16|1:1|16:9` 是画幅 —— 它们决定这一轮要不要调
 付费生成，所以是**授权凭据**。面板上的「开工」那扇门记人；Agent 这扇门写会被后端挡回来
 （`only the user can set the topic content form`），这是故意的。要改就在面板上改。
@@ -1024,9 +1032,12 @@ hamuna browser download "<上面的 URL>" --output hamuna_files/temp/benchv/clip
 兜底；其它平台未接入就报缺口。拆解已落库主页走 `browser open` + `scroll` + `eval`。
 
 ```bash
-hamuna browser bench-find "野生菌" --workspace <本工作区>   # 抖音，默认：粉丝 top3 / 粉丝 ≥100万 / 最近 10 条点赞均值 ≥500
+hamuna browser bench-find "野生菌" --workspace <本工作区>   # 抖音，默认：粉丝 top3 / 粉丝 ≥100万 / 最近 10 条点赞均值 ≥500；--max-followers 默认 0（不设上限）；--target-followers 默认 0（按粉丝降序，传了按离目标最近排序）
 hamuna browser bench-find "露营" --platform xiaohongshu --workspace <本工作区>
 hamuna browser bench-find "露营" --top-fans 5 --min-followers 500000 --min-likes 1000 --json
+
+# 找同量级号：按自己当前粉丝数给区间（示例：自己 8,000 粉 → 4,000–24,000）
+hamuna browser bench-find "露营" --top-fans 20 --min-followers 4000 --max-followers 24000 --target-followers 8000 --sample-size 30 --workspace <本工作区>
 ```
 
 跑一遍「搜达人 → 粉丝 topN → 逐个开主页 → 算最近 10 条点赞均值」，输出候选表：粉丝数、

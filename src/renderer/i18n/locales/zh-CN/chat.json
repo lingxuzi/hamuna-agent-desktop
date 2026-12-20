@@ -1745,39 +1745,16 @@
       "title": "冷启动引导",
       "exit": "退出引导",
       "defer": "以后再说",
-      "back": "上一步",
-      "next": "下一步",
       "finish": "完成，交给 Sino",
-      "dispatched": "已交给 Sino。Sino 会在对话里问你几个问题，答完就去找对标账号和第一轮选题。",
+      "dispatched": "已交给 Sino。Sino 会在对话里逐条问你，先补全画像和方向，再去找对标账号和第一轮选题。",
       "step": {
-        "login": "登录账号",
-        "direction": "说清方向",
-        "material": "投物料"
+        "login": "登录账号"
       },
       "hint": {
-        "login": "登录只有你能做。逐个平台登录，登录状态只在本工作区有效。",
-        "direction": "每个平台一句原话：你想让人记住这个号是做什么的。",
-        "material": "把宣传资料放进来：图片、视频、产品说明。它们会进 ops/materials，之后按描述挑用。"
-      },
-      "direction": {
-        "saved": "方向已记下",
-        "empty": "先在上面登录一个平台，这一步才有东西可写。",
-        "missing": "先写一句方向，Sino 才知道往哪儿开工。",
-        "placeholder": "想让人记住我们是懂露营装备的，主要讲夜间露营"
-      },
-      "material": {
-        "brief": "产品说明",
-        "briefPlaceholder": "产品名、要观众做的动作、卖点、禁用词、平台",
-        "choose": "选文件",
-        "none": "还没选文件",
-        "chosen": "已选 {{n}} 个文件",
-        "deliver": "投进物料库",
-        "delivered": "物料已投进物料库",
-        "copyFailed": "有文件没投进去：{{reason}}"
+        "login": "登录只有你能做。逐个平台登录，登录状态只在本工作区有效。"
       },
       "dispatch": {
-        "afterMaterial": "冷启动的三件事做完了，下面交给你。\n\n方向原话：\n{{briefs}}\n{{material}}\n按这个顺序做：\n1. 先读 `.claude/rules/03-USER.md`。里面有几项只有我知道 —— 语气、绝对不用的词、格式硬要求、一周几条、什么时候发 —— 逐条问我，我答完你按文件里 `- **…：**` 的形状写回对应行，其余内容别动。\n2. 按 ops-direction 把上面的原话拆成五字段写回台账。\n3. 按 ops-benchmark 找 2–3 个方向相近、规模更大的对标账号。\n4. 按 ops-topic 出第一轮选题。\n5. 用 ops-produce 做稿，用 ops-schedule 排期。**不要发布** —— 发布等我授权。",
-        "material": "物料已经投进 {{dir}}，请按 ops-intake 逐个登记并写清每个文件是什么。"
+        "afterLogin": "冷启动登录做完了，下面交给你。\n\n按这个顺序在对话里逐条问我，不要一次贴一整张表：\n1. 先读 `.claude/rules/03-USER.md`。里面有几项只有我知道 —— 账号名、一句话定位、赛道、差异点、语气、绝对不用的词、格式硬要求、一周几条、其中一周几条视频、什么时候发、各平台内容形式倾向 —— 一次问一项，我答完你按文件里 `- **…：**` 的形状写回对应行，其余内容别动。\n2. 方向：先跑 `hamuna ops list account --json` 看哪些平台已登录。按 ops-direction 的冷启动流程，逐个平台问我「想让人记住这个号是做什么的」，再拆成定位 / 受众 / 栏目 / 目标 / 节奏五字段写回台账。\n   **每个平台的内容形式倾向必须在初始化时 grilling 我**：一次只问一个平台，按 `ops-produce/references/platform-profiles.md` 摆出该平台允许的形态（抖音 / 快手 / 视频号 / B 站只做视频，但要问 `video_aigc` 与 `video_clip` 各占多少；小红书 / 公众号只做图文，问是否接受默认；知乎问 `text_only` 还是 `image_text`）。我答「都行」「你定」不算回答：给出推荐项和一句理由，追问到至少选定一档；仍拒绝就按平台固定形态默认。问到的倾向写进该平台方向的 `--cadence`，并回写 `03-USER.md` 的「各平台内容形式倾向」。\n3. 物料：问我有没有产品图、实拍和卖点。有就指导我放进 `ops/materials/`，再用 ops-intake 逐文件登记并写清每个文件是什么；没有就记下先跳过。\n4. 按 ops-benchmark 找我当前粉丝量级相近、最近 30 天有爆款且有起飞趋势的 2–3 个对标账号（先确认我自己粉丝数），等我点头再落库。\n5. 按 ops-topic 出第一轮选题（先看 `hamuna ops list run --json` 的最近一轮）。\n6. 用 ops-produce 做稿、ops-schedule 排期。**不要发布** —— 发布等我授权。"
       }
     },
     "media": {

@@ -213,6 +213,29 @@ export function canPublishFormTo(spec: SocialPlatformSpec, form: OpsContentForm)
 }
 
 /**
+ * Sino 每个平台只做的形态（内容口径），比平台能力更窄。
+ *
+ * 2026-12-19 用户拍板：抖音 / 快手 / 视频号 / B站只做视频；小红书 / 公众号只做图文；
+ * 知乎做纯文本或图文。视频两档的选法看商业性（见 platform-profiles.md / ops-produce）。
+ * 平台能力仍在 `SOCIAL_PLATFORM_SPECS.mediaKinds`；这里只在「开工」时挡掉不做的形态，
+ * 免得生成完才发现这个号根本不做这个平台的那一档。
+ */
+export const OPS_PLATFORM_FORMS: Record<SocialPlatformId, readonly OpsContentForm[]> = {
+  douyin: ['video_clip', 'video_aigc'],
+  xiaohongshu: ['image_text'],
+  kuaishou: ['video_clip', 'video_aigc'],
+  'weixin-channels': ['video_clip', 'video_aigc'],
+  bilibili: ['video_clip', 'video_aigc'],
+  zhihu: ['text_only', 'image_text'],
+  'wechat-mp': ['image_text'],
+};
+
+/** 这个平台「我们做」且「平台收」的形态。开工面板只从这里选。 */
+export function allowedFormsForPlatform(spec: SocialPlatformSpec): OpsContentForm[] {
+  return OPS_PLATFORM_FORMS[spec.id].filter((form) => canPublishFormTo(spec, form));
+}
+
+/**
  * 素材状态：草稿 → 定稿 →（平台草稿已建 →）（已投放 | 未核实）。
  *
  * `in_draft_box` = 平台草稿箱里已经有这条内容的草稿（回读草稿箱确认过），
@@ -468,6 +491,14 @@ export interface OpsAsset {
   platformWorkId: string | null;
   /** 制作完成度 0–100。Agent 每次改素材更新一次。 */
   progress: number;
+  /**
+   * 发布前的「一句话押注」：这条发出去之后会怎样、凭什么。
+   *
+   * **必须在置 `ready` 之前写下，发布后冻结。** 没有它，复盘看到的永远是
+   * 「事后解释」，规则置信度也没法对账。Rust store 在置 `ready` 时拒绝空值，
+   * 在 `in_draft_box` / `published` / `unverified` 之后拒绝修改。
+   */
+  prediction: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -491,6 +522,24 @@ export interface OpsReviewMetrics {
   completionRate: number | null;
 }
 
+/**
+ * 发布前押注的复盘对账结果。
+ *
+ * - `hit` — 数据兑现了押注。
+ * - `partial` — 方向对或部分兑现，量级 / 程度没到。
+ * - `miss` — 没兑现。
+ */
+export type OpsPredictionVerdict = 'hit' | 'partial' | 'miss';
+
+export const OPS_PREDICTION_VERDICTS: readonly OpsPredictionVerdict[] = [
+  'hit',
+  'partial',
+  'miss',
+];
+
+export const isOpsPredictionVerdict = (value: unknown): value is OpsPredictionVerdict =>
+  isOneOf(value, OPS_PREDICTION_VERDICTS);
+
 /** 一条复盘：已投放素材的表现 + 人工结论。 */
 export interface OpsReview {
   id: string;
@@ -507,6 +556,11 @@ export interface OpsReview {
    * 空 = 这次没留样。
    */
   commentSample?: string;
+  /**
+   * 这条复盘对发布前押注的对账结果。空 = 还没对账 / 这条不是定论复盘。
+   * 在定论（+7d）那条复盘上写，和 `asset.prediction` 一起构成绩效证据。
+   */
+  predictionVerdict?: OpsPredictionVerdict | null;
   createdAt: string;
 }
 

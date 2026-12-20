@@ -22,7 +22,7 @@ import type {
   OpsSku,
   OpsTopic,
 } from '../../../shared/ops';
-import { OPS_ASPECTS, canPublishFormTo } from '../../../shared/ops';
+import { OPS_ASPECTS, allowedFormsForPlatform } from '../../../shared/ops';
 import { useCloseLayer } from '@/hooks/useCloseLayer';
 import OverlayBackdrop from '@/components/OverlayBackdrop';
 import CustomSelect from '@/components/CustomSelect';
@@ -265,7 +265,6 @@ export function TopicForm({
  */
 const FORM_OPTIONS: readonly OpsContentForm[] = [
   'image_text',
-  'image_only',
   'video_aigc',
   'video_clip',
   'text_only',
@@ -279,7 +278,6 @@ const FORM_OPTIONS: readonly OpsContentForm[] = [
  */
 const FORM_NEEDS_ASPECT: readonly OpsContentForm[] = [
   'image_text',
-  'image_only',
   'video_aigc',
   'video_clip',
 ];
@@ -305,15 +303,16 @@ export function TopicStartForm({
 }) {
   const { t } = useTranslation('chat');
   const spec = getSocialPlatformSpec(topic.platform);
+  const allowed = allowedFormsForPlatform(spec);
   const [form, setForm] = useState<OpsContentForm>(
-    () => FORM_OPTIONS.find((opt) => canPublishFormTo(spec, opt)) ?? 'image_text',
+    () => FORM_OPTIONS.find((opt) => allowed.includes(opt)) ?? 'image_text',
   );
   const [aspect, setAspect] = useState<OpsAspect | null>(null);
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' });
 
   const needsAspect = FORM_NEEDS_ASPECT.includes(form);
   /** 这个平台收不收这种形态。收不了就不让开工 —— 生成完才发现发不出去等于白花钱。 */
-  const platformTakesForm = canPublishFormTo(spec, form);
+  const platformTakesForm = allowed.includes(form);
   const canSubmit =
     submit.phase !== 'submitting' &&
     platformTakesForm &&
@@ -363,7 +362,7 @@ export function TopicStartForm({
       <Group label={t('ops.form.start.form')}>
         <div className="ops-choice" role="radiogroup" aria-label={t('ops.form.start.form')}>
           {FORM_OPTIONS.map((opt) => {
-            const unsupported = !canPublishFormTo(spec, opt);
+            const unsupported = !allowed.includes(opt);
             return (
               <button
                 key={opt}

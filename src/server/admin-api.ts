@@ -2302,7 +2302,9 @@ Options:
   --password-stdin           Read the password from stdin (for 'login')
   --session <id>             Target a specific Chat session's browser
   --top-fans <n>             bench-find: 取粉丝前几名（默认 3）
-  --min-followers <n>        bench-find: 粉丝数门槛（默认 1000000）
+  --min-followers <n>        bench-find: 粉丝数下限（默认 1000000）
+  --max-followers <n>        bench-find: 粉丝数上限（默认 0 = 不设上限）
+  --target-followers <n>     bench-find: 目标粉丝数；传了按离它最近排序取 topN（默认 0 = 按粉丝降序）
   --min-likes <n>            bench-find: 最近 N 条点赞均值门槛（默认 500）
   --sample-size <n>          bench-find: 算均值的作品条数（默认 10）
   --all                      snapshot: include off-screen nodes (costlier)
@@ -2733,12 +2735,13 @@ Clue fields (a comment under one of our own posts):
 Run fields (one operating round — what it looked at, what it decided):
   --platform <id>              Platform this round targeted. Omit for a
                                cross-platform sweep; there is no default.
-  --goal <text>                One sentence: what this round set out to do
+  --goal <text>                Required on add. One sentence: what this round
+                               set out to do. Empty is rejected by the store.
   --goalFile <path>            Read the goal from a local text file instead
-  --sampledAt <iso>            When the inputs were actually seen. Separate
-                               from createdAt: back-filling an old round makes
-                               the two differ, and only this one says whether
-                               the inputs are already stale.
+  --sampledAt <iso>            Required on add. When the inputs were actually
+                               seen. Separate from createdAt: back-filling an
+                               old round makes the two differ, and only this
+                               one says whether the inputs are already stale.
   --run-source <json>          One input snapshot: {"url":"https://...",
                                "title":"...","metric":"5633 赞","benchmarkId":"..."}
                                (repeatable, AT MOST 5 per run). Keep the
@@ -2761,6 +2764,15 @@ Run fields (one operating round — what it looked at, what it decided):
   second source of truth that drifts as soon as a topic is re-mounted or
   deleted. Its 'sources' are evidence of what was on the page at sampledAt —
   not a brief cache to reuse next round; trend lists refresh every few minutes.
+
+  Only rounds that produce topics open a run. Production / scheduling /
+  publishing continuations reuse the existing run id.
+
+  Adding a run is rejected while the latest previous run (by createdAt) is
+  unfinished — it has neither conclusion nor blockedOn. Close it first: write
+  back what you know (update --conclusion / --blockedOn), or ask the user
+  whether to continue that run or void it (void = update --conclusion
+  "作废：…", never remove the run).
 
 Options:
   --workspace <path>           Target another workspace (default: this session's)

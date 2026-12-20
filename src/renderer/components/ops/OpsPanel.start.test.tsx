@@ -31,7 +31,7 @@ vi.mock('@/utils/tauriListen', () => ({ listenWithCleanup: mocks.listenWithClean
 
 const WORKSPACE = '/ws/sino';
 
-function stateWithIdeaTopic(platform: 'xiaohongshu' | 'douyin' = 'xiaohongshu'): OpsState {
+function stateWithIdeaTopic(platform: 'xiaohongshu' | 'douyin' | 'zhihu' = 'xiaohongshu'): OpsState {
   return {
     ...emptyOpsState(),
     topics: [
@@ -155,6 +155,7 @@ describe('选题开工', () => {
           downgradeNote: '',
           status: 'draft' as const,
           progress: 0,
+          prediction: '',
           scheduledAt: null,
           publishedAt: null,
           platformWorkId: null,
@@ -181,7 +182,8 @@ describe('选题开工', () => {
 
   it('纯文字不问画幅', async () => {
     const user = userEvent.setup();
-    mocks.invoke.mockResolvedValue(stateWithIdeaTopic());
+    // 知乎允许纯文本（小红书 2026-12-19 起只做图文）。
+    mocks.invoke.mockResolvedValue(stateWithIdeaTopic('zhihu'));
     renderPanel();
     await openTopicDomain();
 
@@ -202,7 +204,7 @@ describe('选题开工', () => {
   it('平台收不了的形态标成不可用，也不让开工', async () => {
     const user = userEvent.setup();
     const onSendToAgent = vi.fn();
-    // 小红书只收图文。选视频等于做一批发不出去的素材。
+    // 小红书只做图文。选别的形态等于做一批发不出去的素材。
     mocks.invoke.mockResolvedValue(stateWithIdeaTopic('xiaohongshu'));
     renderPanel(onSendToAgent);
     await openTopicDomain();
@@ -212,8 +214,8 @@ describe('选题开工', () => {
 
     const video = screen.getByRole('radio', { name: /视频 · 按产品生成/ });
     expect(video).toHaveAttribute('aria-disabled', 'true');
-    // 两档视频（按产品生成 / 剪真实素材）小红书都收不了 —— 各一条提示。
-    expect(screen.getAllByText('小红书发不了这种形态')).toHaveLength(2);
+    // 小红书只做图文，另外三档都不可用 —— 各一条提示。
+    expect(screen.getAllByText('小红书发不了这种形态')).toHaveLength(3);
     expect(
       screen.getByRole('radio', { name: /图文/ }),
     ).toHaveAttribute('aria-disabled', 'false');
@@ -229,7 +231,7 @@ describe('选题开工', () => {
   it('剪辑已有素材那一档在面板上可选，且要问画幅', async () => {
     // 这一档以前被撤掉，因为整条链路没有剪辑能力。现在有 huashu-art-motion
     // 的代码渲染接它，所以必须能选到 —— 少一档就是让「用档案影像剪一支」
-    // 的选题做不了。
+    // 的选题做不了。抖音只做视频：两档视频可选，其余两档置灰。
     const user = userEvent.setup();
     mocks.invoke.mockResolvedValue(stateWithIdeaTopic('douyin'));
     renderPanel();
@@ -240,9 +242,12 @@ describe('选题开工', () => {
 
     const clip = screen.getByRole('radio', { name: /剪真实素材/ });
     expect(clip).toHaveAttribute('aria-disabled', 'false');
-    // 其余四档也都在。
-    for (const name of [/图文/, /纯图片/, /纯文字/, /按产品生成/]) {
-      expect(screen.getByRole('radio', { name }), String(name)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /按产品生成/ })).toHaveAttribute('aria-disabled', 'false');
+    for (const name of [/图文/, /纯文字/]) {
+      expect(screen.getByRole('radio', { name }), String(name)).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     }
 
     await user.click(clip);

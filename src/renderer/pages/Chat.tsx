@@ -1062,7 +1062,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   //
   // **判据看实际状态**（登录 / 原话 / 画像三件一件没做），而不只看项目配置里
   // 的 `sinoOnboardedAt`：那个标记只说明「用户点过以后再说」。用户也可能没点过
-  // 向导，却自己在运营台登录了账号 —— 那时候照样弹一次三步向导就是纯粹的骚扰。
+  // 向导，却自己在运营台登录了账号 —— 那时候照样弹一次冷启动向导就是纯粹的骚扰。
   // 标记本身是 App 级的一次性体验状态（跟 `hiddenAt` / `archivedAt` 同类），
   // 不是工作区内容 —— 工作区里的文件属于用户和 Agent，不该替 App 记 UX 状态。
   useEffect(() => {
@@ -4313,7 +4313,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
    * 切向导步骤。传 `undefined` = 退出向导，回到台账。
    *
    * 退出向导 ≠ 引导过了。顶栏的「回到台账」只是把面板换成台账视图，用户
-   * 可能只是先看一眼账。只有明确点了「以后再说」或走完三步才记标记 —— 把
+   * 可能只是先看一眼账。只有明确点了「以后再说」或确认完成才记标记 —— 把
    * 「关掉面板」也算成「以后再说」，那个按钮就没有意义了。
    */
   const handleWizardStep = useCallback((step: OpsWizardStep | undefined) => {
@@ -4338,7 +4338,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
    * 「以后再说」：记下引导标记（下次冷启动不再自动弹），关掉面板。
    *
    * 这是冷启动向导唯一的逃生阀。没有它，一个还没开始经营的工作区会在每次
-   * 进对话时都弹一次三步向导 —— 弹得越勤，越没人愿意点开。
+   * 进对话时都弹一次冷启动向导 —— 弹得越勤，越没人愿意点开。
    */
   const handleWizardDefer = useCallback(() => {
     setOpsWizardStep(undefined);
