@@ -48,13 +48,16 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 这么选」固定下来。七天后再看台账，没它就只剩一串 `sourceRefs` 链接 —— 热榜几分钟一刷，
 点开已经是另一个东西。
 
-**只在真正开一轮时建 run。** 扫热点出选题（P4）、冷启动定方向（P5）是开一轮；把已排期的
-发出去、把做好的素材排上（P0–P3）是接着干已有的活，不新开。给每段操作都套一张 run，
-台账里会堆满一条选题都没有的轮次，面板第一屏全被它们占掉。
+**只有会出选题的轮次才开 run。** 扫热点出选题（P4）、对标拆解出选题、冷启动定方向出选题（P5）
+是开一轮；把已排期的发出去、把做好的素材排上（P0–P3）是接着干已有的活，不新开。给每段操作
+都套一张 run，台账里会堆满一条选题都没有的轮次，面板第一屏全被它们占掉。
+**新建 run 必须带 `--goal` 和 `--sampledAt`**（store 会拒空）：没有目标就不知道这一轮要看
+什么，没有采样时刻就分不清输入过期没有。
 
 **开新轮之前先看上一条收没收尾。** `hamuna ops list run --json` 取 `createdAt` 最新的一条：
 `conclusion` 与 `blockedOn` 都空 = 它既没写结论也没交代停在哪，这一轮烂尾了。
 在它上面叠一轮新的，两轮的「看过什么」会混在一起，而台账上看不出哪一轮是废的。
+**store 会直接拒新建**，报错里带着上一条的 id 和处理办法 —— 不要在它上面硬开。
 
 三种处理，按「知不知道上一轮怎么结束的」分，不按新旧分：
 
@@ -124,7 +127,7 @@ hamuna ops update run --id run-xxxxxxxx --conclusion-file conclusion.md --blocke
 > **run 没有阶段字段，也没有 `--stage`。** 走到哪由产出反推（`topic.runId` → 素材 →
 > 排期 → 发布 → 复盘）。写一份就是第二份真相，改挂子项时两边必然漂移。
 >
-> **`conclusion` 是方案草稿，不是 `form` 的后门。** `form` / `formAspect` 缺省仍只有人能写（开了「允许 Agent 自动定形态」才放行），
+> **`conclusion` 是方案草稿，不是 `form` 的后门。** `form` / `formAspect` 缺省仍只有人能写（开了「允许 Agent 自动定形态」**或「自动运营」（`settings.autoRun`，它蕴含形态授权）** 才放行），
 > store 会挡住 Agent 的写入。
 
 ## 先看现场，再决定动作
@@ -149,8 +152,8 @@ hamuna ops list topic --json    # 只看选题
 
 | 优先级 | 信号 | 动作 | 交给 |
 |---|---|---|---|
-| P0 | 有 `ready` 且 `scheduledAt` 已过，且用户看得见浏览器页面（Chat 分屏在前台 / 采集器被接管到板上）、用户明确要求发布 | 走发布 | `ops-publish` |
-| P0 | 有 `ready` 且 `scheduledAt` 已过，但没人在看页面 / 用户没点头 | **只提醒，不发布** | 向用户报告，等确认 |
+| P0 | 有 `ready` 且 `scheduledAt` 已过，且用户看得见浏览器页面（Chat 分屏在前台 / 采集器被接管到板上，`surface:` 显示 `user can see it`）；或本工作区 `settings.autoRun` 为 `true`（不管有没有人看；`autoRun` 只放行「有人在看」，平台「允许自动发布」审批闸仍要设置页开着，我读不到，卡审批就停下写 memory 报人，见自动档引用块） | 走发布 | `ops-publish` |
+| P0 | 有 `ready` 且 `scheduledAt` 已过，但没人在看页面（`settings.autoRun` 为 `false` 时） | **只提醒，不发布** | 向用户报告，等页面亮出来 |
 | P1 | 有已投放素材缺复盘（投放后有数据窗口） | 补复盘 | `ops-review` |
 | P2 | 有 `planned` 选题或用户点名要做的素材 | 做素材 | `ops-produce` |
 | P3 | 有 `ready` 但没排期 | 排期 | `ops-schedule` |
@@ -173,7 +176,7 @@ hamuna ops list topic --json    # 只看选题
 ### 1. Intake — 物料入库
 
 - **进**：`ops/materials/` 里有文件还没登记，或登记了但没描述。
-- **做**：一个文件一条 `material`，写清「这是什么」；判不出的留空并问人。
+- **做**：一个文件一条 `material`，写清「这是什么」；判不出的留空并问人（无人值守轮次没有人可问：照 `ops-intake/SKILL.md` 的「只在有人在场时扫」不扫不猜，把文件名写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。
 - **出**：台账里每个物料文件都有记录，Agent 挑素材时有依据。
 - **不做**：不建 `asset`（那是成品，`ops-produce` 的事），不搬文件。
 - **交接**：入库完成后回到主控；是否立刻做选题看用户意图和方向是否清楚。
@@ -184,7 +187,7 @@ hamuna ops list topic --json    # 只看选题
 - **进**：用户给了模糊方向、账号冷启动、或现有方向缺数据支撑。
 - **做**：方向拆解、阶段打法、对标候选与拆解。
 - **出**：`directions` / `benchmarks` / 可复用 `rules` / 候选 `topics`。
-- **门槛**：候选对标、方向修订、起号打法要让用户确认后再落“生效”状态；候选可先落库但要标清状态。
+- **门槛**：候选对标、方向修订、起号打法要让用户确认后再落“生效”状态；候选可先落库但要标清状态（无人值守轮次没有人可问：不落“生效”状态，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）。
 - **Skill**：`ops-direction`、`ops-benchmark`、`ops-benchmark-analysis`
 
 ### 3. Topic — 选题
@@ -192,15 +195,15 @@ hamuna ops list topic --json    # 只看选题
 - **进**：方向明确，有素材/规则/热点/对标输入。
 - **做**：判断值不值得做，给出选题记录。
 - **出**：台账里的 topic，带判断依据。
-- **门槛**：不写正文、不画封面、不改已有选题状态。用户点头后才进入制作。
+- **门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。
 - **Skill**：`ops-topic`
 
 ### 4. Produce — 制作
 
-- **进**：用户确认的 topic，或用户明确点名的素材。
+- **进**：用户确认的 topic（`autoRun` 开着时含主控在自动档落下的 `topic`），或用户明确点名的素材。
 - **做**：按形态出正文/脚本/封面/配图/视频，更新 progress。
 - **出**：内容成品落盘，asset 变 `ready`（或明确阻塞原因）。
-- **门槛**：形态/画幅未定不调付费生成；不伪造完成；不自己改 `form/formAspect`。
+- **门槛**：形态/画幅未定不调付费生成；不伪造完成；未授权时不自己改 `form/formAspect`（开了「允许 Agent 自动定形态」或「自动运营」才放行，见 `05-OPS.md`）。
 - **Skill**：`ops-produce`
 
 ### 5. Schedule — 排期
@@ -208,19 +211,19 @@ hamuna ops list topic --json    # 只看选题
 - **进**：`ready` 素材，用户给了时间或要求排期建议。
 - **做**：写 `scheduledAt` / `platform`。
 - **出**：素材有明确投放时间和平台。
-- **门槛**：排期不是发布。不要写“到点自动发布”。
+- **门槛**：排期不是发布。`autoRun` 没开时不要写「到点自动发布」；开了则由到点的心跳 / 定时任务按 Publish 门槛无人值守发（平台「允许自动发布」未开时会卡审批，见「自动档」引用块）。
 - **Skill**：`ops-schedule`
 
 ### 6. Publish — 发布
 
-- **进**：`ready` + `scheduledAt` 到点 + 下面**任一**：有人看得见那个页面（`hamuna browser status` 的 `surface:` 显示 `user can see it`）且用户同意本次发布；**或** `hamuna ops settings --json` 里 `settings.autoRun` 为 `true`（本工作区已授权无人值守发布）。
+- **进**：`ready` + `scheduledAt` 到点 + 下面**任一**：有人看得见那个页面（`hamuna browser status` 的 `surface:` 显示 `user can see it`）；**或** `hamuna ops settings --json` 里 `settings.autoRun` 为 `true`（本工作区已授权无人值守发布；发布那步仍要设置页该平台开「允许自动发布」，`autoRun` 不放开平台审批闸，见「自动档」引用块）。
 - **做**：通过 `hamuna browser publish` 发布并回读核实。
 - **出**：`published`（有回读证据）或 `unverified`（发出但核实失败）。
 - **硬门槛**：
   - 只有 `hamuna browser publish` 是合法发布动作。
   - 没人看得见那个页面就不发布（**除非**本工作区的 `autoRun` 已开）。采集器还藏着、或板子被收起，都算看不见 —— 那是「请用户接管到采集器板」，不是终点。
   - 没有回读证据不写 `published`。
-  - 心跳、定时任务、无人值守流程**在没开「自动运营」开关时**不能替用户点击发布；开了则视为事先授权（见「心跳 / 定时任务 / 无人值守」两档）。
+  - 心跳、定时任务、无人值守流程**在没开「自动运营」开关时**，只有 `surface:` 显示 `user can see it`（有人正看着那个页面）才能发布，否则只能提醒；开了则视为事先授权、无人看也能发（见「心跳 / 定时任务 / 无人值守」两档）。**平台「允许自动发布」审批闸不归 `autoRun` 管**：没开时无人值守会卡审批，停下写 memory 报人。
   - 一轮只发当前确认的那条，不顺手批量发。
 - **Skill**：`ops-publish`
 
@@ -238,7 +241,7 @@ hamuna ops list topic --json    # 只看选题
 
 | 对象 | 关键状态/字段 | 谁能推进 | 说明 |
 |---|---|---|---|
-| Topic | 选题记录、状态 | 用户确认进入制作；Agent 不擅自改状态语义 | 选题是决策记录，不是成品 |
+| Topic | 选题记录、状态 | 有人交互时用户确认进入制作，`autoRun` 开着时主控按 `ops-topic` 落 `topic` 直接进制作；Agent 不擅自改状态语义 | 选题是决策记录，不是成品 |
 | Asset | `draft` / `ready` / `in_draft_box` / `published` / `unverified` / `failed`（只有这六个） | 子 skill 按规则通过 CLI 更新 | `ready` 只表示可投放，不表示已投放；`in_draft_box` 只表示平台草稿箱已有、等人群发；`failed` 只用于制作阶段 |
 | Schedule | `scheduledAt`, `platform` | `ops-schedule` | 到点是触发提醒条件，不是发布完成 |
 | Review | `reviews` / `clues` / `rules` | `ops-review` | 规则要带采样/置信度/过期意识 |
@@ -246,8 +249,8 @@ hamuna ops list topic --json    # 只看选题
 用户检查点默认保留在这些地方：
 
 - 方向/对标候选：人点头才当作生效依据。
-- 选题：人选了才做。
-- 发布：人明确同意、且有人看得见那个页面才发。
+- 选题：有人交互时人选了才做；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。
+- 发布：人明确同意、且有人看得见那个页面才发；或本工作区 `autoRun` 已开着（`hamuna ops settings --json` 的 `settings.autoRun: true`），到点无人值守发（仍要设置页该平台开了「允许自动发布」，否则卡审批，见「自动档」引用块）。
 - 方向修订：有数据才提，没数据不提。
 
 ## 调度策略
@@ -276,32 +279,41 @@ hamuna ops settings --json       # settings.autoRun 为 true = 这一轮可以�
 
 #### 保守档（开关没开）
 
-无人值守只能做**低风险巡检和提醒**，不能假装有人类在场。
+无人值守只能做**低风险巡检和提醒**，不能假装有人类在场；唯一例外是有人正看着页面
+（`surface:` 显示 `user can see it`）时照常发布到点素材（见 `HEARTBEAT.md` 第 1 节）。
 
 允许：
 
 - 扫台账，发现到点未发、待复盘、缺选题。
 - 生成简短提醒，写入用户可见的汇报。
 - 做不依赖浏览器可见性的只读分析或台账查询。
+- `surface:` 显示 `user can see it` 时，按 `ops-publish` 发布到点素材。
 
 禁止：
 
-- 发布、点浏览器发布按钮、登录账号、改账号设置。
+- 在 `surface:` 不是 `user can see it` 时发布、点浏览器发布按钮、登录账号、改账号设置。
 - 绕过 `hamuna browser publish`。
 - 把“到点了”说成“已发布”。
 - 在没人在看页面时尝试发布后静默失败。
 
-如果发现 `ready && scheduledAt <= now`：
+如果发现 `ready && scheduledAt <= now`：先看 `surface:`，显示 `user can see it` 就照常走
+`ops-publish`；否则报告：
 
 ```text
 有素材到点：<asset> / <platform> / <scheduledAt>。
 当前没人在看那个页面，不能代发。
-需要你把这一条亮出来（托盘 → 采集器接管，或打开 Chat 分屏）并确认后，我再走 ops-publish。
+需要你把这一条亮出来（托盘 → 采集器接管，或打开 Chat 分屏），我再走 ops-publish。
 ```
 
 #### 自动档（开关已开）
 
 用户事先授权了这一轮**不需要人确认**。可以一路做到发布，但下面每一条都照旧：
+
+> **`autoRun` 不等于平台自动发布授权。** 它放开的是「必须有人在屏幕前」和形态授权；
+> `browser publish` 仍有自己的审批闸：设置页给这个平台开了「允许自动发布」才不弹确认
+> （我读不到这个开关，CLI 没有入口）。没开时无人值守没人点审批，卡到超时 —— 撞上就停下，
+> 把「请到设置页给 <平台> 打开『允许自动发布』」写进当天 memory 和轮次汇报，不重试、
+> 不用 `click` 绕过。
 
 - **发布仍然只走 `hamuna browser publish`。** 开关放开的是「必须有人在屏幕前」，
   不是「换条通道」。`click` 点按钮依然是被封掉的做法。
@@ -317,7 +329,7 @@ hamuna ops settings --json       # settings.autoRun 为 true = 这一轮可以�
 `memory/YYYY-MM-DD.md` 和汇报里**，不要自作主张扣下不发。替用户改主意需要
 人的授权，这个开关没给。
 
-#### 完整一轮怎么走
+#### 无人值守完整一轮
 
 开关打开时，这一轮从 `ops-signal` 一路做到 `ops-publish`，中间不停下来问。
 范围与顺序：
@@ -326,9 +338,9 @@ hamuna ops settings --json       # settings.autoRun 为 true = 这一轮可以�
    直接 `hamuna ops list rule --json` 读今天刚沉淀的规则。**不要自己再跑一遍复盘**：
    两条任务采同一批数据，`reviews` 会被灌成噪声。
 2. `ops-signal` → `ops-topic`：出候选、选一条、落 `topic`。
-   形态与画幅自己定（这需要「允许 Agent 自动定形态」也打开；被 store 拒了
-   就停下报人，不要换写法绕）。
-3. `ops-produce`：按形态出内容。付费生成前照旧看余额、照旧过分镜预览硬门。
+   形态与画幅自己定（「自动运营」已蕴含形态授权，这里不用另开「允许 Agent 自动定形态」；
+   被 store 拒了就说明两个开关都没开：按 `ops-produce` 的「无人值守」通则处理 —— 把「两个开关都没开」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不要换写法绕）。
+3. `ops-produce`：按形态出内容。付费生成前照旧看余额；预览硬门在 `autoRun` 下由自审三道闸代点头（`ops-produce/SKILL.md`「无人值守」），拼图自检照做，不等真人确认。
 4. `ops-schedule`：写 `scheduledAt`。
 5. `ops-publish`：发出去、回读、按证据写 `published` / `unverified`。
 6. 收尾：`run` 的 `conclusion` / `blockedOn` 回写，汇报写进
@@ -358,6 +370,8 @@ hamuna ops settings --json       # settings.autoRun 为 true = 这一轮可以�
 
 ## 失败与恢复
 
+> **无人值守轮次（`autoRun` 开着）总则**：下表里所有「报 / 提醒 / 等人工」都照 `ops-produce` 的「无人值守」通则处理 —— 写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不停下等人，继续本轮其它活。
+
 | 情况 | 处理 |
 |---|---|
 | 台账读不到 / CLI 报错 | 停下，报原始错误摘要；不猜状态、不手改 state.json |
@@ -372,8 +386,9 @@ hamuna ops settings --json       # settings.autoRun 为 true = 这一轮可以�
 - **不要跳过子 skill 的硬规则。** 主控负责路由，不负责豁免。
 - **不要直接编辑 `ops/state.json`。** 见 `05-OPS.md`。
 - **不要把排期当发布。** `scheduledAt` 到点 ≠ 已发出。
-- **不要在没授权的无人值守场景发布。** 判据是本工作区 `hamuna ops settings` 里的 `autoRun`；
-  没开时没人看着页面就不发。开了也要回读证据才写 `published`。
+- **不要在没授权的无人值守场景发布。** 判据是 `surface:` 有没有 `user can see it` 与本工作区
+  `hamuna ops settings` 里的 `autoRun`；没开 `autoRun` 且没人看着页面就不发。开了也要回读证据
+  才写 `published`；平台「允许自动发布」没开时发布命令会卡审批，按「自动档」引用块停下报人。
 - **不要跨段偷跑。** 选题阶段不写正文；制作阶段不改选题状态语义；复盘阶段不编数据。
 - **不要批量顺手处理高风险动作。** 发布、方向修订、规则生效这类动作逐条确认。
 - **不要用“应该已经”代替事实。** 看 CLI、看回读、看台账。

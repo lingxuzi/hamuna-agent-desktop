@@ -69,7 +69,7 @@ hamuna browser net --match '<端点关键字>' --index 0
 | 现象 | 含义 | 处理 |
 |---|---|---|
 | 输出 `(this page was loaded before recording started …)` | 记录器没在记 | 重新 `browser open` 同一 URL 整页重载。`browser read` 只读不跳转，解决不了 |
-| 列表里 `200 0b`，`--index` 打印 `(empty response — HTTP 200, 0 bytes …)` | 请求被拒（登录态不被接受 / 风控），**不是「这号没数据」** | 停下来查登录；**不许记 0** |
+| 列表里 `200 0b`，`--index` 打印 `(empty response — HTTP 200, 0 bytes …)` | 请求被拒（登录态不被接受 / 风控），**不是「这号没数据」** | 停下来查登录；**不许记 0**（无人值守轮次没有人可问：不记 0、不猜，把「请求被拒（200 0b）」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这条素材） |
 | 记录里有条目但 `bodyBytes=0`，且页面上的数字明明有值 | 页面用 `XMLHttpRequest.responseType='json'` 发的请求，旧记录器只读 `responseText` 会抛异常 → 正文丢了 | 已修（`browser.rs` 记录器补了 `json` 分支）。若仍复现，用 `browser read` 的数字兜底并在 `--gap` 写「正文未捕获」 |
 | 记录空了但页面刚导航过 | 记录住在页面内存里，**导航一次就全丢** | 顺序永远是「先 open → 等加载完 → 再 net」 |
 | `truncated: true` | 超过 40 条上限，最旧的被丢掉了 | 缩小 match 范围；或分批 open |
@@ -105,14 +105,14 @@ JS bundle 正文，看着像「端点返回了压缩过的代码」。
 
 | `english_metric_name` | 页面叫法 | 对应复盘字段 | 口径 |
 |---|---|---|---|
-| `play_cnt` | 播放量 | `--views` | 区间内账号总播放（不是单条） |
+| `play_cnt` | 播放量 | —（账号级，不进单条 review） | 区间内账号总播放（不是单条） |
 | `digg_cnt` | 作品点赞 | — | |
 | `comment_cnt` | 作品评论 | — | |
 | `share_count` | 作品分享 | — | |
-| `net_fans_cnt` | 净增粉丝 | `--followers`（账号级） | **日增量**，`trends[]` 求和才是区间涨粉 |
+| `net_fans_cnt` | 净增粉丝 | —（账号级，不进单条 review） | **日增量**，`trends[]` 求和才是区间涨粉；单条涨粉取 `work_list` 的 `subscribe_count` |
 | `cancel_fans_cnt` | 取关粉丝 | — | 老清单里没有这一项 |
 | `total_fans_cnt` | 粉丝 | — | 存量快照，不是涨粉 |
-| `completion_rate_5s` | 5秒完播率 | `--completionRate`（账号级） | **0–1 小数**；这是「5 秒留存」，不是逐条完播率 |
+| `completion_rate_5s` | 5秒完播率 | —（账号级，不进单条 review） | **0–1 小数**；这是「5 秒留存」，不是逐条完播率；单条完播率取 `work_list` 的 `completion_rate` |
 | `bounce_rate_2s` | 2秒跳出率 | — | 0–1 小数 |
 | `avg_view_second` | 平均播放时长 | — | 秒 |
 | `cover_click_ratio` | 封面点击率 | — | 0–1 小数 |
@@ -247,8 +247,8 @@ hamuna browser net --match '<端点关键字>'
 并删掉这一段「未核实」。
 
 **采不到就留给 `null`，不要拿播放量冒充曝光。** 两者相等时点击率永远是 100%，
-而 100% 不是「点击率很高」，是「这个数不存在」。没有曝光，交叉判据只跑后三段
-（完播 / 互动），前面那两段判不了 —— 判不了就说判不了。
+而 100% 不是「点击率很高」，是「这个数不存在」。没有曝光，交叉判据只跑后两段
+（完播率 / 互动率），前面那两段判不了 —— 判不了就说判不了。
 
 ### 视频号 · 粉丝趋势 + 作品列表
 
@@ -354,7 +354,11 @@ hamuna browser net --match '<端点关键字>'
 ## 落到台账的口径（与 `ops-review/SKILL.md` 一致，这里只强调易错的三条）
 
 1. **`--followers` 是单条作品的涨粉净增**，不是账号总粉丝数。抖音用
-   `subscribe_count`，视频号用 `followCount`，其余平台没有就不传。
-2. **`--completionRate` 是 0–1 小数**。这些端点里都没有完播率 → **不传**。
+   `subscribe_count`，视频号用 `followCount`，其余平台没有就不传。抖音看板的
+   `net_fans_cnt` 是账号级日增量，**不进单条 review**。
+2. **`--completionRate` 是 0–1 小数**。抖音单条取 `items[].metrics.completion_rate`
+   （视频=完播率，图文=图文看完率），其余平台没有这个字段 → **不传**；抖音看板
+   5 秒留存 `completion_rate_5s` 不改写单条 `--completionRate`。
 3. **平台不给的指标一律不传，不许填 0。** 0 会被当成「确实是零」。
-   抖音无收藏、B 站无涨粉、快手无收藏无分享 —— 这几格就是空的。
+   抖音单条有收藏（`favorite_count` → `--saves`）；B 站无涨粉、快手无收藏无分享 ——
+   这几格就是空的。

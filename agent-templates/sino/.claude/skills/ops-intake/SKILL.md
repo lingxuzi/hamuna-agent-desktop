@@ -1,7 +1,7 @@
 ---
 name: ops-intake
 description: >-
-  物料入库。把工作区 ops/materials/ 里人投进来的原始文件（产品图、实拍、参考视频、brief.md）
+  物料入库。把工作区 ops/materials/ 里人投进来的原始文件（产品图、实拍、参考视频、brief-<日期>.md）
   逐个登进台账，一个文件一条 material，带上「这是什么」。只登记物料，不建素材——素材是
   ops-produce 做出来的成品。
   当用户说「物料传好了」「看看新传的物料」「这几个文件是什么」时用这个 skill。
@@ -38,13 +38,13 @@ hamuna ops list material --json      # 台账里已经记了哪些
 ops/materials/
   1.jpg 2.jpg        # 产品图
   门店实拍.mp4        # 实拍
-  brief.md           # 批次说明（可选，人写的自由格式）
+  brief-2026-12-01.md  # 批次说明（可选，人写的自由格式；可多份，按日期区分）
 ```
 
 **目录是平的，一个文件一条记录。** 不要按批次建子目录：一条记录描述一个文件，
 合成「一批」就又回到「Agent 不知道哪张图是哪个」的原点。
 
-`brief.md` 是人写给人看的自由格式，里面常有产品名、卖点、禁用词、平台。读完**把原文**
+`brief-<日期>.md` 是人写给人看的自由格式（可有多份，拿不准就用对应那份），里面常有产品名、卖点、禁用词、平台。读完**把原文**
 塞进相关物料的 `--brief-file`（见下），不要摘编——摘两次会不一样。
 
 ## 入库
@@ -59,7 +59,7 @@ hamuna ops add material --path ops/materials/1.jpg --note "折叠桌正面产品
   不用传。
 - `--note` 写「这个文件是什么」，写给人也写给 Agent 看。**不知道就不传**，空着比编一个
   「大概是张图」好——编出来的描述会被下一轮当成事实。
-- `brief.md` 的内容用 `--brief-file ops/materials/brief.md` 附上（原文，不改写）。
+- `brief-<日期>.md` 的内容用 `--brief-file ops/materials/brief-<日期>.md` 附上（原文，不改写）。
 
 已经有记录的不要重建，改描述用 `update`：
 
@@ -99,7 +99,7 @@ hamuna ops update material --path ops/materials/1.jpg --note "折叠桌正面，
 
 ## 判断不出是什么的时候
 
-先看同目录的 `brief.md`；再看文件名和扩展名；还判断不出就**留空并问人**：
+先看同目录的 `brief-<日期>.md`（有多份就都看）；再看文件名和扩展名；还判断不出就**留空并问人**（无人值守轮次没有人可问：不扫、不猜，留空并把文件名写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）：
 
 > `ops/materials/` 里新进来 3 个文件：`1.jpg`（已标成折叠桌正面）、`2.jpg`、`门店实拍.mp4`。
 > 后两个是什么？一句话就行。
@@ -111,6 +111,6 @@ hamuna ops update material --path ops/materials/1.jpg --note "折叠桌正面，
 - **不要建 `asset`。** 物料不是成品：没有 `form`、没有 `progress`、没有状态。素材由
   `ops-produce` 建。
 - **不要搬文件。** 物料就留在 `ops/materials/`；成品才落 `ops/assets/<assetId>/`。
-- **不要替人改 `brief.md`。** 那是人的输入，改了就失去意义。
+- **不要替人改 `brief-<日期>.md`。** 那是人的输入，改了就失去意义。
 - **不要为了「台账看起来完整」给每个文件都编一句描述。** 空描述是诚实的「还不知道」。
 - **不要直接编辑 `ops/state.json`。**

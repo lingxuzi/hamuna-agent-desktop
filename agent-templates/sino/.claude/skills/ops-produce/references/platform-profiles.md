@@ -1,7 +1,7 @@
 # 平台内容标准路由
 
 > **方法论来源**：Easel `skills/builtin/social-content/references/content-formats.md` 与 `hashtag-strategy.md`，按 sino 的平台 id 重组；平台硬上限以 App 的 `hamuna platforms <id> --json` 为准。
-> **改动**：Easel 的通用格式按平台拆成路由表；不搬任何平台默认画幅（sino 的画幅只认 `formAspect`）；不写死字数 / 图片数（这些会变，归 CLI）。
+> **改动**：Easel 的通用格式按平台拆成路由表；不搬任何平台默认画幅（sino 的画幅只认 `formAspect`）；平台表单硬上限（标题 / 正文上限 / 图片数）以 CLI `hamuna platforms <id> --json` 的 `limits` 为准，本文件不另立一套；文中数字是创作口径与推荐值，标「平台硬上限」的是 CLI 读数。
 > **同步**：Easel 那边改了这里要跟着改。
 
 ---
@@ -15,31 +15,39 @@
 
 ## 平台 × 形态（开工前先过）
 
-| 平台 | `mediaKinds` | 能做的 `form` | 做不了的 |
+| 平台 | `mediaKinds` | 只做的 `form` | 做不了的 |
 |---|---|---|---|
-| xiaohongshu | image-text | `image_text` / `image_only` / `text_only` | 视频（当前通道不传） |
-| douyin | image-text / video | 五种都行 | — |
-| kuaishou | image-text | `image_text` / `image_only` / `text_only` | 视频 |
-| weixin-channels | image-text | `image_text` / `image_only` / `text_only` | 视频（当前通道） |
-| bilibili | image-text | `image_text` / `image_only` / `text_only` | 视频（当前通道） |
-| zhihu | article | `text_only` | 图文 / 纯图片 / 视频 |
-| wechat-mp | image-text | `image_text` / `image_only` / `text_only` | 视频 |
+| xiaohongshu | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |
+| douyin | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
+| kuaishou | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
+| weixin-channels | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
+| bilibili | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
+| zhihu | article / image-text | `text_only` / `image_text` | 视频 |
+| wechat-mp | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |
 
-**这张表是当前 `SOCIAL_PLATFORM_SPECS` 的投影，不是永恒事实。** 命令返回和表对不上时，命令赢。`form` 和 `mediaKinds` 对不上就**停**，不要做完再发现发不出去。
+**这张表的「只做的 form」来自 `OPS_PLATFORM_FORMS`（Sino 内容口径，2026-12-19 人拍板），`mediaKinds` 是平台能力（`SOCIAL_PLATFORM_SPECS`）。** 命令返回和表对不上时，命令赢；`form` 不在「只做的 form」里就**停**（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不要做完再发现发不出去或不归这个平台做。
+
+### 视频两档怎么选：看商业性
+
+快手 / 视频号 / B站 / 抖音的视频都按同一条规则分档（两档都能选，不按平台分）：
+
+- **商业内容**（带货、种草、品牌广告、短剧、甲方交付）→ `video_aigc`（媒体中心生成，按秒扣积分）。
+- **非商业内容**（科普、原理、数据、方法论、真实视频讲解）→ `video_clip`（huashu-art-motion 代码渲染，不花积分）。
+- **判不准商业性** → 停下问人「这条是商用吗」，不自己挑一档。无人值守轮次照 `generation-channels.md` §〇 的通则处理：没有人可问，停在 `draft` 并把卡点写进当天 memory 与轮次汇报。
 
 ## 小红书（xiaohongshu）
 
-- **形态**：图文笔记。封面是第一张，决定点击率。
+- **形态**：只做 `image_text` 图文笔记。封面是第一张，决定点击率。
 - **标题**：口语、有具体对象或场景，像一个真人在说话；不要写成公众号标题。
 - **正文**：一段 1–3 行，短句 + 少量 emoji；结尾给收藏 / 评论的理由。
-- **话题**：5–10 个，放正文末尾；大流量 + 垂直 + 品牌混搭，每条轮换，不要用同一组。
+- **话题**：5–10 个，放正文末尾；定位标签固定 3 个，大流量 + 垂直标签每条轮换，不要整组照抄（规则见 `hook-title-formulas.md` 规则 3）。
 - **封面 / 配图**：封面大字在缩略图上认得出；配图一张讲一件事，和正文段落对得上。
 - **CTA**：收藏 / 评论 / 看主页。平台不鼓励站外导流，别把链接当默认动作。
 - **禁忌**：硬广口吻、堆砌无关话题、把别人的评论截图当素材。
 
 ## 抖音（douyin）
 
-- **形态**：短视频优先；图文也支持。标题就是作品描述的第一行。
+- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）；不做图文。发布页是两个框：作品标题写在独立标题框（20 字节，约 6 个汉字，见 `../../ops-publish/references/copy-consistency.md`），正文 + 话题写描述框（1000 字节）。
 - **标题**：一句话说清「这条讲什么 / 为什么值得看」，别铺垫。
 - **正文 / 脚本**：前 3 秒给钩子，3–10 秒交代背景，后面每 3–5 秒一个节奏变化，字幕必备。
 - **话题**：3–5 个，写在文案里；1–2 个热点 / 挑战话题 + 垂直话题。
@@ -49,7 +57,7 @@
 
 ## 快手（kuaishou）
 
-- **形态**：图文为主。
+- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）；不做图文。
 - **标题**：直白、接地气，像跟老铁聊天；不要端着。
 - **正文**：真实场景、具体细节，少用精致形容词。
 - **话题**：3–5 个，贴内容和人群，不堆无关大词。
@@ -59,7 +67,7 @@
 
 ## 视频号（weixin-channels）
 
-- **形态**：当前通道按 image-text 处理；视频通道未核实，不要承诺。
+- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）。发布页路径来自参考实现、本机未实测，发布前现场核对。
 - **标题**：短、正向、说清价值；微信生态里熟人转发是主要扩散路径。
 - **正文**：结构清楚、价值观正向；少用强刺激钩子。
 - **话题**：少而准，跟内容强相关。
@@ -69,7 +77,7 @@
 
 ## B站（bilibili）
 
-- **形态**：当前通道按 image-text 处理；视频发布通道未核实，不要承诺。
+- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）。发布页路径来自参考实现、本机未实测，发布前现场核对。
 - **标题**：具体、有信息量；B站用户对标题党敏感。
 - **正文**：长图文分章节，每节有小标题；中段埋前向钩子，结尾总结。
 - **话题 / 标签**：绑定准确的分区和内容标签；活动标签只在真相关时用。
@@ -79,7 +87,7 @@
 
 ## 知乎（zhihu）
 
-- **形态**：只支持 `article`（`text_only`）。
+- **形态**：纯文本 `text_only` 或图文 `image_text`；不做视频。
 - **标题**：问题式或结论式，具体；不要做「震惊体」。
 - **正文**：前 3 行给结论或反常识判断；分点论述 + 数据 / 案例；结尾引导赞同收藏。
 - **话题**：绑定精准的垂直话题，避开宽泛大话题。
@@ -90,12 +98,12 @@
 ## 公众号（wechat-mp）
 
 - **口径全文**：`wechat-mp-article.md`（标题 / 摘要 / 正文上限、8 种结构、开头钩子、反 AI 9 条、行内标记、封面与配图、自检）。
-- **形态**：长文（`text_only`，或带封面的 `image_text`）；不接视频。
-- **标题**：1–64 字，关键词前置；双标题可以制造点击，但不骗点击。
-- **正文**：1000–3000 字推荐（平台硬上限 20000），只讲一个核心观点；开头 3 段给钩子，小标题分段、重点用行内标记。
+- **形态**：只做 `image_text` 图文（长文 + 封面 / 配图）；不做纯文字、视频。
+- **标题**：1–64 字（平台硬上限，以 `hamuna platforms wechat-mp --json` 的 `limits` 为准），关键词前置；双标题可以制造点击，但不骗点击。
+- **正文**：1000–3000 字推荐（平台硬上限 20000，以 CLI `limits` 为准），只讲一个核心观点；开头 3 段给钩子，小标题分段、重点用行内标记。
 - **话题**：没有话题标签机制；靠标题关键词 + 合集沉淀系列。
-- **封面 / 配图**：封面优先 2.35:1（900×383）；正文配图每 600–800 字一张。
-- **CTA**：在看 / 分享 / 关注 / 留言选一个，结尾给一句具体提问或明确判断。
+- **封面 / 配图**：封面 2.35:1（900×383）+ 1:1 上下双构图母图（封面规格以 CLI `limits` 为准，见 `wechat-mp-article.md` §1 / §5）；正文配图按「证明正文哪句 / 提供新增信息」挑，不为填空机械配图（见 §5）。
+- **CTA**：在看 / 分享 / 留言选一个，结尾给一句具体提问或明确判断。
 - **禁忌**：诱导分享、洗稿、标题与正文不符。
 - **排版**：正文过完 `shuorenhua` 写进 `copy.md` 后，用 `wechat_html.mjs` 生成内联样式 HTML（`ops/assets/<id>/wechat.html` + `wechat-preview.html`，默认 `preset` 赭金版式，可选 `blue` / `warm`），不手写第二套 HTML；有 Playwright 时用 `wechat_layout_audit.cjs` 跑 375/390px 体检。
 
@@ -103,6 +111,6 @@
 
 - **一条 topic 只对应一个 `platform`。** 同一个热点要在多个平台发，按平台各建一条 topic（见 `ops-topic`），每条有自己的角度、形态和上限。
 - **不要复制粘贴。** 同一篇稿改平台名不叫跨平台：标题、结构、长度、话题、CTA 都要按目标平台重写。
-- **形态不跨平台复用。** 小红书图文不能直接当抖音视频发；`form` 是人在每个 topic 上单独定的。
+- **形态不跨平台复用。** 小红书图文不能直接当抖音视频发；`form` 是每个 topic 上单独定的（缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`）。
 - **画幅不跨平台推断。** 即使两个平台都发视频，也各自只认自己的 `formAspect`。
 - **一次最多 3 条。** 跨平台也一样，提多了等于没提。

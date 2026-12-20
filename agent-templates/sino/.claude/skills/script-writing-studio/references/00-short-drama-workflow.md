@@ -99,7 +99,7 @@
 | 后期 BGM / 声音设计 / Cue Sheet | `07-post-music-sound-design.md` |
 
 推荐顺序：`00 workflow → 02 会诊 → 03 台词 → 05 资产 → 04 分镜 → 06 适配 → 07 声音`。
-**04 分镜 / 05 资产交接 / 06 提示词前必须先读当前媒体中心选定视频模型能力**（`hamuna vc status --json` + `hamuna vc models --kind video --json`，判据见 `../ops-produce/references/model-capability-gate.md`）：参考资产最大数量与类型（`capabilities.refs.*` / `ops`）、秒数生成范围（`params.duration.min/max/default/open`）、多镜能力（`prompt_format`）都要落进分镜前置单元；超限就筛选 / 合并 / 拆分，不按模型名硬写 4-15 秒或 9 张图。
+**04 分镜 / 05 资产交接 / 06 提示词前必须先读当前媒体中心选定视频模型能力**（`hamuna vc status --json` + `hamuna vc models --kind video --json`，判据见 `../../ops-produce/references/model-capability-gate.md`）：参考资产最大数量与类型（`capabilities.refs.*` / `ops`）、秒数生成范围（`params.duration.min/max/default/open`）、多镜能力（`prompt_format`）都要落进分镜前置单元；超限就筛选 / 合并 / 拆分，不按模型名硬写 4-15 秒或 9 张图。
 中途用户只要某一环时，直接读对应模块，不强行跑全流程；各模块结束按 `../SKILL.md` 交接模板交接。
 
 ## 带货 / 种草单集
@@ -125,8 +125,8 @@
   一次最多问 3 个会改变方向的问题（目标时长、产品资料等属于会改变方向的问题，优先问清）。
 - **sino 流水线 / 无人值守（`ops-produce` 调起、autoRun、定时任务）**：
   - 题材与方向已由 `ops-topic` / 方向 brief 给定 → **跳过开场白与反问**，直接按给定题材产出候选（可内部自选最优并写明理由）→ 大纲自审 → 子 Agent 写单集剧本；不虚构用户确认，假设与取舍写进 `ops/assets/<assetId>/direction.md` 与 `memory/YYYY-MM-DD.md`。
-  - 台词 / 人设仍守上面全部硬约束；「等用户确认」映射为 sino 的**预览硬门**（`../ops-produce/SKILL.md` 的 `video_aigc` 第 3 步：拼图 / 剧本确认前不调付费生成）。
-  - 无人值守时**不能停在等人回答**；缺卖点、产品资料或关键事实时按 `../ops-produce/SKILL.md` 规则停下报人 / 落 draft，不编造产品特点。
+  - 台词 / 人设仍守上面全部硬约束；「等用户确认」映射为 sino 的**预览硬门**（`../../ops-produce/SKILL.md` 的 `video_aigc` 第 3 步：拼图 / 剧本确认前不调付费生成）。
+  - 无人值守时**不能停在等人回答**；缺卖点、产品资料或关键事实时按 `../../ops-produce/SKILL.md` 规则停下报人 / 落 draft，不编造产品特点。
 
 ## 与 sino 产物的接口
 
@@ -135,15 +135,15 @@
 - 资产表：`ops/assets/<assetId>/assets.md`；分镜：`ops/assets/<assetId>/storyboard.md`；
   路由与模型能力快照 / 取舍：`ops/assets/<assetId>/direction.md`。
 - 最终 plan：`ops/assets/<assetId>.plan.json`，字段遵守 `ops-produce` 的 `video_aigc` schema
-  （`version / assetId / topicId / form / formAspect / confirmedAt / steps`；step 只含
-  `script / scenes[{prompt, durationSec, transition?, narration?}] / bgmMood? / aspectRatio / estimatedDurationSec`），
+  （`version / assetId / topicId / form / formAspect / confirmedAt / autoApproved? / autoApprovedBasis? / steps`；step 只含
+  `script / scenes[{prompt, durationSec, transition?, narration?}] / bgmMood? / estimatedDurationSec`），
   不新增字段；参考图在 `storyboard.md` 映射为 `图 N：<角色>` 且顺序与 `--image` 一致。
 - 分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），
-  判据见 `../ops-produce/references/model-capability-gate.md`；`prompt_format` 缺失时一镜一任务 +
-  `hamuna media concat` 拼接；`estimatedDurationSec` 等于各段之和，`aspectRatio` 来自 `topic.formAspect`。
+  判据见 `../../ops-produce/references/model-capability-gate.md`；`prompt_format` 缺失时一镜一任务 +
+  `hamuna media concat` 拼接；`estimatedDurationSec` 等于各段之和，画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`）。
 - 本 skill 只做前期文字与参考资产，**不调用付费生成**；生成与通道归 `ops-produce`。
 - 对白总字数「目标时长秒数 × 6 字/秒」是**单集文学剧本**的对白口径，动作与场景描述另计，不是视频时长。
-  分镜时长由模型能力决定，目标时长与起号期上限冲突时先报人决定目标时长 / 切分，不静默砍剧情。
+  分镜时长由模型能力决定，目标时长与起号期上限冲突时先报人决定目标时长 / 切分，不静默砍剧情（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把冲突写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不静默砍剧情、不等回答）。
 
 ## 固定收束
 

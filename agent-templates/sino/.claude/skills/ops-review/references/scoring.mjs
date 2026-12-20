@@ -2,7 +2,7 @@
 // 复盘的确定性算分层。
 //
 // 为什么是脚本而不是文档里几行公式：
-// 「互动率」「爆款组」「提升倍数」这类数，Agent 心算出来的每次都不一样，
+// 「互动率」「头部组」「提升倍数」这类数，Agent 心算出来的每次都不一样，
 // 而 `--sampledCount` / `--confidence` 要求结论带分母 —— 分母不能靠嘴说。
 // 脚本跑一次，同一份台账永远给出同一个答案。
 //
@@ -17,7 +17,7 @@
 
 import { readFile } from 'node:fs/promises';
 
-const TOP_PCT = 20; // 爆款组 = 组内前 20%（Easel aggregate.py 的 top_pct）
+const TOP_PCT = 20; // 头部组 = 组内前 20%（Easel aggregate.py 的 top_pct）
 const MIN_N_GROUP = 5; // 平台组少于这个数 → 结论带警告（Easel sample_warning 的 min_n）
 const MIN_N_DIM = 3; // 少于这个数 → 维度不出结论
 const AGE_SPREAD_LIMIT_HOURS = 48; // 采样档位极差超过这个值 → 组内量级不可比
@@ -73,7 +73,7 @@ function median(values) {
  * 去重：同一条素材的多次采样（+24h / +72h / +7d）是**三个时间点，不是三个样本**。
  *
  * `ops add review` 只按 id 找，不按 assetId 去重，所以台账里同素材一定有多条。
- * 不去重的话，爆款率虚高、`sampledCount` 说谎、24h 的量和 7d 的量混进同一个均值。
+ * 不去重的话，头部率虚高、`sampledCount` 说谎、24h 的量和 7d 的量混进同一个均值。
  * 保留 `createdAt` 最晚的那条 —— 那是定论档。
  */
 function dedupeByAsset(reviews) {
@@ -146,7 +146,7 @@ function ctrPct(m) {
 
 /**
  * 互动率（不含藏）：赞+评+转 ÷ 播放。
- * 抖音 / 微博的外部基准用的是这个口径（藏不算进分子），跟上面那个不是一回事，
+ * 抖音的外部基准用的是这个口径（藏不算进分子），跟上面那个不是一回事，
  * 对不上基准就拿这个比。两个都算出来，省得 Agent 自己去减。
  */
 function interactionRatePct(m) {
@@ -360,7 +360,7 @@ function buildLifecycle(reviews) {
   return out;
 }
 
-/** 一个维度上的分组对比：每个取值占多少、爆款组里占多少、比全组平均高多少。 */
+/** 一个维度上的分组对比：每个取值占多少、头部组里占多少、比全组平均高多少。 */
 function analyzeDim(items, topIds, dimKey) {
   const groups = new Map();
   for (const item of items) {

@@ -32,9 +32,14 @@ hamuna browser list
 
   多条到点的一次说完，不要一条一条刷屏。
 
-**以下只在「有人看着」时执行：**
+**以下在已放行时执行（有人看着，或 `autoRun` 为 `true`）：**
 
-1. `hamuna ops list asset --json`，自己按 `scheduledAt` 过滤出到点的（前后 30 分钟窗口）。
+> **`autoRun` 不等于平台自动发布授权。** `browser publish` 还要设置页给这个平台开了
+> 「允许自动发布」才不弹确认（我读不到那个开关）；没开时无人值守没人点审批，卡到超时。
+> 撞上就停下，在 memory 与汇报里写「请到设置页给 <平台> 打开『允许自动发布』」，不重试、
+> 不用 `click` 绕过。
+
+1. `hamuna ops list asset --json`，自己按 `scheduledAt` 过滤出到点的（`scheduledAt <= now`，不设前后 30 分钟窗口 —— 超过 30 分钟照样算到点，与 `ops-pipeline` P0 / `ops-publish` 选素材条件一致）。
 
    > **没有 `hamuna ops due`。** `ops` 的动词只有 `list / add / update / remove`，别的
    > 词不会报错 —— 它静默兜底成「读全量台账」，你会拿到全部素材并误以为是到点清单。

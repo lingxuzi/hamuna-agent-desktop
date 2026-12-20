@@ -39,16 +39,18 @@ hamuna ops list material --json
 
 ## 长度先定下来，再动手
 
-起号期（0–5k）所有平台都拿完播率当第一判据，所以长度是硬上限，不是风格偏好：
+起号期（0–5k）所有平台都拿完播率（长文看完读率）当第一判据，所以长度是硬上限，不是风格偏好：
 
-| 形态 | 上限 |
+| 平台 · 形态 | 上限 |
 |---|---|
-| 图文 | 4–6 张（封面 + 3–5 张信息图），每张只讲一件事 |
-| 视频 | 15–30 秒 |
-| 前三秒 | 必须有钩子（结果前置 / 提问 / 数字 / 冲突） |
+| 小红书图文（`image_text` 卡片） | 4–5 张（封面 + 2–3 张正文 + 末张），每张只讲一件事 |
+| 视频平台（`video_aigc` / `video_clip`） | 15–30 秒 |
+| 公众号长文（`image_text`） | 不按张数卡；照 `references/wechat-mp-article.md`，正文 1000–3000 字推荐 |
+| 知乎长文（`text_only` / `image_text`） | 不按张数卡；照 `references/content-formats.md`「长文骨架」，起号期同样一个核心观点 |
+| 前三秒（视频） | 必须有钩子（结果前置 / 提问 / 数字 / 冲突） |
 
 完整理由和「怎么压」见 `../ops-direction/references/launch-stages.md` 的「起号期一律做短」。
-**超上限的要在 plan 里写明为什么要长、并先问人**；人不点头就按上限做。镜头数、图数在
+**超上限的要在 plan 里写明为什么要长、并先问人**；人不点头就按上限做（无人值守轮次照「无人值守」通则按上限做，写明理由）。镜头数、图数在
 plan 阶段就定死，做到一半再砍会把结构砍断。
 
 ## 物料怎么挑：按 `note`，别按文件名
@@ -66,12 +68,16 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 - **`note` 为空** —— 还不知道是什么。别靠扩展名猜用途，直接问：「`2.jpg` 是干嘛的？」
   一次问完所有没描述的，别一个文件一轮。
 
-挑中的物料在 plan 里写它的 `path`（`video_aigc` 的参考图、`image_text` 的配图参考），
-并把路径记进素材的 `--source-ref`，下一轮才知道这条成品用了哪批原图。
+挑中的物料把它的 `path` 写进 plan 的 `materialRef`（`video_aigc` 的每镜参考图挂在 `scenes[].materialRef`、
+`image_text` 的每张配图参考挂在 `images[].materialRef`），并把路径记进素材的 `--source-ref`，
+下一轮才知道这条成品用了哪批原图。
 
-**缺物料就停。** 要做视频但台账里没有可用实拍，报给人「缺 X」，不要拿生成画面顶替
-「真实产品实拍」——那正是用户要求「必须结合资产库里真实资产」的原因。形态是 `video_aigc`
-时可以生成画面，但产品本体仍应取自真实物料。
+**缺物料就停（仅限有人交互的会话）。** 要做视频但台账里没有可用实拍，报给人「缺 X」，
+不要拿生成画面顶替「真实产品实拍」——那正是用户要求「必须结合资产库里真实资产」的原因。
+形态是 `video_aigc` 时可以生成画面，但产品本体仍应取自真实物料。**无人值守轮次没有人回答，
+不要停在等人的那一步**：按该形态允许的兜底继续（图文实拍风格无真实物料按 `image_text` 第 5 步
+AIGC 补无字底图），实在没法做的把这条留在 `draft`、把卡点写进当天 `memory/YYYY-MM-DD.md`
+和轮次汇报，继续本轮其它活。
 
 ## 形态：缺省由人定，开了授权就自己定
 
@@ -90,13 +96,13 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 就算有授权，**判不准还是问人**：形态决定这一轮花不花钱（`video_aigc` 要调付费视频），
 自己定错了是花掉用户的钱做一条不对的东西。有授权只意味着「不用每条都停下来」，
 不意味着「不用想」。
+**无人值守轮次（`autoRun` 开着）没有人可问**：照本 skill 后面「无人值守」的通则处理 —— 被拒 / 判不准 / 形态空都停在 `draft`，卡点写进当天 memory 与轮次汇报，继续本轮其它活，不等回答。
 
 | `form` | 是什么 | 产物形状 |
 |---|---|---|
 | `image_text` | 有图有文 | 封面 + 配图 + 文案 |
-| `image_only` | 只发图 | 图片 |
 | `text_only` | 纯文字 / 文章 | 长文 |
-| `video_aigc` | 按产品 AIGC 生成画面 | 生成画面 → 视频文件（音轨见第 6 步，不一定有） |
+| `video_aigc` | 按产品 AIGC 生成画面 | 生成画面 → 视频文件（音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道，见第 8 步） |
 | `video_clip` | 非商业视频：有素材就满幅用素材，没有就纯代码渲染 | huashu-art-motion 一次出成片 |
 
 ### `video_clip` 走 huashu-art-motion
@@ -123,28 +129,30 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 **不许自己找替代**：拿图拼成视频、用生成画面顶替真实档案、改成交付一批图片 —— 那等于
 让人以为拿到了代码渲染的片子。台账上这一档要么按 huashu-art-motion 真做出来，要么报人停下。
 
-改形态要授权：没开「允许 Agent 自动定形态」时只有人能改（形态是付费授权凭据），
+改形态要授权：没开「允许 Agent 自动定形态」或「自动运营」（后者蕴含形态授权）时只有人能改（形态是付费授权凭据），
 开了也不要拿它当「随便改」的许可 —— 前面那条规矩照旧：判不准就问人。
 
 **门禁：**
-- `topic.form` 为空、且没开「允许 Agent 自动定形态」→ 这条先别做。报给人"先在面板上选形态"，停在这。开了授权就自己按题材定，写进 `--form` / `--form-aspect`。
-- `form` 和平台 `mediaKinds` 对不上（比如平台只收图文，人却选了 `video_aigc`）→ 直接停，报 blocker，不要做完才发现发不出去。**这时不许自己改 `form` 去凑平台** —— 那是替人做取舍。
-- `form` 是 `image_only / image_text / video_aigc / video_clip` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这（有授权时同样自己定，同上）。
-- **`formAspect` 没有平台默认值。** 画幅是人在面板上按这条内容定的，agent 不推断、不回退。
+- `topic.form` 为空、且「允许 Agent 自动定形态」与「自动运营」都没开 → 这条先别做。报给人"先在面板上选形态"，停在这。开了任一授权就自己按题材定，写进 `--form` / `--form-aspect`。
+- `form` 不在这个平台「只做的形态」里（见 `references/platform-profiles.md`「平台 × 形态」：抖音 / 快手 / 视频号 / B站只做视频，小红书 / 公众号只做图文，知乎纯文本或图文）或和平台 `mediaKinds` 对不上 → 直接停，报 blocker，不要做完才发现发不出去。**这时不许自己改 `form` 去凑平台** —— 那是替人做取舍。
+- `form` 是 `image_text / video_aigc / video_clip` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这（有授权时同样自己定，同上）。
+- **`formAspect` 没有平台默认值。** 画幅缺省由人在面板上按这条内容定（开了「允许 Agent 自动定形态」/「自动运营」就由我按题材定，见 `05-OPS.md`），agent 不推断、不回退。
 
 ## 先规划，再动手
 
-`form` 明确、且对应的画幅门禁已过之后，**先出内容脚本**（写进 plan），脚本定稿前不许
+`form` 明确、且对应的画幅门禁已过之后，**先出内容脚本草稿**（还不写进 plan），脚本定稿前不许
 生成任何图片 / 视频 / 音频。`video_aigc` / `video_clip` 的 `script` 是可直接配音的全文字；
-`image_text` / `image_only` 的 `body` 与每张图的 `prompt` / `text_on_image`；
+`image_text` 的 `body` 与每张图的 `prompt` / `text_on_image`；
 `text_only` 的 `outline` + 正文。**不许写「这里讲三个点」这种占位** —— 脚本要能原样拿去念、
 拿去排版。
 
 **写完的第一件事是跑 `shuorenhua`，不是自查。** AIGC 生成器（包括我）的默认文风就是 AI 味
 本身 —— 绕过它先写、再自己「去」一遍，等于用一把不准的尺子量它。先草稿 → 过
-`references/ai-flavor-gate.md` 第一层（真的调用 `~/.hamuna/skills/shuorenhua`）→ 产出即为
-**文案基稿**，写进 `ops/assets/<assetId>.copy.md`，版式 / 分镜都从它出发。发布时上传的
-标题和正文**逐字**取自这份基稿，发布前再跑一遍（见 `ops-publish` 第 5 步）。
+`references/ai-flavor-gate.md` 第零层（真实素材）与第一层（真的调用 `~/.hamuna/skills/shuorenhua`）
+→ 产出即为 **文案基稿**，写进 `ops/assets/<assetId>.copy.md`。**顺序固定：草稿 → `shuorenhua` → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**，不能让 plan 先于 `copy.md`。
+**选题标题已在 `ops-topic` 定稿并过 `shuorenhua`，这里不改** —— `copy.md` 的标题逐字取 `topic.title`。**具体文案（正文 / 话题 / 口播）在这一步（出内容前）定下来并过 `shuorenhua`**；发布时上传的标题和正文**逐字**取自这份基稿，发布步骤不再送 `shuorenhua`、不再改字（见 `ops-publish` 第 5 步）。要改标题回 `ops-topic` 改 `topic.title`，别在 produce 改。
+**视频形态一样**：旁白 / 字幕定稿写进 `copy.md` 的 `## 口播` 节（与 `script.md` 一致），
+plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过门。
 
 - 读 `topic.note` / `topic.angle`，在 `03-USER.md` 里确认受众和口吻（用户没写就用中性口吻，不自作主张加人设）。
 - `topic.note` 里有对标拆解的「可借」时，plan 必须写明借了哪条骨架、换掉了什么；没有可借就明说
@@ -156,13 +164,20 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
   模板只借结构，不复制原片像素 / 音轨 / 字体 / 台词；格式与边界见
   `../ops-benchmark-analysis/references/video-template.md`。
 - **做封面 / 首图前**读 `hamuna ops list rule --json`，找出 `source=benchmark`、名称形如 `对标@<账号名> 封面设计规范` 且 `freshness=fresh` 的规则（`stale` / `unknown` 不用）；`--rule` 里标了 `reference` 档的不当模板。在 `styleRationale` 里写明借了这条规范的哪一项、为选题换掉了什么；没有适用规范就写「从零起」，别硬套。判据见 `../ops-benchmark-analysis/references/cover-design.md`。**封面通道按规范 `画面：` 开头的风格标记分**（`实拍风格` / `设计风格` / 两套并行 `实拍风格+设计风格`，并行时按本条选题选用的那套走；旧规则无标记按描述判断）：实拍风格先用本地真实物料，确实没有可用真实物料时用 AIGC 生图出无字底图，文字用 `huashu-design` skill 写 HTML 浮在底图上；其他风格用 `huashu-design` skill 写 HTML 设计封面，不走 AIGC 底图。
-- 按 `form` 出一份 plan，写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
-- **脚本过两道门：合规关 + 去 AI 味门**，都过了才往下走。见下面「合规关跑两次」与
-  `references/ai-flavor-gate.md` —— 不过就重喂 `shuorenhua`，改到过为止。
-- **有人在的会话**：把 plan 摘要报给人，等确认后再开做。
-- **无人值守**（`settings.autoRun`、定时任务、IM 轮次）：没有人回答确认。脚本自审两道门
-  过了就直接进制作；把「自审通过、依据哪几条」写进这一轮的汇报，卡在门上的写明卡在哪。
-  这不是跳过门，是把确认人从「人」换成「门」。
+- 文案基稿过完 `shuorenhua` 后，按 `form` 把定稿写进 plan（`title` / `body` / `script` / `narration` 逐字取自 `copy.md`），写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
+- **脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸**，都过了才往下走。见下面「合规关跑两次」与
+  `references/ai-flavor-gate.md` —— 写前先过第零层真实素材闸门（没真东西就停下问人，不编经历），
+  写完过陌生人视角开头验收、跑 `shuorenhua`、人话保真，交付时附 3–4 行自审简报；
+  不过就重喂 `shuorenhua`，改到过为止。
+- **付费形态在 plan 确认前先看余额**：`image_text` / `video_aigc` 先跑 `hamuna vc credits`；plan 确认就是这笔钱的确认（`05-OPS.md`），估算费用写进 `direction.md` 与 plan 摘要，不另设「生成前报人」确认闸。
+- **有人在的会话**：把 plan 摘要报给人，等确认后再开做（付费生成前仍过预览硬门，等人点头）。
+- **无人值守（仅 `settings.autoRun` 开着时）**：没有人回答确认。先按 `ops-pipeline` 的授权档位确认 `settings.autoRun` 为 `true` —— 只有这一档允许进制作；`autoRun` 没开时定时任务 / IM / 心跳属保守档，只能做低风险巡检和提醒（唯一例外是有人看着页面时发布到点素材），不要进制作、不要调付费生成。`autoRun` 开着时，脚本自审三道闸都
+  过了就把 plan 视为已确认（`plan.json` 标 `"autoApproved": true`，依据哪几条写进 `autoApprovedBasis`，`confirmedAt` 留空），拼图 / 素材覆盖自检照做，
+  再按后续步骤进制作（含付费生成）；把「自审通过、依据哪几条」写进这一轮的汇报，卡在门上的写明卡在哪。
+  这不是跳过门，是把确认人从「人」换成「门」—— 全分支（图文 / 视频 / 纯文字）的 plan 确认都按这一条。
+  **通则：所有「问人 / 等确认 / 停下报人」都只适用于有人交互的会话。** 无人值守轮次没有人可问，
+  不要停下来等人：能按既定判据自己定的自己定并写进汇报，能用该分支兜底的用兜底，
+  定不了也做不了的把这条停在 `draft`、把卡点写进当天 memory 与轮次汇报，继续本轮其它活。
 
 > `ops/assets/<assetId>.plan.json` 在，就说明这条规划过了。**不要重新规划**，接着做就行。只有人明确说"重做规划 / 换方案"，才覆盖 plan。
 
@@ -173,7 +188,7 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 | 时机 | 查什么 |
 |---|---|
 | **plan 确认前**（文字已经写出来，还没生成 / 剪辑） | 标题、正文、旁白、字幕、画面描述、封面大字里的违规表述；再用 `content-guard.mjs` 扫一遍内部设置泄露 |
-| **发布前**（成品在手，`ready` 之前） | 上面这些已经查过，这里补**画面本身**：首帧、封面实际渲染的字、素材实际用了哪一批；`content-guard.mjs` 再扫一遍 |
+| **发布前**（成品在手，发布时由 `ops-publish` 第 6 步跑） | 上面这些已经查过，这里补**画面本身**：首帧、封面实际渲染的字、素材实际用了哪一批；`content-guard.mjs` 再扫一遍 |
 
 **两道闸并行跑，不是二选一。** 人读的那套查「会不会被平台处理」；`content-guard.mjs`
 查「有没有把 API key / 本地路径 / 内网 IP 写进稿子」。后者是机器判据，退出码 7 就是不许发：
@@ -195,15 +210,14 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 ### Plan schema（v1）
 
-所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（图文/纯图必填，视频可空）、`confirmedAt`（人确认时写入，未确认为空）、`steps`。
+所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空）、`confirmedAt`（人确认时写入，未确认为空）、`autoApproved?`（无人值守自审通过时写 `true`；有人确认就不写）、`autoApprovedBasis?`（自审通过依据的条目名，`string[]`；仅 `autoApproved: true` 时填）、`steps`。
 
 各 `form` 的 `steps` 形状固定，内容自由发挥：
 
-- **`image_text`**：`title`、`body`（分段）、`hashtags`、`images[]`（每张 `{role: cover|illustration, prompt, text_on_image?, composition?}`，role=cover 恰好 1 张）、`paradigm`（选中的版式范式名）、`styleRationale`（为什么选它、另两个候选为什么没选）、`cta`
-- **`image_only`**：`images[]`（`{prompt, text_on_image?, composition?}`，≥1）、`paradigm`、`styleRationale`、`caption?`、`hashtags?`
-- **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`estimatedWordCount`、`cta`
-- **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?}`，≥1）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
-- **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`styleRationale`（为什么选这个语法；用了卡再写为什么选它；启用研究配方必须写明实做卡为何都不行）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`aspectRatio`（由人定）、`estimatedDurationSec`
+- **`image_text`**：`title`、`body`（分段）、`hashtags`、`images[]`（每张 `{role: cover|illustration, prompt, text_on_image?, composition?, materialRef?}`，role=cover 恰好 1 张；`materialRef` 指向 `ops/materials/` 的真实物料，用 AIGC 补底图时留空）、`paradigm`（选中的版式范式名）、`styleRationale`（为什么选它、另两个候选为什么没选）、`cta`
+- **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`body`（正文，逐字取自 `copy.md`）、`estimatedWordCount`、`cta`
+- **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?, materialRef?}`，≥1；`materialRef` 指向 `ops/materials/` 的产品 / 参考图原件，有产品实拍时必填）、`bgmMood?`、`estimatedDurationSec`
+- **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`styleRationale`（为什么选这个语法；用了卡再写为什么选它；启用研究配方必须写明实做卡为何都不行）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`estimatedDurationSec`
 
 `steps` 之外的字段不要加——下游渲染和检查只认这个 schema。
 
@@ -211,40 +225,38 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 
 **不管哪种形态，先读对应的 `references/`**，别凭感觉出。
 
-### `image_text` / `image_only`
+### `image_text`
 
 **交付物是有设计感的多图卡片，不是「正常 AI 图」。** 文字和版式是主体，画面是配料。
 
-1. 文案：`copy-frameworks.md` 选框架 → `copy-structure-templates.md` 搭结构 → `hook-title-formulas.md` 拟标题/钩子 → `hashtag-strategy.md` 配话题。平台口径看 `platform-profiles.md`。
-2. **先定一组图怎么排**：几张、每张讲什么、哪张是封面、字放哪。画幅**只用 `topic.formAspect`**（9:16 → 1080×1920，1:1 → 1080×1080，16:9 → 1920×1080），不要自己挑。
-3. **排版走 `huashu-design`**（随包 system skill，`~/.hamuna/skills/huashu-design`）：
+1. **先定文案**：标题逐字取 `topic.title`（已在 `ops-topic` 过 `shuorenhua`，不另拟、不改）；`copy-frameworks.md` 选框架 → `content-formats.md` 选结构（只有带货 / 详情页 / 信息流这类明确推产品时才用 `copy-structure-templates.md`） → `hook-title-formulas.md` 写钩子 → `hashtag-strategy.md` 配话题，写成文案草稿（**还不写进 plan**）。平台口径看 `platform-profiles.md`。
+2. **文案先过三道闸，再动图**（按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ `ai-flavor-gate.md` 第零层真实素材 → 陌生人视角 → 真跑 `shuorenhua` 得到 `ops/assets/<id>.copy.md` → 人话保真 → 自审简报 → 过质量闸（`quality-gate.md`））。`copy.md` 的标题逐字取 `topic.title`，正文 / 话题逐字取本步定稿；定稿后再写 plan，`title` / `body` / `hashtags` 逐字取自 `copy.md`；命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，重喂 `shuorenhua` 再往下。**不过不许排图 / 出图，也不许调任何付费生成** —— 先改文字便宜，改图是钱。
+3. **再定一组图怎么排**：几张、每张讲什么、哪张是封面、字放哪。画幅**只用 `topic.formAspect`**（9:16 → 1080×1920，1:1 → 1080×1080，16:9 → 1920×1080），不要自己挑。
+4. **排版走 `huashu-design`**（随包 system skill，`~/.hamuna/skills/huashu-design`）：
    读它的 `references/modules/xiaohongshu.md`。**三个方向在内部想完、自己挑一个** ——
    按 `generation-channels.md` §3.9 的「选题 → 范式」表打分，只渲染选中的那个；
    另两个各写一句为什么没选，和选中理由一起进 plan 的 `styleRationale`。
    写成 `.xhs-page` 的 HTML。**这一步不花积分。**
-4. **画面从哪来（先按封面规范选通道）**：
-   - **实拍风格**（fresh 封面规范 `画面：` 标 `实拍风格`，或没有规范时选题要真实影像）：优先用 `ops/materials/` 与 SKU `images` 的真实产品 / 场景原件（看不到就用 `$VC` 上传拿素材 id 当参考图）。**本地确实没有可用真实物料时，允许用 AIGC 生图补无字底图**（有参考图就带，没有就文生图），在 plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。文字用 `huashu-design` skill 写 HTML 浮在底图上（字与版式都在 HTML/CSS/SVG 里），再走第 5 步渲染，不把文字交给图片模型生成。
-   - **其他风格**（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等）：用 `huashu-design` skill 写 HTML 设计封面（字与版式都在 HTML/CSS/SVG 里），再走第 5 步渲染，不走 AIGC 底图。
+5. **画面从哪来（先按封面规范选通道）**：
+   - **实拍风格**（fresh 封面规范 `画面：` 标 `实拍风格`，或没有规范时选题要真实影像）：优先用 `ops/materials/` 与 SKU `images` 的真实产品 / 场景原件（看不到就用 `hamuna vc` 上传拿素材 id 当参考图）。**本地确实没有可用真实物料时，允许用 AIGC 生图补无字底图**（有参考图就带，没有就文生图），在 plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。文字用 `huashu-design` skill 写 HTML 浮在底图上（字与版式都在 HTML/CSS/SVG 里），再走第 6 步渲染，不把文字交给图片模型生成。
+   - **其他风格**（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等）：用 `huashu-design` skill 写 HTML 设计封面（字与版式都在 HTML/CSS/SVG 里），再走第 6 步渲染，不走 AIGC 底图。
    - 画面里不许有字（AIGC 底图与真实物料都一样，文字由 `huashu-design` HTML 叠上去）。
-5. **出图**：`node "$HOME/.hamuna/skills/huashu-design/scripts/xhs_render.mjs" <cards.html> --out ops/assets/<id>/export --jpg`。
+6. **出图**：`node "$HOME/.hamuna/skills/huashu-design/scripts/xhs_render.mjs" <cards.html> --out ops/assets/<id>/export --jpg`。
    它查字号底线 / 出页面 / 长卷跨缝 / 字压字，**✗ 必须改完重跑**。再逐张看原尺寸，
    查不出版式塌掉。
-6. **缺真实素材**：实拍风格封面 / 首图本地没有可用真实物料时，按第 4 步用 AIGC 补无字底图，不停；
-   **需要真实视频展示的，图文做不了，停下报人并给出拍摄方法**（拍什么、多长、什么画幅）。
-7. 过质量闸：`ai-flavor-gate.md`（先跑 `shuorenhua` 得到 `copy.md`，正文与 `title` 都取自它）+ `quality-gate.md`。命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，重喂 `shuorenhua` 再往下。
+7. **缺真实素材**：实拍风格封面 / 首图本地没有可用真实物料时，按第 5 步用 AIGC 补无字底图，不停；
+   **需要真实视频展示的，图文做不了，停下报人并给出拍摄方法**（拍什么、多长、什么画幅；无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把「需要真实视频展示、图文做不了」与拍摄方法写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等回答）。
+8. **平台是 `wechat-mp` 时排版走这一条，不走上面的 `huashu-design` 卡片**：先读 `references/wechat-mp-article.md`，正文按它的结构 / 钩子 / 反 AI 9 条写完并跑过 `shuorenhua`，再用
+   `node .claude/skills/ops-produce/references/wechat_html.mjs ops/assets/<id>.copy.md --theme <preset|blue|warm> [--style ops/refs/wechat-style/<slug>.json] --out ops/assets/<id>/wechat.html --preview ops/assets/<id>/wechat-preview.html`
+   生成内联样式排版；用户给了参考链接要按它的排版来时才传 `--style`（蒸馏流程见 `../ops-benchmark-analysis/references/wechat-style-distill.md`，默认只作当篇参考）。封面按文章 §1 / §5 准备（2.35:1，900×383 + 1:1 上下双构图母图，两种裁切预览都要看，不由 `formAspect` 推出；`formAspect` 仍必填，只作用于正文配图比例），图片上传与封面在发布阶段处理。
 
 完整规则、画布换算表、能用 / 不能用的 huashu 脚本清单见 `generation-channels.md` §3.9。
 
 ### `text_only`
 
-1. 结构：`copy-structure-templates.md` 选长文骨架，`copy-frameworks.md` 定论证方式。
-2. 正文：按 outline 写，章节之间要有过渡，不要 bullet 拼盘。知乎 / 公众号口径分别看 `platform-profiles.md`。
-3. 过质量闸：同上（先跑 `shuorenhua` 得到 `copy.md`，plan 的 `title` / `body` 逐字取自它）。长文额外看事实密度和段落节奏。
-4. **平台是 `wechat-mp` 时**：先读 `references/wechat-mp-article.md`，正文按它的
-   结构 / 钩子 / 反 AI 9 条写完并跑过 `shuorenhua`，再用
-   `node .claude/skills/ops-produce/references/wechat_html.mjs ops/assets/<id>.copy.md --theme <preset|blue|warm> [--style ops/refs/wechat-style/<slug>.json] --out ops/assets/<id>/wechat.html --preview ops/assets/<id>/wechat-preview.html`
-   生成内联样式排版；用户给了参考链接要按它的排版来时才传 `--style`（蒸馏流程见 `../ops-benchmark-analysis/references/wechat-style-distill.md`，默认只作当篇参考）。封面按文章 §5 准备（2.35:1，900×383）。`image_text` 走
-   `wechat-mp` 时排版同样走这一条，图片上传与封面在发布阶段处理。
+1. 结构：从 `content-formats.md`「长文骨架」的 8 种里选一个，`copy-frameworks.md` 定论证方式。
+2. 正文：按 outline 写草稿（**还不写进 plan**），章节之间要有过渡，不要 bullet 拼盘。知乎口径看 `platform-profiles.md`。
+3. 过三道闸：按「合规关 → 去 AI 味门 → 综合质量闸」的顺序，先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（同上，先跑 `shuorenhua` 得到 `copy.md`）→ 过质量闸（`quality-gate.md`）；过了之后再把 `outline` / `title` / `body` 写进 plan，`title` / `body` 逐字取自 `copy.md`。`body` 是完整正文（章节之间按 `outline` 展开），不是要点占位。长文额外看事实密度和段落节奏。
 
 ### `video_aigc`
 
@@ -262,29 +274,37 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
    - 先读它的 `../script-writing-studio/references/00-short-drama-workflow.md`：短剧 / 创意叙事按其 workflow 执行（开场白 + 确认本集目标时长 → 候选脑洞 → 确认单集完整故事大纲 → **启用子 Agent 写单集剧本** → 人物小传 + 故事梗概），再按其路由用 `02 → 03 → 05 → 04 → 06 → 07` 完成后续链路。
    - 带货片同样先经该 skill 的 workflow 定设定与脚本；有商品时先过本节第 2 条「商品优势先行」，并按其「带货 / 种草单集」节：必须先拿到产品资料或产品图，分析产品特点—使用场景—用户痛点，再设计单集；未获得前不编造产品特点。
    - **风格名不另立 plan 字段**：它体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。题面没点名风格时，按 `ops list hit` 里同平台爆款的 `style` 权重排序（`role` / `partner`、30 天内、样本 ≥3）并结合卖点与素材自判，把选择依据写进 `ops/assets/<assetId>/direction.md`；只有「有人在场且判据与权重打架」才问一句，无人值守直接选。
-   - 剧本落 `ops/assets/<assetId>/script.md`；再按 `references/visual-director.md` 出分镜 plan（景别、时长、画面、旁白/字幕、转场），分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），判据见 `references/model-capability-gate.md`。
+   - 剧本先落 `ops/assets/<assetId>/script.md`（草稿）；再按 `references/visual-director.md` 规划分镜草稿（景别、时长、画面、旁白/字幕、转场，**先不写进 plan**）；分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），判据见 `references/model-capability-gate.md`。
    - 选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，写 `scenes[]` 前先按 `video-template.md` 的「可复刻骨架 / 变量槽」逐槽展开，把借用与替换写进 `direction.md`；模板不替代 `script-writing-studio`，剧本与分镜仍走它。
-4. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
+4. **过三道闸并写 plan**：`ops/assets/<assetId>/script.md` 的旁白逐字写入 `copy.md` 的 `## 口播`，
+   按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→
+   过 `references/ai-flavor-gate.md`（第零层真实素材 → 陌生人视角 → 真跑 `shuorenhua` → 人话保真
+   → 自审简报）→ 过质量闸（`quality-gate.md`）。**不过不许往下走**，改到过为止。
+   过了之后写 plan：`script` 与每镜 `narration` 逐字取自 `copy.md`（与 `script.md` 一致），`scenes[]` 按定稿分镜填。
+5. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
+   **例外**：`settings.autoRun` 下由自审三道闸代点头（见上文「无人值守」），拼图自检照做，做完直接进第 6 步。
    有真实物料时优先拼**素材覆盖拼图**（本地 sharp 拼，零积分，`visual-director.md` §六有代码），
    它能先暴露「某镜没有实拍」这类硬缺口。
    单镜时长要同时过两关：叙事需要（默认 1–3 秒，未获同意不超 5 秒）和**当前默认模型的
-   `capabilities.params.duration.max`**（`hamuna vc status --json` 看 `videoModel`，`hamuna vc models --kind video --json` 读能力，不背模型名）。
-   「15 秒」只是上限，不是模型能生成的长度。
-5. **确认后按 `references/generation-channels.md` §三 调生成**：媒体中心（App 的
-   设置 → 生成通道）。没连就停下报人，**不换通道**。产物要吸收 `ops/materials/` 里的
+   `capabilities.params.duration` 的 `[min, max]` 区间**（`hamuna vc status --json` 看 `videoModel`，`hamuna vc models --kind video --json` 读能力，不背模型名；实测两模型 min 都是 5 秒 —— 1–3 秒是叙事切点，单个任务落不进区间，按 min 生成、剪辑时再切）。
+   单镜时长上限只认当前默认模型的 `capabilities.params.duration.max`（实时读数），不另设流水线封顶。
+6. **确认后按 `references/generation-channels.md` §三 调生成**：媒体中心（App 的
+   设置 → 生成通道）。没连就停下报人，**不换通道**（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。产物要吸收 `ops/materials/` 里的
    真实产品图（先上传换成素材 id，再当参考图传进去，不是在 prompt 里描写）。
    **有产品实拍就必须用实拍当参照**，不许拿生成画面顶替真实产品。
    **先核对当前模型有没有多镜能力**：`capabilities` 里没有 `prompt_format` 就是单镜 ——
    拆成多个任务得到 N 个独立文件，最后要用 `hamuna media concat` 接成成片
    （见 `generation-channels.md` §3.6）。2026-12-04 实测两个视频模型**都没有** `prompt_format`。
-   **拆分时守住两条**，否则拼接会直接拒：所有镜头的宽高比一致；音轨要么全有（都走
-   seedance + `generate_audio=true`），要么全无（都走 agnes）。
-6. 生成完过 QA（首帧钩子、节奏、字幕可读、AI 味硬伤）。主体变形就加死锚点重跑，
-   每张重跑前问一句。工具缺 / 余额不足 → 报人，**不要自己降级形态**。
-7. **音轨按实际有没有报，用 `ffprobe` 查，别按模型名猜。** 2026-12-05 实测默认模型
+   **拆分时守住两条**，否则拼接会直接拒：所有镜头的宽高比一致；音轨**统一全有**（默认
+   全部带音轨：agnes 自带；seedance 显式传 `generate_audio=true`，单价 2→3 积分/秒）。
+   不拼无声片段。
+7. 生成完过 QA（首帧钩子、节奏、字幕可读、AI 味硬伤）。主体变形就加死锚点重跑：
+   **有人在交互的会话重跑前问一句；无人值守轮次没有人可问，自己判断重跑并把原因与次数写进轮次汇报。**
+   工具缺 / 余额不足 → 有人时报人，无人值守停在这条 `draft` 写进 memory 与汇报，**不要自己降级形态**。
+8. **音轨按实际有没有报，用 `ffprobe` 查，别按模型名猜。** 2026-12-05 实测默认模型
    `agnes-video-2.5-flash` 的产物**自带音轨**（aac 立体声，RMS -15.2 dB，不是静音占位）：
    `generate_audio: open: false` 说的是这个开关改不了，不是没有音轨。
-   `hamuna media concat` 只让每段**自带的**音轨跟着拼，**没有**任何动词能把外部音轨（TTS 口播 / BGM 文件）混进 mp4，要自己配口播就报人「模型没出音轨，且没有混音通道」，别假装已经合成了。
+   `hamuna media concat` 只让每段**自带的**音轨跟着拼，**没有**任何动词能把外部音轨（TTS 口播 / BGM 文件）混进 mp4，要自己配口播就报人「模型没出音轨，且没有混音通道」，别假装已经合成了（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不假装已经合成了）。
    要**明确控制**声音有无或要 1080P / 4K，换 `doubao-seedance-2-5-260628` 并显式传
    `generate_audio=true`，单价 2→3 积分/秒。
    plan 里的 `bgmMood` 只是给**发布时**挑平台曲库曲子用的意图，不是生成参数。
@@ -296,12 +316,14 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 2. **选风格**：按 `generation-channels.md` §0.3 自己定语法，必要时再加一张风格卡，写进
    plan 的 `grammar` / `styleCard`，理由写进 `styleRationale`。**不问人** —— 研究配方
    默认不用，只有实做卡全打不到时才启用，并在 `styleRationale` 里写明理由。
-3. **写 plan**：`scenes[]` 每项写 `durationSec` + `onScreenText` / `narration`；有档案素材
-   再加 `materialRef`（原件路径）。`aspectRatio` 由人定，照 `topic.formAspect`。
+3. **起草分镜**：`scenes[]` 每项起草 `durationSec` + `onScreenText` / `narration`；有档案素材
+   再加 `materialRef`（原件路径，写进 plan 的 `materialRef`）。**先不写进 plan**；画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`）。
    选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，先读模板按槽位骨架规划 `scenes[]`，
    在 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；
    模板不替代 `generation-channels.md` 的语法选择。
-4. **过合规关**：同上，文字部分先审。
+4. **过三道闸并写 plan**：`scenes[]` 的旁白 / 字幕写入 `copy.md` 的 `## 口播`，按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→
+   过 `references/ai-flavor-gate.md`（第零层 → 陌生人视角 → 真跑 `shuorenhua` → 人话保真 → 自审简报）
+   → 过质量闸（`quality-gate.md`）。**不过不许出片**，改到过为止。过了之后把 `copy.md` 的口播逐字回填到 plan 的 `script` / `scenes[].narration`，再写到 `ops/assets/<assetId>.plan.json`。
 5. **出片**：按 `references/generation-channels.md` §0.1 跑 huashu-art-motion。画幅从 `formAspect`
    映射；研究配方（38–55）不是实做档，做正式片优先选实做卡。
 6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。huashu-art-motion 不花积分；
@@ -310,7 +332,9 @@ node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<
 ## 产物放哪
 
 素材落盘到 `ops/assets/<assetId>/`（相对工作区）。plan 在 `ops/assets/<assetId>.plan.json`。
-**`ops/assets/<assetId>.copy.md` 是文案基稿**：过完 `shuorenhua` 的标题 / 正文 / 话题，
+**`ops/assets/<assetId>.copy.md` 是文案基稿**：标题逐字取 `ops-topic` 定稿并过过 `shuorenhua` 的
+`topic.title`；正文 / 话题在这一步定稿并过 `shuorenhua`
+（视频形态另含 `## 口播`，与 `script.md` / `scenes[]` 旁白一致），
 发布时上传的文字逐字取自它（格式与发布侧写入规则见 `../ops-publish/references/copy-consistency.md`）。
 
 定稿时**顺手把 `## 发布设置` 一节写完**：背景音乐、热点搜索词、位置。
@@ -321,7 +345,7 @@ BGM 风格和位置是内容决策，发布时只照着填 —— 临时挑一�
 
 | 项 | 怎么写 |
 |---|---|
-| 背景音乐 | 图文写风格（轻快无人声 / 温柔 / 有节奏…）；视频有原声写「不加」 |
+| 背景音乐 | 只填无音轨视频：写风格（轻快无人声 / 温柔 / 有节奏…）；视频有原声 / 口播写「不加」；图文平台没有 BGM 字段，不写 |
 | 热点搜索词 | 这条内容的核心词（如「露营装备」）。**不要写具体热词** —— 热榜几小时一刷，发布时拿这个词现搜 |
 | 位置 | 有明确地理落点（实体店 / 景区 / 线下活动）才写，否则「不填」 |
 
@@ -347,11 +371,11 @@ hamuna ops update asset <id> --progress 60
 `draft / ready / in_draft_box / published / unverified / failed` 六个，没有 `making` / `blocked`；
 `--blocked` 这个 flag 也不存在，传了会被拒。`in_draft_box` 是发布侧（公众号存草稿）才写的状态，制作阶段不写它。
 
-### 生成结果未知就写 `failed`，别原地重试
+### 生成结果未知就写 `failed`，最多自动重试一次
 
 下面这几种，都算「这次制作已经结束了，结果是失败或者不知道」：
 
-- `$VC poll` 超时，`status` 一直是 `queued` / `running`
+- `hamuna vc poll` 超时，`status` 一直是 `queued` / `running`
 - 网络断在提交之后、`status` 回来之前
 - 脚本退出码非 0，但 stderr 里没有明确的 `error_message`
 - 产物下不下来（`download` 报错、文件 0 字节）
@@ -363,8 +387,9 @@ hamuna ops update asset <id> --status failed \
   --note "vc poll 超时 30min，task $TASK_ID 停在 running；无产物"
 ```
 
-**不许自动重新提交。** 生成按次扣积分，结果未知时重提等于赌一次双扣。等人看过
-`--note` 再说；人决定重试，先把状态显式改回 `draft` 再走一遍。
+**最多自动重新提交一次**（见 `references/generation-channels.md` 的错误处理表）；重提
+可能双扣积分，超过一次必须等人看过 `--note` 再说；人决定再重试，先把状态显式改回
+`draft` 再走一遍。**无人值守轮次没有人可看**：不重试，写 `failed`，把「已重提一次、卡在双扣积分闸」写进当天 memory 与轮次汇报。
 
 这条边界只管**生成任务**。`browser publish` 的失败按发布纪律走 —— 按钮点不动留在
 `ready`、点了没判词写 `unverified`，**都不写 `failed`**。发布失败可能已经在平台上，
@@ -376,9 +401,12 @@ hamuna ops update asset <id> --status failed \
 做完：
 
 ```bash
-hamuna ops update asset <id> --status ready --progress 100
+hamuna ops update asset <id> --status ready --progress 100 \
+  --prediction "说中打工人折叠桌痛点，播放能过同题材中位（约 2 万）"
 hamuna ops update topic --id <topicId> --status produced
 ```
+
+**`--prediction` 是发布前的一句话押注，置 `ready` 之前必须写。** 一句话说清两件事：这条发出去会怎样 + 凭什么这么赌。不是复述选题，也不是 Markdown 小作文。store 会拒空押注的 `ready`，而且素材进入 `in_draft_box` / `published` / `unverified` 之后押注就冻结，不能再改 —— 防止复盘时看答案编预测。复盘会拿它对账（见 `ops-review`「先对账：发布前押注」）。
 
 **两条都要写。** 只写素材、不写选题，选题会永远停在 `planned` —— 主控每轮
 扫台账都会把「有 `planned` 选题」判成待办，同一条选题被反复派工，第二次派工
@@ -394,16 +422,20 @@ hamuna ops update topic --id <topicId> --status produced
 - 标题 / 正文 / 话题符合 `platform-profiles.md` 对应平台口径；硬上限已用 `hamuna platforms <id> --json` 核过。
 - 封面 / 首帧缩略图可读（小字在手机上看得清）。
 - 事实、数字、引述有来源；没有就别写死。
-- 标题 / 正文 / 话题逐字来自 `ops/assets/<assetId>.copy.md`（过过 `shuorenhua`）；`copy.md` 与实际交付一致。
-- AI 味、禁用句式、结构套路过了对应闸门。
-- 画幅 / 时长 / 文件格式符合平台要求（拿不准就现场看发布页）。
+- 标题逐字来自 `topic.title`（`ops-topic` 过过 `shuorenhua`），正文 / 话题逐字来自 `ops/assets/<assetId>.copy.md`（这一步过过 `shuorenhua`）；`copy.md` 与实际交付一致。
+- 综合质量闸成品阶段跑过：按 `references/quality-gate.md` 查图片 / 视频类产物（文件存在、尺寸 / 格式、内容匹配、时长、拼接）并复评五维；不过不置 `ready`。
+- 去 AI 味门真跑过：`copy.md`（视频含 `## 口播`）存在且与 plan / 成品逐字一致；第零层真实素材、
+  陌生人视角、`shuorenhua`、人话保真都过；自审简报已给（无人值守写进轮次汇报）。
+- 画幅符合 `topic.formAspect`；时长 / 文件格式符合平台要求（拿不准就现场看发布页）。
+- `prediction` 已写：一句话说明这条会怎样、凭什么，不是空话或事后才知道的结论。
 
 ## 不要做
 
 - 不要把 `ready` 当成 `published`；发布动作走 `ops-schedule` / 浏览器发布流，发完再回写 published。
 - 不要漏写 `topic --status produced`。留在 `planned` 等于告诉主控「这条还没做」，下一轮会被重新派工。
 - 不要跳过 `form` / `formAspect` 门禁；也不要自己脑补默认画幅。
-- 不要在没确认 plan 的情况下开始产出成品。
+- 不要跳过 `ai-flavor-gate.md`（含视频两条分支）：没写过 `copy.md`、没真跑 `shuorenhua` 的稿不许置 `ready`。
+- 不要在没确认 plan 的情况下开始产出成品（确认 = 有人点头，或 `autoRun` 下自审三道闸通过并标 `autoApproved`）。
 - 不要直接改 `ops/state.json`。所有字段变更走 `hamuna ops update asset`。
 - 不要为了"显得完整"虚构数据、截图、评论、播放量。
 - 不要把别人的原文大段抄进正文；参考可以，改写要彻底。

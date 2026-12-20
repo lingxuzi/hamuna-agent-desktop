@@ -18,7 +18,7 @@
 
 对每一条完成逐镜拆解的爆款视频，只要它值得作为后续内容方向，就产出一份模板：
 
-- 判定阈值与 `video-decomposition.md` 一致：7 天内、互动量 ≥ 该号 30 天中位数 3 倍。
+- 判定阈值与 `video-decomposition.md` 一致：7 天内、点赞 ≥ 该号近 30 天点赞中位数 3 倍。
 - 拆解包（`VIDEO.md` / `timeline.md` / `shots/`）写完后立刻产出，别拖到 TTL 清理前。
 - 同一条作品重拆时覆盖同名模板，不新开多份；模板 ID 不变。
 
@@ -41,7 +41,7 @@ ops/templates/video/<platform>-<workId>.md
 - 来源作品：<作品链接>
 - 采样时刻：<ISO> · 拆解包：ops/refs/<platform>-<workId>/VIDEO.md
 - 原片：<N>s · <M> 镜 · 平均 <X>s/镜 · 密度 <D> 镜/分钟
-- 推荐通道：<video_aigc | video_clip | 需人定>（按 production method 映射）
+- 推荐通道：<video_aigc | video_clip | 需人定（仅未授权时）>（按 production method 映射；授权前提见 05-OPS.md）
 - 适用题材：<一句话，标「推断」如果来自结构而非 desc>
 - 不适用：<一句话，防止硬套>
 
@@ -90,7 +90,7 @@ ops/templates/video/<platform>-<workId>.md
 1. 读 `storyboard.csv` / `timeline.md`，先按叙事功能把镜头分组（不是按场景）。
 2. 每组算镜数、时长、密度、景别 / 运镜 / 转场规律；回指证据镜号。
 3. 写成 3–7 个槽位；把原片的具体内容改写成「功能 + 变量」，不复述原句、不用原品牌名以外的事实。
-4. 按 `video-decomposition.md` 第四节的通道映射填「推荐通道」；`live_action` / `film_footage` 写「需人定」。
+4. 按 `video-decomposition.md` 第四节的通道映射填「推荐通道」；`live_action` / `film_footage` 未授权时写「需人定」，有形态授权时按题材 / 商业性定并写理由。
 5. 写下适用 / 不适用题材与 `[待核对]`，再按上面的格式落 `ops/templates/video/<platform>-<workId>.md`。
 6. 最后跑一次 `scripts/video_storyboard.mjs validate` 确认 `storyboard.csv` 0 error；模板里引用的镜头号必须能在表里找到。
 
