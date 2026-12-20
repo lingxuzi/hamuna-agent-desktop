@@ -139,6 +139,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `ops-produce/references/compliance-gate.md` / `ops-topic/SKILL.md` / `ops-topic/references/candidate-batch.md` / `ops-produce/SKILL.md` / `ops-publish/references/publish-gates.md` / `ops-produce/references/platform-profiles.md` | **G133** 违规避免规范不完备：7 平台只有小红书 / 抖音两节特化，快手 / 视频号 / B站 / 知乎 / 公众号只有 `platform-profiles` 一行「禁忌」；AIGC 标识只有 `publish-gates` 一行「部分平台要求标注」；选题合规门没有同源判据；无违规后处置。✅ 已闭合（2026-12-20），详见文末 G133 条目。 |
 | 横切 · 内容制作 SOP | `ops-produce/references/compliance-gate.md` / `sinoDailyReview.ts` / `sinoRuleCheckClient.ts` / `Chat.tsx` / `CLAUDE.md` | **G134** 平台规则来源表没有定期回读：平台规则是动态文档，G133 调研当天写死的版本日期会静默过期，没有人按 30 天重核。App 建常驻任务 `sino-rule-check`（每月 1 日 09:00，约 30 天，无开关），prompt 指向 `compliance-gate.md`「规则来源回读」一节（没变 / 变了 / 打不开三条分支）。✅ 已闭合（2026-12-20），详见文末 G134 条目。 |
 | 横切 · 内容制作 SOP | `ops-produce/references/compliance-check.mjs` / `compliance-gate.md` / `ops-produce/SKILL.md` / `ops-publish/SKILL.md` / `publish-gates.md` | **G135** 合规关仍是 prompt 约束，没有代码强制：忘跑、跑了不通过、通过后改了文案，发布照走（唯一机器闸门 `content-guard.mjs` 只扫敏感信息）。plan.json 增加 `compliance: { plan?, publish? }`（verdict + 带时区 checkedAt + rounds?），新增 `compliance-check.mjs --stage plan\|publish` 校验「有结论且 pass、时间顺序对、publish 在 24 小时内」，退出码 7 拦住确认 / 发布。✅ 已闭合（2026-12-20），详见文末 G135 条目。 |
+| 横切 · 内容制作 SOP | `src/server/browser/ops-compliance.ts` / `browser-api.ts` / `src/cli/hamuna.ts` / `ops-publish/SKILL.md` / `publish-*.md` / `05-OPS.md` | **G136** G135 的合规闸门靠 SOP 调用工作区脚本，跳过脚本直接 `browser publish` 仍不受拦。服务端 `handleBrowserPublish` 在运营工作区（有 `ops/state.json`）发布前读 `ops/assets/<assetId>.plan.json` 校验 `compliance.publish`（规则与 `compliance-check.mjs --stage publish` 一致，单测 cross-check 钉住），没带 `--asset-id` 或不过直接拒、不碰浏览器；判定以当前会话工作区为准，`--workspace` 绕不过。✅ 已闭合（2026-12-20），详见文末 G136 条目。 |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
 | 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
@@ -5215,3 +5216,22 @@ video-canvas 的四处静默失败点不许被写松、
 - 测试：新建 `scripts/sino-compliance-check.unit.test.ts`（15 个用例，spawn 真脚本覆盖 plan / publish 放行与拦住、时区、顺序、24 小时过期、未来时间、rounds、用法错误）；`scripts/sino-template-references.unit.test.ts` 新增 G135 describe（2 个用例）；`npx vitest run --project unit scripts/sino-compliance-check.unit.test.ts scripts/sino-template-references.unit.test.ts` 353/353 通过。
 
 **残留**：闸门靠 SOP 调用（与 `content-guard.mjs` 同一层），没嵌进 `hamuna browser publish` 或 `publish-lock.mjs acquire` —— 跳过脚本直接发布仍不受机器阻拦；记录由 Agent 自己写，机器校验的是「记录存在且自洽」，不是「判定真的做对了」；真发布链路未验。
+
+### G136 · 发布合规闸门进服务端 `browser publish`（不可绕过） ✅ 已闭合（2026-12-20）
+
+**用户原话**：「下一步」（对应 G135 汇报里的下一步：「如果要让闸门真正不可绕过，下一轮把校验接进 `publish-lock.mjs acquire` 或 `browser publish` 入口。」）。
+
+**为什么**：
+- G135 的 `compliance-check.mjs` 是工作区里的文件，Agent 能改、也能跳过不跑；`publish-lock.mjs acquire` 同样在工作区里 —— 两个都不是真闸门。
+- `hamuna browser publish` 是唯一合规发布通道，服务端代码随 App 打包，Agent 改不动；闸门放在 `handleBrowserPublish` 里才真正拦得住。
+- 绕过向量：`--workspace` 能让 `workspaceFor(payload)` 指向别的目录 —— 所以闸门判定取「当前会话 workspacePath」优先，显式 workspace 只作兜底；`assetId` 用正则防路径穿越。
+
+**落点**：
+- 新建 `src/server/browser/ops-compliance.ts`：`isOpsWorkspace`（判据 `ops/state.json` 存在）、`planPathForAsset`（`ASSET_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/` 防穿越）、`validatePublishCompliance`（纯函数，规则同 `compliance-check.mjs --stage publish`：plan/publish 都 pass、带时区 ISO checkedAt、rounds 1–3、5 分钟时钟偏差、publish ≥ plan、24 小时保鲜期）、`checkPublishCompliance`（读 `ops/assets/<assetId>.plan.json`）。
+- `src/server/browser/browser-api.ts`：`BrowserActionPayload` 加 `assetId?: string`；新增 `checkOpsPublishCompliance(payload)`，在 `handleBrowserPublish` 平台 / 目标校验之后、`/api/browser/state` 之前调用；运营工作区缺 `--asset-id` 或校验不过直接返回 `success:false` + error / suggestedCommand / recoveryHint，不碰浏览器；非运营工作区行为不变。
+- `src/cli/hamuna.ts`：`publish` 分支透传 `--asset-id`（`assertStringFlag` + 非空才进 body）；`TOP_HELP` 发布示例加 `--asset-id`。
+- `src-tauri/src/commands.rs`：`CLI_VERSION` 107→108、`SYSTEM_SKILLS_VERSION` 139→140。
+- 文档：`bundled-skills/hamuna-cli/SKILL.md`（发布示例与发布闸说明）；sino 模板 `ops-publish/SKILL.md`（第 7 步命令加 `--asset-id`，四道闸 → 五道闸，第 6 步说明服务端再校验）、7 份 `publish-*.md` / `wechat-mp-publish.md` 命令、`05-OPS.md` 发布纪律、`CLAUDE.md`、`HEARTBEAT.md`、`compliance-gate.md`、`publish-gates.md` §二。
+- 测试：新建 `src/server/browser/ops-compliance.unit.test.ts`（20 个用例：规则正反例、读工作区、非法 assetId、与 `compliance-check.mjs --stage publish` 的 10 个 fixture cross-check）；`src/server/browser/browser-api.unit.test.ts` 新增 5 个闸门用例（缺 assetId / 缺文件 / fail / 过期拒且不调浏览器、通过放行、`--workspace` 绕不过、非运营工作区不变）；`src/cli/hamuna.unit.test.ts` 新增 assetId 透传用例；`scripts/sino-template-references.unit.test.ts` 新增 G136 describe。
+
+**残留**：`browser click` 绕过仍靠 SOP 封禁（服务端自动放行名单机制未改）；非运营工作区（没有 `ops/state.json`）不受闸门约束；`publish-lock.mjs acquire` 保持只做互斥、不叠加合规校验（职责分离）；真发布链路未验；模板与工作区副本不自动同步。

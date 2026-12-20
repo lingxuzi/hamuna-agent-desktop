@@ -14,6 +14,7 @@ import { managementApi } from '../utils/management-api-client';
 import { getSessionEngine } from '../session-engine/selector';
 import { recordEmbeddedBrowserOutcome } from '../utils/embedded-browser-quota';
 import { htmlToMarkdown } from './html-to-markdown';
+import { checkPublishCompliance, isOpsWorkspace } from './ops-compliance';
 import {
   getSocialPlatformPublishProfile,
   isPlatformPublishHost,
@@ -56,6 +57,12 @@ export interface BrowserActionPayload {
   files?: string[];
   /** Target platform id, for `publish` (e.g. `douyin`). */
   platform?: string;
+  /**
+   * Asset id being published, for `publish`. Required inside an ops
+   * workspace: the server checks `ops/assets/<assetId>.plan.json`'s
+   * compliance record before clicking. Ignored in non-ops workspaces.
+   */
+  assetId?: string;
   /** Username for `login`. Never echoed back or logged. */
   username?: string;
   /** Password for `login`. Never echoed back or logged. */
@@ -983,6 +990,59 @@ async function isOpsAutoRunEnabled(workspace: string): Promise<boolean> {
   }
 }
 
+/**
+ * 运营工作区的发布合规闸门（G136）。
+ *
+ * 合规关的结论落在 `ops/assets/<assetId>.plan.json::compliance.publish`。
+ * 这里在碰浏览器之前读它、校验：没有记录 / fail / 超过 24 小时 / 时间顺序不对
+ * 都直接拒，不点发布。判定放在服务端而不是工作区脚本里，是因为工作区文件
+ * Agent 能改 —— 只有随 App 打包的这份代码改不动。
+ *
+ * 是不是运营工作区以**当前会话**的为准：Agent 不能靠 `--workspace` 指去一个
+ * 空目录绕过闸门。非运营工作区（没有 `ops/state.json`）不受影响。
+ */
+async function checkOpsPublishCompliance(
+  payload: BrowserActionPayload,
+): Promise<AdminResponse | null> {
+  const sessionWorkspace = (
+    getSessionEngine().getCurrentSessionContext().workspacePath ?? ''
+  ).trim();
+  const explicitWorkspace =
+    typeof payload.workspace === 'string' ? payload.workspace.trim() : '';
+  const opsWorkspace = [sessionWorkspace, explicitWorkspace].find(
+    (workspace) => workspace !== '' && isOpsWorkspace(workspace),
+  );
+  if (!opsWorkspace) return null;
+
+  const assetId = typeof payload.assetId === 'string' ? payload.assetId.trim() : '';
+  if (!assetId) {
+    return {
+      success: false,
+      error:
+        'This is an ops workspace: publishing requires --asset-id <assetId> so the compliance record in ops/assets/<assetId>.plan.json can be verified.',
+      suggestedCommand:
+        'hamuna browser publish --platform <id> --asset-id asset-xxxxxxxx --text "发布"',
+      recoveryHint: {
+        message:
+          'Pass the asset id from the ledger (`hamuna ops list asset`). Without it the compliance gate cannot verify the publish-stage record and refuses to click.',
+      },
+    };
+  }
+
+  const result = await checkPublishCompliance(opsWorkspace, assetId);
+  if (!result.ok) {
+    return {
+      success: false,
+      error: `Compliance gate blocked publishing ${assetId}: ${result.problems.join('；')}`,
+      recoveryHint: {
+        message:
+          'Run the compliance gate and write compliance.publish in ops/assets/<assetId>.plan.json before publishing. See .claude/skills/ops-produce/references/compliance-gate.md「结论落盘与校验（机器闸门）」.',
+      },
+    };
+  }
+  return null;
+}
+
 export async function handleBrowserPublish(payload: BrowserActionPayload): Promise<AdminResponse> {
   const platform = (payload.platform ?? '').trim();
   if (!platform) {
@@ -1005,6 +1065,9 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
       suggestedCommand: `hamuna browser publish --platform ${platform} --text "发布"`,
     };
   }
+
+  const complianceBlock = await checkOpsPublishCompliance(payload);
+  if (complianceBlock) return complianceBlock;
 
   // 范围检查：先看当前页面在不在这个平台的创作者后台域内。
   // 只带 session —— 发布目标的文字不进 query string（Rust 把请求 URL 记进日志）。

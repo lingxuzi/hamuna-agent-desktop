@@ -76,6 +76,8 @@
 `node .claude/skills/ops-produce/references/compliance-check.mjs --stage publish --file ops/assets/<assetId>.plan.json`，
 退出码 7 不许发。形状与判据见 `../../ops-produce/references/compliance-gate.md`「结论落盘与校验（机器闸门）」。
 
+**服务端也会拦。** 在运营工作区里 `hamuna browser publish --platform <id> --asset-id <assetId>` 点之前会再读一遍 `compliance.publish`，没带 `--asset-id` 或校验不过直接拒，不点发布。
+
 ---
 
 ## 三、原创度与版权关

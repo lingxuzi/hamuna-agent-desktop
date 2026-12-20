@@ -3072,6 +3072,14 @@ describe('hamuna browser publish', () => {
     })).toEqual({ platform: 'douyin', selector: '#publish-btn' });
   });
 
+  it('--asset-id 透传到 body（运营工作区发布必带），不传时 body 不变', () => {
+    expect(buildRequestBody('browser', 'publish', [], {
+      platform: 'douyin',
+      text: '发布',
+      assetId: 'asset-1a2b3c4d',
+    })).toEqual({ platform: 'douyin', text: '发布', assetId: 'asset-1a2b3c4d' });
+  });
+
   it('没有平台就是用法错误（发布必须指名道姓）', () => {
     const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
       throw new Error(`process.exit(${code})`);

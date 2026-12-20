@@ -19,7 +19,7 @@
 4. 写文案：标题 / 正文 / 话题逐字取自 `ops/assets/<id>.copy.md`（规则见 `../SKILL.md` 第 5 步与 `copy-consistency.md`）；填完回读。
 5. 上传（仅 `image_text`）：图片一次传给同一个 file input（通用规则见 `../SKILL.md` 第 4 步）；张数与格式以 `hamuna platforms zhihu --json` 的 `limits` 为准，缺字段以页面现场为准。
 6. 过三关（`../SKILL.md` 第 6 步）。
-7. 发布：`hamuna browser publish --platform zhihu --text "<现场看到的发布按钮文字>"`。**不要用 `browser click` 点发布。**
+7. 发布：`hamuna browser publish --platform zhihu --asset-id <assetId> --text "<现场看到的发布按钮文字>"`。**不要用 `browser click` 点发布。**
 8. 回读：从创作中心点进「内容管理」，按标题找到这条、读作品 id，写 `published --platform-work-id … --published-at …`；找不到写 `unverified`。
 
 ## 已实测记录

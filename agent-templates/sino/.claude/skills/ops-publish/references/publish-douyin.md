@@ -176,7 +176,7 @@ hamuna browser eval --expr "(()=>{const t=document.querySelector('input[placehol
 ## 点发布（第 7 步）
 
 ```bash
-hamuna browser publish --platform douyin --text "发布"
+hamuna browser publish --platform douyin --asset-id <assetId> --text "发布"
 ```
 
 平台域 `creator.douyin.com`，拒绝话术表与 `workListUrl` 在 `hamuna platforms douyin --json` 的 `publishVerdict` / `workListUrl` 里，命令负责比对。按钮灰着等处理素材：30 秒内不可点会报 `The publish control never became clickable after Ns (reason)`（`disabled` / `covered by another element` / `not visible` / `not found`），这种报错什么都没提交，素材留 `ready`。

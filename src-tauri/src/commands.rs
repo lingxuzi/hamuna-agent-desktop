@@ -2506,7 +2506,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // successful browser operation path in ~/.hamuna/browser-rules.json and replay
 // it next time; without the CLI verbs the bundled prompt/skill instructions
 // hit "unknown command" and the agent falls back to re-exploring every run.
-const CLI_VERSION: &str = "107";
+const CLI_VERSION: &str = "108";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2886,7 +2886,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 139: `hamuna-cli` documents browser operation rules (`--rule` / `--param` /
 // `browser rules`) so the agent saves a working flow and replays it instead of
 // re-exploring the site on every task.
-const SYSTEM_SKILLS_VERSION: &str = "139";
+const SYSTEM_SKILLS_VERSION: &str = "140";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at

@@ -2923,11 +2923,12 @@ describe('剧本创作工作室（script-writing-studio）', () => {
     expect(publish).not.toContain('选素材的条件，三条都要满足');
   });
 
-  it('browser publish 是四道闸（含有人在看），不再写三道（G57 D4）', () => {
+  it('browser publish 是五道闸（含有人在看 + G136 服务端合规闸），不再写三道 / 四道（G57 D4 → G136）', () => {
     const publish = readSkill('ops-publish/SKILL.md');
-    expect(publish).toContain('它有四道自己的闸：');
-    expect(publish).toContain('绕过上面四道闸');
+    expect(publish).toContain('它有五道自己的闸：');
+    expect(publish).toContain('绕过上面五道闸');
     expect(publish).not.toContain('三道自己的闸');
+    expect(publish).not.toContain('四道自己的闸');
   });
 
   it('公众号分支替代 4–9 步、群发回读后照做自互动，第 7/9 条去重（G57 D5）', () => {
@@ -4950,5 +4951,54 @@ describe('G135 合规关结论落盘 + 机器闸门（2026-12-20）', () => {
     const publishGates = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
     expect(publishGates).toContain('compliance-check.mjs --stage publish');
     expect(publishGates).toContain('结论落盘是机器闸门');
+  });
+});
+
+describe('G136 发布合规闸门进服务端 browser publish（2026-12-20）', () => {
+  it('ops-publish 与平台发布参考的命令都带 --asset-id，说明服务端合规闸', () => {
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).toContain('hamuna browser publish --platform <平台 id> --asset-id <assetId>');
+    expect(publish).toContain('五道自己的闸');
+    expect(publish).toContain('服务端在点之前读 `ops/assets/<assetId>.plan.json` 的 `compliance.publish`');
+    expect(publish).toContain('hamuna browser publish --platform wechat-mp --asset-id <assetId>');
+
+    for (const file of [
+      'publish-kuaishou.md',
+      'publish-weixin-channels.md',
+      'publish-xiaohongshu.md',
+      'publish-bilibili.md',
+      'publish-zhihu.md',
+    ]) {
+      const doc = readFileSync(join(SKILLS_ROOT, 'ops-publish/references', file), 'utf8');
+      expect(doc, file).toContain('--asset-id <assetId>');
+    }
+    const douyin = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(douyin).toContain('hamuna browser publish --platform douyin --asset-id <assetId>');
+    const wechat = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/wechat-mp-publish.md'), 'utf8');
+    expect(wechat).toContain('hamuna browser publish --platform wechat-mp --asset-id <assetId>');
+  });
+
+  it('规则 / 根 CLAUDE / 心跳 / 合规文档都指向服务端闸门', () => {
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('hamuna browser publish --platform <id> --asset-id <assetId>');
+    expect(ops).toContain('合规校验');
+    expect(ops).toContain('服务端直接拒，连浏览器都不碰');
+
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('hamuna browser publish --platform <id> --asset-id <assetId>');
+    expect(claude).toContain('服务端会校验 `ops/assets/<assetId>.plan.json` 的 `compliance.publish`');
+
+    const heartbeat = readFileSync(join(process.cwd(), 'agent-templates/sino/HEARTBEAT.md'), 'utf8');
+    expect(heartbeat).toContain('hamuna browser publish --platform <id> --asset-id <assetId>');
+
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(gate).toContain('`hamuna browser publish` 在运营工作区里会由服务端再校验一次 `compliance.publish`');
+
+    const publishGates = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
+    expect(publishGates).toContain('**服务端也会拦。**');
+
+    const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
+    expect(cliSkill).toContain('--asset-id');
+    expect(cliSkill).toContain('ops/assets/<assetId>.plan.json');
   });
 });

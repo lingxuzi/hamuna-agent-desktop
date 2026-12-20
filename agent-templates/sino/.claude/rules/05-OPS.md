@@ -132,9 +132,11 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 
 ### 发布纪律
 
-**发布只有一条通道：`hamuna browser publish --platform <id>`。**
+**发布只有一条通道：`hamuna browser publish --platform <id> --asset-id <assetId>`。**
 
-它是唯一一个同时经过「用户授权 → 平台域校验 → 平台 id 校验」的动词。用 `browser click`
+它是唯一一个同时经过「用户授权 → 平台域校验 → 平台 id 校验 → 合规校验」的动词。运营工作区里
+不带 `--asset-id` 或 `ops/assets/<assetId>.plan.json` 的 `compliance.publish` 没通过（缺记录 /
+`fail` / 超过 24 小时），服务端直接拒，连浏览器都不碰。用 `browser click`
 点发布按钮也能看起来发出去，但那条路走的是自动放行名单：不弹审批、不留记录、授权
 形同虚设。**这是封掉的做法，不是还没做的功能。**
 

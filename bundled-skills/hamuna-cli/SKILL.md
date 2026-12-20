@@ -1003,7 +1003,7 @@ hamuna browser net --match aweme/post --index 2  # 打印第 2 条请求的响�
 hamuna browser download "<媒体 URL>" --output hamuna_files/temp/clip.mp4  # 把一条视频/音频/文件抓进工作区
 hamuna browser bench-find "野生菌" --workspace ~/.hamuna/projects/sino  # 搜索对标账号唯一入口（默认抖音），只读
 hamuna browser bench-find "露营" --platform xiaohongshu --workspace ~/.hamuna/projects/sino  # 小红书
-hamuna browser publish --platform douyin --text "发布"  # 发布（受审批闸控制，见下）
+hamuna browser publish --platform douyin --asset-id asset-1a2b3c4d --text "发布"  # 发布（运营工作区必带 --asset-id，见下）
 hamuna browser submit --selector "#form"         # 提交表单（会弹审批）
 hamuna browser images                            # 列出可见图片 + 索引
 hamuna browser image-data --index 0              # 存一张图片到工作区（默认 hamuna_files/temp/）
@@ -1181,7 +1181,7 @@ cat probe.js | hamuna browser eval --stdin        # 查询很长 / 含引号换�
 - **不要猜选择器**：先 `browser fields` 拿页面给的，尤其空输入框没有 `--text` 可匹配
 
 **发布（`publish`）：**
-- `hamuna browser publish --platform <id> --text "发布"` 是**唯一**允许的发布路径。它同时经过三道闸：用户在该平台开了「允许自动发布」才免审批、当前页面必须在该平台创作者后台域内、平台 id 必须有效
+- `hamuna browser publish --platform <id> --text "发布"` 是**唯一**允许的发布路径。它同时经过三道闸：用户在该平台开了「允许自动发布」才免审批、当前页面必须在该平台创作者后台域内、平台 id 必须有效。在运营工作区（工作区里有 `ops/state.json`）里还要带 `--asset-id <id>`：服务端会校验 `ops/assets/<assetId>.plan.json` 的 `compliance.publish`，没带、记录缺失、`fail` 或超过 24 小时都直接拒，不碰浏览器；其它工作区不需要
 - 用 `browser click` 点发布按钮是**绕过审批**的（`click` 在自动放行名单里），不要这么做
 - 发布命令报错 = 什么都没提上去，重来即可；点成功了也**不算发出去**，要回作品列表页回读确认
 - **发布前会先等按钮真的能点**（可见 + 非 disabled + 没被遮罩盖住，连续两次通过）。

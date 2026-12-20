@@ -19,7 +19,7 @@
 4. 上传：视频单文件一次传（通用规则见 `../SKILL.md` 第 4 步）；格式与大小上限以 `hamuna platforms weixin-channels --json` 的 `limits` 为准，缺字段以页面现场为准。传完回读确认上传 / 转码完成再往下。
 5. 写文案：描述 / 话题逐字取自 `ops/assets/<id>.copy.md`（规则见 `../SKILL.md` 第 5 步与 `copy-consistency.md`）；填完回读。
 6. 过三关（`../SKILL.md` 第 6 步）。
-7. 发布：`hamuna browser publish --platform weixin-channels --text "<现场看到的发布按钮文字>"`。**不要用 `browser click` 点发布。**
+7. 发布：`hamuna browser publish --platform weixin-channels --asset-id <assetId> --text "<现场看到的发布按钮文字>"`。**不要用 `browser click` 点发布。**
 8. 回读：从后台首页点进「内容管理 / 动态」列表，按标题找到这条、读作品 id，写 `published --platform-work-id … --published-at …`；找不到写 `unverified`。
 
 ## 已实测记录

@@ -234,7 +234,7 @@ hamuna browser upload --selector "<file input 的选择器>" --file <工作区�
 | 关 | 查什么 | 不过怎么办 |
 |---|---|---|
 | 一、完整性 | 该有的都有：正文、封面 / 配图（张数按 `limits.maxImages`）、话题（`#` 写进简介）、**背景音乐**（只有无音轨视频必选，有原声 / 口播不加；小红书 / 公众号 / 知乎图文没有 BGM 字段，见第 5 步）、格式硬要求。**封面走「一眼就懂」三问**（`../ops-produce/references/visual-director.md`）：缩到 200px 读得出主标题、读完知道这条讲什么、底图和字说同一件事。**关联热点必搜一次**（搜到才挂、搜不到放弃，见第 5 步）；位置是可选，`## 发布设置` 没写就不填 | 补齐再发 |
-| 二、合规 | 规则在 `../ops-produce/references/compliance-gate.md`。文案在 plan 阶段已经过了一遍，这里补**画面本身**：首帧、封面实际渲染出来的字、字幕、素材实际用了哪一批。再跑一遍 `../ops-produce/references/content-guard.mjs` 扫内部设置泄露：`node …/content-guard.mjs --file ops/assets/<id>.plan.json`，同时把最终文案拼进去。跑完把结论写进 plan 的 `compliance.publish`（`{ verdict, checkedAt, rounds? }`），再跑 `node .claude/skills/ops-produce/references/compliance-check.mjs --stage publish --file ops/assets/<id>.plan.json` | 改掉再发；改不动就停。脚本退出码 7 = BLOCK 命中或合规结论缺失 / `fail` / 超过 24 小时没重跑，**不发** |
+| 二、合规 | 规则在 `../ops-produce/references/compliance-gate.md`。文案在 plan 阶段已经过了一遍，这里补**画面本身**：首帧、封面实际渲染出来的字、字幕、素材实际用了哪一批。再跑一遍 `../ops-produce/references/content-guard.mjs` 扫内部设置泄露：`node …/content-guard.mjs --file ops/assets/<id>.plan.json`，同时把最终文案拼进去。跑完把结论写进 plan 的 `compliance.publish`（`{ verdict, checkedAt, rounds? }`），再跑 `node .claude/skills/ops-produce/references/compliance-check.mjs --stage publish --file ops/assets/<id>.plan.json` | 改掉再发；改不动就停。脚本退出码 7 = BLOCK 命中或合规结论缺失 / `fail` / 超过 24 小时没重跑，**不发**。第 7 步的 `browser publish` 服务端还会按同一套规则再校验这条记录，不过直接拒 |
 | 三、原创度与版权 | 洗稿特征、引用出处、素材授权、品牌商标 | 补引用 / 换素材 / 重写 |
 
 **平台硬指标以 `hamuna platforms <id> --json` 为准**（`limits.maxTitleLength` / `maxBodyLength` /
@@ -300,10 +300,10 @@ node .claude/skills/ops-publish/references/publish-lock.mjs renew --asset-id ass
 ### 点发布
 
 ```bash
-hamuna browser publish --platform <平台 id> --text "<发布按钮文字>"
+hamuna browser publish --platform <平台 id> --asset-id <assetId> --text "<发布按钮文字>"
 ```
 
-这是**唯一**允许的发布方式。它有四道自己的闸：
+这是**唯一**允许的发布方式。它有五道自己的闸：
 
 1. 审批 —— 用户在设置里给这个平台开了「允许自动发布」才不弹；没开就会弹给用户点
 2. 范围 —— 当前页面必须在该平台的发布域内（`hamuna platforms <id> --json` 的 host），否则直接拒
@@ -318,9 +318,12 @@ hamuna browser publish --platform <平台 id> --text "<发布按钮文字>"
 
    **这不是失败，也不是重试能过的。** 什么都还没提交，素材留在 `ready`。把这句话原样
    报给用户：「到点了，需要你把这一条亮出来（托盘 → 采集器）」。
+5. **合规** —— 服务端在点之前读 `ops/assets/<assetId>.plan.json` 的 `compliance.publish`，按
+   `compliance-check.mjs --stage publish` 同一套规则校验：没带 `--asset-id`、记录缺失、`fail`、
+   超过 24 小时或时间顺序不对都直接拒，连浏览器都不碰。
 
 **不要用 `browser click --text "发布"` 代替。** `click` 走的是自动放行名单，不弹审批、
-不留审批记录，等于绕过上面四道闸。这条路是被明确封掉的，不是还没做。
+不留审批记录，等于绕过上面五道闸。这条路是被明确封掉的，不是还没做。
 
 **命令会先等按钮真的能点再点。** 上传期间发布按钮一直可见、只是灰着，素材处理完才解除。
 等不到（30 秒）就**不点**，报 `The publish control never became clickable after Ns (reason)`：
@@ -423,7 +426,7 @@ node .claude/skills/ops-publish/references/publish-lock.mjs release --asset-id a
 1. **进后台现场找入口**（`browser open https://mp.weixin.qq.com/` → `browser fields` 找草稿箱 / 新的创作），不拼深链；走通的路径写 `memory/topics/wechat-mp.md`。
 2. **草稿箱查重**（按标题前 12 字），必要时先看已发表列表。
 3. **填草稿**：标题 / 摘要逐字取 `copy.md`；正文粘贴 `ops/assets/<id>/wechat.html` 的片段（编辑器剥掉 `<style>` / class，只认内联样式）；图片按占位逐张上传；封面 2.35:1（900×383）；有「阅读原文」链接就填。
-4. **保存只用** `hamuna browser publish --platform wechat-mp --text "保存为草稿"`（按钮文字以 `browser fields` 现场为准），**不点群发**。wechat-mp 没有判词词表，输出必然不是 `accepted`。
+4. **保存只用** `hamuna browser publish --platform wechat-mp --asset-id <assetId> --text "保存为草稿"`（按钮文字以 `browser fields` 现场为准），**不点群发**。wechat-mp 没有判词词表，输出必然不是 `accepted`。
 5. **必须回读草稿箱**看到这条草稿，才算草稿已建。
 6. **回读看到草稿就是草稿已建**：写 `--status in_draft_box --note "草稿已建 <时间>（未群发，等本人群发）"`。`in_draft_box` 的语义是「平台草稿箱里有了，等本人群发」——不算已发布，也不要写 `unverified`（语义是「可能已发出去」）。草稿没建成 → 保持 `ready` + note 写错误。
 7. **用户本人群发后**：回读「已发表」列表，按标题找到 → 读到作品 id 和真实发布时间写 `published --platform-work-id ... --published-at ...`；读不到 id 写 `unverified --published-at ...`。`publishedAt` 写真实发布时间。不要替本人点群发，不要因为「草稿已建」就写 `published`。

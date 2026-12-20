@@ -116,6 +116,8 @@
 
 stdout 只有 JSON：`{ ok, stage, problems:[…] }`（通过时带 `verdict` / `checkedAt`）。退出码 7 就把 `problems` 当要改的东西逐条处理，不要绕过。
 
+**`hamuna browser publish` 在运营工作区里会由服务端再校验一次 `compliance.publish`**（规则与上表 `--stage publish` 一致）：没带 `--asset-id <assetId>`、记录缺失、`fail`、超过 24 小时或时间顺序不对都直接拒，连浏览器都不碰。脚本是提前自检，服务端这道才是拦得住的。
+
 ## 出站敏感信息（机器闸门）
 
 合规关里有一条**不是靠人读稿判断**的：内容里有没有掺进内部设置。这条由脚本扫，

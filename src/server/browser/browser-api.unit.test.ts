@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `browser-api` forwards to the Rust Management API. Mock that transport so
 // the test asserts the wiring (route, method, body shape) without a live
@@ -820,6 +823,168 @@ describe('browser publish', () => {
     const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
     expect(res.success).toBe(true);
     expect((res.data as Record<string, unknown>)?.published).toBe(true);
+  });
+});
+
+describe('browser publish · 运营工作区合规闸门（G136）', () => {
+  // 合规关的结论落在 `ops/assets/<assetId>.plan.json::compliance.publish`。
+  // 运营工作区里发布前服务端必须读它并校验；非运营工作区（没有
+  // `ops/state.json`）行为不变。闸门在碰浏览器之前，拒的时候
+  // `managementApi` 一次都不能被调用。
+  const dirs: string[] = [];
+
+  const makeOpsWorkspace = (plan?: unknown, assetId = 'asset-ok'): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'ops-publish-gate-'));
+    dirs.push(dir);
+    mkdirSync(join(dir, 'ops/assets'), { recursive: true });
+    writeFileSync(join(dir, 'ops/state.json'), '{}');
+    if (plan !== undefined) {
+      writeFileSync(join(dir, `ops/assets/${assetId}.plan.json`), JSON.stringify(plan));
+    }
+    return dir;
+  };
+
+  const passingPlan = () => {
+    const now = Date.now();
+    return {
+      version: 1,
+      compliance: {
+        plan: { verdict: 'pass', checkedAt: new Date(now - 30 * 60_000).toISOString() },
+        publish: { verdict: 'pass', checkedAt: new Date(now - 60_000).toISOString() },
+      },
+    };
+  };
+
+  /** 走完一次成功发布需要的 4 次 Management API 调用。 */
+  const mockPublishFlow = () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { ready: true, waitedMs: 1200, label: '发布' },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        tag: 'button',
+        label: '发布',
+        changed: true,
+        urlChanged: false,
+        page: { url: 'https://creator.douyin.com/creator-micro/content/upload' },
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        verdict: 'success',
+        url: 'https://creator.douyin.com/creator-micro/content/manage',
+        toasts: ['发布成功'],
+        waitedMs: 800,
+      },
+    });
+  };
+
+  beforeEach(() => {
+    managementApi.mockReset();
+  });
+
+  afterEach(() => {
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: '/home/me/sino' };
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('运营工作区没带 --asset-id → 拒绝，不碰浏览器', async () => {
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: makeOpsWorkspace(passingPlan()) };
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('--asset-id');
+    expect(managementApi).not.toHaveBeenCalled();
+  });
+
+  it('plan.json 不存在 / 没有 publish 记录 / fail / 过期 → 拒绝，不碰浏览器', async () => {
+    const cases: Array<{ name: string; workspace: string }> = [
+      { name: '缺文件', workspace: makeOpsWorkspace(undefined) },
+      {
+        name: '缺 publish 记录',
+        workspace: makeOpsWorkspace({
+          compliance: {
+            plan: { verdict: 'pass', checkedAt: new Date(Date.now() - 30 * 60_000).toISOString() },
+          },
+        }),
+      },
+      {
+        name: 'verdict fail',
+        workspace: makeOpsWorkspace({
+          compliance: {
+            plan: { verdict: 'pass', checkedAt: new Date(Date.now() - 30 * 60_000).toISOString() },
+            publish: { verdict: 'fail', checkedAt: new Date(Date.now() - 60_000).toISOString() },
+          },
+        }),
+      },
+      {
+        name: '超过 24 小时',
+        workspace: makeOpsWorkspace({
+          compliance: {
+            plan: { verdict: 'pass', checkedAt: new Date(Date.now() - 48 * 60 * 60_000).toISOString() },
+            publish: { verdict: 'pass', checkedAt: new Date(Date.now() - 25 * 60 * 60_000).toISOString() },
+          },
+        }),
+      },
+    ];
+    for (const c of cases) {
+      managementApi.mockReset();
+      sessionContext.current = { sessionId: 'sess-1', workspacePath: c.workspace };
+      const res = await handleBrowserPublish({
+        platform: 'douyin',
+        text: '发布',
+        assetId: 'asset-ok',
+      });
+      expect(res.success, c.name).toBe(false);
+      expect(String(res.error), c.name).toContain('Compliance gate');
+      expect(managementApi, c.name).not.toHaveBeenCalled();
+    }
+  });
+
+  it('合规记录通过 → 正常走完发布流程', async () => {
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: makeOpsWorkspace(passingPlan()) };
+    mockPublishFlow();
+    const res = await handleBrowserPublish({
+      platform: 'douyin',
+      text: '发布',
+      assetId: 'asset-ok',
+    });
+    expect(res.success).toBe(true);
+    expect((res.data as Record<string, unknown>)?.published).toBe(true);
+  });
+
+  it('--workspace 指去非运营目录也绕不过：判定以当前会话工作区为准', async () => {
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: makeOpsWorkspace(passingPlan()) };
+    const otherDir = mkdtempSync(join(tmpdir(), 'not-ops-'));
+    dirs.push(otherDir);
+    const res = await handleBrowserPublish({
+      platform: 'douyin',
+      text: '发布',
+      workspace: otherDir,
+    });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('--asset-id');
+    expect(managementApi).not.toHaveBeenCalled();
+  });
+
+  it('非运营工作区不受闸门约束（不需要 --asset-id）', async () => {
+    const plain = mkdtempSync(join(tmpdir(), 'plain-ws-'));
+    dirs.push(plain);
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: plain };
+    mockPublishFlow();
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
+    expect(res.success).toBe(true);
   });
 });
 

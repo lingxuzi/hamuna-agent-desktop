@@ -63,7 +63,7 @@ hamuna browser fields                               # 找「草稿箱 / 新的�
 ## 5. 唯一保存命令
 
 ```bash
-hamuna browser publish --platform wechat-mp --text "保存为草稿"
+hamuna browser publish --platform wechat-mp --asset-id <assetId> --text "保存为草稿"
 ```
 
 「保存为草稿」是按钮可见文字，**以 `browser fields` 当前列出的为准**；页面改版以现场文字

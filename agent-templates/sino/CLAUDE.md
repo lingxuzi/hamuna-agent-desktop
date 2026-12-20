@@ -122,7 +122,7 @@ hamuna browser fields                  # 列出可见控件 + 可用的选择器
 hamuna browser net --match <子串>      # 页面自己发的请求；--index N 打第 N 条的正文
 hamuna browser download "<URL>" --output hamuna_files/temp/x.mp4   # 抓原片进工作区（字节过不了 eval）
 hamuna browser search "<词>"           # 走同一个 webview 搜，带登录态
-hamuna browser publish --platform <id> --text "发布"   # 或 --selector <css>
+hamuna browser publish --platform <id> --asset-id <assetId> --text "发布"   # 或 --selector <css>
 hamuna browser bench-find "<关键词> [--platform xiaohongshu]"   # 搜索对标账号唯一入口（默认抖音），只读
 # 找同量级号时按自己粉丝数给区间并让它按离自己最近排序：
 # --min-followers <下界> --max-followers <上界> --target-followers <自己的粉丝数>
@@ -278,7 +278,7 @@ store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id
   「到点需要你亮出那个页面说一声」，不要承诺「到点自动发」。**到点的那一刻由谁提醒**：
   你下次被叫醒时（用户在 Chat 里说话、或者定时任务跑起来）主动查一眼「有没有到点的」，有就报。
 
-**发布只有一条通道**：`hamuna browser publish --platform <id>`。用 `browser click` 点发布按钮
+**发布只有一条通道**：`hamuna browser publish --platform <id> --asset-id <assetId>`（服务端会校验 `ops/assets/<assetId>.plan.json` 的 `compliance.publish`，没带 `--asset-id` 或校验不过直接拒）。用 `browser click` 点发布按钮
 是绕过审批的，封掉了。平台规格（发布页 / 作品列表页 / 上限 / 登录墙标记）从
 `hamuna platforms <id> --json` 拿，缺字段就是没核实，现场找。
 

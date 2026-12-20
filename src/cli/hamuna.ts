@@ -554,7 +554,7 @@ Examples:
   hamuna browser net --match aweme/post --index 2  # print that request's response body
   hamuna browser download "<media URL>" --output hamuna_files/temp/clip.mp4  # fetch one clip into the workspace
   hamuna browser bench-find "野生菌" --platform douyin --workspace ~/.hamuna/projects/sino  # 候选对标号（只读，不落库）
-  hamuna browser publish --platform douyin --text "发布"   # the gated publish path
+  hamuna browser publish --platform douyin --asset-id asset-1a2b3c4d --text "发布"   # the gated publish path (ops workspaces require --asset-id)
   hamuna platforms                              # publish specs for every social platform
   hamuna platforms douyin                       # one platform's forms, limits and URLs
   hamuna vc t2i --prompt "一只露营的猫" --wait     # 文生图（同样是 t2v / i2v / i2i / omni）
@@ -6768,6 +6768,7 @@ export function buildRequestBody(
     // `--file` is repeatable → the parser never yields a boolean for it.
     assertStringFlag(flags.user, 'user');
     assertStringFlag(flags.platform, 'platform');
+    assertStringFlag(flags.assetId, 'asset-id');
     assertStringFlag(flags.x, 'x');
     assertStringFlag(flags.y, 'y');
     assertStringFlag(flags.dx, 'dx');
@@ -7187,11 +7188,17 @@ export function buildRequestBody(
         console.error(`  Usage: hamuna browser publish --platform ${platform} --text "发布"`);
         process.exit(2);
       }
+      // `--asset-id` is required inside an ops workspace: the server reads
+      // `ops/assets/<assetId>.plan.json` and blocks publishing unless the
+      // publish-stage compliance record is present and passing. Optional
+      // outside ops workspaces.
+      const assetId = typeof flags.assetId === 'string' ? flags.assetId.trim() : '';
       return {
         ...base,
         platform,
         ...(selector ? { selector } : {}),
         ...(text ? { text } : {}),
+        ...(assetId ? { assetId } : {}),
       };
     }
     if (action === 'scroll') {
