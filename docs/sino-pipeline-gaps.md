@@ -39,7 +39,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 0. Intake 物料入库 | `ops-intake` | — | ✅ 已闭合（`4052ab47`） |
 | 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验；2026-12-19 起主引擎升级为 `video-storyboard`，见 G47） |
 | 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
-| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑：三方向全卡可行性门、零选题，卡 SKU texts 为空） |
+| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点<br>**G48** 题源只有热榜/存量，缺关键词地图与常备选题库 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑：三方向全卡可行性门、零选题，卡 SKU texts 为空） |
 | 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频四种风格进模板）<br>✅ 增量：商品优势先行（2026-12-14，卖点分析 → 卖点长进剧情与场景）<br>✅ 增量：创意 AIGC（2026-12-18，创意工作流 / 剧本诊断 / 资产库 / 模型感知分镜） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
 | 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条<br>**G6d** 发布后没有完整消费与自互动，「发出去」就结束了<br>**G44** 公众号只有零散排版规则，没有内容规范与内联样式转换；草稿 / 群发 / 回读链路靠人工，草稿状态在状态机里没有落点 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验）<br>🚧 G6d（2026-12-08，文档闭合，真页未验）<br>🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + 草稿已建状态 `in_draft_box` 已落；真公众号后台未验） |
@@ -54,6 +54,89 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 对标爆款采集 | `ops-benchmark-analysis` | **G39** 对标只有账号级参照系，没有作品级的「他最近哪几条真的爆了」；爆款判据写死相对倍数，用户改不了；只有拆解没有文案分析 | 🚧 G39（2026-12-12，`hits` 集合 + `viralThreshold` 设置 + `copy-analysis.md` + 面板「爆款」页已落；真采集未跑） |
 | 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；2026-12-16 搜索对标账号收口为 `bench-find` 唯一入口；真跑未验；标题候选等 H9b 闭合） |
 | 横切 · 对标封面规范 | `ops-benchmark-analysis` / `ops-produce` | **G43** 拆解对标账号只拆账号规律和单条封面特征，没有沉淀成可复用的账号级封面设计规范 | 🚧 G43（2026-12-17，文档 + 契约测试已落；封面拆解真跑已验，produce 读取未验） |
+| 横切 · 平台形态口径 | `src/shared/ops.ts` / `OpsForms` / `ops-produce` | **G49** 平台能做什么形态只按平台能力判，Sino 的内容口径（各平台只做哪一档）没落点；知乎图文与三平台视频在规格里缺失 | ✅ 已闭合（2026-12-19，`OPS_PLATFORM_FORMS` + `allowedFormsForPlatform` + 面板过滤 + 文档同步；测试绿） |
+| 横切 · 冷启动向导 | `OpsWizard` / `Chat` / `ops*wizard` i18n | **G50** 冷启动向导要求人预填方向与物料；关闭向导后不会自动开始初始化对话 | ✅ 已闭合（2026-12-19，向导只剩登录；确认关闭即自动派工引导 03-USER.md 与方向初始化） |
+| 横切 · 冷启动形态倾向 | `ops-direction` / `chat.json` / `03-USER.md` | **G53** 初始化没按平台逐项确认内容形式倾向（`video_aigc` vs `video_clip`、`text_only` vs `image_text`）；派工文案第 4 步仍写「规模更大的对标账号」，与 G52 冲突 | ✅ 已闭合（2026-12-19，初始化逐平台 grilling + 落 `--cadence` / `03-USER.md` + 契约与 dom 测试） |
+| 横切 · 文案去 AI 味 | `ops-produce/references/ai-flavor-gate.md` | **G54** 去 AI 味只有写后词表 / shuorenhua，缺写前防假经历、陌生人开头验收、人话保真与自审简报（参考 SuperC-Skill） | ✅ 已闭合（2026-12-19，四点并入去 AI 味门 + ops-produce 流程 + 契约测试） |
+| 横切 · 去 AI 味门触发 | `ops-produce/SKILL.md` | **G55** 去 AI 味门只在图文 / 纯文字分支显式挂，视频两条分支只写合规关；旁白落 `script.md` 与 `copy.md` 口径不一致，无任何工具校验 | ✅ 已闭合（2026-12-19，视频分支补过质量闸 + 旁白统一落 `copy.md` `## 口播` + 契约测试；运行时硬闸未做） |
+| 横切 · 选题连载与规则瘦身 | `ops-topic` / `ops-review` | **G56** 选题没有「发完能不能留住新粉」的连载挂钩检查；复盘只增规则不瘦身，重复 / 被推翻 / 过期规则会堆成噪音（参考 SuperC-Skill 漏斗 4 与定期瘦身） | ✅ 已闭合（2026-12-19，五道硬门含连载挂钩 + 复盘每 5–10 条瘦身提案 + 契约测试；安全阀待人点头） |
+| 横切 · 选题→内容→发布 SOP 自相矛盾 | `ops-schedule` / `ops-produce` / `ops-publish` / `ops-topic` / `05-OPS.md` | **G57** 全链只读审计发现 15 条 SOP 互相打架：排期形态表过期、`image_only` 死形态、公众号分支挂错形态、发布步骤只覆盖抖音、视频画幅门禁与 schema 冲突、图文先出图后过 AI 门、无人值守预览硬门卡死、步骤引用错位、选题旧门数、未来排期无人值守发不成立、发布文案口径与 copy 追加时机冲突、数量词与公众号分支重复 | ✅ G57（2026-12-19，15 条逐条 AskUserQuestion 定案并回写） |
+| 横切 · 选题口径 | `ops-topic` / `ops-review` / `ops-produce` / `ops-publish` / `ops-benchmark-analysis` / `05-OPS.md` / `CLAUDE.md` | **G58** 选题仍把评论当输入（对标评论的「需求线索」进候选、自己评论被写成「点题进选题」）；需求门写死「证据不取自目标发布平台」；标题归属模糊（`ops-topic` 定标题 vs `ops-produce` 出内容前同定标题+文案，两处口径打架） | ✅ 已闭合（2026-12-19，三条裁决落文档 + 契约断言：评论不进选题 / 平台内外皆可取证 / topic 定标题、produce 定文案） |
+| 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `references/{visual-director,generation-channels}.md` | **G59** `text_only` plan 缺 `body`；选中的物料路径在 plan schema 里无字段；无人值守下仍有「每张重跑前问一句」「缺物料就停」等必须人回答的分支 | ✅ 已闭合（2026-12-19，schema 补 `body` + `materialRef`；问人 / 停下统一限定有人交互会话，无人值守自行判断或停 draft 继续） |
+| 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `script-writing-studio/references/00-short-drama-workflow.md` | **G60** plan schema 缺 `autoApproved` / `autoApprovedBasis` 落点且 `confirmedAt` 语义冲突；「先写 plan」与「版式 / 分镜从 `copy.md` 出发」顺序矛盾；`aspectRatio` 与 envelope `formAspect` 画幅双来源 | ✅ 已闭合（2026-12-19，envelope 补 `autoApproved?` / `autoApprovedBasis?`；顺序统一为草稿 → shuorenhua → `copy.md` → 逐字回填 plan；画幅只认 `formAspect`） |
+| 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `references/{quality-gate,ai-flavor-gate}.md` | **G61** 质量闸不过时「交付当前版本」与「不过不许往下走」冲突；质量闸要求检查图片 / 视频文件却在生成前跑；「两道门」与「质量闸」口径不一、两个五维评分阈值关系不清 | ✅ 已闭合（2026-12-20，质量闸改硬闸停 draft；质量闸跑两次（文字阶段 / 成品阶段）；统一三道闸，两套五维评分都要达阈值） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{compliance-gate,generation-channels,wechat-mp-article}.md` / `ops-publish/references/publish-gates.md` / `05-OPS.md` / `ops-produce/SKILL.md` | **G62** 合规兜底跨形态降级（`video_aigc` → `image_text`）与平台固定形态冲突；画幅残留口径（小红书 3:4 参考值、16:9 归视频号 / 公众号配图）；公众号 `image_text` 的 `formAspect` 与 2.35:1 封面比例对不上 + `publish-gates.md` 相对路径失效 | ✅ 已闭合（2026-12-20，降级限定同平台允许形态；删残留口径；明确公众号封面固定 2.35:1、`formAspect` 只作用正文配图；修链接） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{generation-channels,visual-director,hashtag-strategy,hook-title-formulas,content-formats}.md` / `ops-direction/references/launch-standard.md` | **G63** 生成通道仍写「退回 `image_text`」与平台固定形态冲突；4 份生产参考仍把不存在的「微博」当平台；`content-formats.md` / `launch-standard.md` 写死平台默认画幅（9:16 / 1080×1440 / 16:9）且引用不存在的 `video-script` skill | ✅ 已闭合（2026-12-20，换形态限定同平台允许形态；删微博条目；画幅统一认 `formAspect`、死引用改指 `script-writing-studio`） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{model-capability-gate,content-formats,xiaohongshu-viral-methodology}.md` / `ops-produce/SKILL.md` | **G64** 费用确认口径三处冲突（生成前报人 vs plan 确认即确认）；模板卡片数 / 时长超起号期硬上限；小红书方法论纯文字卡片仍写文生图与 §3.8–§3.9 通道冲突 | ✅ 已闭合（2026-12-20，费用只在 plan 确认前查一次 credits；长度按粉丝量分档，起号期保完播率；小红书方法论视觉与通道指回 `ops-produce`） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{visual-director,hook-title-formulas,content-formats,copy-structure-templates}.md` / `ops-direction/references/launch-standard.md` | **G65** 封面文案 12 字 + 可不一致 vs 15 字 + 标题前 15 字 = 封面中部文字；起号期 hashtag「固定 4–5 个一套固定用」vs 平台 5–10 个每篇轮换；模板推荐的「姐妹们冲 / 链接在评论」被 compliance-gate 列为刷屏 / 导流风险话术 | ✅ 已闭合（2026-12-20，封面统一 15 字且一致；定位标签固定 3 个、热点轮换、总数按平台档位；模板删风险话术） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{quality-gate,compliance-gate,visual-director}.md` / `ops-produce/SKILL.md` | **G66** 画幅口径残留（quality-gate 平台默认尺寸、SKILL 发布前自检）；合规「三个选项」表格只列两项；`visual-director` 的 `hot-riding.md` 死引用 | ✅ 已闭合（2026-12-20，画幅只认 `formAspect`；兜底表格补齐换形态第三行；引用改 `../../ops-signal/references/hot-riding.md`） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{copy-structure-templates,hook-title-formulas,content-formats,wechat-mp-article}.md` / `ops-produce/SKILL.md` / `ops-direction/references/launch-standard.md` | **G67** `copy-structure-templates.md` 声明只服务带货，SKILL.md 却在 image_text / text_only 让用它搭结构 / 选长文骨架；`hook-title-formulas` T7 示例用「闭眼入」（compliance-gate 列限流词）；规则 4「封面中部 = 标题前 15 字」与公众号封面标题分工冲突 | ✅ 已闭合（2026-12-20，SKILL 改指 content-formats「长文骨架」/ 带货模板仅明确推产品时用；T7 改「{人群}都在用的{品类}」+ 加注；规则 4 两处标公众号例外） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{generation-channels,visual-director,xiaohongshu-viral-methodology}.md` / `ops-produce/SKILL.md` | **G68** SKILL 拆分守则称「音轨全无（都走 agnes）」与同文件第 8 步及 generation-channels 的「agnes 自带音轨」矛盾；visual-director 单镜默认 1–3 秒与模型 duration min 5 秒冲突；小红书方法论纯文字卡片写「纯色背景 + emoji」与自身 §四/§六及 visual-director 禁大 emoji 冲突 | ✅ 已闭合（2026-12-20，音轨统一全有默认全带；镜头时长补 duration.min 下限；纯文字卡片改「色块 / 字号层级」） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{compliance-gate,wechat-mp-article}.md` / `ops-produce/SKILL.md` | **G69** SKILL 单镜时长只过 max 未同步 G68 的 min；compliance-gate 把「直接请求关注」全列违规但与自身判定原则及 platform-profiles CTA 冲突；公众号外链 §1「只保留文字」vs §4 保留 http(s) 链接 | ✅ 已闭合（2026-12-20，SKILL 同步 [min,max]；合规关只禁机械/利诱/堆叠，自然 CTA 可接受；外链统一到 §1，正文文本化、跳转放阅读原文） |
+| 横切 · 内容制作 SOP | `ops-produce/references/platform-profiles.md` / `ops-produce/SKILL.md` | **G70** 公众号封面 SKILL / platform-profiles 只写 2.35:1 漏 1:1 双构图母图；platform-profiles「正文配图每 600–800 字一张」与 wechat-mp §5「不为填空机械配图」打架；公众号 CTA 四选一（含关注）vs wechat-mp §2 三选一 | ✅ 已闭合（2026-12-20，封面补 1:1 双构图；配图对齐 wechat-mp §5；CTA 统一三选一） |
+| 横切 · 内容制作 SOP | `ops-produce/references/model-capability-gate.md` / `ops-produce/SKILL.md` / `generation-channels.md` | **G71** model-capability-gate 残留「音轨全有或全无」与 G68「统一全有」打架；SKILL 引用未定义的 `$VC`（只定义在 generation-channels）；generation-channels 引用 SKILL 已被 G69 删掉的「单镜控制在 15 秒内」 | ✅ 已闭合（2026-12-20，gate 对齐统一全有；SKILL 改回 `hamuna vc`；引用同步现行原句） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{content-formats,hook-title-formulas,visual-director}.md` / `ops-direction/references/launch-standard.md` | **G72** content-formats 小红书卡片仍写「短句 + emoji」与 G68 去大 emoji 打架；起号期标题硬规则 1「30 字以内」缺公众号例外；visual-director 仍用未定义的 `$VC` | ✅ 已闭合（2026-12-20，卡片改色块 / 字号层级；规则 1 补公众号 1–64 字例外；`$VC` 改回 `hamuna vc`） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{content-formats,hook-title-formulas,visual-director,platform-profiles,hashtag-strategy}.md` / `ops-direction/references/launch-standard.md` / `ops-publish/references/publish-gates.md` | **G73** 抖音标题「30 字 / 前 15 字」规则与 20 字节作品标题框冲突；publish-gates / platform-profiles 仍写抖音「标题 + 正文 + 话题同框 / 标题就是描述第一行」；小红书话题「每条轮换，不要用同一组」与 launch-standard「定位标签固定 3 个」打架 | ✅ 已闭合（2026-12-20，抖音按 20 字节 / 封面取标题核心；两框分开填；定位标签固定 3 个，其余轮换） |
+| 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `rules/05-OPS.md` / `ops-produce/references/{wechat-mp-article,ai-flavor-gate}.md` | **G74** 音轨仍写「不一定有 / 不一定能合成」与 G68「统一全有」打架；公众号自检「3 个以上小标题」与反 AI「不必强行三点」矛盾；去 AI 味门扫描轮次七维与评分五维不同名 | ✅ 已闭合（2026-12-20，音轨口径对齐统一全有；自检不卡小标题数量；保留七轮并注明与五维不是同一套） |
+| 横切 · 内容制作 SOP | `ops-direction/references/launch-standard.md` / `ops-benchmark-analysis/references/cover-design.md` | **G75** launch-standard 封面检查项与雷区表仍写「封面中部文字 = 标题前 15 字」缺抖音例外；共识第 1 条「固定 hashtag 一套」与正文话题规则 4「固定 hashtag 那套」同 G73 定位标签固定口径冲突；cover-design 对标字段要求写「与作品标题前 15 字的关系」，抖音标题只要约 6 汉字 | ✅ 已闭合（2026-12-20，两处补抖音例外；改成定位标签固定 3 个 + 每篇轮换；删掉「前 15 字」） |
+| 横切 · 内容制作 SOP | `ops-publish/{SKILL.md,references/publish-douyin.md,references/copy-consistency.md}` / `ops-topic/SKILL.md` / `ops-produce/{SKILL.md,references/content-formats.md,references/xiaohongshu-viral-methodology.md}` / `ops-direction/references/launch-stages.md` | **G76** 抖音发布页三处又写「20 字 / 1000 字」与 G73「20 字节 / 1000 字节」混用；ops-topic 选题标题固定「不超 20 字」但下游逐字取作平台标题，放不进抖音 20 字节框、公众号 64 字又不够；起号期小红书卡片两处写法对不上（4–6 张「封面 + 3–5 信息图」vs 4–6 张「封面 + 2–3 正文 + 末张」） | ✅ 已闭合（2026-12-20，三处统一字节；选题标题跟目标平台标题规则；起号期小红书统一 4–5 张：封面 + 2–3 张正文 + 末张） |
+| 横切 · 内容制作 SOP | `ops-produce/{SKILL.md,references/visual-director.md,references/generation-channels.md,references/hashtag-strategy.md,references/hook-title-formulas.md,references/platform-profiles.md}` / `ops-direction/references/launch-standard.md` | **G77** 单镜视频时长上限三处打架（visual-director「且不超过 15 秒 / 15 秒是自我约束」vs SKILL「15 秒只是上限」vs generation-channels「单镜时长上限也不是 15 秒」）；话题条数公共源 hashtag-strategy 缺快手 / 视频号，hook-title-formulas 档位表也漏快手；platform-profiles 头部声明「不写死字数 / 图片数（归 CLI）」但正文自己写进 1–64 字 / ≤20000 / 900×383 | ✅ 已闭合（2026-12-20，单镜上限只认模型 max；话题档位补快手 3–5 / 视频号少而准；头部改为平台硬上限归 CLI、正文数字标口径） |
+| 横切 · 内容制作 SOP | `ops-produce/references/{content-formats.md,hook-title-formulas.md,hashtag-strategy.md,platform-profiles.md}` / `ops-direction/references/launch-standard.md` / `ops-topic/SKILL.md` | **G78** 封面字号两处打架（launch-standard 写死「视觉字号约 90 / 60 / 40」按长边比例 + 边距 80px vs content-formats「字号不写死 px，按画布短边比例（中部 9% / 账号名 6%）」，右下数字无档位）；`content-formats.md:7` 小节标题限定「起号期，抖音」却套全平台标准且正文自写「抖音除外」；起号期标题 4 条硬规则在 hook-title-formulas 与 launch-standard 逐字重复两份且互相指认来源 | ✅ 已闭合（2026-12-20，字号与边距统一按画布短边比例；封面规格改全平台；标题硬规则唯一源移入 hook-title-formulas，launch-standard 只留指针、引用编号全改指 hook） |
+| 横切 · 内容制作 SOP | `ops-schedule/SKILL.md` / `ops-direction/references/pillar-and-cadence.md` / `ops-publish/references/publish-gates.md` / `ops-produce/{SKILL.md,references/content-formats.md}` / `ops-direction/SKILL.md` | **G79** 排期硬规则「同一天同一平台已经有一条了就换天」与频率参考表抖音成长期 2 次/天、成熟期 2-3 次/天打架；publish-gates 小红书卡片「3–9 张（参考值 2026-07）」既不覆盖起号期 4–5 张硬上限也不覆盖完整结构最多 12 张；ops-direction 起号终点写「第一个 1000 粉」与同文件 5000 粉示例及 launch-stages 0–5k 档冲突 | ✅ 已闭合（2026-12-20，排期按 cadence 放行同天多条并错开 4 小时；publish-gates 删数字改指针到 produce 口径；起号终点统一 5000 粉 / 0–5k） |
+| 横切 · 内容制作 SOP | `ops-intake/SKILL.md` / `ops-produce/references/platform-profiles.md` / `ops-direction/SKILL.md` / `ops-direction/references/pillar-and-cadence.md` / `03-USER.md` | **G80** `ops-intake` 固定写 `ops/materials/brief.md`，而 05-OPS.md:386 / sino CLAUDE.md / `ops-produce/SKILL.md:269` 写 `brief-<日期>.md`、`ops-topic/SKILL.md:143/374` 写 `brief-*.md`；`platform-profiles.md:20/26` 写「其它四档」但 form 总共只有 4 档（去掉自己那 1 档应是三档）；`ops-direction/SKILL.md:154`「配比按 `03-USER.md` 的创作者类型查基线」悬空（03-USER.md 六维无该字段）且与第 156 行「0-500 档先别谈支柱配比」矛盾 | ✅ 已闭合（2026-12-20，brief 统一 `brief-<日期>.md` 可多份；形态表列举被挡档名；配比指针改指 pillar-and-cadence 并按账号赛道自判） |
+| 横切 · 内容制作 SOP | `ops-review/references/{scoring-and-benchmarks.md,scoring.mjs}` / `ops-benchmark-analysis/references/analysis-templates.md` / `ops-produce/references/{content-formats.md,hook-title-formulas.md}` | **G81** 微博残留（scoring-and-benchmarks 三处 + scoring.mjs 注释 + analysis-templates 平台清单）与 benchmarks.md「微博不在本项目平台清单」打架；content-formats 与 hook-title-formulas 仍保留 X / LinkedIn 出海兜底；短视频脚本 / 钩子标题与复用表漏快手 / 视频号，长文骨架标题把 form `text_only` 与平台「公众号」并列 | ✅ 已闭合（2026-12-20，微博与出海口径全删；平台清单补齐 7 平台；长文骨架标题改「知乎 `text_only` / 公众号图文长文通用」） |
+| 横切 · 内容制作 SOP | `ops-publish/references/publish-douyin.md` / `ops-produce/references/{compliance-gate.md,ai-flavor-gate.md}` / `script-writing-studio/references/*.md` / `CLAUDE.md` / `ops-publish/SKILL.md` / `ops-pipeline/SKILL.md` | **G82** 悬空相对路径（4 处文件少一级目录）；`CLAUDE.md:130`「surface 只有两种」+ `ops-publish/SKILL.md:305`「不是 panel 就拒」与 `surface:` 实际四种组合 / collector 可被看见口径打架；`ops-pipeline/SKILL.md` P0 路由表与用户检查点缺 autoRun 例外 | ✅ 已闭合（2026-12-20，相对路径全修正；surface 闸门改看括号内 `user can see it`；P0 两行与用户检查点补 autoRun 分支） |
+| 横切 · 内容制作 SOP | `.claude/rules/03-USER.md` / `ops-direction/references/pillar-and-cadence.md` / `CLAUDE.md` / `ops-pipeline/SKILL.md` | **G83** cadence「视频条数没填 → 全做图文」与平台固定形态冲突；`CLAUDE.md` 排到未来 / 会话开始第 5 条缺 `autoRun` 例外；`HEARTBEAT.md` 以 `surface: user can see it` 即可发布与 `ops-pipeline` 保守档/阶段契约「autoRun 未开不能替用户点击发布、需用户同意」打架 | ✅ 已闭合（2026-12-20，默认形态按平台固定形态；CLAUDE.md 两处补 autoRun 分支；发布权以 surface 为准，ops-pipeline 保守档/P0/契约对齐） |
+| 横切 · 内容制作 SOP | `.claude/skills/ops-produce/SKILL.md` / `ops-produce/references/content-formats.md` / `ops-direction/references/launch-stages.md` / `ops-signal/references/hot-riding.md` / `HEARTBEAT.md` | **G84** 起号期长度上限写「所有平台 图文 4–5 张 / 视频 15–30 秒」与公众号长文（1000–3000 字）/ 知乎长文冲突；`hot-riding.md:6` 硬门只列 4 道（漏「连载挂钩」）与 ops-topic 五道硬门打架；`HEARTBEAT.md:35`「以下只在『有人看着』时执行」与 G83 的 autoRun 无人值守发布分支矛盾 | ✅ 已闭合（2026-12-20，长度上限按平台分开写；硬门补第五道；HEARTBEAT 闸门句改为已放行时执行） |
+| 横切 · 内容制作 SOP | `.claude/skills/ops-produce/references/hashtag-strategy.md` / `ops-schedule/SKILL.md` / `ops-direction/SKILL.md` | **G85** `hashtag-strategy.md` 还留着 X / LinkedIn 出海平台（sino 只有 7 个国内平台，G81 漏删第三处）；`ops-schedule`「对不上就停」的反例写「`image_text` 排到知乎，知乎收不了」，与同段上方「知乎做 `text_only` 或 `image_text`」打架；`ops-direction`「对标不挑规模……没有『同层』这一档」与 `05-OPS` / `ops-benchmark` / `launch-standard` / `launch-stages` 的 0.5–3F 同量级候选区间冲突 | ✅ 已闭合（2026-12-20，删出海段与提示句；反例换成 `image_text` 排抖音 / `video_clip` 排知乎；对标候选对齐同量级 0.5–3F、大号只记 reference） |
+| 横切 · 内容制作 SOP | `.claude/skills/ops-review/SKILL.md` / `ops-direction/references/pillar-and-cadence.md` / `ops-produce/references/generation-channels.md` | **G86** `ops-review` 同文件「每次都是 `ops add review` 新建一条，不是 `update` 上一条」与「补数据用 `update`」打架；`pillar-and-cadence.md` 小红书单条构成还写「1 视频笔记」（平台固定形态小红书只做 `image_text`）；`generation-channels.md` 错误表「超时 → 重试最多一次」与同文件上文 + `ops-produce/SKILL.md`「超时 / 结果未知写 `failed`，不许自动重新提交」冲突 | ✅ 已闭合（2026-12-20，按节点区分 add/update；小红书构成改图文笔记；超时改为最多自动重试一次并同步两处上文） |
+| 横切 · 内容制作 SOP | `.claude/skills/ops-review/references/{platform-metrics.md,scoring-and-benchmarks.md}` / `ops-publish/references/wechat-mp-publish.md` | **G87** `platform-metrics.md` 口径段「这些端点里都没有完播率 → 不传」「抖音无收藏」与同文件实测端点表（`completion_rate` / `favorite_count` → 复盘字段，实测 2026-12-10）打架；抖音看板表把账号级 `net_fans_cnt` / `completion_rate_5s` 映射成单条 review 的 `--followers` / `--completionRate`；`wechat-mp-publish.md` 摘要「没有单独摘要就写第一段结论」与 `wechat-mp-article.md`「摘要必须是全文提炼，不能复制原文第一段」冲突 | ✅ 已闭合（2026-12-20，以实测端点表为准；账号级不进单条 review；公众号摘要按全文提炼） |
+| 横切 · 内容制作 SOP | `.claude/skills/ops-benchmark-analysis/**` / `ops-publish/references/{copy-consistency.md,publish-douyin.md}` / `ops-publish/SKILL.md` / `ops-review/SKILL.md` | **G88** 「爆款」判据三套并存（`viral-patterns.md` / `ops-benchmark-analysis/SKILL.md` 写「互动量 ≥ 近 30 天中位数 3–5 倍」；`ops-benchmark` / `account-health` / `launch-standard` / `launch-stages` 写「点赞 ≥ 近 30 天点赞中位数 3 倍」；`video-decomposition` / `work-deconstruction` / `video-template` 写「互动量 ≥ 近 30 天中位数 3 倍」且引用 viral-patterns 第一节）；`copy-consistency.md` / `publish-douyin.md` / `ops-publish/SKILL.md` 写「图文必选 BGM」与平台固定形态（抖音只做视频、不做图文；小红书/公众号/知乎图文无 BGM 字段）冲突；`ops-review/SKILL.md`「抖音收藏数页面上不给」与 G87 实测（作品列表 / `work_list` 的 `favorite_count` → `--saves`）矛盾 | ✅ 已闭合（2026-12-20，爆款统一为点赞 ≥ 近 30 天点赞中位数 3 倍；BGM 只对无音轨视频必选、抖音图文分支标注仅作参考；抖音收藏缺口改为账号级看板） |
+| 横切 · 内容制作 SOP | `.claude/skills/ops-direction/references/{launch-standard.md,launch-stages.md}` / `ops-produce/{SKILL.md,references/content-formats.md}` / `ops-publish/SKILL.md` | **G89** 对标三层筛的「爆款-平销比」仍用绝对点赞阈值（爆款 >10 万赞、平销 1–5 万赞、残销 <1000 赞；第三层「只拆 10 万赞以上」），与 G88 唯一口径（点赞 ≥ 该号近 30 天点赞中位数 3 倍）及起号期 500–5k 粉的号冲突；G88 残留：`ops-produce/SKILL.md` 发布设置表仍写「图文写风格」、`content-formats.md` 仍写「热门 BGM 加持」；`ops-publish/SKILL.md` 仍残留「抖音图文最多 35 张」「抖音的『发布图文』标签页与封面向导」 | ✅ 已闭合（2026-12-20，三层筛改相对倍数；BGM 残留按 G88 口径清零；删掉抖音图文举例） |
+| 横切 · 内容制作 SOP | `.claude/skills/ops-review/SKILL.md` / `agent-templates/sino/CLAUDE.md` / `.claude/rules/05-OPS.md` | **G90** 月度横向体检「爆款率」仍写「≥3–5× 中位数」且同表混用互动量（赞+藏+评，公开主页读不到）；自动抓评论排序「按互动量取爆款 top N」「倍数 = 互动量 ÷ 互动量中位数」却自称与 `viral-patterns.md` 第一节同一判据（G88 后是点赞）；`CLAUDE.md` / `05-OPS.md` 写死评论扫描窗口「30 天」，与 `ops-review`「windowDays 可配，不要写死 30」冲突 | ✅ 已闭合（2026-12-20，整表与评论扫描统一改点赞口径 3×；窗口改「windowDays 天，面板设置不写死」） |
+| 横切 · 内容制作 SOP | `ops-produce/references/generation-channels.md` / `ops-benchmark/references/account-health.md` / `ops-benchmark-analysis/references/data-collection.md` | **G91** generation-channels 仍写「`ops-publish` 第 5 步的图文音乐入口」（G88/G89 后图文平台无 BGM 字段）；account-health 开篇写「准入线是**绝对值**」并举例「120 万粉号均赞 600 刚好压在 500 的线上」，与 launch-standard 三层筛相对准入判据冲突（500 只是 bench-find 默认 `--min-likes`）；data-collection 两处用「点开作品（`/video/<id>`）」写法，与 05-OPS「不许拼 `/video/<id>` 深链」红线措辞冲突 | ✅ 已闭合（2026-12-20，BGM 只在视频发布页选；准入改相对判据 + 趋势体检；作品页只写从主页点进去） |
+| 横切 · 内容制作 SOP | `ops-benchmark-analysis/references/analysis-templates.md` / `ops-publish/references/publish-gates.md` | **G92** analysis-templates 顶部裁剪说 SWOT 劣势证据不用评论区、模板本体却仍写「证据来自评论区吐槽」「内容页高赞吐槽评论」（且 05-OPS 规定对标评论区只作获客线索）；同文件四处仍用「互动量级」，但公开主页只读得到点赞约数（G88/G90 已统一到点赞）；publish-gates 平台硬指标表仍列「抖音 配图张数」（2026-12-19 已定抖音只做视频） | ✅ 已闭合（2026-12-20，删评论区劣势证据；互动量级全改点赞；删抖音配图张数行） |
+| 横切 · 内容制作 SOP | `ops-review/references/scoring-and-benchmarks.md` / `ops-review/SKILL.md` / `ops-review/references/scoring.mjs` / `ops-benchmark-analysis/references/benchmarks.md` / `ops-review/references/platform-metrics.md` | **G93** 复盘算分把组内 `engagementScore` 前 20% 叫「爆款组」（`topGroup`，`TOP_PCT=20`），与全项目「爆款」唯一口径（点赞 ≥ 该号近 30 天点赞中位数 3×）同名异义；benchmarks 对标互动率表写「抖音 | 作品列表公开显示播放量 | 能」，与 data-collection「抖音播放量恒读不到 0 / 外部不可得」矛盾，且快手/视频号作品流入口未核实却标「能」；platform-metrics 抖音看板表把账号级 `play_cnt` 的「对应复盘字段」写成单条 `--views`，与同文档「账号级不进单条 review」矛盾 | ✅ 已闭合（2026-12-20，爆款组改叫头部组并注明 ≠ 3× 爆款；互动率表按实测改抖音不能/快手视频号未核实；play_cnt 改回 — 账号级不进单条 review） |
+| 横切 · 内容制作 SOP | `ops-benchmark-analysis/SKILL.md` / `ops-review/SKILL.md` / `ops-produce/SKILL.md` | **G94** benchmark-analysis 的 rule 证据示例写「browser net 读到页面自己取回的 aweme/post 响应，精确值」，与 data-collection「主页作品流不要靠 aweme/post」「不要拿 browser net --match aweme/post 当源」矛盾；ops-review 说抖音精确互动数被风控拒绝（`aweme/post` 返回 refusal），与 data-collection「单条作品页 `aweme/detail` 的 `statistics` 带精确互动数（要登录态）」「`aweme/post` 失败是 200 空体 / status_code=0 伪成功」矛盾；ops-produce 说无人值守（autoRun、定时任务、IM）可用自审三道闸代确认进制作含付费生成，与 ops-pipeline「autoRun 没开时无人值守只能低风险巡检和提醒，不能制作」矛盾 | ✅ 已闭合（2026-12-20，示例改单条作品页 aweme/detail 精确值；ops-review 按 data-collection 改口径；ops-produce 收窄到仅 autoRun） |
+| 横切 · 内容制作 SOP | `ops-benchmark-analysis/SKILL.md` / `ops-benchmark-analysis/references/data-collection.md` / `ops-benchmark/SKILL.md` / `ops-direction/references/launch-standard.md` / `rules/05-OPS.md` | **G95** 置顶口径：benchmark-analysis SKILL 与 data-collection 写「置顶无条件剔除」，同目录 cover-design 与 ops-review 写「按时间窗口判，窗口内正常参与」矛盾；tier 落档：ops-benchmark 与根 CLAUDE.md 写「超过 3F 只记 reference 看趋势」，同文件档位表与 launch-standard / 05-OPS 写「按绝对粉丝量落档：500–10 万 = partner 可直接抄」矛盾 | ✅ 已闭合（2026-12-20，置顶统一按窗口判；超过 3F 一律记 reference 覆盖绝对量级档位表） |
+| 横切 · 内容制作 SOP | `ops-pipeline/SKILL.md` / `ops-benchmark-analysis/references/viral-patterns.md` / `CLAUDE.md` | **G96** 形态授权：ops-pipeline 两处写自动档写 form 还要另开「允许 Agent 自动定形态」，05-OPS / ops-produce / Rust store（autoRun 蕴含 agentMaySetForm）说 autoRun 本身就放行矛盾；viral-patterns 第 3 条仍写「抖音精确互动数读不到，DOM 只有 1.2w」，与 data-collection 的 aweme/detail 精确口径冲突；sino-auto-run prompt 指向不存在的「无人值守完整一轮」章节 / 根 CLAUDE 未记该任务 | ✅ 已闭合（2026-12-20，autoRun 蕴含形态授权；精确互动数进单条作品页；章节改名并补根 CLAUDE） |
+| 横切 · 内容制作 SOP | `CLAUDE.md` / `ops-produce/SKILL.md` | **G97** 根 CLAUDE「CLI 速查」表自称「表里没有的 flag 就是不存在 / 接口事实以本表为准」，却缺 `hit` 整行与 `topic --sku-id` / `asset --prediction` / `review --prediction-verdict` / `sku --text-files`（skill 与 05-OPS 都在用）；G96 形态授权残留：ops-produce 131/135 行门禁仍写「没开『允许 Agent 自动定形态』→ 先别做」，同文件 92-94 行与 05-OPS 却写 autoRun 也放行，根 CLAUDE 83/240 行同样只提 agentMaySetForm | ✅ 已闭合（2026-12-20，按 CLI 源码补全速查表；形态授权 4 处残留全量对齐 autoRun 蕴含） |
+| 横切 · 内容制作 SOP | `ops-pipeline/SKILL.md` / `ops-produce/references/generation-channels.md` / `05-OPS.md` | **G98** G97 形态授权清扫漏掉的两处残留：`ops-pipeline` 制作门槛仍写「不自己改 `form/formAspect`」、`generation-channels.md` 画幅门禁仍写「`formAspect` 为空 → 停报人『先在面板上选画幅』；视频类也不许自己定」，与 `05-OPS` / ops-produce 137 行（授权后可自定）矛盾；`05-OPS.md` 65 行「形态没定就停下问人」与 `ops-schedule` 40-42 行「老记录无 form 按素材实际形态推」对同一对象两套指令 | ✅ 已闭合（2026-12-20，两处残留对齐 G97 授权口径；05-OPS 补老记录例外并指向 ops-schedule） |
+| 横切 · 内容制作 SOP | `ops-topic/SKILL.md` / `ops-schedule/SKILL.md` / `05-OPS.md` / `ops-review/` | **G99** 三条口径冲突：ops-topic 把 `active` + `fresh` 规则写成「**硬约束**，--note 可写依据」，05-OPS:428 写「能当依据，但上一轮结论这轮还没对过」、ops-review:500 写 fresh 要「当假设用、这轮再对一遍」；ops-schedule:36「形态是人的，不是我改的」与 05-OPS:44「用哪一档由人定」是无授权前提的绝对化残留，与 G97「autoRun 蕴含形态授权」矛盾；ops-review 漏斗交叉判据四处写「没有曝光只跑**后三段**（完播 / 互动）」，但四段为曝光 / 点击率 / 完播率 / 互动率，扣掉前两段只剩两段（算术 5≠4） | ✅ 已闭合（2026-12-20，ops-topic 改「可当依据」并标明本轮复盘再核；两处形态绝对化对齐 G97；四处全改「后两段（完播率 / 互动率）」） |
+| 横切 · 内容制作 SOP | `ops-review/SKILL.md` / `ops-review/references/scoring-and-benchmarks.md` / `HEARTBEAT.md` / `ops-topic/SKILL.md` | **G100** 三条口径冲突：ops-review 六维归因写「视频素材评不了视觉/排版和信息密度（看不到成片）」，但月度横向体检要求给对标视频作品打全六维，且 `asset --video` 有本地成片路径；HEARTBEAT 到点发布只认 `scheduledAt`「前后 30 分钟窗口」，ops-pipeline P0 / ops-publish 选素材条件都是「`scheduledAt` 已过 / 已到」无窗口；ops-topic 需求门通道 1「同类内容下的真实留言与问答」与七维「评论问过」没排除对标号作品评论，05-OPS 写对标号作品评论只用于获客线索、不进选题 | ✅ 已闭合（2026-12-20，视频能看成片就评全六维；HEARTBEAT 删 ±30 分钟窗口；ops-topic 两处补「不含对标号作品下的评论」） |
+| 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `ops-produce/references/model-capability-gate.md` / `ops-produce/references/platform-profiles.md` / `ops-publish/references/publish-douyin.md` / `ops-pipeline/SKILL.md` | **G101** 三条口径冲突：model-capability-gate 画幅「来自 topic.formAspect（人定）」、ops-produce「画幅是人在面板上按这条内容定的」（上一行刚写有授权时同样自己定）、platform-profiles「`form` 是人在每个 topic 上单独定的」，三处都是 G97/G98 形态授权口径的残留；publish-douyin.md 图文分支已声明停用（平台固定形态只做视频），但正文仍写「先试路 A」「必须一次传完」等可执行步骤；ops-pipeline 写「自审两道门 + 质量闸代点头」，ops-produce 全程叫「自审三道闸」（合规关 + 去 AI 味门 + 综合质量闸） | ✅ 已闭合（2026-12-20，三处补授权前提；抖音图文改纯能力记录；pipeline 统一为自审三道闸） |
+| 横切 · 内容制作 SOP | `CLAUDE.md` / `ops-benchmark-analysis/references/cover-design.md` / `ops-produce/references/generation-channels.md` | **G102** 三条口径冲突：根 CLAUDE.md 两处与 cover-design.md:72 仍写「画幅只认人定的那一栏 / 人定的 form / 人定的画幅」，缺授权前提（G97/G98/G101 同族残留）；generation-channels.md §0 写「判不出来就问人」「停在 plan 阶段报人」，与 ops-produce 通则（问人/报人只适用有人交互的会话；无人值守停在 draft、卡点写 memory 与汇报）未对齐；generation-channels.md:317 视频提交示例画幅写死 `>=9:16`，与紧邻图片示例 `>=<formAspect>` 及「画幅只认 topic.formAspect」红线冲突 | ✅ 已闭合（2026-12-20，三处补授权前提；§0 补无人值守通则引用；视频示例改 `>=<formAspect>`） |
+| 横切 · 内容制作 SOP | `ops-publish/references/wechat-mp-publish.md` / `ops-benchmark-analysis/references/video-decomposition.md` / `video-template.md` / `ops-pipeline/SKILL.md` / `HEARTBEAT.md` / `ops-schedule/SKILL.md` | **G103** 三条口径冲突：wechat-mp-publish.md:95 说写 `unverified`「会把这条挡在复盘队列外」——实际复盘按 `publishedAt` 推时点，`unverified` 带 `publishedAt` 会进复盘队列（ops-review:74「`unverified` 的也复盘」），真风险是草稿没群发就被采样 + 不许回退 `ready` 重发；video-decomposition.md:201 通道映射对 `live_action` / `film_footage` 写「停下问人，这一步人定，别自己挑」、video-template.md:44/93 写「需人定」，缺形态授权前提与无人值守口径（05-OPS:44-46 有授权按题材定）；自动档 / 无人值守完整一轮 / HEARTBEAT 第 1 节 / ops-schedule:85 写开 `autoRun` 就「一路做到 publish、中间不停下来问」，但 `browser publish` 另有平台审批闸（设置页该平台「允许自动发布」才不弹，`agent-session.ts:4509`），`autoRun` 只放开「有人在看」，CLI 读不到该授权 | ✅ 已闭合（2026-12-20，unverified 改正确理由；实拍通道补授权前提 + 无人值守口径；自动档/心跳/排期补「autoRun 不等于平台自动发布授权」） |
+| 横切 · 内容制作 SOP | `05-OPS.md` / `ops-topic/SKILL.md` / `candidate-batch.md` / `CLAUDE.md` / `ops-pipeline/SKILL.md` / `ops-publish/SKILL.md` | **G104** 三条口径冲突：05-OPS.md:114 写「不许从 `in_draft_box` 直接写 `published`（没有作品 id 本来就过不了校验）」，与上一行 :113、wechat-mp-publish.md:105-110、ops-publish:423 要求的「本人群发后回读带 platform-work-id 写 published」冲突（`ops_store.rs` 实际只校验 platform_work_id 非空）；ops-topic:147 / :214 与 candidate-batch:56 仍写「问人 / 停下报人」且不引用无人值守通则，但无人值守完整一轮会跑 ops-signal → ops-topic；G103-3 残留：根 CLAUDE.md autoRun 四处、ops-pipeline P0 表 / 门槛 / 进 / 硬门槛 / 调度表 / 不要做、ops-publish 例外段与四道闸第 4 条仍写「开 autoRun 就能无人值守发」，均未提平台「允许自动发布」审批闸 | ✅ 已闭合（2026-12-20，改为「本人群发前不许写 published / unverified」；ops-topic 三处补无人值守分支 + 通则；autoRun 审批闸前提补齐到根 CLAUDE / ops-pipeline / ops-publish） |
+| 横切 · 内容制作 SOP | `ops-benchmark-analysis/references/viral-patterns.md` / `ops-review/SKILL.md` / `05-OPS.md` / `ops-produce/SKILL.md` | **G105** 三条口径冲突：viral-patterns.md:33 写「「近期」全项目只有一个口径：近 30 天……只定义在这里」，与 ops-review 评论扫描窗口 `commentScan.windowDays`（1–90 天，面板可配、明写不要写死 30）打架；ops-review:730 月度横向体检四项全写「近 30 条」而 viral-patterns 定义是「近 30 天（不足 10 篇放宽 90 天）」；05-OPS.md:63-65 与 ops-produce/SKILL.md:88-96 形态授权段写「判不准照样问人 / 停下问人」，缺无人值守（autoRun）分支。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G105 条目。 |
+| 横切 · 内容制作 SOP | `ops-direction/references/launch-standard.md` / `launch-stages.md` / `ops-benchmark-analysis/references/wechat-style-distill.md` / `ops-produce/SKILL.md` / `generation-channels.md` / `platform-profiles.md` | **G106** 三条口径冲突：launch-standard.md:142-150 与 launch-stages.md:72 的爆款-平销比分母写「最近 30 条」，与 viral-patterns 的「近 30 天（不足 10 篇放宽 90 天）」不一致；wechat-style-distill.md:15 把 rule 的 confidence 写成 `"medium"` 字符串，与 05-OPS.md 的 0–1 数字口径和同文件 :140 的 `--confidence 0.5` 冲突；付费相关闸门（ops-produce:391 / generation-channels:364 重试等人、platform-profiles:36 判不准商业性问人、ops-produce:53 / launch-stages:61 超时长先问人）缺无人值守分支。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G106 条目。 |
+| 横切 · 内容制作 SOP | `ops-topic/SKILL.md` / `ops-produce/references/compliance-gate.md` / `ops-publish/SKILL.md` / `wechat-mp-publish.md` / `model-capability-gate.md` | **G107** 三条口径冲突：ops-topic:369「用户点头后进 ops-produce」缺无人值守分支，与 ops-pipeline 自动档「一路做到发布，中间不停下来问」打架；compliance-gate:35「3 轮还不过 → 停，报人，三个选项由人来定」在无人值守时没有人可定；发布/能力硬闸四处（ops-publish:153 等用户纠偏、wechat-mp-publish:34/44、model-capability-gate:11 报人）缺无人值守分支。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G107 条目。 |
+| 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `compliance-gate.md` | **G108** 三条口径冲突：三道闸顺序两处相反（`quality-gate.md:3-6` / `SKILL.md:168` 写「合规关 → 去 AI 味门 → 综合质量闸」，`SKILL.md:280-281` / `:323-326` 写成「去 AI 味门 + 综合质量闸 → 合规关」）；`image_text` 第 2 步 / `text_only` 第 3 步只写「过质量闸」漏了合规关；合规关第二跑时机 `SKILL.md:191` 写「ready 之前」但 `ready` 前自检未列、实际执行在 `ops-publish` 第 6 步。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G108 条目。 |
+| 横切 · 内容制作 SOP | `ops-pipeline/SKILL.md` / `script-writing-studio/references/00-short-drama-workflow.md` / `ops-produce/SKILL.md` | **G109** 三条口径冲突：`ops-pipeline` 四处写「人点头才做」（阶段契约 3/4、状态表、用户检查点），与同文件「自动档」落 `topic` 直接进 `ops-produce` 打架；短剧 workflow:146「目标时长与起号期上限冲突先报人」缺无人值守分支，同文件 :129 却说无人值守不能停在等人回答；`ops-produce:292/307` 媒体中心没连 / 无混音通道两处硬闸「报人」缺无人值守分支（同节第 7 步已有）。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G109 条目。 |
+| 横切 · 内容制作 SOP | `ops-review/SKILL.md` / `ops-produce/SKILL.md` / `ops-benchmark/SKILL.md` / `ops-direction/SKILL.md` / `ops-direction/references/launch-stages.md` / `ops-direction/references/launch-standard.md` | **G110** 三条无人值守缺口：`ops-review`（挂在每天 10:00 定时任务上）`:207`「读不到再问用户要」与 `:226`「读不到就问 —— 请用户给截图 / 数字」缺无人值守分支；`ops-produce:248`「需要真实视频展示的，图文做不了，停下报人」缺无人值守分支（同节 `:247` 已写 AIGC 补底图不停）；粉丝数读不到「问用户一个数」四处（`ops-benchmark:38` / `ops-direction:115` / `launch-stages:23` / `launch-standard:114`）缺无人值守分支，而 `ops-benchmark:58-59` 已有先例。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G110 条目。 |
+| 横切 · 内容制作 SOP | `ops-produce/references/generation-channels.md` / `model-capability-gate.md` / `ops-benchmark/SKILL.md` / `ops-benchmark-analysis/references/data-collection.md` / `ops-benchmark/references/account-health.md` | **G111** 三条无人值守缺口：`generation-channels.md` 约 10 处「停下报人 / 问人」缺无人值守分支（且媒体中心没连两处与 `ops-produce/SKILL.md:292` G109 已补口径不一致）→ 顶部加无人值守总则 + 两处逐句；`model-capability-gate.md` §3（:30/:33/:38）/ §4（:44/:51）/ §6 异常清单多处「停报人」缺无人值守分支（G107 只补了 :11）→ 逐处补全 + §6 加总则；对标侧四处（`ops-benchmark:226` 与 G110 改过的 :38 同口径未同步、`data-collection:78/:139`、`account-health:76/:88`）缺无人值守分支 → 四处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G111 条目。 |
+| 横切 · 内容制作 SOP | `ops-publish/SKILL.md` / `ops-review/SKILL.md` / `ops-direction/references/pillar-and-cadence.md` | **G112** 三条无人值守缺口：`ops-publish/SKILL.md` 三处「报给用户」（:225 发布字段拿不准 / :262 发布锁被别人持着 / :293 平台侧查重列表读不到）缺无人值守分支，autoRun 例外段只覆盖了平台审批闸 → autoRun 段加无人值守总则 + 三处逐句；`ops-review/SKILL.md:31` 每日复盘 cron 不在时「报给用户、让用户重启 App」缺无人值守分支（ops-review 本身由这条 cron 无人值守跑）→ 补不补建、写汇报；`ops-direction/references/pillar-and-cadence.md` 快手/知乎频率无基线「问用户能承受的产出量」（:84）与冷启动「问一句一周几条视频」（:88-89）缺无人值守分支（同目录 `launch-stages.md:23` / `launch-standard.md:114` G110 已补）→ 两处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G112 条目。 |
+| 横切 · 内容制作 SOP | `rules/05-OPS.md` / `ops-publish/SKILL.md` / `ops-publish/references/wechat-mp-publish.md` / `ops-benchmark-analysis/references/wechat-style-distill.md` | **G113** 三条无人值守缺口：`rules/05-OPS.md` :243 粉丝数「读不到问用户」在 G110 只改了四个 skill、漏了规则权威源；:184 数据页入口「报人『这个平台的数据页没找到』」缺无人值守分支 → 两处都补；`ops-publish/SKILL.md:45` 与 `05-OPS.md:148-150` 发布前置表格行「会话没有 Chat 标签页 → 不能」没标 `autoRun` 例外，与下文「唯一例外」矛盾 → 两处表格注明；`wechat-mp-publish.md:97/:121` 草稿没建成报人缺无人值守分支（同文件 :34/:43/:44 已补）、`wechat-style-distill.md:17`「读不到就报给用户」缺无人值守分支 → 两处文件都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G113 条目。 |
+| 横切 · 内容制作 SOP | `ops-publish/references/publish-zhihu.md` / `script-writing-studio/references/04-ai-video-storyboard.md` / `ops-pipeline/SKILL.md` | **G114** 三条无人值守缺口：`publish-zhihu.md:18` 「纯文字页面要图就停下报人」缺无人值守分支（与 G113 补过的 `wechat-mp-publish.md` 同款）→ 只补 :18；`04-ai-video-storyboard.md:53` 「画幅不支持就停下报人」缺无人值守分支（`model-capability-gate.md:51` 同款句子 G111 已补）→ 只补 :53；`ops-pipeline/SKILL.md:342`（在「无人值守完整一轮」节内）「被 store 拒了就说明两个开关都没开，停下报人」措辞与 ops-produce 通则冲突 → 改这一句。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G114 条目。 |
+| 横切 · 内容制作 SOP | `ops-topic/SKILL.md` / `script-writing-studio/references/04-core-workflow.md` / `ops-schedule/SKILL.md` | **G115** 三条无人值守缺口：`ops-topic/SKILL.md:143/:380`「台账里没有的卖点不许编，缺就报人补物料」两处缺无人值守分支（同文件 :147-149 / :215 已补）→ 两处都补；`04-core-workflow.md:261`「画幅不支持就停下报人」缺无人值守分支（与 G114 补的 04-ai-video-storyboard.md:53、G111 补的 model-capability-gate.md:51 同款）→ 只补 :261；`ops-schedule/SKILL.md:74`「排完把时间表整体报给用户」缺无人值守分支（自动运营 step4 会走到）→ 补 :74。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G115 条目。 |
+| 横切 · 内容制作 SOP | `rules/05-OPS.md` / `ops-pipeline/SKILL.md` / `script-writing-studio/references/04-core-workflow.md` | **G116** 三条无人值守缺口：`05-OPS.md:314`「browser close 返回 kept → 报给用户并请对方收起采集器板」缺无人值守分支（复盘 cron / 发布收尾也会跑 close）→ 补 :314；`ops-pipeline/SKILL.md`「失败与恢复」表 :375「报原始错误摘要」/:379「只提醒」在无人值守下没人可报可提醒 → 表头加无人值守总则；`04-core-workflow.md:333`「情绪断点主动停下来告诉用户」与 00-short-drama-workflow「无人值守不能停在等人回答」冲突 → 只补 :333。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G116 条目。 |
+| 横切 · 内容制作 SOP | `ops-review/references/platform-metrics.md` / `ops-signal/references/hotlist-sources.md` / `script-writing-studio/references/05-style-character.md` | **G117** 三条无人值守缺口：`platform-metrics.md:72`「请求被拒（200 0b）→ 停下来查登录；不许记 0」缺无人值守分支（复盘 cron 无人值守跑）→ 补 :72；`hotlist-sources.md:216` 降级链「问用户」缺无人值守分支（无人值守也没有浏览器可跑 browser search）→ 补 :216；`05-style-character.md:19-20`「请用户确认是否锁定 / 必须问一次」与 `ops-produce/SKILL.md:276`「题面没点名风格时按 hit style 权重自判…无人值守直接选」冲突 → 两处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G117 条目。 |
+| 横切 · 内容制作 SOP | `ops-schedule/SKILL.md` / `ops-benchmark/SKILL.md` / `script-writing-studio/references/04-boundary-diagnostics.md` / `01b-startup-triggers.md` / `01b-boundary-examples.md` | **G118** 三条无人值守缺口：`ops-schedule/SKILL.md:35`「平台 × 形态对不上→停下来告诉用户，让人决定」缺无人值守分支（自动运营 step4 必经）→ 补 :35；`ops-benchmark/SKILL.md:119`「其它平台没有 bench-find 路径——停下报缺口，等接入后再搜」缺无人值守分支 → 补 :119；`script-writing-studio` 五处「停下问用户」（`04-boundary-diagnostics.md:33/40` 输入异常 / 抽象描述转译不出，`01b-startup-triggers.md:56` 与 `01b-boundary-examples.md:190/306` 重要分歧立即停下来追问）缺无人值守分支 → 五处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G118 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/04-boundary-diagnostics.md` / `01-script-creation.md` / `01b-script-drafting.md` / `ops-benchmark-analysis/SKILL.md` / `references/analysis-templates.md` | **G119** 三条无人值守缺口：`04-boundary-diagnostics.md:34/35` 输入异常表剩余两行（场景含义模糊 / 逻辑漏洞）缺无人值守分支 → 补 :34/:35；`01-script-creation.md:50/:810` 两处「重要分歧立即停下来追问」重复（G118 已补同句其他三处）与 `01b-script-drafting.md:44/:79` 大纲冲突确认 / 重写确认缺无人值守分支 → 四处都补；`ops-benchmark-analysis/SKILL.md:291/:359/:372` 与 `analysis-templates.md:16` 四处「要人点头」缺无人值守分支（该文件全无无人值守） → 四处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G119 条目。 |
+| 横切 · 内容制作 SOP | `ops-benchmark-analysis/references/wechat-style-distill.md` / `data-collection.md` / `ops-direction/references/launch-stages.md` / `launch-standard.md` | **G120** 三条无人值守缺口：`wechat-style-distill.md:28`「打不开 / 登录墙 / 正文是图片 → 停下报用户」缺无人值守分支（同目录 data-collection.md 已补过同型句） → 补 :28；`data-collection.md:150` 抖音表格行「仍读不到就报人并记 --gap」缺无人值守分支（同文件 :78/:138 已补） → 补 :150；`launch-stages.md:85` 与 `launch-standard.md:164` 两处「source: agent 的仍要人点头」缺无人值守分支（ops-benchmark/SKILL.md:58 有总则） → 两处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G120 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/02-startup-workflow.md` / `02-script-doctor.md` / `02-boundary-interface.md` / `01b-startup-triggers.md` / `01b-modes-format.md` / `06-seedance25-adapter.md` | **G121** 三条无人值守缺口（全在 script-writing-studio）：「重要分歧立即停下来追问」剩余 4 处拷贝（`02-startup-workflow.md:35`、`02-script-doctor.md:87`、`02-boundary-interface.md:181/:246`，三文件均 0 处无人值守；G118/G119 已补同句其余处） → 四处都补；`01b-startup-triggers.md:168`（档案大纲与单独粘贴大纲冲突提示确认）与 `:353`（`/模式 X` 警告后等用户回复才重写，同文件 :56 已补） → 两处都补；`01b-modes-format.md:214`（5 集以上先写第 1 集让用户确认风格）与 `06-seedance25-adapter.md:111`（原状态 A 不明确先让用户描述） → 两处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G121 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/04-boundary-diagnostics.md` / `04-ai-video-storyboard.md` / `ops-pipeline/SKILL.md` | **G122** 三条无人值守缺口：`04-boundary-diagnostics.md:32`（12.1 输入异常表最后一行「输入是大纲不是剧本」仍写「提示用户…或选硬拍」，同表其余行 G118/G119 已补） → 补 :32；`ops-pipeline/SKILL.md:190`（阶段 2 门槛「要让用户确认后再落生效状态」无 autoRun 分支，对照阶段 3 :198 与自动档 :334） → 补 :190；`04-boundary-diagnostics.md:174` 与 `04-ai-video-storyboard.md:189`（通用后缀「询问用户/先询问一次」两处同义） → 两处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G122 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/03-dialogue-expert.md` / `01b-workflow-output.md` / `ops-pipeline/SKILL.md` / `ops-intake/SKILL.md` | **G123** 三条无人值守缺口：`03-dialogue-expert.md` 全文件 0 处无人值守，:16 启动检查追问、:497 角色名缺失询问、:503 「继续诊断前我需要确认 3 件事」三处阻塞 → 补 :16/:497/:503；`01b-workflow-output.md` 全文件 0 处无人值守，:21 步骤 5 确认继续、:26 步骤 6 等待确认 → 补步骤 5/6；`ops-pipeline/SKILL.md:179` 阶段 1「判不出的留空并问人」与 `ops-intake/SKILL.md:102`「留空并问人」未带「只在有人在场时」限定（ops-intake:88 已有总则） → 两处都补。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G123 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/01-script-creation.md` / `02-startup-workflow.md` / `CLAUDE.md` | **G124** 三条无人值守缺口：`01-script-creation.md`（仅 2 处无人值守，G119 补的「重要分歧」拷贝）主流程四处硬等用户选择 :386 选方向 / :487 两版选 1 / :551 采纳建议 / :766 信息不足等待补充 → 补四处；`02-startup-workflow.md`（仅 G121 :35 一处）评委会诊三处确认 :114 反推简档给用户确认 / :179 缺档案请用户确认 / :184 等用户回复开始会诊 → 三处都补；根 `CLAUDE.md:313`「该复盘的…等用户点头再动手」与 ops-pipeline 自动档 :337 自动复盘口径冲突 → 补 :313。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G124 条目。 |
+| 横切 · 内容制作 SOP | `agent-templates/sino/CLAUDE.md` / `ops-benchmark-analysis/references/work-deconstruction.md` | **G125** 三条无人值守缺口：根 `CLAUDE.md` 无文件级通则且对标/形态四处（:181 读不到粉丝数问用户 / :190 source:agent 候选要用户点头 / :240 形态没定停下问、判不准照样问人）与通道三处（:253 媒体中心未连停下报人 / :257 form 与题材对不上停下报人 / :259 商业性判不出问人）均无分支；`work-deconstruction.md:149/:159`「原片下载审批由 browser download 本身弹」无人值守没人点审批 → 补跳过分支。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G125 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/04-core-workflow.md` / `05-handoff-output.md` / `06-diagnostics.md` / `06-core-format.md` | **G126** 三条无人值守缺口：`04-core-workflow.md` 仅 :261/:333 两处，漏 :221 风格方向询问与 :638/:641 情境 ID 询问/授权临时定义 EX01；`05-handoff-output.md:587`「必须告诉用户推荐启用哪些增强项」全文件 0 无人值守；`06-diagnostics.md:233`「必须告诉用户启用或跳过增强」与 `06-core-format.md:184`「提醒用户确认音频版权」同类。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G126 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/04-appendices.md` / `04-field-methods.md` / `07-post-music-sound-design.md` | **G127** 三条无人值守缺口：`04-appendices.md:191` 附录 E「询问用户授权自定义 ID」是 G126 刚补的 `04-core-workflow.md:638/:641` 的附录镜像漏补；`04-field-methods.md:724/:781` 删改告知与自检提醒全文件 0 无人值守；`07-post-music-sound-design.md` 全文件 0 无人值守但有 5 处「提醒用户」。三条裁决全部按推荐项落地，✅ 已闭合（2026-12-20），详见文末 G127 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/01-script-creation.md` / `02-script-doctor.md` / `ops-produce/references/wechat-mp-article.md` | **G128** 三条无人值守缺口：`01-script-creation.md`（仅 :50/:810 两处）主流程四处硬等用户 :启动检查追问 / DNA 提取逐步审视确认 / 严禁编造规律无出路 / 提取后主动询问报告 + 跳过审稿追问 → 补六处；`02-script-doctor.md:173`「最后要告诉用户最该先做什么」全文件之后仍 0 无人值守（G121/G123 未覆盖） → 补；`ops-produce/references/wechat-mp-article.md:94`「升格为账号固定主题要用户确认」与 `wechat-style-distill.md:13` 同款 → 补。三条裁决按推荐项自定落地，✅ 已闭合（2026-12-20），详见文末 G128 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/03-dialogue-expert.md` / `06-seedance25-adapter.md` / `06-seedance2-adapter.md` / `ops-produce/references/ai-flavor-gate.md` / `platform-profiles.md` / `ops-benchmark-analysis/references/wechat-style-distill.md` / `ops-publish/references/publish-douyin.md` | **G129** 三条无人值守缺口：`03-dialogue-expert.md:44`「遇到模糊立即停下追问」与 `ai-flavor-gate.md:11`「先问能给什么」缺分支；`06-seedance25-adapter.md:15/:17` 两处提醒用户 + `06-seedance2-adapter.md:94`「先修正或提示用户确认」缺分支；`wechat-style-distill.md:13` 主题升格点头（与 G128 镜像）+ `publish-douyin.md:190`「问用户要不要用作品页看完」+ `platform-profiles.md:28`「form 不在只做的 form 里就停」缺分支。三条裁决按推荐项自定落地，✅ 已闭合（2026-12-20），详见文末 G129 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/SKILL.md` / `references/01b-script-drafting.md` / `01b-startup-triggers.md` / `02-startup-workflow.md` / `02-script-doctor.md` / `05-handoff-output.md` / `03-dialogue-expert.md` / `ops-direction/SKILL.md` / `ops-review/SKILL.md` / `ops-publish/references/publish-douyin.md` / `video-storyboard/SKILL.md` | **G130** 三条无人值守缺口：`script-writing-studio/SKILL.md` 总控 5 处（能力门报人 / 阶段告知 / 信息不足追问 / 模板告知 / 任务已确认后追问）+ `03-dialogue-expert.md:623` 速记同款；`publish-douyin.md:198`「`-1`/`Infinity` → 停，报人」+ `01b-script-drafting.md:125` 冲突追问 + `02-script-doctor.md:84` 优先级告知 + `05-handoff-output.md:560` 增强提示 + `video-storyboard/SKILL.md:18` 缺路径追问；`01b-startup-triggers.md:180/:227/:287` + `02-startup-workflow.md:100/:162` 追问/拒绝 + `ops-direction/SKILL.md:36/:63/:150` 与 `ops-review/SKILL.md:192/:762` 点头类。三条裁决按推荐项自定落地，✅ 已闭合（2026-12-20），详见文末 G130 条目。 |
+| 横切 · 内容制作 SOP | `script-writing-studio/references/06-core-format.md` / `04-ai-video-storyboard.md` | **G131** 一条无人值守缺口：`06-core-format.md:274`「发现图号混用时先修正或提示用户确认」是 G129 已补的 `06-seedance2-adapter.md:94` 同句镜像漏补；`04-ai-video-storyboard.md:55`「等按能力门停下报人」与同文件 :53（G118 已补）同段漏补。✅ 已闭合（2026-12-20），详见文末 G131 条目。 |
+| 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
+| 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
 | 横切 · 公众号风格蒸馏 | `ops-benchmark-analysis` / `ops-produce` | **G45** 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ G45（2026-12-18，探针 + 蒸馏规范 + `--style` 已落；真实公众号链接已验证） |
 | 横切 · 剧本创作工作室 | `ops-produce` / `script-writing-studio` | **G46** 短剧创作 workflow 与 script-writing-studio 全能力未进模板，`video_aigc` 没有必调的剧本 / 分镜 skill（旧 `aigc-video` / `creative-aigc` / `omniailab-ai-director` 已删） | ✅ 已闭合（2026-12-18，整包迁移 + 00 workflow + video_aigc 必调） |
@@ -73,7 +156,7 @@ signal（热点）是 topic 的输入，排在其前。
 | **G20** | 采完不关浏览器：agent 侧根本没有 close 入口 | ✅ 已闭合（2026-12-05） | 三层都缺：CLI 无 `close` 动词、Sidecar 无 `close` 分支、Rust Management API 无 `/api/browser/close`。唯一的兜底是 idle reaper，而它**只收隐藏采集器**（面板永不回收、被板子接管的采集器也不回收）。详见下方 G20 条目。 |
 | **G32** | 对标拆解到「能改写成一句 `--angle`」就停，没有承接进 produce；图文爆款没有下载与版式拆解流程 | 🚧 进行中（2026-12-09，图文流程与 produce 承接已落，真跑未验） | 用户 2026-12-09 提出：图文直接下载分析，视频下载逆向拆解后按账号方向改写重生成。视频侧已有（`browser download` + `frames.mjs` + `video-decomposition.md`），其方法论来源就是 **rea-video**（`JuneYaooo/rea-video`）的四步 pipeline，已内化、不额外装 skill。图文流程已补进 `work-deconstruction.md` 第七节，`ops-produce` 已承接「可借」骨架。红线：只取骨架，字节不复用。**剩下真跑验证**（需 App + 登录态）。详见下方 G32 条目。 |
 | **G33** | 拆解产物没有 TTL，脚本与 AI 味规则两处断链 | 🚧 进行中（2026-12-09，文档闭合 + App 侧强制清理已落，真跑未验） | 用户 2026-12-09 提出三件事：① 拆解产物定时清 ② 生成前必须先出内容脚本 ③ 整合 shuorenhua 去 AI 味。落点：`ops-pipeline` 加 7 天 TTL 清理节 + `ops_store.rs::read_state` 顺带 `gc_benchmark_refs`（不再只靠 Agent 记得）；`ops-produce` 加「脚本定稿前不许生成」+ 无人值守自审；`ai-flavor-gate.md` 第一层真的调用 shuorenhua，`ops/assets/<id>.copy.md` 成为文案基稿，`ops-publish` 上传的标题 / 正文逐字取自它（`copy-consistency.md`）。详见下方 G33 条目。 |
-| **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「新开一轮需要检查旧轮次是否完成，如果未完成必须询问用户是否要 drop 还是继续」。判据只能落在 `conclusion` + `blockedOn`（run 没有 status 字段）。落点：`ops-pipeline`「每一轮是一张 run」新增三路分支（补写 / 问人 / 无人值守不新开不作废）+ 「作废不是 `remove run`」；sino `CLAUDE.md` 加同一道闸。详见下方 G34 条目。 |
+| **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | ✅ 已闭合（2026-12-19，store 闸门 + 必填 goal/sampledAt） | 用户 2026-12-19：开 run 必填 goal + sampledAt、上一轮未收尾闸门落到 store、只有出选题才开 run。判据 = `conclusion` + `blockedOn` 都空；`upsert_run` 新建时校验并拒绝，报错带上一条 id；`ops-pipeline` / sino `CLAUDE.md` 同步 SOP。详见下方 G34 条目。 |
 | **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
 | **G41** | Sino 工作区共用一个同名 KB；物料上传不进资料库；重传无精确替换 | 🚧 进行中（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） | 用户 2026-12-15 三项决定：① 每个工作区独立空 KB ② 文本类物料上传自动写入 ③ 同来源重传精确清理替换（不留旧实体/关系）。落点：`src/server/kb/{kb-schema,kb-merge,kb-store,kb-service}.ts`、`src/server/kb-ingest.ts`、`src/server/kb-relations.ts`、`src/renderer/api/kbClient.ts`、`src/renderer/components/ops/materialKbSync.ts`、`OpsMaterials.tsx`、`OpsWizard.tsx`、`useAddWorkspace.ts`。详见下方 G41 条目。 |
 | **G42** | 选题输入没有 SKU，角度落不到真实产品卖点 | 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑三方向全卡可行性门、零选题，卡 SKU texts 为空） | 用户 2026-12-16 要求 Agent 在选题时读取 SKU 数据用于确定要宣传内容。落点：`src-tauri/src/ops_store.rs`（`OpsTopic.sku_id` + 存在性校验 + 删除 SKU 清引用）、`src/shared/ops.ts`、`src/cli/hamuna.ts`（`--sku-id`）、`src/shared/ops-derive.ts`（`skuName`）、`OpsForms.tsx`（SKU 下拉）、`OpsCards.tsx`（卡片显示 SKU）、`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（开工先读 `ops list sku --json`、落台账写 `--sku-id` + `--note` 写卖点、不编卖点 / 不把本地路径塞 `--ref`）、`05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md`。详见下方 G42 条目。 |
@@ -909,14 +992,26 @@ env-name 三条 BLOCK，退出码 7；干净样例退出码 0。这只证明机�
 轮次。面板的轮次视图靠 `topic.runId` 反指现算，那条选题从所有轮次里消失，而台账本身没有异常
 可查。作废的落点是 `ops update run --conclusion "作废：<原因>；由 <新轮 id> 接替"`。
 
-**没落到 store 的理由**：闸门要「问人」，store 不能问；把它做成「上一轮没 conclusion 就拒建新
-run」会同时误伤两种正常情况 —— 一轮扫完确实没有值得做的选题（该写结论，但历史数据里没写），
-以及无人值守时唯一能走的「接着推进」。靠文档 + 契约测试拦，理由和 G27 的 `--attention` 一样：
-这是调度判断，不是数据约束。
+**2026-12-19 改判：闸门 + 必填字段落到 store**（推翻上面「没落到 store」的理由）。用户指令：
+「开 run 必填 goal + sampledAt + 上一轮未收尾闸门 只有出选题才应该开run」。
 
-**回归护栏**：`scripts/sino-template-references.unit.test.ts` 新增 2 条断言（68 tests）。
+- 原「误伤无人值守」不成立：无人值守本来就从不新建 run，闸门只在「新建」时检查，续跑/更新照旧。
+  原「扫完没值得做选题」也不成立：那正是该写 conclusion 的终态，不是该留空。
+- 落点：`src-tauri/src/ops_store.rs::upsert_run` 新建时校验 `goal` / `sampledAt` 非空，且按
+  `createdAt` 取最新 run，若 `conclusion` 与 `blockedOn` 都空则拒绝并报错给出上一条 id 与
+  补写 / 问人 / 作废 / 复用该 run 的出路。更新时若把 `goal` / `sampledAt` 改成空同样拒绝。
+  CLI `src/cli/hamuna.ts` 的 `OPS_FIELDS.run` 把 `goal`、`sampledAt` 标 `required`，提前拦。
+- 「只有出选题才开 run」仍是 SOP 判断（store 无法证明一轮会不会出选题），写进 `ops-pipeline`
+  与 sino `CLAUDE.md`。历史遗留的烂尾 run 不受影响（只拦新建）。
+- 版本：CLI_VERSION → 103，SYSTEM_SKILLS_VERSION → 134；同步更新
+  `bundled-skills/hamuna-cli/SKILL.md` 与 admin-api help。
 
-**残留**：只做了文档闭合，没有在真台账上撞到一次「上一轮烂尾」的场景验证 Agent 会停下来问。
+**回归护栏**：`scripts/sino-template-references.unit.test.ts` 2 条断言（68 tests）+
+`ops_store.rs` 新增 `run_requires_goal_and_sampled_at`、
+`new_run_is_rejected_while_previous_run_is_unfinished`；`src/cli/hamuna.unit.test.ts`
+新增 `refuses a new run without goal or sampledAt`。
+
+**残留**：真台账上「上一轮烂尾」场景跑一轮，确认报错文案让 Agent 走对分支。
 
 ### G35 · 对标爆款评论区的「需求」进选题 🚧 进行中（2026-12-09，文档闭合、真跑未验）
 
@@ -3441,3 +3536,1588 @@ video-canvas 的四处静默失败点不许被写松、
 
 改本文件的进度表不影响测试 —— 但把某条从「已闭合」改回「未开始」时，
 对应的测试断言要一起看，否则会出现「文档说做不了、测试说能做」的分叉。
+
+
+### G48 · 关键词地图 + 选题库：选题缺常备题源 🚧 进行中（2026-12-19，文档已落、真跑未验）
+
+**用户原话**：「参考 https://news.qq.com/rain/a/20230919A03AV000 中所说技巧，优化目前选题逻辑」。
+
+**文章技巧与现状对照**：文章十条找题法里，痛点（需求门）、对标爆款、高赞评论、复制自己爆款、
+站外平台已有落点；缺的是**关键词三级拆解 + 平台搜索框下拉/联想词 + 话题标签按最热翻**，
+以及**持续积累的选题库**（文章测算半年需 ~96 条题）。现状五源全是「此刻发生了什么」，
+热点冷、线索空时没有储备可拿，容易一轮只转述热榜。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md` 新增「题源：关键词地图 + 选题库」节，
+  输入表加一行；五步第 1 步把关键词地图 / 选题库纳入归并输入。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md` 新增第六节：
+  三级关键词地图做法（搜索框联想词 / 标签最热 / 站外筛选）、`memory/topic-backlog.md` 固定表头与纪律
+  （入库≠过关、证据 30 天重验、不写 `ops/state.json`）。
+- 与现有规则不冲突：关键词热度只排先后、不替代需求门；借爆款只借结构角度，不搬运；
+  选题库是 `memory/` 不是台账，不算新集合。
+
+**为什么没改代码 / 台账 schema**：这是提示词层的题源与 SOP 扩展；台账仍只存落地选题，避免「候选库」
+变成第二份 topics、在下游冒充可选选题（同 SKILL.md「另外两个方向不推、不删、不落库」）。
+
+**回归护栏**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`。
+
+**残留**：真跑一轮验证 Agent 会先扫 `memory/topic-backlog.md`、关键词拆解进 `--run-source`，
+以及库文件在无人值守轮次是否被正确维护。
+
+### G49 · 各平台只做的内容形态收口到代码与 SOP ✅ 已闭合（2026-12-19）
+
+**用户原话**：「抖音只做视频（但需要确认是video_clip还是video_aigc) 小红书 图文，公众号图文，快手视频，视频号视频，知乎纯文本或者图文」，补充确认 B站「视频（同抖音）」，视频通道「沿用商业性规则」。
+
+**规则**：
+- 抖音 / 快手 / 视频号 / B站：只做 `video_clip` / `video_aigc`；商业内容（带货、种草、品牌、短剧、甲方）→ `video_aigc`，非商业（科普、原理、数据）→ `video_clip`，判不准问人。
+- 小红书 / 公众号：只做 `image_text`；知乎：`text_only` 或 `image_text`。
+
+**落点**：
+- `src/shared/ops.ts`：新增 `OPS_PLATFORM_FORMS` 与 `allowedFormsForPlatform(spec)`（内容口径 ∩ 平台能力）；`src/shared/socialPlatforms.ts` 补齐快手 / 视频号 / B站的 `video` 与知乎的 `image-text` 能力。
+- `src/renderer/components/ops/OpsForms.tsx`：开工面板按 `allowedFormsForPlatform` 置灰 / 限制默认形态。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md`、`ops-produce/SKILL.md`、`rules/05-OPS.md`、`sino/CLAUDE.md` 同步口径表与视频分档规则。
+- 测试：`src/shared/ops.unit.test.ts`、`src/renderer/components/ops/OpsPanel.start.test.tsx`。
+
+**残留**：快手 / 视频号 / B站的视频发布通道尚未真机核实（规格标注「未实测」），发布前需现场走一遍。
+
+### G50 · 冷启动向导只剩登录，确认关闭后自动对话引导初始化 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「Sino冷启动向导只保留账户登录。用户确认关闭向导后自动对话引导选择方向和之后初始化必须填写的内容」。
+
+**为什么**：方向原话、物料、画像这些本是 Agent 在对话里逐条就能问齐的东西；塞进向导等于让人先填一张表。向导只保留只有人能做的登录（原生浏览器扫码），其余交给关闭后的对话引导。
+
+**落点**：
+- `src/renderer/components/ops/OpsWizard.tsx`：`OPS_WIZARD_STEPS` 收窄为 `['login']`，删除方向 / 物料步骤与上传逻辑；「完成，交给 Sino」直接 `onSendToAgent` + `onDone`（保留「以后再说」逃生阀，不派工）。
+- `src/renderer/components/ops/OpsPanel.tsx`：向导步骤条只剩登录一步，不再向 `OpsWizard` 传 `onStep`。
+- `src/renderer/i18n/locales/{zh-CN,en-US}/chat.json`：`ops.wizard.dispatch.afterLogin` 给出逐条提问顺序 —— 03-USER.md 必填项（含一周几条视频）→ 按 ops-direction 问方向并拆五字段 → 物料指导 + ops-intake → ops-benchmark → ops-topic → ops-produce / ops-schedule，且禁止发布等授权；删除旧 direction/material 文案。
+- 测试：`OpsWizard.test.tsx`、`OpsPanel.wizard.test.tsx` 更新为只验登录步与自动派工。
+
+### G51 · 发布前「一句话押注」→ 复盘对账 🚧 进行中（2026-12-19，store + CLI + SOP + 契约测试已落；真发布周期未验）
+
+**用户原话**：参考 `/home/hmcz/Projects/referer/SuperC-Skill/skills` 的运营思路，完整看一遍后批准先落地第 1 条「发布前押注」。
+
+**为什么**：现状复盘直接从数字提炼规则，没有发布前写下的预测可对照 —— 数据好的那条什么动作都像是有效动作，规则置信度也没有可核对的锚。SuperC 的「一句话押注」用 10 秒成本把复盘变成对账。
+
+**落点**：
+- `src-tauri/src/ops_store.rs`：`OpsAsset.prediction`（serde default 兼容老数据）；新升 `ready` 拒空押注（老台账已 ready 的允许继续改其它字段）；进入 `in_draft_box` / `published` / `unverified` 后拒改押注（防马后炮）。`OpsReview.predictionVerdict`（`hit` / `partial` / `miss` 枚举）。
+- `src/shared/ops.ts`：`OpsAsset.prediction`、`OpsPredictionVerdict` / `OPS_PREDICTION_VERDICTS` / `isOpsPredictionVerdict`、`OpsReview.predictionVerdict`。
+- `src/cli/hamuna.ts`：asset `--prediction` / `--prediction-file`，review `--predictionVerdict`。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：置 `ready` 的命令带 `--prediction`，发布前自检加一项。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md`：选素材条件加押注非空；老 ready 素材发布前补写一次，发布后不许改。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：新增「先对账：发布前押注」——定论复盘写 `--predictionVerdict`；`hit` 才能当正向证据，`miss` 不许直接写成有效规则，`partial` 只支撑被兑现的一半。
+- `agent-templates/sino/.claude/rules/05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md` 同步字段与命令。
+- 测试：`ops_store.rs::prediction_is_required_before_ready_and_frozen_after_publish`、`src/cli/hamuna.unit.test.ts`、`scripts/sino-template-references.unit.test.ts`。
+
+**残留**：未跑真实发布 → 复盘周期验证 Agent 会写押注与对账；面板尚未展示 `prediction` / `predictionVerdict`（当前只在台账 JSON 与 CLI 可见）。
+
+### G52 · 找对标先确认自己粉丝数，按同量级 + 最近爆款 + 起飞趋势筛 🚧 进行中（2026-12-19，代码 + 文档 + 契约测试已落；真账号数据未验）
+
+**用户原话**：「找对标账号前，先确认自己的粉丝数量, 尽量找粉丝与自己相近但是最近有爆款内容，并且有起飞趋势的」。
+
+**为什么**：旧口径是「粉丝 10–100 万、最近 30 天有爆款」，但 `bench-find` 只有 `--min-followers` 且默认 100 万，再按粉丝降序取 topN —— 候选池会被大号占满，同量级号根本搜不到。而且「方向相近 + 最近有爆款」判不出「这个号自己是不是在起飞」；拿一个粉丝量差一个数量级的号当学习对象，它的起跑条件和我们不同，可复用的打法也少。
+
+**落点**：
+- `src/cli/hamuna.ts`：`pickTopByFollowers(cards, topN, maxFollowers)` 新增 `maxFollowers = 0`，先在取 topN 前过滤掉超上限（`followerCount === null` 保留）；`judgeCandidate` gates 加 `maxFollowers`，超上限报 `粉丝 X > max`；`benchGateLine` 显示区间；`bench-find` 请求体与默认值新增 `maxFollowers: 0`。
+- `src/server/admin-api.ts`：help 文案加 `--max-followers <n>`。
+- `agent-templates/sino/.claude/skills/ops-benchmark/SKILL.md`：开工前先确认自己当前粉丝数 F（`hamuna platforms` → `creatorHomeUrl` → `browser open/read` 后台概况栏；读不到问用户；不拿复盘 `metrics.followers` 当总粉、不估算）；区间 F<500 → 500–5,000，F≥500 → 0.5–3F（优先 1–3F）；`bench-find` 示例带 `--min-followers 4000 --max-followers 24000`；「最近 30 天有爆款」= 点赞 ≥ 该号近 30 天点赞中位数 3 倍；「起飞趋势」= 最近 14 天有更新 + 最近 14 天内有爆款 + 最近 10 条点赞中位数 ≥ 再前 10 条的 1.5 倍（作品不足 20 条算未知）。
+- `ops-benchmark/references/account-health.md`：新增「起飞趋势判据」节；准入描述改同量级。
+- `ops-direction/references/launch-standard.md` §5：第 0 步先确认自己粉丝数 F；第一层改为方向相近 + 粉丝相近 + 最近 30 天有爆款 + 有起飞趋势；命令带 `--max-followers`；保留 tier 绝对线与三层筛。
+- `ops-direction/references/launch-stages.md`：对标门槛与命令示例同步新口径；保留「不找赛道最大的号」「点赞是唯一可算的热度量」。
+- `ops-benchmark-analysis/references/viral-patterns.md` 准入行同步「0.5–3 倍 F + 起飞趋势」。
+- `agent-templates/sino/CLAUDE.md`、`.claude/rules/05-OPS.md`：bench-find 参数列表补 `--max-followers` 与「支持抖音 / 小红书」；对标账号节补自己粉丝数 / 区间 / 爆款 / 起飞趋势。
+- `bundled-skills/hamuna-cli/SKILL.md` 同步 bench-find 示例与参数说明；`src-tauri/src/commands.rs` `CLI_VERSION` 104→105、`SYSTEM_SKILLS_VERSION` 135→136，`src/shared/systemSkills.ts` 同步。
+- 测试：`src/cli/hamuna.unit.test.ts`（超上限剔除、judgeCandidate 超限拒绝、默认 body）；`scripts/sino-template-references.unit.test.ts` 更新旧断言并新增 G52 契约测试。
+
+**2026-12-19 追加**：`bench-find` 新增 `--target-followers <n>`（默认 0 = 按粉丝降序；传了按 `|粉丝数 - n|` 升序取 topN，同距离粉丝多的在前），SOP 示例改为显式传自己的 F，同量级候选不再偏向区间上限。`CLI_VERSION` 106 / `SYSTEM_SKILLS_VERSION` 137。
+
+**残留**：未用真实账号公开页跑过 `bench-find`，起飞趋势依赖公开页可读的最近 20 条日期与点赞；粉丝增长曲线公开页读不到，只能靠内容流量趋势推断；「最近 30 天有爆款」在作品更新时间无法精确到天的平台需要按公开日期粗判。G40 遗留的 `bench-find` 默认值（100 万 / top3）仍保留，SOP 要求按自己区间显式传参 —— 没有把默认值改成「必须传自己粉丝数」，因为 CLI 无从知道账号粉丝数。
+
+
+### G53 · 初始化逐平台 grilling 内容形式倾向，并同步派工文案的对标口径 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「每个平台内容形式倾向在初始化时grilling用户」。
+
+**为什么**：平台只允许固定形态，但同一平台内部仍有选择（视频平台要定 `video_aigc` 商业内容与 `video_clip` 非商业内容各占多少，知乎要定 `text_only` 还是 `image_text`）。旧冷启动流程只问「一周几条视频」，不问逐平台倾向；用户很容易答「都行」导致默认全图文或默认单通道，到选题时才发现 `form` 没定，或者形态与预期不符。另外 G50 的派工文案第 4 步还残留「规模更大的对标账号」，与 G52 的同量级口径直接矛盾。
+
+**落点**：
+- `src/renderer/i18n/locales/{zh-CN,en-US}/chat.json` → `ops.wizard.dispatch.afterLogin`：03-USER 必填项加「各平台内容形式倾向」；方向步骤加逐平台 grilling（一次一个平台、按 `platform-profiles.md` 列允许形态、追问「都行」、给出推荐项和理由、仍拒绝才按固定形态默认；结果写进该平台方向 `--cadence` 并回写 `03-USER.md`）；第 4 步改成 G52 口径（自己粉丝量级相近 + 最近 30 天有爆款 + 有起飞趋势）。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md`：冷启动流程第 4 步加逐平台 grilling 规则与 `--cadence` 示例（`video_aigc 1 + video_clip 1`），读四节（identity / audience / platforms / cadence）。
+- `agent-templates/sino/.claude/rules/03-USER.md`：platforms 节新增「各平台内容形式倾向」行及填写口径；底部冷启动说明同步。
+- 测试：`scripts/sino-template-references.unit.test.ts` 增 G53 契约断言；`src/renderer/components/ops/OpsWizard.test.tsx` 派工消息断言加「内容形式倾向」「video_aigc」，并保留「一周几条视频」「不要发布」。
+
+**残留**：派工文案是提示词，用户答「都行」时是否真被追问取决于模型执行；没有运行时硬闸校验 `03-USER.md` 该行必填（初始化对话不是结构化表单，无法在 store 层强制）。
+
+
+### G54 · 去 AI 味门并入 SuperC-Skill 四点借鉴 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「4点借鉴都移入」。
+
+**为什么**：Sino 原有去 AI 味门强在写后词表、`shuorenhua` 与事实保真，但 AI 味最重的来源是写前没有真东西硬编；开头缺陌生人视角验收；用户手改 / 口述的句子会被精校磨平；交付时看不出主动改了什么。SuperC-Skill 的流程约束正好补这四块。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md`：
+  - 新增「第零层：写前真实素材闸门」：先问能给什么、不编经历、缺素材就停 / 无人值守不写需真实经历的段落、草稿 `[待补充]` 不许进定稿（并说明与「不许写占位」不冲突）。
+  - 新增「陌生人视角验收」：前 6 字 / 前 50 字 / 前 200 字 / 老粉暗语清零。
+  - 新增「人话保真」：用户改过 / 口述句子只做删病句、去重复、顺语序、核红线；优先于词表，冲突时先指出事实问题。
+  - 新增「交付：自审简报」：3–4 行说明主动改掉什么、缺哪些真实素材、哪句因人话保真没改；只进对话 / 汇报，不加 plan schema。
+- `ops-produce/SKILL.md`：「脚本过两道门」条目同步四点要求。
+
+**残留**：自审简报与追问真实素材仍靠提示词纪律，无运行时硬校验；`[待补充]` 清空依赖模型遵守闸门。
+
+
+### G55 · 去 AI 味门覆盖所有形态分支，视频旁白统一落文案基稿 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「检查目前去AI味门是否必然触发」。
+
+**为什么**：审计发现 `video_aigc` 分支走 `script-writing-studio` 后直接预览 / 生成，`video_clip` 第 4 步只写合规关，都没有显式「过质量闸」；旁白落 `script.md` 而根 `CLAUDE.md` 说 AIGC 旁白从 `copy.md` 逐字取，口径分裂。全局第 160 行虽有「脚本过两道门」，但分支清单才是实际执行路径。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：
+  - `video_aigc` 新增第 4 步「过质量闸」：`script.md` 旁白逐字写入 `copy.md` 的 `## 口播`，过 `ai-flavor-gate.md`（第零层 → 陌生人视角 → `shuorenhua` → 人话保真 → 自审简报）+ `quality-gate.md` + 合规关；不过不许往下走（后续步骤顺延为 5–8，音轨引用同步改为第 7 步）。
+  - `video_clip` 新增第 4 步「过质量闸」：旁白 / 字幕写入 `copy.md` 的 `## 口播`，不过不许出片；合规关顺延为第 5 步。
+  - `copy.md` 定义补视频形态的 `## 口播`，与 `script.md` / `scenes[]` 一致；发布前自检改为确认门真跑过且 `copy.md` 与 plan / 成品逐字一致；「不要做」加禁止跳过闸门。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G55 契约用例（两条视频分支都含过质量闸 / `ai-flavor-gate.md` / `## 口播`；发布前自检含门）。
+
+**残留**：仍是提示词纪律，`ready` 不检查 `copy.md` / 门是否真跑过；运行时硬闸需改 Rust store（另开）。
+
+### G56 · 选题补连载挂钩检查，复盘补规则定期瘦身 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「好」（批准补 SuperC 有而 Sino 没有的两点：选题「连载挂钩检查」与复盘「规则定期瘦身」）。
+
+**为什么**：Sino 的选题硬门只判「这条值不值得做」，不判「看完有没有理由点关注等下一期」—— 一次性内容发再多也留不住新粉；复盘则只增规则不清理，几轮后台账里会堆满重复和互相打架的条款，下一轮读到的全是噪音。SuperC 的漏斗 4 要求拍完能自然预告下一期并挂进主页连载，复盘每 5–10 条做一次合并 / 清理提案，正好补这两块。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：四道硬门 → **五道硬门**，新增第 5 道「连载挂钩」（挂得进 `direction` 支柱或已有系列 + 写得出具体下期钩子；热点题可豁免挂系列但要写「一次性，不承担留人」）；新增「连载挂钩门」小节并区分七维「可扩展」（生产视角 vs 观众留人视角）；落台账 `--note` 示例补系列与下期钩子。同步更新 `candidate-batch.md`、`ops-signal/SKILL.md`、`hot-riding.md` 里的门数引用。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：新增「规则定期瘦身」节 —— 每累计复盘 5–10 条查一次，处理重复 / 被推翻 / 过期堆积三类；过期规则仍**不删**（保持「过期规则不是删掉」），被推翻的规则也先提提案；安全阀：只写提案（无人值守写进 `memory/YYYY-MM-DD.md`），用户点头后才 `ops update rule` / `ops remove rule`；「不要做」加「不自动删规则」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新硬门数断言并新增 G56 契约用例。
+
+**残留**：连载挂钩与瘦身提案仍是提示词纪律，没有运行时校验选题 `--note` 必须写系列 / 下期钩子，也没有记录上次瘦身日期的结构字段。
+
+### G57 · 选题→内容→发布 SOP 自相矛盾 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「检查我们选题->内容->发布 的所有SOP」「列出所有SOP矛盾列表。我们逐一修订」「好，用askuser tool来解决，一次一个问题」。
+
+**为什么**：全链只读审计发现 15 条互相打架的条款（A1–A5 / B1–B3 / C1–C2 / D1–D5）。每条单独看都像正常规则，矛盾处会让 Agent 按其中一条执行、另一条验收，结果看起来跑完但语义相反。
+
+**落点（逐条回写）**：
+- **A1** `agent-templates/sino/.claude/skills/ops-schedule/SKILL.md`：删掉过期平台×形态表与「video_clip 没通道 / video_aigc 只有抖音」等旧口径，改指向 `platform-profiles.md`「平台 × 形态」表 + `hamuna platforms <id> --json`（命令赢）；补明用户对各平台的内容形式倾向来自冷启动 `ops-direction` 逐平台 grilling（落 `--cadence` 与 `03-USER.md`「各平台内容形式倾向」），倾向只在平台允许形态内生效；纯文字段落收窄为知乎 `text_only` 现场看表单。
+- **A1 测试**：`scripts/sino-template-references.unit.test.ts` 新增 G57 契约断言（引用 platform-profiles / platforms 命令 / 形式倾向，且不含旧表旧结论）。
+- **A3**（用户选「移到 image_text」）：`ops-produce/SKILL.md` 把公众号 HTML / `wechat-mp-article.md` 流程从 `text_only` 移到 `image_text` 分支第 8 步，并明确 wechat-mp 不走 huashu-design 卡片；`text_only` 只保留知乎口径。测试：`sino-template-references.unit.test.ts` 新增 G57 A3 断言。
+- **A2**（用户选「彻底删除」）：`OpsForms.tsx` 开工形态选项去掉 `image_only`；`agent-templates/sino` 的 `CLAUDE.md`、`05-OPS.md`、`ops-produce/SKILL.md`、`generation-channels.md`、`visual-director.md`、`ops-publish/SKILL.md`、`platform-profiles.md` 全部移除该形态；`bundled-skills/hamuna-cli/SKILL.md` 枚举同步去掉并 bump `SYSTEM_SKILLS_VERSION` 137→138；`src/shared/ops.ts` 与 Rust 枚举保留旧值仅作历史记录兼容与解析。测试：`ops.unit.test.ts`、`sino-template-references.unit.test.ts`、`OpsPanel.start.test.tsx` 同步并通过。
+
+- **A4**（用户原话「发布步骤每个平台都要有一个，现场发现，用户纠偏，然后沉淀到独立平台发布规范」）：新增 6 份平台独立发布规范 `ops-publish/references/publish-{douyin,xiaohongshu,kuaishou,weixin-channels,bilibili,zhihu}.md`（公众号沿用 `wechat-mp-publish.md`），每份含平台口径（形态 / 规格 / 登录态 / 域）、入口与发布步骤、实测记录表、沉淀规则；`ops-publish/SKILL.md` 改为平台无关通用主流程 + 平台规范索引表，删掉硬编码的抖音选择器 / 封面向导 / 文案框 / 话题 / 音乐 / 位置 / 热点 / 自互动内容（全部迁入 `publish-douyin.md`），补「现场发现 → 走通沉淀回平台规范；走不通报人等纠偏 → 纠偏后写回规范」规则。非抖音平台未实测的字段一律标「待实测」，不编选择器。测试：`sino-template-references.unit.test.ts` 新增 G57 A4 契约断言（7 平台索引 + 文件存在 + 主 SKILL 无抖音专属 token + 各规范含现场/纠偏/写回）。
+
+- **A5**（用户选「视频也必填」）：`ops-produce/SKILL.md` Plan schema envelope 改为 `formAspect`（`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空），与画幅门禁、`05-OPS.md`「只有 `text_only` 没有画幅 / 视频类同样只认 formAspect」统一，不引入默认画幅。测试：新增 G57 A5 契约断言。
+- **B1**（用户选「把质量闸提到出图前」）：`ops-produce/SKILL.md` 的 `image_text` 分支重排为 文案 → 质量闸（`ai-flavor-gate.md` 第零层 → 陌生人视角 → `shuorenhua` 写 `copy.md` → 人话保真 → `quality-gate.md`，不过不许排图/出图/调付费生成）→ 排图定版式 → `huashu-design` HTML → 底图通道 → `xhs_render` → 缺素材 → wechat-mp 排版（基于已定稿 `copy.md`）；与全局「脚本定稿前不许生成任何图片/视频/音频」一致。测试：新增 G57 B1 契约断言（质量闸/`shuorenhua` 在 `huashu-design` / `xhs_render` 之前）。
+
+- **B2**（用户选「autoRun 自审代点头（推荐）」）：`ops-produce/SKILL.md` 明确全分支 plan 确认口径 —— 有人会话报 plan 等人点头（付费生成前预览硬门照等）；`autoRun` 下脚本自审两道门 + 质量闸通过即视为确认（`plan.json` 标 `"autoApproved": true` 与依据），拼图/素材覆盖自检照做后进付费生成；预览硬门补例外，末尾「没确认 plan 不开工」补确认定义。测试：新增 G57 B2 契约断言。
+
+- **B3**（用户选「改成第 8 步」）：`ops-produce/SKILL.md` 形态表音轨引用 7→8、`05-OPS.md` 视频形态行引用 6→8，与 `video_aigc` 分支实际步号一致。测试：新增 G57 B3 契约断言。
+
+- **C1**（用户选「改成四道门并列四项」）：`ops-topic/SKILL.md` 第 4 步改为「再过剩下的四道门（差异化 / 可行性 / 合规 / 连载挂钩）」，与硬门表及 `candidate-batch.md` 一致。测试：新增 G57 C1 契约断言。
+
+- **C2**（用户选「autoRun 开时允许到点无人值守发（推荐）」）：`ops-schedule/SKILL.md` 未来排期拆成两档（autoRun 未开仍停 ready + scheduledAt 要人亮页面并禁止承诺自动发；autoRun 已开则到点由心跳 / 定时任务按 `ops-publish` 无人值守发、回读照旧）；`ops-pipeline/SKILL.md` 排期门槛同步收窄，与 `05-OPS.md` / Publish 门槛一致。测试：新增 G57 C2 契约断言。
+
+- **D1**（用户原话「在 ops-produce 中生成内容前确定选题标题和选题具体文案，这个时候标题和文案都过 shuorenhua，发布时直接取就可以」）：`ops-publish/SKILL.md` 第 5 步删掉发布再送 `shuorenhua` 的表格/指令，改为逐字取 `copy.md`、超长/截断/合规改字退回 `ops-produce` 重过 `shuorenhua`；`ops-produce/SKILL.md` 明确标题+具体文案在出内容前同过 `shuorenhua`、删除「发布前再跑一遍」；`copy-consistency.md` 同步。测试：新增 G57 D1 契约断言。
+
+- **D2**（用户选「回读核实之后才追加（推荐）」）：`ops-publish/SKILL.md` 第 5 步明确「回读核实之后才追加；填框后、发布按钮没点动、发布失败都不追加（没写=没发过）」，与 `copy-consistency.md` 一致。测试：新增 G57 D2 契约断言。
+
+- **D3**（用户选「改成四条都要满足（推荐）」）：`ops-publish/SKILL.md` 选素材条件数量词改为「四条都要满足」，与四个条件项一致。测试：新增 G57 D3 契约断言。
+
+- **D4**（用户选「改成四道闸（推荐）」）：`ops-publish/SKILL.md` 将 `browser publish` 的闸数改为「四道自己的闸」，下文「绕过上面四道闸」同步。测试：新增 G57 D4 契约断言。
+
+- **D5**（用户选「替代 4–9 步，群发后照做自互动」）：`ops-publish/SKILL.md` 公众号分支第 7/9 条合并为一条（群发后回读 → `published`/`unverified`），新增第 8 条明确回读置 `published` 后按第 9 步做完整消费+自互动（`unverified` 不做）、第 10 步复盘照主流程；`wechat-mp-publish.md` 开头明确替代 4–9 步、第 10 步照主流程，§8 改为群发后自互动 + 复盘口径。测试：新增 G57 D5 契约断言。
+
+**残留**：无。15 条（A1–A5 / B1–B3 / C1–C2 / D1–D5）全部定案并回写。
+
+### G58 · 选题口径三条裁决：评论不进选题、平台内外皆可取证、标题归 topic 文案归 produce ✅ 已闭合（2026-12-19）
+
+**用户原话**：
+1. 「选题不考虑评论，自己作品下的评论内容以及互动数据用于复盘沉淀。对标账户下的评论只用来找获客线索。」
+2. 「可以取平台证据」
+3. 「ops-topic定标题（过shuorenhua），ops-produce定文案（过shuorenhua）」
+
+**为什么**：
+- 评论文字来自别人的受众或自己的旧作品，拿它当选题输入会把「评论区热闹」误读成「这个题材有需求」，而且 2026-12-09 落下的「对标评论找内容需求 → 落 topic」与 2026-12-12 起多次写下的「评论只用来找意向客户」在多份文档里互相打架，Agent 读到哪句按哪句做。现在收口成一条：**评论不进选题** —— 自己作品的评论和互动数据只用于复盘沉淀（`ops-review`），对标作品的公开评论只用来找获客线索（`origin: benchmark`，存 3 天）。
+- 需求门的旧措辞「证据不取自目标发布平台」把大量可用的平台内证据（站内搜索联想、热榜、问答 / 评价）挡在门外，逼 Agent 去翻站外弱信号。平台证据可用，但平台推荐位 / 「同类内容播放高」只说明有流量，不单独当「有人在等」的用户原话；至少一条仍须用户原话。
+- G57 D1 把「选题标题 + 具体文案」都放在 `ops-produce` 过 `shuorenhua`；但标题最早在 `ops-topic` 写、进面板、进候选比较，等到 produce 才过门会让 `ops-topic` 的草稿标题一路脏到内容阶段。按本次裁决拆开：**`ops-topic` 定 `topic.title` + `--angle` 并过 `shuorenhua`；`ops-produce` 定具体文案（正文 / 话题 / 口播）并过 `shuorenhua`**，`copy.md` 标题逐字取 `topic.title`，`ops-publish` 只逐字取、不再送 `shuorenhua`。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：输入表删「评论线索」；题源改「四个来源」（热点简报 / 对标拆解 / 存量裂变 / 时令），新增「评论不进选题」段；需求门改为「平台证据可以用，站外证据也可以」+ 至少一条用户原话（不含对标作品评论）+ 通道优先级含目标平台站内搜索 / 联想 / 问答；标题节明确「标题在这里定稿，文案在 `ops-produce` 定稿」。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：`comment_demand_insight` 不采用；来源表删 `clue_demand` 行 → 四个来源；覆盖检查 / 排序纪律改「四个源」；需求验证改为平台内外均可取证，通道不可用标「未取证」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：明确选题标题已在 `ops-topic` 定稿并过 `shuorenhua`、这里不改；具体文案（正文 / 话题 / 口播）在出内容前定稿并过 `shuorenhua`；`copy.md` 标题逐字取 `topic.title`；发布前自检同步。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md`、`references/copy-consistency.md`：唯一来源 = `copy.md`（标题取 `topic.title`、正文 / 话题取 produce 定稿）；超长回退拆两路（正文 / 话题回 `ops-produce`，标题回 `ops-topic` 改 `topic.title` 并同步 `copy.md`）。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：`--intent topic` 只作复盘记录、不作选题输入；自己作品评论是复盘材料；对标评论只有一种用途「找意向客户」；「想看 X」留言也不进选题；保留「评论文字不能用来判断什么内容会爆」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md` 及 `references/{data-collection,cognitive-layer,viral-patterns,analysis-templates,copy-analysis}.md`：评论文字只用来找意向客户 → `clues`；不做内容拆解、不进选题；删「两种用途」旧说法。
+- `agent-templates/sino/.claude/rules/05-OPS.md`：`--intent topic` 改为只作复盘记录；对标评论采集用途改为只有一种（找意向客户），评论文字进 `clues`、不进 `rules` / `topics`；自己作品评论只用于复盘沉淀。
+- `agent-templates/sino/CLAUDE.md`：红线段评论用途改为只有一种（找意向客户）、评论不进选题。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新旧断言（五类 → 四类、只判需求/获客 → 只找获客、需求进选题 → 评论不进选题、证据不取自目标发布平台 → 平台内外均可、G57 D1 标题+文案同定 → topic 定标题 / produce 定文案）并新增 G58 契约断言；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 114/114 通过。
+
+**残留**：无。三条裁决在全部模板文档与契约测试中一致落盘；运行时没有硬校验 Agent 不读评论进选题（仍是提示词纪律）。
+
+### G59 · 内容制作 SOP 四条裁决：plan 补字段、物料路径进 plan、问人 / 停下仅限有人交互 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「1.有 2.加上物料路径 3.只有人交互的才需要问 4.人交互的时候才会停」。
+
+**为什么**：
+- `text_only` 的 plan schema 只有 `outline[] / title / estimatedWordCount / cta`，后文却要求「`plan` 的 `title` / `body` 逐字取自 `copy.md`」——没有 `body` 字段，Agent 要么漏写正文要么自行加字段（文档又写「`steps` 之外的字段不要加」）。
+- 通用流程要求挑中的物料在 plan 里写路径，但 `image_text.images[]` 与 `video_aigc.scenes[]` 都没有对应字段，只有 `video_clip` 有 `materialRef?`。真实产品图只留在 `--source-ref`，下游渲染与自检读不到「这张图该用哪张原件」。
+- `ops-produce` 多处在无人值守轮次里也要求「问一句」「停下报人」，但 `autoRun` / 定时任务 / IM 里没有人可回答——只会让 Agent 停在半路或自行编造确认。原先只有 plan 确认写了自审代点头，没有覆盖 QA 重跑与缺物料。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：
+  - Plan schema v1：`text_only` 加 `body`（正文，逐字取自 `copy.md`）；`image_text.images[]` 加 `materialRef?`（`ops/materials/` 原件，AIGC 补底图时留空）；`video_aigc.scenes[]` 加 `materialRef?`（产品 / 参考图原件，有产品实拍时必填）。选物料段明确路径写进 plan 的 `materialRef`，仍同时记 `--source-ref`。
+  - 无人值守段补通则：「所有『问人 / 等确认 / 停下报人』都只适用于有人交互的会话」，无人值守能自定的自定并写汇报、能用兜底的用兜底、定不了停在 `draft` 写进当天 memory 与轮次汇报、继续本轮其它活。
+  - 缺物料段限定「仅限有人交互的会话」，并给出无人值守的兜底 / 停 `draft` 处理；`video_aigc` 第 7 步 QA 重跑改为有人交互才问一句，无人值守自行判断重跑并写汇报，余额不足不再「停下报人」卡住而是停 draft 记汇报。
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`、`references/generation-channels.md`：重跑规则同步为「有人交互才问一句；无人值守自行判断重跑并写进轮次汇报」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G59 describe（2 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 通过。
+
+**残留**：无。其他参考文档里零散的「停下报人」由 `ops-produce` 的无人值守通则统一收口；后续若再把新分支写成必须等人回答，应优先补该通则而不是逐条加例外。
+
+
+### G60 · 内容制作 SOP 三条裁决：plan 确认字段、文档顺序、画幅单一来源 ✅ 已闭合（2026-12-19）
+
+**用户原话**：「按照建议」（针对以下三条建议逐条同意）。
+
+**为什么**：
+- G57 B2 要求 `autoRun` 下在 `plan.json` 标 `"autoApproved": true` 和依据，但 Plan schema v1 的 envelope 只有 `confirmedAt`（人确认时写入，未确认为空）且写明「`steps` 之外的字段不要加」—— 无人值守 plan 没有合法落点，Agent 要么违反 schema 自加字段，要么把自审伪装成 `confirmedAt`。
+- 总流程先写「内容脚本（写进 plan）」再跑 `shuorenhua` 产出 `copy.md`，各形态步骤也先写 plan 再产 `copy.md`，却又要求 plan 的 `title` / `body` / `script` / `narration` 逐字取自 `copy.md`、版式 / 分镜从 `copy.md` 出发 —— 上游不清，容易先写死 plan 再另写一份 `copy.md` 造成两份不一致。
+- `05-OPS.md` 规定「画幅只认 `formAspect`」，但 `video_aigc` / `video_clip` 的 plan schema 又各带一个 `aspectRatio`（由人定），`image_text` 没有该字段 —— 同一概念两个来源，写不一致时没有裁决规则。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：
+  - Plan schema v1 envelope 增加 `autoApproved?`（无人值守自审通过时写 `true`，有人确认不写）与 `autoApprovedBasis?`（自审依据条目名，`string[]`，仅 `autoApproved: true` 时填）；`autoRun` 段明确依据写进 `autoApprovedBasis`、`confirmedAt` 留空。
+  - 「先规划，再动手」与各形态步骤统一顺序：草稿 → `shuorenhua` → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成；`image_text` / `text_only` / `video_aigc` / `video_clip` 步骤同步改为先起草后写 plan。
+  - 删除 `video_aigc` / `video_clip` plan schema 的 `aspectRatio`，`video_clip` 第 3 步改为画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`）。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/00-short-drama-workflow.md`：最终 plan 的字段清单同步（envelope 带 `autoApproved?` / `autoApprovedBasis?`，step 去掉 `aspectRatio`），画幅说明改为只认 `formAspect`。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新 `aspectRatio` 旧断言为「不再存在」并新增 G60 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 119/119 通过。
+
+**残留**：无。`aspectRatio` 已从 sino 模板中清除，画幅唯一来源为 envelope `formAspect`；下游若有读取方（当前无代码消费 plan.json）应改读该字段。
+
+
+### G61 · 内容制作 SOP 三条裁决：质量闸硬闸、跑两次、三道闸口径统一 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「都按照建议」。
+
+**为什么**：
+- `quality-gate.md` 末尾写「最多返工 1 次，第二次仍不达标就交付当前版本并说明问题在哪」，与 `ops-produce/SKILL.md`「不过不许往下走」、`ai-flavor-gate.md`「不过不算写完」冲突；无人值守时也没有「用户决定要不要改」的接手人。
+- 质量闸在 SKILL 里跑在排图 / 生成之前（「文案先过质量闸，再动图」），但 `quality-gate.md` 的审核维度包含图片 / 视频文件是否存在、尺寸 / 格式、能否播放、拼接有没有黑屏 —— 生成前没有文件可查，时机与检查项自相矛盾。
+- 主流程写「脚本过两道门：合规关 + 去 AI 味门」，无人值守又写「两道门 + 质量闸」；各形态步骤实际要求合规关 + 去 AI 味门 + `quality-gate.md` 三道。两处都叫「五维满分 50」但阈值不同（AI 味 ≥45、综合质量 ≥35），没说清是二选一还是都要过。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/quality-gate.md`：
+  - 改为硬闸：❌ 不达标最多返工 1 次，第二次仍不达标不交付、不置 `ready`、停在 `draft`，把卡点写进当天 memory 与汇报（有人交互会话直接报人），继续本轮其它活；删除「交付当前版本」与「让用户决定要不要改」。
+  - 新增「什么时候跑：跑两次」——文字阶段（plan 确认前）查五维 + 文本类维度；成品阶段（`ready` 前）复评五维 + 图片 / 视频类文件维度；明确生成前没有文件可查。
+  - 写明本关五维 ≥35/50，与去 AI 味门五维 ≥45/50 是两套独立评分、都要达阈值。
+- `agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md`：评分节补「本门阈值 ≥45/50；与综合质量闸（≥35/50）两套独立评分，各管各的、都要达阈值」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：统一为「脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸」，无人值守 / 预览例外 / 不要做三处「两道门 + 质量闸」同步改为「自审三道闸」；发布前自检查补「综合质量闸成品阶段」检查项。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新两道门 / 自审两道门旧断言，新增 G61 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 122/122 通过。
+
+**残留**：无。质量闸成品阶段的具体文件维度仍需在 `ready` 前实跑；产物文件检查依赖生成/渲染完成，未改变生成前的文字阶段流程。
+
+
+### G62 · 内容制作 SOP 三条裁决：降级限定同平台形态、画幅残留清理、公众号封面与 `formAspect` 分工 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「按建议修复」。
+
+**为什么**：
+- 合规兜底选项写「换形态做（`video_aigc` → `image_text`）」，`05-OPS.md` 的 `--downgrade-note` 示例也写「视频生成返回余额不足，已降级为图文」；但平台固定形态已拍板：抖音 / 快手 / 视频号 / B站只做视频，小红书 / 公众号只做图文，且商业题材不能改用 `video_clip`。按该选项降级后的形态在平台门禁上发不出去。
+- `ops-publish/references/publish-gates.md` 仍留「小红书封面比例 3:4 竖版 1080×1440」参考值，与「画幅只认 `formAspect`」冲突；`generation-channels.md` 还写「16:9 … 给视频号和公众号配图」，但视频号只做视频、公众号走自己的长文排版与 2.35:1 封面。
+- 公众号只做 `image_text`，schema 要求 `formAspect` 必填，但公众号封面固定 2.35:1（900×383）+ 1:1 双构图、正文走 `wechat_html.mjs`，没有 huashu 卡片画布让 `formAspect` 落地。
+- `compliance-gate.md` 指向 `publish-gates.md` 的相对路径少了两层。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md`：删除跨形态降级 `video_aigc → image_text` 选项；写明平台固定形态之间不能降级，只有同平台形态表内允许的形态之间才可换（例：知乎 `image_text` → `text_only`）且要人点头 + 写 `--downgrade-note`；修正 `publish-gates.md` 相对路径为 `../../ops-publish/references/publish-gates.md`。
+- `agent-templates/sino/.claude/rules/05-OPS.md`：`--downgrade-note` 示例改为「知乎图文缺可用图片，经人确认降为纯文字」，并说明只在同平台允许形态之间写。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-gates.md`：小红书封面比例参考值改为「与 `formAspect` 一致，不设平台默认比例」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：删掉「16:9 … 给视频号和公众号配图的」错误归属。
+- `agent-templates/sino/.claude/skills/ops-produce/references/wechat-mp-article.md`、`ops-produce/SKILL.md`：写明公众号封面固定按 2.35:1（900×383）双构图，不由 `formAspect` 推出；`formAspect` 仍必填，只作用于正文配图比例。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新旧「换形态做」断言，新增 G62 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 125/125 通过。
+
+**残留**：无。公众号正文配图比例按 `formAspect` 的解释已写明，但正文配图实际数量与位置仍按 `wechat-mp-article.md` 执行。
+
+
+### G63 · 内容制作 SOP 三条裁决：生成通道换形态、删除幽灵平台微博、写死画幅清理 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「三条都按建议修复」（G63-1 / G63-2 / G63-3 逐条选择「按建议修复（推荐）」）。
+
+**为什么**：
+- G62 已把降级收口为「同平台允许形态之间才可换、视频平台不能降成图文」，但 `generation-channels.md` §四仍留「降级只能由人决定。真要退回 `image_text` 做……」——视频平台没有 `image_text` 这个合法形态，Agent 照此降级会做出发不出去的成品；且「降级只能由人决定」与 `compliance-gate.md` 的兜底选项（放弃 / 换形态 / 人工改写）口径不一。
+- `05-OPS.md` 平台 id 只有 7 个（`xiaohongshu` / `douyin` / `kuaishou` / `weixin-channels` / `bilibili` / `zhihu` / `wechat-mp`），没有微博；但 `visual-director.md` 平台倾向表、`hashtag-strategy.md` 微博小节与标签禁忌、`hook-title-formulas.md` 平台匹配、`content-formats.md` 微博 / 知乎与一稿多平台表仍把微博当发布平台，Agent 可能产出微博格式或把微博当有效主题平台。
+- `content-formats.md` 仍写死抖音封面 9:16 1080×1920、小红书 1080×1440 竖版、短视频 9:16、B站中视频 16:9，与 G62「画幅只认 `formAspect`、小红书不设平台默认比例」冲突；`ops-direction/references/launch-standard.md` 抖音封面同样写死 9:16。同文件还引用不存在的 `video-script` skill（当前只有 `script-writing-studio` 与用于拆解现有视频的 `video-storyboard`）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：§四结尾改为「换形态不能自己定」——跨平台固定形态之间不能降级（视频平台不能降成图文，指向 `compliance-gate.md`），只有同平台允许形态之间才可换、要人点头、按 `compliance-gate.md` 兜底选项走并写 `--downgrade-note`。
+- `ops-produce/references/{visual-director,hashtag-strategy,hook-title-formulas,content-formats}.md`：删除微博平台条目（表格行 / 小节 / 平台匹配 / 禁忌改写为只提小红书）。
+- `ops-produce/references/content-formats.md`：封面规格、小红书图文、短视频脚本、B站中视频全部删写死画幅，改为只认 `topic.formAspect`（像素查 `generation-channels.md` §3.9）；`video-script` 死引用改指 `script-writing-studio`。
+- `ops-direction/references/launch-standard.md`：抖音封面画幅行同步改为只认 `topic.formAspect`。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新旧「降级只能由人决定」断言并新增 G63 describe（3 个用例：换形态口径 / 无微博平台 / 无写死画幅与死引用）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 128/128 通过。
+
+**残留**：无。`ops-signal` 里的微博热榜抓取源属于公开热点信号采集，不是发布平台，未改。
+
+
+
+### G64 · 内容制作 SOP 三条裁决：费用确认口径、长度按粉丝量分档、小红书封面与配图通道 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G64-1 / G64-3 逐条选择「按建议修复（推荐）」；G64-2「按照粉丝量来计算，起号期优先保证完播率，粉丝量上来了再考虑长内容」。
+
+**为什么**：
+- 费用确认三处口径打架：`05-OPS.md` 规定「plan 确认前先看余额（`hamuna vc credits`），plan 确认就是这笔钱的确认」；`visual-director.md` 改动 3 明确「去掉积分确认，sino 的付费门在 `form` 那一栏，不在这一步再问一次」；但 `model-capability-gate.md` 的 `pricing` 行仍写「生成前估算费用报人」，`ops-produce/SKILL.md` 没有把「plan 确认前查余额」写进先规划流程，Agent 会在 plan 确认后再多问一次或漏查余额。
+- 模板超起号期硬上限：`ops-produce/SKILL.md` 与 `ops-direction/references/launch-stages.md` 规定起号期（0–5k）硬上限图文 4–6 张、视频 15–30 秒，超上限须在 plan 写明并先问人；但 `content-formats.md` 的小红书图文模板写 4–8 张、短视频时间段写到 50 秒、一稿多平台抖音写 30–60 秒；`xiaohongshu-viral-methodology.md` 流程写 7 张卡片结构，与上限直接冲突。
+- 小红书方法论与 `generation-channels.md` §3.8–§3.9 通道冲突：`xiaohongshu-viral-methodology.md` 仍写「纯文字卡片 = 代码生成或文生图」「只有纯文字/概念卡才用文生图」「没有实拍就按素材流程生成」，而 `generation-channels.md` 规定纯文字 / 概念卡一律 `huashu-design` HTML 排版（`xhs_render.mjs`）不进模型，AIGC 只用于封面 / 首图实拍风格且本地无可用真实物料的无字底图。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/model-capability-gate.md`：`pricing` 行改为「估算费用写进 `direction.md` 与 plan 摘要；plan 确认前按 `05-OPS.md` 查一次余额（`hamuna vc credits`），plan 确认就是这笔钱的确认，不另设『生成前报人』确认闸（见 `visual-director.md` 改动 3）」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：「先规划，再动手」新增「付费形态在 plan 确认前先看余额」—— `image_text` / `video_aigc` 先跑 `hamuna vc credits`；plan 确认就是这笔钱的确认，估算费用写进 `direction.md` 与 plan 摘要，不另设「生成前报人」确认闸。
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：顶部新增「长度按粉丝量分档」说明（起号期 0–5k 优先保完播率，图文 4–6 张、视频 15–30 秒是硬上限，下面模板是粉丝量上来后 >5k 的长内容参考，起号期一律按上限砍）；小红书图文补起号期 4–6 张压缩规则；短视频规则补起号期压到 15–30 秒、粉丝量上来后再做 30–60 秒；一稿多平台抖音行同步。
+- `agent-templates/sino/.claude/skills/ops-produce/references/xiaohongshu-viral-methodology.md`：顶部声明本文件只讲文案与内容方法论，配图视觉与通道走 `generation-channels.md` §3.8–§3.9；§三纯文字卡片改为 `huashu-design` HTML 排版（`xhs_render.mjs`）不走文生图；§四封面模板声明只约束封面文案（钩子怎么写）；§七 step 2/4/5 与 §八 checklist 改为指向 `generation-channels.md` §3.8–§3.9 的封面 / 配图通道，step 4 写明起号期 0–5k 只做 4–6 张、粉丝量上来后用 7 张结构。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G64 describe（3 个用例：费用只确认一次 / 长度按粉丝量分档 / 小红书方法论通道指回 `ops-produce`）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 131/131 通过。
+
+**残留**：无。`content-formats.md` 的「封面规格（起号期，抖音）」仍按起号期口径写，属于起号期已收敛项；粉丝量阈值 5k 来自 `launch-stages.md`，若后续调整分档需同步 `content-formats.md` 与 `xiaohongshu-viral-methodology.md`。
+
+### G65 · 内容制作 SOP 三条裁决：封面文案口径、起号期 hashtag 规则、模板与合规话术冲突 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G65-1「统一为 ≤15 字且一致（推荐）」；G65-2「定位标签固定、热点轮换，数量按平台（推荐）」；G65-3「模板改掉，删『姐妹们冲』（推荐）」。
+
+**为什么**：
+- 封面文案口径打架：`visual-director.md` 写「压到 12 字以内」「封面文案与内容标题不要求一致，但不要一字不差」，而 `content-formats.md`、`hook-title-formulas.md`、`launch-standard.md` 写「≤15 字」「标题前 15 字 = 封面中部文字，不一致按搬运降权」。两套规则同时生效时 Agent 不知道听谁的，按 12 字自由发挥会触发搬运降权。
+- 起号期 hashtag 与平台规则冲突：`launch-standard.md` 与 `hook-title-formulas.md` 写「固定 4–5 个，一套固定用」，而 `hashtag-strategy.md` 与 `platform-profiles.md` 写小红书 5–10 个、每篇轮换标签组合，并明列禁忌「不要每条用完全相同的标签组」；一套固定用会踩平台机器人特征。
+- 模板推荐了合规闸判定为风险的话术：`compliance-gate.md` 将「冲」列入过度营销感刷屏话术（可能限流），但 `content-formats.md` 末张模板写「姐妹们冲」、`copy-structure-templates.md` 写「姐妹们冲 / 链接在评论」（小红书站外导流禁忌）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`：两处「12 字」改「15 字」；「不要求一致，但不要一字不差」改为「封面中部文字 = 标题前 15 字（图文双通道，不一致按搬运降权，见 `hook-title-formulas.md` 必守规则 4），封面文案与内容标题一致，不另写一套」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hook-title-formulas.md` 与 `ops-direction/references/launch-standard.md`：hashtag 规则改为「定位标签固定 3 个，热点标签每篇轮换 —— 定位标签一套固定用（让系统识别账号标签），当期热点 1–2 个且每篇换组合，不要每条用完全相同的标签组；总数按平台档位补足（抖音 3–5 / 小红书 5–10 / B站 4–10，见 `hashtag-strategy.md`）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：末张模板「姐妹们冲」改「收藏慢慢看」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/copy-structure-templates.md`：软性引导示例改「收藏慢慢看 / 评论区告诉我 / 自行搜索」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G65 describe（3 个用例：封面 15 字且一致 / hashtag 定位固定热点轮换 / 模板不含合规风险话术）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 134/134 通过。
+
+**残留**：`quality-gate.md:48` 图片类产物仍写「尺寸 / 格式 → 是否符合平台要求（竖屏 9:16 / 横屏 16:9 / 正方形）」，是 G62/G63 画幅收口后的残留口径，留待下一批处理；`launch-standard.md` 第 24 行「固定 hashtag 一套」指定位标签固定，与新规则一致，未改。
+
+### G66 · 内容制作 SOP 三条裁决：画幅残留、合规兜底三选项、hot-riding 死引用 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G66-1 / G66-2 / G66-3 均「按建议（推荐）」——画幅改为只认 formAspect；表格补齐第三行；补全相对路径。
+
+**为什么**：
+- 画幅口径残留：G62/G63 已收口「画幅只认 `topic.formAspect`、不回退平台默认」，但 `quality-gate.md:48` 图片类产物仍写「是否符合平台要求（竖屏 9:16 / 横屏 16:9 / 正方形）」，`ops-produce/SKILL.md:424` 发布前自检仍写「画幅 / 时长 / 文件格式符合平台要求」，会让 Agent 又回到按平台默认画幅验收。
+- 合规兜底选项数量不一致：`compliance-gate.md:40` 写「三个选项由人来定」，但表格只列了「放弃选题 / 人工改写」两项，「换形态」写在下方 prose 里；`ops-produce/SKILL.md:203` 也称「三个兜底选项（放弃 / 换形态 / 人工改写）全在 compliance-gate.md 里」。
+- 死引用：`visual-director.md:82` 写 `hot-riding.md`「五、风险」，但 `ops-produce/references/` 下没有该文件，实际在 `ops-signal/references/hot-riding.md`。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/quality-gate.md`：图片类产物「尺寸 / 格式」行改为「尺寸符合 `topic.formAspect` 对应像素（见 `generation-channels.md` §3.9），格式能正常打开」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：发布前自检改为「画幅符合 `topic.formAspect`；时长 / 文件格式符合平台要求（拿不准就现场看发布页）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md`：兜底选项表格补第三行「换形态后重跑（仅同平台允许形态之间）」——现有形态改不掉、同平台允许的另一形态能过（例：知乎 `image_text` → `text_only`），换形态要人点头并写 `--downgrade-note`；下方「跨平台固定形态不能降级」保留。
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`：`hot-riding.md` 改为 `../../ops-signal/references/hot-riding.md`「五、风险」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G66 describe（3 个用例：画幅口径只认 formAspect / 合规三选项在表格 / hot-riding 引用路径）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 137/137 通过。
+
+**残留**：无。
+
+### G67 · 内容制作 SOP 三条裁决：报价文案模板适用范围、标题示例限流词、公众号封面标题 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G67-1 / G67-2 / G67-3 均按推荐——SKILL.md 改指路；改示例词 + 加注；公众号例外。
+
+**为什么**：
+- 模板适用范围打架：`copy-structure-templates.md` 开头与文末都声明只保留「带货文案类型结构模板」，纯内容运营走 `copy-frameworks.md` + `content-formats.md`，文件里也确实只有种草 / 信息流 / 卖点 / 活动 / 详情页 / 落地页；但 `ops-produce/SKILL.md:229`（image_text）让它「搭结构」、`:254`（text_only）让它「选长文骨架」，而该文件里没有长文骨架，text_only 会被带去找不存在的骨架。
+- 示例踩自己的合规关：`hook-title-formulas.md:57` T7 第二式示例「{人群}闭眼入的{品类}」，`compliance-gate.md:152` 把「闭眼入」列为小红书限流词（与「买它」「冲」同列）。
+- 公众号封面标题分工冲突：`wechat-mp-article.md:8` 说平台标题与封面标题分工、不重复长标题；`hook-title-formulas.md:18` 与 `launch-standard.md:99` 的规则 4 说「标题前 15 字 = 封面中部文字（图文双通道）」，没写平台例外。公众号标题最长 64 字、封面是 2.35:1 + 1:1 双构图，规则 4 不适用。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：image_text 第 1 步改为「`content-formats.md` 选结构（只有带货 / 详情页 / 信息流这类明确推产品时才用 `copy-structure-templates.md`）」；text_only 第 1 步改为「从 `content-formats.md`「长文骨架」的 8 种里选一个」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：新增「长文骨架（`text_only` / 公众号通用）」节，承接原 `wechat-mp-article.md` §2 的 8 种骨架表。
+- `agent-templates/sino/.claude/skills/ops-produce/references/wechat-mp-article.md`：§2 的骨架表改为指向 `content-formats.md`「长文骨架」；第 1 节封面标题分工保留。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hook-title-formulas.md`：T7 第二式改为 `{人群}都在用的{品类}`；开头加注「公式与示例里的词也要过 `compliance-gate.md` 的小红书限流词清单」；规则 4 补「**公众号除外**：平台标题最长 64 字、封面是 2.35:1 + 1:1 双构图，封面标题另有分工，见 `wechat-mp-article.md` 第 1 节」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md`：规则 4 及上方封面检查同步补公众号例外。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G67 describe（3 个用例：SKILL 两个形态不再指带货模板 + content-formats 长文骨架表 / T7 不含闭眼入 + 加注 / 规则 4 公众号例外）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 140/140 通过（既有 text_only 段不含 wechat-mp 的守卫仍成立，故骨架表下沉到 content-formats）。
+
+**残留**：无。
+
+### G68 · 内容制作 SOP 三条裁决：音轨统一全有、镜头时长下限、纯文字卡片禁 emoji ✅ 已闭合（2026-12-20）
+
+**用户原话**：G68-1「全部默认带音轨」；G68-2 / G68-3 均按推荐——补下限规则；改表格。
+
+**为什么**：
+- 音轨拆分守则自相矛盾：`ops-produce/SKILL.md:294-295` 写「音轨要么全有（都走 seedance + `generate_audio=true`），要么全无（都走 agnes）」，但同文件第 8 步（`:300`）和 `generation-channels.md:388` 都写 `agnes-video-2.5-flash` 产物自带音轨（2026-12-05 实测）。「都走 agnes」归到「全无」是错的。
+- 镜头时长下限打架：`visual-director.md:197-198` 写「单镜默认 1–3 秒 / 未获明确同意不超过 5 秒」，只按模型 `duration.max` 收口；但 `model-capability-gate.md:46` 要求每个任务 `durationSec` 必须落 `[min, max]`，而 `generation-channels.md:401` 实测两模型时长范围都是 5 秒起（agnes 5–12、seedance 5–10）。1–3 秒排不进任何生成任务。
+- emoji 口径打架：`xiaohongshu-viral-methodology.md:52` 表格写「纯文字卡片 | 纯色背景 + emoji」，而 `visual-director.md:139` 明引该文件说「视觉不要靠大 emoji / 手写感」，该文件 §四（`:60`）与 §六（`:116`）也写「不靠大 emoji」「不堆 emoji」。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：视频拆分守则改为「音轨**统一全有**（默认全部带音轨：agnes 自带；seedance 显式传 `generate_audio=true`，单价 2→3 积分/秒）。不拼无声片段。」
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：`media concat` 音轨条改为「**音轨统一全有**（默认全部带音轨）……整批必须同档位，别一半开一半关」；删「所以『都走 agnes』天然满足这一条」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`：镜头时长表新增「下限 = 当前默认模型 `capabilities.params.duration.min`（2026-12-04 实测两模型均为 5 秒，以实时读数为准）」；正文改为「看选中模型的 [min, max] 收口 —— 1–3 秒是叙事切点，单个生成任务落不进区间（两模型 min 都是 5 秒）；模型 min 更高时按 min 生成，剪辑时再切到叙事时长」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/xiaohongshu-viral-methodology.md`：纯文字卡片素材行改为「纯色背景 + 色块 / 字号层级」，与 §四 / §六 / visual-director 的禁 emoji 口径统一。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新既有 `音轨必须全有或全无` 断言为 `音轨统一全有`，并新增 G68 describe（3 个用例：SKILL / generation-channels 不再出现「全无（都走 agnes）」/ visual-director 补 duration.min 下限 / 纯文字卡片无 emoji）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 143/143 通过。
+
+**残留**：无。
+
+
+### G69 · 内容制作 SOP 三条裁决：SKILL 时长下限同步、合规关 CTA 放宽、公众号外链对齐 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G69-1 / G69-2 / G69-3 均按推荐——同步改 SKILL；放宽合规关表述；对齐到 §1。
+
+**为什么**：
+- G68 漏改一处：`ops-produce/SKILL.md:284-286` 仍写「单镜时长要同时过两关：叙事需要（默认 1–3 秒，未获同意不超 5 秒）和当前默认模型的 `capabilities.params.duration.max`」——只有 max 没有 min，与 `model-capability-gate.md:46` 的 `[min, max]` 硬约束打架（两模型 min 都是 5 秒）。
+- 抖音 CTA 口径自相矛盾：`compliance-gate.md:163` 把「直接请求点赞、关注、转发、收藏」列诱导互动违规，但同文件 :166 判定原则说「自然的内容引导可接受」；`platform-profiles.md:55/65/75/85/95/106` 与 `content-formats.md:44` 却把「关注」列为推荐 CTA。
+- 公众号外链自相矛盾：`wechat-mp-article.md:12`（§1）写「正文里出现 URL 只保留文字」，同文件 :85（§4 行内标记表）却写 `[文字](https://…)` 仅保留 http(s) / mailto 链接。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：第 5 步改为「`capabilities.params.duration` 的 `[min, max]` 区间」，补「实测两模型 min 都是 5 秒 —— 1–3 秒是叙事切点，单个任务落不进区间，按 min 生成、剪辑时再切」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md`：抖音诱导互动第一条改为「机械式 / 利诱式 / 堆叠式索取互动（「双击点赞」「关注不迷路」）；单独一句自然 CTA（关注 / 评论区聊聊 / 看到最后）可接受」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/wechat-mp-article.md`：§1 补「不超链接（转换器即使保留链接样式，发布到公众号后外链也不可点）」；§4 行内标记行补「发布到公众号后外链不可点，正文外链跳转一律放「阅读原文」（见 §1）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G69 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 146/146 通过。
+
+**残留**：无。
+
+
+### G70 · 内容制作 SOP 三条裁决：公众号封面双构图、配图口径、CTA 选项 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G70-1 / G70-2 / G70-3 均按推荐——补双构图；对齐 wechat-mp；对齐 wechat-mp。
+
+**为什么**：
+- 封面漏双构图：`wechat-mp-article.md` §1 与 §5 要求封面按「2.35:1（900×383）+ 1:1 上下双构图母图，两种裁切预览都看」，但 `ops-produce/SKILL.md:248` 只写「2.35:1，900×383」，`platform-profiles.md:105` 写「封面优先 2.35:1（900×383）」；按这两处做会漏掉 1:1 裁切。
+- 配图口径打架：`platform-profiles.md:105` 写「正文配图每 600–800 字一张」固定节奏，`wechat-mp-article.md` §5 写「按证明正文哪句 / 提供新增信息挑图，不为填空机械配图」。
+- CTA 选项不一致：`platform-profiles.md:106` 写「在看 / 分享 / 关注 / 留言选一个」（四选一），`wechat-mp-article.md` §2 写「在看 / 分享 / 留言选一个，不要堆三个」（三选一，不含关注）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：image_text 第 8 步改成「封面按文章 §1 / §5 准备（2.35:1，900×383 + 1:1 上下双构图母图，两种裁切预览都要看，不由 `formAspect` 推出…）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md`：公众号「封面 / 配图」改为「封面 2.35:1（900×383）+ 1:1 上下双构图母图（见 `wechat-mp-article.md` §1 / §5）；正文配图按「证明正文哪句 / 提供新增信息」挑，不为填空机械配图（见 §5）」；CTA 改为「在看 / 分享 / 留言选一个，结尾给一句具体提问或明确判断」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G70 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 149/149 通过。
+
+**残留**：无。
+
+### G71 · 内容制作 SOP 三条裁决：音轨残留、未定义 $VC、过时引用 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G71-1 / G71-2 / G71-3 均按推荐——对齐到统一全有；改回 `hamuna vc`；同步引用句。
+
+**为什么**：
+- G68 漏改一处：`model-capability-gate.md:48` 仍写「多镜头靠 `hamuna media concat` 拼接（画幅一致；音轨全有或全无）」，与 G68 拍板的「音轨统一全有，不拼无声片段」矛盾。
+- 未定义变量：`ops-produce/SKILL.md:238`、`:375` 直接用 `$VC`，但 `VC="hamuna vc"` 只在 `generation-channels.md:245` 定义；单独读 SKILL 的 agent 照抄命令时 shell 里 `$VC` 为空，命令直接跑失败。
+- 过时引用：`generation-channels.md:408` 引用「`SKILL.md` 里『单镜控制在 15 秒内』」，G69 改完后 SKILL 已无此句（现为「『15 秒』只是上限，不是模型能生成的长度」）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/model-capability-gate.md`：`prompt_format` 行拼接约束改为「（画幅一致；音轨统一全有，每镜都带音轨，不拼无声片段）」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：两处 `$VC` 改为 `hamuna vc`（上传拿素材 id、`hamuna vc poll` 超时）。
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：引用句同步为「`SKILL.md` 里「『15 秒』只是上限，不是模型能生成的长度」说的是**不得超过**，不是「能生成 15 秒」」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G71 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 152/152 通过。
+
+**残留**：无。
+
+### G72 · 内容制作 SOP 三条裁决：小红书卡片去 emoji、公众号标题字数例外、visual-director $VC 残留 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G72-1 / G72-2 / G72-3 均按推荐——去 emoji 改字号层级；规则 1 补公众号例外；改回 `hamuna vc`。
+
+**为什么**：
+- G68 漏改一处：`content-formats.md:30` 小红书卡片表仍写「4-8 价值｜每张一个要点，短句 + emoji」，与 G68 拍板的「视觉不要靠大 emoji / 手写感」矛盾（`platform-profiles.md:42` 的「正文少量 emoji」是文案正文，不是卡片视觉）。
+- 标题字数矛盾：`hook-title-formulas.md:14` 与源头 `launch-standard.md:94` 的起号期标题硬规则 1 写「30 字以内」，但 `wechat-mp-article.md` §1 / `platform-profiles.md:102` 写公众号标题 1–64 字；G67 只给规则 4 补了公众号例外，规则 1 没补。
+- G71 漏改一处：`visual-director.md:116`、`:150` 仍直接用 `$VC`，而该文件没有定义 `VC="hamuna vc"`（只在 `generation-channels.md:245`）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：小红书卡片表 4-8 行改为「每张一个要点，短句 + 色块 / 字号层级，视觉清爽」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hook-title-formulas.md` 与 `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md`：标题硬规则 1 末尾补「**公众号除外**：标题按 1–64 字（见 `wechat-mp-article.md` §1）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`：两处 `$VC` 改为 `hamuna vc`。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G72 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 155/155 通过。
+
+**残留**：无。
+
+### G73 · 内容制作 SOP 三条裁决：抖音标题按框分口径、抖音两框实测、定位标签固定 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G73-1 / G73-2 / G73-3 均按推荐——按框分口径；以两框实测为准；固定定位标签。
+
+**为什么**：
+- 抖音标题字数矛盾：`launch-standard.md:94` / `hook-title-formulas.md:14` 的起号期硬规则 1 要求「30 字以内，前 15 字把核心钩子说完」，规则 4 要求「标题前 15 字 = 封面中部文字」，但 `copy-consistency.md:51-56` 与 `publish-douyin.md:50-55` 实测抖音作品标题框只有 20 字节（约 6 汉字），装不下 15 字。
+- 发布页结构矛盾：`publish-gates.md:47` 写抖音「作品描述框：标题 + 正文 + 话题同框」，`platform-profiles.md:50` 写「标题就是作品描述的第一行」，与 `publish-douyin.md:50-55` 实测的两个独立输入框（作品标题框 0/20 字节 + 描述框 0/1000 字节）不符。
+- 话题轮换规则打架：`hashtag-strategy.md:20` / `:43` 与 `platform-profiles.md:43` 要求「每篇轮换 / 不要用同一组」，但 `launch-standard.md:96-98` 与 `hook-title-formulas.md:16-18` 的规则 3 要求「定位标签固定 3 个，热点标签每篇轮换」；两条独立执行会互相抵消。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md` 与 `agent-templates/sino/.claude/skills/ops-produce/references/hook-title-formulas.md`：标题硬规则 1 与规则 4 补「**抖音除外**」——作品标题按 20 字节压；封面中部 ≤15 字取标题核心，不要求逐字等于标题前 15 字。
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`、`content-formats.md`：同步抖音封面中部取标题核心的口径。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-gates.md`、`agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md`：抖音改写成两框实测口径（作品标题 20 字节 / 描述框 1000 字节，标题不是描述第一行）。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hashtag-strategy.md`、`platform-profiles.md`：小红书改为「定位标签固定 3 个，其余大流量 / 热点标签每篇轮换，不要整组照抄」，对齐 launch-standard 规则 3。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G73 describe（3 个用例），并同步 G65 describe 里两条被本次口径替换的旧断言；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 158/158 通过。
+
+**残留**：无。
+
+### G74 · 内容制作 SOP 三条裁决：音轨残留、公众号小标题自检、去 AI 味扫描轮次注记 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G74-1 / G74-2 按推荐；G74-3 选「保留七轮并注明」。
+
+**为什么**：
+- 音轨矛盾：`ops-produce/SKILL.md:102` 写「（音轨见第 8 步，不一定有）」，`05-OPS.md:38` 写「音轨不一定有，也不一定能合成」，与 G68「音轨统一全有」及第 8 步实测（默认模型自带音轨；seedance 显式传 `generate_audio=true`）不一致。
+- 小标题矛盾：`wechat-mp-article.md` §6 自检要求「有 3 个以上小标题」，而 §3 反 AI 第 7 条说「不必强行三点；论点讲完就停」、§2 说「不机械每段插图或加小标题」。
+- 维度不对齐：`ai-flavor-gate.md` 的「扫描轮次」用七维，同文件「评分」用五维，另有 `quality-gate.md` 五维，三套维度并存容易混用。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：`video_aigc` 产物形状改为「音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道」。
+- `agent-templates/sino/.claude/rules/05-OPS.md`：同步 `video_aigc` 音轨口径，不再写「不一定有，也不一定能合成」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/wechat-mp-article.md` §6：自检项改为「小标题按需分段（不凑数、不机械每段加）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md`：扫描轮次表下加注——七轮是改稿检查法，与评分五维不是同一套，不要求一一对应。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G74 describe（3 个用例），并同步 G57 里断言旧音轨句的一条；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 161/161 通过。
+
+**残留**：无。
+
+### G75 · 内容制作 SOP 三条裁决：封面检查抖音例外、固定 hashtag 残留、对标封面字段前 15 字 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G75-1 / G75-2 / G75-3 均按推荐。
+
+**为什么**：
+- `launch-standard.md:81` 封面检查项与 `:184` 雷区表仍写「封面中部文字 = 标题前 15 字」，缺 G73 给抖音补的例外。
+- `launch-standard.md:24` 共识第 1 条「固定 hashtag 一套」、`:108` 规则 4「固定 hashtag 那套」与 G73 拍板的「定位标签固定 3 个，大流量 / 热点标签每篇轮换」冲突。
+- `cover-design.md:28` 对标分析要求填「标题与作品标题前 15 字的关系」，但抖音作品标题只有约 6 个汉字，前 15 字前提不成立。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md`：第 81 行封面检查项和第 184 行雷区表补抖音例外（作品标题约 6 个汉字，封面中部取标题核心）；第 24 行改为「定位标签固定 3 个（热点标签每篇轮换）」；第 108 行改为「定位标签固定 3 个，大流量 / 热点标签每篇轮换（见标题规则 3）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/cover-design.md`：第 28 行「标题与作品标题前 15 字的关系」改为「标题与作品标题的关系」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G75 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 164/164 通过。
+
+**残留**：无。
+
+### G76 · 内容制作 SOP 三条裁决：抖音字数口径统一字节、选题标题跟平台规则、起号期小红书卡片构成 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G76-1 / G76-2 按推荐；G76-3 选「统一为封面 + 2–3 正文 + 末张」。
+
+**为什么**：
+- 抖音字数文化不一致：`publish-douyin.md:54/57` 写「20 字（按字节计）」「1000 字」，`copy-consistency.md:51` 写「20 字里最多 6 个汉字」，`ops-publish/SKILL.md:200` 写「标题框 20 字 / 描述 1000 字都按字节算」；`publish-gates.md:47` 已是「20 字节 / 1000 字节」，同一平台两套说法会让下游量错长度。
+- 选题标题上限冲突：`ops-topic/SKILL.md:307` 写死「不超 20 字」，但 `ops-produce` 逐字取 `topic.title` 当平台标题、不另拟；抖音作品标题框 20 字节约 6 个汉字放不进 20 字标题，公众号标题允许 1–64 字又被 20 字限制截短。
+- 起号期卡片构成不一致：`content-formats.md:33` / `launch-stages.md:53` / `ops-produce/SKILL.md:46` 写「4–6 张（封面 + 3–5 张信息图）」，`xiaohongshu-viral-methodology.md:125` 写「4–6 张：封面 + 2–3 张正文 + 末张」——后者按拆分只有 4–5 张。本次按用户裁定以「封面 + 2–3 张正文 + 末张」为准，统一为 4–5 张。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-douyin.md`：两个框上限改为「20 字节（角标 `0/20`，一个汉字 3 字节，约 6 个汉字）」「1000 字节（角标 `0 / 1000`）」，`limits` 说明同步改字节。
+- `agent-templates/sino/.claude/skills/ops-publish/references/copy-consistency.md`：「20 字里最多」改为「20 字节里最多」。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md`：「标题框 20 字 / 描述 1000 字都按字节算」改为「标题框 20 字节 / 描述 1000 字节」。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：选题标题改为「面板上显示一句话；长度按目标平台的标题规则压 —— 抖音 20 字节约 6 个汉字，公众号 1–64 字，其余平台见 launch-standard 标题规则 1」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`、`references/content-formats.md`、`references/xiaohongshu-viral-methodology.md`、`ops-direction/references/launch-stages.md`：起号期图文 / 小红书统一改为「4–5 张（封面 + 2–3 张正文 + 末张）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G76 describe（3 个用例），并同步一条旧断言（`只做 4–6 张` → `只做 4–5 张`）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 167/167 通过。
+
+**残留**：无。
+
+### G77 · 内容制作 SOP 三条裁决：单镜时长只认模型 max、话题档位补齐快手视频号、platform-profiles 字数归 CLI ✅ 已闭合（2026-12-20）
+
+**用户原话**：G77-1 / G77-2 / G77-3 均按推荐。
+
+**为什么**：
+- 单镜时长上限三处对不上：`visual-director.md:200` 写「上限 = 模型 `duration.max` 且不超过 15 秒」，`:202` 写「15 秒是流水线自我约束」，`SKILL.md:286` 写「15 秒只是上限」，而 `generation-channels.md:401` 写「单镜时长上限也不是 15 秒，是两个模型各自的 `params.duration.max`」。实测模型 max 只有 10–12 秒，15 秒封顶是死条款，还让读者以为存在流水线上限。
+- 话题条数缺两个平台：`hashtag-strategy.md` 只有小红书 / 抖音 / B站 / 公众号 / 知乎，缺快手和视频号；`platform-profiles.md` 写了快手 3–5 个、视频号「少而准」，`hook-title-formulas.md` 与 `launch-standard.md` 规则 3 的档位表只列抖音 / 小红书 / B站。
+- `platform-profiles.md:4` 头部说「不写死字数 / 图片数（这些会变，归 CLI）」，正文却写死公众号标题 1–64 字、正文 ≤20000、封面 900×383、各平台话题数——自己违反自己的口径。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/visual-director.md`：单镜上限行去掉「且不超过 15 秒」，段首改为「单镜上限只认选中模型的 `capabilities.params.duration.max`（实时读数），不另设流水线封顶」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：删「『15 秒』只是上限」句，改为「单镜时长上限只认当前默认模型的 `capabilities.params.duration.max`（实时读数），不另设流水线封顶」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：标题改为「单镜时长上限只认模型各自的 `params.duration.max`」，删掉对 SKILL 15 秒原句的引用段。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hashtag-strategy.md`：新增快手（3–5 个话题 + 定位标签固定 3 个）与视频号（少而准 + 定位标签固定 3 个）两节。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hook-title-formulas.md` 与 `ops-direction/references/launch-standard.md`：规则 3 档位表补快手 3–5 / 视频号少而准。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md`：头部改为「平台表单硬上限以 CLI `hamuna platforms <id> --json` 的 `limits` 为准；文中数字是创作口径与推荐值」，公众号标题 / 正文上限 / 封面规格加标「平台硬上限 / 以 CLI `limits` 为准」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G77 describe（3 个用例），并同步 4 条旧断言（拼图门 15 秒 → `duration.max`、G65 话题档位句、G70 公众号封面行、G71 generation-channels 引用句）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 170/170 通过。
+
+**残留**：无。
+
+### G78 · 内容制作 SOP 三条裁决：封面字号收口短边比例、封面规格改全平台、标题硬规则单一源 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G78-1 / G78-2 / G78-3 均按推荐。
+
+**为什么**：
+- 封面字号与边距在两份文档各写一套：`launch-standard.md:63-65` 写「留边距 80px，字号按长边比例给（导出时约 60）」「视觉字号约 90（左对齐左边距 100px）」「视觉字号约 40」，`content-formats.md:19` 写「字号不写死 px：按画布短边比例给（中部约短边 9%，账号名约 6%）」。基准（长边 vs 短边）不同、数值也对不上（1080 短边 9% ≈ 97 而非 90），右下数字在比例口径里缺档位。
+- `content-formats.md:7` 小节标题写「封面规格（起号期，抖音）」，内容却是全平台统一的起号期五件套封面规格，同一节正文还写「抖音除外」——自己限定抖音又自己排除抖音。
+- 起号期标题 4 条硬规则在 `hook-title-formulas.md` 与 `launch-standard.md` 逐字重复两份，且互相指认来源（hook 写「来自 launch-standard」，launch 写「公式库在 hook-title-formulas」），改一处必漂移。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md`：封面表改为按画布短边比例（账号名边距约短边 7% / 字号 6%、中部钩子 9% / 左对齐左边距 9%、右下数字 4%）并注明不写死 px；§3 标题 4 条硬规则删副本改为指针「唯一源是 `ops-produce/references/hook-title-formulas.md`」；引用处「见下规则 4」「见标题规则 3」改指 `hook-title-formulas.md` 规则 4 / 3。
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：封面规格表补全短边比例与边距，比例句改为「中部 9% / 账号名 6% / 右下数字 4% / 左边距 7%–9%」；小节标题改为「封面规格（起号期，全平台）」并注明逐平台细节以 launch-standard 为准。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hook-title-formulas.md`：标题硬规则节注明为唯一源，删掉「来自 launch-standard」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hashtag-strategy.md`（4 处）、`platform-profiles.md`（1 处）、`ops-topic/SKILL.md`（1 处）：对 launch-standard 规则 3 / 标题规则 1 的引用改指 `hook-title-formulas.md` 规则 3 / 规则 1，避免指针删除后悬空。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G78 describe（3 个用例）；同步 7 条旧断言（G65 hashtag 档位、G70 规则 4 公众号例外、G71 起号期标题硬规则 1、G73 抖音除外 / 定位标签 / ops-topic 标题规则、G75 封面检查项与话题条）改为只断言 hook 唯一源 + launch 指针；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 173/173 通过。
+
+**残留**：无。
+
+### G79 · 内容制作 SOP 三条裁决：排期撞车按 cadence 放行、小红书卡片数单一源、起号终点统一 5000 粉 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G79-1 / G79-2 / G79-3 均按推荐。
+
+**为什么**：
+- `ops-schedule/SKILL.md:49` 把「同一天同一平台已经有一条了就换天」写成硬规则，而 `pillar-and-cadence.md:77` 的发布频率参考表给抖音成长期 2 次/天、成熟期 2-3 次/天。用户 cadence 明写一天多条时，排期硬规则会直接和用户节奏对撞；频率表只是行业参考，不该覆盖用户 cadence。
+- `publish-gates.md:44` 小红书卡片数量兜底参考值「3–9 张（参考值 as of 2026-07）」与 `ops-produce/SKILL.md` / `content-formats.md` 的起号期 4–5 张硬上限、完整结构（封面 + 2-3 + 4-8 + 末张）最多 12 张都对不上——上限 9 两头不靠。
+- `ops-direction/SKILL.md:98` 写起号是「从 0 走到第一个 1000 粉」，同文件 goal 示例是「3 个月到 5000 粉」，`launch-stages.md` / `launch-standard.md` 又把起号期定义为 0–5k 档。三处终点不一致。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-schedule/SKILL.md`：不撞车规则改为「默认换天；`03-USER.md` 的 `cadence` 明确写了当天发多条时允许同天多条，但两条之间至少错开 4 小时；cadence 没写就换天」，并注明 `pillar-and-cadence.md` 频率表只是行业参考、不覆盖用户 cadence。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-gates.md`：小红书卡片数量行删掉「3–9 张（参考值 as of 2026-07）」，改为指针「口径见 `../../ops-produce/SKILL.md`「长度先定下来」与 `../../ops-produce/references/content-formats.md`（起号期 4–5 张；平台硬上限以 `limits.maxImages` 为准）」。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md`：起号终点改为「从 0 走到 5000 粉（走完起号期）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G79 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 176/176 通过。
+
+**残留**：无。
+
+
+### G80 · 内容制作 SOP 三条裁决：brief 文件名统一、平台形态表列举档名、配比指针改赛道自判 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G80-1 / G80-2 / G80-3 均按推荐。
+
+**为什么**：
+- 人投的批次说明在 `ops-intake/SKILL.md` 被写死成 `ops/materials/brief.md`（description、目录树、`--brief-file` 例子、判断不出是什么时的查看对象、不要替人改等 7 处），而 `05-OPS.md:386`、`sino/CLAUDE.md`、`ops-produce/SKILL.md:269` 写 `brief-<日期>.md`，`ops-topic/SKILL.md:143/374` 写 `brief-*.md`。人按任一口径放文件，另一半文档就找不到它；带日期还能保留多批说明。
+- `platform-profiles.md:20/26`（xiaohongshu / wechat-mp）「做不了的」写「其它四档」，但 `form` 总共只有 4 档（`image_text` / `text_only` / `video_aigc` / `video_clip`），去掉「只做的」那一档应是三档。数数口径会随形态增删再漂。
+- `ops-direction/SKILL.md:154`「`--pillar` 2–4 条，配比按 `03-USER.md` 的创作者类型查基线」指向 `03-USER.md` 六维里不存在的字段（只有 identity / style / audience / platforms / redlines / cadence），5 类创作者类型（个人 IP / 好物推荐 / 美食 / 穿搭 / 职场）只存在于 `pillar-and-cadence.md`；同节第 156 行又写「0-500 档先别谈支柱配比」。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-intake/SKILL.md`：全文 `brief.md` 改为 `brief-<日期>.md`（可多份，按日期区分；`--brief-file` 传对应那份原文）。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md`：xiaohongshu / wechat-mp 两行「做不了的」改为列举 `text_only` / `video_aigc` / `video_clip`。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md`：第 154 行改为「配比按 `references/pillar-and-cadence.md` 的创作者类型基线，按账号赛道对到最接近的一类（写进交接）；0-500 档先别谈配比（见下）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G80 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 179/179 通过。
+
+**残留**：无。
+
+### G81 · 内容制作 SOP 三条裁决：微博残留清零、出海格式残留删除、平台清单补齐与长文骨架标题 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G81-1 / G81-2 / G81-3 均按推荐（全删微博口径 / 删除两处出海残留 / 补齐 7 平台 + 改标题）。
+
+**为什么**：
+- `ops-review/references/scoring-and-benchmarks.md` 仍有微博基准（`interactionRatePct` 标注「抖音 / 微博基准」、跨平台段「微博是阅读数」、整节微博互动率基准表），`scoring.mjs:149` 注释与 `ops-benchmark-analysis/references/analysis-templates.md:24` 平台清单同样带微博，但 `ops-benchmark-analysis/references/benchmarks.md:7` 已写明「微博那节删了 —— 微博不在本项目的平台清单里」，`05-OPS.md` 的 7 个平台 id 没有微博。留着就会让 Agent 给微博套复盘基准、按不存在的平台拆账号。热榜源 `hotlist-sources.md` 的 weibo 是采集源，不属于平台清单，保留不动。
+- `content-formats.md` 文首与文末「次要兜底：出海格式」、`hook-title-formulas.md` 第五节第 5 点「出海兜底」仍是 Easel 逐字搬来的 X / LinkedIn 格式，sino 的 7 个平台里没有这两个，写着会让 Agent 以为能排期 / 发布出海内容。
+- `content-formats.md` 短视频脚本标题与 `hook-title-formulas.md` 短视频钩子标题漏快手（视频平台有 4 个），内容复用表与 `analysis-templates.md` 平台清单漏快手 / 视频号；`content-formats.md` 的「长文骨架（`text_only` / 公众号通用）」把 form 名和平台名并列，但 `platform-profiles.md` 规定公众号只做 `image_text`、`text_only` 仅知乎。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/references/scoring-and-benchmarks.md`：删微博互动率基准整节；`interactionRatePct` 改为「抖音基准的分子口径」；跨平台段删「微博是阅读数」。
+- `agent-templates/sino/.claude/skills/ops-review/references/scoring.mjs`：注释「抖音 / 微博」改为「抖音」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/analysis-templates.md`：平台清单改为「小红书 / 抖音 / 快手 / 视频号 / B站 / 知乎 / 公众号」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：删文首出海说明与文末「次要兜底：出海格式」整节；短视频脚本标题补快手；长文骨架标题改为「（知乎 `text_only` / 公众号图文长文通用）」；复用表补快手 / 视频号两行。
+- `agent-templates/sino/.claude/skills/ops-produce/references/hook-title-formulas.md`：短视频钩子标题补快手；删第五节第 5 点「出海兜底」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新 G67 长文骨架标题断言，新增 G81 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 182/182 通过。
+
+**残留**：无。
+
+### G82 · 内容制作 SOP 三条裁决：悬空相对路径修正、surface 四种组合口径、P0 路由补 autoRun 例外 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G82-1 / G82-2 / G82-3 均按推荐（修正相对路径 / 对齐实际与 HEARTBEAT / 补 autoRun 例外）。
+
+**为什么**：
+- `publish-douyin.md:111`、`compliance-gate.md:48`、`ai-flavor-gate.md:52`、`script-writing-studio/references/{00,04-ai,04-core,05,06-25,06-2}.md` 里的 `../ops-produce/...`、`../../rules/05-OPS.md`、`../ops-publish/...` 按所在目录解析全部指向不存在的路径 —— Agent 顺着读会拿到空文件，然后照记忆往下编。
+- `src/cli/hamuna.ts:2788` 的 `surface:` 实际是 `kind = panel | collector` × 括号里 `user can see it | nobody is watching` 共四种组合（`BrowserManager::is_user_watching` 明确采集器被托盘板显示且窗口可见也算看见）。`CLAUDE.md:130` 说「只有两种」、`ops-publish/SKILL.md:305` 说「不是 `panel (user can see it)` 时直接拒」会把「采集器被接管、人正看着」这条合法发布路径误杀，且与 HEARTBEAT.md、05-OPS.md 的「有人看得见就能发」口径不一致。
+- `ops-pipeline/SKILL.md` P0 路由表两行和「用户检查点」仍写「没人看 / 没点头只提醒、发布必须人点头且有人看」，与同文件阶段契约 6、自动档章节、05-OPS.md:156 的 `autoRun` 例外冲突 —— 会让人在自动运营开着时到点停住不发。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-douyin.md`：hashtag-strategy 指针改 `../../ops-produce/references/hashtag-strategy.md`。
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md`：05-OPS 指针改 `../../../rules/05-OPS.md`。
+- `agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md`：copy-consistency 指针改 `../../ops-publish/references/copy-consistency.md`。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/{00-short-drama-workflow,04-ai-video-storyboard,04-core-workflow,05-asset-library,06-seedance25-adapter,06-seedance2-adapter}.md`：`../ops-produce/` 全部改 `../../ops-produce/`（`script-writing-studio/SKILL.md:22` 顶层引用本就正确，不动）。
+- `agent-templates/sino/CLAUDE.md:130`：改成四种组合说明，发布闸门只看括号里是否 `user can see it`。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:305`：拒的条件改为「`surface:` 括号里不是 `user can see it`」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`：P0 两行分别补 `settings.autoRun: true` 分支与 `false` 限定；「用户检查点」发布那条补「或本工作区 `autoRun` 已开着」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G82 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 185/185 通过。
+
+**残留**：无。
+
+### G83 · 内容制作 SOP 三条裁决：默认形态按平台固定形态、CLAUDE.md 补 autoRun 分支、心跳发布权以 surface 为准 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G83-1 / G83-2 / G83-3 均按推荐（按平台固定形态默认 / 两处都补 autoRun 分支 / 以 surface 为准）。
+
+**为什么**：
+- `03-USER.md` 与 `pillar-and-cadence.md` 写「视频条数没填 → 按零条视频算，全做图文」，但 2026-12-19 拍板的平台固定形态规定抖音 / 快手 / 视频号 / B站只做视频、小红书 / 公众号只做 `image_text`、知乎做 `text_only` 或 `image_text`，『全做图文』会让 Agent 把 `image_text` 排到抖音上（平台做不了）；且「视频条数」在这一口径下只该决定视频平台内部 `video_aigc` / `video_clip` 的分配，与 `ops-direction/SKILL.md:65` 的既有口径对齐。
+- `CLAUDE.md`「排到未来 → 不要承诺到点自动发」与「每个会话开始」第 5 条都没写 `autoRun` 例外，与同文件红线 311、`ops-schedule/SKILL.md:84`、`ops-pipeline` 自动档的「autoRun 开着到点无人值守发」冲突。
+- `HEARTBEAT.md` 第 1 节说 `surface:` 显示 `user can see it` 就直接发布（不看 autoRun），与 `ops-pipeline` 保守档「无人值守禁止发布」、阶段契约 226「autoRun 未开不能替用户点击发布」、P0/契约「需用户明确要求/同意本次发布」三处打架；产品实际闸门（`05-OPS.md`、`ops-publish`）只看 `user can see it` 或 autoRun，不要求当场另行点头。裁决以 surface 为准：有人看得见就可发，autoRun 是没人看时的唯一例外。
+
+**落点**：
+- `agent-templates/sino/.claude/rules/03-USER.md`：cadence「其中视频几条」注释改为视频平台内部档位分配；没填按零条 `video_aigc`（视频平台全走 `video_clip`），小红书 / 公众号图文，知乎默认 `text_only`。
+- `agent-templates/sino/.claude/skills/ops-direction/references/pillar-and-cadence.md`：同上改写「视频占比」段与两条默认 bullet，补 `平台 × 形态` 指针。
+- `agent-templates/sino/CLAUDE.md`：「排到未来」补 `settings.autoRun: true` 的无人值守分支；「每个会话开始」第 5 条按 surface / autoRun 分档，不再一律等用户点头。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`：P0 两行去掉「用户明确要求发布 / 没点头」；阶段契约 6 进条件去掉「且用户同意本次发布」；硬门槛 226 改为 surface 或 autoRun；保守档允许项补「surface: user can see it 时按 ops-publish 发布」、禁止项限定为 surface 不是 user can see it 时，报告文案去掉「并确认后」；「不要做」的发布判据补 surface。
+- 测试：`scripts/sino-template-references.unit.test.ts` 更新 G82 两条 P0 旧断言，新增 G83 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 188/188 通过。
+
+**残留**：无。
+
+### G84 · 内容制作 SOP 三条裁决：起号期长度按平台分开、硬门补「连载挂钩」、心跳闸门对齐放行条件 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G84-1 / G84-2 / G84-3 均按推荐（按平台分开写上限 / 补上「连载挂钩」/ 改为「已放行时执行」）。
+
+**为什么**：
+- `ops-produce/SKILL.md`「长度先定下来」、`content-formats.md` 文首、`launch-stages.md`「起号期一律做短」都写「起号期（0–5k）**所有平台** 图文 4–5 张 / 视频 15–30 秒硬上限」，但 `wechat-mp-article.md` 规定公众号只做 1000–3000 字长文（平台只做 `image_text`），知乎 `text_only` 是长文骨架 —— Agent 照「所有平台 4–5 张」执行会把公众号长文截成卡片、或把知乎纯文字判成超标。
+- `ops-signal/references/hot-riding.md:6` 写「硬门是『需求 / 差异化 / 可行性 / 合规』」（4 道），同文件第 44 行却写「五道硬门里没有时间这一条」，`ops-topic/SKILL.md` 的五道硬门第 5 道是「连载挂钩」—— 少列一道会让选题/热点环节按旧四门口径判断。
+- `HEARTBEAT.md:35` 还留着「**以下只在『有人看着』时执行：**」，G83 已把心跳发布权改成「有人看着或 `autoRun` 为 `true`」（上面分支明写 autoRun=true 照常往下发布），这行会把 autoRun 无人值守发布拦住，与同文件第 20-24 行矛盾。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：长度表改为「平台 · 形态」五行 —— 小红书图文 4–5 张、视频平台 15–30 秒、公众号长文按 `wechat-mp-article.md` 1000–3000 字、知乎长文按 `content-formats.md`「长文骨架」、前三秒（视频）钩子；首句补「长文看完读率」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：文首长度分档句改为「小红书图文 4–5 张、视频 15–30 秒是硬上限；公众号 / 知乎长文不按张数卡，照各自文档」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-stages.md`：「起号期一律做短」表格加「公众号长文」「知乎 text_only / 图文」两行（不按张数卡），首句改「完播率（长文看完读率）」。
+- `agent-templates/sino/.claude/skills/ops-signal/references/hot-riding.md`：第 6 行硬门清单补「连载挂钩」。
+- `agent-templates/sino/HEARTBEAT.md`：第 35 行改为「**以下在已放行时执行（有人看着，或 `autoRun` 为 `true`）：**」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G84 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 191/191 通过。
+
+**残留**：无。
+
+### G85 · 内容制作 SOP 三条裁决：删 hashtag-strategy 出海残留、排期反例换成非法组合、对标候选对齐同量级 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G85-1 / G85-2 / G85-3 均按推荐（删掉出海段和提示句 / 换成真正的非法组合 / 改 ops-direction 对齐同量级）。
+
+**为什么**：
+- `ops-produce/references/hashtag-strategy.md` 第 3 行「X/LinkedIn 作为出海次要兜底放文末」与第 57–60 行「次要兜底：出海平台」还在，sino 只有 7 个国内平台（`05-OPS.md` 平台 id 清单没有 X/LinkedIn），是 G81 删 content-formats / hook-title-formulas 出海残留时漏掉的第三处。
+- `ops-schedule/SKILL.md:34-36` 写「对不上就停，别排。一条 `image_text` 的素材排到知乎，到点发布时平台根本没有那个表单」，但同段上方写「知乎做 `text_only` 或 `image_text`」，`publish-zhihu.md` 也有「上传（仅 `image_text`）」—— 反例本身是合法组合，会把 Agent 引到误拒知乎图文、或怀疑平台形态表。
+- `ops-direction/SKILL.md:143-144` 写「**对标不挑规模**……没有『同层』这一档。冷启动能借的是大号的打法」，与 `05-OPS.md`（候选区间 F < 500 → 500–5,000；F ≥ 500 → 0.5–3F，`reference` ≥ 100 万只做趋势）、`ops-benchmark/SKILL.md`（不找差一个数量级的号）、`launch-standard.md`（先过「与自己粉丝相近」再标 tier）、`launch-stages.md`（同量级起跑条件相似，规模不是越大越好）全部冲突；后半句「借打法不借历史」在 `launch-stages.md` 有独立语境（拆大号时的边界），保留。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/hashtag-strategy.md`：第 3 行改为「> 主线是国内平台话题机制。」；删除「## 次要兜底：出海平台」整节（X / Twitter、LinkedIn）。
+- `agent-templates/sino/.claude/skills/ops-schedule/SKILL.md`：「对不上就停，别排」反例改为「一条 `image_text` 的素材排到抖音（或 `video_clip` 排到知乎）」，后句对应改为「这条是图文，抖音收不了」。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md`：那条 bullet 改为「**候选挑同量级，不是越大越好**」—— 爆款判据仍是相对倍数，候选粉丝区间按 `ops-benchmark`（F < 500 → 500–5,000；F ≥ 500 → 0.5–3 倍 F），超过 3F 只记 `reference` 看趋势不做学习对象；拆大号借打法不借历史。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G85 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 194/194 通过。
+
+**残留**：无。
+
+### G86 · 内容制作 SOP 三条裁决：复盘按节点区分 add/update、小红书去掉视频笔记、生成超时允许重试一次 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G86-1「按节点区分（推荐）」、G86-2「改为「图文笔记」（推荐）」、G86-3「保留重试、改上文」。
+
+**为什么**：
+- `ops-review/SKILL.md:76-79` 写「一条素材可以复盘多次（24h 一条、72h 一条），所以每次都是 `ops add review` 新建一条，不是 `update` 上一条」，但同文件 `255-266`「录数据」写「数据会变（发布后 24h / 72h / 一周各不同）。补数据用 `update`」—— 跨节点到底是 add 还是 update 无解，Agent 会照后一处把 +72h 数据 update 进 +24h 那条，`scoring.mjs` 按 `assetId` 保留 createdAt 最晚一条的去重与「三个时间点各留一条」设计就被绕过。
+- `ops-direction/references/pillar-and-cadence.md:76` 小红书发布频率行的「单条构成参考」写「2-3 图文 + 1 视频笔记」，与同文件 99-100 行和 `05-OPS.md` 的平台固定形态（小红书只做 `image_text`、不做视频）冲突，是 2026-12-19 拍板后残留的 Easel 旧文案。
+- `ops-produce/references/generation-channels.md:583` 错误表写「调用报错（余额不足 / 参数不合法 / 超时）→ 重试最多一次」，与同文件 361-364 行及 `ops-produce/SKILL.md:373-391`「poll 超时 / 结果未知一律写 `failed`，不许自动重新提交」直接冲突。用户裁定保留重试：统一改为「最多自动重新提交一次」，超过一次必须等人确认（注意：超时重提存在双扣积分风险，用户已知悉并拍板）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：「录数据」节改写为「数据会变……**跨节点（+72h 补数）不是 `update` 上一条，而是 `ops add review` 新建一条** —— 见上面『什么时候复盘』。`update` 只用于**同一节点内**漏录 / 修正字段」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/pillar-and-cadence.md`：小红书单条构成改为「2-3 条图文笔记」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：「不知道」一档改为「**最多自动重新提交一次**；重提可能双扣积分，超过一次必须等人确认（见下面错误处理表）」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：「生成结果未知就写 `failed`，别原地重试」标题改为「……最多自动重试一次」；正文「不许自动重新提交」改为「**最多自动重新提交一次**（见 `references/generation-channels.md` 的错误处理表）；重提可能双扣积分，超过一次必须等人看过 `--note` 再说……」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G86 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 197/197 通过。
+
+**残留**：无。
+
+### G87 · 复盘指标口径与公众号摘要三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G87-1「以实测端点表为准（推荐）」、G87-2「账号级不进单条 review（推荐）」、G87-3「以全文提炼为准（推荐）」。
+
+**为什么**：
+- `ops-review/references/platform-metrics.md:358` 写「这些端点里都没有完播率 → **不传**」，`scoring-and-benchmarks.md:217-221` 写「完播率没有已核实的 JSON 端点……一个都不回完播率」；但同文件 `platform-metrics.md:183` 的 2026-12-10 实测记录已把抖音 `work_list` 的 `items[].metrics.completion_rate` 映射到 `--completionRate`（0–1 小数，视频=完播率，图文=图文看完率）。旧结论过期会把 Agent 引向「不传完播率」，漏斗交叉判据第三段（完播率）永远缺数。
+- 同文件 `platform-metrics.md:112,115` 把账号级看板 `net_fans_cnt`（日增量）、`completion_rate_5s`（5 秒留存）映射成 `--followers` / `--completionRate`，与同文件 `356` 行「`--followers` 是单条作品的涨粉净增」及 `ops-review/SKILL.md` 数据口径（涨粉 = 这条内容带来的净增；完播率 0–1 单条）冲突；`360` 行「抖音无收藏」也与 `180` 行 `favorite_count` → `--saves` 实测打架。账号级数字写进单条 review 会把分母混淆，导致单条复盘和分组对比失真。
+- `ops-publish/references/wechat-mp-publish.md:53` 摘要兜底写「没有单独摘要就写第一段结论」，与 `ops-produce/references/wechat-mp-article.md:9`「首屏摘要必须是全文提炼（1～2 句），不能直接复制原文第一段」冲突；照 publish 执行会把摘要写成第一段复制件。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/references/platform-metrics.md`：口径段改为「抖音单条取 `items[].metrics.completion_rate`（视频=完播率，图文=图文看完率），其余平台没有这个字段 → 不传；抖音看板 5 秒留存 `completion_rate_5s` 不改写单条 `--completionRate`」「抖音看板的 `net_fans_cnt` 是账号级日增量，不进单条 review」「抖音单条有收藏（`favorite_count` → `--saves`）；B 站无涨粉、快手无收藏无分享」。看板表 `net_fans_cnt` / `completion_rate_5s` 的「对应复盘字段」列改为「—（账号级，不进单条 review）」，并指明单条涨粉 / 完播率取 `work_list` 的 `subscribe_count` / `completion_rate`。
+- `agent-templates/sino/.claude/skills/ops-review/references/scoring-and-benchmarks.md`：§六 完播率来源改为「抖音单条取 `work_list` 的 `items[].metrics.completion_rate`；其他平台是作品数据页 UI 上的百分比」，说明段改为「抖音单条完播率有已核实的 JSON 端点……其他平台的端点一个都不回完播率」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/wechat-mp-publish.md`：§4 摘要一栏改为「没有单独摘要就按**全文提炼**写 1–2 句完整的话，**不能直接复制正文第一段**（见 `../../ops-produce/references/wechat-mp-article.md` §1）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G87 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 200/200 通过。
+
+**残留**：无。
+
+### G88 · 爆款判据 / BGM 口径 / 抖音收藏残留三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G88-1「点赞 3 倍（推荐）」、G88-2「以只做视频为准（推荐）」、G88-3「改成看板级缺口（推荐）」。
+
+**为什么**：
+- 「爆款」在全项目多个文件被定义了三次：`ops-benchmark-analysis/references/viral-patterns.md:31` 写「某篇互动量 ≥ 该账号近期中位数的 3–5 倍，即为爆款」，`ops-benchmark-analysis/SKILL.md:89,116,164,229` 同样写 3–5 倍；`ops-benchmark/SKILL.md:125`、`account-health.md:59`、`launch-standard.md:120`、`launch-stages.md:90-91` 写「点赞 ≥ 该号近 30 天点赞中位数 3 倍」；`video-decomposition.md:15,23`、`work-deconstruction.md:146`、`video-template.md:21` 写「互动量 ≥ 该号近 30 天中位数 3 倍」并引用 viral-patterns 第一节（3–5 倍）。分子（点赞 vs 互动量）和倍数（3 vs 3–5）都不一致，且 homepage 卡片唯一能读到的是点赞约数（`data-collection.md:60`），互动量需逐条进作品页。统一为「点赞 ≥ 该号近 30 天点赞中位数 3 倍」。
+- `copy-consistency.md:29,43` 示例与兜底写「图文必选 BGM」，`publish-douyin.md:117-128` 把「选择音乐」标为图文必填并提供整套图文发布分支，`ops-publish/SKILL.md:230` 完整性关卡写「背景音乐（图文必选；视频看有没有原声）」；但 2026-12-19 人拍板平台固定形态：抖音只做视频不做图文，小红书 / 公众号 / 知乎图文没有 BGM 字段。旧「图文必选」会让 Agent 在无图文场景下找不到可填对象、或在视频场景误判 BGM 必选。改为「只有无音轨视频必选 BGM；有原声 / 口播不加；图文平台不写 BGM」，抖音图文分支标注「平台固定形态已禁止抖音图文，仅作平台能力参考」。
+- `ops-review/SKILL.md:231-232` 的「为什么不能读页面文字」写「有的指标页面上干脆不给（抖音收藏数）」，与 G87 刚敲定的实测口径（抖音作品列表页直接渲染收藏，`work_list` 的 `items[].metrics.favorite_count` → `--saves`）矛盾；实际拿不到的只是账号级看板。改为「账号级看板不给收藏数；单条收藏从作品列表页 / `work_list` 的 `favorite_count` 取」。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/viral-patterns.md`：爆款定义改为「某篇**点赞** ≥ 该账号近 30 天**点赞**中位数的 3 倍，即为爆款」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md`：三处「3–5 倍」改为「点赞 ≥ 该号近 30 天点赞中位数的 3 倍」；视频逐镜拆解触发条件改为「点赞 ≥ 该号近 30 天点赞中位数 3 倍（口径见 `viral-patterns.md` 第一节）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/video-decomposition.md` / `work-deconstruction.md` / `video-template.md`：触发条件、倍数公式、样板中的「互动量」统一改为「点赞」及「近 30 天点赞中位」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/copy-consistency.md`：示例改为「背景音乐：无（视频有原声 / 口播不加；无音轨时才填曲名）」；兜底改为「无音轨视频必选 BGM（有原声 / 口播不加；小红书 / 公众号 / 知乎图文没有 BGM 字段，不写）」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-douyin.md`：图文入口分支标注「平台固定形态已禁止抖音图文（只做视频），本分支仅作平台能力参考，不再用于发布」；扩展信息区标题标注「图文分支已停用，仅作能力参考」；表行改为「选择音乐 / 是（无音轨视频） / 视频有原声 / 口播不加」；背景音乐段改为「视频有原声 / 口播不加，无音轨 AIGC 视频要加；抖音已不做图文，图文平台没有 BGM 字段」；选曲原则「图文宜轻快无人声」改为「无音轨视频宜轻快无人声」。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md`：完整性关卡改为「背景音乐（只有无音轨视频必选，有原声 / 口播不加；小红书 / 公众号 / 知乎图文没有 BGM 字段，见第 5 步）」。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：「为什么不能读页面文字」段改为「有的指标账号级看板干脆不给（抖音看板没有收藏数；单条收藏从作品列表页 / `work_list` 的 `favorite_count` 取，见 `references/platform-metrics.md`）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G88 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 203/203 通过。
+
+**残留**：无。
+
+### G89 · 对标三层筛相对倍数 / BGM 残留 / 抖音图文残留三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G89-1「改为相对倍数（推荐）」、G89-2「按 G88 口径改（推荐）」、G89-3「删掉抖音图文举例（推荐）」。
+
+**为什么**：
+- G88 已把「爆款」唯一口径定为「点赞 ≥ 该号近 30 天点赞中位数 3 倍」，`ops-benchmark/SKILL.md:125`、`account-health.md:59` 都按相对倍数判；但 `ops-direction/references/launch-standard.md:141-149` 第二层「爆款-平销比」仍用绝对阈值（爆款 >10 万赞、平销 1–5 万赞、残销 <1000 赞）、第三层「只拆单条 10 万赞以上」，`launch-stages.md:72-73` 同写「10 万赞以上」。起号期选对标（F < 500 找 500–5,000 粉）根本不会有 10 万赞，照绝对阈值筛会把健康号全判成「不健康」。
+- G88 裁决「只有无音轨视频必选 BGM；图文平台没有 BGM 字段，不写」后，`ops-produce/SKILL.md:347` 发布设置表仍写「图文写风格（轻快无人声 / 温柔 / 有节奏…）；视频有原声写『不加』」，`ops-produce/references/content-formats.md:47` 仍写通用「热门 BGM 加持」，同一件事两套说法。
+- 2026-12-19 已定抖音只做视频、`publish-douyin.md` 图文分支已标停用，但 `ops-publish/SKILL.md:170` 多图注释仍写「（抖音图文最多 35 张）」，`:182` 仍举例「抖音的『发布图文』标签页与封面向导」，会误导 Agent 照抖音图文流程走。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md`：第二层补爆款口径「爆款口径同 `ops-benchmark-analysis/references/viral-patterns.md`：点赞 ≥ 该号近 30 天点赞中位数的 3 倍；平销 = 中位数的 1/3 到 3 倍之间；残销 = 低于中位数 1/3」，分布表去掉绝对数字；第三层改为「只拆爆款（点赞 ≥ 该号近 30 天点赞中位数的 3 倍）的 1–2 条」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-stages.md`：第二 / 三层同步改为相对倍数口径，删「10 万赞以上」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：发布设置表背景音乐行改为「只填无音轨视频：写风格（轻快无人声 / 温柔 / 有节奏…）；视频有原声 / 口播写『不加』；图文平台没有 BGM 字段，不写」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/content-formats.md`：「热门 BGM 加持」改为「无音轨视频才加 BGM（有原声 / 口播不加）」。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md`：多图注释改为「张数上限以平台规格为准」；上传入口段删「抖音的『发布图文』标签页与封面向导」，改为「抖音只做视频，见 `references/publish-douyin.md`」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G89 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 206/206 通过。
+
+**残留**：无。
+
+### G90 · 月度体检 / 评论扫描点赞口径 + 窗口天数可配三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G90-1「整表统一点赞 3×（推荐）」、G90-2「全部改点赞口径（推荐）」、G90-3「改成可配窗口（推荐）」。
+
+**为什么**：
+- G88 已把「爆款」唯一口径定为「点赞 ≥ 该号近 30 天点赞中位数 3 倍」（`viral-patterns.md` 第一节）。但 `ops-review/SKILL.md:731` 月度横向体检的「爆款率」仍写「近 30 条里 ≥3–5× 中位数的条数 ÷ 总条数」，是 G88 前口径；同表「中位互动」用互动量（赞+藏+评），对标公开主页只有点赞约数（`data-collection.md:60`），跨账号实际没法比。
+- `ops-review/SKILL.md:336-354` 自动抓评论排序写「按互动量取爆款 top N」「倍数 = 这条的互动量 ÷ 该号最近 windowDays 天所有作品互动量的中位数」，却自称「这也是 `viral-patterns.md` 第一节同一个判据」—— G88 后该判据是点赞，自相矛盾；主页卡片也通常只读得到点赞。
+- `CLAUDE.md:290` 写「该号 30 天中位数算出的相对倍数」、`05-OPS.md:293` 写「该号近 30 天按相对倍数（÷ 中位数）排前 `benchmarkWorks` 条」，都写死 30 天；`ops-review/SKILL.md:328-331` 明确窗口是 `commentScan.windowDays`（1–90）且「不要写死 30 / 5 / 20」。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：月度横向体检表改为「爆款率 | 近 30 条里点赞 ≥ 该号近 30 天点赞中位数的 3 倍的条数 ÷ 总条数」「扑街率 | 近 30 条里点赞 < 点赞中位数 1/3 的条数 ÷ 总条数」「中位点赞 | 近 30 条点赞的中位数」，表后补「四项统一按点赞算：对标公开主页通常只读得到点赞约数，互动量只有自己后台有，跨账号比不了。爆款判定同 `../ops-benchmark-analysis/references/viral-patterns.md` 第一节」；自动抓评论排序改「按点赞取爆款 top N」「倍数 = 这条的点赞 ÷ 该号最近 windowDays 天所有作品点赞的中位数」，补「主页卡片通常只读得到点赞」「viral-patterns.md 第一节：点赞 ≥ 中位数 3 倍」，步骤 1 / 2 的「互动约数 / 互动数」改「点赞约数 / 点赞数」。
+- `agent-templates/sino/CLAUDE.md`：评论采集排序依据改为「该号最近 windowDays 天（面板设置，不写死天数）点赞中位数算出的相对倍数」。
+- `agent-templates/sino/.claude/rules/05-OPS.md`：「该号近 30 天按相对倍数（÷ 中位数）排前 `benchmarkWorks` 条」改为「该号最近 windowDays 天（面板设置，不写死天数）按点赞相对倍数（点赞 ÷ 点赞中位数）排前 `benchmarkWorks` 条」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G90 describe（3 个用例），并同步更新旧契约测试「线索采集按爆款 top N」的排序键断言（互动量 → 点赞）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 209/209 通过。
+
+**残留**：无。
+
+### G91 · BGM 入口残留 / 准入线绝对值口径 / 作品页深链写法三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G91-1「删图文入口，只留视频（推荐）」、G91-2「改成相对准入 + 趋势体检（推荐）」、G91-3「去掉 URL 写法（推荐）」。
+
+**为什么**：
+- G88/G89 已裁定「只有无音轨视频必选 BGM（有原声 / 口播不加）；小红书 / 公众号 / 知乎图文没有 BGM 字段，不写」。但 `ops-produce/references/generation-channels.md:440-441` 仍写「视频的 BGM 只能在发布时用平台曲库选（`ops-publish` 第 5 步的图文音乐入口；视频发布页有自己的音乐入口）」——引用了一个不存在的图文音乐入口。
+- `ops-benchmark/references/account-health.md:34` 写「准入线是**绝对值**，体检看的是**趋势**。两道都要过」，并举例「一个 120 万粉的号，最近 10 条均赞 600 —— 刚好压在 500 的线上」。但 `ops-direction/references/launch-standard.md` 三层筛的准入判据是相对：粉丝 0.5–3F + 最近 30 天点赞 ≥ 该号中位数 3× 的爆款 + 起飞趋势；「500」只是 `bench-find --min-likes` 的工具默认值，而且 120 万粉的号也过不了「粉丝与自己相近」准入。同一份文档两套准入判据。
+- 05-OPS 红线是「不许拿拼出来的深链 `/video/<id>` 直接 `browser open`」。`ops-benchmark-analysis/references/data-collection.md:49,136` 却用「点开一条作品（`/video/<id>`）」「点开单条作品页（`/video/<id>`）」描述作品页，括号写法容易被读成要拼 URL（同文件 :53 才写「不拿 id 拼 /video/」）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md`：BGM 句改为「视频的 BGM 只能在**视频发布页**用平台曲库选（`ops-publish` 第 5 步的 `## 发布设置` 定风格，发布时照填；图文平台没有 BGM 字段，不写）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark/references/account-health.md`：例子改为「一个号近 30 天点赞中位数 8000，最近 10 条均赞 600 —— 掉到中位数 1/3 以下」；结论改为「准入是**相对判据**（`launch-standard.md` 三层筛：粉丝 0.5–3F + 近 30 天点赞 ≥ 该号中位数 3× 的爆款 + 起飞趋势），体检看的是**趋势**（近 10 条点赞 vs 近 30 天中位数，低于 1/3 算断崖）。两道都要过。`bench-find` 的 `--min-likes 500` 只是工具默认值，不是准入线。」
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/data-collection.md`：两处改为「点开一条作品（从主页作品卡点进去，不拼 `/video/<id>` 深链）」「从主页作品卡点开单条作品页（不拼 `/video/<id>` 深链）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G91 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 212/212 通过。
+
+**残留**：无。
+
+### G92 · SWOT 评论区证据残留 / 互动量级口径 / 抖音配图张数行三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G92-1「删评论区证据（推荐）」、G92-2「全改点赞（推荐）」、G92-3「删掉该行（推荐）」。
+
+**为什么**：
+- `ops-benchmark-analysis/references/analysis-templates.md` 顶部裁剪第 2 条写「SWOT 的劣势证据不来自高赞吐槽评论 —— 改用作品列表能看出来的东西」，但模板本体仍写「劣势 W: [… 证据来自评论区吐槽、更新记录]」「劣势证据来源：内容页高赞吐槽评论、『求出教程/讲得不清楚』类追问…」；而且 05-OPS 定对标号评论区只作获客线索、不做内容拆解，裁剪没落到模板里。
+- 同文件四处（代表作「互动量级」、选题分布表「平均互动量级」、爆款卡「互动量级: [x]（≈账号中位数的 N 倍）」、竞争矩阵「篇均互动量级」）以及行动建议模板的「XX 量级互动」仍按互动量计。但 `data-collection.md` 写明对标公开主页只读得到点赞约数，互动量只有自己后台有；G88/G90 已把爆款口径统一到点赞。
+- `ops-publish/references/publish-gates.md` 平台硬指标表仍有「抖音 | 配图张数 | `limits.maxImages` 为准」—— 2026-12-19 已定抖音只做视频，图文已禁。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/analysis-templates.md`：模板正文补「互动统一按**点赞**记：对标公开主页只读得到点赞约数，互动量（赞 + 藏 + 评）只有自己后台有（`data-collection.md`）」；四处「互动量级」与行动建议「XX 量级互动」改「点赞」；劣势 W 行与「劣势证据来源」段删掉评论区证据，改为作品列表可观测证据（更新断层、格式重复、选题窄）+「对标号评论区不做内容拆解（评论只作获客线索）」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-gates.md`：删掉「抖音 | 配图张数」行（抖音行只留标题框 + 描述框）。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G92 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 215/215 通过。
+
+**残留**：无。
+
+### G93 · 「爆款组」同名异义 / 对标互动率表抖音播放量 / 账号级 play_cnt 映射三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G93-1「改叫头部组（推荐）」、G93-2「按实测改表（推荐）」、G93-3「改回 —（推荐）」。
+
+**为什么**：
+- G88 已把「爆款」唯一口径定为「点赞 ≥ 该账号近 30 天点赞中位数 3 倍」（`viral-patterns.md` 第一节），`ops-review/SKILL.md` 月度体检的「爆款率」也按这个算。但同 skill 的复盘算分把组内按 `engagementScore` 排的前 20% 也叫「爆款组」（`TOP_PCT = 20`、`topGroup`），同一份 skill 里「爆款」两套判据，Agent 容易把组内前 20% 当成爆款做归因。
+- `ops-benchmark-analysis/references/benchmarks.md` 的「拆对标时哪些数算得出来」表写「抖音 / B站 / 快手 / 视频号 | 作品列表公开显示播放量 | 能」算互动率；但 `data-collection.md` 写明「抖音卡片和 `statistics.play_count` 都是 0」「播放量 / 完播率是创作者中心数据，外部不可得」，快手 / 视频号在 `data-collection.md` 还是「作品流入口待核实」。
+- `ops-review/references/platform-metrics.md` 抖音看板表把 `play_cnt`（自注「区间内账号总播放，不是单条」）的「对应复盘字段」写成 `--views`；同文档却写「逐条复盘要的是单条不是合计，别拿这个顶」，且 `net_fans_cnt` / `completion_rate_5s` 都标「—（账号级，不进单条 review）」。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/references/scoring-and-benchmarks.md`：小节「爆款组」改「头部组」，正文 / 分组对比表 / 去重铁律（头部率虚高）同步改词；补一段「『头部组』不是『爆款』：复盘组内按互动分前 20%，样本只有最近几个 run；爆款唯一口径见 `../../ops-benchmark-analysis/references/viral-patterns.md` 第一节」。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：四处「爆款组 / 圈爆款组 / 撑大爆款率 / 进没进爆款组」改头部组口径；`groups[].topGroup` 行注明「不是 3× 中位数的『爆款』」。
+- `agent-templates/sino/.claude/skills/ops-review/references/scoring.mjs`：注释 4 处「爆款组 / 爆款率」改「头部组 / 头部率」（输出字段 `topGroup` 不动）。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/benchmarks.md`：表改为 抖音 **不能**（拿不到，卡片与 `statistics.play_count` 恒为 0）、快手 / 视频号「未核实（作品流入口待核实）」、只留 B站「能」；下方一句改为「算不了互动率的平台（抖音 / 小红书 / 知乎 / 公众号）只能用拿得到的数比结构」。
+- `agent-templates/sino/.claude/skills/ops-review/references/platform-metrics.md`：`play_cnt` 对应复盘字段改为「—（账号级，不进单条 review）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G93 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 218/218 通过；`scripts/sino-review-scoring.unit.test.ts` 30/30 通过。
+
+**残留**：无。
+
+### G94 · benchmark 证据示例 aweme/post / ops-review 抖音精确互动数口径 / 无人值守制作权限三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G94-1「改为单条作品页精确值」、G94-2「以 data-collection 为准修 ops-review（推荐）」、G94-3「以 ops-pipeline 为准收窄 ops-produce（推荐）」。
+
+**为什么**：
+- `ops-benchmark-analysis/SKILL.md:304` 的 rule 证据示例写「来源：主页直取 + browser net 读到页面自己取回的 aweme/post 响应，精确值」，但同 skill `references/data-collection.md:33-36,91-94` 明令「主页作品流不要靠 `aweme/post` 那份 JSON」「不要拿 `browser net --match aweme/post` 当源」，并写主页卡片只有点赞约数、精确统计在单条作品页；示例等于教 Agent 用被禁的源并称其为精确值。
+- `ops-review/SKILL.md:345` 写「抖音精确互动数被风控拒绝（`aweme/post` 返回 refusal），DOM 上只有『1.2w』这种约数」，与 `data-collection.md:49-58,136-138`（单条作品页 `aweme/detail` 的 `statistics` 带精确互动数、要登录态；`aweme/post` 的失败是 `200` 空体 / `status_code=0` 伪成功）冲突；:427 / :437 还把 `/aweme/post/` 写成作品流入口。
+- `ops-produce/SKILL.md:173-179` 把无人值守定义为 `settings.autoRun`、定时任务、IM 轮次，并允许脚本自审三道闸代确认后进制作（含付费生成）；但 `ops-pipeline/SKILL.md:276-300` 保守档规定 `autoRun` 没开时无人值守只能做低风险巡检和提醒，唯一例外是有人正看着页面时发布到点素材 —— 没开 autoRun 的定时任务 / IM 进制作会绕过整条授权边界。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md`：`--evidence` 示例改为「2026-11-20 读 https://www.douyin.com/user/xxx 主页 12 篇（DOM 约数初筛），爆款 4 篇（来源：主页直取 + 点进单条作品页读页面自己取回的 aweme/detail 精确互动数）」。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md`：「为什么不用绝对值」改为约数口径 + 精确互动数进单条作品页读 `aweme/detail` 的 `statistics`（要登录态，指向 `../ops-benchmark-analysis/references/data-collection.md`）+ `aweme/post` 限流返回 `200` 空体 / `status_code=0` 伪成功不能当数据源；三步走第 2 步补「要精确互动数就读页面自己取回的 `aweme/detail` 响应」；平台范围表抖音行与「作品列表从主页读」句把 `/aweme/post/` 改为「DOM 读，不拿 `aweme/post` 接口当源」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：无人值守改为「仅 `settings.autoRun` 开着时」；补「`autoRun` 没开时定时任务 / IM / 心跳属保守档，只能做低风险巡检和提醒（唯一例外是有人看着页面时发布到点素材），不要进制作、不要调付费生成」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G94 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 221/221 通过。
+
+**残留**：无。
+
+### G95 · 置顶作品按窗口判 / 超过 3F 一律记 reference 两条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G95-1「按窗口判（推荐）」、G95-2「3F 覆盖档位（推荐）」。
+
+**为什么**：
+- `ops-benchmark-analysis/SKILL.md` 与 `references/data-collection.md` 多处写「置顶自动剔除 / 置顶剔除」（无条件），但同目录 `references/cover-design.md` 写「置顶帖如果早于窗口……不计入近 30 天样本数」、`ops-review/SKILL.md` 写「置顶作品按窗口判，不按『置顶』判……窗口内的置顶正常参与排序」—— 同一条窗口内的置顶爆款一边剔出中位数、一边算进去，爆款倍数和样本分母不一致。
+- `ops-benchmark/SKILL.md` 与根 `CLAUDE.md` 写「粉丝超过 3F 的只记 `reference` 看趋势，不做学习对象」，同一份 SKILL 的档位表却写「按绝对粉丝量落档：partner 500–10 万 / role 10–100 万 / reference ≥100 万」，`launch-standard.md` 与 `05-OPS.md` 同；自己 1,000 粉时 5 万粉候选按 3F 应为 reference、按绝对量级表却是 partner（可直接抄）—— 下游只靠 tier 判「能不能仿」，会拿超量级账号当模板。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md`：置顶改为「按窗口判：窗口内正常参与统计，窗口外剔除」；发帖频率段同步改为窗口外剔除、窗口内照常计入。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/data-collection.md`：四处「置顶剔除 / 自动剔除置顶」改为「按整行比对认出置顶，再按发布时间窗口判：窗口外剔除、窗口内正常计入」。
+- `agent-templates/sino/.claude/skills/ops-benchmark/SKILL.md`：档位表后补「超过 3F 一律记 `reference`（即使绝对数落在 500–10 万），只做趋势参照，下游不许仿选题 / 封面 / 节奏」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md`：档位段补「粉丝超过 3F 的候选一律记 `reference`（即使绝对数落在 500–10 万）」。
+- `agent-templates/sino/.claude/rules/05-OPS.md`：`--tier` 规则补「粉丝超过 3F 的一律记 `reference`（哪怕绝对数落在 500–10 万）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G95 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 224/224 通过。
+
+**残留**：无。
+
+### G96 · 形态授权口径 / 精确互动数残留 / sino-auto-run 章节名三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G96-1「按 store 为准改 ops-pipeline（推荐）」、G96-2「与 data-collection 对齐（推荐）」、G96-3「改文档标题 + 补根 CLAUDE（推荐）」。
+
+**为什么**：
+- `ops-pipeline/SKILL.md` 写自动档定 `form` / `formAspect` 还要另开「允许 Agent 自动定形态」，但 `05-OPS.md`、`ops-produce/SKILL.md` 与 Rust `ops_store.rs` 的 `agent_may_set_form() = agent_may_set_form || auto_run` 都说 `autoRun` 本身蕴含放行 —— Agent 照着 ops-pipeline 写会误以为 autoRun 下不能定形态、停在第一步问人。
+- `viral-patterns.md` 第 3 条仍写「抖音精确互动数读不到，DOM 只有『1.2w』」，与 G94 定下的 `data-collection.md` / `ops-review/SKILL.md` / `ops-benchmark-analysis/SKILL.md` 的「进单条作品页读 `aweme/detail` 拿精确值」矛盾。
+- App 建的 `sino-auto-run`（10:30）prompt 指向 `ops-pipeline` 的「无人值守完整一轮」一节，但该文件实际标题是「完整一轮怎么走」，Agent 按 prompt 找不到章节；根 `CLAUDE.md` 只记录了 `sino-daily-review` / `sino-comment-scan`，没提这条任务。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`：`conclusion` 注记与「无人值守完整一轮」第 2 步改为「`autoRun` 蕴含形态授权，不用另开『允许 Agent 自动定形态』；被 store 拒了就说明两个开关都没开」；章节标题 `#### 完整一轮怎么走` → `#### 无人值守完整一轮`（对齐 App cron prompt）。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/viral-patterns.md`：第 3 条改为「抖音主页 DOM 只有约数『1.2w』；要精确值就进单条作品页读页面自己取回的 `aweme/detail`（要登录态，见 `data-collection.md`）」。
+- `agent-templates/sino/CLAUDE.md`：定时任务段补 `sino-auto-run`（autoRun 打开时 App 建，每天 10:30，prompt 指向「无人值守完整一轮」）。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G96 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 227/227 通过。
+
+**残留**：无。
+
+### G97 · 根 CLAUDE CLI 速查表缺漏 / 形态授权 G96 残留两条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G97-1「按 CLI 源码补全表格（推荐）」、G97-2「全量清扫残留 4 处（推荐）」。
+
+**为什么**：
+- 根 `CLAUDE.md` 的「CLI 速查 —— 照抄，不要凭印象拼 flag」表头承诺「表里没有的 flag 就是不存在」「接口事实以本表为准；两边对不上就报出来」，但对照 `src/cli/hamuna.ts::OPS_FIELDS`：整张表没有 `hit` 这一行（`ops add hit` 在 `ops-benchmark-analysis` 与 `05-OPS` 里高频使用），`topic` 缺 `--sku-id`、`asset` 缺 `--prediction` / `--prediction-file`、`review` 缺 `--prediction-verdict`、`sku` 缺 `--text-files` —— Agent 照表执行会把这些真实存在的接口判成「不存在」或自己编 flag。
+- G96 拍板「`autoRun` 蕴含形态授权」后只改了 `05-OPS.md` 与 `ops-pipeline/SKILL.md`；`ops-produce/SKILL.md` 同文件 92-94 行已写 autoRun 也放行，131 行与 135 行门禁却仍写「没开『允许 Agent 自动定形态』→ 这条先别做」，根 `CLAUDE.md` 83 行与 240 行也只提「允许 Agent 自动定形态」。autoRun 打开时 `ops-produce` 会停在门禁问人，与整条无人值守链矛盾。
+
+**落点**：
+- `agent-templates/sino/CLAUDE.md`：CLI 速查表新增 `hit` 行（必填 `--platform` / `--work-url` / `--benchmark-id`，其余 `--title` / `--published-at` / `--likes` / `--saves` / `--comments` / `--deconstruction(-file)` / `--copy-analysis(-file)` / `--style` / `--sampled-at`）；`topic` 行补 `--sku-id`，`asset` 行补 `--prediction` / `--prediction-file`，`review` 行补 `--prediction-verdict`（`hit` / `partial` / `miss`），`sku` 行补 `--text-files`（重复）；`topic` 行与形态段（240 行）改为「允许 Agent 自动定形态」或「自动运营」（`settings.autoRun`，蕴含形态授权）两者任一开即放行。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：131 行「改形态要授权」与 135 行门禁改为「允许 Agent 自动定形态」或「自动运营」（后者蕴含形态授权）任一开即放行，与同文件 92-94 行、`05-OPS.md` 一致。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G97 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 230/230 通过。
+
+**残留**：无。
+
+### G98 · 形态授权 G97 残留两处 / 老记录无 form 三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G98-1「按 G97 口径改（推荐）」、G98-2「对齐 ops-produce 137（推荐）」、G98-3「05-OPS 加老记录例外（推荐）」。
+
+**为什么**：
+- G97 只改了 `ops-produce/SKILL.md` 与根 `CLAUDE.md` 的形态授权残留，漏了 `ops-pipeline/SKILL.md:206`（制作门槛「不自己改 `form/formAspect`」——同文件 130 / 335 行已写 autoRun 蕴含形态授权，门槛句会让 Agent 在自动档下也拒绝定形态）与 `ops-produce/references/generation-channels.md:66`（画幅门禁「`formAspect` 为空 → 停，报人『先在面板上选画幅』。视频类形态也不许自己定画幅」——与 ops-produce 137 行「有授权时同样自己定」矛盾）。
+- `05-OPS.md:65` 写「形态没定 = 不开工。`form` 是空的就停下来问，别自己挑一档」，`ops-schedule/SKILL.md:40-42` 却写老记录（选题空 `form`）「按素材实际有什么推 —— 有视频就是视频，有封面配图就是图文…推完交接里说一句」。同一个 `topic.form` 为空的对象两套指令：排期阶段读到 05-OPS 会停下问人，读到 ops-schedule 会按素材推，两条路都能被 Agent 挑着走。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:206`：制作门槛改为「形态/画幅未定不调付费生成；不伪造完成；未授权时不自己改 `form/formAspect`（开了「允许 Agent 自动定形态」或「自动运营」才放行，见 `05-OPS.md`）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md:66`：画幅门禁改为「没开「允许 Agent 自动定形态」/「自动运营」时停下报人「先在面板上选画幅」；开了授权就自己按题材定并写回（同 `ops-produce` 顶栏）。视频类形态同样适用」。
+- `agent-templates/sino/.claude/rules/05-OPS.md:65`：「形态没定 = 不开工」补**老记录例外**（`form` 空但素材已经是 `produced`）：排期按素材实际有什么推，并在交接里写明「按素材内容判定为 X」（见 `ops-schedule`）；未开工的 topic `form` 空仍停下问人。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G98 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 233/233 通过。
+
+**残留**：无。
+
+### G99 · fresh 规则读侧口径 / 形态绝对化残留 / 漏斗「后三段」算术三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G99-1「改 ops-topic 措辞对齐（推荐）」、G99-2「两处全对齐 G97（推荐）」、G99-3「四处全改为后两段（推荐）」。
+
+**为什么**：
+- `ops-topic/SKILL.md:81` 把 `active` + `fresh` 写成「**硬约束**。选题的 `--note` 可以写『依据 rule-xxx』」，但 `05-OPS.md:428` 写 fresh「能，但它是上一轮的结论，这轮数据还没对过」，`ops-review/SKILL.md:500` 更写 fresh 要「当**假设**用：这轮的数据要再对一遍，对上了才继续当依据」。同一条规则在选题侧被当成硬约束直接引用、在复盘侧只是待核对假设，Agent 两边读到的强度相反。
+- G97/G98 清扫形态授权残留后仍剩两处绝对化：`ops-schedule/SKILL.md:36`「形态是人的，不是我改的」、`05-OPS.md:44`「**用哪一档由人定**，不由素材够不够决定」——都没带「缺省」前提，与同文件 56-59 行「`autoRun` 蕴含 `agentMaySetForm`」矛盾（授权后 Agent 按题材商业性定档，不该再说「由人定」）。
+- `ops-review` 漏斗交叉判据的四段是 曝光 / 点击率 / 完播率 / 互动率；没有曝光时前两段（曝光 + 点击率）都判不了，只剩完播率 / 互动率两段，但 `ops-review/SKILL.md:665`、`references/platform-metrics.md:250`、`references/scoring-and-benchmarks.md:60/236` 四处都写「后三段」（前面那两段 + 后三段 = 5 段）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md:81`：`active` + `fresh` 改为「**可当依据**（上一轮已验证；写进 `--note` 标『依据 rule-xxx』，本轮复盘再对一次）」，与 `05-OPS.md` / `ops-review` 对齐。
+- `agent-templates/sino/.claude/skills/ops-schedule/SKILL.md:36`：改为「形态变更要人拍板：形态授权只用于开工时定形态，不用于追溯改已做好的素材」；`agent-templates/sino/.claude/rules/05-OPS.md:44`：改为「**用哪一档缺省由人定（有授权时我按题材定），不由素材够不够决定**」。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md:665`、`references/platform-metrics.md:250`、`references/scoring-and-benchmarks.md:60/236`：「后三段（完播 / 互动）」→「后两段（完播率 / 互动率）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G99 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 236/236 通过。
+
+**残留**：无。
+
+### G100 · 视频六维评分 / HEARTBEAT 到点窗口 / 需求门评论边界三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G100-1「能看成片就评六维（推荐）」、G100-2「删掉 ±30 分钟窗口（推荐）」、G100-3「ops-topic 补排除口径（推荐）」。
+
+**为什么**：
+- `ops-review/SKILL.md:689` 与 `references/scoring-and-benchmarks.md:259` 写「视频素材评不了「视觉 / 排版」和「信息密度」（看不到成片）」，但同文件「月度横向体检」第 3 步要求给「我们最近 3 条 + 对标最近 3 条」按同一套六维打 1–10 分——抖音 / 快手 / 视频号 / B 站等对标全是视频作品，会直接撞上「视频这两维留空」；且 `05-OPS.md:76` 的 asset 有 `--video` 本地成片路径、对标拆解本身也会看公开作品页，成片并非看不到，旧口径会把本可评的维度一律判成留空。
+- `HEARTBEAT.md:37` 心跳只发 `scheduledAt`「前后 30 分钟窗口」内的到点素材，超过 30 分钟只在 §2 当漏发提醒；而 `ops-pipeline/SKILL.md:155` P0 与 `ops-publish/SKILL.md` 选素材条件都是「`scheduledAt` 已过 / 已到」，无任何窗口限制。排期过点 31 分钟的素材，心跳按自己的窗口不发布，pipeline / publish 却判定该发，同一状态两条相反结论。
+- `ops-topic/SKILL.md:205` 需求门通道 1 把「同类内容下的真实留言与问答」当用户原话来源、`:264` 七维「受众需求」写「评论问过」，都没排除对标号作品；但 `05-OPS.md:289-292` 明确「对标号作品下的公开评论可以读，只有一种用途：找意向客户」「说『想看 X / 怎么做的』的留言也不进选题」，`ops-topic/SKILL.md:134-135` 与 `:198` 也写了对标号作品下评论不进选题——「同类内容」很容易正好是对标号作品，两套口径会打架。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md:689` 与 `references/scoring-and-benchmarks.md:259`：改为「**视频素材能看成片就评全六维**：本地有 `--video` 成片路径，或对标作品能在公开页看片 / 抽帧，就照常评『视觉 / 排版』和『信息密度』；确实看不到成片才留空这两维，并把『视频素材无法评视觉排版』写进规则的 `--gap`」。
+- `agent-templates/sino/HEARTBEAT.md:37`：改为「`scheduledAt <= now`，不设前后 30 分钟窗口 —— 超过 30 分钟照样算到点，与 `ops-pipeline` P0 / `ops-publish` 选素材条件一致」。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md:205` 通道 1 补「**不含对标号作品下的评论**，那里只用于找获客线索，见 `05-OPS.md`」；`:264` 七维「受众需求」改为「评论问过（不含对标号作品下的评论）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G100 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 239/239 通过。
+
+**残留**：无。
+
+### G101 · 形态/画幅授权残留 / 抖音图文分支执行指令 / pipeline 三道闸措辞三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G101-1「补授权前提（推荐）」、G101-2「改成纯能力参考（推荐）」、G101-3「统一成『自审三道闸』（推荐）」。
+
+**为什么**：
+- G97/G98/G99 清扫过形态授权残留，但还漏了三处写死「人定」的地方：`model-capability-gate.md:51`「来自 `topic.formAspect`（人定）」、`ops-produce/SKILL.md:138`「画幅是人在面板上按这条内容定的」（上一行 137 行刚写「有授权时同样自己定」——同段自相矛盾）、`platform-profiles.md:114`「`form` 是人在每个 topic 上单独定的」。与 `05-OPS.md:30-59`（缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就放行）冲突。
+- `publish-douyin.md:19` 已注明平台固定形态禁止抖音图文、「本分支仅作平台能力参考，不再用于发布」，但同分支仍写「两条路都能到，**先试路 A**」「**必须一次传完**…最多 35 张」等操作指令，LLM 读起来像能照着发，而不是停用记录。
+- `ops-pipeline/SKILL.md:337` 写「预览硬门在 `autoRun` 下由自审两道门 + 质量闸代点头」，而 `ops-produce/SKILL.md:167/173/283/437` 一律叫「自审三道闸」（合规关 + 去 AI 味门 + 综合质量闸），同一机制两种名字容易让 Agent 少跑一道门。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/model-capability-gate.md:51`：画幅行改为「来自 `topic.formAspect`（缺省人定；开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`）」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:138`：改为「画幅缺省由人在面板上按这条内容定（开了「允许 Agent 自动定形态」/「自动运营」就由我按题材定，见 `05-OPS.md`），agent 不推断、不回退。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md:114`：改为「`form` 是每个 topic 上单独定的（缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`）」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-douyin.md:19`「**先试路 A**」→「（实测记录，不作操作指引）」；`:28` 上传行改为「（图文分支已停用，以下为能力记录）图文编辑页只有一个 file input，最后一次 `change` 读整个 `FileList`，分几次传会重复上传…上传后页面显示『已添加 N 张图片』」；`:32` 封面小标题补「；图文分支已停用，仅作能力参考」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:337`：「自审两道门 + 质量闸代点头」→「自审三道闸代点头」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G101 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 242/242 通过。
+
+**残留**：无。
+
+### G102 · 根 CLAUDE/cover-design 授权残留 / generation-channels 无人值守措辞 / 视频画幅示例三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G102-A「补授权前提，与 G101 同口径（推荐）」、G102-B「加一句指回无人值守通则（推荐）」、G102-C「改写成 `>=<formAspect>`（推荐）」。
+
+**为什么**：
+- G101 改了三处形态/画幅授权前提，但根 `CLAUDE.md:240-242` 仍写「画幅只认人定的那一栏」、`:257` 写「人定的 `form` 和题材对不上」、`cover-design.md:72` 写「以人定的画幅和平台硬指标为准」——与 `05-OPS.md:30-59`（缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就由 Agent 按题材定）冲突，也会让 Agent 在开了授权后仍以为画幅不能自己定。
+- `generation-channels.md §0`（`:30`「判不出来就问人」、`:45`「停下报人」、`:93-97`「看得商用 → 停下报人」「看不出来 → 问人」「拿不准又联系不上人 → 停在 plan 阶段报人」）只覆盖了有人交互场景；而 `ops-produce/SKILL.md`「无人值守」通则明确：所有「问人 / 等确认 / 停下报人」只适用于有人交互的会话，无人值守定不了也做不了的把这条停在 `draft`、把卡点写进当天 memory 与轮次汇报，继续别的活。两处措辞打架（「停在 plan 阶段」vs「停在 draft」）。
+- `generation-channels.md:317` 视频提交示例写 `--param "<该模型 params 里 open:true 的画幅参数>=9:16"`，而紧接的图片示例写 `>=<formAspect>`，§0.1 也写「画幅只从 `topic.formAspect` 映射，不新增任何推断」。示例被照抄会把视频画幅写死 9:16。
+
+**落点**：
+- `agent-templates/sino/CLAUDE.md:240-242`：「画幅只认人定的那一栏」→「画幅缺省只认人定的那一栏」，「之后我能自己写」→「之后我能自己写，画幅也按题材定」。
+- `agent-templates/sino/CLAUDE.md:257`：「人定的 `form` 和题材对不上」→「定下的 `form`（人定的，或开了授权后我按题材定的）和题材对不上」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/cover-design.md:72`：「以人定的画幅和平台硬指标为准」→「以 `topic.formAspect` 和平台硬指标为准（画幅缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md` §0 末尾补「**无人值守轮次按 `ops-produce` 的「通则」处理**：没有人可问，「问人 / 停下报人」只适用于有人交互的会话；定不了也做不了的把这条停在 `draft`、把卡点写进当天 memory 与轮次汇报，继续本轮其它活。」
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md:317`：视频示例画幅参数值 `>=9:16` → `>=<formAspect>`。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G102 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 245/245 通过。
+
+**残留**：无。
+
+### G103 · unverified 复盘理由 / 实拍通道授权前提 / autoRun 与平台自动发布审批闸三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G103-1「更正括号里的理由（推荐）」、G103-2「补授权前提 + 无人值守口径（推荐）」、G103-3「文档补前提（推荐）」。
+
+**为什么**：
+- `wechat-mp-publish.md:95` 把 `unverified` 写成「会把这条挡在复盘队列外并阻止有人继续发」。复盘队列的判据是 `publishedAt`（`ops-publish/SKILL.md:564`「没有 `publishedAt` 的素材不会进复盘队列」），而 `ops-review/SKILL.md:74` 明确「`unverified` 的也复盘 —— 提交过就在跑数据」、`:92` 写复盘对象是「有 `published` / `unverified` 素材的 run」。真正的风险是反过来的：草稿还没群发就写 `unverified` + 时间，会按它推 +24h/72h/7d 被当成已发去采样；且 `05-OPS.md:129` 规定 `unverified` 不许回退成 `ready` 重发。错误理由会让 Agent 误判「unverified 不进复盘」。
+- `video-decomposition.md:201` 通道映射对 `live_action` / `film_footage` 写「**停下问人** / 这一步人定，别自己挑」，`video-template.md:44/93` 写「需人定」，都没有授权前提：`05-OPS.md:44-46` 是「缺省由人定（有授权时我按题材定）」，开了「允许 Agent 自动定形态」或「自动运营」就该按题材 / 商业性自己定；无人值守轮次更不能停下问人（`ops-produce/SKILL.md` 通则）。
+- 自动档（`ops-pipeline/SKILL.md:310`）、无人值守完整一轮、`HEARTBEAT.md:35`、`ops-schedule/SKILL.md:85` 都把 `autoRun` 写成「事先授权、不需要人确认、一路做到 publish，中间不停下来问」。但 `browser publish` 的审批闸只看设置页该平台的「允许自动发布」（`05-OPS.md:160`、`ops-publish/SKILL.md:302`），代码在 `agent-session.ts:4505-4519`：`isAutoPublishGranted(loadAdminConfig().socialAccounts, platform)` 为真才 allow，否则 `promptUser`；`autoRun` 只放开 `browser-api.ts` 的 `userWatching` 闸。CLI 没有读取该授权的入口（`src/cli/hamuna.ts` 无 `autoPublish`），Agent 自己查不到；没开时无人值守会弹审批没人点、卡到超时。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-publish/references/wechat-mp-publish.md:95`：括号理由改为「它的语义是「可能已经发出去了」：带 `publishedAt` 会按它推复盘时点、进复盘队列，草稿还没群发就被采样；而且 `unverified` 不许回退成 `ready` 重发，见 `05-OPS.md` 状态机」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/video-decomposition.md:201`：`live_action` / `film_footage` 列改为「缺省**停下问人**；有授权时我定」，理由列补「有形态授权时我按题材 / 商业性选 `video_aigc` 或 `video_clip` 并记理由；无人值守不停下，照通则定不了就停在 `draft` + 写 memory」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/video-template.md:44`：「需人定」→「需人定（仅未授权时）」，补「授权前提见 05-OPS.md」；`:93` 改「`live_action` / `film_footage` 未授权时写「需人定」，有形态授权时按题材 / 商业性定并写理由」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:312`（自动档开头）：补引用块「`autoRun` 不等于平台自动发布授权……设置页给这个平台开了「允许自动发布」才不弹确认（我读不到这个开关，CLI 没有入口）。没开时无人值守没人点审批，卡到超时 —— 撞上就停下，把「请到设置页给 <平台> 打开『允许自动发布』」写进当天 memory 和轮次汇报，不重试、不用 `click` 绕过」。
+- `agent-templates/sino/HEARTBEAT.md:37`（「以下在已放行时执行」下）：补同口径引用块。
+- `agent-templates/sino/.claude/skills/ops-schedule/SKILL.md:85`：「`autoRun` 已开」那条括号内补「**平台审批闸不归它管** —— 设置页该平台还要开「允许自动发布」，否则到点弹审批没人点、卡到超时，见 `ops-publish`「点发布」」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G103 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 248/248 通过。
+
+**残留**：无（CLI 没有读取平台「允许自动发布」授权是否要补入口，属产品功能缺口，不在本轮文档口径范围）。
+
+### G104 · in_draft_box 升 published 自相矛盾 / ops-topic 无人值守缺口 / autoRun 审批闸残留主入口三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G104-1「改成「群发前不许写」（推荐）」、G104-2「补无人值守分支 + 指回通则（推荐）」、G104-3「补齐所有主入口（推荐）」。
+
+**为什么**：
+- `05-OPS.md:114` 写「不许从 `in_draft_box` 直接写 `published`（没有作品 id 本来就过不了校验）」，紧邻的 :113 又写「本人群发后回读已发表列表：读到作品 id → `published --platform-work-id`」；`wechat-mp-publish.md:105-110`、`ops-publish/SKILL.md:423` 同样要求群发后从 `in_draft_box` 升 `published`。store（`ops_store.rs:2530-2535`）对 published 只校验 `platform_work_id` 非空，并不禁止 `in_draft_box → published`。真正禁止的是「本人群发前」写 —— 那时没作品 id，且 `unverified` 带 `publishedAt` 会提前进复盘队列。
+- `ops-topic/SKILL.md:147`「SKU 为空或没有文本 / 图片时，说明缺口并问人」、`:214`「把方向标「未取证」，这一轮产出零选题并停下报人」、`candidate-batch.md:56` 同口径，都没区分有人交互与无人值守，也没引用通则；而 `ops-pipeline/SKILL.md:334-342` 无人值守完整一轮里会跑 `ops-signal → ops-topic` 且「中间不停下来问」，`ops-produce/SKILL.md:177` 通则规定所有「问人 / 停下报人」只适用于有人交互的会话（无人值守停在 `draft`、卡点写当天 memory 与轮次汇报）。`ops-topic:86` 本身已承认无人值守轮次存在，属遗漏不是有意。
+- G103-3 只在 ops-pipeline 自动档、HEARTBEAT、ops-schedule 补了「`autoRun` 不等于平台自动发布授权」，但最先被读到的根 `CLAUDE.md`（排到未来 / 自动运营任务 / 会话开始第 5 条 / 红线）、`ops-pipeline` P0 表与 Publish 门槛 / 进 / 硬门槛 / 调度表 / 不要做、`ops-publish`「唯一例外」段与四道闸第 4 条仍写「开 `autoRun` 就能无人值守发 / 一路做到 publish」，没提 `browser publish` 的平台「允许自动发布」审批闸（`agent-session.ts:4509`，CLI 读不到该授权）。
+
+**落点**：
+- `agent-templates/sino/.claude/rules/05-OPS.md:114`：改为「**不许在本人群发之前写 `published`**（没有作品 id，store 会拒）**或 `unverified`**（带 `publishedAt` 会按它推复盘时点、提前进复盘队列）；本人群发后回读已发表列表，带着作品 id 才能升 `published`（见上一条）。也不许回退成 `ready` 重做」。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md:147`：SKU 缺口句后补「无人值守轮次照 `ops-produce` 的「通则」处理：没有人可问，不等回答，把缺口写进当天 memory 与轮次汇报，这一轮不凑题。」；`:215` 取证通道不可用句后补「无人值守轮次照 `ops-produce` 的「通则」处理 —— 没有人可问，不等回答，把卡点写进当天 memory 与轮次汇报、run 记 `blockedOn`。」。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md:56`：补「（无人值守轮次照 `ops-produce` 的「通则」：不等回答，卡点写当天 memory 与轮次汇报、run 记 `blockedOn`）」。
+- `agent-templates/sino/CLAUDE.md:270-275 / :295 / :311-312 / :319-322`：排到未来、自动运营任务、会话开始第 5 条、红线四处补「`autoRun` 只放行「有人在看」/不放开平台审批闸，设置页该平台还要开「允许自动发布」（我读不到），卡审批就停下写 memory 报人」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:155 / :214 / :219 / :226 / :253 / :389`：P0 表、排期门槛、Publish 进条件、硬门槛、调度表、不要做六处补平台「允许自动发布」审批闸前提。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:51-58 / :308`：「唯一例外」段补「平台审批闸也不归它管……不重试、不用 `click` 绕过」；四道闸第 4 条补「第 1 条审批闸不归 `autoRun` 管」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G104 describe（3 个用例），并同步 G82 / G83 三条被有意改写的旧断言；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 251/251 通过。
+
+**残留**：无。
+
+### G105 · 爆款窗口口径 / 月度体检分母 / 形态授权问人无人值守三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G105-1「viral-patterns 改限定语（推荐）」、G105-2「统一改成近 30 天（推荐）」、G105-3「两处都补无人值守口径（推荐）」。
+
+**为什么**：
+- `viral-patterns.md:33` 写「「近期」全项目只有一个口径：近 30 天……这个口径只定义在这里，其它文件引用它」，但 `ops-review/SKILL.md:328` 的评论扫描采样窗口是面板设置 `commentScan.windowDays`（1–90 天，明写「不要写死 30 / 5 / 20」），`:342-346` 又自称和 viral-patterns 是「同一个判据，两边口径必须一致」—— 同一判据两套窗口说法，Agent 读到哪句算哪句。
+- `ops-review/SKILL.md:730` 月度横向体检表四项（爆款率 / 扑街率 / 中位点赞 / 发布频率）分母全写「近 30 条」，而 viral-patterns 定义的窗口是「近 30 天（不足 10 篇放宽 90 天，注明窗口）」—— 同段又写「爆款判定同 viral-patterns 第一节」，口径自相矛盾。
+- `05-OPS.md:63-65` 与 `ops-produce/SKILL.md:88-96` 形态授权段写「被拒就停下问人 / 判不准照样问人 / 形态空就停下来问」，但 `ops-produce/SKILL.md:177` 的无人值守通则说所有「问人 / 等确认 / 停下报人」只适用有人交互会话，`autoRun` 下没人可问 —— 两处缺无人值守分支。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/viral-patterns.md:33`：改为「**对标分析的「近期」只有这一个默认口径：近 30 天。**……**唯一例外是评论扫描的采样窗口**：那由面板设置 `commentScan.windowDays`（1–90 天）决定（见 `ops-review` 评论扫描一节），判据（3 倍中位数）同一个，但窗口读配置、不写死 30 天。」
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md:342-346`：补「判据同一个，但采样窗口读面板 `commentScan.windowDays`（1–90 天，见上表），不写死 30 天 —— 对标拆号的默认 30 天窗口是另一处口径（`viral-patterns.md` 第一节）。」
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md:730`：月度体检表四项改为「近 30 天……（不足 10 条放宽到 90 天并注明窗口，同 `viral-patterns.md` 第一节）」。
+- `agent-templates/sino/.claude/rules/05-OPS.md:66`：形态段后补「**无人值守轮次（`autoRun` 开着）没有人可问**：照 `ops-produce` 的「无人值守」通则处理 —— 被拒 / 判不准 / 形态空都停在 `draft`，卡点写进当天 memory 与轮次汇报，继续本轮其它活，不等回答。」
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:96`：形态授权段后补同口径（照本 skill 后面「无人值守」的通则处理）。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G105 describe（3 个用例），并同步 G90 一条被有意改写的旧断言（「近 30 条点赞的中位数」→「近 30 天点赞的中位数（窗口同上）」）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 254/254 通过。
+
+**残留**：无。
+
+### G106 · 爆款-平销比窗口 / rule confidence 类型 / 付费闸无人值守三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G106-1「统一改成近 30 天（推荐）」、G106-2「rule 写数字，档案注明（推荐）」、G106-3「四处都补（推荐）」。
+
+**为什么**：
+- `launch-standard.md:142` 写「爆款-平销比（最近 30 条作品点赞分布）」、`:150`「30 条里残销 25 条以上」，`launch-stages.md:72`「看最近 30 条的爆款-平销比」；同一句里的爆款判据是「近 30 天点赞中位数的 3 倍」，而 viral-patterns 定义窗口是「近 30 天（不足 10 篇放宽 90 天）」—— 分母窗口两套说法，G105-2 只修了 ops-review:730。
+- `wechat-style-distill.md:15` 说「同一账号块 ≥3 篇才可写成 `confidence: "medium"` 的 `rule`」，但 `05-OPS.md:404` 规定 `confidence` 是 0–1 数字，同文件 :140 的 rule 命令写的是 `--confidence 0.5` —— 照 :15 写字符串会撞 CLI 字段口径。
+- `ops-produce/SKILL.md:391` 与 `generation-channels.md:364`「重提可能双扣积分，超过一次必须等人看过 --note 再说」、`platform-profiles.md:36`「判不准商业性 → 停下问人」、`ops-produce/SKILL.md:53` 与 `launch-stages.md:61`「超时长上限先问人」都没有 `autoRun` 无人值守分支（G105-3 只补了形态授权两处）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md:142 / :150`：标题改「（近 30 天作品点赞分布；不足 10 篇放宽到 90 天并注明窗口，同 `viral-patterns.md` 第一节）」；表里「30 条里残销 25 条以上」改「近 30 天里残销 25 条以上」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-stages.md:72`：改「看近 30 天（不足 10 篇放宽 90 天并注明窗口）的爆款-平销比」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/wechat-style-distill.md:15`：改「同一账号块 ≥3 篇才可写成 `--confidence 0.5` 的 `rule`（rule 的 `confidence` 按 `05-OPS.md` 数字口径 0–1，档案 JSON 里的 `"low"` / `"medium"` 只是档案字段，不是 rule 字段）」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:53`：超时长上限句补「（无人值守轮次照「无人值守」通则按上限做，写明理由）」；`launch-stages.md:61` 同补「（无人值守轮次没有人可问，按上限做）」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:392`：重试句补「**无人值守轮次没有人可看**：不重试，写 `failed`，把「已重提一次、卡在双扣积分闸」写进当天 memory 与轮次汇报。」；`generation-channels.md:365` 同口径。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md:36`：补「无人值守轮次照 `generation-channels.md` §〇 的通则处理：没有人可问，停在 `draft` 并把卡点写进当天 memory 与轮次汇报。」
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G106 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 257/257 通过。
+
+**残留**：无。
+
+### G107 · topic 点头 / 合规 3 轮 / 发布与能力硬闸无人值守三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G107-1「补无人值守分支（推荐）」、G107-2「补无人值守分支（推荐）」、G107-3「四处都补（推荐）」。
+
+**为什么**：
+- `ops-topic/SKILL.md:369`「提给用户……用户点头后进 `ops-produce`」是整份 skill 里唯一没写无人值守分支的出口（:147 / :214 已照 `ops-produce` 通则处理）；`ops-pipeline`「无人值守完整一轮」第 2–3 步却是「出候选、选一条、落 `topic`」直接进 `ops-produce`，自动档开着时两处对不上。
+- `compliance-gate.md:35` 写「3 轮还不过 → 停，报人，三个选项由人来定，不自作主张」，无人值守轮次没有人可定；而 `ops-pipeline` 自动档要求一路做到发布，撞上合规上限会卡在「等人」上。
+- 发布/能力硬闸四处仍只写「报人 / 等用户纠偏」：`ops-publish/SKILL.md:153`（发布页走不通等用户纠偏）、`wechat-mp-publish.md:34`（走不通就报人）、`wechat-mp-publish.md:44`（已发表列表已有就停下报人）、`model-capability-gate.md:11`（能力读不到或自相矛盾报人）。无人值守轮次没有人可纠偏/可问，缺 `autoRun` 分支。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md:371`：「提给用户」节补「**无人值守轮次（`autoRun` 开着）没有人可点头**：照 `ops-pipeline`「无人值守」的授权档位办 —— 自动档落完 `topic` 直接交 `ops-produce`，中间不停下来问；开关没开（保守档）只把选题和判断写进轮次汇报，不进制作。」
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md:37`：自改循环第 4 步后补「**无人值守轮次（`autoRun` 开着）没有人可定三个选项**：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把三样东西和下面三个选项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不自行选（换形态始终要人点头）。」
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:155-157`：走不通句后补「**无人值守轮次（`autoRun` 开着）没有人可纠偏**：照 `ops-produce` 的「无人值守」通则处理 —— 停下，把卡点写进当天 memory 与轮次汇报，不改状态、不重试、不绕路（不用 `click` 硬点、不拼 URL）。」
+- `agent-templates/sino/.claude/skills/ops-publish/references/wechat-mp-publish.md:34`：补「（无人值守轮次没有人可纠偏：停下，把卡点写进当天 memory 与轮次汇报，不改状态、不重试）」；`:43-44` 两条查重报人句各补无人值守分支（停下、写 memory 与轮次汇报、不改状态、不新建）。
+- `agent-templates/sino/.claude/skills/ops-produce/references/model-capability-gate.md:11`：补「（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 memory 与轮次汇报）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G107 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 260/260 通过。
+
+**残留**：无。
+
+### G108 · 三道闸顺序 / 图文漏合规关 / 合规第二跑落点三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G108-1「合规 → AI 味 → 质量（推荐）」、G108-2「两处都补合规关（推荐）」、G108-3「落到 ops-publish 第 6 步（推荐）」。
+
+**为什么**：
+- 三道闸顺序两处相反：`quality-gate.md:3-6` 写「合规关跑在**这一关之前**」「去 AI 味门过了之后过这一关」，`ops-produce/SKILL.md:168` 也写「合规关 + 去 AI 味门 + 综合质量闸」；但 `SKILL.md:280-281`（video_aigc 第 4 步）写成「`ai-flavor-gate.md` + `quality-gate.md` + 合规关」，`:323-326`（video_clip 第 4-5 步）把合规关拆到第 5 步放在质量闸之后。
+- `image_text` 第 2 步（`:233`）与 `text_only` 第 3 步（`:259`）只写「过质量闸」，漏了合规关；而 `SKILL.md:168` 与 `compliance-gate.md:20` 要求所有形态在 plan 确认前过合规关。
+- 合规关第二跑时机对不上：`SKILL.md:191` 写「发布前（成品在手，`ready` 之前）」，但 `ops-produce` 的 `ready` 前自检（`:416-430`）没列合规关，实际执行写在 `ops-publish` 第 6 步（`:235`，补画面本身 + content-guard）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:279-282`：video_aigc 第 4 步改为「**过三道闸并写 plan**」，按「合规关 → 去 AI 味门 → 综合质量闸」顺序写（先过合规关 → ai-flavor → quality-gate）。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:324-327`：video_clip 第 4 步合并原第 5 步合规关，同顺序写；原第 6/7 步顺延为第 5/6 步。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:233`：image_text 第 2 步改为「**文案先过三道闸，再动图**」，先过合规关（文字部分先审）→ ai-flavor → quality-gate。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:259`：text_only 第 3 步改为「过三道闸：按「合规关 → 去 AI 味门 → 综合质量闸」的顺序…」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:191`：合规关第二跑时机改为「**发布前**（成品在手，发布时由 `ops-publish` 第 6 步跑）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md:21`：同口径补「（成品已经在手，`ops-publish` 第 6 步跑）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G108 describe（3 个用例），并同步旧断言「文案先过质量闸，再动图」→「文案先过三道闸，再动图」；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 263/263 通过。
+
+**残留**：无。
+
+### G109 · pipeline 选题门槛 / 短剧目标时长冲突 / 制作硬闸无人值守三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G109-1「四处都补自动档分支（推荐）」、G109-2「停在 draft 写汇报（推荐）」、G109-3「两处都补（推荐）」。
+
+**为什么**：
+- `ops-pipeline/SKILL.md:198`（阶段契约 3. Topic「用户点头后才进入制作」）、`:203`（4. Produce「进：用户确认的 topic」）、`:244`（状态表「用户确认进入制作」）、`:252`（用户检查点「选题：人选了才做」）四处都写「人点头才做」；但同文件「自动档」写「出候选、选一条、落 `topic`」直接交 `ops-produce`，G107 也已把 `ops-topic` 改成同口径，pipeline 自身契约没跟上。
+- `script-writing-studio/references/00-short-drama-workflow.md:146` 写「目标时长与起号期上限冲突时先报人决定目标时长 / 切分，不静默砍剧情」，没写无人值守分支；同文件 `:129` 却写「无人值守时不能停在等人回答」，同文件自相矛盾。
+- `ops-produce/SKILL.md:292`（媒体中心没连就停下报人，不换通道）与 `:307`（要自己配口播就报人「模型没出音轨，且没有混音通道」）没写无人值守分支，而同节第 7 步（`:301-303`）已写「有人时报人，无人值守停在这条 `draft` 写进 memory 与汇报」。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:198`：门槛补「有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。」
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:203`：Produce 进补「（`autoRun` 开着时含主控在自动档落下的 `topic`）」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:244`：状态表 Topic 行补「有人交互时用户确认进入制作，`autoRun` 开着时主控按 `ops-topic` 落 `topic` 直接进制作」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:252`：用户检查点选题行补自动档分支。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/00-short-drama-workflow.md:146`：补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把冲突写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不静默砍剧情、不等回答）」。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:292`：补「（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）」；`:307` 补「（…停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不假装已经合成了）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G109 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 266/266 通过。
+
+**残留**：无。
+
+### G110 · 复盘无人值守 / 图文真实视频停 draft / 粉丝数读不到无人值守三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G110-1「两处都补无人值守分支（推荐）」、G110-2「停在 draft 写汇报（推荐）」、G110-3「四处都补（推荐）」。
+
+**为什么**：
+- `ops-review/SKILL.md` 挂在每天 10:00 的 `sino-daily-review` 定时任务上（`:22`），正是无人值守场景，但 `:207`「读得到就自己读，读不到再问用户要」与 `:226`「读不到就问 —— 请用户给截图 / 数字」都没写无人值守分支 —— 定时任务里执行到这一步只能干等人。
+- `ops-produce/SKILL.md:248`「需要真实视频展示的，图文做不了，停下报人并给出拍摄方法」没写无人值守分支，而同节 `:247` 刚写「AIGC 补无字底图，不停」，`ops-produce:178-180` 的「无人值守」通则也要求无人值守不能停下来等人。
+- 粉丝数读不到时「问用户一个数」在四处重复（`ops-benchmark/SKILL.md:38`、`ops-direction/SKILL.md:115`、`ops-direction/references/launch-stages.md:23`、`ops-direction/references/launch-standard.md:113`），都没写无人值守分支；而 `ops-benchmark/SKILL.md:58-59` 已有无人值守先例（不写 `agent` 候选，写进 `conclusion`，下一轮有人时再提请点头）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md:207`：补「（无人值守轮次没有人可问：不编数据，把「哪条素材哪项数据读不到」留空并写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等回答；有数据的照常录）」。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md:226`：同口径补在「读不到就问 —— 请用户给截图 / 数字」之后（无句号列表项）。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md:248`：补「（拍什么、多长、什么画幅；无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把「需要真实视频展示、图文做不了」与拍摄方法写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等回答）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark/SKILL.md:38`：补「（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进 `conclusion` 与当天 `memory/YYYY-MM-DD.md`、轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md:115`：补「（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-stages.md:23`：同口径补在「别自己估」之后。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md:114`：同口径补在「没有 F 不跑 `bench-find`」之后。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G110 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 269/269 通过。
+
+**残留**：无。
+
+### G111 · generation-channels 总则 / model-capability-gate 逐处补 / 对标侧报人三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G111-1「顶部总则 + 两处逐句（推荐）」、G111-2「逐处补全（推荐）」、G111-3「四处都补（推荐）」。
+
+**为什么**：
+- `ops-produce/references/generation-channels.md` 约 10 处「停下报人 / 问人」（:30 商业性判不出、:33 form 与题材冲突、:40 媒体中心没连、:54 huashu skill 不在、:66 formAspect 空、:93/:96/:97 商业性、:105/:164 清单没贴题的语法卡、:174 媒体中心没连）缺无人值守分支；`:40` / `:174` 与 `ops-produce/SKILL.md:292` 是同一句「媒体中心没连就停下报人」，G109 只补了 SKILL 侧，reference 侧没同步。
+- `ops-produce/references/model-capability-gate.md` §3（`:30` 未连接停 / `:33` 选中的模型不在列表 / `:38` duration 区间非法）、§4（`:44` 缺 op / `:51` 画幅不支持）与 §6 异常清单 7 条都写「停并报人」没写无人值守分支（G107 只补了 `:11`）。
+- 对标侧四处「报人 / 问人」缺无人值守分支：`ops-benchmark/SKILL.md:226`「不要做」里的「读不到就问用户」与 G110 刚改的 `:38` 同口径但没同步；`ops-benchmark-analysis/references/data-collection.md:78`「仍读不到就报人」、`:139`「主页读不出来时先报人」；`ops-benchmark/references/account-health.md:76`「不拆，换一个。报人」、`:88`「问人换不换」。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md:10`：顶部加「> **无人值守总则**：本文所有「停下报人 / 问人」在无人值守轮次（`autoRun` 开着）都照 `../SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报。」
+- `agent-templates/sino/.claude/skills/ops-produce/references/generation-channels.md:43` / `:177`：媒体中心没连两处逐句同步 G109 口径（「照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道」）。
+- `agent-templates/sino/.claude/skills/ops-produce/references/model-capability-gate.md:30` / `:33` / `:38` / `:44` / `:51`：每处「停 / 报人」后补「（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/model-capability-gate.md:77`：§6 异常清单标题下加「无人值守轮次（`autoRun` 开着）遇到下面任何一条都没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。」
+- `agent-templates/sino/.claude/skills/ops-benchmark/SKILL.md:226`：同步 G110 口径「（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进 `conclusion` 与当天 `memory/YYYY-MM-DD.md`、轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/data-collection.md:78` / `:139`：两处「报人」后补「（无人值守轮次没有人可问：不编数 / 不编数字，把「哪条数据读不到」/ 缺口写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark/references/account-health.md:76` / `:88`：表格「报人」后补「（无人值守轮次没有人可问：不拆，把命中的信号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」；「问人换不换」后补「（无人值守轮次没有人可问：把信号和数写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G111 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 272/272 通过。
+
+**残留**：无。
+
+### G112 · ops-publish 发布侧总则 / ops-review cron 不在 / pillar-and-cadence 两处问人三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G112-1「总则 + 三处逐句（推荐）」、G112-2「补无人值守分支（推荐）」、G112-3「两处都补（推荐）」。
+
+**为什么**：
+- `ops-publish/SKILL.md` 的 `autoRun` 例外段（`:52-57`）只说了「撞上平台审批闸就停下写 memory 与汇报」，其余三处「报给用户」（`:225` 字段拿不准、`:262` 发布锁被别人持着、`:293` 查重列表读不到）没写无人值守时怎么办 —— 无人值守发布（autoRun 开着）走到这里没人可答，容易变成干等或乱猜。
+- `ops-review/SKILL.md:31` 发现 `sino-daily-review` 不在时写「报给用户，让用户重启 App（或点头后手动补建）」，但 ops-review 本身正是由这条 cron 无人值守跑的，无人值守轮次里没人可答。
+- `ops-direction/references/pillar-and-cadence.md` 两处问人（`:84` 快手/知乎无频率基线「直接问用户能承受的产出量」、`:88-89` 冷启动「问一句一周几条视频」）没写无人值守分支；同目录 `launch-stages.md:23` 与 `launch-standard.md:114` 在 G110 已补过，同目录口径不一致。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:59`：autoRun 例外段后加「> **无人值守总则**：本文所有「报给用户 / 问人 / 等确认」在无人值守轮次（`autoRun` 开着）都照 `ops-produce` 的「无人值守」通则处理 —— 停在 `ready`，不改状态、不重试、不抢锁，把卡点写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。」
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:227`：`拿不准就报人` 后补「（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `ready`，不改状态，把「哪个字段拿不准」写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不发布）」。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:264`：`locked` 行「否则报给用户」后补「（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 不抢锁、不重试，停在 `ready`，把 `holder` / `until` 写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:295`：查重列表读不到行「报给用户」后补「（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `ready`，不改状态、不发布，把「查重列表读不到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-review/SKILL.md:32`：「或由用户点头后你手动补一条」后补「（无人值守轮次没有人可问：不补建、不让用户重启，把「每日复盘任务不见了」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再说）」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/pillar-and-cadence.md:84`：「直接问用户能承受的产出量」后补「（无人值守轮次没有人可问：不估，按平台起步期频率参考并写明「无基线、按起步期频率」，写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/pillar-and-cadence.md:89`：「问一句「一周几条视频」」后补「（无人值守轮次没有人可问：不估，照下文「没填 → 按零条 `video_aigc` 算」的默认排，写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G112 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 275/275 通过。
+
+**残留**：无。
+
+### G113 · 05-OPS 规则源两处 / 发布表格 autoRun 例外 / wechat-mp 与蒸馏三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G113-1「两处都补（推荐）」、G113-2「两处表格都注明（推荐）」、G113-3「两处文件都补（推荐）」。
+
+**为什么**：
+- `rules/05-OPS.md` 是规则权威源，`:243` 粉丝数「读不到问用户」在 G110 只改了 `ops-benchmark/SKILL.md:38`、`ops-direction/SKILL.md:115`、`launch-stages.md:23`、`launch-standard.md:114` 四处，漏了这份规则源；`:184`「点不进去、或者进去是空页 → 报人『这个平台的数据页没找到』」缺无人值守分支。
+- `ops-publish/SKILL.md:45` 表格行「会话没有 Chat 标签页（定时任务 / IM），采集器还藏着 → 不能 —— 先请用户接管到采集器板」与下文 `:52`「唯一例外：`autoRun` 为 `true` 时 `userWatching` 不再是硬闸」矛盾；`05-OPS.md:148-150` 同样的表格行也没标例外 —— 只看表格会误判「无人值守一律不能发」。
+- `ops-publish/references/wechat-mp-publish.md:97/:121`「草稿没建成 → 保持 `ready`，写 `--note` 报人」缺无人值守分支（同文件 `:34/:43/:44` 已补）；`ops-benchmark-analysis/references/wechat-style-distill.md:17`「读不到就报给用户」缺无人值守分支（同目录 `data-collection.md` / `account-health.md` G111 已补）。
+
+**落点**：
+- `agent-templates/sino/.claude/rules/05-OPS.md:184`：数据页入口行补「（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不硬撞，把「这个平台的数据页没找到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活）」。
+- `agent-templates/sino/.claude/rules/05-OPS.md:243-244`：粉丝数句尾补「读不到当前粉丝数时（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/.claude/rules/05-OPS.md:150`：隐藏采集器行补「（除非本工作区 `autoRun` 已开 —— 见下文唯一例外）」。
+- `agent-templates/sino/.claude/skills/ops-publish/SKILL.md:45`：表格行补「（除非本工作区 `autoRun` 已开 —— 见下「唯一例外」）」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/wechat-mp-publish.md:97` / `:121`：草稿没建成两处补「（无人值守轮次没有人可问：停在 `ready`，不改状态、不重试、不换写法，把输出写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/wechat-style-distill.md:17`：补「（无人值守轮次没有人可问：不凭标题猜内容、不编数值，把「读不到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这篇继续）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G113 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 278/278 通过。
+
+**残留**：无。
+
+### G114 · publish-zhihu 页面要图 / 04 分镜画幅 / ops-pipeline 自动档 step2 三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G114-1「只补 :18（推荐）」、G114-2「只补 :53（推荐）」、G114-3「改这一句（推荐）」。
+
+**为什么**：
+- `ops-publish/references/publish-zhihu.md:18`「纯文字形态不传图，页面要图就停下报人，不要临时补图凑数」缺无人值守分支，和 G113 已补的 `wechat-mp-publish.md:97/:121` 同款缺口；`ops-publish/SKILL.md:59` 的无人值守总则只写在 `ops-publish/SKILL.md`「本文」，references 下平台文件不自动继承。
+- `script-writing-studio/references/04-ai-video-storyboard.md:53`「不支持就停下报人，不推断、不回退平台默认」与 `ops-produce/references/model-capability-gate.md:51` 是同一道能力门的两种写法；后者 G111 已补无人值守分支，前者没有，无人值守 `video_aigc` 走 04 分镜时口径分叉。
+- `ops-pipeline/SKILL.md:342` 位于「无人值守完整一轮」节内（全程没有人可问），却写「停下报人」；与 `ops-produce` 的「无人值守」通则（能定的自己定、做不了的停在 `draft` 并把卡点写进当天 memory 与轮次汇报、继续本轮其它活）冲突。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-zhihu.md:18`：「停下报人」后补「（无人值守轮次没有人可问：停在 `ready`，不改状态、不临时补图凑数，把「页面要图」写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-ai-video-storyboard.md:53`：「停下报人」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:342`：「停下报人」改为「按 `ops-produce` 的「无人值守」通则处理 —— 把「两个开关都没开」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G114 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 281/281 通过。
+
+**残留**：无。
+
+### G115 · ops-topic 缺卖点两处 / 04-core-workflow 画幅 / ops-schedule 交接三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G115-1「两处都补（推荐）」、G115-2「只补 :261（推荐）」、G115-3「补 :74（推荐）」。
+
+**为什么**：
+- `ops-topic/SKILL.md:143` 正文与 `:380` 红线清单两处写「台账里没有的卖点不许编，缺就报人补物料」，都没写无人值守分支；而同文件 `:147-149`（缺 SKU 文本 / 图片）与 `:215`（未取证）已经写了「无人值守轮次照 `ops-produce` 的「通则」处理」。自动运营完整一轮的 step2 直接走 `ops-topic`，同一类缺口在同一文件里口径分叉。
+- `script-writing-studio/references/04-core-workflow.md:261`「画幅用 `topic.formAspect` 并在模型参数中核对可用；不支持就停下报人」与 G114 刚补的 `04-ai-video-storyboard.md:53`、G111 补的 `model-capability-gate.md:51` 是同一道能力门的第三处写法，前两处已有无人值守分支，这处没有。
+- `ops-schedule/SKILL.md:74`「排完把一个周期的时间表整体报给用户」缺无人值守分支，而自动运营完整一轮 step4 会无人值守跑 `ops-schedule`，那时没有人接这份时间表。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md:143`：「报人补物料」后补「（无人值守轮次没有人可问：不等回答，把缺口写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，这一轮不凑题）」。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md:380`：同上，补在「报人补物料」后、「别自己补「卖点」」前。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-core-workflow.md:261`：「停下报人」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-schedule/SKILL.md:74`：「报给用户（一行一条：日期 + 时间 + 平台 + 标题）」后补「（无人值守轮次没有人可问：写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等确认）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G115 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 284/284 通过。
+
+**残留**：无。
+
+### G116 · 05-OPS close kept / ops-pipeline 失败与恢复表 / 04-core-workflow 情绪断点三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G116-1「补 :314（推荐）」、G116-2「表头加无人值守总则（推荐）」、G116-3「只补 :333（推荐）」。
+
+**为什么**：
+- `rules/05-OPS.md:314`「`close` 返回 `kept …` 时，把是哪个页面卡住了原样报给用户，请对方先收起采集器板，再跑一次 `close`」没写无人值守分支；无人值守轮次（复盘 cron / 发布收尾）同样会执行 `browser close`，那时没人可报、也没人收板。
+- `ops-pipeline/SKILL.md`「失败与恢复」表里 `:375`「台账读不到 / CLI 报错 → 停下，报原始错误摘要」与 `:379`「定时任务触发但没人在看页面 → 只提醒，不发布」在无人值守下措辞落空（没人可报、没人可提醒）；整张表其余行同样存在这个语义缺口，加一条表头总则一次覆盖。
+- `script-writing-studio/references/04-core-workflow.md:333`「情绪断点→主动停下来告诉用户」与 `00-short-drama-workflow.md`「两种运行模式」里「无人值守时不能停在等人回答」冲突，且 G115 只补了同文件 `:261`。
+
+**落点**：
+- `agent-templates/sino/.claude/rules/05-OPS.md:314`：「再跑一次 `close`」后补「（无人值守轮次没有人可问：不再重试 `close`，把 `kept` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再说）」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:372-374`：「## 失败与恢复」表前加 「无人值守轮次（autoRun 开着）总则：下表里所有「报 / 提醒 / 等人工」都照 ops-produce 的「无人值守」通则处理 —— 写进当天 memory 与轮次汇报，不停下等人，继续本轮其它活。」
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-core-workflow.md:333`：「**主动停下来告诉用户**」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把情绪断点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不硬写）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G116 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 287/287 通过。
+
+**残留**：无。
+
+### G117 · 复盘 200 0b / 信号降级链 / 风格锁问一次三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G117-1「补 :72（推荐）」、G117-2「补 :216（推荐）」、G117-3「两处都补（推荐）」。
+
+**为什么**：
+- `ops-review/references/platform-metrics.md:72`「请求被拒（200 0b）→ 停下来查登录；不许记 0」缺无人值守分支；每日复盘 cron 无人值守跑，那时没人可问、也无法确认登录态。
+- `ops-signal/references/hotlist-sources.md:216` 降级链「榜读不到 → `browser search` → 还是没有 → 问用户」没写无人值守分支；文件末尾虽有「无人值守时怎么取」改用 newsnow 接口，但降级链本身仍把降级走成 browser search / 问用户，且无人值守没有浏览器。
+- `script-writing-studio/references/05-style-character.md:19-20`「用户提供参考图→请用户确认是否锁定」「用户没说风格→必须问一次」与 `ops-produce/SKILL.md:276`「题面没点名风格时按 `ops list hit` 爆款 `style` 权重自判…无人值守直接选」口径冲突。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-review/references/platform-metrics.md:72`：「不许记 0」后补「（无人值守轮次没有人可问：不记 0、不猜，把「请求被拒（200 0b）」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这条素材）」。
+- `agent-templates/sino/.claude/skills/ops-signal/references/hotlist-sources.md:216`：「问用户」后补「（无人值守轮次没有人可问：不试 `browser search`、不问用户，按下文「无人值守时怎么取」走 newsnow 接口；仍读不到就跳过这个榜，把「榜没取到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/05-style-character.md:19`：「再请用户确认是否锁定」后补「（无人值守轮次没有人可问：不等确认，把反推的风格锁定卡写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/05-style-character.md:20`：「必须问一次…帮助用户选择」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 第 3 步自判风格 —— `ops list hit` 同平台爆款的 `style` 权重，把取舍写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不问）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G117 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 290/290 通过。
+
+**残留**：无。
+
+### G118 · 排期对不上 / 对标入口缺口 / script-writing-studio 边界追问三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G118-1「补 :35（推荐）」、G118-2「补 :119（推荐）」、G118-3「五处都补（推荐）」。
+
+**为什么**：
+- `ops-schedule/SKILL.md:35` 平台 × 形态对不上时「停下来告诉用户……让人决定」，但自动运营完整一轮的 step4 必走 `ops-schedule`，无人值守时没人决定；同文件 :74 已补过无人值守，这句漏了。
+- `ops-benchmark/SKILL.md:119` 其它平台没有 `bench-find` 路径时「停下报缺口，等接入后再搜」，无人值守轮次没人接；且该文件 :58 已写无人值守不写 agent 候选，这句漏了。
+- `script-writing-studio` 的 `04-boundary-diagnostics.md:33/40`（输入异常 / 抽象描述转译不出）与 `01b-startup-triggers.md:56`、`01b-boundary-examples.md:190/306`（重要分歧立即停下来追问）共五处都写「停下问用户」，没有任何无人值守分支，与 `ops-produce` 的「无人值守」通则冲突。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-schedule/SKILL.md:36`：「让人决定」后补「（无人值守轮次没有人可问：不排这条，把「这条是图文，抖音收不了」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，等下一轮有人时再定）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark/SKILL.md:119`：「等接入后再搜」后补「（无人值守轮次没有人可问：不绕路、不手开主页，把这个缺口写进 `conclusion` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报，这一轮跳过该平台）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-boundary-diagnostics.md:33`：「询问用户是否接受我自创合理动作」后补「（无人值守轮次没有人可问：不硬写，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-boundary-diagnostics.md:40`：「停下问用户」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把转译不出的那句写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不硬拍）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-startup-triggers.md:56`：「停下问用户」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-boundary-examples.md:190` 与 `:306`：两处同句「停下问」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G118 describe（3 个用例）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 293/293 通过。
+
+**残留**：无。
+
+### G119 · 边界诊断剩余行 / 写作原则重复句 / 对标分析要人点头三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G119-1「补 :34/:35（推荐）」、G119-2「三处都补（推荐）」、G119-3「补四处（推荐）」。
+
+**为什么**：
+- `04-boundary-diagnostics.md:34/35` 是 G118 补过的同一张 12.1 输入异常表里剩余两行（场景含义模糊 / 逻辑漏洞），同表 :33 已补，这两行仍写「停下询问 / 停下提示用户」。
+- `01-script-creation.md:50` 与 `:810`（引用块重复）是「重要分歧立即停下来追问」的另一份拷贝，G118 补过 `01b-startup-triggers.md:56` 与 `01b-boundary-examples.md:190/306` 同句但漏了这处；`01b-script-drafting.md:44/:79` 的大纲冲突确认 / 重写确认同样无无人值守分支。
+- `ops-benchmark-analysis/SKILL.md` 全文件没有任何无人值守分支，三处「要人点头」（:291 起号方案表、:359「拆完别自己写方案」、:372 修订流程）与 `analysis-templates.md:16` 同句，无人值守轮次没人可点头。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-boundary-diagnostics.md:34`：「不假装理解硬拍」后补「（无人值守轮次没有人可问：不硬拍，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-boundary-diagnostics.md:35`：「回 Skill 3 修复」后补「（无人值守轮次没有人可问：不硬写，停在 `draft`，把逻辑漏洞写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01-script-creation.md:50` 与 `:810`：两处「重要分歧立即停下来追问」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-script-drafting.md:44`：「请用户确认」后补「（无人值守轮次没有人可问：不等确认，以用户单独粘贴的大纲为准并在 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报写明冲突与取舍）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-script-drafting.md:79`：「先询问用户确认」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把要重写的范围与原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不擅自重写）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md:291`：表格行「要人点头」后补「（无人值守轮次没有人可问：不自己写方案，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再走 `ops-direction`）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md:359`：「方向要人点头。」后补「（无人值守轮次没有人可问：不自己写方案，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再走 `ops-direction` 提交）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md:372`：「要人点头。」后补「（无人值守轮次没有人可问：不自己改方向，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提修订）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/analysis-templates.md:16`：「（要人点头）」后补「（无人值守轮次没有人可问：不自己改方向，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提修订）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G119 describe（3 个用例，共 9 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 296/296 通过。
+
+**残留**：无。
+
+### G120 · 公众号文章打不开 / 抖音表格报人 / 起号文档要人点头三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G120-1「补 :28（推荐）」、G120-2「补 :150（推荐）」、G120-3「两处都补（推荐）」。
+
+**为什么**：
+- `wechat-style-distill.md:28` 是公众号风格蒸馏的第一步（内嵌浏览器打开文章），「打不开 / 登录墙 / 正文是图片」时只写「停下报用户」；同目录 `data-collection.md` 的同类句子已补过无人值守分支，这是同型遗漏。
+- `data-collection.md:150` 是「各平台在本项目里的读法与降级」表的抖音行，仍写「仍读不到就报人并记 `--gap`」；同文件 :78 / :138 已有无人值守分支，表格行漏补。
+- `ops-direction/references/launch-stages.md:85` 与 `launch-standard.md:164` 各写一句「`source: agent` 的仍要人点头」，而 `ops-benchmark/SKILL.md:58` 已有总则「无人值守轮次没人点头，所以不写 `agent` 候选」；这两处复述口径时没带上无人值守分支，无人值守轮次读到会等一个不存在的人点头。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/wechat-style-distill.md:28`：「不往下一步编。」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不往下一步编，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这篇）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/data-collection.md:150`：抖音表格行「（候选搜索只走 `bench-find`）」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 记 `--gap`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续其它平台）」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-stages.md:85`：「`source: agent` 的仍要人点头。」后补「（无人值守轮次没有人可问：不写 `agent` 候选，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）」。
+- `agent-templates/sino/.claude/skills/ops-direction/references/launch-standard.md:164`：同句补同一条括号。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G120 describe（3 个用例，共 4 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 299/299 通过。
+
+**残留**：无。
+
+### G121 · 边界原则剩余拷贝 / 启动触发器两处确认 / 多集与 seedance25 确认三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G121-1「四处都补（推荐）」、G121-2「两处都补（推荐）」、G121-3「两处都补（推荐）」。
+
+**为什么**：
+- 「重要分歧立即停下来追问」在 script-writing-studio 里有多份拷贝，G118 补了 `01b-startup-triggers.md:56` 与 `01b-boundary-examples.md:190/306`、G119 补了 `01-script-creation.md:50/810`，但 `02-startup-workflow.md:35`、`02-script-doctor.md:87`、`02-boundary-interface.md:181/:246` 四处仍只写「停下问」；三个文件均无任何「无人值守」字样。
+- `01b-startup-triggers.md:168`（档案大纲与单独粘贴大纲冲突）与 `:353`（`/模式 X` 先警告再询问是否重写）与 G119 已补的 `01b-script-drafting.md:44/:79` 是同类确认句，漏带无人值守分支。
+- `01b-modes-format.md:214`「5 集以上必须先写第 1 集让用户确认风格后再批量」与 `06-seedance25-adapter.md:111`「原状态 A 不明确先让用户描述」都是强制等待用户确认的阻塞点，无人值守轮次没有人可确认。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/02-startup-workflow.md:35`：「停下问」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/02-script-doctor.md:87`：同款括号补在「停下问」后。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/02-boundary-interface.md:181` 与 `:246`：引用块同句「停下问」后补同款括号。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-startup-triggers.md:168`：「确认以新大纲为准吗？」后补「（无人值守轮次没有人可问：不等确认，以单独粘贴的大纲为准并在 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报写明冲突与取舍）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-startup-triggers.md:353`：「等用户明确回复才继续。」改为「等用户明确回复才继续（无人值守轮次没有人可问：不擅自重写，把要重写的范围与原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，停在 `draft`）。」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-modes-format.md:214`：句尾补「（无人值守轮次没有人可问：不批量，只写第 1 集停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/06-seedance25-adapter.md:111`：句号前补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G121 describe（3 个用例，共 7 条断言，含 2 处重复句计数）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 302/302 通过。
+
+**残留**：无。
+
+### G122 · 输入大纲兜底 / 阶段 2 门槛 / 通用后缀询问三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G122-1「补 :32（推荐）」、G122-2「补 :190（推荐）」、G122-3「两处都补（推荐）」。
+
+**为什么**：
+- `04-boundary-diagnostics.md:32` 是 12.1 输入异常表的最后一行，只写「提示用户回 Skill 2 写完整剧本，或选"硬拍"模式」，同表 :33/:34/:35 已由 G118/G119 补上无人值守分支，表格行漏补。
+- `ops-pipeline/SKILL.md:190` 阶段 2（Direction / Benchmark）门槛写「候选对标、方向修订、起号打法要让用户确认后再落“生效”状态」，没带无人值守分支；同文件阶段 3 :198 已有 `autoRun` 自动档，自动档 :334 已有完整链路说明，阶段 2 不补会让无人值守轮次卡在「等人确认」。
+- `04-boundary-diagnostics.md:174`（设计思想速记「通用后缀根据剧本反推 + 询问用户」）与 `04-ai-video-storyboard.md:189`（「用户没有给后缀时，可以先询问一次」）是同一规则的引用与正文两份拷贝，无人值守轮次没有人可问，会等一个不存在的回答。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-boundary-diagnostics.md:32`：表格行题述后补「（无人值守轮次没有人可问：不推荐选硬拍，停在 `draft`，把「输入是大纲不是剧本」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-boundary-diagnostics.md:174`：句尾补「（无人值守轮次没有人可问：不询问，按剧本合理生成暂定后缀并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-ai-video-storyboard.md:189`：句号前补「（无人值守轮次没有人可问：不询问，按剧本合理生成暂定后缀并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:190`：句号前补「（无人值守轮次没有人可问：不落“生效”状态，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G122 describe（3 个用例，共 4 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 305/305 通过。
+
+**残留**：无。
+
+### G123 · 台词诊断三处追问 / 启动流程等待确认 / 物料入库问人三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G123-1「补 :16/:497/:503（推荐）」、G123-2「补步骤 5/6（推荐）」、G123-3「两处都补（推荐）」。
+
+**为什么**：
+- `script-writing-studio/references/03-dialogue-expert.md` 全文件 0 处「无人值守」：:16 启动检查「类型/角色身份/年代背景缺失才向用户追问」、:497 输入异常表「角色名缺失 → 询问角色身份后再开始」、:503 6.2「继续诊断前我需要确认 3 件事」都是硬等用户回答的阻塞点，无人值守轮次会卡死。
+- `script-writing-studio/references/01b-workflow-output.md` 全文件 0 处「无人值守」：流程 9 步里 :21 步骤 5「不在推荐组合 → 提示确认继续吗？」与 :26 步骤 6「等待用户确认或提出特殊要求」都要求用户回复后才能进入第 8 步输出剧本。
+- `ops-pipeline/SKILL.md:179` 阶段契约 1 与 `ops-intake/SKILL.md:102` 都复述「判不出的留空并问人」却没带「只在有人在场时」限定；`ops-intake/SKILL.md:88` 已有总则「只在有人在场时扫。心跳 / 定时任务里别扫」，但阶段契约和步骤正文没有该限定，无人值守轮次读到会停在那里等人。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/03-dialogue-expert.md:16`：「才向用户追问」后补「（无人值守轮次没有人可问：不追问，按已知内容合理假设并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/03-dialogue-expert.md:497`：表格行「询问角色身份后再开始」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/03-dialogue-expert.md:503`：「继续诊断前我需要确认 3 件事」后（冒号前）补「（无人值守轮次没有人可问：不询问，按已知内容合理假设类型/平台/年代并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-workflow-output.md:21`：步骤 5 提示后补「（无人值守轮次没有人可问：照推荐组合继续，把「不在推荐组合」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-workflow-output.md:26`：步骤 6 后补「（无人值守轮次没有人可问：不等确认，按步骤 5 解析的模式/节奏/分集开关直接进入步骤 8，把选用的组合写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md:179`：「留空并问人」后补「（无人值守轮次没有人可问：照 `ops-intake/SKILL.md` 的「只在有人在场时扫」不扫不猜，把文件名写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/.claude/skills/ops-intake/SKILL.md:102`：「**留空并问人**」后（冒号前）补「（无人值守轮次没有人可问：不扫、不猜，留空并把文件名写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G123 describe（3 个用例，共 7 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 308/308 通过。
+
+**残留**：无。
+
+### G124 · 剧本主流程四处选择 / 评委会诊确认 / 根 CLAUDE 复盘点头三条裁决 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G124-1「补四处（推荐）」、G124-2「三处都补（推荐）」、G124-3「补 :313（推荐）」。
+
+**为什么**：
+- `script-writing-studio/references/01-script-creation.md` 只有 2 处「无人值守」（G119 补的「重要分歧」拷贝），但主流程四道硬等用户选择的卡口没有分支：:386 发散后请用户选方向、:487 两版大纲请用户选 1 版、:551 请用户选择采纳哪些建议、:766 信息不足等待用户补充。无人值守轮次读到会停在那里等人。
+- `script-writing-studio/references/02-startup-workflow.md`（Skill 3 评委会诊）只有 G121 补的 :35 一处：:114 没有档案时反推简档「展示给用户确认」、:179 流程图「请用户确认」、:184「等用户回复"开始会诊"或调整评委」都还没补无人值守分支。
+- 根 `agent-templates/sino/CLAUDE.md:313`「该复盘的：一句话说出来…然后等用户点头再动手」与 `ops-pipeline/SKILL.md` 自动档 :337「复盘结果已经在台账里了」直接冲突：自动档不等人点头而是直接读复盘结果，根 CLAUDE 写反了。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01-script-creation.md:386`：「请用户选择 1 个方向」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 自选一个方向并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01-script-creation.md:487`：「请用户从两版中选 1 版（按上述命名指代，如"我选稳健版"）」后补「（无人值守轮次没有人可问：自选一版并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报，取舍理由一并写明）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01-script-creation.md:551`：「请用户选择采纳哪些建议（可全选 / 部分选 / 全不选）」后补「（无人值守轮次没有人可问：自行采纳并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01-script-creation.md:766`：「等待用户补充」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不瞎猜，按已知信息继续并标注假设，把待补充项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/02-startup-workflow.md:114`：「展示给用户确认」后（冒号前）补「（无人值守轮次没有人可问：直接按反推简档召集评委，把简档写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/02-startup-workflow.md:179`：「请用户确认」后补「（无人值守轮次没有人可问：直接按反推简档继续）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/02-startup-workflow.md:184`：「等用户回复"开始会诊"或调整评委」后补「（无人值守轮次没有人可问：不等回复，直接开始会诊，把评委名单写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/CLAUDE.md:313`：句尾补「（无人值守轮次：`autoRun` 开着直接走 `ops-review`；开关没开（保守档）只写进轮次汇报不动手）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G124 describe（3 个用例，共 8 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 311/311 通过。
+
+**残留**：无。
+
+### G125 · 根 CLAUDE 对标/形态/通道七处 + 原片下载审批无人值守分支 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G125-1「四处逐处补（推荐）」、G125-2「三处逐处补（推荐）」、G125-3「补跳过并写 memory（推荐）」。
+
+**为什么**：
+- 根 `agent-templates/sino/CLAUDE.md` 已有 7 处「无人值守」（:220/:267/:271/:274/:295/:313/:320/:322），但没有文件级总则。对标与形态两节的四处、通道一节的四处仍写「问用户 / 问人 / 停下报人」没有分支；而对应 skill 文档（`05-OPS.md:66`、`generation-channels.md:10/:47`、`ops-benchmark/SKILL.md:58`、`model-capability-gate.md` §6）都已有无人值守兜底。根 CLAUDE 是每次会话先读的入口，读到无分支版本会停在那里等人。
+- `ops-benchmark-analysis/references/work-deconstruction.md:149/:159` 写「审批由 `browser download` 本身弹」「会弹审批」但全文件 0 处无人值守：无人值守轮次没人点审批会卡到超时，且原片拆解是可选增强层，不是必须产物。
+
+**落点**：
+- `agent-templates/sino/CLAUDE.md:181`：「读不到问用户」后补「（无人值守轮次没有人可问：不估、不拿复盘里的单条净增当总数，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）」。
+- `agent-templates/sino/CLAUDE.md:190`：「我找的候选要用户点头才落库」句尾补「（无人值守轮次没有人可问：不写 `source: agent` 候选，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）」。
+- `agent-templates/sino/CLAUDE.md:240`：「形态没定就停下来问」后补「（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 自己定并写回，开关没开停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/CLAUDE.md:242`：「判不准照样问人」后补「（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 判不准就停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/CLAUDE.md:253`：「没连就停下报人」后补「（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/CLAUDE.md:257`：「→ 停下报人」后补「（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不自己改形态、不硬按 `form` 走，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/CLAUDE.md:259`：句尾补「（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/work-deconstruction.md:151`：「别下一条问一次」段后新增一段「**无人值守轮次（定时任务 / 心跳 / IM）没有人点审批**：跳过原片下载与拆解，只做文字层分析，把「原片拆解跳过，需人工点审批」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报。」
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G125 describe（3 个用例，共 8 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 314/314 通过。
+
+**残留**：无。
+
+### G126 · 04 核心流程风格/情境 ID + 05 交接告知 + 06 诊断/版权提醒无人值守分支 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G126-1「两处都补（推荐）」、G126-2「补写进文档与汇报（推荐）」、G126-3「补 :233 + :184（推荐）」。
+
+**为什么**：
+- `script-writing-studio/references/04-core-workflow.md` 只有两处无人值守（:261 画幅、:333 情绪断点），但 :221「资产库无风格锁也可以询问用户一次想要的风格方向」与 :638/:641「情境 ID 不在标准库 → 询问用户」「用户授权 → 临时定义 EX01」没有分支。无人值守轮次读到会停在那里等人，且 EX01 自创会绕过授权语义。
+- `05-handoff-output.md:587`「进入 04/06 前必须告诉用户推荐启用哪些增强项」与 `06-diagnostics.md:233`「不在用户不知道的情况下启用或跳过 SCV/FF/MAP/SB…必须在交接或输出前告诉用户」、`06-core-format.md:184`「音频参考必须提醒用户确认版权或可商用性」都是交付告知句；前两文件 0 处无人值守，无人值守轮次没人可听，告知内容会整段蒸发。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-core-workflow.md:221`：「也可以询问用户一次想要的风格方向」句尾补「（无人值守轮次没有人可问：不自问，直接按剧本、参考图和项目类型反推暂定风格并标注「暂定，可改」，把假设写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 同文件 `:638`：「仍找不到 → 询问用户」后补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把找不到标准库的情境写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 同文件 `:641`：句尾补「（无人值守轮次没有人可授权：不自创 EX01，停在 `draft`，把待授权的情境写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/05-handoff-output.md:587`：句尾补「（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/06-diagnostics.md:233`：句尾补「（无人值守轮次没有人可问：不跳过也不自启动，把决定与理由写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/06-core-format.md:184`：句尾补「（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G126 describe（3 个用例，共 5 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 317/317 通过。
+
+**残留**：无。
+
+### G127 · 附录 E 自定义 ID + 04 字段法告知句 + 07 音乐模块文件级总则 ✅ 已闭合（2026-12-20）
+
+**用户原话**：G127-1「补同款分支（推荐）」、G127-2「两处都补（推荐）」、G127-3「加文件级无人值守句（推荐）」。
+
+**为什么**：
+- `04-appendices.md:191`「速查不命中时回查本附录…仍找不到 → 询问用户授权自定义 ID」与 G126 刚补的 `04-core-workflow.md:638/:641` 是同一条流程的两处镜像，只补了正文漏了附录。
+- `04-field-methods.md:724`「删/改了用户原始示意中的镜头必须在最终输出末尾告知用户」与 `:781` 自检项「是否已明确提醒用户」在无人值守轮次没人可听，且该文件 0 处无人值守。
+- `07-post-music-sound-design.md` 全文件 0 处无人值守，但有 5 处「提醒用户检查授权 / 复核时间码 / 下一步」（:24/:78/:279/:391/:395），无人值守轮次整段提醒会蒸发。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-appendices.md:191`：句尾补「（无人值守轮次没有人可授权：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不自创 ID，停在 `draft`，把找不到标准库的情境写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-field-methods.md:724`：「必须在最终输出末尾告知用户」后补「（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 同文件 `:781`：句尾补「（无人值守轮次写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/07-post-music-sound-design.md:5`：文件头新增「无人值守总则」引用块，覆盖全文件 5 处「提醒用户 / 确认」，句式照 `generation-channels.md:10`。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G127 describe（3 个用例，共 4 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 320/320 通过。
+
+**残留**：无。
+
+### G128 · 01 剧本创作主流程 6 处 + 02 剧本医生交付提示 + 公众号主题升格确认 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「继续检查所有矛盾点，自行修复，按照你的建议，最后给我结果即可」（自主模式，按推荐项自定落地，无 AskUserQuestion）。
+
+**为什么**：
+- `01-script-creation.md` 全文件仅 2 处无人值守（G119 补的「重要分歧」拷贝），主流程 6 处阻塞（启动检查追问、DNA 提取的审视/确认/严禁编造、报告主动询问、跳过审稿追问）在无人值守轮次会停在等人回答。
+- `02-script-doctor.md:173`「最后要告诉用户最该先做什么」在无人值守轮次没人可听，告知内容会蒸发。
+- `ops-produce/references/wechat-mp-article.md:94`「升格为账号固定主题要用户确认」与 `wechat-style-distill.md:13` 是同一动作的两处说明，只补一处会留下矛盾。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01-script-creation.md`：6 处补无人值守分支（追问改成按已知信息假设并写进 `direction.md` / memory / 汇报；审视与确认不等，按暂定规律继续并标注未经人确认；严禁编造规律补停 `draft` 分支；DNA 报告询问跳过并写 memory；跳过审稿追问改成直接锁定并写 memory）。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/02-script-doctor.md:173`：句尾补「（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/wechat-mp-article.md:94`：句尾补「（无人值守轮次没有人可确认：不升格，只按本条 `--style` 用，把「可升格为固定主题」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G128 describe（3 个用例，共 6 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 323/323 通过。
+
+**残留**：无。
+
+### G129 · 台词模糊追问 + Seedance 2.5/2.0 提醒确认 + 公众号升格/抖音搜索/形态停 7 处 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「继续检查所有矛盾点，自行修复，按照你的建议，最后给我结果即可」（自主模式，按推荐项自定落地）。
+
+**为什么**：
+- `03-dialogue-expert.md:44`「遇到模糊立即停下追问」与 `:16/:497/:503`（G123 已补）同文件但漏补。
+- `ai-flavor-gate.md:11`「先问能给什么」与下一条 `:13-14`「缺素材就停（有人…无人值守…）」同节，`:11` 缺分支。
+- `06-seedance25-adapter.md:15/:17` 两处「提醒用户可切换 2.5」在无人值守轮次没人可听；`06-seedance2-adapter.md:94`「发现图号混用时先修正或提示用户确认」无人值守无法确认。
+- `wechat-style-distill.md:13`「必须用户明确点头」与 G128 刚补的 `wechat-mp-article.md:94` 是同一动作的两处说明。
+- `publish-douyin.md:190`「问用户要不要用作品页看完」在无人值守轮次没有人可问（`05-OPS.md`「没人在看就不做」已规定跳过自互动）。
+- `platform-profiles.md:28`「form 不在只做的 form 里就停」只说停，未说停在哪（应停 `draft` 并写 memory）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/03-dialogue-expert.md:44`：句尾补「（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把模糊项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md:11`：句尾补「（无人值守轮次没有人可问：不追问，只按已知事实写，缺真实素材的段落照下一条「缺素材就停」处理）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/06-seedance25-adapter.md:15/:17`：两处句尾补「（无人值守轮次没有人可听：把这条提醒/提示写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/06-seedance2-adapter.md:94`：「提示用户确认」后补「（无人值守轮次没有人可确认：先自行修正，修不好就停在 `draft`，把混用的编号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/wechat-style-distill.md:13`：句尾补「（无人值守轮次没有人可点头：不升格，只作当篇 `--style` 参考，把「可升格为固定主题」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-douyin.md:190`：「问用户要不要用作品页看完」后补「（无人值守轮次照 `../../../rules/05-OPS.md`「没人在看就不做」跳过自互动，把「搜索暂未收录」写进 `--note` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md:28`：句尾补「（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G129 describe（3 个用例，共 7 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 326/326 通过。
+
+**残留**：无。
+
+### G130 · script-writing-studio 总控 5 处 + 追问/告知/点头类 16 处无人值守闭环 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「继续检查所有矛盾点，自行修复，按照你的建议，最后给我结果即可」（自主模式，按推荐项自定落地）。
+
+**为什么**：
+- `script-writing-studio/SKILL.md` 是全 skill 总控，仅 :18 一处提到无人值守，总控原则 5 处「问人 / 告诉用户 / 追问」在无人值守轮次会停下或蒸发；`03-dialogue-expert.md:623` 速记与 :44（G129 已补）同句。
+- `publish-douyin.md:198`「`-1`/`Infinity` → 停，报人」在自互动环节，照 `05-OPS.md` 无人值守本就跳过自互动，需写明落点；`01b-script-drafting.md:125`、`02-script-doctor.md:84`、`05-handoff-output.md:560`、`video-storyboard/SKILL.md:18` 各缺一处分支。
+- `01b-startup-triggers.md` 三处追问与 `02-startup-workflow.md` 两处追问/拒绝无默认兜底；`ops-direction/SKILL.md` 修订同意与冷启动内容形式 grilling 三处、`ops-review/SKILL.md` 规则升 `active` / 删规则两处未写无人值守时怎么记。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/SKILL.md`：5 处补无人值守分支（能力门报人停 `draft`；阶段告知与模板告知写 `direction.md` / memory / 汇报；信息不足不追问、严重矛盾停 `draft`；任务已确认后追问改暂定并写回）。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/03-dialogue-expert.md:623`：补与 :44 同款分支。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-douyin.md:198`：补「无人值守照 `../../../rules/05-OPS.md`「没人在看就不做」跳过自互动，写 `--note` 与 memory 和轮次汇报」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-script-drafting.md:125`、`02-script-doctor.md:84`、`05-handoff-output.md:560`、`agent-templates/sino/.claude/skills/video-storyboard/SKILL.md:18`：各补对应分支。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/01b-startup-triggers.md:180/:227/:287`、`02-startup-workflow.md:100/:162`：追问类补「不追问按 1.4 默认值继续 / 停 `draft` 写 memory 与轮次汇报」。
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md:36/:63/:150`、`ops-review/SKILL.md:192/:762`：点头类补「无人值守不改 `active` / 不升不删，只写提案进 memory 与轮次汇报」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G130 describe（3 个用例，共 17 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 329/329 通过。
+
+**残留**：无。
+
+### G131 · 06-core-format 图号确认 + 04 能力门报人 2 处镜像漏补 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「继续检查所有矛盾点，自行修复，按照你的建议，最后给我结果即可」（自主模式，按推荐项自定落地）。
+
+**为什么**：
+- `06-core-format.md:274` 的「发现图号混用时先修正或提示用户确认」与 G129 刚补的 `06-seedance2-adapter.md:94` 是同一规则的正文/适配器两份拷贝，只补一份会留下矛盾。
+- `04-ai-video-storyboard.md:55`「等按能力门停下报人」与同文件 :53 画幅报人（G118 已补）同段相邻，`:224` 自检项也引用此处。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/06-core-format.md:274`：「提示用户确认」后补「（无人值守轮次没有人可确认：先自行修正，修不好就停在 `draft`，把混用的编号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- `agent-templates/sino/.claude/skills/script-writing-studio/references/04-ai-video-storyboard.md:55`：「停下报人」后补「（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）」。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G131 describe（1 个用例，2 条断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 330/330 通过。
+
+**残留**：无。

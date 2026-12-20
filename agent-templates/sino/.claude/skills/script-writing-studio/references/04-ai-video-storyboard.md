@@ -38,7 +38,7 @@
 
 ### 模型能力硬前置（进入分镜前必读）
 
-分镜不是纯创作，**每一段都必须能喂给当前选定的视频模型**。进入 Phase 0 前先读 `../ops-produce/references/model-capability-gate.md`，执行：
+分镜不是纯创作，**每一段都必须能喂给当前选定的视频模型**。进入 Phase 0 前先读 `../../ops-produce/references/model-capability-gate.md`，执行：
 
 ```bash
 hamuna vc status --json
@@ -50,9 +50,9 @@ hamuna vc models --kind video --json
 1. **参考资产数量与类型**：`capabilities.refs`（`image` / 其他类型的 `on`、`max`）与 `capabilities.ops`。单组 / 单任务使用的参考资产总数 ≤ 模型 `max`，只使用 `on === true` 的类型；`on !== true` 则该类型按 0 处理。资产多于上限时，按「当前段必需 / 低风险转文字 / 拆到下一组」处理，不超限硬塞。
 2. **秒数生成范围**：`capabilities.params.duration`（`min` / `max` / `default` / `open`）。`建议时长` 和每镜 `durationSec` 必须落在 `[min, max]`；`open === false` 时只能写 `default` 并标注固定时长；超 `max` 必须拆成多个连续单元（用段末状态承接），低于 `min` 合并或延长。
 3. **是否支持多镜 / prompt 上限**：`capabilities.prompt_format` 存在才可一段多镜；不存在则一个任务一个镜头，多镜用 `hamuna media concat` 拼接。prompt 字数 ≤ `prompt.max_length`。
-4. **画幅**：`topic.formAspect` 必须是模型参数选项支持的画幅；不支持就停下报人，不推断、不回退平台默认。
+4. **画幅**：`topic.formAspect` 必须是模型参数选项支持的画幅；不支持就停下报人（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不推断、不回退平台默认。
 
-能力快照（选定 `videoModel` / 参考资产类型与上限 / 秒数范围 / `prompt_format` / 画幅）贴进 `ops/assets/<assetId>/direction.md` 或每个大分镜前置单元；模型未连接、缺 `duration` 区间、`videoModel === null` 多模型（按最严交集，见能力门）等按能力门停下报人。**模型能力优先于本文件与 06 适配器里的 Seedance 默认 4-15 秒 / 9 张图口径**：只有当前模型实际具备该能力时才按该口径写。
+能力快照（选定 `videoModel` / 参考资产类型与上限 / 秒数范围 / `prompt_format` / 画幅）贴进 `ops/assets/<assetId>/direction.md` 或每个大分镜前置单元；模型未连接、缺 `duration` 区间、`videoModel === null` 多模型（按最严交集，见能力门）等按能力门停下报人（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。**模型能力优先于本文件与 06 适配器里的 Seedance 默认 4-15 秒 / 9 张图口径**：只有当前模型实际具备该能力时才按该口径写。
 
 ---
 
@@ -186,7 +186,7 @@ ____
 
 ## 7. 通用后缀
 
-通用后缀由剧本类型、平台、资产风格和当前段功能反推，不预设固定档位。用户没有给后缀时，可以先询问一次；如果用户要直接继续，按项目合理生成暂定后缀。
+通用后缀由剧本类型、平台、资产风格和当前段功能反推，不预设固定档位。用户没有给后缀时，可以先询问一次；如果用户要直接继续，按项目合理生成暂定后缀（无人值守轮次没有人可问：不询问，按剧本合理生成暂定后缀并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。
 
 如果上游资产库已有 `ST/CL/NP`，通用后缀优先继承它们；如果当前分镜光影与 `CL` 冲突，以当前真实光源和剧情时段为准，只保留项目风格的质感、反差、颗粒/渲染媒介和风格禁止项。
 

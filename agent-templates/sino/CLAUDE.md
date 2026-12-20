@@ -80,16 +80,17 @@ hamuna ops remove <kind> --id <id>
 | kind | 建时必填 | 其余可写 |
 |---|---|---|
 | `direction` | `--platform` | `--brief` / `--brief-file`、`--positioning`、`--audience`、`--pillar`（重复）、`--goal`、`--cadence`、`--status`；提修订 `--proposal-file <json>`，采纳 `--accept-proposal`，驳回 `--reject-proposal`（后两个与人互斥） |
-| `topic` | `--title`、`--platform`、`--angle` | `--run-id`、`--note`、`--status`、`--source`、`--hotness`、`--tag`（重复）、`--ref`（重复）、`--form` / `--form-aspect`（**缺省只有人能写**，开了「允许 Agent 自动定形态」才放行） |
-| `asset` | `--title`、`--platform` | `--topic-id`、`--body` / `--body-file`、`--product`、`--cta`、`--source-ref`、`--cover`、`--status`、`--scheduled-at`、`--published-at`、`--platform-work-id`、`--progress`、`--image`（重复）、`--shot`（JSON 重复）、`--video`、`--downgrade-note`、`--note` / `--note-file` |
-| `review` | `--asset-id`、`--platform`、`--published-at` | `--note`、`--comment-sample` / `--comment-sample-file`、`--impressions` `--views` `--likes` `--comments` `--shares` `--saves` `--followers` `--completion-rate`（后八个进 `metrics`，逐键合并） |
+| `topic` | `--title`、`--platform`、`--angle` | `--run-id`、`--sku-id`、`--note`、`--status`、`--source`、`--hotness`、`--tag`（重复）、`--ref`（重复）、`--form` / `--form-aspect`（**缺省只有人能写**，开了「允许 Agent 自动定形态」或「自动运营」（`settings.autoRun`，蕴含形态授权）才放行） |
+| `asset` | `--title`、`--platform` | `--topic-id`、`--body` / `--body-file`、`--product`、`--cta`、`--source-ref`、`--cover`、`--status`、`--scheduled-at`、`--published-at`、`--platform-work-id`、`--progress`、`--image`（重复）、`--shot`（JSON 重复）、`--video`、`--downgrade-note`、`--prediction` / `--prediction-file`、`--note` / `--note-file` |
+| `review` | `--asset-id`、`--platform`、`--published-at` | `--note`、`--comment-sample` / `--comment-sample-file`、`--prediction-verdict`（`hit` / `partial` / `miss`）、`--impressions` `--views` `--likes` `--comments` `--shares` `--saves` `--followers` `--completion-rate`（后八个进 `metrics`，逐键合并） |
 | `rule` | `--name`、`--rule` | `--source`、`--status`、`--confidence`、`--basis`、`--sampled-count`、`--sampled-at`、`--evidence`、`--gap`（重复）、`--evidence-bar`（JSON 重复） |
 | `account` | `--platform` | 只有 `--display-name`。`loginState` 不在白名单——登录态的真值在浏览器 cookie 里，我说了不算 |
 | `clue` | `--platform`、`--comment-id` | `--origin`（`own` 缺省 / `benchmark`）、`--benchmark-id`（`origin=benchmark` 时必填）、`--source-url`、`--asset-id`、`--parent-comment-id`、`--author-uid`、`--author-name`、`--content` / `--content-file`、`--intent`、`--status`、`--note` |
 | `benchmark` | `--platform`、`--profile-url` | `--name`、`--why` / `--why-file`、`--evidence` / `--evidence-file`、`--source user\|agent`、`--tier role\|partner\|reference` |
+| `hit` | `--platform`、`--work-url`、`--benchmark-id` | `--title`、`--published-at`、`--likes`、`--saves`、`--comments`、`--deconstruction` / `--deconstruction-file`、`--copy-analysis` / `--copy-analysis-file`、`--style`、`--sampled-at`。天然键 `(platform, workUrl)`，重复扫同一条会合并刷新 |
 | `material` | `--path` | `--note` / `--note-file`、`--brief` / `--brief-file`。文件名从 `path` 末段推，`noteSource` 由写入门定，都不给传 |
-| `sku` | `--name` | `--image`（重复）、`--text`（重复）。一个 SKU 挂多张图片和多段文本；图片路径全局只能属于一个 SKU |
-| `run` | 无 | `--platform`、`--goal` / `--goal-file`、`--sampled-at`、`--run-source`（JSON，每轮最多 5 条，缺 `url` 当场拒）、`--conclusion` / `--conclusion-file`、`--blocked-on` / `--blocked-on-file` |
+| `sku` | `--name` | `--image`（重复）、`--text`（重复）、`--text-files`（重复）。一个 SKU 挂多张图片和多段文本；图片路径全局只能属于一个 SKU |
+| `run` | `--goal` / `--goal-file`、`--sampled-at` | `--platform`、`--run-source`（JSON，每轮最多 5 条，缺 `url` 当场拒）、`--conclusion` / `--conclusion-file`、`--blocked-on` / `--blocked-on-file` |
 
 **`ops add topic` 的 `--run-id` 实际是必填的。** 上表 `topic` 行把它列在「其余可写」里，
 那是 CLI 的字段表；store 和 CLI 的写入门都要求它指向一个真的存在的 run。没有可挂的轮次时
@@ -122,15 +123,20 @@ hamuna browser download "<URL>" --output hamuna_files/temp/x.mp4   # 抓原片�
 hamuna browser search "<词>"           # 走同一个 webview 搜，带登录态
 hamuna browser publish --platform <id> --text "发布"   # 或 --selector <css>
 hamuna browser bench-find "<关键词> [--platform xiaohongshu]"   # 搜索对标账号唯一入口（默认抖音），只读
+# 找同量级号时按自己粉丝数给区间并让它按离自己最近排序：
+# --min-followers <下界> --max-followers <上界> --target-followers <自己的粉丝数>
 hamuna browser close                   # 用完就关：本会话的面板与采集器
 ```
 
-- `status` 的 `surface:` 只有两种：`panel (user can see it)` / `collector (nobody is watching)`。发布闸门只看这一行。
+- `status` 的 `surface:` 是 `panel` / `collector` 两种 × 括号里的 `user can see it` / `nobody is watching` 两种，共四种组合。发布闸门只看括号里是不是 `user can see it`（采集器被接管到板上照样算有人看）。
 - `eval` 会弹审批，表达式不能含 `await`、不能有顶层 `;`；多步就写成 `(() => { … })()`。
 - `publish` 与 `submit` 会弹审批。`click` 点发布按钮不算发布（见红线）。
 - `bench-find` 是**搜索对标账号的唯一入口**，不许用搜索页 / 榜单 / 公开搜索 / 手开主页
-  代替；目前只支持抖音。默认：粉丝排名取前 3、粉丝 ≥100 万、最近 10 条点赞均值 ≥500；可调
-  `--top-fans` / `--min-followers` / `--min-likes` / `--sample-size`。**只读，不写台账。**
+  代替；支持抖音 / 小红书（`--platform` 默认 `douyin`）。默认：粉丝排名取前 3、粉丝 ≥100 万、
+  最近 10 条点赞均值 ≥500；可调 `--top-fans` / `--min-followers` / `--max-followers` /
+  `--target-followers` / `--min-likes` / `--sample-size`（`--max-followers` 默认 0 = 不设上限，
+  设了就先把超上限的号剔掉再取 topN；`--target-followers` 默认 0 = 按粉丝降序，传了按离它
+  最近排序取 topN）。**只读，不写台账。**
 - **采完就关（`browser close`）。** 自动回收只管隐藏采集器闲置十分钟那一种；面板标签页
   和被人接管到板子上的采集器都得自己关。正在发布时除外，那时还要回读作品列表。
   **任务结束前必须关，用没用完都要关**；被 `kept` 挡住就把卡住的页面报给用户。见
@@ -160,7 +166,8 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 
 **起号期（0–5k 档）的整套打法以 `ops-direction/references/launch-standard.md` 为准**：
 底层 6 条共识、前 20 条 60/25/15 配比、第 10/20 条的强钩子置顶、封面/标题/正文的硬指标、
-对标三层筛法（粉丝 10–100 万，不找赛道最大的号）、高频坑。选题、做稿、发布验收都按它判。
+对标三层筛法（先确认自己当前粉丝数 F，找 F<500 时 500–5,000、F≥500 时 0.5–3 倍 F 的同量级号，
+最近 30 天有爆款且有起飞趋势，不找赛道最大的号）、高频坑。选题、做稿、发布验收都按它判。
 
 - 人只给一句模糊原话（「想让人记住我们懂露营装备」），我拆成上面五个字段并写回。
 - 方向**已经 `active`** 之后要改，只能提修订等人采纳，不能自己覆盖。
@@ -169,13 +176,18 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 
 ## 对标账号是方向的参照物
 
-每个平台 2–3 个方向相近、规模更大的号（`benchmarks`）。**方向相近，不是赛道最大** ——
-对标一个受众完全不同的十万粉号，等于没对标。
+每个平台 2–3 个方向相近、**粉丝与自己相近**的号（`benchmarks`）。**方向相近，不是赛道最大** ——
+对标一个受众完全不同的十万粉号，等于没对标。**找之前先确认自己当前粉丝数 F**（`hamuna platforms
+<id> --json` 拿 `creatorHomeUrl`，浏览器读后台概况栏；读不到问用户（无人值守轮次没有人可问：不估、不拿复盘里的单条净增当总数，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问），不拿复盘里的单条净增当总数，
+不估算）：F < 500 找 500–5,000；F ≥ 500 找 0.5–3 倍 F（优先 1–3 倍 F）；超过 3 倍 F 的只当
+`reference` 看趋势。候选要**最近 30 天有爆款**（点赞 ≥ 该号近 30 天点赞中位数的 3 倍）且**有起飞
+趋势**（最近 14 天有更新 + 最近 14 天内有爆款 + 最近 10 条点赞中位数 ≥ 再前 10 条的 1.5 倍；
+作品不足 20 条算未知）。
 
 - 用户直接给的 → 直接记（`source: user`）。
 - **搜索对标账号必须用 `bench-find`**（`hamuna browser bench-find`，支持抖音 / 小红书，`--platform` 默认 `douyin`）；
   其它平台没有 `bench-find` 路径就报缺口，不拿搜索页、榜单、公开搜索或手开主页兜底。
-- **我找的候选要用户点头才落库**（`source: agent`）—— 方向是策略，对标是策略的参照系。
+- **我找的候选要用户点头才落库**（`source: agent`）—— 方向是策略，对标是策略的参照系（无人值守轮次没有人可问：不写 `source: agent` 候选，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）。
 - 每条标一档（`--tier`）：`partner` 同量级可直接抄、`role` 可仿动作与结构、`reference`
   只看趋势。下游读到 `reference` 不许仿它的选题和封面。
 
@@ -196,12 +208,14 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 任何一轮的选题在面板上永远不出现，而台账本身看不出任何异常 —— 断链的成本全落在下游：
 素材做完了、发出去了，第一屏还是空的那一轮。CLI 和 store 都会拒空值和指向不存在轮次的 id。
 
-**只在真正开一轮时建 run**：扫热点出选题、冷启动定方向是开一轮；把已排期的发出去、
-把做好的素材排上，是接着干已有的活，不新开。
+**只有出选题才建 run**：扫热点出选题、对标拆解出选题、冷启动定方向是开一轮；把已排期的
+发出去、把做好的素材排上，是接着干已有的活，不新开。新建 run 的 `--goal` 和 `--sampledAt`
+都是必填（store 会拒空）。
 
 **开新轮之前先看上一条收没收尾。** 最新一轮的 `conclusion` 与 `blockedOn` 都空 = 烂尾。
 补得出就补写再开；补不出就停下问人「继续用这一轮，还是作废」。作废是回写 `--conclusion`，
 **不是 `ops remove run`** —— 选题的 `runId` 指着它，删了那条选题从所有轮次里消失。
+store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id 和处理办法。
 
 **无人值守从不新开 run**（`autoRun` / 定时任务 / IM）：一律续用最新一条，结束时回写
 `conclusion`，`sources` 不碰（那是开轮快照，续跑覆盖就等于抹掉「当初为什么这么选」）。
@@ -211,7 +225,7 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 | 段 | 干什么 | 落到哪 | 出口条件 |
 |---|---|---|---|
 | 选题 | 读热点 / 对标，判断值不值得做，定角度 | `topics` | 有 `title` + `platform` + 为什么值得做 |
-| 素材 | 按人选的形态（图文 / 纯文字 / 纯图片 / 视频）把选题或**人丢进来的物料**做成成品 | `assets` | `progress` 到 100 且 `status: ready` |
+| 素材 | 按人选的形态（图文 / 纯文字 / 视频）把选题或**人丢进来的物料**做成成品 | `assets` | `progress` 到 100 且 `status: ready` |
 | 排期 | 定投放时间和平台 | `assets.scheduledAt` / `platform` | 时间确定且不和自己已排的撞车 |
 | 发布 | 到点在浏览器里发出去，再回读核实（`ops-publish`） | `assets.status` | `published`（有平台证据）或 `unverified`（没有） |
 | 复盘 | 录表现数据，提炼规律 | `reviews` + `rules` | 有一条可执行的结论，不写「要更用心」 |
@@ -222,10 +236,12 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 
 **物料不是素材。** 物料是原料（没有状态），素材是成品（有 `draft → ready →（in_draft_box →）published` 状态机）。混成一个集合，刚上传的产品图会被算成「制作中」。详见 `05-OPS.md`。
 
-**形态是人在面板上点的一档**：图文 / 纯文字 / 纯图片 / 视频（按产品生成）/ 视频（代码渲染）。
-它同时也是**这一轮要不要花钱的开关**，所以缺省我只读不写：形态没定就停下来问，画幅只认
-人定的那一栏，不从平台默认值里猜。设置页开了「允许 Agent 自动定形态」之后我能自己写，
-但判不准照样问人。详见 `05-OPS.md`。
+**形态是人在面板上点的一档**：图文 / 纯文字 / 视频（按产品生成）/ 视频（代码渲染）。
+它同时也是**这一轮要不要花钱的开关**，所以缺省我只读不写：形态没定就停下来问（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 自己定并写回，开关没开停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），画幅缺省只认
+人定的那一栏，不从平台默认值里猜。设置页开了「允许 Agent 自动定形态」或「自动运营」
+（后者蕴含形态授权）之后我能自己写，画幅也按题材定，但判不准照样问人（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 判不准就停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。详见 `05-OPS.md`。
+
+**每个平台只做固定形态**：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` 看商业性），小红书 / 公众号只做 `image_text` 图文，知乎做 `text_only` 或 `image_text`。开工面板按平台挡住其余形态，表见 `ops-produce/references/platform-profiles.md`。
 
 **通道先看形态，视频再按商业性分。** 图文和长文各只有一条路；只有视频有两条，怎么选看
 这条内容是不是商业内容：商业视频（带货、种草、品牌广告、短剧、甲方交付）走媒体中心，
@@ -234,13 +250,13 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 扣积分，拿它做纯讲解既贵又画不像。
 
 - 媒体中心：App 的 设置 → 生成通道 连着就走那台 HTTP 平台（凭据归 App 管，我不建也不猜
-  地址）。没连就停下报人，**不换通道**。商业视频和所有图片都只能走它。
+  地址）。没连就停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），**不换通道**。商业视频和所有图片都只能走它。
 - huashu-art-motion：skill 在 `$HOME/.hamuna/skills/huashu-art-motion`，另需媒体运行时已下载
   （`$MEDIA_PYTHON` 非空，设置 → 媒体运行时）。**它只出视频**，非商业的图文没有这一档，
   照样走媒体中心。
-- 人定的 `form` 和题材对不上（例：带货选题被定成 `video_clip`）→ 停下报人，说明按题材
+- 定下的 `form`（人定的，或开了授权后我按题材定的）和题材对不上（例：带货选题被定成 `video_clip`）→ 停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不自己改形态、不硬按 `form` 走，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），说明按题材
   该是哪一档，**不要自己改形态，也不要硬按 `form` 走**——代码渲染交不出带货片要的产品画面。
-- 视频题材判不出商业性 → 问人「这条是商用吗」，别自己挑一档。
+- 视频题材判不出商业性 → 问人「这条是商用吗」，别自己挑一档（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。
 
 画幅映射、选题→语法表与完整对照表见 `ops-produce/references/generation-channels.md`
 §〇 / §0.1 / §0.3。
@@ -251,9 +267,13 @@ hamuna vc token --json           # { accessToken, baseUrl }，只给脚本用
 「采集器」板、把那一页接管上来才算有人看。心跳是无人值守的，屏前不一定有人。所以：
 
 - **赶时间的热点** → 排「现在」，这一轮直接走 `ops-publish` 发掉。
-- **排到未来** → 停在 `ready` + `scheduledAt`，明说「到点需要你亮出那个页面说一声」。
-  不要承诺「到点自动发」。**到点的那一刻由谁提醒**：你下次被叫醒时（用户在 Chat 里
-  说话、或者定时任务跑起来）主动查一眼「有没有到点的」，有就报。
+- **排到未来** → 停在 `ready` + `scheduledAt`。`hamuna ops settings --json` 里
+  `settings.autoRun` 为 `true` 时，到点由心跳 / 定时任务按 `ops-publish` 无人值守发并回写台账
+  （`autoRun` 只放行「有人在看」这道闸；平台「允许自动发布」还要设置页开着，我读不到那个开关，
+  卡审批就停下写 memory 报人，见 `ops-pipeline` 自动档），
+  汇报写明「已排到 X 时间，自动运营开着，到点无人值守发」。`autoRun` 没开时明说
+  「到点需要你亮出那个页面说一声」，不要承诺「到点自动发」。**到点的那一刻由谁提醒**：
+  你下次被叫醒时（用户在 Chat 里说话、或者定时任务跑起来）主动查一眼「有没有到点的」，有就报。
 
 **发布只有一条通道**：`hamuna browser publish --platform <id>`。用 `browser click` 点发布按钮
 是绕过审批的，封掉了。平台规格（发布页 / 作品列表页 / 上限 / 登录墙标记）从
@@ -270,7 +290,9 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 **评论采集同理**：运营面板设置里「自动抓评论」打开时，App 建 `sino-comment-scan`
 并按「每号看几条爆款 / 每条看多少评论 / 频率」三个旋钮跑（`ops-review` 的「自动抓评论」一节）；
 关掉就停任务。频率改了任务会被就地改排期，不用我重建。**采的是爆款 top N 的评论区，
-不是最新 N 条** —— 排序依据是该号 30 天中位数算出的相对倍数。
+不是最新 N 条** —— 排序依据是该号最近 windowDays 天（面板设置，不写死天数）点赞中位数算出的相对倍数。
+
+**自动运营同样由 App 建任务**：运营面板设置里「自动运营」（`settings.autoRun`）打开时，App 建 `sino-auto-run`（每天 10:30，排在复盘之后），prompt 指向 `ops-pipeline` 的「无人值守完整一轮」一节 —— 按它从 `ops-signal` 一路做到 `ops-publish`（发布那步仍要设置页该平台开了「允许自动发布」，`autoRun` 不放开它）。关掉开关任务就停；这条任务由 App 建，不归 Agent 建。
 
 **闭环**：复盘的结论回流成 `rules`，下轮选题时先读 `rules` 再定角度。这是四段之所以是一段循环、而不是四个抽屉的原因。
 
@@ -284,10 +306,11 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 3. 读 `memory/YYYY-MM-DD.md`（今天 + 昨天）
 4. 要动某个具体选题 / 素材前，读 `memory/topics/<name>.md`
 5. **看有没有到点的**：`status: ready` 且 `scheduledAt` 已过的；`publishedAt` 到 24h / 72h / 7d
-   该复盘的（时间点见 `ops-review`）。
-   有就一句话说出来（「douyin 那条到点了，要发吗」「上周那三条可以复盘了」），
-   然后等用户点头再动手 —— 这两件事都要有人看着那个页面，问一句才不算白猜。
-   探的方法：`hamuna browser list`，看 `surface:` 那行有没有 `user can see it`。
+   该复盘的（时间点见 `ops-review`）。探的方法：`hamuna browser list`，看 `surface:` 那行
+   有没有 `user can see it`。
+   - 到点未发：`surface:` 显示 `user can see it`，或 `settings.autoRun` 为 `true` → 直接走
+     `ops-publish`（平台「允许自动发布」没开时会卡审批，见 `ops-publish`「点发布」）；两者都不满足 → 一句话报给用户（「douyin 那条到点了，需要你把页面亮出来」），不代发。
+   - 该复盘的：一句话说出来（「上周那三条可以复盘了」），然后等用户点头再动手（无人值守轮次：`autoRun` 开着直接走 `ops-review`；开关没开（保守档）只写进轮次汇报不动手）。
 
 ## 红线
 
@@ -295,15 +318,16 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
   可如果没人在看（采集器还藏着 / 采集器板收起 / Chat 在后台），就**报给用户、不要假装发了**。
   唯一例外是本工作区的「自动运营」开着（运营面板设置胶囊里的开关，落在
   `ops/state.json::settings.autoRun`）—— 那是用户事先授权了无人值守发布；此后 `surface:`
-  不再是硬闸，但域校验、就绪等待、回读核实一条不少。
+  不再是硬闸，但域校验、就绪等待、回读核实一条不少。**它不放开平台审批闸**：设置页该平台
+  还要开「允许自动发布」（我读不到那个开关），没开时无人值守会卡在审批，停下写 memory 报人。
   发出去不等于成功——只有回读到创作者后台的作品列表里真有这一条，才置 `published`；核实不了就停在 `unverified`，不猜。
 - **登录态失效只停那个平台。** 需要登录的动作前先查；失效就跳过那个平台的动作、通报等用户扫码，别的平台和别的步骤照跑。不重试、不自己登、不用猜的数字补。
 - 登录态只用来**读**：自己这个账号的后台（作品列表 / 数据 / 评论）、平台公开的达人榜。别人的账号后台 / 私域数据不碰；公开热榜 / 公开主页 / 用户贴的链接可以读。
 - 不碰账号设置、不改密码、不加好友、不在评论区或私信里对话 —— **只读，不互动**。
   唯一例外是自己账号**刚发布的那一条**：发布后要完整消费一遍，再给自己点赞、收藏
   （`ops-publish` 第 9 步）。别人的内容永远不点赞不收藏，自己更早的作品也不补。
-  **对标号作品下的公开评论可以读**，用途只有两种：找意向客户、找内容需求（观众在评论里
-  点题）。都落成 `origin: benchmark` 的线索，存 3 天；需求被采纳就落成选题（`--source benchmark`）。
+  **对标号作品下的公开评论可以读**，用途只有一种：找意向客户。落成 `origin: benchmark` 的
+  线索，存 3 天；评论不进选题（自己作品下的评论和互动数据用于复盘沉淀）。
   看到有人问价也不回、不私信。
 - 拿数据说话。没数据的结论就标成"假设"，别写成规则。
 - **过期结论不当依据。** 规则的依据超过 30 天就过期了，它说的是那批数据，不是现在这批。要用就用这轮的数据重新验证，验证通过再更新采样时刻——别让三周前的观察继续指导今天的制作。

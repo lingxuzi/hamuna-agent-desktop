@@ -227,6 +227,31 @@ describe('sino 方法论文件的出处', () => {
     expect(heartbeat).toMatch(/没人在看|nobody is watching/);
   });
 
+  it('排期形态口径只指向 platform-profiles，不再带过期的平台表（G57）', () => {
+    // 旧表说 video_clip 没通道、video_aigc 只有抖音、text_only 七个平台都收，
+    // 与 2026-12-19 拍板的固定形态（抖音/快手/视频号/B站只做视频，小红书/公众号只做
+    // image_text，知乎 text_only/image_text）直接打架。排期按旧表放行，到发布页才发现
+    // 平台不收这种形态，一轮白做。倾向来自冷启动逐平台 grilling（G53），不能另立一套口径。
+    const schedule = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    expect(schedule).toContain('platform-profiles.md');
+    expect(schedule).toContain('hamuna platforms <id> --json');
+    expect(schedule).toContain('各平台内容形式倾向');
+    expect(schedule).not.toMatch(/目前只有抖音/);
+    expect(schedule).not.toMatch(/video_clip` 已经没有制作通道/);
+    expect(schedule).not.toMatch(/\| `image_text` \| `image-text` \| 除知乎外的六个 \|/);
+  });
+
+  it('公众号 HTML 分支挂在 image_text，不在 text_only 下（G57）', () => {
+    // wechat-mp 只做 image_text；分支挂在 text_only 会让模型按文字分支找公众号排版，
+    // 或把公众号稿写成纯文字再做图文，链路自相矛盾。image_only 已删，三段按顺序分段断言。
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    const imageText = skill.slice(skill.indexOf('### `image_text`'), skill.indexOf('### `text_only`'));
+    const textOnly = skill.slice(skill.indexOf('### `text_only`'), skill.indexOf('### `video_aigc`'));
+    expect(imageText).toContain('wechat-mp-article.md');
+    expect(imageText).toContain('wechat_html.mjs');
+    expect(textOnly).not.toContain('wechat-mp');
+  });
+
   it('视觉导演守住 sino 的两条硬约束 —— 不推画幅、不锁模型', () => {
     // 从 Beav 搬封面/分镜方法论时，最容易连它的实现假设一起搬：
     // (1) 按平台给默认画幅（小红书 3:4 / 抖音 9:16）。sino 的画幅**只有** formAspect 一个来源，
@@ -248,7 +273,7 @@ describe('sino 方法论文件的出处', () => {
     const body = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(body).toMatch(/预览硬门/);
     expect(body).toMatch(/分镜拼图/);
-    expect(body).toMatch(/15 秒/);
+    expect(body).toMatch(/capabilities\.params\.duration\.max/);
   });
 
   it('爆款卡片必须同时写「可借」和「不可借」—— 只写可借等于教人照搬', () => {
@@ -300,7 +325,7 @@ describe('sino 方法论文件的出处', () => {
     expect(body).toMatch(/全部落 `hamuna ops add rule --source benchmark`/);
     expect(body).toMatch(/不新开集合/);
     expect(body).not.toMatch(/ops add (persona|mindset)/);
-    // 评论文字不进这一层 —— 它只有获客 / 需求两种用途。
+    // 评论文字不进这一层 —— 自己作品的评论只复盘，对标评论只找获客线索。
     expect(body).toMatch(/评论一个字都不进/);
     // 视频口播优先于 desc：抖音视频 desc 只有 1–3 句，观点在音频里。
     expect(body).toMatch(/口播逐字稿是这一层的首选原料/);
@@ -399,12 +424,14 @@ describe('sino 方法论文件的出处', () => {
       'utf8',
     );
     expect(body).toMatch(/不许填进 `--hotness`/);
-    // 需求**线索**只有一个来源：观众在我们自己作品下面说的话。对标号作品的评论区
-    // 只用来找意向客户（`origin: benchmark`，存 3 天），不能拿它当题材需求 ——
-    // 那是别人的受众在别人的选题下说的话。
-    // 2026-12-09 起需求**验证**另走一条路（目标平台之外的公开检索），两者不许合并。
-    expect(body).toMatch(/需求线索只从观众在自己作品下面说的话里出/);
+    // 2026-12-19 拍板：评论不进选题。自己作品的评论与互动数据只用于复盘沉淀，
+    // 对标号作品的评论只用来找获客线索（`origin: benchmark`，存 3 天）。
+    // 需求**验证**另走公开渠道取证，**平台内外都可以**，两者不许合并。
+    expect(body).toMatch(/评论不进选题/);
+    expect(body).toMatch(/自己作品下的评论内容和互动数据只用于复盘沉淀/);
+    expect(body).toMatch(/对标号作品下的评论只用来找获客线索/);
     expect(body).toMatch(/需求\*\*验证\*\*/);
+    expect(body).toMatch(/平台内外都可以取证/);
   });
 
   it('选题先归并低相关方向，再逐方向搜痛点', () => {
@@ -503,13 +530,16 @@ describe('sino 方法论文件的出处', () => {
     // 四档门（高 / 中 / 低 / 无）不许作为「判据表」回来 —— 它只允许出现在复盘那段历史里。
     expect(riding).not.toMatch(/^\| 关联度 \| 判据 \|/m);
     // SKILL.md 的硬门表也必须同步：关联度不许再占一行。
-    // 2026-12-09 起硬门是四道：第 1 道「需求」（H9）。关联度仍不许占一行 ——
+    // 2026-12-19 起硬门是五道：第 5 道「连载挂钩」（G56）。关联度仍不许占一行 ——
     // 需求门问的是「有没有证据证明有人在等」，和「这条热点跟我们像不像」不是一回事。
     const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
-    expect(topic).toMatch(/四道硬门/);
-    expect(topic).not.toMatch(/三道硬门/);
+    expect(topic).toMatch(/五道硬门/);
+    expect(topic).not.toMatch(/四道硬门|三道硬门/);
     expect(topic).toMatch(/需求门：先证明有人在等这条内容/);
-    expect(topic).toMatch(/证据不取自目标发布平台/);
+    // 2026-12-19 拍板：平台证据可以用，站外证据也可以。
+    expect(topic).toMatch(/平台证据可以用，站外证据也可以/);
+    expect(topic).toMatch(/至少一条仍须是用户原话/);
+    expect(topic).not.toMatch(/证据不取自目标发布平台/);
     expect(topic).toMatch(/关联度不是门，是排序维度/);
   });
 
@@ -779,8 +809,8 @@ describe('sino 方法论文件的出处', () => {
     expect(workflow).toContain('prompt_format');
     expect(workflow).toContain('hamuna media concat');
     expect(workflow).toContain('estimatedDurationSec');
-    expect(workflow).toContain('aspectRatio');
     expect(workflow).toContain('formAspect');
+    expect(workflow).not.toContain('aspectRatio');
     expect(workflow).toContain('图 N：<角色>');
     expect(workflow).toContain('不调用付费生成');
     expect(workflow).toContain('对白总字数「目标时长秒数 × 6 字/秒」是');
@@ -857,8 +887,9 @@ describe('sino 方法论文件的出处', () => {
       join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'),
       'utf8',
     );
-    // 到上限后的三个兜底选项，缺一个 Agent 就会自己发明第四个（通常是"降级发布"）。
-    for (const escape of ['放弃这条选题', '换形态做', '人工改写后重跑']) {
+    // 到上限后的兜底选项，缺一个 Agent 就会自己发明第四个（通常是"降级发布"）。
+    // 换形态只限平台允许的形态之间（G62 删掉了跨形态 video_aigc → image_text）。
+    for (const escape of ['放弃这条选题', '换形态', '人工改写后重跑']) {
       expect(gate, escape).toContain(escape);
     }
     // 「删掉不过的项假装通过」是最隐蔽的失败形状，必须明文禁掉。
@@ -877,8 +908,11 @@ describe('sino 方法论文件的出处', () => {
     );
     // 参考图必须真的传进去，不能只在 prompt 里描写 —— 这是"结合真实资产"的落点。
     expect(channels).toMatch(/参考图必须真的传进去/);
-    // 不许自己降级形态：用户以为拿到视频、实际拿到图文，比直接失败更坏。
-    expect(channels).toMatch(/降级只能由人决定/);
+    // 不许自己换形态：用户以为拿到视频、实际拿到图文，比直接失败更坏。
+    // 换形态也只在同平台允许的形态之间，视频平台不能降成图文（G62 / G63）。
+    expect(channels).toContain('换形态不能自己定');
+    expect(channels).toContain('跨平台的固定形态之间不能降级');
+    expect(channels).not.toContain('退回 `image_text`');
     // 素材 id 与路径不能混：传路径进去，后端按「素材不存在」拒，报错长得像
     // 「模型不支持参考图」，接着就会被误判成「只能文生视频」。
     expect(channels).toMatch(/路径和 id 不能混/);
@@ -994,9 +1028,11 @@ describe('sino 方法论文件的出处', () => {
     expect(channels).toMatch(/同一个键重发|同一个键重复提交/);
     // 拼接动词要写明，且把「会拒」的两条（宽高比 / 音轨全有全无）一起写出来 ——
     // 只给命令不给约束，Agent 拼一次被拒后才回头重生成，那批积分白烧。
+    // 2026-12-20 G68 裁决：音轨统一「全有」—— 默认全部带音轨（agnes 自带 / seedance 传
+    // generate_audio=true），不再允许「全无」这一档（旧文把「都走 agnes」错归为全无）。
     expect(channels).toMatch(/hamuna media concat/);
     expect(channels).toMatch(/宽高比必须一致/);
-    expect(channels).toMatch(/音轨必须全有或全无/);
+    expect(channels).toMatch(/音轨统一全有/);
     // 通道靠 `hamuna vc` 收口，不是文档里一段段 curl：解析 JSON 要 jq，Windows 默认没有，
     // 而红线是不依赖用户系统装的运行时。文档里留裸 curl 示例，Agent 就会照着抄。
     // 2026-12-13 之前这里是附带脚本 `video-canvas.mjs` 直连平台 API —— 那条旁路
@@ -1119,8 +1155,8 @@ describe('sino 方法论文件的出处', () => {
       'utf8',
     );
     expect(channels).toMatch(/## 〇、先判形态，视频再判商业性/);
-    // 路由表里五个 form 都在。
-    expect(channels).toMatch(/`image_text` \/ `image_only`/);
+    // 路由表里四个 form 都在（image_only 已删除，见 G57）。
+    expect(channels).toMatch(/`image_text` \|/);
     expect(channels).toMatch(/`text_only`/);
     expect(channels).toMatch(/`video_aigc`/);
     expect(channels).toMatch(/`video_clip`/);
@@ -1262,8 +1298,8 @@ describe('sino 方法论文件的出处', () => {
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
     );
-    // 通道表里 image_text / image_only 这一行必须指向 huashu-design，不是媒体中心。
-    expect(channels).toMatch(/`image_text` \/ `image_only` \| \*\*huashu-design HTML 排版/);
+    // 通道表里 image_text 这一行必须指向 huashu-design，不是媒体中心。
+    expect(channels).toMatch(/`image_text` \| \*\*huashu-design HTML 排版/);
     expect(channels).toMatch(/### 3\.9 图文：huashu-design 排版出图/);
     // 渲染器落点，且是随包 skill 里的那个 —— 写别的路径等于指空气。
     expect(channels).toMatch(/\$HOME\/\.hamuna\/skills\/huashu-design/);
@@ -1364,7 +1400,7 @@ describe('sino 方法论文件的出处', () => {
     // 用户原话（2026-12-04）：「抖音发布图文可以添加背景音乐，发布时要选择一个合适的音乐、话题」。
     // 这两件事的共同点：**发出去之后补不了**（改稿 = 删稿重发），所以必须在发布动作里，
     // 不能只在合规关里当「风险判断」。BGM 尤其容易漏 —— 抖音图文不选音乐就是静音发出。
-    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
     expect(publish).toMatch(/背景音乐/);
     // 必须点名「平台自带曲库」并禁掉外部下载：外部音乐是版权高危 + 平台单独限流。
     expect(publish).toMatch(/平台自带曲库/);
@@ -1377,8 +1413,9 @@ describe('sino 方法论文件的出处', () => {
     expect(publish).not.toMatch(/宁可不加/);
     // 话题写进简介正文，个数按平台上限。
     expect(publish).toMatch(/topicMaxCount/);
-    // 完整性关必须把 BGM 列进去，否则前面写了也只是一段散文。
-    expect(publish).toMatch(/一、完整性[\s\S]{0,160}背景音乐/);
+    // 完整性关在主流程里，必须把 BGM 列进去，否则前面写了也只是一段散文。
+    const publishSkill = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publishSkill).toMatch(/一、完整性[\s\S]{0,160}背景音乐/);
   });
 
   it('关联热点必搜一次：搜到 top3 就挂，搜不到就放弃 —— 不许跳过，也不许硬蹭', () => {
@@ -1388,8 +1425,8 @@ describe('sino 方法论文件的出处', () => {
     // 两条相反的失败方式都要挡住：① 完全跳过这一步（写成「可选 / 默认不填」）；
     // ② 为了多一个曝光入口，从全榜里挑一个热度高但无关的词 —— 会被推给不相关人群，
     // 完播率比不关联更差。
-    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
-    expect(publish).toMatch(/每条发布都要走一遍/);
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(publish).toMatch(/每条必搜一次/);
     expect(publish).toMatch(/搜不到就放弃/);
     expect(publish).toMatch(/NONE/);
     // 平台是单选且没有清空入口 —— 不写清楚，agent 会先随便点一条再想改，改不回来。
@@ -1563,7 +1600,9 @@ describe('sino 方法论文件的出处', () => {
     expect(bench).toContain('hamuna browser bench-find');
     // 起号期调参：不能照默认值跑（默认 100 万会把 10–100 万的号滤掉）。
     expect(bench).toMatch(/--top-fans 20/);
-    expect(bench).toMatch(/--min-followers 100000/);
+    // 2026-12-19：先确认自己粉丝数，按自己区间找同量级号（示例 F=8000 → 4000–24000）。
+    expect(bench).toMatch(/--min-followers 4000/);
+    expect(bench).toMatch(/--max-followers 24000/);
     expect(bench).toMatch(/搜索对标账号必须用 `bench-find`/);
     expect(bench).not.toMatch(/候选初筛/);
     // 指向唯一判据（相对路径，跨 skill）。
@@ -1577,7 +1616,8 @@ describe('sino 方法论文件的出处', () => {
     expect(bench).toMatch(/play_count/);
 
     const launch = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
-    expect(launch).toMatch(/10–100 万/);
+    expect(launch).toMatch(/自己当前粉丝数/);
+    expect(launch).toMatch(/0\.5–3 倍/);
     expect(launch).toMatch(/不找赛道最大的号/);
     expect(launch).toMatch(/三层筛/);
     expect(launch).toMatch(/点赞是唯一可算的热度量/);
@@ -1632,7 +1672,73 @@ describe('sino 方法论文件的出处', () => {
 
     const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
     expect(rootClaude).toMatch(/搜索对标账号必须用 `bench-find`/);
-    expect(rootClaude).toMatch(/目前只支持抖音/);
+    expect(rootClaude).toMatch(/支持抖音 \/ 小红书/);
+  });
+
+  it('找对标前先确认自己的粉丝数，按同量级区间 + 最近爆款 + 起飞趋势筛（G52）', () => {
+    // 2026-12-19 用户要求：先确认自己的粉丝数，找粉丝与自己相近、最近有爆款并且有起飞趋势的号。
+    // 旧口径「粉丝 10–100 万」会把同量级号全滤掉（bench-find 默认 100 万下限），
+    // 现在 bench-find 支持 --max-followers，先剔大号再取 topN。
+    const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    expect(bench).toMatch(/开工前必须先确认自己账号的当前粉丝数/);
+    expect(bench).toMatch(/0\.5–3 倍 F/);
+    expect(bench).toMatch(/500–5,000/);
+    expect(bench).toMatch(/4,000–24,000/);
+    expect(bench).toMatch(/--max-followers/);
+    expect(bench).toMatch(/--target-followers 8000/);
+    expect(bench).toMatch(/--target-followers/);
+    expect(bench).toMatch(/最近 30 天有爆款/);
+    expect(bench).toMatch(/起飞趋势/);
+    expect(bench).toMatch(/不足 20 条/);
+    expect(bench).toMatch(/不估/);
+
+    const standard = readFileSync(
+      join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'),
+      'utf8',
+    );
+    expect(standard).toMatch(/先确认自己当前粉丝数 F/);
+    expect(standard).toMatch(/0\.5–3 倍 F/);
+    expect(standard).toMatch(/--max-followers 24000/);
+    expect(standard).toMatch(/--target-followers 8000/);
+    expect(standard).toMatch(/最近 30 天有爆款/);
+    expect(standard).toMatch(/起飞趋势/);
+
+    const health = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark/references/account-health.md'),
+      'utf8',
+    );
+    expect(health).toMatch(/起飞趋势判据/);
+    expect(health).toMatch(/最近 14 天内至少 1 条爆款/);
+    expect(health).toMatch(/1\.5 倍/);
+    expect(health).toMatch(/不足 20 条/);
+
+    const oos = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(oos).toMatch(/找之前先确认自己当前粉丝数/);
+    expect(oos).toMatch(/0\.5–3 倍 F/);
+
+    const direction = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(direction).toMatch(/逐平台 grilling 用户的内容形式倾向/);
+    expect(direction).toMatch(/video_aigc 1 \+ video_clip 1/);
+
+    const user = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/03-USER.md'), 'utf8');
+    expect(user).toMatch(/各平台内容形式倾向/);
+
+    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(rootClaude).toMatch(/找之前先确认自己当前粉丝数 F/);
+    expect(rootClaude).toMatch(/--max-followers/);
+    expect(rootClaude).toMatch(/起飞趋势/);
+
+    const viral = readFileSync(
+      join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'),
+      'utf8',
+    );
+    expect(viral).toMatch(/0\.5–3 倍 F/);
+    expect(viral).toMatch(/起飞趋势/);
+
+    // CLI 真支持 --max-followers（默认 0 = 不设上限，先过滤再取 topN）。
+    const cli = readFileSync(join(process.cwd(), 'src/cli/hamuna.ts'), 'utf8');
+    expect(cli).toMatch(/maxFollowers/);
+    expect(cli).toMatch(/targetFollowers/);
   });
 
   it('找对标先拆本质词、五维相似卡过 3 维，落库分 role / partner / reference 三档', () => {
@@ -1827,15 +1933,16 @@ describe('sino 方法论文件的出处', () => {
     expect(topic).toMatch(/用 `--run-source`/);
   });
 
-  it('Beav 的五个方法与 SKILL.md 的五类不是一一映射', () => {
-    // 两张清单都自称「五个来源」，但 SKILL.md 有「对标拆解」「时令」，reference 有
-    // 「知识延伸」「撞题」。不写明边界，Agent 按哪份执行取决于它先读了哪个文件。
+  it('Beav 的四个方法与 SKILL.md 的四类不是一一映射', () => {
+    // 2026-12-19 起评论不进选题，两边都是「四个」：SKILL.md 有「对标拆解」「存量」
+    // 「时令」，reference 有「知识延伸」「撞题」。不写明边界，Agent 按哪份执行取决于它先读了哪个文件。
     const batch = readFileSync(
       join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
       'utf8',
     );
-    expect(batch).toMatch(/不是 `SKILL\.md`「五类候选」那份清单的翻译/);
-    expect(batch).toMatch(/`collision`（撞题）是跨源操作/);
+    expect(batch).toMatch(/不是 `SKILL\.md`\s*\n?「四类来源」那份清单的翻译/);
+    expect(batch).toMatch(/`collision`（撞题）\s*是跨源操作/);
+    expect(batch).not.toMatch(/「五类候选」/);
   });
 
   it('受众画像不新开集合，且三档来源必须写清', () => {
@@ -1879,10 +1986,12 @@ describe('sino 方法论文件的出处', () => {
     // 所以排序键必须是互动量，而**不是**「发布倒序最近的」。这条断言盯的就是
     // 有人把文档改回「按发布倒序取最近的」。
     const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
-    expect(review).toMatch(/按互动量取爆款 top N|爆款 top N/);
-    // 排序依据是相对倍数（同号 30 天中位数做分母），不是跨账号比绝对值。
+    expect(review).toMatch(/按点赞取爆款 top N|爆款 top N/);
+    // 排序依据是相对倍数（同号 windowDays 天点赞中位数做分母），不是跨账号比绝对值。
     // 分母窗口是设置里的 `windowDays`（默认 30），不再写死。
-    expect(review).toMatch(/倍数 = 这条的互动量 ÷ 该号最近 windowDays 天/);
+    // G90：口径从互动量统一到点赞 —— 与 viral-patterns.md 第一节（点赞 ≥ 中位数 3 倍）对齐，
+    // 且公开主页只读得到点赞约数。
+    expect(review).toMatch(/倍数 = 这条的点赞 ÷ 该号最近 windowDays 天/);
     // 「约数可以算倍数，但必须标口径」—— 不标的话下一轮会当精确结论继承。
     const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
     expect(analysis).toMatch(/约数可以算倍数，但不许跨账号比绝对值/);
@@ -1891,37 +2000,35 @@ describe('sino 方法论文件的出处', () => {
     expect(analysis).toMatch(/读 5 条的评论区是为了捞线索，进台账的选题仍最多 3 条/);
   });
 
-  it('评论只读来判需求 / 获客，不做内容拆解 —— 两类用语落两个集合', () => {
-    // 模板里曾经有两种互斥说法：`ops-benchmark-analysis` 写「评论区不读，那是别人的数据」，
-    // 而 `ops-review` 写「可以读来找意向客户」。真正的问题不是「读不读」，而是
-    // **用途被写成了同一件事**。现在统一成两种用途：
-    //   - 内容拆解（什么内容会爆）只用互动**数**
-    //   - 获客（谁想买）与判需求（想看什么）只用评论**文字**
-    //   - 两边落点分别是 `rules` / `topics` 和 `clues`，不许混
-    //
-    // 2026-12-09 用户要求把「需求」也沉淀成选题来源。如果有人把这里改回
-    // 「唯一用途是找意向客户」，需求线索那条链会被静默关掉，这里就会红。
+  it('评论只用来找获客线索，不进选题、不做内容拆解 —— 落点只有 clues', () => {
+    // 2026-12-19 人拍板：选题不考虑评论。自己作品的评论与互动数据只用于复盘沉淀；
+    // 对标号作品下的评论只用来找获客线索。内容拆解只看互动**数**，不看评论**文字**。
+    // 落点只有 clues，production rules / topics 都不许出现评论文字。
     const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
     expect(analysis).toMatch(/评论区的文字不进这一节的结论/);
-    expect(analysis).toMatch(/评论区文字可以做两件事：找意向客户、找内容需求/);
-    expect(analysis).toMatch(/需求不是客户/);
+    expect(analysis).toMatch(/评论区文字只用来找意向客户/);
+    expect(analysis).toMatch(/点题的留言也不进选题 —— 选题不看评论/);
     expect(analysis).toMatch(/不许拿这些线索反推/);
+    expect(analysis).not.toMatch(/找内容需求/);
 
     const dataCollection = readFileSync(
       join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'),
       'utf8',
     );
-    expect(dataCollection).toMatch(/只读来判需求 \/ 获客，不做内容拆解/);
+    expect(dataCollection).toMatch(/只读来找获客线索，不做内容拆解、不进选题/);
     expect(dataCollection).toMatch(/两类用语落在不同集合，不能混/);
-    expect(dataCollection).toMatch(/需求线索被采纳就落成 `topic`/);
+    expect(dataCollection).toMatch(/评论不进选题/);
+    expect(dataCollection).not.toMatch(/需求线索被采纳就落成 `topic`/);
 
     const viral = readFileSync(
       join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'),
       'utf8',
     );
     expect(viral).toMatch(/评论正文不参与内容拆解/);
-    expect(viral).toMatch(/只用来找意向客户 \/ 内容需求/);
+    expect(viral).toMatch(/只用来找意向客户/);
+    expect(viral).toMatch(/不入选题/);
     expect(viral).toMatch(/两类用语落不同集合/);
+    expect(viral).not.toMatch(/内容需求/);
   });
 
   it('采集平台范围按已登录平台逐个试，五种平台明确标「不支持 / 未核」', () => {
@@ -2016,7 +2123,7 @@ describe('sino 方法论文件的出处', () => {
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(skill).toMatch(/脚本定稿前不许\s*\n?\s*生成任何图片/);
     expect(skill).toMatch(/不许写「这里讲三个点」这种占位/);
-    expect(skill).toMatch(/脚本过两道门：合规关 \+ 去 AI 味门/);
+    expect(skill).toMatch(/脚本过三道闸：合规关 \+ 去 AI 味门 \+ 综合质量闸/);
     // 无人值守不是跳过门，是把确认人从「人」换成「门」——这两句一起才算完整规则。
     expect(skill).toMatch(/无人值守/);
     expect(skill).toMatch(/这不是跳过门，是把确认人从「人」换成「门」/);
@@ -2058,7 +2165,7 @@ describe('sino 方法论文件的出处', () => {
     const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
     expect(publish).toMatch(/ops\/assets\/<assetId>\.copy\.md/);
     expect(publish).toMatch(/作品标题、描述里的正文/);
-    expect(publish).toMatch(/送 `shuorenhua` 的轮次/);
+    expect(publish).toMatch(/发布这一步不再送 `shuorenhua`/);
 
     const consistency = readFileSync(
       join(SKILLS_ROOT, 'ops-publish/references/copy-consistency.md'),
@@ -2082,12 +2189,15 @@ describe('sino 方法论文件的出处', () => {
     expect(topic).toMatch(/取不全|取证做不完/);
     expect(topic).toMatch(/没有需求.*是错的|写「没有需求」是错的/);
     expect(topic).toMatch(/标「未取证」/);
-    // 线索（观众主动说）不等于需求验证，candidate-batch 里也要有一遍。
+    // 需求验证走公开渠道，平台内外都可以取证 —— 评论不是需求验证的来源。
+    // candidate-batch 里也要有一遍，与 SKILL.md 不许分叉。
     const batch = readFileSync(
       join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
       'utf8',
     );
-    expect(batch).toMatch(/线索.*不是需求\*\*验证\*\*/);
+    expect(batch).toMatch(/需求\*\*验证\*\*按 `SKILL\.md` 需求门的通道优先级找证据/);
+    expect(batch).toMatch(/平台内外都可以取证/);
+    expect(batch).toMatch(/评论不进选题/);
   });
 
   it('图文爆款能下载原图并拆版式，产物只留文字包', () => {
@@ -2233,23 +2343,25 @@ describe('开新轮之前的收尾闸', () => {
   });
 });
 
-describe('对标评论区的需求进选题', () => {
-  // 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，
-  // 把需求也沉淀成新选题的参考项」。
-  //
-  // 这条改动的陷阱在于「用途」这句话散在五处（05-OPS 红线、sino CLAUDE.md、
-  // ops-review、ops-benchmark-analysis 及其两个 reference）。只改一处，其余四处仍然
-  // 写着「只有一种用途：找意向客户」，Agent 读到哪句就按哪句做，行为随读取顺序漂移。
-  it('评论文字两种用途定义在 ops-review，别处引用不另立', () => {
+describe('评论不进选题：自己作品复盘，对标评论只找获客线索（2026-12-19）', () => {
+  // 用户 2026-12-19 推翻 2026-12-09「评论需求进选题」的裁决：
+  // 「选题不考虑评论，自己作品下的评论内容以及互动数据用于复盘沉淀。
+  //   对标账户下的评论只用来找获客线索。」
+  // 这条口径散在五处（05-OPS 红线、sino CLAUDE.md、ops-review、
+  // ops-benchmark-analysis 及其 reference），只改一处其余四处仍会照旧执行。
+  it('评论文字的用途定义在 ops-review，别处引用不另立', () => {
     const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
-    expect(review).toContain('只有两种用法');
-    expect(review).toContain('需求不是客户');
+    expect(review).toContain('只有一种用途');
+    expect(review).toMatch(/对标号的评论只用来找获客线索/);
     // 保留原来的边界：不能拿留言反推爆款原因。
-    expect(review).toContain('没有第三种用法');
+    expect(review).toContain('评论文字不能用来判断「什么内容会爆」');
+    expect(review).not.toContain('只有两种用法');
+    expect(review).toContain('评论不进选题');
 
     const analysis = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
-    expect(analysis).toContain('评论区文字可以做两件事');
-    expect(analysis).toContain('需求不是客户');
+    expect(analysis).toContain('评论区文字只用来找意向客户');
+    expect(analysis).toContain('点题的留言也不进选题');
+    expect(analysis).not.toContain('找内容需求');
   });
 
   it('发布后自互动：从首页搜索进、看完、点赞收藏、留一条评论钩子', () => {
@@ -2269,23 +2381,34 @@ describe('对标评论区的需求进选题', () => {
     expect(rules).toMatch(/仅自己可见的作品做不了这一步/);
   });
 
-  it('需求线索落成选题，而不是留在 clues 里过期', () => {
+  it('选题只从四类来源来，红线与自动加载层同步写「评论不进选题」', () => {
     const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
-    // howto 也算需求：问「怎么用」的人，要的是能解决这个问题的内容。
-    expect(topic).toContain('`intent=howto`');
-    expect(topic).toContain('需求是选题最强的输入');
-    expect(topic).toContain('3 天后被 App 清掉');
+    expect(topic).toContain('评论不进选题');
+    expect(topic).toContain('四个来源');
+    expect(topic).not.toContain('需求是选题最强的输入');
+    expect(topic).not.toContain('五个来源');
+    expect(topic).not.toContain('评论线索');
 
-    // 红线文件与自动加载层不能还写着「只有一种用途」。
     const rules = readFileSync(
       join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'),
       'utf8',
     );
-    expect(rules).toContain('只有两种用途');
-    expect(rules).not.toContain('只有一种用途');
+    expect(rules).toContain('只有一种用途：找意向客户');
+    expect(rules).toContain('`topic` 只作复盘记录，不是选题输入');
+    expect(rules).not.toContain('只有两种用途');
+    expect(rules).not.toContain('找内容需求');
 
     const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
-    expect(claude).toContain('找内容需求');
+    expect(claude).toContain('用途只有一种：找意向客户');
+    expect(claude).toContain('评论不进选题');
+    expect(claude).not.toContain('找内容需求');
+  });
+
+  it('平台证据可以用，至少一条仍是用户原话（2026-12-19）', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('平台证据可以用，站外证据也可以');
+    expect(topic).toContain('至少一条仍须是用户原话');
+    expect(topic).toContain('不含对标号作品下的评论');
   });
 
   it('选题输入接 SKU：先读 SKU，卖点只引用原文，本地路径不进 --ref', () => {
@@ -2420,7 +2543,6 @@ describe('剧本创作工作室（script-writing-studio）', () => {
       'ops/assets/<assetId>.plan.json',
       'formAspect',
       'estimatedDurationSec',
-      'aspectRatio',
       '图 N：<角色>',
       'prompt_format',
       'hamuna media concat',
@@ -2521,6 +2643,40 @@ describe('剧本创作工作室（script-writing-studio）', () => {
     }
   });
 
+  it('发布前押注：produce 置 ready 必写，publish 发布后冻结，review 先对账再提炼', () => {
+    const produce = readSkill('ops-produce/SKILL.md');
+    expect(produce).toContain('--prediction');
+    expect(produce).toContain('一句话押注');
+    expect(produce).toContain('--status ready');
+
+    const publish = readSkill('ops-publish/SKILL.md');
+    expect(publish).toContain('prediction');
+    expect(publish).toContain('别再动它');
+    expect(publish).toContain('拒改');
+
+    const review = readSkill('ops-review/SKILL.md');
+    expect(review).toContain('先对账：发布前押注');
+    expect(review).toContain('--predictionVerdict');
+    for (const verdict of ['hit', 'partial', 'miss']) {
+      expect(review, verdict).toContain(verdict);
+    }
+    expect(review).toContain('miss');
+
+    const opsRules = readFileSync(
+      join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'),
+      'utf8',
+    );
+    expect(opsRules).toContain('--prediction');
+    expect(opsRules).toContain('--prediction-verdict');
+
+    const cliSkill = readFileSync(
+      join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'),
+      'utf8',
+    );
+    expect(cliSkill).toContain('--prediction');
+    expect(cliSkill).toContain('--predictionVerdict');
+  });
+
   it('公众号分支：排版走转换器，只存草稿不群发，回读后才写 published', () => {
     // 公众号没有已核实的发布页 / 判词词表：browser publish 点下去只会回
     // 「nothing confirmed it」，分清草稿与发布是本分支的核心约束。
@@ -2559,5 +2715,2087 @@ describe('剧本创作工作室（script-writing-studio）', () => {
     expect(
       existsSync(join(SKILLS_ROOT, 'ops-produce/references/wechat_html.mjs')),
     ).toBe(true);
+  });
+
+  it('去 AI 味门包含写前真实素材、陌生人开头、人话保真与自审简报（G54）', () => {
+    const gate = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'),
+      'utf8',
+    );
+    expect(gate).toContain('第零层：写前真实素材闸门');
+    expect(gate).toContain('先问能给什么');
+    expect(gate).toContain('不编经历');
+    expect(gate).toContain('[待补充]');
+    expect(gate).toContain('陌生人视角验收');
+    expect(gate).toContain('前 6 个字');
+    expect(gate).toContain('前 50 个字');
+    expect(gate).toContain('老粉暗语清零');
+    expect(gate).toContain('人话保真');
+    expect(gate).toContain('只做删病句、去重复、顺语序、核红线');
+    expect(gate).toContain('自审简报');
+    expect(gate).toContain('不加进 plan schema');
+    const produce = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/SKILL.md'),
+      'utf8',
+    );
+    expect(produce).toContain('第零层真实素材闸门');
+    expect(produce).toContain('自审简报');
+  });
+
+  it('每条形态分支都必须显式过去 AI 味门，视频旁白统一落 copy.md ## 口播（G55）', () => {
+    const skill = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/SKILL.md'),
+      'utf8',
+    );
+    const aigcStart = skill.indexOf('### `video_aigc`');
+    const clipStart = skill.indexOf('### `video_clip`', aigcStart);
+    const aigc = skill.slice(aigcStart, clipStart);
+    expect(aigc).toContain('过质量闸');
+    expect(aigc).toContain('ai-flavor-gate.md');
+    expect(aigc).toContain('`## 口播`');
+    expect(aigc).toContain('不过不许往下走');
+    const clip = skill.slice(clipStart, skill.indexOf('## 产物放哪'));
+    expect(clip).toContain('过质量闸');
+    expect(clip).toContain('ai-flavor-gate.md');
+    expect(clip).toContain('不过不许出片');
+    expect(skill).toContain('视频形态一样');
+    expect(skill).toContain('发布前自检');
+    expect(skill).toMatch(/去 AI 味门真跑过/);
+  });
+
+  it('选题加连载挂钩门、复盘加规则定期瘦身（G56）', () => {
+    const topic = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/SKILL.md'),
+      'utf8',
+    );
+    expect(topic).toContain('连载挂钩门');
+    expect(topic).toContain('挂得进系列');
+    expect(topic).toContain('下期钩子');
+    expect(topic).toContain('热点题可以豁免挂系列');
+    expect(topic).toContain('一批题全是这种');
+    const review = readFileSync(
+      join(SKILLS_ROOT, 'ops-review/SKILL.md'),
+      'utf8',
+    );
+    expect(review).toContain('规则定期瘦身');
+    expect(review).toContain('每累计复盘 5–10 条');
+    expect(review).toContain('合并表达重复');
+    expect(review).toContain('不自动改');
+    expect(review).toContain('不自动删规则');
+    expect(review).toContain('ops remove rule --id');
+  });
+
+  it('每个平台都有独立发布规范：主流程平台无关，现场发现与用户纠偏要沉淀回该平台规范（G57 A4）', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    const platforms = [
+      ['douyin', 'publish-douyin.md'],
+      ['xiaohongshu', 'publish-xiaohongshu.md'],
+      ['kuaishou', 'publish-kuaishou.md'],
+      ['weixin-channels', 'publish-weixin-channels.md'],
+      ['bilibili', 'publish-bilibili.md'],
+      ['zhihu', 'publish-zhihu.md'],
+      ['wechat-mp', 'wechat-mp-publish.md'],
+    ] as const;
+    for (const [id, file] of platforms) {
+      expect(skill, id).toContain(`references/${file}`);
+      expect(skill, id).toContain('| `' + id + '` | `references/' + file + '` |');
+      expect(existsSync(join(SKILLS_ROOT, 'ops-publish/references', file)), file).toBe(true);
+    }
+    // 主流程不再硬编码抖音专属选择器；它们收进 publish-douyin.md。
+    for (const token of ['data-e2e', 'cover-aR0IPJ', 'semi-tag-content', '添加作品标题', '选择音乐']) {
+      expect(skill, token).not.toContain(token);
+    }
+    const douyin = readSkill('ops-publish/references/publish-douyin.md');
+    for (const token of ['添加作品标题', 'cover-aR0IPJ', 'data-e2e', '作品管理']) {
+      expect(douyin, token).toContain(token);
+    }
+    // 每个平台规范都要写清：现场发现、待实测不能编、用户纠偏后写回本文件。
+    for (const [, file] of platforms) {
+      const doc = readSkill(`ops-publish/references/${file}`);
+      expect(doc, file).toContain('现场');
+      expect(doc, file).toMatch(/用户纠偏/);
+      expect(doc, file).toContain('写回本文件');
+    }
+    // 非抖音平台规范必须诚实标出未实测，不许写假选择器。
+    for (const file of ['publish-xiaohongshu.md', 'publish-kuaishou.md', 'publish-weixin-channels.md', 'publish-bilibili.md', 'publish-zhihu.md']) {
+      const doc = readSkill(`ops-publish/references/${file}`);
+      expect(doc, file).toContain('待实测');
+      expect(doc, file).not.toMatch(/data-e2e|semi-select-option|cover-aR0IPJ/);
+    }
+    expect(skill).toMatch(/走通之后\*\*把实测结果沉淀回该平台的发布规范/);
+    expect(skill).toMatch(/等用户纠偏/);
+  });
+
+  it('视频画幅同样必填：门禁、schema、05-OPS 三处口径一致（G57 A5）', () => {
+    const produce = readSkill('ops-produce/SKILL.md');
+    expect(produce).toContain('`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空');
+    expect(produce).not.toContain('视频可空');
+    expect(produce).toMatch(/`form` 是 `image_text \/ video_aigc \/ video_clip` 且 `topic\.formAspect` 为空/);
+    const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('只有 `text_only` 没有画幅');
+    expect(ops).toContain('不推断、不回退平台默认值');
+  });
+
+  it('图文先定文案过质量闸 shuorenhua，再排版出图（G57 B1）', () => {
+    const produce = readSkill('ops-produce/SKILL.md');
+    const imageText = produce.slice(produce.indexOf('### `image_text`'), produce.indexOf('### `text_only`'));
+    expect(imageText).toContain('文案先过三道闸，再动图');
+    expect(imageText).toContain('不过不许排图 / 出图，也不许调任何付费生成');
+    const gate = imageText.indexOf('shuorenhua');
+    const layout = imageText.indexOf('huashu-design');
+    const render = imageText.indexOf('xhs_render');
+    expect(gate).toBeGreaterThan(-1);
+    expect(layout).toBeGreaterThan(gate);
+    expect(render).toBeGreaterThan(layout);
+  });
+
+  it('autoRun 下自审两门+质量闸代 plan 确认，有人会话仍硬等预览点头（G57 B2）', () => {
+    const produce = readSkill('ops-produce/SKILL.md');
+    expect(produce).toContain('`plan.json` 标 `"autoApproved": true`');
+    expect(produce).toMatch(/全分支（图文 \/ 视频 \/ 纯文字）的 plan 确认都按这一条/);
+    expect(produce).toMatch(/例外\*\*：`settings\.autoRun` 下由自审三道闸代点头/);
+    expect(produce).not.toMatch(/^- 不要在没确认 plan 的情况下开始产出成品。$/m);
+  });
+
+  it('音轨引用指向 video_aigc 第 8 步，不再写错位步号（G57 B3）', () => {
+    const produce = readSkill('ops-produce/SKILL.md');
+    expect(produce).toContain('（音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道，见第 8 步）');
+    expect(produce).not.toContain('音轨见第 7 步');
+    const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('见 ops-produce 第 8 步');
+    expect(ops).not.toContain('见 ops-produce 第 6 步');
+  });
+
+  it('选题剩下硬门是四道（含连载挂钩），不再写三道门（G57 C1）', () => {
+    const topic = readSkill('ops-topic/SKILL.md');
+    expect(topic).toContain('过剩下的四道门**（差异化 / 可行性 / 合规 / 连载挂钩）');
+    expect(topic).not.toContain('剩下的三道门');
+  });
+
+  it('未来排期在 autoRun 开时允许到点无人值守发，未开仍要人亮页面（G57 C2）', () => {
+    const schedule = readSkill('ops-schedule/SKILL.md');
+    expect(schedule).toMatch(/`autoRun` 没开\*\*：\*\*明说「到点需要你把这一条亮出来说一声」/);
+    expect(schedule).toMatch(/`autoRun` 已开[\s\S]{0,120}到点由心跳 \/ 定时任务按 `ops-publish` 无人值守发/);
+    expect(schedule).toMatch(/`autoRun` 没开时不要写「已排期，到点自动发布」/);
+    const pipeline = readSkill('ops-pipeline/SKILL.md');
+    expect(pipeline).not.toContain('排期不是发布。不要写“到点自动发布”。');
+  });
+
+  it('ops-topic 定标题过 shuorenhua、ops-produce 定文案过 shuorenhua，发布只逐字取（2026-12-19 裁决）', () => {
+    const publish = readSkill('ops-publish/SKILL.md');
+    expect(publish).toContain('发布这一步不再送 `shuorenhua`，也不允许现场改字');
+    expect(publish).not.toContain('送 `shuorenhua` 的轮次');
+    expect(publish).not.toContain('每次上传前送一次');
+    // 超长回退分两路：正文 / 话题回 produce，标题回 topic 并同步 copy.md。
+    expect(publish).toMatch(/退回 `ops-produce` 改 `copy\.md` 并重过[\s\S]{0,20}`shuorenhua`/);
+    expect(publish).toMatch(/退回 `ops-topic` 改 `topic\.title`（重过 `shuorenhua`）并同步 `copy\.md`/);
+
+    const topic = readSkill('ops-topic/SKILL.md');
+    expect(topic).toContain('标题在这里定稿，文案在 `ops-produce` 定稿');
+    expect(topic).toContain('`copy.md` 的标题逐字取 `topic.title`');
+    expect(topic).toMatch(/要改标题回这里 `ops update topic --title`/);
+
+    const produce = readSkill('ops-produce/SKILL.md');
+    expect(produce).toContain('选题标题已在 `ops-topic` 定稿并过 `shuorenhua`，这里不改');
+    expect(produce).toContain('具体文案（正文 / 话题 / 口播）在这一步（出内容前）定下来并过 `shuorenhua`');
+    expect(produce).not.toContain('选题标题和具体文案都在这一步（出内容前）定下来并同过 `shuorenhua`');
+    expect(produce).not.toContain('发布前再跑一遍');
+
+    const cc = readSkill('ops-publish/references/copy-consistency.md');
+    expect(cc).toContain('发布时只逐字取，不再送 `shuorenhua`、不改字');
+    expect(cc).toContain('必须改标题时回 `ops-topic` 改 `topic.title`');
+  });
+
+  it('最终发布稿在回读核实之后才追加，填框/失败都不写（G57 D2）', () => {
+    const publish = readSkill('ops-publish/SKILL.md');
+    expect(publish).toContain('**回读核实之后才追加**（附时间与平台）；填框后、发布按钮没点动、发布失败都不追加');
+    expect(publish).toContain('「没写=没发过」');
+    const cc = readSkill('ops-publish/references/copy-consistency.md');
+    expect(cc).toContain('发布回读核实之后才追加');
+  });
+
+  it('选素材条件是四条都要满足，不再写三条（G57 D3）', () => {
+    const publish = readSkill('ops-publish/SKILL.md');
+    expect(publish).toContain('选素材的条件，四条都要满足：');
+    expect(publish).not.toContain('选素材的条件，三条都要满足');
+  });
+
+  it('browser publish 是四道闸（含有人在看），不再写三道（G57 D4）', () => {
+    const publish = readSkill('ops-publish/SKILL.md');
+    expect(publish).toContain('它有四道自己的闸：');
+    expect(publish).toContain('绕过上面四道闸');
+    expect(publish).not.toContain('三道自己的闸');
+  });
+
+  it('公众号分支替代 4–9 步、群发回读后照做自互动，第 7/9 条去重（G57 D5）', () => {
+    const publish = readSkill('ops-publish/SKILL.md');
+    const branch = publish.slice(publish.indexOf('## 公众号（wechat-mp）分支'), publish.indexOf('## 9. 完整消费'));
+    expect(branch).not.toContain('\n9. ');
+    expect((branch.match(/本人群发/g) ?? []).length).toBeGreaterThan(0);
+    expect(branch).toMatch(/回读置 `published` 之后按第 9 步做完整消费 \+ 自互动/);
+    expect(branch).not.toContain('第 9 步自互动不适用');
+    const ref = readSkill('ops-publish/references/wechat-mp-publish.md');
+    expect(ref).toContain('**替代 `ops-publish` 第 4–9 步**');
+    expect(ref).toMatch(/本人群发并回读置 `published` 之后，按 `ops-publish` §9 做完整消费 \+ 自互动/);
+    expect(ref).toContain('存草稿阶段（`in_draft_box`）不做自互动、不进复盘队列');
+  });
+});
+
+describe('内容制作 SOP 四条裁决（2026-12-19）', () => {
+  it('text_only plan 有 body，image_text / video_aigc 的 plan 有 materialRef 物料路径', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    // text_only 的正文在 plan 里有字段，不能只有 outline 占位。
+    expect(skill).toMatch(/\*\*`text_only`\*\*：`outline\[\]`（章节标题 \+ 每节要点）、`title`、`body`（正文，逐字取自 `copy\.md`）/);
+    // 选中的物料路径进 plan，不只记 --source-ref。
+    expect(skill).toMatch(/images\[\]`（每张 `\{role: cover\|illustration, prompt, text_on_image\?, composition\?, materialRef\?\}/);
+    expect(skill).toMatch(/scenes\[\]`（`\{prompt, durationSec, transition\?, narration\?, materialRef\?\}/);
+    expect(skill).toContain('写进 plan 的 `materialRef`');
+  });
+
+  it('问人 / 停下报人只在有人交互的会话；无人值守不停下来等人', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('所有「问人 / 等确认 / 停下报人」都只适用于有人交互的会话');
+    expect(skill).toContain('有人在交互的会话重跑前问一句；无人值守轮次没有人可问，自己判断重跑');
+    expect(skill).not.toContain('每张重跑前问一句');
+    expect(skill).toContain('缺物料就停（仅限有人交互的会话）');
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).not.toContain('**需要重跑的问一句再跑**');
+    expect(vd).toContain('有人在交互的会话重跑前问一句');
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).toContain('有人在交互的会话重跑前问一句');
+  });
+});
+
+describe('内容制作 SOP 三条裁决：plan 确认字段 / 文档顺序 / 画幅单一来源（2026-12-19）', () => {
+  it('autoApproved 与依据进 envelope，无人值守 confirmedAt 留空', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/`autoApproved\?`（无人值守自审通过时写 `true`；有人确认就不写）/);
+    expect(skill).toMatch(/`autoApprovedBasis\?`（自审通过依据的条目名，`string\[\]`；仅 `autoApproved: true` 时填）/);
+    expect(skill).toContain('依据哪几条写进 `autoApprovedBasis`，`confirmedAt` 留空');
+    const workflow = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/00-short-drama-workflow.md'), 'utf8');
+    expect(workflow).toContain('autoApproved? / autoApprovedBasis?');
+  });
+
+  it('顺序固定：草稿 → shuorenhua → copy.md 定稿 → 逐字回填 plan → 排图 / 分镜 / 生成', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('**先出内容脚本草稿**（还不写进 plan）');
+    expect(skill).toContain('**顺序固定：草稿 → `shuorenhua` → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**');
+    expect(skill).not.toContain('**先出内容脚本**（写进 plan）');
+    const imageText = skill.slice(skill.indexOf('### `image_text`'), skill.indexOf('### `text_only`'));
+    expect(imageText).toContain('写成文案草稿（**还不写进 plan**）');
+    expect(imageText).toContain('定稿后再写 plan，`title` / `body` / `hashtags` 逐字取自 `copy.md`');
+  });
+
+  it('画幅单一来源：plan 不再有 aspectRatio，只认 envelope 的 formAspect', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toContain('aspectRatio');
+    expect(skill).toContain('画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`）');
+    const workflow = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/00-short-drama-workflow.md'), 'utf8');
+    expect(workflow).not.toContain('aspectRatio');
+    expect(workflow).toContain('画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`）');
+  });
+});
+
+describe('内容制作 SOP 三条裁决：质量闸硬闸 / 跑两次 / 三道闸口径统一（2026-12-20）', () => {
+  it('质量闸不过不许交付：返工 1 次仍不过停在 draft 写卡点', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/quality-gate.md'), 'utf8');
+    expect(gate).toContain('本关是**硬闸**：不过不许往下走，没有「先交付再说」');
+    expect(gate).toContain('第二次仍不达标：**不交付、不置 `ready`**，这条停在 `draft`');
+    expect(gate).not.toContain('交付当前版本并说明问题在哪');
+  });
+
+  it('质量闸跑两次：文字阶段查文本，成品阶段查图片 / 视频文件', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/quality-gate.md'), 'utf8');
+    expect(gate).toContain('## 什么时候跑：跑两次');
+    expect(gate).toContain('**文字阶段（plan 确认前，生成 / 排版之前）**');
+    expect(gate).toContain('**成品阶段（`ready` 之前，成品在手）**');
+    expect(gate).toContain('生成前的文字阶段没有图片 / 视频文件可查');
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('综合质量闸成品阶段跑过');
+  });
+
+  it('三道闸口径统一，两个五维评分各管各的都要达阈值', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toContain('两道门');
+    expect(skill).toContain('脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸');
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/quality-gate.md'), 'utf8');
+    expect(gate).toContain('本关五维 ≥35/50');
+    expect(gate).toContain('去 AI 味门另有一套五维 ≥45/50，两套评分各管各的、都要达阈值');
+    const flavor = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'), 'utf8');
+    expect(flavor).toContain('**本门阈值 ≥45/50**');
+    expect(flavor).toContain('两套独立评分，\n各管各的、都要达阈值');
+  });
+});
+
+describe('内容制作 SOP 三条裁决：降级限定平台形态 / 画幅残留清理 / 公众号 formAspect 分工（2026-12-20）', () => {
+  it('跨平台固定形态之间不能降级，只有同平台允许形态才可换并写 downgrade-note', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(gate).not.toContain('换形态做（`video_aigc` → `image_text`）');
+    expect(gate).toContain('**跨平台的固定形态不能降级。**');
+    expect(gate).toContain('同一平台形态表内允许的形态之间才可换');
+    expect(gate).toContain('../../ops-publish/references/publish-gates.md');
+    const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(ops).not.toContain('已降级为图文');
+    expect(ops).toContain('只在**同一平台允许的形态之间**写');
+  });
+
+  it('画幅只认 formAspect：小红书不再有 3:4 参考值，16:9 不归视频号和公众号配图', () => {
+    const gates = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
+    expect(gates).not.toContain('3:4 竖版 1080×1440');
+    expect(gates).toContain('与 `formAspect` 一致，不设平台默认比例');
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).not.toContain('那是给视频号和公众号配图的');
+  });
+
+  it('公众号封面固定 2.35:1，formAspect 仍必填但只作用于正文配图', () => {
+    const art = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(art).toContain('**封面比例固定按本条，不由 `formAspect` 推出**');
+    expect(art).toContain('`formAspect` 在公众号仍必填');
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('不由 `formAspect` 推出；`formAspect` 仍必填，只作用于正文配图比例');
+  });
+});
+
+describe('内容制作 SOP 三条裁决：生成通道换形态 / 删除幽灵平台 / 写死画幅清理（2026-12-20）', () => {
+  it('生成通道不再写视频降级成图文，换形态只在同平台允许形态之间', () => {
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).toContain('换形态不能自己定');
+    expect(gc).toContain('跨平台的固定形态之间不能降级');
+    expect(gc).toContain('只有同一平台允许的形态之间才可换');
+    expect(gc).not.toContain('退回 `image_text`');
+  });
+
+  it('ops-produce 参考不再把微博当平台（平台 id 只有 7 个）', () => {
+    const files = [
+      'ops-produce/references/visual-director.md',
+      'ops-produce/references/hashtag-strategy.md',
+      'ops-produce/references/hook-title-formulas.md',
+      'ops-produce/references/content-formats.md',
+    ];
+    for (const f of files) {
+      expect(readFileSync(join(SKILLS_ROOT, f), 'utf8')).not.toContain('微博');
+    }
+  });
+
+  it('content-formats / launch-standard 不再写死平台画幅，video-script 死引用改指 script-writing-studio', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).not.toContain('1080×1440');
+    expect(cf).not.toContain('9:16');
+    expect(cf).not.toContain('16:9');
+    expect(cf).toContain('只认 `topic.formAspect`');
+    expect(cf).not.toContain('video-script');
+    expect(cf).toContain('script-writing-studio');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).toContain('只认 `topic.formAspect`');
+    expect(ls).not.toContain('竖版 9:16（1080×1920）');
+  });
+});
+
+describe('内容制作 SOP 三条裁决：费用确认口径 / 长度按粉丝量分档 / 小红书封面与配图通道（2026-12-20）', () => {
+  it('费用只确认一次：plan 确认前查 vc credits，不再另设生成前报人闸', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/model-capability-gate.md'), 'utf8');
+    expect(gate).toContain('hamuna vc credits');
+    expect(gate).toContain('plan 确认就是这笔钱的确认');
+    expect(gate).not.toContain('生成前估算费用报人');
+    expect(gate).not.toContain('本 skill 不直接生成');
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('**付费形态在 plan 确认前先看余额**');
+    expect(skill).toContain('不另设「生成前报人」确认闸');
+  });
+
+  it('模板长度按粉丝量分档：起号期优先完播率，粉丝量上来后再做长内容', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).toContain('**长度按粉丝量分档：**');
+    expect(cf).toContain('优先保完播率');
+    expect(cf).toContain('起号期一律按上限砍');
+    expect(cf).toContain('起号期 15–30s，粉丝量上来后 30–60s');
+    const xhs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/xiaohongshu-viral-methodology.md'), 'utf8');
+    expect(xhs).toContain('起号期 0–5k 优先保完播率');
+    expect(xhs).toContain('只做 4–5 张');
+  });
+
+  it('小红书方法论不再把纯文字卡片丢给文生图，封面视觉与通道指回 ops-produce', () => {
+    const xhs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/xiaohongshu-viral-methodology.md'), 'utf8');
+    expect(xhs).not.toContain('代码生成或文生图');
+    expect(xhs).not.toContain('只有纯文字/概念卡才用文生图');
+    expect(xhs).not.toContain('没有实拍就按素材流程生成');
+    expect(xhs).toContain('`huashu-design` HTML 排版（`xhs_render.mjs`），不走文生图');
+    expect(xhs).toContain('封面视觉与通道以 `generation-channels.md` §3.8–§3.9 为准');
+  });
+});
+
+describe('封面文案 / hashtag / 合规话术三条裁决（2026-12-20 G65）', () => {
+  it('封面字数与一致性统一到 15 字 + 封面中部文字 = 标题前 15 字', () => {
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).not.toContain('压到 12 字以内');
+    expect(vd).not.toContain('不要求一致，但不要一字不差');
+    expect(vd).toContain('压到 15 字以内');
+    expect(vd).toContain('封面中部文字 = 标题前 15 字');
+    expect(vd).toContain('主标题压到 15 字以内');
+    const htf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(htf).toContain('标题前 15 字 = 封面中部文字');
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).toContain('≤15 字');
+    expect(cf).toContain('封面中部文字取标题核心（≤15 字；抖音作品标题按 20 字节压，见 `../../ops-publish/references/copy-consistency.md`）');
+  });
+
+  it('hashtag：定位标签固定 3 个，热点标签每篇轮换，总数按平台档位', () => {
+    const doc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(doc).toContain('定位标签固定 3 个，热点标签每篇轮换');
+    expect(doc).toContain('不要每条用完全相同的标签组');
+    expect(doc).toContain('抖音 3–5 / 快手 3–5 / 小红书 5–10 / B站 4–10 / 视频号少而准');
+    expect(doc).not.toContain('固定 4–5 个 hashtag');
+    expect(doc).not.toContain('一套固定用；');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('定位标签固定 3 个，热点标签每篇轮换');
+    expect(ls).toContain('唯一源是 `ops-produce/references/hook-title-formulas.md`');
+    const hs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hashtag-strategy.md'), 'utf8');
+    expect(hs).toContain('定位标签不轮换；其余大流量 / 热点标签每篇轮换，避免整组完全重复');
+  });
+
+  it('模板不再推荐 compliance-gate 列为刷屏话术的「姐妹们冲 / 链接在评论」', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).not.toContain('姐妹们冲');
+    expect(cf).toContain('收藏引导（"码住"、"收藏慢慢看"）');
+    const cst = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/copy-structure-templates.md'), 'utf8');
+    expect(cst).not.toContain('姐妹们冲');
+    expect(cst).not.toContain('链接在评论');
+    expect(cst).toContain('软性引导（收藏慢慢看 / 评论区告诉我 / 自行搜索）');
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(gate).toContain('「买它」「冲」「闭眼入」等刷屏式话术');
+  });
+});
+
+describe('画幅残留 / 合规兜底三选项 / hot-riding 引用三条裁决（2026-12-20 G66）', () => {
+  it('quality-gate 与发布前自检的画幅口径只认 topic.formAspect', () => {
+    const qg = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/quality-gate.md'), 'utf8');
+    expect(qg).not.toContain('竖屏 9:16 / 横屏 16:9 / 正方形');
+    expect(qg).toContain('尺寸符合 `topic.formAspect` 对应像素');
+    expect(qg).toContain('generation-channels.md` §3.9');
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toContain('画幅 / 时长 / 文件格式符合平台要求');
+    expect(skill).toContain('画幅符合 `topic.formAspect`；时长 / 文件格式符合平台要求');
+  });
+
+  it('compliance-gate 三个兜底选项都在表格里（放弃 / 换形态 / 人工改写）', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(gate).toContain('三个选项由人来定');
+    expect(gate).toContain('| 换形态后重跑（仅同平台允许形态之间） |');
+    expect(gate).toContain('| 放弃这条选题 |');
+    expect(gate).toContain('| 人工改写后重跑 |');
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('三个兜底选项（放弃 / 换形态 / 人工改写）全在 `compliance-gate.md` 里');
+  });
+
+  it('visual-director 的 hot-riding 引用指向真实路径', () => {
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).not.toContain('（`hot-riding.md`「五、风险」）');
+    expect(vd).toContain('`../../ops-signal/references/hot-riding.md`「五、风险」');
+  });
+});
+
+describe('报价文案模板适用范围 / 标题示例限流词 / 公众号封面标题三条裁决（2026-12-20 G67）', () => {
+  it('SKILL.md 的两个形态不再让带货模板库搭结构 / 选长文骨架', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toContain('`copy-structure-templates.md` 搭结构');
+    expect(skill).toContain('`content-formats.md` 选结构（只有带货 / 详情页 / 信息流这类明确推产品时才用 `copy-structure-templates.md`）');
+    expect(skill).not.toContain('`copy-structure-templates.md` 选长文骨架');
+    expect(skill).toContain('从 `content-formats.md`「长文骨架」的 8 种里选一个');
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).toContain('## 长文骨架（知乎 `text_only` / 公众号图文长文通用）');
+    expect(cf).toContain('| data-first | 有硬数字、结果结论 | 一个反直觉的数据 |');
+    const wm = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wm).toContain('8 种长文骨架见 `content-formats.md`「长文骨架」');
+    const cst = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/copy-structure-templates.md'), 'utf8');
+    expect(cst).toContain('本文件只保留**带货文案类型结构模板 + 分段写法**');
+  });
+
+  it('hook-title-formulas 的 T7 示例不再用合规关列为限流词的「闭眼入」', () => {
+    const f = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(f).not.toContain('{人群}闭眼入的{品类}');
+    expect(f).toContain('{人群}都在用的{品类}');
+    expect(f).toContain('公式与示例里的词也要过 `compliance-gate.md` 的小红书限流词清单');
+  });
+
+  it('规则 4 标注公众号例外，wechat-mp 的封面标题分工保留', () => {
+    const f = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(f).toContain('**公众号除外**：平台标题最长 64 字、封面是 2.35:1 + 1:1 双构图');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('**公众号除外**：平台标题最长 64 字、封面是 2.35:1 + 1:1 双构图');
+    expect(ls).toContain('不一致按搬运降权处理；公众号除外，见 `hook-title-formulas.md` 规则 4');
+    const wm = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wm).toContain('平台标题与封面标题分工：平台标题说主题与对象，封面标题说疑问 / 判断 / 阅读吸引点，不重复长标题');
+  });
+});
+
+describe('音轨统一全有 / 镜头时长下限 / 纯文字卡片禁 emoji 三条裁决（2026-12-20 G68）', () => {
+  it('SKILL 与 generation-channels 拆分守则统一为「音轨全有」，不再出现「全无（都走 agnes）」', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toContain('全无（都走 agnes）');
+    expect(skill).not.toContain('音轨要么全有');
+    expect(skill).toContain('音轨**统一全有**（默认\n   全部带音轨：agnes 自带；seedance 显式传 `generate_audio=true`');
+    const ch = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(ch).not.toContain('音轨必须全有或全无');
+    expect(ch).not.toContain('所以「都走 agnes」天然满足这一条');
+    expect(ch).toContain('**音轨统一全有**（默认全部带音轨）');
+  });
+
+  it('visual-director 镜头时长表补模型 duration.min 下限，并说明 1–3 秒是叙事切点', () => {
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).toContain('| 下限 | **当前默认模型 `capabilities.params.duration.min`**');
+    expect(vd).toContain('[min, max] 收口 —— 1–3 秒是叙事切点，单个生成任务落不进区间（两模型 min 都是 5 秒）');
+    expect(vd).not.toContain('再看选中模型的\nmax 收口');
+  });
+
+  it('小红书纯文字卡片素材行不再写 emoji，与 visual-director 禁大 emoji 一致', () => {
+    const m = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/xiaohongshu-viral-methodology.md'), 'utf8');
+    expect(m).not.toContain('纯色背景 + emoji');
+    expect(m).toContain('| **纯文字卡片** | 纯色背景 + 色块 / 字号层级 |');
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).toContain('**视觉不要靠大 emoji / 手写感**');
+  });
+});
+
+describe('SKILL 时长下限同步 / 合规关 CTA 放宽 / 公众号外链对齐 三条裁决（2026-12-20 G69）', () => {
+  it('SKILL.md 视频单镜时长同时要求模型 duration 的 [min, max] 区间', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('`capabilities.params.duration` 的 `[min, max]` 区间**');
+    expect(skill).not.toContain('`capabilities.params.duration.max`**（`hamuna vc status --json` 看 `videoModel`');
+    expect(skill).toContain('1–3 秒是叙事切点，单个任务落不进区间，按 min 生成、剪辑时再切');
+  });
+
+  it('compliance-gate 抖音诱导互动只禁机械 / 利诱 / 堆叠，自然 CTA 可接受', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(gate).not.toContain('- 直接请求点赞、关注、转发、收藏（「双击点赞」「关注不迷路」）');
+    expect(gate).toContain('机械式 / 利诱式 / 堆叠式索取互动（「双击点赞」「关注不迷路」）；单独一句自然 CTA（关注 / 评论区聊聊 / 看到最后）可接受');
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).toContain('- **CTA**：关注 / 评论区聊聊 / 看到最后。');
+  });
+
+  it('wechat-mp-article 外链口径统一到 §1：正文 URL 只保留文字，外链跳转放阅读原文', () => {
+    const wm = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wm).toContain('正文里出现 URL 只保留文字，不超链接（转换器即使保留链接样式，发布到公众号后外链也不可点）');
+    expect(wm).toContain('仅保留 http(s) / mailto 链接标记；其它 scheme 降级为纯文字。发布到公众号后外链不可点，正文外链跳转一律放「阅读原文」（见 §1）');
+  });
+});
+
+describe('公众号封面双构图 / 配图不按字数机械排 / CTA 三选一 三条裁决（2026-12-20 G70）', () => {
+  it('SKILL 与 platform-profiles 的公众号封面都补齐 1:1 双构图母图', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('封面按文章 §1 / §5 准备（2.35:1，900×383 + 1:1 上下双构图母图，两种裁切预览都要看，不由 `formAspect` 推出');
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).not.toContain('封面优先 2.35:1（900×383）');
+    expect(pp).toContain('- **封面 / 配图**：封面 2.35:1（900×383）+ 1:1 上下双构图母图（封面规格以 CLI `limits` 为准，见 `wechat-mp-article.md` §1 / §5）');
+  });
+
+  it('platform-profiles 公众号配图不再按每 600–800 字机械配图，对齐 wechat-mp §5', () => {
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).not.toContain('每 600–800 字一张');
+    expect(pp).toContain('正文配图按「证明正文哪句 / 提供新增信息」挑，不为填空机械配图（见 §5）');
+    const wm = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wm).toContain('不为填空机械配图');
+  });
+
+  it('platform-profiles 公众号 CTA 与 wechat-mp §2 同为三选一（不含关注）', () => {
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).not.toContain('在看 / 分享 / 关注 / 留言选一个');
+    expect(pp).toContain('- **CTA**：在看 / 分享 / 留言选一个，结尾给一句具体提问或明确判断。');
+    const wm = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wm).toContain('（在看 / 分享 / 留言选一个，不要堆三个）');
+  });
+});
+
+describe('model-capability-gate 音轨残留 / SKILL 未定义 $VC / generation-channels 过时引用 三条裁决（2026-12-20 G71）', () => {
+  it('model-capability-gate 拆分约束与 G68 统一为「音轨统一全有」，不再出现「全有或全无」', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/model-capability-gate.md'), 'utf8');
+    expect(gate).not.toContain('音轨全有或全无');
+    expect(gate).toContain('（画幅一致；音轨统一全有，每镜都带音轨，不拼无声片段）');
+  });
+
+  it('SKILL 不再使用未定义的 $VC，直接写 hamuna vc', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).not.toContain('$VC');
+    expect(skill).toContain('（看不到就用 `hamuna vc` 上传拿素材 id 当参考图）');
+    expect(skill).toContain('- `hamuna vc poll` 超时，`status` 一直是 `queued` / `running`');
+  });
+
+  it('generation-channels 对 SKILL 单镜上限的引用同步到现行原句', () => {
+    const ch = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(ch).not.toContain('15 秒');
+    expect(ch).toContain('**单镜时长上限只认模型各自的 `params.duration.max`：**');
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('单镜时长上限只认当前默认模型的 `capabilities.params.duration.max`（实时读数），不另设流水线封顶。');
+  });
+});
+
+describe('小红书卡片视觉去 emoji / 公众号标题字数例外 / visual-director $VC 残留 三条裁决（2026-12-20 G72）', () => {
+  it('content-formats 小红书卡片模板不再写 emoji，改为色块 / 字号层级', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).not.toContain('每张一个要点，短句 + emoji');
+    expect(cf).toContain('| 4-8 | 价值 | 每张一个要点，短句 + 色块 / 字号层级，视觉清爽。 |');
+  });
+
+  it('起号期标题硬规则 1 的唯一源在 hook-title-formulas 补上公众号例外，launch-standard 只留指针', () => {
+    const h = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(h).toContain('1. **30 字以内，前 15 字把核心钩子说完。** **公众号除外**：标题按 1–64 字（见 `wechat-mp-article.md` §1）。');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('1. **30 字以内，前 15 字把核心钩子说完。**');
+    expect(ls).toContain('唯一源是 `ops-produce/references/hook-title-formulas.md`');
+  });
+
+  it('visual-director 不再使用未定义的 $VC，直接写 hamuna vc', () => {
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).not.toContain('$VC');
+    expect(vd).toContain('（用 `hamuna vc` 的 `outputs[].width/height`，别用画幅比例估）');
+    expect(vd).toContain('（`hamuna vc i2i`，一次提交出一张）');
+  });
+});
+
+describe('抖音两框 / 标题按框分口径 / 定位标签固定 三条裁决（2026-12-20 G73）', () => {
+  it('标题 30 字 / 前 15 字规则只约束长标题平台，抖音按 20 字节压，封面中部取标题核心', () => {
+    const s = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(s).toContain('**抖音除外**：作品标题框按 20 字节算（约 6 个汉字，见 `../../ops-publish/references/copy-consistency.md`），标题压到 20 字节内。');
+    expect(s).toContain('**抖音除外**：作品标题只有约 6 个汉字，封面中部 ≤15 字取标题核心，不要求逐字等于标题前 15 字。');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('**抖音除外**：作品标题框按 20 字节算');
+    expect(ls).toContain('唯一源是 `ops-produce/references/hook-title-formulas.md`');
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).toContain('抖音作品标题只有约 6 个汉字，封面中部取标题核心，不要求逐字等于前 15 字');
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).toContain('封面中部文字取标题核心（≤15 字；抖音作品标题按 20 字节压，见 `../../ops-publish/references/copy-consistency.md`）');
+  });
+
+  it('抖音发布页是两个框：独立作品标题框 20 字节 + 描述框 1000 字节，标题不是描述第一行', () => {
+    const pg = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
+    expect(pg).not.toContain('标题 + 正文 + 话题同框');
+    expect(pg).toContain('两个框分开填：作品标题 20 字节（约 6 个汉字，角标 0/20）、描述框 1000 字节（角标 0 / 1000，正文 + 话题）；标题不是描述第一行');
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).not.toContain('标题就是作品描述的第一行');
+    expect(pp).toContain('发布页是两个框：作品标题写在独立标题框（20 字节，约 6 个汉字，见 `../../ops-publish/references/copy-consistency.md`），正文 + 话题写描述框（1000 字节）');
+  });
+
+  it('定位标签固定 3 个，大流量 / 热点标签每篇轮换，不要整组照抄', () => {
+    const hs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hashtag-strategy.md'), 'utf8');
+    expect(hs).toContain('定位标签固定 3 个（让系统识别账号标签，规则见 `hook-title-formulas.md` 规则 3）；大流量泛标签（1-2 个）与垂直精准标签（2-4 个）每篇轮换');
+    expect(hs).not.toContain('每篇轮换标签组合，避免完全重复');
+    expect(hs).toContain('**不要**整组照抄：定位标签固定 3 个，其余大流量 / 热点标签每篇轮换');
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).toContain('定位标签固定 3 个，大流量 + 垂直标签每条轮换，不要整组照抄');
+  });
+});
+
+describe('音轨残留 / 公众号小标题自检 / 去 AI 味扫描轮次注记 三条裁决（2026-12-20 G74）', () => {
+  it('video_aigc 音轨口径对齐统一全有，不再写「不一定有」', () => {
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).not.toContain('音轨见第 8 步，不一定有');
+    expect(produce).toContain('生成画面 → 视频文件（音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道，见第 8 步）');
+    const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(ops).not.toContain('音轨不一定有，也不一定能合成');
+    expect(ops).toContain('视频：按产品 AIGC 生成画面（音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道 —— 见 ops-produce 第 8 步）');
+  });
+
+  it('公众号 §6 自检不再卡 3 个小标题数量', () => {
+    const wx = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wx).not.toContain('有 3 个以上小标题');
+    expect(wx).toContain('小标题按需分段（不凑数、不机械每段加），段落短、语义清楚、重点按三种强调标？');
+  });
+
+  it('去 AI 味门扫描轮次七轮保留，并注明与评分五维不是同一套维度', () => {
+    const af = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'), 'utf8');
+    expect(af).toContain('| 7 | 风险 | 是否有歧义、冒犯、法律风险？ |');
+    expect(af).toContain('七轮是逐轮改稿的检查法，和上面的评分五维不是同一套维度：改稿时一轮只盯一件事，改完再按五维自评打分，不要求轮次与维度一一对应。');
+  });
+});
+
+describe('封面检查抖音例外 / 共识固定 hashtag 残留 / 对标封面字段前 15 字 三条裁决（2026-12-20 G75）', () => {
+  it('launch-standard 封面检查项与雷区表都补抖音例外', () => {
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).toContain('- **封面中部文字 = 标题前 15 字**（图文双通道，不一致按搬运降权处理；公众号除外，见 `hook-title-formulas.md` 规则 4；抖音作品标题只有约 6 个汉字，封面中部取标题核心，不要求逐字等于标题前 15 字）。');
+    expect(ls).toContain('| 4 | 封面-标题-正文不一致 | 被判搬运降权 | 封面中部文字 = 标题前 15 字（抖音作品标题只有约 6 个汉字，封面中部取标题核心，不要求逐字等于标题前 15 字）；正文首句补封面没说的 |');
+  });
+
+  it('launch-standard 共识第 1 条与正文话题条对齐定位标签固定口径', () => {
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('固定 hashtag 一套');
+    expect(ls).not.toContain('固定 hashtag 那套');
+    expect(ls).toContain('前 10–20 条反复打同一个标签：选题、标题前 15 字、封面钩子句式、定位标签固定 3 个（热点标签每篇轮换），四处都指向同一个赛道，不跑到相邻赛道');
+    expect(ls).toContain('4. **话题**：定位标签固定 3 个，大流量 / 热点标签每篇轮换（见 `hook-title-formulas.md` 规则 3）。');
+  });
+
+  it('cover-design 对标封面对比字段不再绑定「前 15 字」', () => {
+    const cd = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/cover-design.md'), 'utf8');
+    expect(cd).not.toContain('标题与作品标题前 15 字的关系');
+    expect(cd).toContain('标题与作品标题的关系（相同 / 缩写 / 另起一句）');
+  });
+});
+
+describe('抖音字数口径统一字节 / 选题标题跟平台规则 / 起号期小红书卡片构成 三条裁决（2026-12-20 G76）', () => {
+  it('抖音发布页与 copy-consistency 统一写字节，不再混用「20 字 / 1000 字」', () => {
+    const pd = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(pd).not.toContain('20 字（角标');
+    expect(pd).not.toContain('1000 字（角标');
+    expect(pd).toContain('20 字节（角标 `0/20`，一个汉字 3 字节，约 6 个汉字）');
+    expect(pd).toContain('1000 字节（角标 `0 / 1000`）');
+    expect(pd).toContain('`limits.maxTitleLength` 指作品标题框那 20 字节；`maxBodyLength` 指描述框 1000 字节。');
+    const cc = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/copy-consistency.md'), 'utf8');
+    expect(cc).not.toContain('20 字里最多');
+    expect(cc).toContain('20 字节里最多 **6 个汉字左右**');
+    const ps = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(ps).not.toContain('标题框 20 字 / 描述 1000 字');
+    expect(ps).toContain('标题框 20 字节 / 描述 1000 字节');
+  });
+
+  it('ops-topic 选题标题长度跟目标平台标题规则走，不再固定「不超 20 字」', () => {
+    const ot = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(ot).not.toContain('不超 20 字');
+    expect(ot).toContain('第一行是选题标题（面板上显示一句话；长度按目标平台的标题规则压 —— 抖音 20 字节约 6 个汉字，公众号 1–64 字，其余平台见 `../ops-produce/references/hook-title-formulas.md` 规则 1），第二行是角度（开头钩子要借的那句）。');
+  });
+
+  it('起号期小红书卡片统一为 4–5 张（封面 + 2–3 张正文 + 末张）', () => {
+    for (const p of [
+      'ops-produce/SKILL.md',
+      'ops-direction/references/launch-stages.md',
+      'ops-produce/references/content-formats.md',
+      'ops-produce/references/xiaohongshu-viral-methodology.md',
+    ]) {
+      const s = readFileSync(join(SKILLS_ROOT, p), 'utf8');
+      expect(s).not.toContain('4–6 张');
+      expect(s).not.toContain('3–5 张信息图');
+    }
+    expect(readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8')).toContain('4–5 张（封面 + 2–3 张正文 + 末张）');
+    expect(readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8')).toContain('4–5 张（封面 + 2–3 张正文 + 末张）');
+    expect(readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8')).toContain('只做 4–5 张（封面 + 2–3 张正文 + 末张）');
+    expect(readFileSync(join(SKILLS_ROOT, 'ops-produce/references/xiaohongshu-viral-methodology.md'), 'utf8')).toContain('只做 4–5 张：封面 + 2–3 张正文 + 末张');
+  });
+});
+
+describe('单镜时长只认模型 max / 话题档位补齐快手视频号 / platform-profiles 字数归 CLI 三条裁决（2026-12-20 G77）', () => {
+  it('单镜视频时长上限统一只认模型 capabilities.params.duration.max，不再有 15 秒封顶', () => {
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).not.toContain('且不超过 15 秒');
+    expect(vd).not.toContain('「15 秒」是这条流水线的自我约束');
+    expect(vd).toContain('**单镜上限只认选中模型的 `capabilities.params.duration.max`（实时读数），不另设流水线封顶。**');
+    const sk = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(sk).not.toContain('「15 秒」只是上限');
+    expect(sk).toContain('单镜时长上限只认当前默认模型的 `capabilities.params.duration.max`（实时读数），不另设流水线封顶。');
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).not.toContain('单镜时长上限也不是 15 秒');
+    expect(gc).not.toContain('「『15 秒』只是上限');
+    expect(gc).toContain('**单镜时长上限只认模型各自的 `params.duration.max`：**');
+  });
+  it('hashtag-strategy 补快手与视频号两节，hook-title-formulas 档位表补全', () => {
+    const hs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hashtag-strategy.md'), 'utf8');
+    expect(hs).toContain('### 快手\n- 3-5 个话题，贴内容和人群，不堆无关大词');
+    expect(hs).toContain('### 视频号\n- 少而准，跟内容强相关，不堆标签');
+    const ht = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(ht).toContain('总数按平台档位补足（抖音 3–5 / 快手 3–5 / 小红书 5–10 / B站 4–10 / 视频号少而准，见 `hashtag-strategy.md`）。');
+  });
+  it('platform-profiles 头部不再说「不写死字数」，平台硬上限标注归 CLI', () => {
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).not.toContain('不写死字数 / 图片数（这些会变，归 CLI）');
+    expect(pp).toContain('平台表单硬上限（标题 / 正文上限 / 图片数）以 CLI `hamuna platforms <id> --json` 的 `limits` 为准，本文件不另立一套');
+    expect(pp).toContain('- **标题**：1–64 字（平台硬上限，以 `hamuna platforms wechat-mp --json` 的 `limits` 为准），关键词前置');
+    expect(pp).toContain('1000–3000 字推荐（平台硬上限 20000，以 CLI `limits` 为准）');
+  });
+});
+
+describe('封面字号收口短边比例 / 封面规格改全平台 / 标题硬规则单一源 三条裁决（2026-12-20 G78）', () => {
+  it('封面字号与边距只认画布短边比例，launch-standard 不再写死 px 和长边比例', () => {
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('字号按长边比例给（导出时约 60）');
+    expect(ls).not.toContain('视觉字号约 90');
+    expect(ls).not.toContain('视觉字号约 40');
+    expect(ls).not.toContain('留边距 80px');
+    expect(ls).toContain('边距约短边 7%，字号约短边 6%');
+    expect(ls).toContain('字号约短边 9%');
+    expect(ls).toContain('字号约短边 4%');
+    expect(ls).toContain('字号不写死 px，一律按画布短边比例给');
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).toContain('字号与边距都不写死 px：按画布短边比例给（中部 9% / 账号名 6% / 右下数字 4% / 左边距 7%–9%）');
+    expect(cf).not.toContain('边距 80px');
+  });
+  it('content-formats 封面规格不再限定抖音，改为起号期全平台', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).not.toContain('## 封面规格（起号期，抖音）');
+    expect(cf).toContain('## 封面规格（起号期，全平台）');
+    expect(cf).toContain('规范来自 `ops-direction/references/launch-standard.md`');
+  });
+  it('起号期标题 4 条硬规则只留 hook-title-formulas 一份，launch-standard 只留指针且无悬空规则编号', () => {
+    const h = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(h).toContain('起号期标题硬规则的唯一源（`ops-direction/references/launch-standard.md` 只引用本处）');
+    expect(h).not.toContain('来自 `ops-direction/references/launch-standard.md`');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('1. **30 字以内，前 15 字把核心钩子说完。**');
+    expect(ls).not.toContain('2. **带第一人称证据词**');
+    expect(ls).not.toContain('3. **定位标签固定 3 个，热点标签每篇轮换**');
+    expect(ls).not.toContain('4. **标题前 15 字 = 封面中部文字。**');
+    expect(ls).toContain('唯一源是 `ops-produce/references/hook-title-formulas.md`');
+    expect(ls).toContain('见 `hook-title-formulas.md` 规则 4');
+    expect(ls).toContain('见 `hook-title-formulas.md` 规则 3');
+    const hs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hashtag-strategy.md'), 'utf8');
+    expect(hs).not.toContain('launch-standard.md` 规则 3');
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).toContain('规则见 `hook-title-formulas.md` 规则 3');
+    const ot = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(ot).toContain('`../ops-produce/references/hook-title-formulas.md` 规则 1');
+  });
+});
+
+describe('排期撞车按 cadence 放行 / 小红书卡片数单一源 / 起号终点统一 5000 粉 三条裁决（2026-12-20 G79）', () => {
+  it('排期不撞车按 cadence 放行并错开时段，频率表不覆盖用户 cadence', () => {
+    const s = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    expect(s).not.toContain('同一天同一平台已经有一条了，就换天。两条同平台同天发会互相抢流量。');
+    expect(s).toContain('同一天同一平台已经有一条了，默认换天');
+    expect(s).toContain('`03-USER.md` 的 `cadence` 明确写了当天发多条时，允许同天多条，但两条之间至少错开 4 小时；cadence 没写就换天');
+    expect(s).toContain('`../ops-direction/references/pillar-and-cadence.md` 的频率表只是行业参考，不覆盖用户 cadence');
+  });
+  it('publish-gates 小红书卡片数量不再写 3–9 张，改指针到 produce 口径', () => {
+    const p = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
+    expect(p).not.toContain('3–9 张（参考值 as of 2026-07）');
+    expect(p).toContain('口径见 `../../ops-produce/SKILL.md`「长度先定下来」与 `../../ops-produce/references/content-formats.md`（起号期 4–5 张；平台硬上限以 `limits.maxImages` 为准）');
+  });
+  it('ops-direction 起号终点统一为 5000 粉 / 0–5k 档', () => {
+    const d = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(d).not.toContain('个号怎么从 0 走到第一个 1000 粉');
+    expect(d).toContain('**起号回答「这个号怎么从 0 走到 5000 粉（走完起号期）」**');
+  });
+});
+
+describe('brief 文件名统一 / 平台形态表列举档名 / 配比指针改赛道自判 三条裁决（2026-12-20 G80）', () => {
+  it('ops-intake 的批次说明统一为 brief-<日期>.md，不再写 brief.md', () => {
+    const s = readFileSync(join(SKILLS_ROOT, 'ops-intake/SKILL.md'), 'utf8');
+    expect(s).not.toContain('brief.md');
+    expect(s).toContain('`brief-<日期>.md` 是人写给人看的自由格式（可有多份，拿不准就用对应那份）');
+    expect(s).toContain('- `brief-<日期>.md` 的内容用 `--brief-file ops/materials/brief-<日期>.md` 附上（原文，不改写）。');
+    expect(s).toContain('- **不要替人改 `brief-<日期>.md`。**');
+  });
+  it('platform-profiles 形态表「做不了的」列举档名，不再写「其它四档」', () => {
+    const s = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(s).not.toContain('其它四档');
+    expect(s).toContain('| xiaohongshu | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |');
+    expect(s).toContain('| wechat-mp | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |');
+  });
+  it('ops-direction 配比指针指向 pillar-and-cadence 并按赛道自判，不再指向 03-USER.md 的创作者类型', () => {
+    const d = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(d).not.toContain('配比按 `03-USER.md` 的创作者类型查基线');
+    expect(d).toContain('配比按 `references/pillar-and-cadence.md` 的创作者类型基线，按账号赛道对到最接近的一类（写进交接）；0-500 档先别谈配比（见下）');
+  });
+});
+
+describe('微博残留清零 / 出海格式残留删除 / 平台清单补齐 7 平台与长文骨架标题 三条裁决（2026-12-20 G81）', () => {
+  it('复盘算分与拆解模板不再提微博，平台清单补齐 7 平台', () => {
+    const sb = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scoring-and-benchmarks.md'), 'utf8');
+    expect(sb).not.toContain('微博');
+    expect(sb).toContain('| `interactionRatePct` | （赞 + 评 + 转）÷ 播放 × 100 | 抖音基准的分子口径 |');
+    expect(sb).toContain('小红书是**观看数**（不是曝光数）。');
+    const sm = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scoring.mjs'), 'utf8');
+    expect(sm).not.toContain('微博');
+    expect(sm).toContain('抖音的外部基准用的是这个口径');
+    const at = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/analysis-templates.md'), 'utf8');
+    expect(at).not.toContain('微博');
+    expect(at).toContain('以下模板全部面向小红书 / 抖音 / 快手 / 视频号 / B站 / 知乎 / 公众号的账号拆解。');
+  });
+  it('content-formats 与 hook-title-formulas 不再保留 X / LinkedIn 出海兜底', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).not.toContain('出海');
+    expect(cf).not.toContain('LinkedIn');
+    expect(cf).not.toContain('Twitter');
+    expect(cf).toContain('> 主线是国内平台原生格式。');
+    const hf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(hf).not.toContain('出海兜底');
+    expect(hf).not.toContain('LinkedIn');
+  });
+  it('短视频脚本 / 钩子标题补快手，复用表补快手 / 视频号，长文骨架标题不再把 text_only 与公众号并列', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).toContain('## 短视频脚本（抖音 / 快手 / 视频号 / B站）');
+    expect(cf).toContain('## 长文骨架（知乎 `text_only` / 公众号图文长文通用）');
+    expect(cf).toContain('| 快手 | 1 条讲解视频脚本（同抖音口径） |');
+    expect(cf).toContain('| 视频号 | 1 条讲解视频脚本（同抖音口径） |');
+    const hf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hook-title-formulas.md'), 'utf8');
+    expect(hf).toContain('## 四、短视频钩子（抖音 / 快手 / 视频号 / B站）');
+  });
+});
+
+describe('悬空相对路径修正 / surface 四种组合口径 / P0 路由补 autoRun 例外 三条裁决（2026-12-20 G82）', () => {
+  it('三份 skill reference 与 script-writing-studio references 的 ../ 指针不再少一级目录', () => {
+    const publishDouyin = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(publishDouyin).toContain('`../../ops-produce/references/hashtag-strategy.md`');
+    expect(publishDouyin).not.toContain('`../ops-produce/references/hashtag-strategy.md`');
+    const compliance = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(compliance).toContain('`../../../rules/05-OPS.md`');
+    expect(compliance).not.toContain('`../../rules/05-OPS.md`');
+    const aiFlavor = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'), 'utf8');
+    expect(aiFlavor).toContain('`../../ops-publish/references/copy-consistency.md`');
+    expect(aiFlavor).not.toContain('`../ops-publish/references/copy-consistency.md`');
+    const swsRefs = join(SKILLS_ROOT, 'script-writing-studio/references');
+    for (const f of ['00-short-drama-workflow.md', '04-ai-video-storyboard.md', '04-core-workflow.md', '05-asset-library.md', '06-seedance25-adapter.md', '06-seedance2-adapter.md']) {
+      const s = readFileSync(join(swsRefs, f), 'utf8');
+      expect(s, f).not.toMatch(/(?<!\.\.\/)\.\.\/ops-produce\//);
+      expect(s, f).toContain('../../ops-produce/');
+    }
+    expect(existsSync(join(swsRefs, '../../ops-produce/references/model-capability-gate.md'))).toBe(true);
+    expect(existsSync(join(swsRefs, '../../ops-produce/SKILL.md'))).toBe(true);
+  });
+  it('surface 口径对齐实际四种组合，发布闸门只看括号里是否 user can see it', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).not.toContain('`surface:` 只有两种');
+    expect(claude).toContain('是 `panel` / `collector` 两种 × 括号里的 `user can see it` / `nobody is watching` 两种，共四种组合');
+    expect(claude).toContain('发布闸门只看括号里是不是 `user can see it`');
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(publish).not.toContain('不是 `panel (user can see it)` 时直接拒');
+    expect(publish).toContain('`surface:` 括号里不是 `user can see it` 时直接拒');
+  });
+  it('ops-pipeline P0 路由表与用户检查点补 autoRun 例外', () => {
+    const p = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(p).toContain('或本工作区 `settings.autoRun` 为 `true`（不管有没有人看；`autoRun` 只放行「有人在看」');
+    expect(p).toContain('但没人在看页面（`settings.autoRun` 为 `false` 时）');
+    expect(p).toContain('或本工作区 `autoRun` 已开着（`hamuna ops settings --json` 的 `settings.autoRun: true`），到点无人值守发（仍要设置页该平台开了「允许自动发布」，否则卡审批，见「自动档」引用块）。');
+    expect(p).not.toContain('- 发布：人明确同意、且有人看得见那个页面才发。\n');
+  });
+});
+
+describe('默认形态按平台固定形态 / CLAUDE.md 补 autoRun 分支 / 心跳发布权以 surface 为准 三条裁决（2026-12-20 G83）', () => {
+  it('cadence 没填视频条数时按平台固定形态默认，不再写「全做图文」', () => {
+    const user = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/03-USER.md'), 'utf8');
+    expect(user).not.toContain('全做图文');
+    expect(user).not.toContain('按「一周零条视频」算');
+    expect(user).toContain('没填就按零条 `video_aigc` 算，视频平台全走 `video_clip`；小红书 / 公众号只做图文，知乎默认纯文字。');
+    const pc = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/pillar-and-cadence.md'), 'utf8');
+    expect(pc).not.toContain('全图文');
+    expect(pc).toContain('没填 → 按零条 `video_aigc` 算（视频平台全走 `video_clip`），小红书 / 公众号 `image_text`，\n  知乎默认 `text_only`。');
+    expect(pc).toContain('视频按零条 `video_aigc` 排，要改说一声');
+  });
+  it('CLAUDE.md 排到未来与会话开始第 5 条都补 autoRun 分支', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('`settings.autoRun` 为 `true` 时，到点由心跳 / 定时任务按 `ops-publish` 无人值守发并回写台账');
+    expect(claude).toContain('`autoRun` 没开时明说\n  「到点需要你亮出那个页面说一声」，不要承诺「到点自动发」。');
+    expect(claude).toContain('到点未发：`surface:` 显示 `user can see it`，或 `settings.autoRun` 为 `true` → 直接走\n     `ops-publish`（平台「允许自动发布」没开时会卡审批，见 `ops-publish`「点发布」）；两者都不满足 → 一句话报给用户');
+    expect(claude).not.toContain('有就一句话说出来（「douyin 那条到点了，要发吗」「上周那三条可以复盘了」），\n   然后等用户点头再动手 —— 这两件事都要有人看着那个页面，问一句才不算白猜。');
+  });
+  it('ops-pipeline 心跳/无人值守发布权以 surface 为准，不再要求用户当场点头', () => {
+    const p = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(p).not.toContain('且用户同意本次发布');
+    expect(p).not.toContain('用户明确要求发布');
+    expect(p).not.toContain('不能替用户点击发布');
+    expect(p).toContain('| P0 | 有 `ready` 且 `scheduledAt` 已过，且用户看得见浏览器页面（Chat 分屏在前台 / 采集器被接管到板上，`surface:` 显示 `user can see it`）；或本工作区 `settings.autoRun` 为 `true`（不管有没有人看；`autoRun` 只放行「有人在看」，平台「允许自动发布」审批闸仍要设置页开着，我读不到，卡审批就停下写 memory 报人，见自动档引用块） | 走发布 | `ops-publish` |');
+    expect(p).toContain('只有 `surface:` 显示 `user can see it`（有人正看着那个页面）才能发布，否则只能提醒；开了则视为事先授权、无人看也能发');
+    expect(p).toContain('唯一例外是有人正看着页面\n（`surface:` 显示 `user can see it`）时照常发布到点素材（见 `HEARTBEAT.md` 第 1 节）。');
+    expect(p).toContain('需要你把这一条亮出来（托盘 → 采集器接管，或打开 Chat 分屏），我再走 ops-publish。');
+    expect(p).not.toContain('并确认后，我再走 ops-publish');
+  });
+});
+
+describe('起号期长度按平台分开 / 硬门补连载挂钩 / 心跳闸门对齐放行条件 三条裁决（2026-12-20 G84）', () => {
+  it('起号期长度上限按平台分开：小红书卡片 / 视频按上限，公众号与知乎长文不按张数卡', () => {
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).not.toContain('| 图文 | 4–5 张（封面 + 2–3 张正文 + 末张），每张只讲一件事 |');
+    expect(produce).toContain('| 小红书图文（`image_text` 卡片） | 4–5 张（封面 + 2–3 张正文 + 末张），每张只讲一件事 |');
+    expect(produce).toContain('| 公众号长文（`image_text`） | 不按张数卡；照 `references/wechat-mp-article.md`，正文 1000–3000 字推荐 |');
+    expect(produce).toContain('| 知乎长文（`text_only` / `image_text`） | 不按张数卡；照 `references/content-formats.md`「长文骨架」，起号期同样一个核心观点 |');
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).not.toContain('优先保完播率，图文 4–5 张、视频 15–30 秒是硬上限');
+    expect(cf).toContain('公众号 / 知乎长文不按张数卡，照 `wechat-mp-article.md` 与本文件「长文骨架」的字数和结构');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+    expect(ls).toContain('| 小红书图文 | 4–5 张（封面 + 2–3 张正文 + 末张） |');
+    expect(ls).toContain('| 公众号长文 | 不按张数卡；照 `ops-produce/references/wechat-mp-article.md`（1000–3000 字推荐），只讲一个核心观点 |');
+    expect(ls).toContain('| 知乎 `text_only` / 图文 | 不按张数卡；照 `ops-produce/references/content-formats.md`「长文骨架」，起号期一个核心观点 |');
+  });
+  it('hot-riding 的硬门清单补上第五道「连载挂钩」', () => {
+    const hr = readFileSync(join(SKILLS_ROOT, 'ops-signal/references/hot-riding.md'), 'utf8');
+    expect(hr).not.toContain('硬门是「需求 / 差异化 / 可行性 / 合规」，没有一条讲时间。');
+    expect(hr).toContain('硬门是「需求 / 差异化 / 可行性 / 合规 / 连载挂钩」，没有一条讲时间。');
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('## 五道硬门');
+    expect(topic).toContain('| 5 | **连载挂钩** |');
+  });
+  it('HEARTBEAT 第 1 节闸门句与 autoRun 分支对齐，不再只限「有人看着」', () => {
+    const hb = readFileSync(join(process.cwd(), 'agent-templates/sino/HEARTBEAT.md'), 'utf8');
+    expect(hb).not.toContain('**以下只在「有人看着」时执行：**');
+    expect(hb).toContain('**以下在已放行时执行（有人看着，或 `autoRun` 为 `true`）：**');
+    expect(hb).toContain('为 `true`（用户授权了无人值守发布）→ 照常往下发布。');
+  });
+});
+
+describe('删出海残留 / 排期反例换成非法组合 / 对标候选对齐同量级 三条裁决（2026-12-20 G85）', () => {
+  it('hashtag-strategy 删掉 X / LinkedIn 出海残留', () => {
+    const hs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/hashtag-strategy.md'), 'utf8');
+    expect(hs).not.toContain('X/LinkedIn 作为出海次要兜底放文末');
+    expect(hs).not.toContain('## 次要兜底：出海平台');
+    expect(hs).not.toContain('**X / Twitter**');
+    expect(hs).not.toContain('**LinkedIn**');
+    expect(hs).toContain('> 主线是国内平台话题机制。');
+  });
+  it('ops-schedule 的「对不上就停」反例换成平台真做不了的组合', () => {
+    const s = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    expect(s).not.toContain('一条 `image_text` 的素材排到知乎');
+    expect(s).not.toContain('这条是图文，知乎收不了');
+    expect(s).toContain('一条 `image_text` 的素材排到抖音（或 `video_clip` 排到知乎）');
+    expect(s).toContain('这条是图文，抖音收不了');
+  });
+  it('ops-direction 对标候选改为同量级（0.5–3F），大号只记 reference 看趋势', () => {
+    const d = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(d).not.toContain('对标不挑规模');
+    expect(d).not.toContain('没有「同层」这一档');
+    expect(d).toContain('**候选挑同量级，不是越大越好**');
+    expect(d).toContain('F < 500 → 500–5,000；F ≥ 500 → 0.5–3 倍 F');
+    expect(d).toContain('`reference` 看趋势，不做学习对象');
+  });
+});
+
+describe('复盘按节点区分 add/update / 小红书去掉视频笔记 / 超时允许重试一次 三条裁决（2026-12-20 G86）', () => {
+  it('ops-review 区分跨节点新建与同节点 update', () => {
+    const r = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(r).not.toContain('补数据用 `update`，只传变化的字段');
+    expect(r).toContain('**跨节点（+72h 补数）不是 `update` 上一条，而是 `ops add review` 新建一条**');
+    expect(r).toContain('`update` 只用于**同一节点内**漏录 / 修正字段');
+  });
+  it('pillar-and-cadence 小红书单条构成改为纯图文笔记', () => {
+    const p = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/pillar-and-cadence.md'), 'utf8');
+    expect(p).not.toContain('2-3 图文 + 1 视频笔记');
+    expect(p).toContain('| 小红书 | 3-4 次/周 | 5-7 次/周 | 每日 | 2-3 条图文笔记 |');
+  });
+  it('生成结果未知改为最多自动重试一次（保留错误表的重试口径）', () => {
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).not.toContain('**不许自动重新提交**');
+    expect(gc).toContain('**最多自动重新提交一次**');
+    expect(gc).toContain('调用报错（余额不足 / 参数不合法 / 超时） | 重试**最多一次**');
+    const sk = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(sk).not.toContain('**不许自动重新提交。**');
+    expect(sk).toContain('**最多自动重新提交一次**');
+    expect(sk).toContain('### 生成结果未知就写 `failed`，最多自动重试一次');
+  });
+});
+
+describe('复盘指标口径三条裁决（2026-12-20 G87）', () => {
+  it('platform-metrics 口径段与实测端点表对齐：完播率有端点、单条有收藏、账号级不进单条 review', () => {
+    const pm = readFileSync(join(SKILLS_ROOT, 'ops-review/references/platform-metrics.md'), 'utf8');
+    expect(pm).not.toContain('这些端点里都没有完播率 → **不传**');
+    expect(pm).not.toContain('抖音无收藏、B 站无涨粉');
+    expect(pm).not.toContain('| `--followers`（账号级） |');
+    expect(pm).not.toContain('| `--completionRate`（账号级） |');
+    expect(pm).toContain('抖音单条取 `items[].metrics.completion_rate`');
+    expect(pm).toContain('抖音单条有收藏（`favorite_count` → `--saves`）');
+    expect(pm).toContain('抖音看板的\n   `net_fans_cnt` 是账号级日增量，**不进单条 review**');
+  });
+  it('scoring-and-benchmarks 完播率来源改为抖音实测端点、其他平台仍靠页面读数', () => {
+    const sb = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scoring-and-benchmarks.md'), 'utf8');
+    expect(sb).not.toContain('**完播率没有已核实的 JSON 端点。**');
+    expect(sb).toContain('**抖音单条完播率有已核实的 JSON 端点**');
+    expect(sb).toContain('**其他平台的端点一个都不回完播率**');
+  });
+  it('公众号摘要兜底改为全文提炼，不再写「第一段结论」', () => {
+    const wp = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/wechat-mp-publish.md'), 'utf8');
+    expect(wp).not.toContain('没有单独摘要就写第一段结论');
+    expect(wp).toContain('没有单独摘要就按**全文提炼**写 1–2 句完整的话，**不能直接复制正文第一段**');
+    const wa = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wa).toContain('首屏摘要必须是全文提炼（1～2 句），不能直接复制原文第一段');
+  });
+});
+
+describe('G88 三条裁决（2026-12-20）', () => {
+  it('爆款判据统一为点赞 ≥ 该号近 30 天点赞中位数 3 倍', () => {
+    const vp = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'), 'utf8');
+    expect(vp).not.toContain('3–5 倍');
+    expect(vp).toContain('某篇**点赞** ≥ 该账号近 30 天**点赞**中位数的 3 倍，即为爆款');
+    const oba = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(oba).not.toContain('3–5 倍');
+    expect(oba).not.toContain('互动量 ≥ 该号近 30 天中位数 3 倍');
+    expect(oba).toContain('点赞 ≥ 该号近 30 天点赞中位数的 3 倍');
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/video-decomposition.md'), 'utf8');
+    expect(vd).not.toContain('互动量 ≥ 该号近 30 天中位数');
+    expect(vd).toContain('点赞 ≥ 该号近 30 天点赞中位数 3 倍的');
+    const wd = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/work-deconstruction.md'), 'utf8');
+    expect(wd).not.toContain('互动量 ≥ 该号近 30 天中位数 3 倍');
+    expect(wd).toContain('点赞 ≥ 该号近 30 天点赞中位数 3 倍的');
+  });
+  it('BGM 不再写「图文必选」，改为只对无音轨视频要求', () => {
+    const cc = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/copy-consistency.md'), 'utf8');
+    expect(cc).not.toContain('图文必选');
+    expect(cc).toContain('无音轨视频必选 BGM');
+    expect(cc).toContain('小红书 / 公众号 / 知乎图文没有\n  BGM 字段，不写');
+    const pd = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(pd).not.toContain('图文必选');
+    expect(pd).toContain('平台固定形态已禁止抖音图文（只做视频）');
+    const ps = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(ps).not.toContain('图文必选');
+    expect(ps).toContain('只有无音轨视频必选，有原声 / 口播不加');
+  });
+  it('ops-review SKILL 抖音收藏改为账号级看板缺口，单条收藏走作品列表 favorite_count', () => {
+    const rs = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(rs).not.toContain('有的指标页面上干脆不给\n（抖音收藏数）');
+    expect(rs).not.toContain('（抖音收藏数）');
+    expect(rs).toContain('有的指标账号级看板干脆不给');
+    expect(rs).toContain('单条收藏从作品列表页 / `work_list` 的 `favorite_count` 取');
+  });
+});
+
+describe('G89 三条裁决（2026-12-20）', () => {
+  it('对标三层筛的爆款-平销比改用相对倍数，不再写 10 万赞绝对阈值', () => {
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(ls).not.toContain('>10 万赞');
+    expect(ls).not.toContain('1–5 万赞');
+    expect(ls).not.toContain('<1000 赞');
+    expect(ls).not.toContain('只拆单条 10 万赞以上');
+    expect(ls).toContain('点赞 ≥ 该号近 30 天点赞中位数的 3 倍');
+    expect(ls).toContain('只拆爆款（点赞 ≥ 该号近 30 天点赞中位数的 3 倍）的 1–2 条');
+    const st = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+    expect(st).not.toContain('10 万赞以上');
+    expect(st).toContain('爆款 = 点赞 ≥ 该号近 30 天点赞中位数 3 倍');
+    expect(st).toContain('只拆爆款（点赞 ≥ 该号近 30 天点赞中位数 3 倍）的 1–2 条');
+  });
+  it('G88 残留清零：发布设置表与短视频规则不再写图文 BGM', () => {
+    const os = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(os).not.toContain('图文写风格');
+    expect(os).toContain('只填无音轨视频：写风格');
+    expect(os).toContain('图文平台没有 BGM 字段，不写');
+    const cf = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+    expect(cf).not.toContain('热门 BGM 加持');
+    expect(cf).toContain('无音轨视频才加 BGM（有原声 / 口播不加）');
+  });
+  it('ops-publish SKILL 删掉抖音图文举例，不再暗示抖音可发图文', () => {
+    const ps = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(ps).not.toContain('抖音图文最多 35 张');
+    expect(ps).not.toContain('「发布图文」标签页与');
+    expect(ps).toContain('张数上限以平台规格为准');
+    expect(ps).toContain('抖音只做视频，见');
+  });
+});
+
+describe('G90 三条裁决（2026-12-20）', () => {
+  it('月度体检整表改点赞口径，爆款率不再写 3–5× 区间', () => {
+    const rv = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(rv).not.toContain('≥3–5× 中位数');
+    expect(rv).not.toContain('| 中位互动 | 近 30 条互动量（赞 + 藏 + 评）的中位数 |');
+    expect(rv).toContain('点赞 ≥ 该号近 30 天点赞中位数的 3 倍的条数 ÷ 总条数');
+    expect(rv).toContain('点赞 < 点赞中位数 1/3 的条数 ÷ 总条数');
+    expect(rv).toContain('| 中位点赞 | 近 30 天点赞的中位数（窗口同上） |');
+    expect(rv).toContain('四项统一按**点赞**算');
+  });
+  it('自动抓评论排序改点赞口径，与 viral-patterns 第一节对齐', () => {
+    const rv = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(rv).not.toContain('按互动量取爆款 top N');
+    expect(rv).not.toContain('倍数 = 这条的互动量 ÷ 该号最近 windowDays 天所有作品互动量的中位数');
+    expect(rv).toContain('按点赞取爆款 top N');
+    expect(rv).toContain('倍数 = 这条的点赞 ÷ 该号最近 windowDays 天所有作品点赞的中位数');
+    expect(rv).toContain('viral-patterns.md` 第一节：点赞 ≥ 中位数 3 倍');
+    expect(rv).toContain('DOM 上读每条的点赞**约数**');
+  });
+  it('CLAUDE.md 与 05-OPS.md 不再写死评论扫描窗口 30 天', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).not.toContain('排序依据是该号 30 天中位数算出的相对倍数');
+    expect(claude).toContain('最近 windowDays 天（面板设置，不写死天数）点赞中位数');
+    const ops = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(ops).not.toContain('该号近 30 天按相对倍数（÷ 中位数）排前');
+    expect(ops).toContain('最近 windowDays 天（面板设置，不写死天数）按点赞相对倍数（点赞 ÷ 点赞中位数）排前');
+  });
+});
+
+describe('G91 三条裁决（2026-12-20）', () => {
+  it('generation-channels 删掉图文音乐入口，BGM 只在视频发布页选', () => {
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).not.toContain('图文音乐入口');
+    expect(gc).toContain('视频的 BGM 只能在**视频发布页**用平台曲库选');
+    expect(gc).toContain('图文平台没有 BGM 字段，不写');
+  });
+  it('account-health 改相对准入 + 趋势体检，删掉绝对值准入线与 500 线例子', () => {
+    const ah = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/references/account-health.md'), 'utf8');
+    expect(ah).not.toContain('准入线是**绝对值**');
+    expect(ah).not.toContain('刚好压在 500 的线上');
+    expect(ah).not.toContain('120 万粉的号，最近 10 条均赞 600');
+    expect(ah).toContain('准入是**相对判据**');
+    expect(ah).toContain('体检看的是**趋势**');
+    expect(ah).toContain('`bench-find` 的 `--min-likes 500` 只是工具默认值，不是准入线');
+    expect(ah).toContain('一个号近 30 天点赞中位数 8000，最近 10 条均赞 600');
+  });
+  it('data-collection 作品页不再用 /video/<id> 括号写法，统一写从主页点进去', () => {
+    const dc = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'), 'utf8');
+    expect(dc).not.toContain('点开一条作品（`/video/<id>`）');
+    expect(dc).not.toContain('点开单条作品页（`/video/<id>`）');
+    expect(dc).toContain('点开一条作品（从主页作品卡点进去，不拼 `/video/<id>` 深链）');
+    expect(dc).toContain('从主页作品卡点开单条作品页（不拼 `/video/<id>` 深链）');
+  });
+});
+
+describe('G92 三条裁决（2026-12-20）', () => {
+  it('analysis-templates SWOT 劣势证据删掉评论区，只用作品列表可观测证据', () => {
+    const at = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/analysis-templates.md'), 'utf8');
+    expect(at).not.toContain('证据来自评论区吐槽、更新记录');
+    expect(at).not.toContain('劣势证据来源：内容页高赞吐槽评论');
+    expect(at).toContain('劣势证据来源：作品列表本身能看出来的东西（更新断层、格式重复、选题窄）');
+    expect(at).toContain('对标号评论区不做内容拆解（评论只作获客线索）');
+  });
+  it('analysis-templates 互动量级全部改为点赞，并注明公开主页只读得到点赞约数', () => {
+    const at = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/analysis-templates.md'), 'utf8');
+    expect(at).not.toContain('互动量级');
+    expect(at).toContain('1. [标题] — [点赞] — [爆点拆解]');
+    expect(at).toContain('| 选题方向 | 占比 | 代表篇 | 平均点赞 | 是否常青 |');
+    expect(at).toContain('爆款: [标题]  平台: [x]  点赞: [x]（≈账号中位数的 N 倍）');
+    expect(at).toContain('| 篇均点赞 |');
+    expect(at).toContain('互动统一按**点赞**记');
+  });
+  it('publish-gates 平台硬指标表删掉抖音配图张数行', () => {
+    const pg = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
+    expect(pg).not.toContain('| 抖音 | 配图张数 |');
+    expect(pg).toContain('| 抖音 | 作品标题框 + 描述框 |');
+  });
+});
+
+describe('G93 三条裁决（2026-12-20）', () => {
+  it('复盘算分把「爆款组」改叫「头部组」，并注明它不是 3× 中位数的爆款', () => {
+    const sb = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scoring-and-benchmarks.md'), 'utf8');
+    expect(sb).not.toContain('爆款组');
+    expect(sb).toContain('### 头部组');
+    expect(sb).toContain('「头部组」不是「爆款」');
+    const rv = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(rv).not.toContain('圈爆款组');
+    expect(rv).toContain('头部组（组内前 20%；**不是** 3× 中位数的「爆款」）');
+    const sm = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scoring.mjs'), 'utf8');
+    expect(sm).not.toContain('爆款组');
+    expect(sm).toContain('头部组 = 组内前 20%');
+  });
+  it('benchmarks 对标互动率表：抖音不能算，快手/视频号未核实，只留 B站能算', () => {
+    const bm = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/benchmarks.md'), 'utf8');
+    expect(bm).not.toContain('| 抖音 | 作品列表公开显示播放量 | 能 |');
+    expect(bm).not.toContain('| 快手 | 作品列表公开显示播放量 | 能 |');
+    expect(bm).not.toContain('| 视频号 | 作品列表公开显示播放量 | 能 |');
+    expect(bm).toContain('| 抖音 | 拿不到（卡片和 `statistics.play_count` 恒为 0，见 `data-collection.md`） | **不能** |');
+    expect(bm).toContain('| 快手 | 未核实（作品流入口待核实） | 未核实 |');
+    expect(bm).toContain('| 视频号 | 未核实（作品流入口待核实） | 未核实 |');
+    expect(bm).toContain('算不了互动率的平台（抖音 / 小红书 / 知乎 / 公众号）');
+  });
+  it('platform-metrics 抖音看板 play_cnt 不再映射到单条 review 的 --views', () => {
+    const pm = readFileSync(join(SKILLS_ROOT, 'ops-review/references/platform-metrics.md'), 'utf8');
+    expect(pm).not.toContain('| `play_cnt` | 播放量 | `--views` |');
+    expect(pm).toContain('| `play_cnt` | 播放量 | —（账号级，不进单条 review） |');
+  });
+});
+
+describe('G94 三条裁决（2026-12-20）', () => {
+  it('benchmark-analysis 的 rule 证据示例改用单条作品页 aweme/detail 精确值，不再教 aweme/post', () => {
+    const ba = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(ba).not.toContain('aweme/post 响应，精确值');
+    expect(ba).toContain('主页 12 篇（DOM 约数初筛）');
+    expect(ba).toContain('点进单条作品页读页面自己取回的 aweme/detail 精确互动数');
+  });
+  it('ops-review 抖音精确互动数改回 data-collection 口径：aweme/detail 可读，aweme/post 是空体/伪成功不是 refusal', () => {
+    const rv = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(rv).not.toContain('aweme/post` 返回 refusal');
+    expect(rv).not.toContain('主页作品流在 `/aweme/post/`');
+    expect(rv).toContain('进单条作品页读页面自己取回的 `aweme/detail` 的 `statistics`（要登录态');
+    expect(rv).toContain('`aweme/post` 接口限流时返回 `200` 空体或 `status_code=0` 伪成功');
+  });
+  it('ops-produce 无人值守收窄到仅 autoRun，autoRun 没开走 ops-pipeline 保守档只巡检', () => {
+    const pr = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(pr).not.toContain('- **无人值守**（`settings.autoRun`、定时任务、IM 轮次）');
+    expect(pr).toContain('**无人值守（仅 `settings.autoRun` 开着时）**');
+    expect(pr).toContain('`autoRun` 没开时定时任务 / IM / 心跳属保守档，只能做低风险巡检和提醒');
+  });
+});
+
+describe('G95 两条裁决（2026-12-20）', () => {
+  it('benchmark-analysis 置顶改按窗口判，不再无条件自动剔除', () => {
+    const ba = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(ba).not.toContain('置顶自动剔除');
+    expect(ba).toContain('置顶按窗口判，不按「置顶」判：发布时间在统计窗口内的正常参与统计，窗口外的剔除');
+    expect(ba).toContain('窗口内的置顶照常计入');
+  });
+  it('data-collection 置顶改按窗口判（窗口外剔除、窗口内正常计入）', () => {
+    const dc = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'), 'utf8');
+    expect(dc).not.toContain('自动剔除「置顶」');
+    expect(dc).not.toContain('置顶剔除');
+    expect(dc).toContain('**窗口外的剔除**');
+    expect(dc).toContain('**窗口内的正常计入**');
+    expect(dc).toContain('按整行比对认出置顶，再按发布时间窗口判');
+  });
+  it('tier 落档：超过 3F 一律记 reference（覆盖绝对粉丝量档位表），四处口径一致', () => {
+    const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    const rules = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(bench).toContain('**超过 3F 一律记 `reference`。**');
+    expect(ls).toContain('**粉丝超过 3F 的候选一律记 `reference`**（即使绝对数落在 500–10 万）');
+    expect(rules).toContain('**粉丝超过 3F 的一律记 `reference`**（哪怕绝对数落在 500–10 万）');
+  });
+});
+
+describe('G96 三条裁决（2026-12-20）', () => {
+  it('形态授权口径：autoRun 蕴含 agentMaySetForm，ops-pipeline 不再要求另开开关', () => {
+    const p = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(p).not.toContain('这需要「允许 Agent 自动定形态」也打开');
+    expect(p).toContain('「自动运营」（`settings.autoRun`，它蕴含形态授权）');
+    expect(p).toContain('「自动运营」已蕴含形态授权，这里不用另开「允许 Agent 自动定形态」');
+  });
+  it('viral-patterns 第 3 条与 data-collection 的精确互动数口径对齐', () => {
+    const vp = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'), 'utf8');
+    expect(vp).not.toContain('抖音精确互动数读不到');
+    expect(vp).toContain('要精确值就进单条作品页读页面自己取回的 `aweme/detail`');
+    expect(vp).toContain('不许跨账号比绝对值');
+  });
+  it('sino-auto-run 的 prompt 指向的「无人值守完整一轮」在 ops-pipeline 中存在，根 CLAUDE 记录了该任务', () => {
+    const p = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(p).toContain('#### 无人值守完整一轮');
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('`sino-auto-run`');
+    expect(claude).toContain('无人值守完整一轮');
+  });
+});
+
+describe('G97 两条裁决（2026-12-20）', () => {
+  it('根 CLAUDE CLI 速查表按 CLI 源码补全：新增 hit 行，topic/asset/review/sku 补缺的 flag', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('| `hit` | `--platform`、`--work-url`、`--benchmark-id` |');
+    expect(claude).toContain('`--deconstruction` / `--deconstruction-file`');
+    expect(claude).toContain('`--copy-analysis` / `--copy-analysis-file`');
+    expect(claude).toContain('`--run-id`、`--sku-id`');
+    expect(claude).toContain('`--prediction` / `--prediction-file`');
+    expect(claude).toContain('`--prediction-verdict`');
+    expect(claude).toContain('`--text-files`（重复）');
+  });
+  it('根 CLAUDE 形态授权口径与 05-OPS 一致（autoRun 蕴含形态授权）', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('「允许 Agent 自动定形态」或「自动运营」（`settings.autoRun`，蕴含形态授权）才放行');
+    expect(claude).toContain('开了「允许 Agent 自动定形态」或「自动运营」\n（后者蕴含形态授权）之后我能自己写');
+  });
+  it('ops-produce 改形态与门禁两行不再只认 agentMaySetForm，与同文件 92-94 行对齐', () => {
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).not.toContain('且没开「允许 Agent 自动定形态」→ 这条先别做');
+    expect(produce).toContain('没开「允许 Agent 自动定形态」或「自动运营」（后者蕴含形态授权）时只有人能改');
+    expect(produce).toContain('且「允许 Agent 自动定形态」与「自动运营」都没开 → 这条先别做');
+  });
+});
+
+describe('G98 三条裁决（2026-12-20）', () => {
+  it('ops-pipeline 制作门槛对齐形态授权口径（G97 清扫残留）', () => {
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).not.toContain('不伪造完成；不自己改 `form/formAspect`。');
+    expect(pipeline).toContain('未授权时不自己改 `form/formAspect`（开了「允许 Agent 自动定形态」或「自动运营」才放行，见 `05-OPS.md`）');
+  });
+  it('generation-channels 画幅门禁对齐 ops-produce 137：有授权可自己定画幅', () => {
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).not.toContain('视频类形态也**不许**自己定画幅');
+    expect(gc).toContain('没开「允许 Agent 自动定形态」/「自动运营」时停下报人「先在面板上选画幅」');
+    expect(gc).toContain('开了授权就自己按题材定并写回（同 `ops-produce` 顶栏）');
+  });
+  it('05-OPS 形态门禁补老记录例外，与 ops-schedule 按素材推形态一致', () => {
+    const rules = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    const schedule = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    expect(rules).toContain('**老记录例外**（`form` 空但素材已经是 `produced`）');
+    expect(rules).toContain('见 `ops-schedule`');
+    expect(schedule).toContain('按素材实际有什么推');
+  });
+});
+
+describe('G99 三条裁决（2026-12-20）', () => {
+  it('ops-topic 规则读侧对齐 05-OPS / ops-review：fresh 是可当依据的上轮结论，不是硬约束', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).not.toContain('**硬约束**。选题的 `--note` 可以写「依据 rule-xxx」');
+    expect(topic).toContain('**可当依据**（上一轮已验证；写进 `--note` 标「依据 rule-xxx」，本轮复盘再对一次）');
+  });
+  it('形态授权绝对化残留对齐 G97：ops-schedule 与 05-OPS 都补授权前提', () => {
+    const schedule = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    const rules = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(schedule).not.toContain('形态是人的，不是我改的');
+    expect(schedule).toContain('形态授权只用于开工时定形态');
+    expect(rules).toContain('**用哪一档缺省由人定（有授权时我按题材定），不由素材够不够决定**');
+  });
+  it('漏斗交叉判据「无曝光只剩两段」算术一致，四处不再写后三段', () => {
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    const pm = readFileSync(join(SKILLS_ROOT, 'ops-review/references/platform-metrics.md'), 'utf8');
+    const sb = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scoring-and-benchmarks.md'), 'utf8');
+    expect(review).toContain('**没有曝光就只跑后两段**（完播率 / 互动率）');
+    expect(pm).toContain('只跑后两段\n（完播率 / 互动率）');
+    expect(sb).not.toContain('后三段');
+    expect(review).not.toContain('后三段');
+    expect(pm).not.toContain('后三段');
+  });
+});
+
+describe('G100 三条裁决（2026-12-20）', () => {
+  it('视频素材六维打分：能看成就评全六维，看不到成片才留空并记 gap', () => {
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    const sb = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scoring-and-benchmarks.md'), 'utf8');
+    expect(review).not.toContain('**视频素材评不了「视觉 / 排版」和「信息密度」**（看不到成片）');
+    expect(review).toContain('**视频素材能看成片就评全六维**');
+    expect(review).toContain('本地有 `--video` 成片路径');
+    expect(sb).not.toContain('**视频素材评不了「视觉 / 排版」和「信息密度」**（看不到成片）');
+    expect(sb).toContain('**视频素材能看成片就评全六维**');
+  });
+  it('HEARTBEAT 到点发布删掉 ±30 分钟窗口，对齐 ops-pipeline P0 / ops-publish', () => {
+    const hb = readFileSync(join(process.cwd(), 'agent-templates/sino/HEARTBEAT.md'), 'utf8');
+    expect(hb).not.toContain('（前后 30 分钟窗口）');
+    expect(hb).toContain('`scheduledAt <= now`，不设前后 30 分钟窗口');
+  });
+  it('ops-topic 需求门与七维「受众需求」都排除对标号作品下的评论', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('**不含对标号作品下的评论**，那里只用于找获客线索，见 `05-OPS.md`');
+    expect(topic).toContain('评论问过（不含对标号作品下的评论）');
+  });
+});
+
+describe('G101 三条裁决（2026-12-20）', () => {
+  it('形态/画幅授权残留三处补授权前提：model-capability-gate / ops-produce / platform-profiles', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/model-capability-gate.md'), 'utf8');
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    const profiles = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(gate).not.toContain('来自 `topic.formAspect`（人定）');
+    expect(gate).toContain('来自 `topic.formAspect`（缺省人定；开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`）');
+    expect(produce).not.toContain('画幅是人在面板上按这条内容定的');
+    expect(produce).toContain('画幅缺省由人在面板上按这条内容定（开了「允许 Agent 自动定形态」/「自动运营」就由我按题材定，见 `05-OPS.md`）');
+    expect(profiles).not.toContain('`form` 是人在每个 topic 上单独定的。');
+    expect(profiles).toContain('`form` 是每个 topic 上单独定的（缺省人定，开了「允许 Agent 自动定形态」/「自动运营」就按题材定，见 `05-OPS.md`）');
+  });
+  it('publish-douyin 图文分支已停用：去掉执行指令，只留能力记录', () => {
+    const douyin = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(douyin).not.toContain('**先试路 A**');
+    expect(douyin).toContain('两条路都能到（实测记录，不作操作指引）');
+    expect(douyin).not.toContain('**必须一次传完**');
+    expect(douyin).toContain('（图文分支已停用，以下为能力记录）');
+    expect(douyin).toContain('图文分支已停用，仅作能力参考');
+  });
+  it('ops-pipeline 预览硬门代点头统一为「自审三道闸」，对齐 ops-produce', () => {
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipeline).not.toContain('自审两道门 + 质量闸代点头');
+    expect(pipeline).toContain('自审三道闸代点头（`ops-produce/SKILL.md`「无人值守」）');
+  });
+});
+
+describe('G102 三条裁决（2026-12-20）', () => {
+  it('根 CLAUDE.md 与 cover-design 三处形态/画幅授权残留补授权前提', () => {
+    const root = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const cover = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/cover-design.md'), 'utf8');
+    expect(root).not.toContain('画幅只认\n人定的那一栏');
+    expect(root).toContain('画幅缺省只认\n人定的那一栏');
+    expect(root).toContain('画幅也按题材定');
+    expect(root).not.toContain('- 人定的 `form` 和题材对不上');
+    expect(root).toContain('- 定下的 `form`（人定的，或开了授权后我按题材定的）和题材对不上');
+    expect(cover).not.toContain('以人定的画幅和平台硬指标为准');
+    expect(cover).toContain('以 `topic.formAspect` 和平台硬指标为准');
+  });
+  it('generation-channels §0 补无人值守通则引用', () => {
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).toContain('**无人值守轮次按 `ops-produce` 的「通则」处理**');
+    expect(gc).toContain('定不了也做不了的把这条停在 `draft`、把卡点写进当天 memory 与轮次汇报');
+  });
+  it('generation-channels 视频示例画幅改用 formAspect，不再写死 9:16', () => {
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).not.toContain('的画幅参数>=9:16');
+    expect(gc).toContain('的画幅参数>=<formAspect>');
+  });
+});
+
+describe('G103 三条裁决（2026-12-20）', () => {
+  it('wechat-mp-publish 更正 unverified 的理由：会进复盘队列而非挡在外面', () => {
+    const wx = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/wechat-mp-publish.md'), 'utf8');
+    expect(wx).not.toContain('会把这条挡在复盘队列外');
+    expect(wx).toContain('带 `publishedAt` 会按它推复盘时点、进复盘队列');
+    expect(wx).toContain('`unverified` 不许回退成 `ready` 重发');
+  });
+  it('live_action / film_footage 通道映射补形态授权前提与无人值守口径', () => {
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/video-decomposition.md'), 'utf8');
+    const vt = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/video-template.md'), 'utf8');
+    expect(vd).not.toContain('**停下问人** | 可以重拍，也可以生成 —— 这一步人定，别自己挑');
+    expect(vd).toContain('缺省**停下问人**；有授权时我定');
+    expect(vd).toContain('无人值守不停下，照通则定不了就停在 `draft` + 写 memory');
+    expect(vt).toContain('需人定（仅未授权时）');
+    expect(vt).toContain('`live_action` / `film_footage` 未授权时写「需人定」，有形态授权时按题材 / 商业性定并写理由');
+  });
+  it('自动档 / 心跳 / 排期补 autoRun 不等于平台自动发布授权', () => {
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    const heartbeat = readFileSync(join(process.cwd(), 'agent-templates/sino/HEARTBEAT.md'), 'utf8');
+    const schedule = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    expect(pipeline).toContain('**`autoRun` 不等于平台自动发布授权。**');
+    expect(pipeline).toContain('把「请到设置页给 <平台> 打开『允许自动发布』」写进当天 memory 和轮次汇报');
+    expect(heartbeat).toContain('**`autoRun` 不等于平台自动发布授权。**');
+    expect(schedule).toContain('**平台审批闸不归它管**');
+  });
+});
+
+describe('G104 三条裁决（2026-12-20）', () => {
+  it('05-OPS in_draft_box 改成「本人群发前不许写 published / unverified」', () => {
+    const rules = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    expect(rules).not.toContain('不许从 `in_draft_box` 直接写 `published`');
+    expect(rules).toContain('**不许在本人群发之前写 `published`**');
+    expect(rules).toContain('带着作品 id 才能升 `published`');
+  });
+  it('ops-topic / candidate-batch 的问人与报人补无人值守分支并指回通则', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    const batch = readFileSync(join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'), 'utf8');
+    expect(topic.match(/无人值守轮次照 `ops-produce` 的「通则」/g)?.length).toBe(2);
+    expect(topic).toContain('这一轮产出零选题并停下报人；无人值守轮次照 `ops-produce` 的「通则」');
+    expect(batch).toContain('（无人值守轮次照 `ops-produce` 的「通则」：不等回答，卡点写当天 memory 与轮次汇报、run 记 `blockedOn`）');
+  });
+  it('autoRun 授权主入口补齐平台自动发布审批闸前提（根 CLAUDE / ops-pipeline / ops-publish）', () => {
+    const root = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(root).toContain('`autoRun` 只放行「有人在看」这道闸');
+    expect(root).toContain('**它不放开平台审批闸**');
+    expect(pipeline).toContain('**平台「允许自动发布」审批闸不归 `autoRun` 管**');
+    expect(pipeline.match(/卡审批就停下写 memory 报人|卡审批，见「自动档」引用块/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(publish).toContain('**平台审批闸也不归它管**');
+    expect(publish).toContain('第 1 条审批闸不归 `autoRun` 管');
+  });
+});
+
+describe('G105 三条裁决（2026-12-20）', () => {
+  it('viral-patterns 把「全项目唯一口径」改成对标默认口径，并点出评论扫描 windowDays 例外', () => {
+    const viral = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/viral-patterns.md'), 'utf8');
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(viral).not.toContain('「近期」全项目只有一个口径：近 30 天');
+    expect(viral).toContain('**对标分析的「近期」只有这一个默认口径：近 30 天。**');
+    expect(viral).toContain('**唯一例外是评论扫描的采样窗口**：那由面板设置 `commentScan.windowDays`（1–90 天）决定');
+    expect(review).toContain('判据同一个，但采样窗口读面板 `commentScan.windowDays`（1–90 天，见上表），不写死 30 天');
+  });
+  it('ops-review 月度横向体检四项窗口从「近 30 条」统一改成「近 30 天（不足 10 条放宽 90 天）」', () => {
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).not.toContain('| 爆款率 | 近 30 条里点赞');
+    expect(review).toContain('| 爆款率 | 近 30 天里点赞 ≥ 该号近 30 天点赞中位数的 3 倍的条数 ÷ 总条数（不足 10 条放宽到 90 天并注明窗口，同 `viral-patterns.md` 第一节） |');
+    expect(review).toContain('| 发布频率 | 近 30 天的总条数 ÷ 4（每周几条；窗口同上） |');
+  });
+  it('05-OPS 与 ops-produce 形态授权段补无人值守口径，指回 ops-produce 通则', () => {
+    const rules = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/05-OPS.md'), 'utf8');
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(rules).toContain('**无人值守轮次（`autoRun` 开着）没有人可问**：照 `ops-produce` 的「无人值守」通则处理');
+    expect(produce).toContain('**无人值守轮次（`autoRun` 开着）没有人可问**：照本 skill 后面「无人值守」的通则处理');
+  });
+});
+
+describe('G106 三条裁决（2026-12-20）', () => {
+  it('爆款-平销比窗口从「最近 30 条」统一成「近 30 天（不足 10 篇放宽 90 天）」', () => {
+    const std = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    const stages = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+    expect(std).not.toContain('（最近 30 条作品点赞分布）');
+    expect(std).toContain('（近 30 天作品点赞分布；不足 10 篇放宽到 90 天并注明窗口，同 `viral-patterns.md` 第一节）');
+    expect(std).toContain('| 近 30 天里残销 25 条以上 |');
+    expect(stages).not.toContain('看最近 30 条的爆款-平销比');
+    expect(stages).toContain('看近 30 天（不足 10 篇放宽 90 天并注明窗口）的爆款-平销比');
+  });
+  it('wechat-style-distill 的 rule confidence 改成数字，档案字段注明不是 rule 字段', () => {
+    const wsd = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/wechat-style-distill.md'), 'utf8');
+    expect(wsd).not.toContain('`confidence: "medium"` 的 `rule`');
+    expect(wsd).toContain('同一账号块 ≥3 篇才可写成 `--confidence 0.5` 的 `rule`（rule 的 `confidence` 按 `05-OPS.md` 数字口径 0–1，档案 JSON 里的 `"low"` / `"medium"` 只是档案字段，不是 rule 字段）');
+  });
+  it('付费相关闸门补无人值守分支（重试 / 商业性 / 超时长上限）', () => {
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    const prof = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    const stages = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+    expect(produce).toContain('**无人值守轮次没有人可看**：不重试，写 `failed`，把「已重提一次、卡在双扣积分闸」写进当天 memory 与轮次汇报');
+    expect(gc).toContain('无人值守轮次没有人可确认，不重试、写 `failed`，把卡点写进当天 memory 与轮次汇报');
+    expect(prof).toContain('无人值守轮次照 `generation-channels.md` §〇 的通则处理：没有人可问，停在 `draft` 并把卡点写进当天 memory 与轮次汇报');
+    expect(produce).toContain('无人值守轮次照「无人值守」通则按上限做，写明理由');
+    expect(stages).toContain('无人值守轮次没有人可问，按上限做');
+  });
+});
+
+describe('G107 三条裁决（2026-12-20）', () => {
+  it('ops-topic「提给用户」补无人值守分支，指回 ops-pipeline 授权档位', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('**无人值守轮次（`autoRun` 开着）没有人可点头**：照 `ops-pipeline`「无人值守」的授权档位办 —— 自动档落完 `topic` 直接交 `ops-produce`，中间不停下来问；开关没开（保守档）只把选题和判断写进轮次汇报，不进制作。');
+  });
+  it('compliance-gate 自改循环 3 轮不过补无人值守分支', () => {
+    const cg = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(cg).toContain('**无人值守轮次（`autoRun` 开着）没有人可定三个选项**：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把三样东西和下面三个选项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不自行选（换形态始终要人点头）。');
+  });
+  it('发布/能力硬闸四处补无人值守分支', () => {
+    const pub = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    const wx = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/wechat-mp-publish.md'), 'utf8');
+    const mcg = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/model-capability-gate.md'), 'utf8');
+    expect(pub).toContain('**无人值守轮次（`autoRun` 开着）没有人可纠偏**：照 `ops-produce`\n   的「无人值守」通则处理 —— 停下，把卡点写进当天 memory 与轮次汇报，不改状态、不重试、不绕路\n   （不用 `click` 硬点、不拼 URL）。');
+    expect(wx).toContain('走不通就报人，不要拼 URL 硬撞（无人值守轮次没有人可纠偏：停下，把卡点写进当天 memory 与轮次汇报，不改状态、不重试）');
+    expect(wx).toContain('不是就报人（无人值守轮次没有人可问：停下，把卡点写进当天 memory 与轮次汇报，不改状态、不新建）');
+    expect(wx).toContain('不写 `published` 也不新建（无人值守同样停下，把卡点写进当天 memory 与轮次汇报，不改状态、不新建）');
+    expect(mcg).toContain('读不到或自相矛盾时停下来报人，不猜（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 memory 与轮次汇报）');
+  });
+});
+
+describe('G108 三条裁决（2026-12-20）', () => {
+  it('三道闸顺序统一为 合规关 → 去 AI 味门 → 综合质量闸，video_aigc / video_clip 不再把合规关放最后', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    const aigcStart = skill.indexOf('### `video_aigc`');
+    const clipStart = skill.indexOf('### `video_clip`', aigcStart);
+    const aigc = skill.slice(aigcStart, clipStart);
+    const clip = skill.slice(clipStart, skill.indexOf('## 产物放哪'));
+    expect(aigc).toContain('4. **过三道闸并写 plan**');
+    expect(aigc).toContain('按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→');
+    expect(aigc).not.toContain('+ `quality-gate.md` + 合规关（文字部分先审）');
+    expect(clip).toContain('4. **过三道闸并写 plan**');
+    expect(clip).toContain('按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→');
+    expect(clip).not.toContain('5. **过合规关**');
+    expect(clip).toContain('5. **出片**');
+  });
+  it('image_text 与 text_only 分支都补上合规关（文字部分先审）', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    const imageText = skill.slice(skill.indexOf('### `image_text`'), skill.indexOf('### `text_only`'));
+    const textOnly = skill.slice(skill.indexOf('### `text_only`'), skill.indexOf('### `video_aigc`'));
+    expect(imageText).toContain('2. **文案先过三道闸，再动图**（按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→');
+    expect(textOnly).toContain('3. 过三道闸：按「合规关 → 去 AI 味门 → 综合质量闸」的顺序，先过合规关（`references/compliance-gate.md`，文字部分先审）→');
+  });
+  it('合规关第二跑落点统一为 ops-publish 第 6 步', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    const cg = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(skill).toContain('| **发布前**（成品在手，发布时由 `ops-publish` 第 6 步跑） |');
+    expect(skill).not.toContain('（成品在手，`ready` 之前）');
+    expect(cg).toContain('| **发布前**（成品已经在手，`ops-publish` 第 6 步跑） |');
+  });
+});
+
+describe('G109 三条裁决（2026-12-20）', () => {
+  it('ops-pipeline 四处选题门槛补自动档分支，与同文件自动档口径对齐', () => {
+    const pipe = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pipe).toContain('**门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。');
+    expect(pipe).toContain('- **进**：用户确认的 topic（`autoRun` 开着时含主控在自动档落下的 `topic`），或用户明确点名的素材。');
+    expect(pipe).toContain('| Topic | 选题记录、状态 | 有人交互时用户确认进入制作，`autoRun` 开着时主控按 `ops-topic` 落 `topic` 直接进制作；Agent 不擅自改状态语义 | 选题是决策记录，不是成品 |');
+    expect(pipe).toContain('- 选题：有人交互时人选了才做；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。');
+    expect(pipe).not.toContain('- 选题：人选了才做。');
+  });
+  it('短剧 workflow 目标时长冲突补无人值守分支：停 draft 写汇报，不静默砍剧情', () => {
+    const wf = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/00-short-drama-workflow.md'), 'utf8');
+    expect(wf).toContain('目标时长与起号期上限冲突时先报人决定目标时长 / 切分，不静默砍剧情（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把冲突写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不静默砍剧情、不等回答）');
+  });
+  it('ops-produce 媒体中心没连 / 无混音通道两处硬闸补无人值守分支', () => {
+    const prod = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(prod).toContain('设置 → 生成通道）。没连就停下报人，**不换通道**（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。');
+    expect(prod).toContain('要自己配口播就报人「模型没出音轨，且没有混音通道」，别假装已经合成了（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不假装已经合成了）。');
+  });
+});
+
+describe('G110 三条裁决（2026-12-20）', () => {
+  it('ops-review 两处「读不到就问用户」补无人值守分支：不编数据、留空写汇报', () => {
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toContain('见 `05-OPS.md` 的「采集边界」。读得到就自己读，读不到再问用户要（无人值守轮次没有人可问：不编数据，把「哪条素材哪项数据读不到」留空并写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等回答；有数据的照常录）。');
+    expect(review).toContain('2. **读不到就问** —— 请用户给截图 / 数字（无人值守轮次没有人可问：不编数据，把「哪条素材哪项数据读不到」留空并写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等回答；有数据的照常录）');
+  });
+  it('ops-produce 图文做不了真实视频展示的「停下报人」补无人值守分支：停 draft 写汇报', () => {
+    const prod = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(prod).toContain('**需要真实视频展示的，图文做不了，停下报人并给出拍摄方法**（拍什么、多长、什么画幅；无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把「需要真实视频展示、图文做不了」与拍摄方法写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等回答）。');
+  });
+  it('粉丝数读不到「问用户一个数」四处都补无人值守分支：不估、不顶替、写汇报', () => {
+    const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    expect(bench).toContain('读不到（没登录态 / 页面改了）就**问用户一个数**，别自己估（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进 `conclusion` 与当天 `memory/YYYY-MM-DD.md`、轮次汇报，下一轮有人时再问）。');
+    const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(dir).toContain('读不到就问用户一个数，别自己估（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+    const stages = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+    expect(stages).toContain('读不到（没登录态 / 页面改了）就**问用户一个数**。Easel 那边也是靠问 —— 别自己估（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+    const std = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(std).toContain('`metrics.followers` 顶替**，也不许估。没有 F 不跑 `bench-find`（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+  });
+});
+
+describe('G111 三条裁决（2026-12-20）', () => {
+  it('generation-channels 顶部加无人值守总则，两处媒体中心没连逐句同步 G109 口径', () => {
+    const gc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+    expect(gc).toContain('> **无人值守总则**：本文所有「停下报人 / 问人」在无人值守轮次（`autoRun` 开着）都照 `../SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报。');
+    expect(gc).toContain('huashu-art-motion 顶替 —— 代码画的示意图替代不了真实产品画面（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。');
+    expect(gc).toContain('然后停在这一步（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。');
+  });
+  it('model-capability-gate §3/§4 逐处补无人值守分支，§6 异常清单标题下加总则', () => {
+    const mcg = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/model-capability-gate.md'), 'utf8');
+    const U = '（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）';
+    expect(mcg).toContain('1. `connected !== true` → **停**。告诉用户「去 设置 → 生成通道 连接」，不换通道、不猜地址、不生成' + U + '。');
+    expect(mcg).toContain('   - 找不到 → **停**，报「当前选的 <key> 不在视频模型列表里」，让用户重选；不自动回退到别的模型' + U + '。');
+    expect(mcg).toContain('4. 任一模型缺少 `params.duration` 的 `min`/`max`，或区间非法（min > max）→ 停下报人，不猜' + U + '。');
+    expect(mcg).toContain('只有纯文生视频时不能假装能带图，停报人' + U + ' |');
+    expect(mcg).toContain('不可用 → 停报人，不推断、不回退平台默认' + U + ' |');
+    expect(mcg).toContain('## 6. 异常清单（遇到就停并报人）\n\n无人值守轮次（`autoRun` 开着）遇到下面任何一条都没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。');
+  });
+  it('对标侧四处「报人 / 问人」补无人值守分支：不估不编、写汇报、下一轮有人时再问', () => {
+    const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    expect(bench).toContain('- **不跳过「先确认自己粉丝数」直接搜。** 读不到就问用户，不估、不拿 `metrics.followers` 顶替（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进 `conclusion` 与当天 `memory/YYYY-MM-DD.md`、轮次汇报，下一轮有人时再问）。');
+    const dc = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'), 'utf8');
+    expect(dc).toContain('仍读不到就报人，不许拿编的数继续往下走（无人值守轮次没有人可问：不编数，把「哪条数据读不到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+    expect(dc).toContain('也不许编数字（无人值守轮次没有人可问：不编数字，把缺口写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+    const ah = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/references/account-health.md'), 'utf8');
+    expect(ah).toContain('报人，说清是哪一个信号（无人值守轮次没有人可问：不拆，把命中的信号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问） |');
+    expect(ah).toContain('然后问人换不换（无人值守轮次没有人可问：把信号和数写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+  });
+});
+
+describe('G112 三条裁决（2026-12-20）', () => {
+  it('ops-publish 加无人值守总则，三处报给用户逐句补停 ready 写汇报分支', () => {
+    const pub = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(pub).toContain('> **无人值守总则**：本文所有「报给用户 / 问人 / 等确认」在无人值守轮次（`autoRun` 开着）都照 `ops-produce` 的「无人值守」通则处理 —— 停在 `ready`，不改状态、不重试、不抢锁，把卡点写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。');
+    expect(pub).toContain('拿不准就报人（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `ready`，不改状态，把「哪个字段拿不准」写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不发布）。');
+    expect(pub).toContain('`until` 快到了就等它过期，否则报给用户（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 不抢锁、不重试，停在 `ready`，把 `holder` / `until` 写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+    expect(pub).toContain('| **列表读不到**（登录墙 / 没加载出来 / `workListUrl` 缺失） | **停住，保持 `ready`**，原因写进 `--note`，报给用户（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `ready`，不改状态、不发布，把「查重列表读不到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+  });
+  it('ops-review 每日复盘 cron 不在时补无人值守分支：不补建、写汇报、下一轮有人时再说', () => {
+    const rev = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(rev).toContain('或者由用户点头后你手动补一条（无人值守轮次没有人可问：不补建、不让用户重启，把「每日复盘任务不见了」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再说）：');
+  });
+  it('pillar-and-cadence 快手/知乎频率与视频占比两处问人补无人值守分支', () => {
+    const pc = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/pillar-and-cadence.md'), 'utf8');
+    expect(pc).toContain('发布建议、同行的实际频率）再定，或者直接问用户能承受的产出量（无人值守轮次没有人可问：不估，按平台起步期频率参考并写明「无基线、按起步期频率」，写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+    expect(pc).toContain('（拍一条实拍要按天算），所以冷启动时问一句「一周几条视频」（无人值守轮次没有人可问：不估，照下文「没填 → 按零条 `video_aigc` 算」的默认排，写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问），和频率一起写进');
+  });
+});
+
+describe('G113 三条裁决（2026-12-20）', () => {
+  it('05-OPS.md 数据页入口与粉丝数两处补无人值守分支', () => {
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('- 点不进去、或者进去是空页 → 报人「这个平台的数据页没找到」，**不许改回拼 URL 硬撞**（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不硬撞，把「这个平台的数据页没找到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活）。');
+    expect(ops).toContain('读不到当前粉丝数时（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+  });
+  it('发布表格行注明 autoRun 例外（ops-publish 与 05-OPS 两处）', () => {
+    const pub = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
+    expect(pub).toContain('| 会话没有 Chat 标签页（定时任务 / IM），采集器还藏着 | **不能**（除非本工作区 `autoRun` 已开 —— 见下「唯一例外」）—— 先请用户接管到采集器板 |');
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('**不能发**（除非本工作区 `autoRun` 已开 —— 见下文唯一例外）。让用户从托盘把「采集器」板打开、把这个工作区的那一页接管上去，');
+  });
+  it('wechat-mp 草稿没建成与 wechat-style-distill 读不到两处补无人值守分支', () => {
+    const wm = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/wechat-mp-publish.md'), 'utf8');
+    expect(wm).toContain('草稿没建成 → 保持 `ready`，把 `browser publish` 的输出写进 `--note` 报人（无人值守轮次没有人可问：停在 `ready`，不改状态、不重试、不换写法，把输出写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报）；按钮点不动不是');
+    expect(wm).toContain('| 草稿没建成 / 按钮点不动 | `ready` | 无；输出写 `--note` 报人（无人值守轮次没有人可问：停在 `ready`，把输出写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不重试） |');
+    const ws = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/wechat-style-distill.md'), 'utf8');
+    expect(ws).toContain('（无人值守轮次没有人可问：不凭标题猜内容、不编数值，把「读不到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这篇继续）。');
+  });
+});
+
+describe('G114 三条裁决（2026-12-20）', () => {
+  it('publish-zhihu.md 纯文字页面要图补无人值守分支', () => {
+    const zh = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-zhihu.md'), 'utf8');
+    expect(zh).toContain('纯文字形态不传图，页面要图就停下报人（无人值守轮次没有人可问：停在 `ready`，不改状态、不临时补图凑数，把「页面要图」写进 `--note`、当天 `memory/YYYY-MM-DD.md` 与轮次汇报），**不要临时补图凑数**。');
+  });
+  it('04-ai-video-storyboard.md 画幅不支持补无人值守分支（与 model-capability-gate 对齐）', () => {
+    const sb = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-ai-video-storyboard.md'), 'utf8');
+    expect(sb).toContain('不支持就停下报人（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不推断、不回退平台默认。');
+  });
+  it('ops-pipeline 无人值守完整一轮 step2 store 拒了改为写 memory 与轮次汇报', () => {
+    const pl = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pl).toContain('被 store 拒了就说明两个开关都没开：按 `ops-produce` 的「无人值守」通则处理 —— 把「两个开关都没开」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不要换写法绕）。');
+  });
+});
+
+describe('G115 三条裁决（2026-12-20）', () => {
+  it('ops-topic 两处缺卖点报人补物料补无人值守分支', () => {
+    const t = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(t).toContain('**台账里没有的卖点不许编**，缺就报人补物料（无人值守轮次没有人可问：不等回答，把缺口写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，这一轮不凑题）。');
+    expect(t).toContain('  报人补物料（无人值守轮次没有人可问：不等回答，把缺口写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，这一轮不凑题），别自己补「卖点」。');
+  });
+  it('04-core-workflow.md 画幅不支持补无人值守分支（与 04-ai-video-storyboard / model-capability-gate 对齐）', () => {
+    const cw = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-core-workflow.md'), 'utf8');
+    expect(cw).toContain('- 画幅用 `topic.formAspect` 并在模型参数中核对可用；不支持就停下报人（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+  it('ops-schedule 交接行补无人值守分支', () => {
+    const sc = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    expect(sc).toContain('排完把一个周期的时间表整体报给用户（一行一条：日期 + 时间 + 平台 + 标题）（无人值守轮次没有人可问：写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等确认），不要一条条问"这条行吗"。');
+  });
+});
+
+describe('G116 三条裁决（2026-12-20）', () => {
+  it('05-OPS.md browser close kept 补无人值守分支', () => {
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('请对方先收起采集器板，再跑一次 `close`（无人值守轮次没有人可问：不再重试 `close`，把 `kept` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再说）。**不许说成「已关闭」。**');
+  });
+  it('ops-pipeline 失败与恢复表加无人值守总则', () => {
+    const pl = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pl).toContain('> **无人值守轮次（`autoRun` 开着）总则**：下表里所有「报 / 提醒 / 等人工」都照 `ops-produce` 的「无人值守」通则处理 —— 写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不停下等人，继续本轮其它活。');
+  });
+  it('04-core-workflow.md 情绪断点停下告诉用户补无人值守分支', () => {
+    const cw = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-core-workflow.md'), 'utf8');
+    expect(cw).toContain('**主动停下来告诉用户**（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把情绪断点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不硬写）：');
+  });
+});
+
+describe('G117 三条裁决（2026-12-20）', () => {
+  it('platform-metrics.md 200 0b 行补无人值守分支', () => {
+    const pm = readFileSync(join(SKILLS_ROOT, 'ops-review/references/platform-metrics.md'), 'utf8');
+    expect(pm).toContain('| 停下来查登录；**不许记 0**（无人值守轮次没有人可问：不记 0、不猜，把「请求被拒（200 0b）」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这条素材） |');
+  });
+  it('hotlist-sources.md 降级链问用户补无人值守分支', () => {
+    const hs = readFileSync(join(SKILLS_ROOT, 'ops-signal/references/hotlist-sources.md'), 'utf8');
+    expect(hs).toContain('榜读不到 → `browser search` 找公开榜页 → 还是没有 → **问用户**（截图，或者直接说他看到的热点）（无人值守轮次没有人可问：不试 `browser search`、不问用户，按下文「无人值守时怎么取」走 newsnow 接口；仍读不到就跳过这个榜，把「榜没取到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('05-style-character.md 风格锁两处补无人值守分支', () => {
+    const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/05-style-character.md'), 'utf8');
+    expect(sc).toContain('- 用户提供参考图：先反推风格锁定卡，再请用户确认是否锁定（无人值守轮次没有人可问：不等确认，把反推的风格锁定卡写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(sc).toContain('- 用户没说风格也没给参考图：进入资产库前必须问一次，用 3-7 个选项帮助用户选择（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 第 3 步自判风格 —— `ops list hit` 同平台爆款的 `style` 权重，把取舍写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不问）。');
+  });
+});
+
+describe('G118 三条裁决（2026-12-20）', () => {
+  it('ops-schedule/SKILL.md 平台 × 形态对不上补无人值守分支', () => {
+    const sc = readFileSync(join(SKILLS_ROOT, 'ops-schedule/SKILL.md'), 'utf8');
+    expect(sc).toContain('换平台还是改形态」，让人决定（无人值守轮次没有人可问：不排这条，把「这条是图文，抖音收不了」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，等下一轮有人时再定）—— 形态变更要人拍板：');
+  });
+  it('ops-benchmark/SKILL.md 未接入对标搜索补无人值守分支', () => {
+    const sb = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+    expect(sb).toContain('`bench-find` 路径 —— 停下来把「该平台未接入对标搜索」当缺口报出来，等接入后再搜（无人值守轮次没有人可问：不绕路、不手开主页，把这个缺口写进 `conclusion` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报，这一轮跳过该平台）。');
+  });
+  it('script-writing-studio 五处停下问用户补无人值守分支', () => {
+    const bd = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-boundary-diagnostics.md'), 'utf8');
+    expect(bd).toContain('| 剧本完全没有动作描述（纯对白） | 询问用户是否接受我自创合理动作（无人值守轮次没有人可问：不硬写，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+    expect(bd).toContain('如果剧本里出现某个抽象描述**实在转译不出**（如"他感受到宇宙的孤独"），停下问用户（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把转译不出的那句写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不硬拍）：');
+    const st = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-startup-triggers.md'), 'utf8');
+    expect(st).toContain('7. **重要分歧立即停下来追问**：碰到与档案冲突 / 大纲冲突 / 模糊指令时，停下问用户（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），绝不假装理解后硬写。');
+    const be = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-boundary-examples.md'), 'utf8');
+    const line = '> 7. **重要分歧立即停下来追问**：碰到与档案 / 大纲冲突或模糊指令时停下问（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），绝不假装理解后硬写。';
+    expect(be.split(line).length - 1).toBe(2);
+  });
+});
+
+describe('G119 三条裁决（2026-12-20）', () => {
+  it('04-boundary-diagnostics.md 输入异常表剩余两行补无人值守分支', () => {
+    const bd = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-boundary-diagnostics.md'), 'utf8');
+    expect(bd).toContain('| 剧本场景含义模糊 | 停下询问场景细节，不假装理解硬拍（无人值守轮次没有人可问：不硬拍，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+    expect(bd).toContain('| 剧本含明显逻辑漏洞 | 停下提示用户回 Skill 3 修复（无人值守轮次没有人可问：不硬写，停在 `draft`，把逻辑漏洞写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+  });
+  it('script-writing-studio 写作原则 / 草案两处补无人值守分支', () => {
+    const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01-script-creation.md'), 'utf8');
+    const line = '4. **重要分歧立即停下来追问**（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不要假装理解后硬写。';
+    expect(sc.split(line).length - 1).toBe(2);
+    const sd = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-script-drafting.md'), 'utf8');
+    expect(sd).toContain('若两者冲突，以用户单独粘贴的大纲为准，但必须提示并请用户确认（无人值守轮次没有人可问：不等确认，以用户单独粘贴的大纲为准并在 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报写明冲突与取舍）。');
+    expect(sd).toContain('若需要重写已写部分，先询问用户确认（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把要重写的范围与原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不擅自重写）。');
+  });
+  it('ops-benchmark-analysis 要人点头四处补无人值守分支', () => {
+    const bma = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(bma).toContain('| 我们自己的起号方案（目标 / 节奏 / 支柱 / 前 10 条测试发什么） | 走 `ops-direction` —— **要人点头**（无人值守轮次没有人可问：不自己写方案，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再走 `ops-direction`） |');
+    expect(bma).toContain('拆完别自己写方案。**方案是方向，方向要人点头。**（无人值守轮次没有人可问：不自己写方案，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再走 `ops-direction` 提交）');
+    expect(bma).toContain('走 `ops-direction` 的修订流程，要人点头（无人值守轮次没有人可问：不自己改方向，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提修订）。');
+    const at = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/analysis-templates.md'), 'utf8');
+    expect(at).toContain('>    要改方向的走 `ops-direction` 的修订流程（要人点头）（无人值守轮次没有人可问：不自己改方向，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提修订）。');
+  });
+});
+
+describe('G120 三条裁决（2026-12-20）', () => {
+  it('wechat-style-distill.md 打不开文章补无人值守分支', () => {
+    const ws = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/wechat-style-distill.md'), 'utf8');
+    expect(ws).toContain('打不开 / 登录墙 / 正文是图片 → 停下报用户，不往下一步编（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不往下一步编，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这篇）。');
+  });
+  it('data-collection.md 抖音表格行报人补无人值守分支', () => {
+    const dc = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/data-collection.md'), 'utf8');
+    expect(dc).toContain('读不到先查登录态，仍读不到就报人并记 `--gap`（候选搜索只走 `bench-find`）（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 记 `--gap`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续其它平台）');
+  });
+  it('ops-direction 两处 source: agent 要人点头补无人值守分支', () => {
+    const ls = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+    expect(ls).toContain('收进台账前按三层筛判，`source: agent` 的仍要人点头（无人值守轮次没有人可问：不写 `agent` 候选，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）。');
+    const lstd = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'), 'utf8');
+    expect(lstd).toContain('`source: agent` 的仍要人点头（无人值守轮次没有人可问：不写 `agent` 候选，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）。');
+  });
+});
+
+describe('G121 三条裁决（2026-12-20）', () => {
+  it('script-writing-studio 边界原则剩余 4 处补无人值守分支', () => {
+    const sw = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/02-startup-workflow.md'), 'utf8');
+    expect(sw).toContain('5. **重要分歧立即停下来追问**：碰到与档案 / 大纲冲突 / 模糊指令时，停下问（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），绝不假装理解后硬评');
+    const sd = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/02-script-doctor.md'), 'utf8');
+    expect(sd).toContain('6. **重要分歧立即追问**：碰到与项目档案、大纲或用户目标冲突的地方，停下问（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不假装理解后硬评。');
+    const bi = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/02-boundary-interface.md'), 'utf8');
+    const line = '> 5. **重要分歧立即停下来追问**：碰到与档案 / 大纲冲突 / 模糊指令时停下问（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把分歧写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）';
+    expect(bi.split(line).length - 1).toBe(2);
+  });
+  it('01b-startup-triggers.md 大纲冲突与 /模式 X 重写确认补无人值守分支', () => {
+    const st = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-startup-triggers.md'), 'utf8');
+    expect(st).toContain('**如档案中大纲与单独粘贴大纲冲突**：以单独粘贴的大纲为准，但提示用户"已检测到与档案不一致，确认以新大纲为准吗？"（无人值守轮次没有人可问：不等确认，以单独粘贴的大纲为准并在 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报写明冲突与取舍）');
+    expect(st).toContain('等用户明确回复才继续（无人值守轮次没有人可问：不擅自重写，把要重写的范围与原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，停在 `draft`）。 |');
+  });
+  it('01b-modes-format 多集确认与 seedance25 原状态 A 补无人值守分支', () => {
+    const mf = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-modes-format.md'), 'utf8');
+    expect(mf).toContain('- **集数较多时（5 集以上）**：必须先写第 1 集让用户确认风格后再批量（无人值守轮次没有人可问：不批量，只写第 1 集停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    const sa = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/06-seedance25-adapter.md'), 'utf8');
+    expect(sa).toContain('原状态 A 不明确时，先让用户描述当前颜色/材质/服装/位置或上传参考帧，未确认 A 前不擅自写"把 A 替换为 B"（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+});
+
+describe('G122 三条裁决（2026-12-20）', () => {
+  it('04-boundary-diagnostics.md 输入大纲与通用后缀询问两处补无人值守分支', () => {
+    const bd = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-boundary-diagnostics.md'), 'utf8');
+    expect(bd).toContain('| 输入是大纲不是剧本 | 提示用户回 Skill 2 写完整剧本，或选"硬拍"模式（无人值守轮次没有人可问：不推荐选硬拍，停在 `draft`，把「输入是大纲不是剧本」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+    expect(bd).toContain('9. **通用后缀根据剧本反推 + 询问用户**——不预设档位（无人值守轮次没有人可问：不询问，按剧本合理生成暂定后缀并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('ops-pipeline/SKILL.md 阶段 2 门槛补无人值守分支', () => {
+    const op = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(op).toContain('- **门槛**：候选对标、方向修订、起号打法要让用户确认后再落“生效”状态；候选可先落库但要标清状态（无人值守轮次没有人可问：不落“生效”状态，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）。');
+  });
+  it('04-ai-video-storyboard.md 通用后缀先询问一次补无人值守分支', () => {
+    const sb = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-ai-video-storyboard.md'), 'utf8');
+    expect(sb).toContain('如果用户要直接继续，按项目合理生成暂定后缀（无人值守轮次没有人可问：不询问，按剧本合理生成暂定后缀并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+});
+
+describe('G123 三条裁决（2026-12-20）', () => {
+  it('03-dialogue-expert.md 启动检查 / 角色名缺失 / 类型不明确认三处补无人值守分支', () => {
+    const de = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/03-dialogue-expert.md'), 'utf8');
+    expect(de).toContain('只有剧本类型、角色身份、年代背景等缺失且会影响判断时，才向用户追问（无人值守轮次没有人可问：不追问，按已知内容合理假设并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(de).toContain('| 角色名缺失（只有"A：" "B："） | 询问角色身份后再开始（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+    expect(de).toContain('继续诊断前我需要确认 3 件事（无人值守轮次没有人可问：不询问，按已知内容合理假设类型/平台/年代并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+  });
+  it('01b-workflow-output.md 步骤 5 确认继续与步骤 6 等待确认补无人值守分支', () => {
+    const wo = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-workflow-output.md'), 'utf8');
+    expect(wo).toContain('        ├─ 不在推荐组合 → 提示"该组合不太常见，确认继续吗？"（无人值守轮次没有人可问：照推荐组合继续，把「不在推荐组合」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(wo).toContain('        - 等待用户确认或提出特殊要求（无人值守轮次没有人可问：不等确认，按步骤 5 解析的模式/节奏/分集开关直接进入步骤 8，把选用的组合写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('ops-pipeline 阶段 1 与 ops-intake 判不出问人两处补无人值守分支', () => {
+    const op = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(op).toContain('判不出的留空并问人（无人值守轮次没有人可问：照 `ops-intake/SKILL.md` 的「只在有人在场时扫」不扫不猜，把文件名写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。');
+    const oi = readFileSync(join(SKILLS_ROOT, 'ops-intake/SKILL.md'), 'utf8');
+    expect(oi).toContain('还判断不出就**留空并问人**（无人值守轮次没有人可问：不扫、不猜，留空并把文件名写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）：');
+  });
+});
+
+describe('G124 三条裁决（2026-12-20）', () => {
+  it('01-script-creation.md 主流程四处硬等选择补无人值守分支', () => {
+    const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01-script-creation.md'), 'utf8');
+    expect(sc).toContain('- 发散完成后，请用户选择 1 个方向（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 自选一个方向并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(sc).toContain('- 请用户从两版中选 1 版（按上述命名指代，如"我选稳健版"）（无人值守轮次没有人可问：自选一版并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报，取舍理由一并写明）');
+    expect(sc).toContain('- 请用户选择采纳哪些建议（可全选 / 部分选 / 全不选）（无人值守轮次没有人可问：自行采纳并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(sc).toContain('不要瞎猜。明确说："信息不足以判断 X，需要补充以下内容：____"，然后等待用户补充（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不瞎猜，按已知信息继续并标注假设，把待补充项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+  it('02-startup-workflow.md 评委会诊三处确认补无人值守分支', () => {
+    const sw = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/02-startup-workflow.md'), 'utf8');
+    expect(sw).toContain('**没有档案时的处理**：LLM 在自动召集前主动从剧本反推一份"简档"（5-8 行），展示给用户确认（无人值守轮次没有人可问：直接按反推简档召集评委，把简档写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+    expect(sw).toContain('       ├─ 缺档案 → 自动反推简档，请用户确认（无人值守轮次没有人可问：直接按反推简档继续）');
+    expect(sw).toContain('       - 等用户回复"开始会诊"或调整评委（无人值守轮次没有人可问：不等回复，直接开始会诊，把评委名单写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('根 CLAUDE.md 复盘点头补 autoRun 两档分支', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('   - 该复盘的：一句话说出来（「上周那三条可以复盘了」），然后等用户点头再动手（无人值守轮次：`autoRun` 开着直接走 `ops-review`；开关没开（保守档）只写进轮次汇报不动手）。');
+  });
+});
+
+describe('G125 三条裁决（2026-12-20）', () => {
+  it('根 CLAUDE.md 对标与形态四处补无人值守分支', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('读不到问用户（无人值守轮次没有人可问：不估、不拿复盘里的单条净增当总数，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问），不拿复盘里的单条净增当总数，');
+    expect(claude).toContain('- **我找的候选要用户点头才落库**（`source: agent`）—— 方向是策略，对标是策略的参照系（无人值守轮次没有人可问：不写 `source: agent` 候选，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）。');
+    expect(claude).toContain('形态没定就停下来问（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 自己定并写回，开关没开停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），画幅缺省只认');
+    expect(claude).toContain('判不准照样问人（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 判不准就停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。详见 `05-OPS.md`。');
+  });
+  it('根 CLAUDE.md 通道三处补无人值守分支', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('地址）。没连就停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），**不换通道**。');
+    expect(claude).toContain('→ 停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不自己改形态、不硬按 `form` 走，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），说明按题材');
+    expect(claude).toContain('- 视频题材判不出商业性 → 问人「这条是商用吗」，别自己挑一档（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+  it('work-deconstruction.md 原片下载审批补无人值守跳过分支', () => {
+    const wd = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/work-deconstruction.md'), 'utf8');
+    expect(wd).toContain('**审批次数** —— 先算完这一轮要拆几条，再一次下完，别下一条问一次。\n\n**无人值守轮次（定时任务 / 心跳 / IM）没有人点审批**：跳过原片下载与拆解，只做文字层分析，把「原片拆解跳过，需人工点审批」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报。');
+  });
+});
+
+describe('G126 三条裁决（2026-12-20）', () => {
+  it('04-core-workflow.md 风格方向询问与情境 ID 询问/授权两处补无人值守分支', () => {
+    const cw = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-core-workflow.md'), 'utf8');
+    expect(cw).toContain('也可以询问用户一次想要的风格方向（无人值守轮次没有人可问：不自问，直接按剧本、参考图和项目类型反推暂定风格并标注「暂定，可改」，把假设写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(cw).toContain('3. 仍找不到 → 询问用户（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把找不到标准库的情境写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+    expect(cw).toContain('4. 用户授权 → 临时定义 EX01 + 在文档中标注"用户自定义情境"（无人值守轮次没有人可授权：不自创 EX01，停在 `draft`，把待授权的情境写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('05-handoff-output.md 推荐增强项告知补无人值守写进文档分支', () => {
+    const ho = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/05-handoff-output.md'), 'utf8');
+    expect(ho).toContain('进入 04/06 前必须告诉用户推荐启用哪些增强项（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+  it('06-diagnostics.md 增强启用告知与 06-core-format.md 音频版权提醒补无人值守分支', () => {
+    const dg = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/06-diagnostics.md'), 'utf8');
+    expect(dg).toContain('必须在交接或输出前告诉用户（无人值守轮次没有人可问：不跳过也不自启动，把决定与理由写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    const cf = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/06-core-format.md'), 'utf8');
+    expect(cf).toContain('6. 音频参考必须提醒用户确认版权或可商用性（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+});
+
+describe('G127 三条裁决（2026-12-20）', () => {
+  it('04-appendices.md 附录 E 自定义 ID 补无人值守分支', () => {
+    const ap = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-appendices.md'), 'utf8');
+    expect(ap).toContain('> - 速查不命中时回查本附录的"适用情境"细分；仍找不到 → 询问用户授权自定义 ID（无人值守轮次没有人可授权：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不自创 ID，停在 `draft`，把找不到标准库的情境写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('04-field-methods.md 删改告知与自检项提醒两处补无人值守分支', () => {
+    const fm = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-field-methods.md'), 'utf8');
+    expect(fm).toContain('如果在验证中删/改了某个用户原始示意中的镜头，**必须在最终输出末尾告知用户**（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+    expect(fm).toContain('□ 如果需要 SCV 多角度空间包、FF 首帧图、MAP 调度图、SB 空间侧别锁定卡、CR 人群调度、CL 光影设计卡或声音叙事层，是否已明确提醒用户（无人值守轮次写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('07-post-music-sound-design.md 加文件级无人值守总则', () => {
+    const pm = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/07-post-music-sound-design.md'), 'utf8');
+    expect(pm).toContain('> **无人值守总则**：本文所有「提醒用户 / 确认」在无人值守轮次（定时任务 / 心跳 / IM）都照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不停下等人，把提醒内容写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报。');
+  });
+});
+
+describe('G128 三条裁决（2026-12-20）', () => {
+  it('01-script-creation.md 启动检查追问与跳过审稿追问两处补无人值守分支', () => {
+    const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01-script-creation.md'), 'utf8');
+    expect(sc).toContain('只有信息不足会影响后续创作时才追问（无人值守轮次没有人可问：不追问，按已知信息合理假设并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(sc).toContain('- 如果用户在 Step 4 选"否"（跳过审稿）：先追问一句"是否对当前大纲有局部修改？告诉我具体改哪里；不需要可直接锁定。"（无人值守轮次没有人可问：不追问，直接锁定进入 Step 6，把「跳过审稿」写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('01-script-creation.md 对标 DNA 提取审视/编造禁止/报告询问三处补无人值守分支', () => {
+    const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01-script-creation.md'), 'utf8');
+    expect(sc).toContain('4. 邀请用户审视：保留 / 修改 / 删除 / 补充（无人值守轮次没有人可问：不等审视，直接把提取的规律作为暂定前提继续并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(sc).toContain('5. 用户确认后，这些规律成为本次会话的隐性约束，后续 Step 2-7 所有产出必须参照（无人值守轮次没有人可确认：按暂定规律继续，并在产出里标注「基于自动提取、未经人确认」）');
+    expect(sc).toContain('> **严禁编造规律。**（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把「不熟悉该作品、无法提取规律」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(sc).toContain('完成 DNA 提取并经用户确认后，**主动询问**（无人值守轮次没有人可问：不询问，跳过独立报告，把「可输出 DNA 提取报告」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+  });
+  it('02-script-doctor.md 交付提示与 wechat-mp-article.md 主题升格确认补无人值守分支', () => {
+    const sd = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/02-script-doctor.md'), 'utf8');
+    expect(sd).toContain('最后要告诉用户最该先做什么（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    const wm = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wm).toContain('`--style` 不改变默认主题，升格为账号固定主题要用户确认（无人值守轮次没有人可确认：不升格，只按本条 `--style` 用，把「可升格为固定主题」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+});
+describe('G129 三条裁决（2026-12-20）', () => {
+  it('03-dialogue-expert 模糊追问与 ai-flavor-gate 先问能给什么补无人值守分支', () => {
+    const dlg = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/03-dialogue-expert.md'), 'utf8');
+    expect(dlg).toContain('剧本类型不明、角色身份模糊、年代背景不清时，先问，不假装理解硬诊（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把模糊项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    const ai = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'), 'utf8');
+    expect(ai).toContain('- **先问能给什么**：用户只给了模糊想法时，先用 2–3 个具体问题确认真实素材，再写稿（无人值守轮次没有人可问：不追问，只按已知事实写，缺真实素材的段落照下一条「缺素材就停」处理）。');
+  });
+  it('06-seedance25-adapter 两处提醒与 06-seedance2-adapter 图号确认补无人值守分支', () => {
+    const s25 = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/06-seedance25-adapter.md'), 'utf8');
+    expect(s25).toContain('需要的话我帮你转成 2.5 版。"（无人值守轮次没有人可听：把这条提醒写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(s25).toContain('时，主动提示用户可切换 2.5（无人值守轮次没有人可听：把这条提示写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    const s20 = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/06-seedance2-adapter.md'), 'utf8');
+    expect(s20).toContain('发现图号混用时先修正或提示用户确认（无人值守轮次没有人可确认：先自行修正，修不好就停在 `draft`，把混用的编号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不直接交付。');
+  });
+  it('wechat-style-distill 主题升格 + publish-douyin 搜索未收录 + platform-profiles 形态停补无人值守分支', () => {
+    const ws = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/wechat-style-distill.md'), 'utf8');
+    expect(ws).toContain('要把它升格为账号长期主题，必须**用户明确点头**（无人值守轮次没有人可点头：不升格，只作当篇 `--style` 参考，把「可升格为固定主题」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）；');
+    const pd = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(pd).toContain('报「搜索暂未收录」，问用户要不要用作品页看完（无人值守轮次照 `../../../rules/05-OPS.md`「没人在看就不做」跳过自互动，把「搜索暂未收录」写进 `--note` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报），');
+    const pp = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(pp).toContain('`form` 不在「只做的 form」里就**停**（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不要做完再发现发不出去或不归这个平台做。');
+  });
+});
+describe('G130 三条裁决（2026-12-20）', () => {
+  it('script-writing-studio/SKILL.md 5 处与 03-dialogue-expert 速记补无人值守分支', () => {
+    const sw = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/SKILL.md'), 'utf8');
+    expect(sw).toContain('按能力门规则停下报人，不猜（无人值守轮次没有人可问：照 `../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(sw).toContain('每个阶段结束时告诉用户下一步、所需材料和可直接复制的调用语（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(sw).toContain('会导致下游严重错误时再追问（无人值守轮次没有人可问：不追问，会触发下游严重错误时停在 `draft`，把暂定项与卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(sw).toContain('多人调度或强声音叙事时使用（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(sw).toContain('只有缺少会影响结果的关键信息时才追问（无人值守轮次没有人可问：不追问，按已知信息合理暂定并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    const dlg = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/03-dialogue-expert.md'), 'utf8');
+    expect(dlg).toContain('7. **遇到模糊先问，绝不假装理解**（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把模糊项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+  });
+  it('publish-douyin 时长读不出 + 01b-script-drafting 冲突追问 + 02-script-doctor 优先级 + 05-handoff 增强提示 + video-storyboard 路径追问', () => {
+    const pd = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-douyin.md'), 'utf8');
+    expect(pd).toContain('`-1` / `Infinity` → 停，报人（无人值守轮次照 `../../../rules/05-OPS.md`「没人在看就不做」跳过自互动，把「视频时长读不出」写进 `--note` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    const dr = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-script-drafting.md'), 'utf8');
+    expect(dr).toContain('停下追问，不假装理解后硬写（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把冲突或模糊项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    const sd = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/02-script-doctor.md'), 'utf8');
+    expect(sd).toContain('3. **必须有优先级**：问题要区分高 / 中 / 低优先级，告诉用户先改什么（无人值守轮次没有人可听：写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    const ho = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/05-handoff-output.md'), 'utf8');
+    expect(ho).toContain('CR 人群调度卡（无人值守轮次写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+    const vs = readFileSync(join(SKILLS_ROOT, 'video-storyboard/SKILL.md'), 'utf8');
+    expect(vs).toContain('没给视频路径就先问路径（无人值守轮次没有人可问：停下不分析，把「缺视频路径」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）；');
+  });
+  it('01b-startup-triggers / 02-startup-workflow 追问 + ops-direction / ops-review 点头类补无人值守分支', () => {
+    const tr = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01b-startup-triggers.md'), 'utf8');
+    expect(tr).toContain('（无人值守轮次没有人可问：不追问，按未激活 DNA 继续，把「缺 DNA 提取报告」写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(tr).toContain('**作品类型模糊或未填写时**，LLM 必须追问（无人值守轮次没有人可问：不追问，按本文件 1.4 默认值继续，把假设写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+    expect(tr).toContain('**第 3 步：分集开关（仅当作品类型不明确时追问；明确时按 1.4 默认值自动设定）**（无人值守轮次没有人可问：不追问，按 1.4 默认值自动设定，把假设写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    const sw2 = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/02-startup-workflow.md'), 'utf8');
+    expect(sw2).toContain('提示用户先回 Skill 2 写出大纲（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+    expect(sw2).toContain('**类型不明确时**，LLM 必须追问（无人值守轮次没有人可问：不追问，按 1.4 默认值继续，把假设写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+    const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(dir).toContain('| `status: active`（方向已经定过） | **提修订**（`--proposal`），等人采纳（无人值守轮次没有人可点头：不自动改 `active` 方向，把修订提案写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报） |');
+    expect(dir).toContain('按该平台固定形态默认、视频按零条 `video_aigc` 算（无人值守轮次没有人可问：不追问，直接按该平台固定形态默认并写回 `--cadence`，把假设写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(dir).toContain('已经 `active` 的提修订等人点头（无人值守轮次没有人可点头：只写提案、不改 `active`，把修订提案写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
+    const rv = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(rv).toContain('（见下；无人值守轮次没有人可升：不升，把提议升 `active` 的规则写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+    expect(rv).toContain('用户点头后才 `ops remove rule`（无人值守轮次没有人可点头：只提提案，写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
+  });
+});
+describe('G131 一条裁决（2026-12-20）', () => {
+  it('06-core-format 图号确认与 04-ai-video-storyboard 能力门报人补无人值守分支', () => {
+    const cf = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/06-core-format.md'), 'utf8');
+    expect(cf).toContain('发现图号混用时先修正或提示用户确认（无人值守轮次没有人可确认：先自行修正，修不好就停在 `draft`，把混用的编号写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不直接交付。');
+    const av = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/04-ai-video-storyboard.md'), 'utf8');
+    expect(av).toContain('（按最严交集，见能力门）等按能力门停下报人（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
   });
 });

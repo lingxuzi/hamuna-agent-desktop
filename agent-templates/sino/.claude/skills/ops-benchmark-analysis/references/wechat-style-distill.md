@@ -10,11 +10,11 @@
 
 ## 硬约束（每条都防一次真实翻车）
 
-- **先参考再升格**：蒸馏出的排版默认只作**当篇**参考（`--style` 传入），不改 `wechat_html.mjs` 的 `THEMES`、不改账号固定主题。要把它升格为账号长期主题，必须**用户明确点头**；升格后再把 token 固化成命名主题并记进 `memory/topics/wechat-mp.md`。
+- **先参考再升格**：蒸馏出的排版默认只作**当篇**参考（`--style` 传入），不改 `wechat_html.mjs` 的 `THEMES`、不改账号固定主题。要把它升格为账号长期主题，必须**用户明确点头**（无人值守轮次没有人可点头：不升格，只作当篇 `--style` 参考，把「可升格为固定主题」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）；升格后再把 token 固化成命名主题并记进 `memory/topics/wechat-mp.md`。
 - **单一来源**：同一账号同一系列默认沿用固定主题，不要每篇按链接换皮；账号口吻以 `03-USER.md` 的 `style` 为准，蒸馏出的文字风格不能覆盖它。
-- **文字风格采样门槛**：1 篇链接只算**低置信度参考**（`sampledCount: 1`，`confidence: "low"`），**不落 `rule`**；同一账号块 ≥3 篇才可写成 `confidence: "medium"` 的 `rule`（`ops add rule --source manual`，若这个账号本来就在 `benchmarks` 里才用 `--source benchmark`），并写清采样数和日期。
+- **文字风格采样门槛**：1 篇链接只算**低置信度参考**（`sampledCount: 1`，`confidence: "low"`），**不落 `rule`**；同一账号块 ≥3 篇才可写成 `--confidence 0.5` 的 `rule`（rule 的 `confidence` 按 `05-OPS.md` 数字口径 0–1，档案 JSON 里的 `"low"` / `"medium"` 只是档案字段，不是 rule 字段）（`ops add rule --source manual`，若这个账号本来就在 `benchmarks` 里才用 `--source benchmark`），并写清采样数和日期。
 - **不抄原文**：蒸馏的是结构、节奏、标点、风格参数，**不复制整段原句**，不搬品牌名/logo/水印/固定口号进我们的成品。
-- **只收可验证的事实**：读不到（删文、验证码、非公开、正文由图片承载）就报给用户，**不凭标题猜内容**，不编数值。
+- **只收可验证的事实**：读不到（删文、验证码、非公开、正文由图片承载）就报给用户，**不凭标题猜内容**，不编数值（无人值守轮次没有人可问：不凭标题猜内容、不编数值，把「读不到」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这篇继续）。
 
 ## 步骤
 
@@ -25,7 +25,7 @@ hamuna browser open <文章 URL>
 hamuna browser read
 ```
 
-打不开 / 登录墙 / 正文是图片 → 停下报用户，不往下一步编。
+打不开 / 登录墙 / 正文是图片 → 停下报用户，不往下一步编（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不往下一步编，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，跳过这篇）。
 
 2. 提取排版事实和正文文本：
 
