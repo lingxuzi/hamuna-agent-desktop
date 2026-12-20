@@ -2180,7 +2180,7 @@ function abortPersistentSession(options: { notifyPendingRequests?: boolean } = {
 }
 
 // ===== Interaction Scenario (unified system prompt) =====
-import { buildSystemPromptAppend, type InteractionScenario } from './system-prompt';
+import { buildSdkSystemPromptOption, buildSystemPromptAppend, type InteractionScenario } from './system-prompt';
 import {
   channelInteractionDenyReason,
   getChannelInteractionDisallowedTools,
@@ -10968,6 +10968,26 @@ async function startStreamingSession(preWarm = false): Promise<void> {
       configState.currentEnabledOfficialToolIds,
     );
 
+    // System prompt: read the preset toggle from disk at query creation (same
+    // disk-first rule as other config fields). Flipping the General Settings
+    // switch affects the next Sidecar start / new session, not an already
+    // running persistent session.
+    const systemPromptAppend = await buildSystemPromptAppend(currentScenario, {
+      playwrightStorageEnabled: (configState.currentMcpServers ?? []).some(
+        s => s.id === 'playwright' && (s.args ?? []).some((a: string) => /^--caps=.*\bstorage\b/.test(a))
+      ),
+      // agent-session.ts is the builtin Claude Agent SDK path by definition.
+      runtime: 'builtin',
+      // Universal CLI capability surface (cron / IM media). Was external-runtime
+      // only when builtin still had `cron-tools` / `im-cron` / `im-media` MCPs;
+      // those got dropped in favour of `hamuna` CLI calls so builtin needs the
+      // same prompt now. Single CLI, single source of truth across all runtimes.
+      cliToolsEnabled: true,
+      userCliToolsEnabled: cliToolRegistryEnabled,
+      enabledOfficialToolIds,
+    });
+    const systemPromptPresetEnabled = loadAdminConfig().systemPromptPresetEnabled !== false;
+
     const commonQueryOptions = {
       enableFileCheckpointing: true,
       thinking: thinkingConfig,
@@ -11036,24 +11056,7 @@ async function startStreamingSession(preWarm = false): Promise<void> {
           broadcast('chat:debug-message', message);
         }
       },
-      systemPrompt: {
-        type: 'preset' as const,
-        preset: 'claude_code' as const,
-        append: await buildSystemPromptAppend(currentScenario, {
-          playwrightStorageEnabled: (configState.currentMcpServers ?? []).some(
-            s => s.id === 'playwright' && (s.args ?? []).some((a: string) => /^--caps=.*\bstorage\b/.test(a))
-          ),
-          // agent-session.ts is the builtin Claude Agent SDK path by definition.
-          runtime: 'builtin',
-          // Universal CLI capability surface (cron / IM media). Was external-runtime
-          // only when builtin still had `cron-tools` / `im-cron` / `im-media` MCPs;
-          // those got dropped in favour of `hamuna` CLI calls so builtin needs the
-          // same prompt now. Single CLI, single source of truth across all runtimes.
-          cliToolsEnabled: true,
-          userCliToolsEnabled: cliToolRegistryEnabled,
-          enabledOfficialToolIds,
-        }),
-      },
+      systemPrompt: buildSdkSystemPromptOption(systemPromptAppend, systemPromptPresetEnabled),
       cwd: agentDir,
       includePartialMessages: true,
       // AskUserQuestion preview: request HTML format so frontend can render rich previews

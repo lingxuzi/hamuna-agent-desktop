@@ -902,6 +902,11 @@ export interface AppConfig {
    *  字段时**特化分支**，不走默认 atomicModifyConfig（避免 disk/锁中间态打架，
    *  PRD §3.3 / D2）。 */
   forceWakeLock?: boolean;
+  /** 是否把 Claude Agent SDK 的 Claude Code 预设系统提示词作为基底（默认 true）。
+   *  true ⇒ `systemPrompt = { type:'preset', preset:'claude_code', append }`；
+   *  false ⇒ 只把 HamunaAgent 自己的指令串直接作为 `systemPrompt`，不加载 preset，
+   *  用于减少上下文占用。运行时读取磁盘配置，新会话 / Sidecar 重启后生效。 */
+  systemPromptPresetEnabled?: boolean;
   /** 对话输入框发送键偏好。缺省视同 'enter'（Enter 发送，Shift+Enter 换行）。
    *  'modEnter' 则 ⌘/Ctrl+Enter 发送、Enter 换行。统一作用于全部"和 AI 对话"的
    *  输入：主对话框 / AI 小助理 / 问题反馈（见 utils/chatSendKey.ts）。 */
@@ -2162,6 +2167,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   uiLanguage: 'system',
   minimizeToTray: true,   // 默认开启最小化到托盘
   forceWakeLock: false,   // 默认关闭常开阻睡（智能模式仍在跑，覆盖 AI 工作期间）
+  systemPromptPresetEnabled: true, // 默认加载 Claude Code 预设系统提示词
   chatQueueResponseMode: 'realtime',
   showDevTools: false,
   cliToolRegistryEnabled: false, // 默认关闭用户注册 CLI 工具注册表（实验室）

@@ -230,6 +230,19 @@ export interface SystemPromptOptions {
   enabledOfficialToolIds?: readonly OfficialToolId[];
 }
 
+/** Build the SDK `systemPrompt` option from the HamunaAgent append text.
+ *  Preset on: SDK prepends Claude Code's base prompt and appends ours.
+ *  Preset off: our text is the entire system prompt (SDK treats a bare string
+ *  as a custom prompt; passing undefined instead would silently drop it). */
+export function buildSdkSystemPromptOption(
+  systemPromptAppend: string,
+  presetEnabled: boolean,
+): { type: 'preset'; preset: 'claude_code'; append: string } | string {
+  return presetEnabled
+    ? { type: 'preset', preset: 'claude_code', append: systemPromptAppend }
+    : systemPromptAppend;
+}
+
 export async function buildSystemPromptAppend(scenario: InteractionScenario, options?: SystemPromptOptions): Promise<string> {
   const parts: string[] = [];
   const bundledContent = await loadBundledPrompt();

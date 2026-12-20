@@ -8,8 +8,22 @@ vi.mock('./utils/runtime', async (importOriginal) => {
   };
 });
 
-import { buildSystemPromptAppend } from './system-prompt';
+import { buildSdkSystemPromptOption, buildSystemPromptAppend } from './system-prompt';
 import { getBundledTopLevelResourcePath } from './utils/runtime';
+
+describe('buildSdkSystemPromptOption', () => {
+  it('uses the claude_code preset with append when enabled', () => {
+    expect(buildSdkSystemPromptOption('hamuna instructions', true)).toEqual({
+      type: 'preset',
+      preset: 'claude_code',
+      append: 'hamuna instructions',
+    });
+  });
+
+  it('passes the append text as the whole system prompt when disabled', () => {
+    expect(buildSdkSystemPromptOption('hamuna instructions', false)).toBe('hamuna instructions');
+  });
+});
 
 describe('buildSystemPromptAppend floating-ball surface (fallback)', () => {
   beforeEach(() => {

@@ -4417,6 +4417,34 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
          </button>
         </div>
 
+        {/* Agent 系统提示词预设（默认开）。关闭后只保留 HamunaAgent 自己的指令，
+            不加载 Claude Code 预设；新会话 / Sidecar 重启后生效。 */}
+        <div className="mt-4 flex items-center justify-between">
+         <div className="flex-1 pr-4">
+          <p className="text-sm font-medium text-[var(--ink)]">{tSettings('general.systemPromptPresetTitle')}</p>
+          <p className="text-xs text-[var(--ink-muted)]">
+           {tSettings('general.systemPromptPresetDescription')}
+          </p>
+         </div>
+         <button
+          onClick={() => {
+           const enabled = config.systemPromptPresetEnabled !== false;
+           const next = !enabled;
+           updateConfig({ systemPromptPresetEnabled: next });
+           toast.success(next ? tSettings('general.systemPromptPresetEnabled') : tSettings('general.systemPromptPresetDisabled'));
+          }}
+          className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors ${config.systemPromptPresetEnabled !== false
+            ? 'bg-[var(--accent)]'
+            : 'bg-[var(--line-strong)]'
+           }`}
+         >
+          <span
+           className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-[var(--toggle-thumb)] shadow transition-transform ${config.systemPromptPresetEnabled !== false ? 'translate-x-5' : 'translate-x-0'
+            }`}
+          />
+         </button>
+        </div>
+
         {/* Default Workspace */}
         <div className="mt-4 flex items-center justify-between">
          <div className="flex-1 pr-4">
