@@ -184,7 +184,7 @@ plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过�
 
 ## 合规关跑两次
 
-规则只有一份：`references/compliance-gate.md`。**跑两次**，两处都不过就不往下走。
+规则只有一份：`references/compliance-gate.md`。选题阶段已由 `ops-topic` 第 4 步按同一份规则筛过「一票否决」；这里再跑两次，两处都不过就不往下走。
 
 | 时机 | 查什么 |
 |---|---|

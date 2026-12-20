@@ -136,6 +136,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `script-writing-studio/SKILL.md` / `references/01b-script-drafting.md` / `01b-startup-triggers.md` / `02-startup-workflow.md` / `02-script-doctor.md` / `05-handoff-output.md` / `03-dialogue-expert.md` / `ops-direction/SKILL.md` / `ops-review/SKILL.md` / `ops-publish/references/publish-douyin.md` / `video-storyboard/SKILL.md` | **G130** 三条无人值守缺口：`script-writing-studio/SKILL.md` 总控 5 处（能力门报人 / 阶段告知 / 信息不足追问 / 模板告知 / 任务已确认后追问）+ `03-dialogue-expert.md:623` 速记同款；`publish-douyin.md:198`「`-1`/`Infinity` → 停，报人」+ `01b-script-drafting.md:125` 冲突追问 + `02-script-doctor.md:84` 优先级告知 + `05-handoff-output.md:560` 增强提示 + `video-storyboard/SKILL.md:18` 缺路径追问；`01b-startup-triggers.md:180/:227/:287` + `02-startup-workflow.md:100/:162` 追问/拒绝 + `ops-direction/SKILL.md:36/:63/:150` 与 `ops-review/SKILL.md:192/:762` 点头类。三条裁决按推荐项自定落地，✅ 已闭合（2026-12-20），详见文末 G130 条目。 |
 | 横切 · 内容制作 SOP | `script-writing-studio/references/06-core-format.md` / `04-ai-video-storyboard.md` | **G131** 一条无人值守缺口：`06-core-format.md:274`「发现图号混用时先修正或提示用户确认」是 G129 已补的 `06-seedance2-adapter.md:94` 同句镜像漏补；`04-ai-video-storyboard.md:55`「等按能力门停下报人」与同文件 :53（G118 已补）同段漏补。✅ 已闭合（2026-12-20），详见文末 G131 条目。 |
 | 横切 · 内容制作 SOP | `ops-direction/references/cover-skeleton.md` / `ops-direction/SKILL.md` / `ops-produce/SKILL.md` / `visual-director.md` / `cover-design.md` / `ops-benchmark-analysis/SKILL.md` / `ops-pipeline/SKILL.md` / `rules/05-OPS.md` / `rules/03-USER.md` / `CLAUDE.md` | **G132** 账号封面骨架：冷启动确认并存档账号级唯一视觉权威（`ops/cover-system/spec.md` + 各画幅 `skeleton-*.png` + 台账 `自有封面骨架` 指针 rule）；制作任何封面 / 首图前先检测骨架（不看 freshness），缺失走重新设计（有人确认，无人值守停 `draft`）；对标封面规范降级为参考。✅ 已闭合（2026-12-20），详见文末 G132 条目。 |
+| 横切 · 内容制作 SOP | `ops-produce/references/compliance-gate.md` / `ops-topic/SKILL.md` / `ops-topic/references/candidate-batch.md` / `ops-produce/SKILL.md` / `ops-publish/references/publish-gates.md` / `ops-produce/references/platform-profiles.md` | **G133** 违规避免规范不完备：7 平台只有小红书 / 抖音两节特化，快手 / 视频号 / B站 / 知乎 / 公众号只有 `platform-profiles` 一行「禁忌」；AIGC 标识只有 `publish-gates` 一行「部分平台要求标注」；选题合规门没有同源判据；无违规后处置。✅ 已闭合（2026-12-20），详见文末 G133 条目。 |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
 | 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
@@ -5148,3 +5149,30 @@ video-canvas 的四处静默失败点不许被写松、
 - 测试：`scripts/sino-template-references.unit.test.ts` 登记 `baoyu-cover-image` 上游、expected 列表加 `cover-skeleton.md`、新增 G132 describe（2 个用例，50 条 expect 断言）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 332/332 通过。
 
 **残留**：无。
+
+### G133 · 七平台最新违规规范调研落地：选题 / 制作前 / 制作后同源合规关 ✅ 已闭合（2026-12-20）
+
+**用户原话**：「调研我们支持平台的最新违规规范，选题，制作前要严格遵循，制作后也需要根据违规规范审查是否内容违规」。
+
+**为什么**：
+- 7 个支持平台里只有小红书、抖音在 `compliance-gate.md` 有平台特化节；快手 / 视频号 / B站 / 知乎 / 公众号只有 `platform-profiles.md` 一行「禁忌」（创作口径，不是违规条款）—— 等于这 5 个平台制作和发布时没有可执行的违规判据。
+- AIGC 标识只有 `publish-gates.md` 版权表一行「部分平台要求标注 AI 生成，按平台规则来」，没有国家《人工智能生成合成内容标识办法》（2025-09-01 施行）与各平台声明的可执行判据。
+- 选题阶段 `ops-topic` 第 4 步合规门只写「平台会限流、封号，或者有法律 / 品牌风险」，没有指向唯一规则；制作前（plan 确认前）和制作后（发布前）虽已跑同一关，但规则本身不全。
+- 没有「发布后被平台判定违规」的处置流程，踩过的平台规则不会沉淀。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md`：
+  - 新增「规则来源（调研日期 2026-12-20）」表：7 平台 + AIGC 标识办法的条款依据、版本日期、来源 URL（小红书《社区公约 2.0》2026-01-19 上线；抖音社区自律公约 + 规则中心公告；快手社区管理规范；视频号运营规范 + 营销信息发布规范 2023-05-08 生效；B站社区公约违规分类 + 投稿规范；知乎协议 2025-03-25 生效；微信公众平台运营规范）。
+  - 「什么时候跑」从两处扩为三处：选题阶段（`ops-topic` 第 4 步只查一票否决，命中直接毙、不进自改循环）→ plan 确认前（文字全量）→ 发布前（文字 + 画面 + 素材 + AIGC 声明）。
+  - 通用规则新增「一票否决（选题阶段先过）」与灾难 / 涉事未定性、对立歧视挂人、标题党题文不符、诱导互动与诱导分享、未成年人保护、站外导流与私下交易；扩写虚假宣传（虚假人设 / 伪装素人 / 伪造口碑 / 数据造假）、违禁内容（封建迷信 / 违禁品）、版权与搬运（转载冒充自制 / 未授权字幕 / 录屏 / 购碟压制 / 倍速倒放镜像补帧）。
+  - 新增「AIGC 标识」节：显著标识、不冒充真实、不删改隐匿标识；发布页有「AI 生成 / 创作声明」选项必须如实勾选；未按平台要求声明 = 发布前不通过。
+  - 补齐快手（诱导欺骗点击 / 标题党封面党 / 站外私下交易 / 假装亲历 / 不良价值观）、视频号（营销规范绝对化用语 / 恶意对比 / 线下交易 / 诱导点击 / 隐藏遮挡 / 广告显著标明 / 诱导分享关注）、B站（9 类违规 / 自制 vs 转载 / 涉事未定性 / 创作公平与低质）、知乎（协议违法 12 项 + 不良信息 9 项 / 事实与软文 / 搬运引流 / AIGC 显著标识）、公众号（诱导分享关注 / 标题党旧闻翻炒 / 低俗违法 / 营销外链 / 洗稿版权 / 违规后果）5 个平台特化节；小红书补《社区公约 2.0》反对制造对立、拒绝虚假人设、主动标明 AI、有序经营；抖音补虚假人设与矩阵号、同质化低质。
+  - 判定写法补「发布后被平台判定违规怎么处置」：停同类选题、写当天 memory、提 `proposed` rule、汇报不自作主张申诉不删记录。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：第 4 步合规门改为指向 `../ops-produce/references/compliance-gate.md` 的「通用规则 → 一票否决」+ 对应平台特化节，命中直接毙。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：合规门指向同一份规则。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：合规关段补「选题阶段已由 `ops-topic` 第 4 步按同一份规则筛过一票否决」。
+- `agent-templates/sino/.claude/skills/ops-publish/references/publish-gates.md`：合规关由「跑两次」改「跑三次」（选题 / plan 前 / 发布前），发布前补素材来源 + AIGC 声明；版权表 AIGC 行改指 `compliance-gate.md`「AIGC 标识」节。
+- `agent-templates/sino/.claude/skills/ops-produce/references/platform-profiles.md`：使用说明注明「禁忌」是创作风格口径，违规条款以 `compliance-gate.md` 对应平台节为准。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G133 describe（2 个用例，覆盖 7 平台节 / 来源表 / AIGC 标识 / 一票否决 / 三阶段同源）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 334/334 通过。
+
+**残留**：平台规则是动态文档（快手 / B站 / 公众号 / 视频号未标明确版本日期），下一轮调研时按来源表回读更新；`content-guard.mjs` 仍是出站敏感信息机器闸门，违禁词 / 限流词未做机器词表（靠合规关人读 + 平台特化节）。

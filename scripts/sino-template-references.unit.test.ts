@@ -4876,3 +4876,34 @@ describe('G132 账号封面骨架：确认、存档与制作前检测（2026-12-
     expect(cl).toContain('**封面骨架是账号级永久资产**');
   });
 });
+
+describe('G133 七平台最新违规规范调研落地（2026-12-20）', () => {
+  const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+  it('合规关补齐 7 个平台特化节 + 来源表 + AIGC 标识 + 一票否决', () => {
+    for (const platform of ['## 小红书（通用规则之上叠加）', '## 抖音（通用规则之上叠加）', '## 快手（通用规则之上叠加）', '## 视频号（通用规则之上叠加）', '## B站（通用规则之上叠加）', '## 知乎（通用规则之上叠加）', '## 公众号（通用规则之上叠加）']) {
+      expect(gate, platform).toContain(platform);
+    }
+    expect(gate).toContain('调研日期 2026-12-20');
+    expect(gate).toContain('cac.gov.cn/2025-03/14/c_1743654684782215.htm');
+    expect(gate).toContain('kuaishou.com/norm');
+    expect(gate).toContain('member.bilibili.com/studio/convention/');
+    expect(gate).toContain('zhihu.com/terms');
+    expect(gate).toContain('## AIGC 标识');
+    expect(gate).toContain('### 一票否决（选题阶段先过）');
+    expect(gate).toContain('未按平台要求声明 = 发布前不通过');
+    expect(gate).toContain('发布后被平台判定违规怎么处置');
+  });
+  it('选题 / 制作前 / 制作后三个阶段都指向同一份合规规则', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('`../ops-produce/references/compliance-gate.md` 的「通用规则 → 一票否决」');
+    const batch = readFileSync(join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'), 'utf8');
+    expect(batch).toContain('`../../ops-produce/references/compliance-gate.md`');
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('选题阶段已由 `ops-topic` 第 4 步按同一份规则筛过「一票否决」');
+    const publishGates = readFileSync(join(SKILLS_ROOT, 'ops-publish/references/publish-gates.md'), 'utf8');
+    expect(publishGates).toContain('同一个关跑三次');
+    expect(publishGates).toContain('`../../ops-produce/references/compliance-gate.md`「AIGC 标识」节');
+    const profiles = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
+    expect(profiles).toContain('违规条款（限流 / 封号 / 法律风险）以 `compliance-gate.md` 的对应平台节为准');
+  });
+});
