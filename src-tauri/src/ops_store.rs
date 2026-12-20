@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tauri::Emitter;
 
 use crate::utils::bom::strip_bom;
@@ -2194,8 +2195,8 @@ fn upsert_item_with_grant(
     mutate_state(workspace_root, |state| match kind {
         OpsItemKind::Direction => upsert_direction(state, fields, actor),
         OpsItemKind::Account => upsert_account(state, fields),
-        OpsItemKind::Topic => upsert_topic(state, fields, actor, agent_form_grant),
-        OpsItemKind::Asset => upsert_asset(state, fields, actor),
+        OpsItemKind::Topic => upsert_topic(workspace_root, state, fields, actor, agent_form_grant),
+        OpsItemKind::Asset => upsert_asset(workspace_root, state, fields, actor),
         OpsItemKind::Review => upsert_review(state, fields),
         OpsItemKind::Rule => upsert_rule(state, fields),
         OpsItemKind::Style => upsert_style(state, fields),
@@ -2365,12 +2366,561 @@ fn workspace_settings(state: &OpsState, global_auto_run: bool) -> OpsSettings {
     }
 }
 
+// ---- 自检门（G137）----
+//
+// 「选题有没有过硬门 / 同质取证」「制作有没有过去 AI 味门和综合质量闸」是模型
+// 说了算，机器判不了；机器能卡的是**结论有没有落盘、是不是 pass、分数够不够、
+// 时间对不对**。规则与工作区脚本 `ops-produce/references/selfcheck.mjs` 同源，
+// 两边用 `scripts/fixtures/sino-selfcheck/cases.json` 做 cross-check。
+//
+// 只拦 Agent 那扇门（`OpsActor::Agent`）—— 人不需要写自检文件，面板零改动。
+// 存量已有选题 / 已 ready 的老素材不回溯。
+
+const SELFCHECK_FUTURE_SKEW_MS: i64 = 5 * 60 * 1000;
+const READY_RECORD_MAX_AGE_MS: i64 = 24 * 60 * 60 * 1000;
+const TOPIC_SELFCHECK_GATES: [&str; 5] = [
+    "demand",
+    "difference",
+    "feasibility",
+    "compliance",
+    "series",
+];
+const TOPIC_SELFCHECK_CRITIQUE: [&str; 4] =
+    ["failure", "whyOthers", "downside", "angleDurability"];
+const SCORE_GATES: [(&str, f64); 2] = [("aiFlavor", 45.0), ("quality", 35.0)];
+
+fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+/// 带时区的 ISO 8601（`Z` 或 `±HH:MM`）。裸时间没有绝对时刻，返回 None。
+fn parse_iso_with_tz(value: Option<&Value>) -> Option<i64> {
+    let text = value?.as_str()?.trim();
+    let bytes = text.as_bytes();
+    let has_tz = text.ends_with('Z')
+        || (bytes.len() >= 6
+            && (bytes[bytes.len() - 6] == b'+' || bytes[bytes.len() - 6] == b'-')
+            && bytes[bytes.len() - 3] == b':');
+    if !has_tz {
+        return None;
+    }
+    chrono::DateTime::parse_from_rfc3339(text)
+        .ok()
+        .map(|dt| dt.timestamp_millis())
+}
+
+fn non_empty_str(value: Option<&Value>) -> bool {
+    value
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| !s.trim().is_empty())
+}
+
+fn finite_number(value: Option<&Value>) -> Option<f64> {
+    value.and_then(|v| v.as_f64()).filter(|n| n.is_finite())
+}
+
+fn is_integer_number(value: Option<&Value>) -> Option<f64> {
+    finite_number(value).filter(|n| n.fract() == 0.0)
+}
+
+/// 校验一条带 verdict / checkedAt / rounds 的自检结论。返回 checkedAt 的 epoch 毫秒。
+fn check_selfcheck_stamp(
+    record: Option<&Value>,
+    label: &str,
+    now: i64,
+    problems: &mut Vec<String>,
+) -> Option<i64> {
+    let Some(record) = record.filter(|r| r.is_object()) else {
+        problems.push(format!("{label} 缺失：自检还没跑，或跑了没把结论写进文件"));
+        return None;
+    };
+    match record.get("verdict").and_then(|v| v.as_str()) {
+        Some("pass") => {}
+        Some("fail") => problems.push(format!(
+            "{label}.verdict 是 fail：自检没过，不许往下走（改不动就停 draft / 换题报人）"
+        )),
+        other => problems.push(format!(
+            "{label}.verdict 只能是 \"pass\" 或 \"fail\"，当前是 {:?}",
+            other
+        )),
+    }
+    let checked_at = parse_iso_with_tz(record.get("checkedAt"));
+    if checked_at.is_none() {
+        problems.push(format!("{label}.checkedAt 必须是带时区的 ISO 时间"));
+    }
+    if let Some(rounds) = record.get("rounds") {
+        let ok = is_integer_number(Some(rounds)).is_some_and(|n| (1.0..=3.0).contains(&n));
+        if !ok {
+            problems.push(format!("{label}.rounds 只能是 1–3 的整数（自改循环最多 3 轮）"));
+        }
+    }
+    if let Some(at) = checked_at {
+        if at > now + SELFCHECK_FUTURE_SKEW_MS {
+            problems.push(format!(
+                "{label}.checkedAt 在未来：写错了时间，或拿计划时间顶替了实际检查时间"
+            ));
+        }
+    }
+    checked_at
+}
+
+fn check_evidence_gate<'a>(
+    gates: Option<&'a Value>,
+    key: &str,
+    label: &str,
+    problems: &mut Vec<String>,
+) -> Option<&'a Value> {
+    let gate = gates.and_then(|g| g.get(key)).filter(|g| g.is_object());
+    let Some(gate) = gate else {
+        problems.push(format!("{label}.gates.{key} 缺失：五道硬门缺一不可"));
+        return None;
+    };
+    match gate.get("verdict").and_then(|v| v.as_str()) {
+        Some("pass") => {}
+        Some("fail") => problems.push(format!("{label}.gates.{key}.verdict 是 fail：这道门没过")),
+        other => problems.push(format!(
+            "{label}.gates.{key}.verdict 只能是 \"pass\" 或 \"fail\"，当前是 {:?}",
+            other
+        )),
+    }
+    if !non_empty_str(gate.get("evidence")) {
+        problems.push(format!("{label}.gates.{key}.evidence 不能为空：结论要附证据"));
+    }
+    Some(gate)
+}
+
+fn check_similarity(
+    difference_gate: Option<&Value>,
+    label: &str,
+    expected_platform: Option<&str>,
+    now: i64,
+    problems: &mut Vec<String>,
+) {
+    let sim = difference_gate
+        .and_then(|g| g.get("similarity"))
+        .filter(|s| s.is_object());
+    let Some(sim) = sim else {
+        problems.push(format!(
+            "{label}.gates.difference.similarity 缺失：同质搜索是差异化门的取证"
+        ));
+        return;
+    };
+    let queries_ok = sim
+        .get("queries")
+        .and_then(|q| q.as_array())
+        .is_some_and(|arr| !arr.is_empty() && arr.iter().all(|v| non_empty_str(Some(v))));
+    if !queries_ok {
+        problems.push(format!(
+            "{label}.gates.difference.similarity.queries 必须是非空的搜索词数组"
+        ));
+    }
+    let platforms: Option<Vec<&str>> = sim.get("platforms").and_then(|p| p.as_array()).and_then(
+        |arr| {
+            let mut out = Vec::with_capacity(arr.len());
+            for value in arr {
+                match value.as_str() {
+                    Some(s) if !s.trim().is_empty() => out.push(s),
+                    _ => return None,
+                }
+            }
+            Some(out)
+        },
+    );
+    match platforms {
+        None => problems.push(format!(
+            "{label}.gates.difference.similarity.platforms 必须是平台 id 数组"
+        )),
+        Some(list) => {
+            if !list.contains(&"web") {
+                problems.push(format!(
+                    "{label}.gates.difference.similarity.platforms 必须包含 \"web\"（站外通用检索）"
+                ));
+            }
+            if !list.iter().any(|p| *p != "web") {
+                problems.push(format!(
+                    "{label}.gates.difference.similarity.platforms 必须包含目标发布平台"
+                ));
+            }
+            if let Some(expected) = expected_platform {
+                if !list.contains(&expected) {
+                    problems.push(format!(
+                        "{label}.gates.difference.similarity.platforms 必须包含本条选题的目标发布平台 {expected}"
+                    ));
+                }
+            }
+        }
+    }
+    match sim.get("verdict").and_then(|v| v.as_str()) {
+        Some("unique") | Some("adaptable") => {}
+        Some("block") => problems.push(format!(
+            "{label}.gates.difference.similarity.verdict 是 block：同类内容已被占位，差异化门没过"
+        )),
+        other => problems.push(format!(
+            "{label}.gates.difference.similarity.verdict 只能是 \"unique\" / \"adaptable\" / \"block\"，当前是 {:?}",
+            other
+        )),
+    }
+    let searched_at = parse_iso_with_tz(sim.get("searchedAt"));
+    match searched_at {
+        None => problems.push(format!(
+            "{label}.gates.difference.similarity.searchedAt 必须是带时区的 ISO 时间"
+        )),
+        Some(at) if at > now + SELFCHECK_FUTURE_SKEW_MS => problems.push(format!(
+            "{label}.gates.difference.similarity.searchedAt 在未来：取证时间不能早于现在"
+        )),
+        _ => {}
+    }
+}
+
+fn check_score_gate(
+    gates: Option<&Value>,
+    key: &str,
+    min: f64,
+    label: &str,
+    problems: &mut Vec<String>,
+) {
+    let gate = gates.and_then(|g| g.get(key)).filter(|g| g.is_object());
+    let Some(gate) = gate else {
+        problems.push(format!("{label}.gates.{key} 缺失"));
+        return;
+    };
+    match gate.get("verdict").and_then(|v| v.as_str()) {
+        Some("pass") => {}
+        Some("fail") => problems.push(format!("{label}.gates.{key}.verdict 是 fail：这道闸没过")),
+        other => problems.push(format!(
+            "{label}.gates.{key}.verdict 只能是 \"pass\" 或 \"fail\"，当前是 {:?}",
+            other
+        )),
+    }
+    let mut sum: Option<f64> = None;
+    match gate.get("scores").and_then(|s| s.as_array()) {
+        None => problems.push(format!("{label}.gates.{key}.scores 必须是 5 维分数的数组")),
+        Some(scores) if scores.len() != 5 => {
+            problems.push(format!("{label}.gates.{key}.scores 必须是 5 维分数的数组"))
+        }
+        Some(scores) => {
+            let mut total = 0.0;
+            let mut valid = true;
+            for score in scores {
+                match is_integer_number(Some(score)) {
+                    Some(n) if (1.0..=10.0).contains(&n) => total += n,
+                    _ => {
+                        problems.push(format!(
+                            "{label}.gates.{key}.scores 每项必须是 1–10 的整数"
+                        ));
+                        valid = false;
+                        break;
+                    }
+                }
+            }
+            if valid {
+                sum = Some(total);
+            }
+        }
+    }
+    if let Some(sum) = sum {
+        match is_integer_number(gate.get("total")) {
+            Some(total) if total == sum => {
+                if total < min {
+                    problems.push(format!(
+                        "{label}.gates.{key}.total {total} 低于门槛 {min}（满分 50）"
+                    ));
+                }
+            }
+            _ => problems.push(format!(
+                "{label}.gates.{key}.total 必须等于五维分数之和（{sum}）"
+            )),
+        }
+    }
+}
+
+fn check_platform_spec(gates: Option<&Value>, problems: &mut Vec<String>) {
+    let spec = gates
+        .and_then(|g| g.get("platformSpec"))
+        .filter(|g| g.is_object());
+    let Some(spec) = spec else {
+        problems.push(
+            "selfCheck.ready.gates.platformSpec 缺失：成品阶段要填平台规格二值项（标题 / 正文字数、图片数、时长）"
+                .to_string(),
+        );
+        return;
+    };
+    match spec.get("verdict").and_then(|v| v.as_str()) {
+        Some("pass") => {}
+        Some("fail") => problems.push(
+            "selfCheck.ready.gates.platformSpec.verdict 是 fail：成品不满足平台规格".to_string(),
+        ),
+        other => problems.push(format!(
+            "selfCheck.ready.gates.platformSpec.verdict 只能是 \"pass\" 或 \"fail\"，当前是 {:?}",
+            other
+        )),
+    }
+    let checks = spec
+        .get("checks")
+        .and_then(|c| c.as_array())
+        .filter(|c| !c.is_empty());
+    let Some(checks) = checks else {
+        problems.push("selfCheck.ready.gates.platformSpec.checks 必须是非空数组".to_string());
+        return;
+    };
+    for (index, check) in checks.iter().enumerate() {
+        let prefix = format!("selfCheck.ready.gates.platformSpec.checks[{index}]");
+        let Some(map) = check.as_object() else {
+            problems.push(format!("{prefix} 必须是对象"));
+            continue;
+        };
+        if !non_empty_str(map.get("item")) {
+            problems.push(format!("{prefix}.item 必须是非空字符串"));
+        }
+        match (
+            finite_number(map.get("measured")),
+            finite_number(map.get("limit")),
+        ) {
+            (Some(measured), Some(limit)) => {
+                if measured > limit {
+                    problems.push(format!(
+                        "{prefix}.measured {measured} 超过上限 {limit}"
+                    ));
+                }
+                if let Some(min_value) = map.get("min") {
+                    match finite_number(Some(min_value)) {
+                        Some(min) => {
+                            if measured < min {
+                                problems.push(format!(
+                                    "{prefix}.measured {measured} 低于下限 {min}"
+                                ));
+                            }
+                        }
+                        None => problems.push(format!("{prefix}.min 必须是数字")),
+                    }
+                }
+            }
+            _ => problems.push(format!("{prefix}.measured 和 .limit 必须是数字")),
+        }
+    }
+}
+
+fn validate_topic_selfcheck(
+    record: &Value,
+    expected_platform: Option<&str>,
+    now: i64,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !record.is_object() {
+        problems.push("选题自检文件不是 JSON 对象".to_string());
+        return problems;
+    }
+    if record.get("stage").and_then(|v| v.as_str()) != Some("topic") {
+        problems.push(format!(
+            "stage 必须是 \"topic\"，当前是 {:?}",
+            record.get("stage").and_then(|v| v.as_str())
+        ));
+    }
+    check_selfcheck_stamp(Some(record), "check", now, &mut problems);
+    let gates = record.get("gates");
+    for key in TOPIC_SELFCHECK_GATES {
+        let gate = check_evidence_gate(gates, key, "check", &mut problems);
+        if key == "difference" {
+            check_similarity(gate, "check", expected_platform, now, &mut problems);
+        }
+    }
+    let critique = record.get("selfCritique");
+    if !critique.is_some_and(|c| c.is_object()) {
+        problems.push("selfCritique 缺失：自我批判四问要逐条写答案".to_string());
+    } else if let Some(critique) = critique {
+        for key in TOPIC_SELFCHECK_CRITIQUE {
+            if !non_empty_str(critique.get(key)) {
+                problems.push(format!("selfCritique.{key} 不能为空"));
+            }
+        }
+    }
+    problems
+}
+
+fn validate_plan_part(plan: &Value, now: i64, problems: &mut Vec<String>) -> Option<i64> {
+    let self_check = plan.get("selfCheck");
+    let plan_record = self_check.and_then(|s| s.get("plan"));
+    let plan_at = check_selfcheck_stamp(plan_record, "selfCheck.plan", now, problems);
+    if plan_record.is_some_and(|r| r.is_object()) {
+        for (key, min) in SCORE_GATES {
+            check_score_gate(
+                plan_record.and_then(|r| r.get("gates")),
+                key,
+                min,
+                "selfCheck.plan",
+                problems,
+            );
+        }
+    }
+    let confirmed_at = parse_iso_with_tz(plan.get("confirmedAt"));
+    if let (Some(plan_at), Some(confirmed_at)) = (plan_at, confirmed_at) {
+        if plan_at > confirmed_at {
+            problems.push(
+                "selfCheck.plan.checkedAt 晚于 confirmedAt：结论要在确认 plan 之前写".to_string(),
+            );
+        }
+    }
+    plan_at
+}
+
+fn validate_produce_selfcheck(plan: &Value, stage: &str, now: i64) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !plan.is_object() {
+        problems.push("plan.json 不是对象".to_string());
+        return problems;
+    }
+    match stage {
+        "plan" => {
+            validate_plan_part(plan, now, &mut problems);
+        }
+        "ready" => {
+            let compliance_plan = plan.get("compliance").and_then(|c| c.get("plan"));
+            check_selfcheck_stamp(compliance_plan, "compliance.plan", now, &mut problems);
+            let plan_at = validate_plan_part(plan, now, &mut problems);
+            let ready_record = plan.get("selfCheck").and_then(|s| s.get("ready"));
+            let ready_at = check_selfcheck_stamp(ready_record, "selfCheck.ready", now, &mut problems);
+            if ready_record.is_some_and(|r| r.is_object()) {
+                for (key, min) in SCORE_GATES {
+                    check_score_gate(
+                        ready_record.and_then(|r| r.get("gates")),
+                        key,
+                        min,
+                        "selfCheck.ready",
+                        &mut problems,
+                    );
+                }
+                check_platform_spec(
+                    ready_record.and_then(|r| r.get("gates")),
+                    &mut problems,
+                );
+            }
+            if let (Some(plan_at), Some(ready_at)) = (plan_at, ready_at) {
+                if ready_at < plan_at {
+                    problems.push(
+                        "selfCheck.ready.checkedAt 早于 selfCheck.plan.checkedAt：成品阶段这一遍要在 plan 之后重跑"
+                            .to_string(),
+                    );
+                }
+            }
+            if let Some(ready_at) = ready_at {
+                if now - ready_at > READY_RECORD_MAX_AGE_MS {
+                    problems.push(
+                        "selfCheck.ready.checkedAt 超过 24 小时：成品可能已经改过，置 ready 前这一遍要重跑并重写结论"
+                            .to_string(),
+                    );
+                }
+            }
+        }
+        other => problems.push(format!("未知的 selfcheck stage: {other}")),
+    }
+    problems
+}
+
+/// 读 `--selfcheck-file` 指向的选题自检文件。必须落在 `ops/topics/` 内且以
+/// `.check.json` 结尾（取证留在工作区里，路径穿越 / 随手指到别处都拒）。
+fn read_topic_selfcheck_file(
+    workspace_root: &Path,
+    field: Option<&Value>,
+) -> Result<Value, String> {
+    let raw = field
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            "[ops-store] creating a topic as the Agent requires --selfcheck-file <ops/topics/<slug>.check.json> — run `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json` first (rules: ops-topic/SKILL.md 「自检门」)."
+                .to_string()
+        })?;
+    let path = Path::new(raw);
+    let resolved = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        workspace_root.join(path)
+    };
+    let topics_dir = workspace_root.join("ops").join("topics");
+    let dir_canon = fs::canonicalize(&topics_dir).map_err(|e| {
+        format!(
+            "[ops-store] Cannot read topic check file {raw}: ops/topics directory unavailable ({e})"
+        )
+    })?;
+    let file_canon = fs::canonicalize(&resolved)
+        .map_err(|e| format!("[ops-store] Cannot read topic check file {raw}: {e}"))?;
+    if !file_canon.starts_with(&dir_canon) {
+        return Err(format!(
+            "[ops-store] topic check file must live under ops/topics/ (got {raw}) — evidence stays with the workspace"
+        ));
+    }
+    let file_name = file_canon
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
+    if !file_name.ends_with(".check.json") {
+        return Err(
+            "[ops-store] topic check file must be named ops/topics/<slug>.check.json".to_string(),
+        );
+    }
+    let text = fs::read_to_string(&file_canon)
+        .map_err(|e| format!("[ops-store] Cannot read topic check file {raw}: {e}"))?;
+    serde_json::from_str(strip_bom(&text))
+        .map_err(|e| format!("[ops-store] topic check file {raw} is not valid JSON: {e}"))
+}
+
+fn is_valid_asset_id(id: &str) -> bool {
+    let mut chars = id.chars();
+    match chars.next() {
+        Some(first) if first.is_ascii_alphanumeric() => {}
+        _ => return false,
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
+/// 成品阶段（置 `ready`）的机器闸：读 `ops/assets/<assetId>.plan.json`，要求
+/// `compliance.plan` + `selfCheck.plan` + `selfCheck.ready` 都 pass，且 ready
+/// 结论 24 小时内。只拦 Agent 首次把手里的 asset 置 `ready`。
+fn check_asset_ready_selfcheck(workspace_root: &Path, asset_id: &str) -> Result<(), String> {
+    if !is_valid_asset_id(asset_id) {
+        return Err(format!(
+            "[ops-store] asset id {asset_id} is not safe to use as a plan file name"
+        ));
+    }
+    let assets_dir = workspace_root.join("ops").join("assets");
+    let dir_canon = fs::canonicalize(&assets_dir).map_err(|_| {
+        format!(
+            "[ops-store] cannot mark asset {asset_id} ready: ops/assets/{asset_id}.plan.json does not exist yet — write the plan file with compliance.plan + selfCheck.plan + selfCheck.ready first (rules: ops-produce/SKILL.md 「自检门」)."
+        )
+    })?;
+    let file = assets_dir.join(format!("{asset_id}.plan.json"));
+    let file_canon = fs::canonicalize(&file).map_err(|e| {
+        format!(
+            "[ops-store] cannot mark asset {asset_id} ready without ops/assets/{asset_id}.plan.json: {e} — run selfcheck.mjs --stage plan / --stage ready and write the结论 into the plan file first (rules: ops-produce/SKILL.md 「自检门」)."
+        )
+    })?;
+    if !file_canon.starts_with(&dir_canon) {
+        return Err(format!(
+            "[ops-store] ops/assets/{asset_id}.plan.json resolves outside ops/assets/"
+        ));
+    }
+    let text = fs::read_to_string(&file_canon)
+        .map_err(|e| format!("[ops-store] cannot read ops/assets/{asset_id}.plan.json: {e}"))?;
+    let plan: Value = serde_json::from_str(strip_bom(&text))
+        .map_err(|e| format!("[ops-store] ops/assets/{asset_id}.plan.json is not valid JSON: {e}"))?;
+    let problems = validate_produce_selfcheck(&plan, "ready", now_ms());
+    if !problems.is_empty() {
+        return Err(format!(
+            "[ops-store] asset self-check (ready) failed:\n- {}\nFix the plan.json selfCheck fields (compliance.plan + selfCheck.plan + selfCheck.ready) and retry — rules: ops-produce/SKILL.md 「自检门」.",
+            problems.join("\n- ")
+        ));
+    }
+    Ok(())
+}
+
 fn upsert_topic(
+    workspace_root: &Path,
     state: &mut OpsState,
-    patch: serde_json::Map<String, serde_json::Value>,
+    mut patch: serde_json::Map<String, serde_json::Value>,
     actor: OpsActor,
     agent_form_grant: bool,
 ) -> Result<String, String> {
+    let selfcheck_file = patch.remove("selfcheckFile");
     // **形态与画幅是授权凭据。** `form` 决定这一轮要不要调付费生成（图 / 视频），
     // 所以缺省只有**人**能写：只有人那扇门能定这一轮花不花钱。
     //
@@ -2469,6 +3019,20 @@ fn upsert_topic(
             }
         }
     }
+    // 选题自检门（G137）：Agent 新建选题必须带一份通过校验的 check 文件。
+    // 更新已有选题（状态流转 / 改字段）不重验；人那扇门豁免。
+    // 先查平台：平台写错时仍报「Unknown platform」，别被自检门的报错遮住。
+    if existing.is_none() && actor != OpsActor::User {
+        check_platform(&topic.platform)?;
+        let value = read_topic_selfcheck_file(workspace_root, selfcheck_file.as_ref())?;
+        let problems = validate_topic_selfcheck(&value, Some(&topic.platform), now_ms());
+        if !problems.is_empty() {
+            return Err(format!(
+                "[ops-store] topic self-check failed:\n- {}\nFix the check file and retry with --selfcheck-file <ops/topics/<slug>.check.json> (rules: ops-topic/SKILL.md 「自检门」).",
+                problems.join("\n- ")
+            ));
+        }
+    }
     if topic.id.trim().is_empty() {
         topic.id = generate_id("topic");
     }
@@ -2505,6 +3069,7 @@ fn resolve_note_source(
 }
 
 fn upsert_asset(
+    workspace_root: &Path,
     state: &mut OpsState,
     patch: serde_json::Map<String, serde_json::Value>,
     actor: OpsActor,
@@ -2516,6 +3081,10 @@ fn upsert_asset(
     let previous_note = existing.map(|old| old.note.clone()).unwrap_or_default();
     let previous_source = existing.and_then(|old| old.note_source);
     let mut asset: OpsAsset = merge_patch(existing, &patch)?;
+    // id 先定下来：自检门要按 `ops/assets/<assetId>.plan.json` 找 plan 文件。
+    if asset.id.trim().is_empty() {
+        asset.id = generate_id("asset");
+    }
     // `published` 是**有平台侧证据**才配得上的状态。之前它只是一个可写的字符串：
     // 谁把 `--status published` 敲进去，台账就记一条「发出去了」，而发布这一步
     // 真正要防的恰恰是「点过提交」冒充「发出去了」。证据就是回读到的作品 id，
@@ -2573,8 +3142,13 @@ fn upsert_asset(
             );
         }
     }
-    if asset.id.trim().is_empty() {
-        asset.id = generate_id("asset");
+    // 制作自检门（G137）：Agent 首次把 asset 置 ready 时，plan.json 里
+    // compliance.plan + selfCheck.plan + selfCheck.ready 必须都 pass 且在保鲜期内。
+    // 只拦「非 ready → ready」这一跳；已 ready 后的编辑、人那扇门都豁免。
+    let became_ready = asset.status == OpsAssetStatus::Ready
+        && existing.map_or(true, |old| old.status != OpsAssetStatus::Ready);
+    if became_ready && actor != OpsActor::User {
+        check_asset_ready_selfcheck(workspace_root, &asset.id)?;
     }
     asset.note_source = resolve_note_source(
         &asset.note,
@@ -3717,8 +4291,110 @@ mod tests {
         OpsUpsert { kind, fields }
     }
 
-    fn topic_upsert(item: &OpsTopic) -> OpsUpsert {
-        upsert(OpsItemKind::Topic, item)
+    /// 默认合法的选题自检记录（五道硬门 + 自我批判 + 同质取证全过）。
+    fn valid_topic_check(platform: &str) -> serde_json::Value {
+        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        serde_json::json!({
+            "version": 1,
+            "stage": "topic",
+            "verdict": "pass",
+            "checkedAt": now.clone(),
+            "rounds": 1,
+            "gates": {
+                "demand": { "verdict": "pass", "evidence": "有需求" },
+                "difference": {
+                    "verdict": "pass",
+                    "evidence": "有差异",
+                    "similarity": {
+                        "queries": ["q"],
+                        "platforms": [platform, "web"],
+                        "verdict": "unique",
+                        "searchedAt": now
+                    }
+                },
+                "feasibility": { "verdict": "pass", "evidence": "能做" },
+                "compliance": { "verdict": "pass", "evidence": "合规" },
+                "series": { "verdict": "pass", "evidence": "挂连载" }
+            },
+            "selfCritique": {
+                "failure": "a",
+                "whyOthers": "b",
+                "downside": "c",
+                "angleDurability": "d"
+            }
+        })
+    }
+
+    /// 在 `ws/ops/topics/<slug>.check.json` 落一份合法选题自检，返回相对路径。
+    fn seed_topic_check(ws: &Path, slug: &str, platform: &str) -> String {
+        let dir = ws.join("ops/topics");
+        fs::create_dir_all(&dir).expect("mkdir ops/topics");
+        let path = dir.join(format!("{slug}.check.json"));
+        fs::write(
+            &path,
+            serde_json::to_string_pretty(&valid_topic_check(platform)).expect("serialize check"),
+        )
+        .expect("write topic check");
+        format!("ops/topics/{slug}.check.json")
+    }
+
+    fn topic_upsert(ws: &Path, item: &OpsTopic) -> OpsUpsert {
+        let mut upsert = upsert(OpsItemKind::Topic, item);
+        let rel = seed_topic_check(ws, &item.id, &item.platform);
+        upsert
+            .fields
+            .insert("selfcheckFile".to_string(), serde_json::json!(rel));
+        upsert
+    }
+
+    /// 在 `ws/ops/assets/<asset_id>.plan.json` 落一份合法的成品阶段自检结论。
+    fn seed_ready_plan(ws: &Path, asset_id: &str) {
+        let now = chrono::Utc::now().timestamp_millis();
+        let iso = |offset_ms: i64| {
+            chrono::DateTime::<chrono::Utc>::from_timestamp_millis(now + offset_ms)
+                .expect("timestamp")
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+        };
+        let plan = serde_json::json!({
+            "version": 1,
+            "assetId": asset_id,
+            "compliance": {
+                "plan": { "verdict": "pass", "checkedAt": iso(-40 * 60 * 1000), "rounds": 1 }
+            },
+            "selfCheck": {
+                "plan": {
+                    "verdict": "pass",
+                    "checkedAt": iso(-30 * 60 * 1000),
+                    "rounds": 1,
+                    "gates": {
+                        "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+                        "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+                    }
+                },
+                "ready": {
+                    "verdict": "pass",
+                    "checkedAt": iso(-60 * 1000),
+                    "rounds": 2,
+                    "gates": {
+                        "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+                        "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+                        "platformSpec": {
+                            "verdict": "pass",
+                            "checks": [
+                                { "item": "bodyLength", "measured": 320, "limit": 1000 }
+                            ]
+                        }
+                    }
+                }
+            }
+        });
+        let dir = ws.join("ops/assets");
+        fs::create_dir_all(&dir).expect("mkdir ops/assets");
+        fs::write(
+            dir.join(format!("{asset_id}.plan.json")),
+            serde_json::to_string_pretty(&plan).expect("serialize plan"),
+        )
+        .expect("write plan");
     }
 
     fn direction(platform: &str, brief: &str) -> serde_json::Map<String, serde_json::Value> {
@@ -4367,7 +5043,7 @@ mod tests {
     #[test]
     fn upsert_writes_then_reads_back() {
         let ws = make_test_workspace("ops-upsert");
-        let (state, _) = upsert_item(&ws, topic_upsert(&topic("t1"))).expect("upsert");
+        let (state, _) = upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect("upsert");
         assert_eq!(state.topics.len(), 1);
 
         let reread = read_state(&ws).expect("read");
@@ -4380,10 +5056,10 @@ mod tests {
     #[test]
     fn upsert_with_same_id_updates_instead_of_duplicating() {
         let ws = make_test_workspace("ops-replace");
-        upsert_item(&ws, topic_upsert(&topic("t1"))).expect("first");
+        upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect("first");
         let mut updated = topic("t1");
         updated.title = "改过的标题".to_string();
-        let (state, _) = upsert_item(&ws, topic_upsert(&updated)).expect("second");
+        let (state, _) = upsert_item(&ws, topic_upsert(&ws, &updated)).expect("second");
 
         assert_eq!(state.topics.len(), 1);
         assert_eq!(state.topics[0].title, "改过的标题");
@@ -4397,7 +5073,7 @@ mod tests {
         let mut item = topic("t1");
         item.form = Some(OpsContentForm::VideoAigc);
         item.form_aspect = Some(OpsAspect::Vertical);
-        upsert_item_by(&ws, topic_upsert(&item), OpsActor::User).expect("upsert");
+        upsert_item_by(&ws, topic_upsert(&ws, &item), OpsActor::User).expect("upsert");
 
         let reread = read_state(&ws).expect("read");
         assert_eq!(reread.topics[0].form, Some(OpsContentForm::VideoAigc));
@@ -4484,7 +5160,7 @@ mod tests {
         item.form = Some(OpsContentForm::VideoAigc);
         item.form_aspect = Some(OpsAspect::Vertical);
         let (_state, id) =
-            upsert_item_with_grant(&ws, topic_upsert(&item), OpsActor::Agent, true)
+            upsert_item_with_grant(&ws, topic_upsert(&ws, &item), OpsActor::Agent, true)
                 .expect("授权后 Agent 能定形态");
         assert_eq!(id, "t1");
 
@@ -4502,11 +5178,11 @@ mod tests {
         let ws = make_test_workspace("ops-form-writeback");
         let mut item = topic("t1");
         item.form = Some(OpsContentForm::VideoAigc);
-        upsert_item_by(&ws, topic_upsert(&item), OpsActor::User).expect("人定形态");
+        upsert_item_by(&ws, topic_upsert(&ws, &item), OpsActor::User).expect("人定形态");
 
         let mut again = item.clone();
         again.status = OpsTopicStatus::Produced;
-        let (state, _) = upsert_item(&ws, topic_upsert(&again)).expect("写回");
+        let (state, _) = upsert_item(&ws, topic_upsert(&ws, &again)).expect("写回");
         assert_eq!(state.topics[0].form, Some(OpsContentForm::VideoAigc));
         assert_eq!(state.topics[0].status, OpsTopicStatus::Produced);
         let _ = fs::remove_dir_all(&ws);
@@ -4924,7 +5600,7 @@ mod tests {
     #[test]
     fn state_file_is_human_readable_json() {
         let ws = make_test_workspace("ops-readable");
-        upsert_item(&ws, topic_upsert(&topic("t1"))).expect("upsert");
+        upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect("upsert");
 
         let raw = fs::read_to_string(ws.join("ops/state.json")).expect("read raw");
         assert!(raw.contains("\n"), "应该缩进排版而不是压成一行");
@@ -4935,8 +5611,8 @@ mod tests {
     #[test]
     fn delete_removes_only_the_target_record() {
         let ws = make_test_workspace("ops-delete");
-        upsert_item(&ws, topic_upsert(&topic("t1"))).expect("t1");
-        upsert_item(&ws, topic_upsert(&topic("t2"))).expect("t2");
+        upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect("t1");
+        upsert_item(&ws, topic_upsert(&ws, &topic("t2"))).expect("t2");
         upsert_item(&ws, upsert(OpsItemKind::Asset, &asset("a1"))).expect("a1");
 
         let state = delete_item(&ws, OpsItemKind::Topic, "t1").expect("delete");
@@ -4966,7 +5642,7 @@ mod tests {
         assert!(err.contains("Cannot parse"), "错误信息: {}", err);
 
         // 坏文件绝不能被空状态盖掉——用户手写的台账比我们的默认值贵。
-        let write_err = upsert_item(&ws, topic_upsert(&topic("t1"))).expect_err("write should fail");
+        let write_err = upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect_err("write should fail");
         assert!(write_err.contains("Cannot parse"), "错误信息: {}", write_err);
         assert_eq!(
             fs::read_to_string(&state_path).expect("read raw"),
@@ -4980,7 +5656,7 @@ mod tests {
         let ws = make_test_workspace("ops-platform");
         let mut bad = topic("t1");
         bad.platform = "tiktok".to_string();
-        let err = upsert_item(&ws, topic_upsert(&bad)).expect_err("should fail");
+        let err = upsert_item(&ws, topic_upsert(&ws, &bad)).expect_err("should fail");
         assert!(err.contains("Unknown platform"), "错误信息: {}", err);
         let _ = fs::remove_dir_all(&ws);
     }
@@ -5037,7 +5713,7 @@ mod tests {
             .map(|i| {
                 let root = root.clone();
                 std::thread::spawn(move || {
-                    upsert_item(&root, topic_upsert(&topic(&format!("t{}", i))))
+                    upsert_item(&root, topic_upsert(&root, &topic(&format!("t{}", i))))
                         .expect("upsert should succeed");
                 })
             })
@@ -5243,12 +5919,14 @@ mod tests {
         )
         .expect("run");
 
+        let check = seed_topic_check(&ws, "run-topic", "douyin");
         let patch = serde_json::json!({
             "kind": "topic",
             "title": "干菌子",
             "platform": "douyin",
             "angle": "反常识",
             "runId": run_id,
+            "selfcheckFile": check,
         });
         let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
         let (state, topic_id) = upsert_item(&ws, upsert).expect("topic");
@@ -5288,8 +5966,14 @@ mod tests {
             }
         };
 
-        let (state, topic_id) = upsert_item(&ws, topic_patch(serde_json::json!({ "skuId": sku_id })))
-            .expect("topic with sku");
+        let (state, topic_id) = upsert_item(
+            &ws,
+            topic_patch(serde_json::json!({
+                "skuId": sku_id,
+                "selfcheckFile": seed_topic_check(&ws, "sku-topic", "douyin"),
+            })),
+        )
+        .expect("topic with sku");
         let topic = state.topics.iter().find(|t| t.id == topic_id).expect("topic");
         assert_eq!(topic.sku_id.as_deref(), Some(sku_id.as_str()));
 
@@ -5402,7 +6086,7 @@ mod tests {
             OpsSourceRef::classify("https://www.douyin.com/video/7686818617886887222"),
             OpsSourceRef::classify("https://www.douyin.com/user/MS4wLjABAAAA"),
         ];
-        upsert_item(&ws, upsert(OpsItemKind::Topic, &ok)).expect("upsert valid refs");
+        upsert_item(&ws, topic_upsert(&ws, &ok)).expect("upsert valid refs");
         let reread = read_state(&ws).expect("read");
         let kinds: Vec<OpsSourceRefKind> =
             reread.topics[0].source_refs.iter().map(|r| r.kind).collect();
@@ -5550,7 +6234,8 @@ mod tests {
         let err = upsert_item(&ws, item).expect_err("ready without prediction must fail");
         assert!(err.contains("prediction"), "unexpected error: {}", err);
 
-        // 写了押注可以置 ready。
+        // 写了押注 + plan.json 自检结论齐了才能置 ready。
+        seed_ready_plan(&ws, &asset_id);
         let with_prediction = serde_json::json!({
             "kind": "asset", "id": asset_id, "status": "ready",
             "prediction": "说中折叠桌痛点，播放能过同题材中位"
@@ -5700,7 +6385,7 @@ mod tests {
     #[test]
     fn patch_merges_into_existing_record_without_dropping_other_fields() {
         let ws = make_test_workspace("ops-patch-merge");
-        upsert_item(&ws, topic_upsert(&topic("t1"))).expect("seed");
+        upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect("seed");
 
         // 只发要改的字段：标题之外的字段必须原样留下。
         let patch = serde_json::json!({ "kind": "topic", "id": "t1", "status": "planned" });
@@ -5762,8 +6447,14 @@ mod tests {
     #[test]
     fn missing_id_gets_a_generated_one() {
         let ws = make_test_workspace("ops-generate-id");
-        let patch =
-            serde_json::json!({ "kind": "topic", "title": "选题", "platform": "douyin", "angle": "角度" });
+        let check = seed_topic_check(&ws, "generated", "douyin");
+        let patch = serde_json::json!({
+            "kind": "topic",
+            "title": "选题",
+            "platform": "douyin",
+            "angle": "角度",
+            "selfcheckFile": check,
+        });
         let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
         let (state, id) = upsert_item(&ws, upsert).expect("upsert");
 
@@ -5802,7 +6493,7 @@ mod tests {
     #[test]
     fn upsert_returns_the_id_of_the_record_it_wrote() {
         let ws = make_test_workspace("ops-upsert-id");
-        upsert_item(&ws, topic_upsert(&topic("t1"))).expect("seed");
+        upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect("seed");
 
         let patch = serde_json::json!({ "kind": "topic", "id": "t1", "status": "produced" });
         let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
@@ -5818,7 +6509,7 @@ mod tests {
     #[test]
     fn timestamps_are_millisecond_precision() {
         let ws = make_test_workspace("ops-timestamp-precision");
-        upsert_item(&ws, topic_upsert(&topic("t1"))).expect("seed");
+        upsert_item(&ws, topic_upsert(&ws, &topic("t1"))).expect("seed");
         let state = read_state(&ws).expect("read");
         // 看 `updated_at`：`created_at` 可以由写者自带（fixture 就是），
         // 只有 store 自己盖的 `updated_at` 才反映 `now_iso()` 的格式。
@@ -5846,7 +6537,7 @@ mod tests {
         let mut seed = topic("t1");
         seed.created_at = "2026-01-01T00:00:00+00:00".to_string();
         seed.updated_at = "2026-01-01T00:00:00+00:00".to_string();
-        upsert_item(&ws, topic_upsert(&seed)).expect("seed");
+        upsert_item(&ws, topic_upsert(&ws, &seed)).expect("seed");
 
         let patch = serde_json::json!({ "kind": "topic", "id": "t1", "status": "produced" });
         let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
@@ -6788,6 +7479,217 @@ mod tests {
 
             let _ = fs::remove_dir_all(&ws);
         }
+    }
+
+    /// 把 fixture 里的 `{{now}}` / `{{now-10m}}` / `{{now+10m}}` / `{{now-25h}}`
+    /// 替换成带 +08:00 的 ISO 时间 —— 与 vitest 侧 `sino-selfcheck.unit.test.ts` 同规则。
+    fn resolve_fixture_times(value: &mut Value, now: i64) {
+        match value {
+            Value::String(text) => {
+                let Some(rest) = text.strip_prefix("{{now").and_then(|r| r.strip_suffix("}}")) else {
+                    return;
+                };
+                let offset_ms = if rest.is_empty() {
+                    0
+                } else {
+                    let sign = if rest.starts_with('-') { -1 } else { 1 };
+                    let body = &rest[1..];
+                    let unit = body.chars().last().expect("unit");
+                    let amount: i64 = body[..body.len() - 1].parse().expect("amount");
+                    sign * amount * if unit == 'h' { 3_600_000 } else { 60_000 }
+                };
+                let tz = chrono::FixedOffset::east_opt(8 * 3600).expect("tz");
+                let dt = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(now + offset_ms)
+                    .expect("timestamp")
+                    .with_timezone(&tz);
+                *text = dt.to_rfc3339_opts(chrono::SecondsFormat::Millis, false);
+            }
+            Value::Array(items) => {
+                for item in items {
+                    resolve_fixture_times(item, now);
+                }
+            }
+            Value::Object(map) => {
+                for item in map.values_mut() {
+                    resolve_fixture_times(item, now);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// 跨语言 cross-check：共享 fixture 同时喂给 `selfcheck.mjs`（vitest）与这里。
+    /// 只改一边的规则会让其中一边红。
+    #[test]
+    fn selfcheck_rules_match_the_shared_script_fixtures() {
+        let raw = include_str!("../../scripts/fixtures/sino-selfcheck/cases.json");
+        let fixture: Value = serde_json::from_str(raw).expect("fixture json");
+        let now = now_ms();
+        let mut checked = 0;
+        for (section, stage) in [
+            ("topic", "topic"),
+            ("producePlan", "plan"),
+            ("produceReady", "ready"),
+        ] {
+            let cases = fixture
+                .get(section)
+                .and_then(|v| v.as_array())
+                .expect("fixture section");
+            for case in cases {
+                let name = case.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+                let expected = case
+                    .get("expectedOk")
+                    .and_then(|v| v.as_bool())
+                    .expect("expectedOk");
+                let payload_key = if section == "topic" { "record" } else { "plan" };
+                let mut payload = case
+                    .get(payload_key)
+                    .cloned()
+                    .expect("fixture payload");
+                resolve_fixture_times(&mut payload, now);
+                let problems = if section == "topic" {
+                    validate_topic_selfcheck(&payload, None, now)
+                } else {
+                    validate_produce_selfcheck(&payload, stage, now)
+                };
+                assert_eq!(
+                    problems.is_empty(),
+                    expected,
+                    "[{section}] {name}: {problems:?}"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked >= 30, "fixture 是不是被截断了：{checked}");
+    }
+
+    #[test]
+    fn agent_topic_create_requires_a_passing_selfcheck_file() {
+        let ws = make_test_workspace("ops-topic-selfcheck-door");
+        let mut item = topic("t1");
+
+        // 不带 --selfcheck-file：拒，台账不留痕。
+        let err = upsert_item(&ws, upsert(OpsItemKind::Topic, &item))
+            .expect_err("Agent 新建选题必须带自检文件");
+        assert!(err.contains("--selfcheck-file"), "错误信息: {err}");
+        assert!(read_state(&ws).expect("read").topics.is_empty());
+
+        // 文件里 verdict = fail：拒。
+        let dir = ws.join("ops/topics");
+        fs::create_dir_all(&dir).expect("mkdir");
+        let mut failing = valid_topic_check("douyin");
+        failing["verdict"] = serde_json::json!("fail");
+        fs::write(
+            dir.join("fail.check.json"),
+            serde_json::to_string(&failing).expect("json"),
+        )
+        .expect("write");
+        let mut with_fail = upsert(OpsItemKind::Topic, &item);
+        with_fail.fields.insert(
+            "selfcheckFile".to_string(),
+            serde_json::json!("ops/topics/fail.check.json"),
+        );
+        let err = upsert_item(&ws, with_fail).expect_err("fail 结论必须被拦");
+        assert!(err.contains("self-check failed"), "错误信息: {err}");
+
+        // 同质取证没覆盖目标发布平台：拒。
+        fs::write(
+            dir.join("mismatch.check.json"),
+            serde_json::to_string(&valid_topic_check("xiaohongshu")).expect("json"),
+        )
+        .expect("write");
+        let mut with_mismatch = upsert(OpsItemKind::Topic, &item);
+        with_mismatch.fields.insert(
+            "selfcheckFile".to_string(),
+            serde_json::json!("ops/topics/mismatch.check.json"),
+        );
+        let err = upsert_item(&ws, with_mismatch).expect_err("平台不匹配必须被拦");
+        assert!(err.contains("目标发布平台"), "错误信息: {err}");
+
+        // 文件不在 ops/topics/ 下：拒（取证留在工作区目录里）。
+        fs::write(
+            ws.join("ops/stray.check.json"),
+            serde_json::to_string(&valid_topic_check("douyin")).expect("json"),
+        )
+        .expect("write");
+        let mut with_stray = upsert(OpsItemKind::Topic, &item);
+        with_stray.fields.insert(
+            "selfcheckFile".to_string(),
+            serde_json::json!("ops/stray.check.json"),
+        );
+        let err = upsert_item(&ws, with_stray).expect_err("目录外的 check 必须被拒");
+        assert!(err.contains("ops/topics"), "错误信息: {err}");
+
+        // 合法 check：放行。
+        let rel = seed_topic_check(&ws, "t1", "douyin");
+        let mut ok = upsert(OpsItemKind::Topic, &item);
+        ok.fields
+            .insert("selfcheckFile".to_string(), serde_json::json!(rel));
+        let (state, id) = upsert_item(&ws, ok).expect("合法自检应放行");
+        assert_eq!(id, "t1");
+        assert_eq!(state.topics.len(), 1);
+
+        // 更新已有选题（Agent，不带 selfcheckFile）不重验。
+        item.status = OpsTopicStatus::Planned;
+        let (state, _) = upsert_item(&ws, upsert(OpsItemKind::Topic, &item))
+            .expect("更新已有选题不重验");
+        assert_eq!(state.topics[0].status, OpsTopicStatus::Planned);
+
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn user_can_create_a_topic_without_a_selfcheck_file() {
+        let ws = make_test_workspace("ops-topic-selfcheck-user");
+        let (state, id) = upsert_item_by(
+            &ws,
+            upsert(OpsItemKind::Topic, &topic("u1")),
+            OpsActor::User,
+        )
+        .expect("人不需要自检文件");
+        assert_eq!(id, "u1");
+        assert_eq!(state.topics.len(), 1);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn agent_asset_ready_requires_a_passing_plan_selfcheck() {
+        let ws = make_test_workspace("ops-asset-selfcheck-door");
+        let mut a = asset("a1");
+        a.prediction = "说中折叠桌痛点".to_string();
+        a.status = OpsAssetStatus::Ready;
+
+        // 没有 plan.json：拒。
+        let err = upsert_item(&ws, upsert(OpsItemKind::Asset, &a)).expect_err("缺 plan.json 必须被拦");
+        assert!(err.contains("plan.json"), "错误信息: {err}");
+
+        // plan.json 里自检结论不全：拒。
+        let dir = ws.join("ops/assets");
+        fs::create_dir_all(&dir).expect("mkdir");
+        fs::write(dir.join("a1.plan.json"), "{\"selfCheck\":{}}").expect("write");
+        let err = upsert_item(&ws, upsert(OpsItemKind::Asset, &a)).expect_err("自检不全必须被拦");
+        assert!(err.contains("self-check (ready) failed"), "错误信息: {err}");
+
+        // 结论齐全：放行。
+        seed_ready_plan(&ws, "a1");
+        let (state, _) = upsert_item(&ws, upsert(OpsItemKind::Asset, &a)).expect("合法结论应放行");
+        assert_eq!(state.assets[0].status, OpsAssetStatus::Ready);
+
+        // 已 ready 之后再编辑（哪怕 plan 文件被删了）不重验。
+        fs::remove_file(dir.join("a1.plan.json")).expect("remove plan");
+        let patch = serde_json::json!({ "kind": "asset", "id": "a1", "progress": 50 });
+        let upsert_patch: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
+        let (state, _) = upsert_item(&ws, upsert_patch).expect("已 ready 后的编辑不重验");
+        assert_eq!(state.assets[0].progress, 50);
+
+        // 人那扇门豁免。
+        let mut u = asset("u-asset");
+        u.prediction = "押注".to_string();
+        u.status = OpsAssetStatus::Ready;
+        upsert_item_by(&ws, upsert(OpsItemKind::Asset, &u), OpsActor::User)
+            .expect("人置 ready 不需要 plan 自检");
+
+        let _ = fs::remove_dir_all(&ws);
     }
 }
 

@@ -3001,10 +3001,11 @@ describe('内容制作 SOP 三条裁决：plan 确认字段 / 文档顺序 / 画
 });
 
 describe('内容制作 SOP 三条裁决：质量闸硬闸 / 跑两次 / 三道闸口径统一（2026-12-20）', () => {
-  it('质量闸不过不许交付：返工 1 次仍不过停在 draft 写卡点', () => {
+  it('质量闸不过不许交付：三闸共用 3 轮仍不过停在 draft 写卡点', () => {
     const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/quality-gate.md'), 'utf8');
     expect(gate).toContain('本关是**硬闸**：不过不许往下走，没有「先交付再说」');
-    expect(gate).toContain('第二次仍不达标：**不交付、不置 `ready`**，这条停在 `draft`');
+    expect(gate).toContain('3 轮仍不达标：**不交付、不置 `ready`**，这条停在 `draft`');
+    expect(gate).toContain('三道闸（合规关 / 去 AI 味门 / 本关）共用同一个 `rounds` 记账');
     expect(gate).not.toContain('交付当前版本并说明问题在哪');
   });
 
@@ -5000,5 +5001,52 @@ describe('G136 发布合规闸门进服务端 browser publish（2026-12-20）', 
     const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
     expect(cliSkill).toContain('--asset-id');
     expect(cliSkill).toContain('ops/assets/<assetId>.plan.json');
+  });
+});
+
+describe('G137 选题 + 制作自检门（2026-12-20）', () => {
+  it('selfcheck.mjs 存在，三条 SOP 文档写清自检门与落盘位置', () => {
+    expect(existsSync(join(SKILLS_ROOT, 'ops-produce/references/selfcheck.mjs'))).toBe(true);
+
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('## 自检门：新建选题要交 check.json');
+    expect(topic).toContain('--selfcheck-file ops/topics/<slug>.check.json');
+    expect(topic).toContain('selfcheck.mjs --stage topic');
+    expect(topic).toContain('selfCritique');
+    expect(topic).toContain('similarity');
+    expect(topic).toContain('"web"');
+    expect(topic).toContain('--blocked-on');
+
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('## 制作自检：三闸落盘（G137）');
+    expect(produce).toContain('selfcheck.mjs --stage plan');
+    expect(produce).toContain('selfcheck.mjs --stage ready');
+    expect(produce).toContain('`selfCheck?`');
+    expect(produce).toContain('selfCheck.plan');
+    expect(produce).toContain('selfCheck.ready');
+    expect(produce).toContain('platformSpec');
+    expect(produce).toContain('三道闸共用同一个 `rounds`');
+
+    const quality = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/quality-gate.md'), 'utf8');
+    expect(quality).toContain('selfCheck');
+    expect(quality).toContain('platformSpec');
+    expect(quality).not.toContain('**最多返工 1 次**');
+
+    const aiFlavor = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'), 'utf8');
+    expect(aiFlavor).toContain('selfCheck');
+
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('## 自检门（G137）');
+    expect(ops).toContain('--selfcheck-file');
+    expect(ops).toContain('ready.checkedAt');
+
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('--selfcheck-file');
+    expect(claude).toContain('selfcheck.mjs --stage topic');
+
+    const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
+    expect(cliSkill).toContain('--selfcheck-file');
+    expect(cliSkill).toContain('selfcheck.mjs --stage topic');
+    expect(cliSkill).toContain('selfCheck.ready');
   });
 });

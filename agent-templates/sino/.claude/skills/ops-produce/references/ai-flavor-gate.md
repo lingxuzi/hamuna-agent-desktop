@@ -98,6 +98,9 @@ AI 味最重的来源不是句式，是**没有真东西硬写**：编出来的�
 - 未过闸门就写明卡在哪一条，不把「大概过了」当通过。
 
 简报只写进对话 / 轮次汇报，**不加进 plan schema**（`plan.json` 只认固定字段）。
+本门的分数结论（五维分数 + `total` + `verdict`）要落进 `plan.json` 顶层的 `selfCheck`
+（文字阶段 `selfCheck.plan.gates.aiFlavor`，成品阶段 `selfCheck.ready.gates.aiFlavor`），
+再用 `selfcheck.mjs` 校验；形状见 `ops-produce/SKILL.md`「制作自检：三闸落盘」。
 
 ## 评分（五维，满分 50，阈值 ≥45/50）
 

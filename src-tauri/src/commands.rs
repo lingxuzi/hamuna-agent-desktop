@@ -2506,7 +2506,11 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // successful browser operation path in ~/.hamuna/browser-rules.json and replay
 // it next time; without the CLI verbs the bundled prompt/skill instructions
 // hit "unknown command" and the agent falls back to re-exploring every run.
-const CLI_VERSION: &str = "108";
+// 109: `ops add topic --selfcheck-file <path>` carries the topic self-check
+// (G137) to the store gate. Without it an installed CLI cannot create a topic
+// as the Agent, because the store rejects any Agent topic create without a
+// passing check file.
+const CLI_VERSION: &str = "109";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2886,7 +2890,10 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 139: `hamuna-cli` documents browser operation rules (`--rule` / `--param` /
 // `browser rules`) so the agent saves a working flow and replays it instead of
 // re-exploring the site on every task.
-const SYSTEM_SKILLS_VERSION: &str = "140";
+// 141: sino templates + `hamuna-cli` document the G137 self-check gates
+// (`selfcheck.mjs --stage topic|plan|ready`, `--selfcheck-file`, plan.json
+// `selfCheck`) so the Agent runs the checks instead of hitting the store gate.
+const SYSTEM_SKILLS_VERSION: &str = "141";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3677,8 +3684,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "107");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "139");
+        assert_eq!(CLI_VERSION, "109");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "141");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

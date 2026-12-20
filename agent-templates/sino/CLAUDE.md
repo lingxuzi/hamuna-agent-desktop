@@ -81,7 +81,7 @@ hamuna ops remove <kind> --id <id>
 | kind | 建时必填 | 其余可写 |
 |---|---|---|
 | `direction` | `--platform` | `--brief` / `--brief-file`、`--positioning`、`--audience`、`--pillar`（重复）、`--goal`、`--cadence`、`--status`；提修订 `--proposal-file <json>`，采纳 `--accept-proposal`，驳回 `--reject-proposal`（后两个与人互斥） |
-| `topic` | `--title`、`--platform`、`--angle` | `--run-id`、`--sku-id`、`--note`、`--status`、`--source`、`--hotness`、`--tag`（重复）、`--ref`（重复）、`--form` / `--form-aspect`（**缺省只有人能写**，开了「允许 Agent 自动定形态」或「自动运营」（`settings.autoRun`，蕴含形态授权）才放行） |
+| `topic` | `--title`、`--platform`、`--angle`、`--selfcheck-file <path>`（Agent 新建必填，人在面板建不需要） | `--run-id`、`--sku-id`、`--note`、`--status`、`--source`、`--hotness`、`--tag`（重复）、`--ref`（重复）、`--form` / `--form-aspect`（**缺省只有人能写**，开了「允许 Agent 自动定形态」或「自动运营」（`settings.autoRun`，蕴含形态授权）才放行） |
 | `asset` | `--title`、`--platform` | `--topic-id`、`--body` / `--body-file`、`--product`、`--cta`、`--source-ref`、`--cover`、`--status`、`--scheduled-at`、`--published-at`、`--platform-work-id`、`--progress`、`--image`（重复）、`--shot`（JSON 重复）、`--video`、`--downgrade-note`、`--prediction` / `--prediction-file`、`--note` / `--note-file` |
 | `review` | `--asset-id`、`--platform`、`--published-at` | `--note`、`--comment-sample` / `--comment-sample-file`、`--prediction-verdict`（`hit` / `partial` / `miss`）、`--impressions` `--views` `--likes` `--comments` `--shares` `--saves` `--followers` `--completion-rate`（后八个进 `metrics`，逐键合并） |
 | `rule` | `--name`、`--rule` | `--source`、`--status`、`--confidence`、`--basis`、`--sampled-count`、`--sampled-at`、`--evidence`、`--gap`（重复）、`--evidence-bar`（JSON 重复） |
@@ -96,6 +96,13 @@ hamuna ops remove <kind> --id <id>
 **`ops add topic` 的 `--run-id` 实际是必填的。** 上表 `topic` 行把它列在「其余可写」里，
 那是 CLI 的字段表；store 和 CLI 的写入门都要求它指向一个真的存在的 run。没有可挂的轮次时
 先 `hamuna ops add run` 开一轮，别为了过门去编一个 id —— 指向不存在轮次的选题会被直接拒。
+
+**`ops add topic --selfcheck-file` 由我建题时必填**（人在面板建不需要）：五道硬门 + 差异化同质取证 +
+自我批判四问落进 `ops/topics/<slug>.check.json`，先跑
+`node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file <path>` 过了再建；
+store 会再验一遍。见 `05-OPS.md`「自检门（G137）」。**置素材 `ready` 前**先写
+`ops/assets/<assetId>.plan.json` 的 `selfCheck.plan` / `selfCheck.ready` 并用 `selfcheck.mjs --stage plan|ready` 校验，
+store 在 Agent 首次置 `ready` 时会读 plan.json 验证。
 
 长文本一律走文件版 flag（`--body-file` / `--content-file` / `--note-file` …）：中文多行塞进
 inline shell 引号，丢字符的方式你事后看不出来。结构化字段（`--shot` / `--evidence-bar` /

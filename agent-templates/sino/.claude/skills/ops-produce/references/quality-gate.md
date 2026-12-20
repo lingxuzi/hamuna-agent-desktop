@@ -5,6 +5,12 @@
 >
 > **三道闸的关系**：合规关 / 去 AI 味门（五维 ≥45/50）/ 本关综合质量（五维 ≥35/50）三道都要过，
 > 两个五维评分各管各的、都要达阈值。本关是**硬闸**：不过不许往下走，没有「先交付再说」。
+>
+> **结论要落盘，机器闸门才认（G137）。** 本关与去 AI 味门在 plan 阶段、成品阶段各跑一次，
+> 结论写进 `ops/assets/<assetId>.plan.json` 顶层的 `selfCheck`（`selfCheck.plan` /
+> `selfCheck.ready`），再用 `selfcheck.mjs` 校验（`--stage plan` / `--stage ready`）；
+> 成品阶段另填平台规格二值项 `platformSpec`。不落盘的分数只算自评，store 和脚本都不认。
+> 形状与命令见 `ops-produce/SKILL.md`「制作自检：三闸落盘」。
 
 ## 什么时候跑：跑两次
 
@@ -76,10 +82,19 @@
 - 与用户要求有重大偏差
 - 五维总分 < 35/50
 
-返工指引：读取产物原文 → 组合「原始任务 + 当前产物 + 修改意见」重新产出一版 → 再次审核 →
-**最多返工 1 次**。第二次仍不达标：**不交付、不置 `ready`**，这条停在 `draft`；
-把卡在哪一维、试过哪几种改法、还差什么写进当天 `memory/YYYY-MM-DD.md` 和轮次汇报
-（有人交互的会话直接报人），继续本轮其它活。
+返工指引：读取产物原文 → 组合「原始任务 + 当前产物 + 修改意见」重新产出一版 → 再次审核。
+**自改循环上限 3 轮，三道闸（合规关 / 去 AI 味门 / 本关）共用同一个 `rounds` 记账** ——
+`selfCheck.plan.rounds` / `selfCheck.ready.rounds` / `compliance.plan.rounds` 填的是同一套
+第几轮，不是每道闸各自能改 3 次。3 轮仍不达标：**不交付、不置 `ready`**，这条停在 `draft`；把
+`selfCheck.ready.verdict` 写 `"fail"`，把卡在哪一维、试过哪几种改法、
+还差什么写进当天 `memory/YYYY-MM-DD.md` 和轮次汇报（有人交互的会话直接报人），
+继续本轮其它活。store 只认 `pass` 才会让 Agent 首次把素材置 `ready`。
+
+**成品阶段还要填平台规格二值项 `platformSpec`**（`selfCheck.ready.gates.platformSpec`）：
+`{ verdict: "pass" | "fail", checks: [{ item, measured, limit, min? }, …] }`，逐项对照
+`hamuna platforms <id> --json` 的 `limits`（标题 / 正文字数、图片数、时长）；
+每项写实测值 `measured`、上限 `limit`，有下限的填 `min`。`measured > limit` 或
+`measured < min` 都会被 `selfcheck.mjs --stage ready` 拦下。
 
 ## 审核原则
 

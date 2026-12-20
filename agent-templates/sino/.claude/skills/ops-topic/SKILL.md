@@ -320,9 +320,79 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
   `ops-produce` 只管具体文案（正文 / 话题 / 口播），`copy.md` 的标题逐字取 `topic.title`，
   不另起、不改。要改标题回这里 `ops update topic --title`（重过 `shuorenhua`），别在 produce 改。
 
+## 自检门：新建选题要交 check.json
+
+**Agent 新建选题（`hamuna ops add topic`）必须带一份自检记录。** store 在写入时校验，
+缺文件、结论 `fail`、证据为空、时间不对都会被直接拒 —— 五道硬门和自我批判不能只写在
+对话或 `--note` 里。人在面板上手动建的选题不走这道闸。
+
+步骤：
+
+1. 写 `ops/topics/<slug>.check.json`（slug 自己起，与 check 文件一一对应，例如 `topic-fold-table`）。
+2. 跑脚本校验（退出码 0 = 放行 / 7 = 被拦 / 2 = 用法错；stdout 是 JSON，`problems` 逐条改）：
+
+```bash
+node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json
+```
+
+3. 落台账时带 `--selfcheck-file ops/topics/<slug>.check.json`。CLI 把相对路径按当前目录
+   解析成绝对路径再发给 store；store 在文件锁内再校验一遍（与脚本同一套规则），过了才建。
+
+形状：
+
+```json
+{
+  "version": 1,
+  "stage": "topic",
+  "verdict": "pass",
+  "checkedAt": "2026-12-20T10:30:00+08:00",
+  "rounds": 1,
+  "gates": {
+    "demand": { "verdict": "pass", "evidence": "评论区 12 条问同款价格" },
+    "difference": {
+      "verdict": "pass",
+      "evidence": "同类只讲参数，我们实测拆解",
+      "similarity": {
+        "queries": ["折叠桌 露营 测评"],
+        "platforms": ["douyin", "web"],
+        "verdict": "unique",
+        "searchedAt": "2026-12-20T10:20:00+08:00"
+      }
+    },
+    "feasibility": { "verdict": "pass", "evidence": "产品图已有 6 张" },
+    "compliance": { "verdict": "pass", "evidence": "无绝对化用语" },
+    "series": { "verdict": "pass", "evidence": "接第 3 期入门装备" }
+  },
+  "selfCritique": {
+    "failure": "没人关心折叠桌承重",
+    "whyOthers": "嫌拆解麻烦",
+    "downside": "只损失半小时拍摄",
+    "angleDurability": "承重对比一周内仍成立"
+  }
+}
+```
+
+规则（脚本和服务端同一套，改不了其中一边）：
+
+| 字段 | 要求 |
+|---|---|
+| `stage` | 必须是 `"topic"` |
+| `verdict` | 必须是 `"pass"`（没过写 `"fail"` 也行，但 store 会拒） |
+| `checkedAt` | 带时区的 ISO 时间（`+08:00` 或 `Z`），不能比现在晚超过 5 分钟 |
+| `rounds` | 可选，1–3 的整数（自改循环最多 3 轮） |
+| `gates.demand` / `feasibility` / `compliance` / `series` | 每条 `{ verdict: "pass" \| "fail", evidence: "<非空>" }`，`evidence` 写这道门的判据结论 |
+| `gates.difference.similarity` | 同质取证：`queries` 非空字符串数组；`platforms` 必须同时含目标发布平台和 `"web"`（站外通用检索）；`verdict` 是 `unique` / `adaptable` / `block`（`block` = 同类已被占位，差异化门没过，拦）；`searchedAt` 带时区且不超前现在 5 分钟 |
+| `selfCritique` | 四问 `failure` / `whyOthers` / `downside` / `angleDurability` 全部非空字符串 |
+
+自改上限与三个闸共用：这份自检最多改 3 轮（`rounds` 记第几轮过）。
+**一批全毙**（所有方向都过不了门，或自我批判答不下来）：不写 check、不落库，明说「这批都不够好」；
+**同一个题源连续 2 轮全毙就换源**（换一个榜单 / 换一个对标 / 换一组关键词），
+别在同一个源上硬挖第三轮。无人值守轮次出不了题时，把卡点写进这一轮 run 的
+`--blocked-on`（`hamuna ops update run --id <runId> --blocked-on "<卡在哪>"`）和当天 memory。
+
 ## 落台账
 
-**只落推给用户的那一条**（用户点名要三条时落三条，每条各自过门、各自带证据）。
+**只落推给用户的那一条**（用户点名要三条时落三条，每条各自过门、各自带证据、各自一份 check 文件）。
 
 ```bash
 hamuna ops add topic \
@@ -332,6 +402,7 @@ hamuna ops add topic \
   --sku-id sku-xxxxxxxx \
   --source hotspot \
   --angle "专业解读：这条里没人说清的一点是…" \
+  --selfcheck-file ops/topics/<slug>.check.json \
   --ref "https://原帖或热点链接" \
   --hotness 86000 \
   --note "用到的卖点：<引用 texts 原文或 brief 原句>；为什么值得做；挂「<支柱/系列名>」系列，下期钩子：<具体讲什么>；七维里哪个维度最强 / 最弱；最可能怎么失败"
@@ -379,4 +450,5 @@ hamuna ops add topic \
 - **不要凭空编 SKU 卖点。** 只能引用台账 `skus[].texts` 或人写的 `brief-*.md`；台账里没有就
   报人补物料（无人值守轮次没有人可问：不等回答，把缺口写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，这一轮不凑题），别自己补「卖点」。
 - **不要把本地图片路径写进 `--ref`。** `--ref` 只收 http(s) 链接；SKU 关联写进 `--sku-id`，卖点写进 `--note`。
+- **不要绕过选题自检门。** 不要不带 `--selfcheck-file` 建题，也不要把 `fail` 改成 `pass` 或编 `checkedAt` 糊过去 —— 脚本的 `problems` 说的就是没过的那道门，回去改题或换方向。
 - **不要直接编辑 `ops/state.json`。**

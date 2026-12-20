@@ -79,6 +79,21 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 | 降级说明 | `--downgrade-note` | 这条**没有**按选题要求的形态做出来时，写清原因。只在**同一平台允许的形态之间**写（例：知乎图文缺可用图片，经人确认降为纯文字）；平台固定形态之间不能降级（视频平台不能降成图文）。空 = 按要求做出来了。 |
 | 发布前押注 | `--prediction` | 置 `ready` 之前必须写：一句话说清这条会怎样、凭什么。进入 `in_draft_box` / `published` / `unverified` 后冻结（store 拒改），防复盘时看答案改预测。复盘在定论那条 review 上写 `--prediction-verdict hit/partial/miss` 对账。 |
 
+## 自检门（G137）
+
+**Agent 写台账的两道自检闸在 store 里，不是 prompt 自觉。** 人在面板上操作不受约束；存量记录不回溯。
+
+| 动作 | 必须交什么 | 服务端校验 |
+|---|---|---|
+| Agent `hamuna ops add topic` 新建选题 | `--selfcheck-file ops/topics/<slug>.check.json`：五道硬门 verdict + evidence、差异化门同质取证 `similarity`（`queries` 非空、`platforms` 含目标平台 + `"web"`、`verdict` `unique\|adaptable\|block`、`searchedAt`）、自我批判四问 `selfCritique`（`failure` / `whyOthers` / `downside` / `angleDurability` 非空）；`stage: "topic"`、`verdict: "pass"`、`checkedAt` 带时区且不超前 5 分钟、`rounds` 可选 1–3 | 文件存在 + 与 `selfcheck.mjs --stage topic` 同一套规则全过才建 |
+| Agent 首次把素材置 `ready`（`draft → ready`） | `ops/assets/<assetId>.plan.json` 里 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含平台规格二值项 `platformSpec`）全 `pass`；`plan.checkedAt ≤ confirmedAt`、`ready.checkedAt ≥ plan.checkedAt`、`ready.checkedAt` 距今 ≤24h、所有 `checkedAt` 带时区且不超前 5 分钟 | store 读 plan.json 校验，不过直接拒 |
+
+- 提前自检跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic|plan|ready --file <json>`
+  （0 放行 / 7 拦 / 2 用法错；stdout 只有 JSON，`problems` 逐条改）。
+- **时间不许编**：`checkedAt` 写真实检查时刻（带时区），拿计划时间顶替或改时间糊过去都会被时间规则抓到（超前 5 分钟 / 顺序倒置 / 超过 24 小时）。
+- **过了之后改字段不重验**（选题状态流转、已 ready 后编辑），但改文案 / 成品要自己重跑对应阶段并重写结论，否则旧结论不再代表这一版。
+- **3 轮还不过就停**：三道闸共用 `rounds`（1–3），写 `verdict: "fail"`，停在 `draft`，无人值守轮次写 memory + 轮次汇报，别硬推。
+
 ## 状态机
 
 | 实体 | 允许的状态 | 迁移 |

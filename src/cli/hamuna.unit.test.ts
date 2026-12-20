@@ -2232,6 +2232,23 @@ describe('hamuna CLI operations ledger', () => {
     });
   });
 
+  it('--selfcheck-file 透传到 topic body 并把相对路径解析成绝对路径', () => {
+    const body = buildRequestBody('ops', 'add', ['topic'], {
+      title: '一条选题',
+      platform: 'douyin',
+      angle: '角度',
+      selfcheckFile: 'ops/topics/a.check.json',
+    }) as { item: Record<string, unknown> };
+
+    expect(body.item.selfcheckFile).toBe(resolve(process.cwd(), 'ops/topics/a.check.json'));
+    // 不传时 body 里不出现这个键（update / 人写不需要它）。
+    const update = buildRequestBody('ops', 'update', ['topic'], {
+      id: 'topic-1',
+      status: 'planned',
+    }) as { item: Record<string, unknown> };
+    expect(update.item.selfcheckFile).toBeUndefined();
+  });
+
   it('keeps review metrics nested so a partial update keeps the other counters', () => {
     const body = buildRequestBody('ops', 'update', ['review'], {
       id: 'review-1',

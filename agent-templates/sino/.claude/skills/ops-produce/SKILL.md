@@ -166,10 +166,11 @@ plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过�
 - **做封面 / 首图前先检测账号封面骨架（硬闸）**：`hamuna ops list rule --json` 找 `name=自有封面骨架`、`source=manual`、`status=active`（账号级永久资产，**不看 `freshness`**），再确认 `ops/cover-system/spec.md` 与选题所需画幅的 `ops/cover-system/skeleton-<画幅>.png`（`wechat-mp` 还要 `skeleton-2.35x1.png` + `skeleton-1x1.png`）都存在。**任一缺失 = 没有默认封面骨架**：有人的会话立刻按 `../ops-direction/references/cover-skeleton.md` 的重新设计流程先请用户确认并存档，再回来做封面；无人值守轮次不能自己确认骨架 → 停在 `draft`，把「缺封面骨架」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。检测通过后**所有封面设计都依照 `ops/cover-system/spec.md`**（唯一账号级视觉权威；`topic.formAspect` 与平台硬指标永远最高），在 `styleRationale` 写明遵循骨架的哪几项、本条只换了什么。
 - **对标规范只作参考**：再读 `hamuna ops list rule --json`，找出 `source=benchmark`、名称形如 `对标@<账号名> 封面设计规范` 且 `freshness=fresh` 的规则（`stale` / `unknown` 不用）；`--rule` 里标了 `reference` 档的不当模板。只在骨架不冲突的 `可借` 范围内参考，冲突时以骨架为准并在 `styleRationale` 说明丢掉哪项；没有适用对标规范就写「无可用对标参考」，别硬套。判据见 `../ops-benchmark-analysis/references/cover-design.md`。**封面通道按骨架 spec 的通道字段（对标规范 `画面：` 开头的风格标记只作对照）分**（`实拍风格` / `设计风格` / 两套并行 `实拍风格+设计风格`，并行时按本条选题选用的那套走）：实拍风格先用本地真实物料，确实没有可用真实物料时用 AIGC 生图出无字底图，文字用 `huashu-design` skill 写 HTML 浮在底图上；其他风格用 `huashu-design` skill 写 HTML 设计封面，不走 AIGC 底图。
 - 文案基稿过完 `shuorenhua` 后，按 `form` 把定稿写进 plan（`title` / `body` / `script` / `narration` 逐字取自 `copy.md`），写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
-- **脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸**，都过了才往下走。见下面「合规关跑两次」与
-  `references/ai-flavor-gate.md` —— 写前先过第零层真实素材闸门（没真东西就停下问人，不编经历），
+- **脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸**，都过了才往下走。见下面「合规关跑两次」、
+  「制作自检：三闸落盘」与 `references/ai-flavor-gate.md` —— 写前先过第零层真实素材闸门（没真东西就停下问人，不编经历），
   写完过陌生人视角开头验收、跑 `shuorenhua`、人话保真，交付时附 3–4 行自审简报；
-  不过就重喂 `shuorenhua`，改到过为止。
+  不过就重喂 `shuorenhua`，改到过为止。三闸结论都要落盘（`compliance.plan` + `selfCheck.plan`）
+  并用 `selfcheck.mjs --stage plan` 校验通过，才算「文字阶段自检过了」，plan 才可确认。
 - **付费形态在 plan 确认前先看余额**：`image_text` / `video_aigc` 先跑 `hamuna vc credits`；plan 确认就是这笔钱的确认（`05-OPS.md`），估算费用写进 `direction.md` 与 plan 摘要，不另设「生成前报人」确认闸。
 - **有人在的会话**：把 plan 摘要报给人，等确认后再开做（付费生成前仍过预览硬门，等人点头）。
 - **无人值守（仅 `settings.autoRun` 开着时）**：没有人回答确认。先按 `ops-pipeline` 的授权档位确认 `settings.autoRun` 为 `true` —— 只有这一档允许进制作；`autoRun` 没开时定时任务 / IM / 心跳属保守档，只能做低风险巡检和提醒（唯一例外是有人看着页面时发布到点素材），不要进制作、不要调付费生成。`autoRun` 开着时，脚本自审三道闸都
@@ -214,14 +215,85 @@ node .claude/skills/ops-produce/references/compliance-check.mjs --stage plan --f
 
 **不过就自己改，不要报给人然后停下。** 改完重跑整关（改 A 处常带出 B 处的新问题），
 最多 3 轮；3 轮还不过才停，报人时带上「哪条规则没过、试过哪几种改法、还剩哪一句」。
-上限和三个兜底选项（放弃 / 换形态 / 人工改写）全在 `compliance-gate.md` 里，别在这里另定一套。
+这个 3 轮与 `selfCheck` 的去 AI 味门 / 综合质量闸**共用同一个 `rounds` 记账**（三道闸合计最多 3 轮，
+不是每道闸各 3 次）。上限和三个兜底选项（放弃 / 换形态 / 人工改写）全在 `compliance-gate.md` 里，别在这里另定一套。
 
 **画面里的字在 plan 阶段就要写出来**（封面大字、首帧标题），那时一起审。
 等生成完才发现封面写着「全网最低价」，那笔钱已经花了。
 
+## 制作自检：三闸落盘（G137）
+
+**三闸（合规关 / 去 AI 味门 ≥45/50 / 综合质量闸 ≥35/50）的结论要落盘，机器闸门才认。**
+合规关写 `compliance`（见上节与 `references/compliance-gate.md`）；去 AI 味门与综合质量闸
+写 `selfCheck`。两道评分各管各的，plan 阶段和成品阶段各跑一遍：
+
+| 时机 | 写哪一格 | 校验命令 |
+|---|---|---|
+| 文字阶段（plan 确认前） | `selfCheck.plan` | `node .claude/skills/ops-produce/references/selfcheck.mjs --stage plan --file ops/assets/<id>.plan.json` |
+| 成品阶段（置 `ready` 前） | `selfCheck.ready` | `node .claude/skills/ops-produce/references/selfcheck.mjs --stage ready --file ops/assets/<id>.plan.json` |
+
+退出码与 `compliance-check.mjs` 同构：0 = 放行；7 = 不许往下走；2 = 用法错。stdout 只有 JSON
+（`{ ok, stage, problems:[…], verdict?, checkedAt? }`），被拦就按 `problems` 逐条改。
+
+形状（`plan.json` 顶层，与 `version` / `steps` 并列）：
+
+```json
+"selfCheck": {
+  "plan": {
+    "verdict": "pass",
+    "checkedAt": "2026-12-20T10:30:00+08:00",
+    "rounds": 1,
+    "gates": {
+      "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+      "quality":  { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+    }
+  },
+  "ready": {
+    "verdict": "pass",
+    "checkedAt": "2026-12-20T12:00:00+08:00",
+    "rounds": 2,
+    "gates": {
+      "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+      "quality":  { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+      "platformSpec": {
+        "verdict": "pass",
+        "checks": [
+          { "item": "titleLength", "measured": 18, "limit": 20 },
+          { "item": "bodyLength", "measured": 320, "limit": 1000, "min": 1 },
+          { "item": "imageCount", "measured": 4, "limit": 18 }
+        ]
+      }
+    }
+  }
+}
+```
+
+规则（脚本和服务端同一套）：
+
+- `verdict` 只有 `pass` / `fail`。3 轮还不过就写 `fail`（配合 `rounds`），停 `draft` 报人；
+  不通过也要写，别留着旧记录冒充「没跑过」。
+- `scores` 是五维整数分数数组（各 1–10，长度 5），`total` 必须等于五维之和；
+  `aiFlavor.total ≥ 45`、`quality.total ≥ 35`。
+- `rounds` 可选，1–3 的整数。**自改循环最多 3 轮，三道闸共用同一个 `rounds` 记账** ——
+  合规、去 AI 味、综合质量不是每道闸各能改 3 次。
+- `checkedAt` 带时区的 ISO 时间（`+08:00` 或 `Z`），不能比现在晚超过 5 分钟；
+  `selfCheck.plan.checkedAt` 不晚于 `confirmedAt`（已确认时）；`selfCheck.ready.checkedAt`
+  不早于 `selfCheck.plan.checkedAt`，且距现在不超过 24 小时（超过说明成品可能改过，要重跑）。
+- `ready` 阶段的 `platformSpec` 必填：`checks` 非空数组，每项 `item` 非空字符串、
+  `measured` / `limit` 为数字且 `measured ≤ limit`，带 `min` 时 `measured ≥ min`。
+
+**服务端闸门**：Agent 首次把素材置 `ready`（`draft → ready`，`OpsActor::Agent`）时，
+store 会读 `ops/assets/<assetId>.plan.json` 并校验 `compliance.plan` + `selfCheck.plan` +
+`selfCheck.ready` 全部 `pass` 且满足上面的时间规则；缺 plan.json、任一项 `fail`、时间不对
+都直接拒。人在面板上改状态不走这道闸；已 `ready` 之后再编辑不重验；`draft → failed` 也不验。
+plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
+
+**改过文案 / 成品后**：plan 阶段改了就重跑 `--stage plan` 并重写 `selfCheck.plan`；
+成品阶段改了就重跑 `--stage ready` 并重写 `selfCheck.ready`（`checkedAt` 刷新）。旧结论不算数。
+
 ### Plan schema（v1）
 
-所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空）、`confirmedAt`（人确认时写入，未确认为空）、`autoApproved?`（无人值守自审通过时写 `true`；有人确认就不写）、`autoApprovedBasis?`（自审通过依据的条目名，`string[]`；仅 `autoApproved: true` 时填）、`compliance?`（合规关结论：`{ plan?: {verdict, checkedAt, rounds?}, publish?: {verdict, checkedAt, rounds?} }`；plan 确认前写 `plan`，发布前由 `ops-publish` 第 6 步写 `publish`，见 `references/compliance-gate.md`「结论落盘与校验（机器闸门）」）、`steps`。
+所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空）、`confirmedAt`（人确认时写入，未确认为空）、`autoApproved?`（无人值守自审通过时写 `true`；有人确认就不写）、`autoApprovedBasis?`（自审通过依据的条目名，`string[]`；仅 `autoApproved: true` 时填）、`compliance?`（合规关结论：`{ plan?: {verdict, checkedAt, rounds?}, publish?: {verdict, checkedAt, rounds?} }`；plan 确认前写 `plan`，发布前由 `ops-publish` 第 6 步写 `publish`，见 `references/compliance-gate.md`「结论落盘与校验（机器闸门）」）、`selfCheck?`（去 AI 味门 + 综合质量闸结论：`{ plan?: SelfCheckRecord, ready?: SelfCheckRecord }`，见上节「制作自检：三闸落盘」）、`steps`。
 
 各 `form` 的 `steps` 形状固定，内容自由发挥：
 
@@ -230,7 +302,7 @@ node .claude/skills/ops-produce/references/compliance-check.mjs --stage plan --f
 - **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?, materialRef?}`，≥1；`materialRef` 指向 `ops/materials/` 的产品 / 参考图原件，有产品实拍时必填）、`bgmMood?`、`estimatedDurationSec`
 - **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`styleRationale`（为什么选这个语法；用了卡再写为什么选它；启用研究配方必须写明实做卡为何都不行）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`estimatedDurationSec`
 
-`steps` 之外的字段不要加——下游渲染和检查只认这个 schema。
+`steps` 之外的字段不要加——下游渲染和检查只认这个 schema（envelope 与 `compliance` / `selfCheck` 是固定字段，不在 `steps` 里）。
 
 ## 做的时候按形态走
 
@@ -412,10 +484,16 @@ hamuna ops update asset <id> --status failed \
 做完：
 
 ```bash
+# 先把成品阶段自检结论写进 ops/assets/<id>.plan.json 的 selfCheck.ready 并校验通过：
+node .claude/skills/ops-produce/references/selfcheck.mjs --stage ready --file ops/assets/<id>.plan.json
 hamuna ops update asset <id> --status ready --progress 100 \
   --prediction "说中打工人折叠桌痛点，播放能过同题材中位（约 2 万）"
 hamuna ops update topic --id <topicId> --status produced
 ```
+
+**置 `ready` 之前，Agent 走的 `hamuna ops update asset --status ready` 会被 store 校验 `plan.json`**：
+`compliance.plan` + `selfCheck.plan` + `selfCheck.ready` 全 `pass` 且时间规则成立才放行
+（见上面「制作自检：三闸落盘」）。脚本 `--stage ready` 是提前自检，store 这道才是拦得住的。
 
 **`--prediction` 是发布前的一句话押注，置 `ready` 之前必须写。** 一句话说清两件事：这条发出去会怎样 + 凭什么这么赌。不是复述选题，也不是 Markdown 小作文。store 会拒空押注的 `ready`，而且素材进入 `in_draft_box` / `published` / `unverified` 之后押注就冻结，不能再改 —— 防止复盘时看答案编预测。复盘会拿它对账（见 `ops-review`「先对账：发布前押注」）。
 
@@ -434,9 +512,10 @@ hamuna ops update topic --id <topicId> --status produced
 - 封面 / 首帧缩略图可读（小字在手机上看得清），且依照 `ops/cover-system/spec.md` 的对应画幅骨架（检测通过，`styleRationale` 写了遵循与变体）。
 - 事实、数字、引述有来源；没有就别写死。
 - 标题逐字来自 `topic.title`（`ops-topic` 过过 `shuorenhua`），正文 / 话题逐字来自 `ops/assets/<assetId>.copy.md`（这一步过过 `shuorenhua`）；`copy.md` 与实际交付一致。
-- 综合质量闸成品阶段跑过：按 `references/quality-gate.md` 查图片 / 视频类产物（文件存在、尺寸 / 格式、内容匹配、时长、拼接）并复评五维；不过不置 `ready`。
+- 综合质量闸成品阶段跑过：按 `references/quality-gate.md` 查图片 / 视频类产物（文件存在、尺寸 / 格式、内容匹配、时长、拼接）并复评五维；不过不置 `ready`。结论写进 `selfCheck.ready.gates.quality`，平台规格二值项填 `selfCheck.ready.gates.platformSpec`。
 - 去 AI 味门真跑过：`copy.md`（视频含 `## 口播`）存在且与 plan / 成品逐字一致；第零层真实素材、
-  陌生人视角、`shuorenhua`、人话保真都过；自审简报已给（无人值守写进轮次汇报）。
+  陌生人视角、`shuorenhua`、人话保真都过；自审简报已给（无人值守写进轮次汇报）。分数结论写进 `selfCheck.ready.gates.aiFlavor`。
+- `node .claude/skills/ops-produce/references/selfcheck.mjs --stage ready --file ops/assets/<id>.plan.json` 退出码 0。
 - 画幅符合 `topic.formAspect`；时长 / 文件格式符合平台要求（拿不准就现场看发布页）。
 - `prediction` 已写：一句话说明这条会怎样、凭什么，不是空话或事后才知道的结论。
 

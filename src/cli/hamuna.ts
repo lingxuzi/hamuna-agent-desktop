@@ -4496,6 +4496,10 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // 画幅 9:16 / 1:1 / 16:9。写错会被 Rust 拒（枚举反序列化）。
     { field: 'form', flag: 'form', type: 'text' },
     { field: 'formAspect', flag: 'formAspect', type: 'text' },
+    // 选题自检门（G137）：Agent 新建选题必须带一份通过校验的
+    // `ops/topics/<slug>.check.json`。不标 required —— 人 / 更新不传；
+    // 真正的裁决在 Rust store（Agent 新建缺它会拒）。
+    { field: 'selfcheckFile', flag: 'selfcheckFile', type: 'text' },
   ],
   asset: [
     { field: 'title', flag: 'title', type: 'text', required: true },
@@ -4875,6 +4879,11 @@ function buildOpsItem(
     }
     if (accept) item.acceptProposal = true;
     if (reject) item.rejectProposal = true;
+  }
+  if (kind === 'topic' && typeof item.selfcheckFile === 'string' && item.selfcheckFile.trim() !== '') {
+    // 相对路径按调用时 cwd 解析成绝对路径：CLI 的工作目录与 admin API 后端
+    // 拿到的 workspace root 可能是两回事，绝对路径让 Rust 侧只做存在性校验。
+    item.selfcheckFile = resolvePath(process.cwd(), item.selfcheckFile.trim());
   }
   if (kind === 'run' && Array.isArray(item.sources)) {
     // 一条输入的全部价值是事后能点回去。缺 url 的条目在 CLI 这扇门就挡掉，

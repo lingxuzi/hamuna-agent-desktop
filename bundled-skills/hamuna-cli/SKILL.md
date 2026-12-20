@@ -286,7 +286,7 @@ hamuna ops list topic                             # 只看某一类
 hamuna ops list --attention                       # 只列「现在卡在人那儿」的：待采纳修订 / 待升级规则 / 待开工选题 / 待回复问价 / 待回读核实 / 制作失败 / 停住的轮次
 hamuna ops list --attention --json                # 同上，结构化；`data.attention` 是派生列表，不进台账
 hamuna ops settings --json                        # 本工作区生效设置（autoRun / 自动复盘 / 抓评论 / 判线索模型 opsModel + clueHints + commentScan.windowDays / 爆款门槛 viralThreshold）
-hamuna ops add topic --title "标题" --platform douyin --run-id run-1a2b3c4d --sku-id sku-1a2b3c4d --angle "专业解读：这一点没人说清" --tag 热点 --ref "https://www.douyin.com/video/xxxxxxxx" --source hotspot
+hamuna ops add topic --title "标题" --platform douyin --run-id run-1a2b3c4d --sku-id sku-1a2b3c4d --angle "专业解读：这一点没人说清" --tag 热点 --ref "https://www.douyin.com/video/xxxxxxxx" --source hotspot --selfcheck-file ops/topics/<slug>.check.json
 hamuna ops update topic --id topic-1a2b3c4d --status produced
 hamuna ops remove topic --id topic-1a2b3c4d
 hamuna ops add asset --title "标题" --platform douyin --body-file script.md --progress 60 \
@@ -382,6 +382,21 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 
 **`--sku-id` 指向这条选题要宣传的 SKU（`skus[].id`）。** 传不存在的 id 会被 store 拒；
 不传 = 纯内容 / 还没定。
+
+**`--selfcheck-file <path>`（G137 选题自检门，Agent 新建选题必填）。** 指向一份
+`ops/topics/<slug>.check.json`（`stage: "topic"`、`verdict: "pass"`、五道硬门 verdict + evidence、
+`gates.difference.similarity` 同质取证、`selfCritique` 四问、带时区的 `checkedAt`）。
+CLI 把相对路径按 cwd 解析成绝对路径发给 store，store 在写入时按同一套规则再校验一遍，
+缺文件 / 不过 / 时间不对直接拒。先跑
+`node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`
+自检（退出码 0 放行 / 7 拦）。人在面板手动建题不需要它；更新选题 / 状态流转不重验。
+
+**Agent 把素材首次置 `ready` 也有服务端闸。** `hamuna ops update asset --id <id> --status ready`
+时 store 读 `ops/assets/<assetId>.plan.json`，要求 `compliance.plan` + `selfCheck.plan` +
+`selfCheck.ready` 全 `pass` 且时间规则成立（`plan.checkedAt ≤ confirmedAt`、
+`ready.checkedAt ≥ plan.checkedAt`、`ready.checkedAt` 距今 ≤24h）。提前自检：
+`node .claude/skills/ops-produce/references/selfcheck.mjs --stage plan|ready --file ops/assets/<id>.plan.json`。
+`selfCheck.ready.gates` 还须含 `platformSpec`（`{ verdict, checks: [{ item, measured, limit, min? }] }`）。
 
 `--run-source` 的 `metric` 是**当时的原文**（`"5633 赞"`、`"热度 86000"`），不是解析出来的数字：
 同一个字段在不同平台是不同的量，写成数字就得回答「是哪种」。`kind` 由 store 从 url 派生，

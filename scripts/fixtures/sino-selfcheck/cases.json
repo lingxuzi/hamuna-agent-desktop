@@ -1,0 +1,1040 @@
+{
+  "_comment": "selfcheck.mjs 与服务端 Rust 闸门的共享 cross-check fixture。时间戳写成 {{now}} / {{now-Nm}} / {{now+Nm}} / {{now-Nh}}，两边各自替换成带 +08:00 的 ISO 时间。",
+  "topic": [
+    {
+      "name": "五道硬门 + 自我批判 + 同质取证齐全 → 放行",
+      "expectedOk": true,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "rounds": 1,
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "评论区 12 条问同款价格" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "同类只讲参数，我们实测拆解",
+            "similarity": {
+              "queries": ["折叠桌 露营 测评"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "产品图已有 6 张" },
+          "compliance": { "verdict": "pass", "evidence": "无绝对化用语" },
+          "series": { "verdict": "pass", "evidence": "接第 3 期入门装备" }
+        },
+        "selfCritique": {
+          "failure": "没人关心折叠桌承重",
+          "whyOthers": "嫌拆解麻烦",
+          "downside": "只损失半小时拍摄",
+          "angleDurability": "承重对比一周内仍成立"
+        }
+      }
+    },
+    {
+      "name": "不带 rounds 也放行；adaptable 属于可做",
+      "expectedOk": true,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "热榜第 4 同题材 8 万赞" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "换成租房场景重讲",
+            "similarity": {
+              "queries": ["折叠桌 测评", "便携桌 租房"],
+              "platforms": ["xiaohongshu", "web"],
+              "verdict": "adaptable",
+              "searchedAt": "{{now-5m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "素材齐" },
+          "compliance": { "verdict": "pass", "evidence": "无违禁词" },
+          "series": { "verdict": "pass", "evidence": "可入租房系列" }
+        },
+        "selfCritique": {
+          "failure": "场景不对",
+          "whyOthers": "没想过租房场景",
+          "downside": "损失一次更新位",
+          "angleDurability": "租房需求长期存在"
+        }
+      }
+    },
+    {
+      "name": "总 verdict 是 fail → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "fail",
+        "checkedAt": "{{now-10m}}",
+        "rounds": 3,
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": {
+          "failure": "a",
+          "whyOthers": "b",
+          "downside": "c",
+          "angleDurability": "d"
+        }
+      }
+    },
+    {
+      "name": "checkedAt 不带时区 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "2026-12-20T10:00:00",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "checkedAt 在未来（超过 5 分钟容差）→ 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now+10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "rounds 超 3 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "rounds": 4,
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "缺一道硬门（series）→ 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "硬门证据为空 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "   " },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质搜索 verdict = block → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "block",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证缺站外 web → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证查询词为空 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": [],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "自我批判少答一问 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c" }
+      }
+    },
+    {
+      "name": "stage 不是 topic → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "plan",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    }
+  ],
+  "producePlan": [
+    {
+      "name": "文字阶段双闸达标 → 放行",
+      "expectedOk": true,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-20m}}",
+            "rounds": 1,
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        },
+        "confirmedAt": "{{now-5m}}"
+      }
+    },
+    {
+      "name": "没有 confirmedAt 也放行（顺序校验只在能解析时生效）",
+      "expectedOk": true,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-20m}}",
+            "gates": {
+              "aiFlavor": { "scores": [10, 9, 9, 9, 9], "total": 46, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "plan 自检晚于 confirmedAt → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "rounds": 1,
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        },
+        "confirmedAt": "{{now-5m}}"
+      }
+    },
+    {
+      "name": "去 AI 味 44/50 低于门槛 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-20m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 8], "total": 44, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "total 与五维之和对不上 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-20m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 46, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "评分不是 5 维 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-20m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9], "total": 36, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "综合质量 34/50 低于门槛 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-20m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 6], "total": 34, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "没有 selfCheck → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {}
+      }
+    },
+    {
+      "name": "文字阶段 verdict = fail → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "fail",
+            "checkedAt": "{{now-20m}}",
+            "rounds": 3,
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "checkedAt 不带时区 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "2026-12-20T10:00:00",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "produceReady": [
+    {
+      "name": "compliance.plan + selfCheck.plan + selfCheck.ready 全 pass → 放行",
+      "expectedOk": true,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "rounds": 1,
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "rounds": 2,
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [
+                  { "item": "titleLength", "measured": 18, "limit": 20 },
+                  { "item": "bodyLength", "measured": 320, "limit": 1000, "min": 1 },
+                  { "item": "imageCount", "measured": 4, "limit": 18 },
+                  { "item": "durationSec", "measured": 45, "limit": 60, "min": 10 }
+                ]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "缺 compliance.plan → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "bodyLength", "measured": 320, "limit": 1000 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "compliance.plan 是 fail → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "fail", "checkedAt": "{{now-40m}}", "rounds": 3 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "bodyLength", "measured": 320, "limit": 1000 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "缺 selfCheck.plan → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "bodyLength", "measured": 320, "limit": 1000 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "缺 selfCheck.ready → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "ready 结论早于 plan 结论 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-35m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "bodyLength", "measured": 320, "limit": 1000 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "ready 结论超过 24 小时 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40h}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-27h}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-25h}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "bodyLength", "measured": 320, "limit": 1000 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-26h}}"
+      }
+    },
+    {
+      "name": "成品阶段缺平台规格二值项 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "平台规格 verdict = fail → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "fail",
+                "checks": [{ "item": "bodyLength", "measured": 320, "limit": 1000 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "平台规格 checks 为空 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": { "verdict": "pass", "checks": [] }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "实测超过上限 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "titleLength", "measured": 25, "limit": 20 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "实测低于下限 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "durationSec", "measured": 5, "limit": 60, "min": 10 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    },
+    {
+      "name": "成品阶段去 AI 味 44/50 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "steps": {},
+        "compliance": {
+          "plan": { "verdict": "pass", "checkedAt": "{{now-40m}}", "rounds": 1 }
+        },
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-30m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          },
+          "ready": {
+            "verdict": "pass",
+            "checkedAt": "{{now-1m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 8], "total": 44, "verdict": "pass" },
+              "quality": { "scores": [8, 8, 8, 8, 8], "total": 40, "verdict": "pass" },
+              "platformSpec": {
+                "verdict": "pass",
+                "checks": [{ "item": "bodyLength", "measured": 320, "limit": 1000 }]
+              }
+            }
+          }
+        },
+        "confirmedAt": "{{now-20m}}"
+      }
+    }
+  ]
+}

@@ -1,0 +1,387 @@
+#!/usr/bin/env node
+// 自检门（G137）的机器闸门：校验选题 check 与制作 selfCheck 结论。
+//
+// 为什么要有这个东西：选题的五道硬门 + 自我批判 + 同质取证，以及制作阶段的
+// 去 AI 味门 / 综合质量闸 / 平台规格二值项，判「内容好不好、有没有同款」靠模型，
+// 机器判不了；但「有没有跑过、结论是什么、分数够不够、是不是成品刚跑的」机器
+// 可以卡。之前全靠 prompt 自觉 —— 忘跑、没过、过了又改文案，机器都看不见。
+//
+// 三种阶段：
+//   --stage topic --file ops/topics/<slug>.check.json
+//       选题新建前的自检记录（五道硬门 verdict + 证据、差异化门的同质取证、
+//       自我批判四问）。
+//   --stage plan  --file ops/assets/<id>.plan.json
+//       文字阶段 / plan 确认前的自检结论：selfCheck.plan 里去 AI 味门（≥45/50）
+//       与综合质量闸（≥35/50）都要 pass。
+//   --stage ready --file ops/assets/<id>.plan.json
+//       成品阶段 / 置 ready 前的自检结论：compliance.plan + selfCheck.plan +
+//       selfCheck.ready（含平台规格二值项）都 pass；ready 不早于 plan，且距现在
+//       不超过 24 小时。
+//
+// stdout 只有 JSON：{ ok, stage, problems:[…], verdict?, checkedAt? }。
+// 退出码与 compliance-check.mjs 同构：0 = 放行；7 = 不许往下走；2 = 用法错误。
+//
+// 服务端有一份同规则实现（`src-tauri/src/ops_store.rs` 的
+// `validate_topic_selfcheck` / `validate_produce_selfcheck`），两边用
+// `scripts/fixtures/sino-selfcheck/cases.json` 做 cross-check 单测。
+
+import { readFile } from 'node:fs/promises';
+
+/** 不通过时的退出码，与 compliance-check.mjs 一致。 */
+const EXIT_BLOCK = 7;
+const EXIT_USAGE = 2;
+
+/** ready 结论的保鲜期：超过它说明成品可能改过，必须重跑成品阶段自检。 */
+const READY_RECORD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** 允许的时钟偏差：checkedAt 略超前于本机现在不算错。 */
+const FUTURE_SKEW_MS = 5 * 60 * 1000;
+
+/** 带时区的 ISO 8601：`2026-12-20T10:30:00+08:00` / `...Z` / 带毫秒。 */
+const ISO_WITH_TZ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+const TOPIC_GATES = ['demand', 'difference', 'feasibility', 'compliance', 'series'];
+const SELF_CRITIQUE_KEYS = ['failure', 'whyOthers', 'downside', 'angleDurability'];
+const SCORE_GATES = [
+  ['aiFlavor', 45],
+  ['quality', 35],
+];
+
+function die(msg) {
+  console.error(msg);
+  process.exit(EXIT_USAGE);
+}
+
+function out(obj) {
+  console.log(JSON.stringify(obj, null, 2));
+}
+
+function parseArgs(argv) {
+  const args = argv.slice(2);
+  let stage = null;
+  let file = null;
+  for (let i = 0; i < args.length; i += 1) {
+    const token = args[i];
+    if (token === '--stage') {
+      stage = args[i + 1];
+      if (stage === undefined) die('--stage 缺值（topic | plan | ready）');
+      i += 1;
+    } else if (token === '--file' || token === '-f') {
+      file = args[i + 1];
+      if (file === undefined) die('--file 缺值');
+      i += 1;
+    } else if (token.startsWith('-')) {
+      die(`不认识的参数：${token}`);
+    } else if (file === null) {
+      file = token;
+    } else {
+      die(`多出来的参数：${token}`);
+    }
+  }
+  if (stage !== 'topic' && stage !== 'plan' && stage !== 'ready') {
+    die('必须给 --stage topic、--stage plan 或 --stage ready');
+  }
+  if (!file) die('必须给 --file <check.json 或 plan.json>（或位置参数）');
+  return { stage, file };
+}
+
+function isObj(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function nonEmptyStr(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function finiteNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function parseIsoWithTz(value) {
+  if (typeof value !== 'string' || !ISO_WITH_TZ.test(value)) return null;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? null : at;
+}
+
+function checkNotFuture(at, label, now, problems) {
+  if (at !== null && at > now + FUTURE_SKEW_MS) {
+    problems.push(
+      `${label}.checkedAt 在未来（${new Date(at).toISOString()}）：写错了时间，或拿计划时间顶替了实际检查时间`,
+    );
+  }
+}
+
+/**
+ * 校验一条带 verdict / checkedAt / rounds 的自检结论。
+ * 返回 checkedAt 的 epoch 毫秒；不合法时返回 null。
+ */
+function checkStamp(record, label, problems) {
+  if (!isObj(record)) {
+    problems.push(`${label} 缺失：自检还没跑，或跑了没把结论写进文件`);
+    return null;
+  }
+  if (record.verdict === 'fail') {
+    problems.push(`${label}.verdict 是 fail：自检没过，不许往下走（改不动就停 draft / 换题报人）`);
+  } else if (record.verdict !== 'pass') {
+    problems.push(`${label}.verdict 只能是 "pass" 或 "fail"，当前是 ${JSON.stringify(record.verdict)}`);
+  }
+  const checkedAt = parseIsoWithTz(record.checkedAt);
+  if (checkedAt === null) {
+    problems.push(
+      `${label}.checkedAt 必须是带时区的 ISO 时间（如 2026-12-20T10:30:00+08:00），当前是 ${JSON.stringify(record.checkedAt)}`,
+    );
+  }
+  if (record.rounds !== undefined) {
+    if (!Number.isInteger(record.rounds) || record.rounds < 1 || record.rounds > 3) {
+      problems.push(
+        `${label}.rounds 只能是 1–3 的整数（自改循环最多 3 轮），当前是 ${JSON.stringify(record.rounds)}`,
+      );
+    }
+  }
+  return checkedAt;
+}
+
+function checkEvidenceGate(gates, key, label, problems) {
+  const gate = isObj(gates) ? gates[key] : undefined;
+  if (!isObj(gate)) {
+    problems.push(`${label}.gates.${key} 缺失：五道硬门缺一不可`);
+    return null;
+  }
+  if (gate.verdict === 'fail') {
+    problems.push(`${label}.gates.${key}.verdict 是 fail：这道门没过`);
+  } else if (gate.verdict !== 'pass') {
+    problems.push(`${label}.gates.${key}.verdict 只能是 "pass" 或 "fail"，当前是 ${JSON.stringify(gate.verdict)}`);
+  }
+  if (!nonEmptyStr(gate.evidence)) {
+    problems.push(`${label}.gates.${key}.evidence 不能为空：结论要附证据`);
+  }
+  return gate;
+}
+
+function checkSimilarity(differenceGate, label, now, problems) {
+  const sim = isObj(differenceGate) ? differenceGate.similarity : undefined;
+  if (!isObj(sim)) {
+    problems.push(`${label}.gates.difference.similarity 缺失：同质搜索是差异化门的取证`);
+    return;
+  }
+  if (!Array.isArray(sim.queries) || sim.queries.length === 0 || !sim.queries.every(nonEmptyStr)) {
+    problems.push(`${label}.gates.difference.similarity.queries 必须是非空的搜索词数组`);
+  }
+  if (!Array.isArray(sim.platforms) || !sim.platforms.every(nonEmptyStr)) {
+    problems.push(`${label}.gates.difference.similarity.platforms 必须是平台 id 数组`);
+  } else {
+    if (!sim.platforms.includes('web')) {
+      problems.push(`${label}.gates.difference.similarity.platforms 必须包含 "web"（站外通用检索）`);
+    }
+    if (!sim.platforms.some((p) => p !== 'web')) {
+      problems.push(`${label}.gates.difference.similarity.platforms 必须包含目标发布平台`);
+    }
+  }
+  if (sim.verdict === 'block') {
+    problems.push(`${label}.gates.difference.similarity.verdict 是 block：同类内容已被占位，差异化门没过`);
+  } else if (sim.verdict !== 'unique' && sim.verdict !== 'adaptable') {
+    problems.push(
+      `${label}.gates.difference.similarity.verdict 只能是 "unique" / "adaptable" / "block"，当前是 ${JSON.stringify(sim.verdict)}`,
+    );
+  }
+  const searchedAt = parseIsoWithTz(sim.searchedAt);
+  if (searchedAt === null) {
+    problems.push(
+      `${label}.gates.difference.similarity.searchedAt 必须是带时区的 ISO 时间，当前是 ${JSON.stringify(sim.searchedAt)}`,
+    );
+  } else if (searchedAt > now + FUTURE_SKEW_MS) {
+    problems.push(`${label}.gates.difference.similarity.searchedAt 在未来：取证时间不能早于现在`);
+  }
+}
+
+function checkScoreGate(gates, key, min, label, problems) {
+  const gate = isObj(gates) ? gates[key] : undefined;
+  if (!isObj(gate)) {
+    problems.push(`${label}.gates.${key} 缺失`);
+    return;
+  }
+  if (gate.verdict === 'fail') {
+    problems.push(`${label}.gates.${key}.verdict 是 fail：这道闸没过`);
+  } else if (gate.verdict !== 'pass') {
+    problems.push(`${label}.gates.${key}.verdict 只能是 "pass" 或 "fail"，当前是 ${JSON.stringify(gate.verdict)}`);
+  }
+  let sum = null;
+  if (!Array.isArray(gate.scores) || gate.scores.length !== 5) {
+    problems.push(`${label}.gates.${key}.scores 必须是 5 维分数的数组`);
+  } else {
+    let total = 0;
+    let valid = true;
+    for (const score of gate.scores) {
+      if (!Number.isInteger(score) || score < 1 || score > 10) {
+        problems.push(`${label}.gates.${key}.scores 每项必须是 1–10 的整数`);
+        valid = false;
+        break;
+      }
+      total += score;
+    }
+    if (valid) sum = total;
+  }
+  if (sum !== null) {
+    if (!Number.isInteger(gate.total) || gate.total !== sum) {
+      problems.push(`${label}.gates.${key}.total 必须等于五维分数之和（${sum}）`);
+    } else if (gate.total < min) {
+      problems.push(`${label}.gates.${key}.total ${gate.total} 低于门槛 ${min}（满分 50）`);
+    }
+  }
+}
+
+function checkPlatformSpec(gates, problems) {
+  const spec = isObj(gates) ? gates.platformSpec : undefined;
+  if (!isObj(spec)) {
+    problems.push(
+      'selfCheck.ready.gates.platformSpec 缺失：成品阶段要填平台规格二值项（标题 / 正文字数、图片数、时长）',
+    );
+    return;
+  }
+  if (spec.verdict === 'fail') {
+    problems.push('selfCheck.ready.gates.platformSpec.verdict 是 fail：成品不满足平台规格');
+  } else if (spec.verdict !== 'pass') {
+    problems.push(
+      `selfCheck.ready.gates.platformSpec.verdict 只能是 "pass" 或 "fail"，当前是 ${JSON.stringify(spec.verdict)}`,
+    );
+  }
+  if (!Array.isArray(spec.checks) || spec.checks.length === 0) {
+    problems.push('selfCheck.ready.gates.platformSpec.checks 必须是非空数组');
+    return;
+  }
+  spec.checks.forEach((check, index) => {
+    const p = `selfCheck.ready.gates.platformSpec.checks[${index}]`;
+    if (!isObj(check)) {
+      problems.push(`${p} 必须是对象`);
+      return;
+    }
+    if (!nonEmptyStr(check.item)) problems.push(`${p}.item 必须是非空字符串`);
+    if (!finiteNumber(check.measured) || !finiteNumber(check.limit)) {
+      problems.push(`${p}.measured 和 .limit 必须是数字`);
+      return;
+    }
+    if (check.measured > check.limit) {
+      problems.push(`${p}.measured ${check.measured} 超过上限 ${check.limit}`);
+    }
+    if (check.min !== undefined) {
+      if (!finiteNumber(check.min)) {
+        problems.push(`${p}.min 必须是数字`);
+      } else if (check.measured < check.min) {
+        problems.push(`${p}.measured ${check.measured} 低于下限 ${check.min}`);
+      }
+    }
+  });
+}
+
+function validateTopic(record, now, problems) {
+  if (!isObj(record)) {
+    problems.push('选题自检文件不是 JSON 对象');
+    return null;
+  }
+  if (record.stage !== 'topic') {
+    problems.push(`stage 必须是 "topic"，当前是 ${JSON.stringify(record.stage)}`);
+  }
+  const checkedAt = checkStamp(record, 'check', problems);
+  checkNotFuture(checkedAt, 'check', now, problems);
+
+  for (const key of TOPIC_GATES) {
+    const gate = checkEvidenceGate(record.gates, key, 'check', problems);
+    if (key === 'difference') checkSimilarity(gate, 'check', now, problems);
+  }
+
+  const critique = record.selfCritique;
+  if (!isObj(critique)) {
+    problems.push('selfCritique 缺失：自我批判四问要逐条写答案');
+  } else {
+    for (const key of SELF_CRITIQUE_KEYS) {
+      if (!nonEmptyStr(critique[key])) {
+        problems.push(`selfCritique.${key} 不能为空`);
+      }
+    }
+  }
+  return record;
+}
+
+function validatePlanPart(plan, now, problems) {
+  const selfCheck = isObj(plan.selfCheck) ? plan.selfCheck : {};
+  const planRecord = selfCheck.plan;
+  const planAt = checkStamp(planRecord, 'selfCheck.plan', problems);
+  checkNotFuture(planAt, 'selfCheck.plan', now, problems);
+  if (isObj(planRecord)) {
+    for (const [key, min] of SCORE_GATES) {
+      checkScoreGate(planRecord.gates, key, min, 'selfCheck.plan', problems);
+    }
+  }
+  const confirmedAt = parseIsoWithTz(plan.confirmedAt);
+  if (planAt !== null && confirmedAt !== null && planAt > confirmedAt) {
+    problems.push('selfCheck.plan.checkedAt 晚于 confirmedAt：结论要在确认 plan 之前写');
+  }
+  return planAt;
+}
+
+function validateReady(plan, now, problems) {
+  const compliance = isObj(plan.compliance) ? plan.compliance : {};
+  const complianceAt = checkStamp(compliance.plan, 'compliance.plan', problems);
+  checkNotFuture(complianceAt, 'compliance.plan', now, problems);
+
+  const planAt = validatePlanPart(plan, now, problems);
+
+  const selfCheck = isObj(plan.selfCheck) ? plan.selfCheck : {};
+  const readyRecord = selfCheck.ready;
+  const readyAt = checkStamp(readyRecord, 'selfCheck.ready', problems);
+  checkNotFuture(readyAt, 'selfCheck.ready', now, problems);
+  if (isObj(readyRecord)) {
+    for (const [key, min] of SCORE_GATES) {
+      checkScoreGate(readyRecord.gates, key, min, 'selfCheck.ready', problems);
+    }
+    checkPlatformSpec(readyRecord.gates, problems);
+  }
+  if (planAt !== null && readyAt !== null && readyAt < planAt) {
+    problems.push('selfCheck.ready.checkedAt 早于 selfCheck.plan.checkedAt：成品阶段这一遍要在 plan 之后重跑');
+  }
+  if (readyAt !== null && now - readyAt > READY_RECORD_MAX_AGE_MS) {
+    problems.push(
+      `selfCheck.ready.checkedAt 超过 24 小时（${new Date(readyAt).toISOString()}）：成品可能已经改过，置 ready 前这一遍要重跑并重写结论`,
+    );
+  }
+  return readyRecord;
+}
+
+async function main() {
+  const { stage, file } = parseArgs(process.argv);
+  const problems = [];
+
+  let doc;
+  try {
+    doc = JSON.parse(await readFile(file, 'utf8'));
+  } catch (err) {
+    problems.push(`读不到文件（${file}）：${err.message}`);
+    out({ ok: false, stage, problems });
+    process.exit(EXIT_BLOCK);
+  }
+  const now = Date.now();
+
+  let record;
+  if (stage === 'topic') {
+    record = validateTopic(doc, now, problems);
+  } else {
+    if (!isObj(doc)) {
+      problems.push(`plan.json（${file}）不是对象`);
+    } else if (stage === 'plan') {
+      record = isObj(doc.selfCheck) ? doc.selfCheck.plan : undefined;
+      validatePlanPart(doc, now, problems);
+    } else {
+      record = isObj(doc.selfCheck) ? doc.selfCheck.ready : undefined;
+      validateReady(doc, now, problems);
+    }
+  }
+
+  if (problems.length > 0) {
+    out({ ok: false, stage, problems });
+    process.exit(EXIT_BLOCK);
+  }
+
+  out({ ok: true, stage, verdict: record.verdict, checkedAt: record.checkedAt });
+}
+
+await main();
