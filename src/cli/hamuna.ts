@@ -20,6 +20,16 @@ import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve as resolvePath } from 'node:path';
 import { runBrowserScript } from './browser-script';
+import {
+  getBrowserRulesPath,
+  parseRuleParams,
+  readBrowserRules,
+  recordBrowserRuleFailure,
+  runBrowserRulesCommand,
+  saveBrowserRuleSuccess,
+  validateRuleKey,
+  type BrowserRulesCommand,
+} from './browser-rules';
 import { collectAttention } from '../shared/ops-attention';
 import { ruleFreshness } from '../shared/ops-freshness';
 import {
@@ -448,7 +458,7 @@ Usage: hamuna <command> [options]
 
 Commands:
   mcp       Manage MCP tool servers
-  browser   Drive the app's embedded browser (search/open/snapshot/read/click/click-xy/scroll/scroll-at/paste/fill/upload/screenshot/script/publish/submit/net/download/close)
+  browser   Drive the app's embedded browser (search/open/snapshot/read/click/click-xy/scroll/scroll-at/paste/fill/upload/screenshot/script/publish/submit/net/download/rules/close)
   vision    Official image-understanding CLI tool
   media     Local media work: concat storyboard clips / transcribe audio (bundled ffmpeg + SenseVoice)
   tts       Local text-to-speech (Kokoro, offline): voices / say
@@ -510,6 +520,13 @@ Examples:
     await page.waitForSelector("h1");
     await page.snapshot();
   EOF
+  hamuna browser rules list --site douyin.com   # saved operation rules (local file, no approval)
+  hamuna browser rules get douyin:publish-note  # show a rule's script + params
+  hamuna browser script --rule douyin:publish-note --param title="标题" --stdin <<'EOF'  # save/overwrite on success
+    await page.goto("https://creator.douyin.com/...");
+    await page.paste('#editor', params.title);
+  EOF
+  hamuna browser script --rule douyin:publish-note --param title="标题"  # replay saved rule (no script)
   hamuna browser eval --expr "document.title"   # run one JS expression, print its value
   hamuna browser eval --stdin < probe.js        # same, for expressions with quotes/newlines
   hamuna browser scroll --down 3                # mouse wheel: 3 notches down
@@ -5341,6 +5358,32 @@ async function main(): Promise<void> {
 
   if (!flags.help) rejectUnsupportedSpaceDryRun(positional, flags);
 
+  const group = positional[0];
+  const action = positional[1] || 'list';
+
+  // `browser rules` reads/writes the local rule store
+  // (~/.hamuna/browser-rules.json), never the Sidecar — handled before the
+  // PORT check so rules are inspectable even when the app is not running.
+  if (group === 'browser' && action === 'rules' && !flags.help) {
+    const body = buildRequestBody('browser', 'rules', positional.slice(2), flags);
+    const rulesResult = await runBrowserRulesCommand(body as unknown as BrowserRulesCommand);
+    if (jsonMode) {
+      console.log(JSON.stringify(
+        rulesResult.success
+          ? { success: true, data: rulesResult.data }
+          : { success: false, error: rulesResult.error ?? 'browser rules command failed' },
+        null,
+        2,
+      ));
+    } else if (rulesResult.success) {
+      if (rulesResult.text) console.log(rulesResult.text);
+    } else {
+      console.error(`Error: ${rulesResult.error ?? 'browser rules command failed'}`);
+    }
+    if (!rulesResult.success) process.exit(1);
+    return;
+  }
+
   // Resolve port: --port flag overrides env
   PORT = (flags.port as string) || PORT;
   if (!PORT) {
@@ -5362,9 +5405,6 @@ async function main(): Promise<void> {
     printResult('help', 'help', result, jsonMode);
     return;
   }
-
-  const group = positional[0];
-  const action = positional[1] || 'list';
 
   // Simple commands (no subcommand)
   let result: Record<string, unknown>;
@@ -5424,24 +5464,99 @@ async function main(): Promise<void> {
       const scriptBody = body as {
         sessionId?: string;
         workspace?: string;
-        script: string;
+        script?: string;
         timeoutSeconds: number;
+        rule?: string;
+        title?: string;
+        url?: string;
+        site?: string;
+        params?: Record<string, string>;
       };
+      const ruleKey = scriptBody.rule;
+      const rulesPath = getBrowserRulesPath();
+      let code = scriptBody.script ?? '';
+      // Rule mode: no script = replay the stored rule; a script = run it and
+      // save/overwrite the rule on success (see browser-rules.ts).
+      if (ruleKey && !code) {
+        let store: ReturnType<typeof readBrowserRules>;
+        try {
+          store = readBrowserRules(rulesPath);
+        } catch (err) {
+          const message = `failed to read browser rules: ${err instanceof Error ? err.message : String(err)}`;
+          if (jsonMode) console.log(JSON.stringify({ success: false, error: message }, null, 2));
+          else console.error(`Error: ${message}`);
+          process.exit(1);
+        }
+        const existing = store.rules[ruleKey];
+        if (!existing) {
+          const available = Object.keys(store.rules);
+          const hint = available.length
+            ? `Available rules: ${available.join(', ')}`
+            : 'No rules saved yet.';
+          const message = `no browser rule named "${ruleKey}". ${hint} Run the flow once with --rule ${ruleKey} and the script to save it.`;
+          if (jsonMode) console.log(JSON.stringify({ success: false, error: message }, null, 2));
+          else console.error(`Error: ${message}`);
+          process.exit(1);
+        }
+        code = existing.script;
+        const note = `[rule ${ruleKey}] replaying saved rule (site=${existing.site || '-'}, params: ${existing.params.length ? existing.params.join(', ') : 'none'})`;
+        if (jsonMode) console.error(note);
+        else console.log(note);
+      } else if (ruleKey && scriptBody.script) {
+        const note = `[rule ${ruleKey}] running with a new script; it will overwrite the saved rule on success`;
+        if (jsonMode) console.error(note);
+      }
       const base: Record<string, unknown> = {};
       if (scriptBody.sessionId) base.sessionId = scriptBody.sessionId;
       if (scriptBody.workspace) base.workspace = scriptBody.workspace;
       const scriptResult = await runBrowserScript({
-        code: scriptBody.script,
+        code,
         timeoutMs: scriptBody.timeoutSeconds * 1000,
         base,
         callApi,
+        params: scriptBody.params ?? {},
         // In `--json` mode stdout must stay parseable: the script's `log()`
         // lines (including the snapshot outline) go to stderr instead.
         log: (line) => (jsonMode ? console.error(line) : console.log(line)),
         sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       });
+      let ruleOutcome: Record<string, unknown> | undefined;
+      if (ruleKey) {
+        try {
+          if (scriptResult.success) {
+            const saved = await saveBrowserRuleSuccess(rulesPath, {
+              key: ruleKey,
+              script: code,
+              title: scriptBody.title,
+              url: scriptBody.url,
+              site: scriptBody.site,
+            });
+            const note = `[rule ${ruleKey}] ${saved.action === 'created' ? 'saved' : saved.action === 'updated' ? 'updated' : 'verified'} (site=${saved.rule.site || '-'}, params: ${saved.rule.params.length ? saved.rule.params.join(', ') : 'none'})`;
+            if (jsonMode) console.error(note);
+            else console.log(note);
+            ruleOutcome = { key: ruleKey, action: saved.action, site: saved.rule.site, params: saved.rule.params };
+          } else {
+            const failed = await recordBrowserRuleFailure(
+              rulesPath,
+              ruleKey,
+              scriptResult.error ?? 'browser script failed',
+            );
+            if (failed) {
+              const note = `[rule ${ruleKey}] replay failed (failCount=${failed.failCount}); the old rule is kept. Re-explore the site, then run with the same --rule ${ruleKey} and a new script to overwrite it after success.`;
+              if (jsonMode) console.error(note);
+              else console.error(note);
+            }
+          }
+        } catch (err) {
+          // A rule-store write failure must not turn a successful browser run
+          // into a failed one — report it and keep the script result.
+          const note = `[rule ${ruleKey}] failed to update the rule store: ${err instanceof Error ? err.message : String(err)}`;
+          if (jsonMode) console.error(note);
+          else console.error(note);
+        }
+      }
       if (jsonMode) {
-        console.log(JSON.stringify(scriptResult, null, 2));
+        console.log(JSON.stringify(ruleOutcome ? { ...scriptResult, rule: ruleOutcome } : scriptResult, null, 2));
       } else if (scriptResult.success) {
         // Only print when the script returned something. Its own `log()`
         // lines already went to stdout, and a bare `return` should not
@@ -5785,6 +5900,10 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   // `browser script` 同上：脚本在 CLI 进程里跑，多次调 browser/*，没有单条路由。
   if (group === 'browser' && action === 'script') {
     return 'browser/script';
+  }
+  // `browser rules` 读写本地规则文件，没有 admin 路由（main() 提前拦截）。
+  if (group === 'browser' && action === 'rules') {
+    return 'browser/rules';
   }
   return `${group}/${action}`;
 }
@@ -6655,6 +6774,11 @@ export function buildRequestBody(
     assertStringFlag(flags.mode, 'mode');
     assertStringFlag(flags.html, 'html');
     assertStringFlag(flags.to, 'to');
+    assertStringFlag(flags.url, 'url');
+    assertStringFlag(flags.rule, 'rule');
+    assertStringFlag(flags.title, 'title');
+    assertStringFlag(flags.site, 'site');
+    assertStringFlag(flags.key, 'key');
     const sessionId = typeof flags.session === 'string' ? flags.session : undefined;
     const base: Record<string, unknown> = sessionId ? { sessionId } : {};
     // `--workspace` names the browser profile to use **if a browser has to be
@@ -6664,6 +6788,28 @@ export function buildRequestBody(
     // workspace's logins. It is harmless on verbs that already have a browser.
     if (typeof flags.workspace === 'string' && flags.workspace.trim()) {
       base.workspace = flags.workspace.trim();
+    }
+    if (action === 'rules') {
+      // Local rule store commands (`hamuna browser rules list|get|delete`).
+      // main() handles these before the PORT check; this builder only shapes
+      // the command object.
+      const sub = (rest[0] ?? 'list').trim();
+      if (sub === 'list') {
+        const site = typeof flags.site === 'string' && flags.site.trim() ? flags.site.trim() : undefined;
+        return { subcommand: 'list', ...(site ? { site } : {}) };
+      }
+      if (sub === 'get' || sub === 'delete') {
+        const key = (rest[1] ?? (typeof flags.key === 'string' ? flags.key : '')).trim();
+        if (!key) {
+          console.error(`Error: browser rules ${sub} requires a rule key.`);
+          console.error('  Usage: hamuna browser rules get <key>');
+          process.exit(2);
+        }
+        return { subcommand: sub, key };
+      }
+      console.error('Error: browser rules supports list | get <key> | delete <key>.');
+      console.error('  Usage: hamuna browser rules list [--site <domain>]');
+      process.exit(2);
     }
     if (action === 'open' || action === 'navigate') {
       const url = (typeof flags.url === 'string' ? flags.url : rest[0] ?? '').trim();
@@ -6832,6 +6978,21 @@ export function buildRequestBody(
       // must run in this process (see browser-script.ts for why), and the
       // approval prompt should show the code the CLI is about to execute.
       assertStringFlag(flags.timeout, 'timeout');
+      const ruleKey = typeof flags.rule === 'string' ? flags.rule.trim() : '';
+      if (ruleKey) {
+        const keyError = validateRuleKey(ruleKey);
+        if (keyError) {
+          console.error(`Error: invalid --rule key: ${keyError}`);
+          process.exit(2);
+        }
+      }
+      let params: Record<string, string> = {};
+      try {
+        params = parseRuleParams(flagList(flags.param));
+      } catch (err) {
+        console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+        process.exit(2);
+      }
       const fileFlag = Array.isArray(flags.file) ? flags.file[0] : flags.file;
       assertStringFlag(fileFlag, 'file');
       const file = (typeof fileFlag === 'string' ? fileFlag : rest[0] ?? '').trim();
@@ -6840,7 +7001,9 @@ export function buildRequestBody(
         console.error('Error: browser script accepts a file path or --stdin, not both.');
         process.exit(2);
       }
-      if (!file && !fromStdin) {
+      // With `--rule` and no script source, the CLI replays the saved rule
+      // (main() loads the stored script). Without `--rule` a script is required.
+      if (!file && !fromStdin && !ruleKey) {
         console.error('Error: browser script needs a script file or --stdin.');
         console.error('  Usage: hamuna browser script ./flow.js');
         console.error("         hamuna browser script --stdin <<'EOF'");
@@ -6850,26 +7013,28 @@ export function buildRequestBody(
         process.exit(2);
       }
       let code = '';
-      try {
-        const fs = require('fs') as typeof import('fs');
-        if (file) {
-          const pathMod = require('path') as typeof import('path');
-          code = fs.readFileSync(
-            pathMod.isAbsolute(file) ? file : pathMod.resolve(process.cwd(), file),
-            'utf-8',
+      if (file || fromStdin) {
+        try {
+          const fs = require('fs') as typeof import('fs');
+          if (file) {
+            const pathMod = require('path') as typeof import('path');
+            code = fs.readFileSync(
+              pathMod.isAbsolute(file) ? file : pathMod.resolve(process.cwd(), file),
+              'utf-8',
+            );
+          } else {
+            code = fs.readFileSync(0, 'utf-8');
+          }
+        } catch (err) {
+          console.error(
+            `Error: failed to read the script: ${err instanceof Error ? err.message : String(err)}`,
           );
-        } else {
-          code = fs.readFileSync(0, 'utf-8');
+          process.exit(1);
         }
-      } catch (err) {
-        console.error(
-          `Error: failed to read the script: ${err instanceof Error ? err.message : String(err)}`,
-        );
-        process.exit(1);
-      }
-      if (!code.trim()) {
-        console.error('Error: the script is empty.');
-        process.exit(2);
+        if (!code.trim()) {
+          console.error('Error: the script is empty.');
+          process.exit(2);
+        }
       }
       let timeoutSeconds = 180;
       if (flags.timeout !== undefined) {
@@ -6882,7 +7047,16 @@ export function buildRequestBody(
         }
         timeoutSeconds = Math.floor(n);
       }
-      return { ...base, script: code, timeoutSeconds };
+      return {
+        ...base,
+        ...(code ? { script: code } : {}),
+        timeoutSeconds,
+        ...(ruleKey ? { rule: ruleKey } : {}),
+        ...(typeof flags.title === 'string' && flags.title.trim() ? { title: flags.title.trim() } : {}),
+        ...(typeof flags.url === 'string' && flags.url.trim() ? { url: flags.url.trim() } : {}),
+        ...(typeof flags.site === 'string' && flags.site.trim() ? { site: flags.site.trim() } : {}),
+        ...(Object.keys(params).length ? { params } : {}),
+      };
     }
     if (action === 'eval') {
       assertStringFlag(flags.expr, 'expr');

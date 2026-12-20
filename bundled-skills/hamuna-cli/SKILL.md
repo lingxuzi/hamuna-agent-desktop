@@ -902,6 +902,40 @@ EOF
 `press` / `pressOn` / `selectOption` / `hover` / `dblclick` / `scroll` / `scrollAt(x, y, {…})` /
 `upload` / `screenshot({all, timeout})` / `tabs` / `selectTab` / `waitForSelector` /
 `waitForURL` / `waitForFunction` / `sleep`。`--timeout <秒>` 默认 180。
+脚本里还能用 `params` 对象读取 `--param k=v` 传入的值（见下方「操作规则」）。
+
+**操作规则（走通一次就沉淀，下次直接回放）**
+
+规则库是本地文件 `~/.hamuna/browser-rules.json`，按 `<站点>:<动作>` 存参数化的
+`browser script` 模板。规则只存脚本和参数**名**，不存参数值（不要把账号、密码、
+标题、路径写进脚本，一律走 `--param k=v`，脚本里读 `params.xxx`）。
+
+```bash
+hamuna browser rules list                        # 列出已存规则（只读，免审批）
+hamuna browser rules list --site douyin.com      # 按站点过滤
+hamuna browser rules get douyin:publish-note     # 看规则脚本 + 参数名
+hamuna browser rules delete douyin:publish-note  # 删除规则（需要审批）
+
+# 首次走通 / 规则失效后重新走通：带脚本 + 同一个 --rule，成功自动保存/覆盖
+hamuna browser script --rule douyin:publish-note --param title="标题" --param body=ops/assets/a.txt --stdin <<'EOF'
+await page.goto('https://creator.douyin.com/creator-micro/content/upload');
+await page.waitForSelector('#editor');
+await page.paste('#editor', params.title);
+EOF
+
+# 下次直接回放（不带脚本，读取规则并执行；参数用 --param 传入）
+hamuna browser script --rule douyin:publish-note --param title="新标题" --param body=ops/assets/b.txt
+```
+
+- 回放失败时旧规则保留（记录 `failCount` / `lastError`）：重新 `snapshot` 探索页面，
+  走通后用**同一个 `--rule <key>`** 带新脚本执行，成功后覆盖旧规则。
+- 规则脚本必须自包含：从 `page.goto` 开始，选择器用 `loc=role:` / CSS / `text=`（或脚本内
+  先 `snapshot()` 再用 `@N`），不要依赖探索时那一次 snapshot 的编号——回放是新进程，
+  旧编号不会存在。
+- `--param` 后面跟文件路径位置参数会被当成参数吞掉：文件路径放在 `--param` 之前，
+  或脚本一律走 `--stdin`。
+- `browser script --rule` 仍需一次脚本审批；`rules list` / `rules get` 免审批，
+  `rules delete` 会弹审批。
 
 **目标怎么写**（`click` / `fill` / `paste` / `press` / `snapshot({root})` 都吃这几种）：
 

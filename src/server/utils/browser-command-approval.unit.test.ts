@@ -39,6 +39,23 @@ describe('isBrowserCommandAutoAllowed', () => {
     expect(isBrowserCommandAutoAllowed('hamuna cron list')).toBe(false);
   });
 
+  it('allows reading local browser rules but not deleting them', () => {
+    // `rules list` / `rules get` only read ~/.hamuna/browser-rules.json —
+    // no browser action, no network. `rules delete` mutates the store and
+    // stays behind the prompt.
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules list')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules list --site douyin.com')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules get douyin:publish-note')).toBe(true);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules list --json')).toBe(true);
+
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules delete douyin:publish-note')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules get')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules list --site')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules list --bogus x')).toBe(false);
+    expect(isBrowserCommandAutoAllowed('hamuna browser rules list extra')).toBe(false);
+  });
+
   it('never auto-allows eval — it can click, submit and navigate', () => {
     // `eval` 跑的是页面里的任意 JS：`document.querySelector('button[type=submit]').click()`
     // 等于一次 submit。放行就等于用一行 --expr 绕过了 submit / publish 的审批。

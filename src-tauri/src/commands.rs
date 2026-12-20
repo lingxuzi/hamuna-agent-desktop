@@ -2502,7 +2502,11 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // last frame is the next shot's first frame. Without this verb an installed CLI
 // can only do `t2v`, so a storyboard of separate shots cannot be chained and the
 // agent silently falls back to unrelated clips.
-const CLI_VERSION: &str = "106";
+// 107: `browser script --rule` + `browser rules list|get|delete` persist the
+// successful browser operation path in ~/.hamuna/browser-rules.json and replay
+// it next time; without the CLI verbs the bundled prompt/skill instructions
+// hit "unknown command" and the agent falls back to re-exploring every run.
+const CLI_VERSION: &str = "107";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2879,7 +2883,10 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 133: adds `answer-me-with-html` — complex desktop answers render as an inline
 // HTML page via `<answer-page>`; without the bundled skill the agent has no
 // renderer and cannot produce pages at all.
-const SYSTEM_SKILLS_VERSION: &str = "138";
+// 139: `hamuna-cli` documents browser operation rules (`--rule` / `--param` /
+// `browser rules`) so the agent saves a working flow and replays it instead of
+// re-exploring the site on every task.
+const SYSTEM_SKILLS_VERSION: &str = "139";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3670,8 +3677,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "106");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "138");
+        assert_eq!(CLI_VERSION, "107");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "139");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

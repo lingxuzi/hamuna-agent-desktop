@@ -42,6 +42,8 @@ export interface BrowserScriptOptions {
   /** `sessionId` / `workspace` forwarded to every browser/* call. */
   base: Record<string, unknown>;
   callApi: BrowserCallApi;
+  /** `--param k=v` values exposed to the script as `params.k` (saved rules). */
+  params?: Record<string, unknown>;
   /** stdout line. */
   log: (line: string) => void;
   sleep: (ms: number) => Promise<void>;
@@ -423,12 +425,14 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
     'browser',
     'log',
     'sleep',
+    'params',
     `return (async () => {\n${opts.code}\n})()`,
   ) as (
     pageApi: typeof page,
     browserApi: { call: BrowserCallApi; route: string },
     logger: (line: unknown) => void,
     sleeper: (ms: number) => Promise<void>,
+    scriptParams: Record<string, unknown>,
   ) => Promise<unknown>;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -441,6 +445,7 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
       { call: callApi, route: 'browser' },
       (line: unknown) => log(typeof line === 'string' ? line : JSON.stringify(line)),
       sleepMs,
+      opts.params ?? {},
     );
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(

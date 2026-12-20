@@ -270,6 +270,59 @@ describe('hamuna CLI browser snapshot / script', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('accepts --rule without a script (replay mode) and parses --param k=v', () => {
+    expect(
+      buildRequestBody('browser', 'script', [], {
+        rule: 'douyin:publish-note',
+        param: ['title=标题', 'body=ops/a.txt'],
+      }),
+    ).toEqual({
+      rule: 'douyin:publish-note',
+      timeoutSeconds: 180,
+      params: { title: '标题', body: 'ops/a.txt' },
+    });
+
+    expect(
+      buildRequestBody('browser', 'script', [], {
+        rule: 'douyin:publish-note',
+        title: '发布图文',
+        url: 'https://www.douyin.com/upload',
+        site: 'douyin.com',
+        timeout: '60',
+      }),
+    ).toEqual({
+      rule: 'douyin:publish-note',
+      timeoutSeconds: 60,
+      title: '发布图文',
+      url: 'https://www.douyin.com/upload',
+      site: 'douyin.com',
+    });
+
+    expectUsageExit(() => buildRequestBody('browser', 'script', [], { param: ['novalue'] }), 2);
+    expectUsageExit(() => buildRequestBody('browser', 'script', [], { rule: 'has space' }), 2);
+  });
+
+  it('shapes local browser rules commands without touching the Sidecar', () => {
+    expect(buildRoute('browser', 'rules', ['list'])).toBe('browser/rules');
+    expect(buildRequestBody('browser', 'rules', ['list'], {})).toEqual({ subcommand: 'list' });
+    expect(buildRequestBody('browser', 'rules', ['list'], { site: 'douyin.com' })).toEqual({
+      subcommand: 'list',
+      site: 'douyin.com',
+    });
+    expect(buildRequestBody('browser', 'rules', ['get', 'douyin:publish-note'], {})).toEqual({
+      subcommand: 'get',
+      key: 'douyin:publish-note',
+    });
+    expect(buildRequestBody('browser', 'rules', ['delete', 'k'], {})).toEqual({
+      subcommand: 'delete',
+      key: 'k',
+    });
+    expectUsageExit(() => buildRequestBody('browser', 'rules', ['get'], {}), 2);
+    expectUsageExit(() => buildRequestBody('browser', 'rules', ['bogus'], {}), 2);
+    expect(TOP_HELP).toContain('hamuna browser rules list');
+    expect(TOP_HELP).toContain('hamuna browser script --rule');
+  });
 });
 
 describe('hamuna CLI Space issue contracts', () => {

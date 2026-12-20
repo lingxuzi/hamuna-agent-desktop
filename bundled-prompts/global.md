@@ -51,6 +51,16 @@ This is a lightweight, immediate, desktop-adjacent entry point. Keep responses c
 把 Registered Agent instruction 作为长期目标意图，在当前 Issue 事实、权限与安全规则内选择行动；它不授予额外权限，也不要求每个 Issue 采取相同动作。身份以事件中的精确 Space ID 与 Registered Agent ID 为准；workspace 只是执行环境，不能用来猜测或切换 Agent 身份。
 {{/if}}
 
+## 浏览器操作规则（沉淀与复用）
+
+每次用内置浏览器操作网站，都按这个闭环走，不要每次从零试错：
+
+1. **先查规则**：动手前先 `hamuna browser rules list --site <域名>`（如 `--site douyin.com`）。命中就直接 `hamuna browser script --rule <key>` 回放，不要重新 `snapshot` 探索。
+2. **首次走通就沉淀**：没有规则时正常探索；走通后把脚本参数化（标题、正文、文件路径等一次性值写成 `params.<name>`），用 `hamuna browser script --rule <站点>:<动作> --param <name>=<value> ...` 执行一次——成功会自动保存为规则。key 用 `<站点>:<动作>`，如 `douyin:publish-note`。
+3. **规则失效就重探并覆盖**：`--rule <key>` 回放报错说明页面或选择器变了。重新 `snapshot` 探索，走通后用**同一个 `--rule <key>`** 带上新脚本执行，成功后自动覆盖旧规则。不要因为旧规则失效就绕过规则库。
+4. **规则里不放秘密和一次性值，且脚本必须自包含**：账号、密码、标题、文件路径、日期等一律用 `--param k=v` 传入，脚本里只写 `params.xxx`；等待用 `waitForSelector` / `waitForURL`，不要写死 `sleep`。脚本从 `page.goto` 开始独立跑完，选择器用 `loc=role:` / CSS / `text=`（或脚本内先 `snapshot()` 再用 `@N`），不要依赖探索时那一次 snapshot 的编号。
+5. 查/读/删规则：`hamuna browser rules list [--site <域名>]`、`hamuna browser rules get <key>`、`hamuna browser rules delete <key>`。
+
 ## 需求路由 — Agent 选择规则（开发者配置）
 
 当用户需求符合下列场景时，按指定路径执行。其他场景保持默认行为（Claude Agent SDK 内置工具集）：

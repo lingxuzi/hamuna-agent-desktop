@@ -66,7 +66,7 @@
  *
  * `submit` and `publish` are intentionally absent — see the module doc.
  */
-export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'snapshot', 'search', 'click', 'click-xy', 'press', 'select-option', 'hover', 'dblclick', 'scroll', 'scroll-at', 'fill', 'paste', 'upload', 'screenshot', 'fields', 'net'] as const;
+export const BROWSER_AUTO_ALLOWED_ACTIONS = ['status', 'state', 'list', 'open', 'navigate', 'read', 'snapshot', 'search', 'click', 'click-xy', 'press', 'select-option', 'hover', 'dblclick', 'scroll', 'scroll-at', 'fill', 'paste', 'upload', 'screenshot', 'fields', 'net', 'rules'] as const;
 
 /**
  * The browser actions that need the user's explicit approval.
@@ -589,6 +589,27 @@ export function isBrowserCommandAutoAllowed(command: string): boolean {
         }
       }
       return true;
+    }
+
+    case 'rules': {
+      // Reading the local rule store (`~/.hamuna/browser-rules.json`) is inert:
+      // no browser action, no network, no write. `delete` mutates the store so
+      // it stays behind the prompt; `save` is not a verb — saving happens as a
+      // side effect of `browser script --rule`, which already prompts.
+      if (rest.length === 0) return flags.size === 0;
+      const sub = rest[0];
+      if (sub === 'list') {
+        if (rest.length !== 1) return false;
+        for (const [key, value] of flags) {
+          if (key === 'site' && typeof value === 'string' && value.trim()) continue;
+          return false;
+        }
+        return true;
+      }
+      if (sub === 'get') {
+        return rest.length === 2 && flags.size === 0 && rest[1].trim().length > 0;
+      }
+      return false;
     }
 
     case 'search': {

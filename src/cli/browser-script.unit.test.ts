@@ -154,4 +154,34 @@ describe('browser script', () => {
     expect(res.success).toBe(false);
     expect(res.error).toContain('gave up after 20ms');
   });
+
+  it('exposes --param values to the script as params and defaults to an empty object', async () => {
+    const lines: string[] = [];
+    const callApi = stubApi({ 'browser/fill': {} });
+    const res = await runBrowserScript({
+      code: "await page.fill('#title', params.title);\nreturn params;",
+      timeoutMs: 5_000,
+      base: { sessionId: 'sess-1' },
+      callApi,
+      params: { title: '标题' },
+      log: (line) => lines.push(line),
+      sleep: () => Promise.resolve(),
+    });
+    expect(res.success).toBe(true);
+    expect(res.data).toEqual({ title: '标题' });
+    const fill = (callApi as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .find((c) => c[0] === 'browser/fill');
+    expect(fill?.[1]).toMatchObject({ selector: '#title', value: '标题' });
+
+    const noParams = await runBrowserScript({
+      code: 'return params;',
+      timeoutMs: 5_000,
+      base: {},
+      callApi,
+      log: () => {},
+      sleep: () => Promise.resolve(),
+    });
+    expect(noParams.success).toBe(true);
+    expect(noParams.data).toEqual({});
+  });
 });
