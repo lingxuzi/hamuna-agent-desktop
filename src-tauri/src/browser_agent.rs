@@ -43,8 +43,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 7) {
-    window.__hamunaAgentHelpers = 7;
+  if (window.__hamunaAgentHelpers !== 8) {
+    window.__hamunaAgentHelpers = 8;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -716,6 +716,44 @@ const INSTALL_HELPERS: &str = r#"
       return '';
     };
 
+    // Toast / alert elements currently on screen, as [element, text] pairs.
+    // Shared by the publish wait probe (snapshots them BEFORE the click) and
+    // the verdict probe (only reads what is NOT in that snapshot): a toast
+    // left over from the upload step (「上传成功」) must never be read as this
+    // outcome of this click.
+    const __hamunaToastElements = () => {
+      const sel = '[class*=toast],[class*=Toast],[role=alert],[role=status],[aria-live=assertive],[aria-live=polite]';
+      const out = [];
+      const seen = new Set();
+      for (const root of __hamunaRoots()) {
+        let found;
+        try { found = root.querySelectorAll(sel); } catch (e) { continue; }
+        for (const el of found) {
+          if (seen.has(el)) continue;
+          seen.add(el);
+          if (!__hamunaVisible(el)) continue;
+          const t = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ');
+          if (!t || t.length > 200) continue;
+          out.push([el, t]);
+        }
+      }
+      return out;
+    };
+
+    // Why a located element cannot be a publish submit control. A nav item
+    // whose label happens to match (「作品发布」) is a link to the work list —
+    // clicking it navigates to the success URL without submitting anything,
+    // and the verdict then reports success for a publish that never happened.
+    const __hamunaSubmitProblem = (el) => {
+      const tag = String(el.tagName || '').toLowerCase();
+      const role = String(__hamunaAttr(el, 'role') || '').toLowerCase();
+      if (tag === 'a' && __hamunaAttr(el, 'href')) return 'navigation link';
+      if (role === 'link' || role === 'menuitem' || role === 'tab') return 'role=' + role;
+      const nav = el.closest && el.closest('nav,header,[role=navigation],[role=menubar],[role=menu],[role=tablist]');
+      if (nav) return 'inside <' + String(nav.tagName || 'nav').toLowerCase() + '>';
+      return '';
+    };
+
     // ── Pointer helpers ───────────────────────────────────────
     // Where a real pointer would land on this element, in the realm that owns
     // it: scroll it in first, then take the centre. Shared by the verbs that
@@ -1013,6 +1051,8 @@ const INSTALL_HELPERS: &str = r#"
     window.__hamunaScan = __hamunaScan;
     window.__hamunaPaste = __hamunaPaste;
     window.__hamunaBlocked = __hamunaBlocked;
+    window.__hamunaToastElements = __hamunaToastElements;
+    window.__hamunaSubmitProblem = __hamunaSubmitProblem;
     window.__hamunaRoots = __hamunaRoots;
     window.__hamunaCssPathDeep = __hamunaCssPathDeep;
     window.__hamunaVisible = __hamunaVisible;
@@ -1769,6 +1809,15 @@ pub fn publish_wait_script(selector: &str, text: &str) -> String {
     let txt = js_string(text);
     format!(
         "{INSTALL_HELPERS} && (() => {{
+  // Snapshot the toasts that are on screen BEFORE the click. The verdict
+  // probe only trusts toasts that are not in this map — an 「上传成功」 left
+  // over from the upload step would otherwise satisfy the success phrase
+  // list on its own, with nothing published.
+  try {{
+    const base = new Map();
+    for (const [el, t] of window.__hamunaToastElements()) base.set(el, t);
+    window.__hamunaPublishBaseline = base;
+  }} catch (e) {{ /* best-effort: verdict falls back to all visible toasts */ }}
   let hit;
   try {{
     hit = window.__hamunaLocateDetailed({sel}, {txt});
@@ -1776,21 +1825,32 @@ pub fn publish_wait_script(selector: &str, text: &str) -> String {
     return {{ found: false, ready: false, blocked: 'not found', reason: String(e && e.message || e) }};
   }}
   const el = hit.el;
-  const blocked = window.__hamunaBlocked(el);
-  return {{
+  const base = {{
     found: true,
-    ready: blocked === '',
-    blocked: blocked || undefined,
     label: hit.label,
     selector: window.__hamunaCssPathDeep(el) || undefined,
     url: location.href,
   }};
+  // A navigation item (「作品发布」 in the sidebar) is not the publish button.
+  // Clicking it lands on the work list — the very URL that proves a publish —
+  // without submitting anything. Refuse it outright instead of clicking a
+  // control that only looks like a publish button.
+  const notSubmit = window.__hamunaSubmitProblem(el);
+  if (notSubmit) {{
+    return Object.assign(base, {{
+      ready: false,
+      permanent: true,
+      blocked: 'not a submit control (' + notSubmit + ')',
+    }});
+  }}
+  const blocked = window.__hamunaBlocked(el);
+  return Object.assign(base, {{ ready: blocked === '', blocked: blocked || undefined }});
 }})()"
     )
 }
 
 /// What the page is saying after a publish click: its URL, plus the text of
-/// anything that looks like a toast / alert.
+/// anything that looks like a NEW toast / alert.
 ///
 /// WHY THIS EXISTS
 /// ---------------
@@ -1801,6 +1861,13 @@ pub fn publish_wait_script(selector: &str, text: &str) -> String {
 /// while nothing left the machine. The words are platform policy, so they are
 /// judged on the caller's side; this script only hands back the evidence.
 ///
+/// "NEW" is the second half of the same rule: the upload step leaves an
+/// 「上传成功」 toast on screen, and a loose success phrase (「成功」) matched it
+/// even when the publish click did nothing. `publish_wait_script` snapshots
+/// the toast elements it saw before the click (`window.__hamunaPublishBaseline`);
+/// anything still in that snapshot with the same text is not evidence from
+/// this click and is left out. A reused element whose text changed IS new.
+///
 /// The selector list is deliberately generic (class contains `toast`, ARIA
 /// live regions, `role=alert/status`) rather than a per-platform constant:
 /// those are the four conventions every component library uses, and a
@@ -1808,17 +1875,11 @@ pub fn publish_wait_script(selector: &str, text: &str) -> String {
 pub fn publish_verdict_script() -> String {
     format!(
         "{INSTALL_HELPERS} && (() => {{
-  const sel = '[class*=toast],[class*=Toast],[role=alert],[role=status],[aria-live=assertive],[aria-live=polite]';
+  const baseline = window.__hamunaPublishBaseline instanceof Map ? window.__hamunaPublishBaseline : null;
   const toasts = [];
-  for (const root of window.__hamunaRoots()) {{
-    let found;
-    try {{ found = root.querySelectorAll(sel); }} catch (e) {{ continue; }}
-    for (const el of found) {{
-      if (!window.__hamunaVisible(el)) continue;
-      const t = (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ');
-      if (!t || t.length > 200) continue;
-      if (toasts.indexOf(t) === -1) toasts.push(t);
-    }}
+  for (const [el, t] of window.__hamunaToastElements()) {{
+    if (baseline && baseline.has(el) && baseline.get(el) === t) continue;
+    if (toasts.indexOf(t) === -1) toasts.push(t);
   }}
   return {{ url: location.href, title: document.title || '', toasts }};
 }})()"
@@ -3492,7 +3553,7 @@ mod tests {
         // page that still has an older helper version never gets the new
         // functions, because the installer is skipped once the marker
         // matches — so the helpers and the version must move together.
-        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 7"));
+        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 8"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-cursor"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-ripple"));
     }
@@ -3542,6 +3603,25 @@ mod tests {
             // A Promise would serialize to `{}` — the scripts stay synchronous.
             assert!(!script.contains("await"), "{script}");
         }
+    }
+
+    /// 2026-12-20 实战：`--text "作品发布"` 命中了侧栏导航链接，点完跳到作品
+    /// 列表（= 成功的 URL 证据），页面上残留的「上传成功」toast 又满足成功词
+    /// 表 → CLI 报 accepted，视频其实停在草稿箱。三道根因各自钉一条：
+    /// 发布前拒绝非提交控件、点击前快照 toast、判词只认新 toast。
+    #[test]
+    fn publish_guards_navigation_targets_and_stale_toasts() {
+        let wait = publish_wait_script("", "作品发布");
+        let verdict = publish_verdict_script();
+        assert!(wait.contains("window.__hamunaSubmitProblem(el)"), "{wait}");
+        assert!(wait.contains("permanent: true"), "{wait}");
+        assert!(wait.contains("window.__hamunaPublishBaseline = base"), "{wait}");
+        assert!(verdict.contains("window.__hamunaPublishBaseline"), "{verdict}");
+        assert!(verdict.contains("baseline.has(el)"), "{verdict}");
+        // A navigation item is a link (or inside nav/header) — the helper has
+        // to say so for both tags and roles.
+        assert!(INSTALL_HELPERS.contains("return 'navigation link'"));
+        assert!(INSTALL_HELPERS.contains("role === 'menuitem'"));
     }
 
     /// The snapshot is the agent's action view: every actionable element must
@@ -3773,7 +3853,7 @@ mod tests {
     /// open longest.
     #[test]
     fn helpers_carry_the_role_engine_and_the_bumped_version_gate() {
-        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 7)"));
+        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 8)"));
         for name in [
             "__hamunaFindByRole",
             "__hamunaRoleName",

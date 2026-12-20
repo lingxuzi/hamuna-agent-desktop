@@ -312,6 +312,14 @@ pub struct BrowserRequest {
     /// URL is not known.
     #[serde(default)]
     pub success_url: String,
+    /// URL of the page right before the publish click (`publish-wait`'s
+    /// returned `url`).
+    ///
+    /// A move to `success_url` only proves this click did something if the
+    /// page was not already there. Without it, a control that merely links to
+    /// the work list satisfies the navigation check without publishing.
+    #[serde(default)]
+    pub start_url: String,
     /// Phrases in a toast that mean "this publish went out".
     ///
     /// Platform policy, so the caller supplies them: `成功` on Douyin, a
@@ -1510,6 +1518,26 @@ pub async fn browser_publish_wait_handler(
         match run_script(&label, &script).await {
             Ok(data) => {
                 let ready = data.get("ready").and_then(|v| v.as_bool()) == Some(true);
+                // A permanent refusal (the locator matched a navigation link,
+                // not a submit control) will never clear by waiting: return
+                // now so the caller reports "nothing was submitted" instead of
+                // burning the whole readiness timeout.
+                if data.get("permanent").and_then(|v| v.as_bool()) == Some(true) {
+                    return Json(
+                        serde_json::to_value(BrowserResponse::ok(
+                            serde_json::json!({
+                                "ready": false,
+                                "permanent": true,
+                                "blocked": data.get("blocked").cloned().unwrap_or(serde_json::Value::Null),
+                                "label": data.get("label").cloned().unwrap_or(serde_json::Value::Null),
+                                "url": data.get("url").cloned().unwrap_or(serde_json::Value::Null),
+                                "waitedMs": started.elapsed().as_millis() as u64,
+                            }),
+                            false,
+                        ))
+                        .unwrap_or_default(),
+                    );
+                }
                 if ready {
                     ready_passes += 1;
                     if let Some(l) = data.get("label").and_then(|v| v.as_str()) {
@@ -1594,6 +1622,22 @@ fn publish_verdict(navigated: bool, failed: bool, succeeded: bool) -> &'static s
     }
 }
 
+/// Did the click move the page to the platform's work list?
+///
+/// Requires that the page was NOT already on the work list before the click
+/// (`start_url` comes from `publish-wait`, read just before clicking). A
+/// navigation entry like 「作品发布」 links straight to the work list, so
+/// "the URL now contains success_url" alone would call that a publish.
+fn publish_navigated(url: &str, success_url: &str, start_url: &str) -> bool {
+    if success_url.is_empty() || !url.contains(success_url) {
+        return false;
+    }
+    if !start_url.is_empty() && start_url.contains(success_url) {
+        return false;
+    }
+    true
+}
+
 /// `POST /api/browser/publish-verdict` — read what the page says after a
 /// publish click.
 ///
@@ -1639,7 +1683,11 @@ pub async fn browser_publish_verdict_handler(
             // The URL is checked before the phrases: a navigation to the work
             // list is the strongest evidence there is, and it can land while a
             // stale success toast from an earlier action is still on screen.
-            let navigated = !input.success_url.is_empty() && url.contains(&input.success_url);
+            // `start_url` keeps a link that merely opens the work list from
+            // counting as a publish. Stale toasts are already filtered out by
+            // `publish_verdict_script` (it drops anything in the pre-click
+            // baseline snapshot).
+            let navigated = publish_navigated(&url, &input.success_url, &input.start_url);
             let joined = toasts.join(" | ");
             let failed = !input.failure_phrases.is_empty()
                 && input
@@ -3164,7 +3212,8 @@ pub async fn request_browser_new_tab(owner_tab_id: &str, url: &str) -> Result<()
 mod tests {
     use super::has_landed;
     use super::{
-        default_download_relative, download_referer, parse_download_url, publish_verdict,
+        default_download_relative, download_referer, parse_download_url, publish_navigated,
+        publish_verdict,
         resolve_engine_name, search_engine_for, search_engine_names, MAX_UPLOAD_BYTES,
         MAX_VIDEO_UPLOAD_BYTES, SEARCH_ENGINES,
     };
@@ -3246,6 +3295,33 @@ mod tests {
         assert_eq!(publish_verdict(true, true, true), "success");
         // Nothing said anything — that is a real answer, not a success.
         assert_eq!(publish_verdict(false, false, false), "unverified");
+        // Reachability: moving from the upload page to the work list is
+        // evidence; plain substring still works when the caller gave no
+        // start_url (older server).
+        assert!(publish_navigated(
+            "https://creator.douyin.com/creator-micro/content/manage",
+            "/content/manage",
+            "https://creator.douyin.com/creator-micro/content/upload",
+        ));
+        assert!(publish_navigated(
+            "https://creator.douyin.com/creator-micro/content/manage",
+            "/content/manage",
+            "",
+        ));
+        // Already on the work list before the click: being there now says
+        // nothing (2026-12-20: a clicked nav link「作品发布」landed here and
+        // read as a successful publish).
+        assert!(!publish_navigated(
+            "https://creator.douyin.com/creator-micro/content/manage",
+            "/content/manage",
+            "https://creator.douyin.com/creator-micro/content/manage",
+        ));
+        assert!(!publish_navigated(
+            "https://creator.douyin.com/creator-micro/content/upload",
+            "/content/manage",
+            "https://creator.douyin.com/creator-micro/content/upload",
+        ));
+        assert!(!publish_navigated("https://example.com", "", ""));
     }
 
     /// The click verdict must distinguish "nothing changed" from "could not

@@ -314,9 +314,12 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     loginWallMarkers: ['扫码登录', '二维码', '登录后可发布'],
     // 点「发布」之后的分叉。抖音的失败是**一个 toast、不跳页**，所以在只看
     // URL 变化的口径下它和成功一模一样 —— 这两个词表就是把那个洞补上。
-    // 词表来自 Easel 的抖音发布实现（真机跑出来的话术），不是猜的。
+    // 失败词表来自 Easel 的抖音发布实现（真机跑出来的话术），不是猜的。
     publishVerdict: {
-      successPhrases: ['成功'],
+      // 原来写的是裸「成功」：上传阶段留下的「上传成功」toast 也含这两个字，
+      // 2026-12-20 发布点击没生效时它把 verdict 判成 success。成功主要靠跳转到
+      // 作品列表；词表只认明确的「发布成功」。
+      successPhrases: ['发布成功'],
       failurePhrases: ['失败', '错误', '不能', '不支持', '请先', '请选择', '请上传'],
     },
     // 抖音**没有独立的达人榜页** —— 「对标账号」是搜索页筛选面板里的一个维度

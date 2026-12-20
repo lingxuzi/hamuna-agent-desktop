@@ -468,7 +468,12 @@ describe('browser publish', () => {
     // 就绪探测。发布前必须先等到按钮真的能接点击 —— 否则那次点击会被页面忽略。
     managementApi.mockResolvedValueOnce({
       ok: true,
-      data: { ready: true, waitedMs: 1200, label: '发布' },
+      data: {
+        ready: true,
+        waitedMs: 1200,
+        label: '发布',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+      },
     });
     managementApi.mockResolvedValueOnce({
       ok: true,
@@ -628,8 +633,45 @@ describe('browser publish', () => {
     expect(path).toBe('/api/browser/publish-verdict');
     expect(method).toBe('POST');
     expect(body.success_url).toContain('content/manage');
-    expect(body.success_phrases).toContain('成功');
+    // 裸「成功」会命中上传阶段留下的「上传成功」toast（2026-12-20 误报），
+    // 只认明确的发布成功文案。
+    expect(body.success_phrases).toContain('发布成功');
+    expect(body.success_phrases).not.toContain('成功');
+    // 点击前页面在 upload 页 —— 判词只认「从别处跳进作品列表」，不是本来就在。
+    expect(body.start_url).toContain('content/upload');
     expect(body.failure_phrases).toContain('请上传');
+  });
+
+  it('命中的不是提交控件（导航链接）—— 不等、不点，直接报「什么都没提交」', async () => {
+    // 2026-12-20 实战：--text "作品发布" 点到侧栏导航，跳到作品列表 (=成功
+    // URL) 且页面残留「上传成功」toast，CLI 报 accepted，视频停在草稿箱。
+    // 就绪探测现在会识别「非提交控件」并立即返回 permanent。
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        ready: false,
+        permanent: true,
+        blocked: 'not a submit control (navigation link)',
+        waitedMs: 5,
+      },
+    });
+    const res = await handleBrowserPublish({ platform: 'douyin', text: '作品发布' });
+    expect(res.success).toBe(false);
+    expect(String(res.error)).toContain('not a publish button');
+    expect(String(res.error)).toContain('Nothing was submitted');
+    expect(String(res.recoveryHint?.message)).toContain('作品发布');
+    // state + 就绪探测；点击与判词都不能发生。
+    expect(managementApi).toHaveBeenCalledTimes(2);
+    expect(managementApi.mock.calls.map((c) => c[0])).not.toContain('/api/browser/click');
   });
 
   it('什么都没说（不跳页、无 toast）时是 unverified，不是成功', async () => {
@@ -868,7 +910,12 @@ describe('browser publish · 运营工作区合规闸门（G136）', () => {
     });
     managementApi.mockResolvedValueOnce({
       ok: true,
-      data: { ready: true, waitedMs: 1200, label: '发布' },
+      data: {
+        ready: true,
+        waitedMs: 1200,
+        label: '发布',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+      },
     });
     managementApi.mockResolvedValueOnce({
       ok: true,

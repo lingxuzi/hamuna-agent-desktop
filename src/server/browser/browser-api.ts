@@ -103,6 +103,11 @@ export interface BrowserActionPayload {
   match?: string;
   /** URL substring that proves a publish landed (only `publish-verdict`). */
   successUrl?: string;
+  /**
+   * URL of the page right before the publish click (from `publish-wait`).
+   * A move to `successUrl` only counts if the page was not already there.
+   */
+  startUrl?: string;
   /** Toast phrases meaning "the publish went out" (only `publish-verdict`). */
   successPhrases?: string[];
   /** Toast phrases meaning "the platform refused it" (only `publish-verdict`). */
@@ -309,6 +314,9 @@ async function callBrowser(
     // empty case is forwarded rather than dropped.
     if (method === 'POST' && typeof payload.successUrl === 'string' && payload.successUrl) {
       body.success_url = payload.successUrl;
+    }
+    if (method === 'POST' && typeof payload.startUrl === 'string' && payload.startUrl) {
+      body.start_url = payload.startUrl;
     }
     if (method === 'POST' && Array.isArray(payload.successPhrases)) {
       body.success_phrases = payload.successPhrases.filter(
@@ -1153,6 +1161,20 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
   if (waitData.ready !== true) {
     const blocked = typeof waitData.blocked === 'string' ? waitData.blocked : 'unknown';
     const waited = typeof waitData.waitedMs === 'number' ? Math.round(waitData.waitedMs / 1000) : 0;
+    // The locator matched something that can never be the submit button
+    // (e.g. the 作品发布 navigation link). Waiting cannot fix that, and
+    // clicking it would land on the work list with nothing submitted.
+    if (waitData.permanent === true) {
+      return {
+        success: false,
+        error: `The target is not a publish button (${blocked}). Nothing was submitted.`,
+        recoveryHint: {
+          recoveryCommand: 'hamuna browser read',
+          message:
+            'Target the submit button itself (on Douyin it is labeled 发布), not a navigation entry such as 作品发布 — clicking that only opens the work list and publishes nothing.',
+        },
+      };
+    }
     return {
       success: false,
       // Nothing was clicked, so nothing was submitted. Say that explicitly —
@@ -1186,6 +1208,9 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
       sessionId: payload.sessionId,
       workspace: payload.workspace,
       successUrl: spec.workListUrl ?? '',
+      // URL from the readiness probe, taken just before the click — the
+      // verdict only counts a move INTO the work list, not being there already.
+      startUrl: typeof waitData.url === 'string' ? waitData.url : '',
       successPhrases: verdictPhrases ? [...verdictPhrases.successPhrases] : [],
       failurePhrases: verdictPhrases ? [...verdictPhrases.failurePhrases] : [],
     },
