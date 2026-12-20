@@ -45,6 +45,7 @@ import { isSinoColdStart, shouldAutoOpenSinoWizard } from '@/components/ops/sino
 import { syncSinoDailyReviewTask } from '@/components/ops/sinoDailyReviewClient';
 import { syncSinoAutoRunTask } from '@/components/ops/sinoAutoRunClient';
 import { syncSinoCommentScanTask } from '@/components/ops/sinoCommentScanClient';
+import { syncSinoRuleCheckTask } from '@/components/ops/sinoRuleCheckClient';
 import { isProfileFilled, USER_PROFILE_PATH } from '@/components/ops/userProfile';
 import { readOpsSettings, readOpsState } from '@/components/ops/useOpsState';
 import { useTabState, useTabActive } from '@/context/TabContext';
@@ -317,6 +318,26 @@ async function syncSinoCommentScanOnce(
     console.error('[Chat] Failed to sync sino-comment-scan task:', err);
   }
 }
+
+/**
+ * 本次运行里已经 ensure 过 `sino-rule-check` 的工作区。
+ *
+ * 这条任务没有开关，键里不带设置值：一个工作区成功建过一次就不再打 IPC。
+ */
+const SINO_RULE_CHECK_SYNCED = new Set<string>();
+
+async function ensureSinoRuleCheckOnce(agentDir: string): Promise<void> {
+  const key = normalizeWorkspacePathIdentity(agentDir);
+  if (SINO_RULE_CHECK_SYNCED.has(key)) return;
+  SINO_RULE_CHECK_SYNCED.add(key);
+  try {
+    await syncSinoRuleCheckTask(agentDir);
+  } catch (err) {
+    SINO_RULE_CHECK_SYNCED.delete(key);
+    console.error('[Chat] Failed to sync sino-rule-check task:', err);
+  }
+}
+
 // Lazy load IntroductionOverlay for empty session welcome content
 const LazyIntroductionOverlay = lazy(() => import('@/components/IntroductionOverlay'));
 // Terminal chrome now uses CSS tokens that auto-switch with light/dark theme.
@@ -1081,6 +1102,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
         void syncSinoAutoRunOnce(agentDir, settings);
         void ensureSinoDailyReviewOnce(agentDir, settings);
         void syncSinoCommentScanOnce(agentDir, settings, readChatProvider());
+        void ensureSinoRuleCheckOnce(agentDir);
       } catch (err) {
         // 设置读不出来 = 不知道这个工作区该不该跑。不猜，留给下次挂载重试。
         console.error('[Chat] Failed to read ops settings:', err);

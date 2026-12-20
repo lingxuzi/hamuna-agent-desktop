@@ -7,6 +7,10 @@ import {
   SINO_DAILY_REVIEW_CRON,
   SINO_DAILY_REVIEW_PROMPT,
   SINO_DAILY_REVIEW_TASK_NAME,
+  SINO_RULE_CHECK_CRON,
+  SINO_RULE_CHECK_PROMPT,
+  SINO_RULE_CHECK_SPEC,
+  SINO_RULE_CHECK_TASK_NAME,
   buildSinoDailyReviewConfig,
   findSinoDailyReviewTask,
 } from './sinoDailyReview';
@@ -101,5 +105,20 @@ describe('sino-auto-run 与复盘的时序', () => {
 
   it('两条任务名字不同 —— 同名会被判重逻辑认成同一条', () => {
     expect(SINO_AUTO_RUN_TASK_NAME).not.toBe(SINO_DAILY_REVIEW_TASK_NAME);
+  });
+});
+
+describe('sino-rule-check 平台规则回读', () => {
+  it('每月 1 日 09:00 跑一次（约 30 天），名字与其它常驻任务不撞', () => {
+    expect(SINO_RULE_CHECK_CRON).toBe('0 9 1 * *');
+    expect(SINO_RULE_CHECK_TASK_NAME).toBe('sino-rule-check');
+    expect(SINO_RULE_CHECK_TASK_NAME).not.toBe(SINO_DAILY_REVIEW_TASK_NAME);
+    expect(SINO_RULE_CHECK_TASK_NAME).not.toBe(SINO_AUTO_RUN_TASK_NAME);
+  });
+
+  it('提示词只指路到 compliance-gate.md 的「规则来源回读」一节', () => {
+    expect(SINO_RULE_CHECK_PROMPT).toContain('ops-produce/references/compliance-gate.md');
+    expect(SINO_RULE_CHECK_PROMPT).toContain('规则来源回读');
+    expect(SINO_RULE_CHECK_SPEC.prompt).toBe(SINO_RULE_CHECK_PROMPT);
   });
 });

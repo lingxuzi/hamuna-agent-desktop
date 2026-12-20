@@ -297,6 +297,8 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 
 **自动运营同样由 App 建任务**：运营面板设置里「自动运营」（`settings.autoRun`）打开时，App 建 `sino-auto-run`（每天 10:30，排在复盘之后），prompt 指向 `ops-pipeline` 的「无人值守完整一轮」一节 —— 按它从 `ops-signal` 一路做到 `ops-publish`（发布那步仍要设置页该平台开了「允许自动发布」，`autoRun` 不放开它）。关掉开关任务就停；这条任务由 App 建，不归 Agent 建。
 
+**平台规则回读也是 App 建的任务**：`sino-rule-check`（每月 1 日 09:00，约 30 天，常驻没有开关），prompt 指向 `ops-produce/references/compliance-gate.md` 的「规则来源回读」一节 —— 逐行回读来源表里的平台规则 URL，有变更就更新合规规则。它由 App 建，不归 Agent 建。
+
 **闭环**：复盘的结论回流成 `rules`，下轮选题时先读 `rules` 再定角度。这是四段之所以是一段循环、而不是四个抽屉的原因。
 
 但闭环不是继承：**规则会过期。** 依据超过 30 天就是过期的（`hamuna ops list rule --json` 里看 `freshness`）。过期的规则说的那是那批数据，不是现在这批——下一轮要么用新数据重新验证（验证通过就更新 `--sampledAt`），要么就别拿它当筛选条件。

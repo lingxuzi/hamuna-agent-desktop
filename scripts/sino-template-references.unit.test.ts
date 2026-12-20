@@ -4907,3 +4907,21 @@ describe('G133 七平台最新违规规范调研落地（2026-12-20）', () => {
     expect(profiles).toContain('违规条款（限流 / 封号 / 法律风险）以 `compliance-gate.md` 的对应平台节为准');
   });
 });
+
+describe('G134 平台规则来源每 30 天回读提醒（2026-12-20）', () => {
+  it('compliance-gate.md 有「规则来源回读」一节，写清变更 / 未变 / 打不开三条分支', () => {
+    const gate = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/compliance-gate.md'), 'utf8');
+    expect(gate).toContain('## 规则来源回读');
+    expect(gate).toContain('sino-rule-check');
+    expect(gate).toContain('**没变**');
+    expect(gate).toContain('**变了**');
+    expect(gate).toContain('**页面打不开 / 要登录 / 已迁移**');
+    expect(gate).toContain('建议同步回模板仓库');
+  });
+  it('sino 根 CLAUDE.md 记录 sino-rule-check 是 App 建的常驻任务，不归 Agent 建', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('`sino-rule-check`');
+    expect(claude).toContain('「规则来源回读」一节');
+    expect(claude).toContain('它由 App 建，不归 Agent 建');
+  });
+});

@@ -1,7 +1,7 @@
-// sino 工作区的两条常驻定时任务的名字 / 时刻 / 提示词。
+// sino 工作区的常驻定时任务的名字 / 时刻 / 提示词。
 //
 // 骨架（判重、时区、建了就启动）在 `sinoCronTasks.ts`，接线在 `sinoTaskEnsure.ts`。
-// 这里只有「这两条任务分别是什么」。
+// 这里只有「这几条任务分别是什么」。
 
 import type { CronSchedule, CronTask, CronTaskConfig } from '@/types/cronTask';
 import { findTaskByName, buildTaskConfig, type SinoTaskSpec } from './sinoCronTasks';
@@ -63,6 +63,23 @@ export const SINO_COMMENT_SCAN_SPEC: SinoTaskSpec = {
 export function commentScanSchedule(intervalHours: number): CronSchedule {
   return { kind: 'every', minutes: Math.max(1, Math.round(intervalHours)) * 60 };
 }
+
+/**
+ * 平台规则回读。无开关、常驻：合规规则是动态文档，来源表超过 30 天就该重核一次。
+ *
+ * 每月 1 日 09:00（约 30 天）跑一次，prompt 指向 `compliance-gate.md` 的
+ * 「规则来源回读」一节 —— 正文留在文档里，模板升级时跟着同步。
+ */
+export const SINO_RULE_CHECK_TASK_NAME = 'sino-rule-check';
+export const SINO_RULE_CHECK_CRON = '0 9 1 * *';
+export const SINO_RULE_CHECK_PROMPT =
+  '读 .claude/skills/ops-produce/references/compliance-gate.md 的「规则来源回读」一节，按它执行。';
+
+export const SINO_RULE_CHECK_SPEC: SinoTaskSpec = {
+  name: SINO_RULE_CHECK_TASK_NAME,
+  cron: SINO_RULE_CHECK_CRON,
+  prompt: SINO_RULE_CHECK_PROMPT,
+};
 
 /** 保留给既有调用方与测试的薄包装。 */
 export function findSinoDailyReviewTask(tasks: CronTask[]): CronTask | undefined {

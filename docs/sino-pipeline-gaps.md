@@ -137,6 +137,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `script-writing-studio/references/06-core-format.md` / `04-ai-video-storyboard.md` | **G131** 一条无人值守缺口：`06-core-format.md:274`「发现图号混用时先修正或提示用户确认」是 G129 已补的 `06-seedance2-adapter.md:94` 同句镜像漏补；`04-ai-video-storyboard.md:55`「等按能力门停下报人」与同文件 :53（G118 已补）同段漏补。✅ 已闭合（2026-12-20），详见文末 G131 条目。 |
 | 横切 · 内容制作 SOP | `ops-direction/references/cover-skeleton.md` / `ops-direction/SKILL.md` / `ops-produce/SKILL.md` / `visual-director.md` / `cover-design.md` / `ops-benchmark-analysis/SKILL.md` / `ops-pipeline/SKILL.md` / `rules/05-OPS.md` / `rules/03-USER.md` / `CLAUDE.md` | **G132** 账号封面骨架：冷启动确认并存档账号级唯一视觉权威（`ops/cover-system/spec.md` + 各画幅 `skeleton-*.png` + 台账 `自有封面骨架` 指针 rule）；制作任何封面 / 首图前先检测骨架（不看 freshness），缺失走重新设计（有人确认，无人值守停 `draft`）；对标封面规范降级为参考。✅ 已闭合（2026-12-20），详见文末 G132 条目。 |
 | 横切 · 内容制作 SOP | `ops-produce/references/compliance-gate.md` / `ops-topic/SKILL.md` / `ops-topic/references/candidate-batch.md` / `ops-produce/SKILL.md` / `ops-publish/references/publish-gates.md` / `ops-produce/references/platform-profiles.md` | **G133** 违规避免规范不完备：7 平台只有小红书 / 抖音两节特化，快手 / 视频号 / B站 / 知乎 / 公众号只有 `platform-profiles` 一行「禁忌」；AIGC 标识只有 `publish-gates` 一行「部分平台要求标注」；选题合规门没有同源判据；无违规后处置。✅ 已闭合（2026-12-20），详见文末 G133 条目。 |
+| 横切 · 内容制作 SOP | `ops-produce/references/compliance-gate.md` / `sinoDailyReview.ts` / `sinoRuleCheckClient.ts` / `Chat.tsx` / `CLAUDE.md` | **G134** 平台规则来源表没有定期回读：平台规则是动态文档，G133 调研当天写死的版本日期会静默过期，没有人按 30 天重核。App 建常驻任务 `sino-rule-check`（每月 1 日 09:00，约 30 天，无开关），prompt 指向 `compliance-gate.md`「规则来源回读」一节（没变 / 变了 / 打不开三条分支）。✅ 已闭合（2026-12-20），详见文末 G134 条目。 |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
 | 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
@@ -5176,3 +5177,21 @@ video-canvas 的四处静默失败点不许被写松、
 - 测试：`scripts/sino-template-references.unit.test.ts` 新增 G133 describe（2 个用例，覆盖 7 平台节 / 来源表 / AIGC 标识 / 一票否决 / 三阶段同源）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` 334/334 通过。
 
 **残留**：平台规则是动态文档（快手 / B站 / 公众号 / 视频号未标明确版本日期），下一轮调研时按来源表回读更新；`content-guard.mjs` 仍是出站敏感信息机器闸门，违禁词 / 限流词未做机器词表（靠合规关人读 + 平台特化节）。
+
+### G134 · 平台规则来源每 30 天回读提醒（`sino-rule-check`） ✅ 已闭合（2026-12-20）
+
+**用户原话**：「好」（回应「要不要我下一轮把平台规则回读做成一条定时提醒（比如每 30 天核对一次来源表 URL 是否变更）？」）。
+
+**为什么**：
+- G133 的来源表记的是 2026-12-20 调研当天的平台版本；平台规则是动态文档，超过 30 天没人回读，表里的版本日期和条款就会静默过期，合规关仍按旧条款放行。
+- 台账规则有 30 天 `freshness` 机制，`compliance-gate.md` 的来源表没有对应的定期回读触发点。
+
+**落点**：
+- `src/renderer/components/ops/sinoDailyReview.ts`：新增 `SINO_RULE_CHECK_TASK_NAME = 'sino-rule-check'`、`SINO_RULE_CHECK_CRON = '0 9 1 * *'`（每月 1 日 09:00，约 30 天）、prompt 指向 `ops-produce/references/compliance-gate.md` 的「规则来源回读」一节。
+- `src/renderer/components/ops/sinoRuleCheckClient.ts`：常驻任务接线（无开关，进入 sino 工作区就幂等 ensure）。
+- `src/renderer/pages/Chat.tsx`：`ensureSinoRuleCheckOnce` 模块级守卫 + 挂载时与另外三条常驻任务一起调用。
+- `agent-templates/sino/.claude/skills/ops-produce/references/compliance-gate.md`：来源表后新增「规则来源回读」一节（逐行打开 URL 比对版本 / 日期；没变只记 memory；变了更新表与特化节并提醒同步回模板仓库；打不开记「未核对 + 原因」不猜）。
+- `agent-templates/sino/CLAUDE.md`：记录 `sino-rule-check` 是 App 建的常驻任务、不归 Agent 建。
+- 测试：`src/renderer/components/ops/sinoDailyReview.test.ts` 新增 rule-check 两个用例；`scripts/sino-template-references.unit.test.ts` 新增 G134 describe（2 个用例）；两个文件 347/347 通过。
+
+**残留**：模板仓库与工作区副本不自动同步 —— 工作区里改了规则只在汇报里提醒「同步回模板仓库」，回流仍靠人；任务真机触发未验（与另外三条常驻任务同一路径，首次触发要等到下个月 1 日）。
