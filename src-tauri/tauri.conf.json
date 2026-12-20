@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5179",
-    "beforeDevCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && npm run build:server && npm run build:bridge && npm run dev:web",
+    "beforeDevCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && npm run build:server && npm run build:bridge && npm run build:cli && npm run dev:web",
     "beforeBuildCommand": "node scripts/ensure_cuse_stub.mjs && node scripts/ensure_ffmpeg.mjs && npm run build:web && npm run build:server && npm run build:bridge && npm run build:cli"
   },
   "app": {
