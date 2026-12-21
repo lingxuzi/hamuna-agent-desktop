@@ -43,8 +43,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 8) {
-    window.__hamunaAgentHelpers = 8;
+  if (window.__hamunaAgentHelpers !== 9) {
+    window.__hamunaAgentHelpers = 9;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -1068,6 +1068,7 @@ const INSTALL_HELPERS: &str = r#"
     window.__hamunaToastElements = __hamunaToastElements;
     window.__hamunaSubmitProblem = __hamunaSubmitProblem;
     window.__hamunaRoots = __hamunaRoots;
+    window.__hamunaShadowRoot = __hamunaShadowRoot;
     window.__hamunaCssPathDeep = __hamunaCssPathDeep;
     window.__hamunaVisible = __hamunaVisible;
     window.__hamunaLabel = __hamunaLabel;
@@ -2220,7 +2221,7 @@ pub fn snapshot_script(full_page: bool, root: &str) -> String {
 
     const childSuppress = suppress || interactive || /^h[1-6]$/.test(tag);
 
-    const shadow = __hamunaShadowRoot(el);
+    const shadow = window.__hamunaShadowRoot(el);
     if (shadow) {{
       for (const c of shadow.children) walk(c, childSuppress);
     }}
@@ -3562,13 +3563,25 @@ mod tests {
     }
 
     #[test]
+    fn snapshot_uses_the_exported_shadow_root_helper() {
+        // The installer's helpers are locals inside its IIFE; only what is
+        // assigned to `window.` survives into the next script. Snapshot called
+        // bare `__hamunaShadowRoot` and every snapshot threw "Can't find
+        // variable: __hamunaShadowRoot" on a real page (2026-12-22).
+        assert!(INSTALL_HELPERS.contains("window.__hamunaShadowRoot = __hamunaShadowRoot;"));
+        let script = snapshot_script(false, "");
+        assert!(script.contains("window.__hamunaShadowRoot("), "{script}");
+        assert!(!script.contains("const shadow = __hamunaShadowRoot("), "{script}");
+    }
+
+    #[test]
     fn action_visuals_ride_the_helper_version() {
         // The pointer + ripple replaced the old flash-only outline, and the
         // keyboard / hover / double-click helpers were added on top of it. A
         // page that still has an older helper version never gets the new
         // functions, because the installer is skipped once the marker
         // matches — so the helpers and the version must move together.
-        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 8"));
+        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 9"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-cursor"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-ripple"));
     }
@@ -3868,7 +3881,7 @@ mod tests {
     /// open longest.
     #[test]
     fn helpers_carry_the_role_engine_and_the_bumped_version_gate() {
-        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 8)"));
+        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 9)"));
         for name in [
             "__hamunaFindByRole",
             "__hamunaRoleName",
