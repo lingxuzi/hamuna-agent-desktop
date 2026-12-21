@@ -22,6 +22,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const repoRoot = process.cwd();
 const script = join(repoRoot, 'scripts/prepare_agent_templates.mjs');
 const tauriConf = JSON.parse(readFileSync(join(repoRoot, 'src-tauri/tauri.conf.json'), 'utf8')) as {
+  build: { beforeBuildCommand: string; beforeDevCommand: string };
   bundle: { resources: Record<string, string> };
 };
 
@@ -77,6 +78,18 @@ function runStaging(srcRoot: string, destRoot: string, bundleResourceDir?: strin
 }
 
 describe('随包 Agent 模板的打包', () => {
+  it('tauri build / dev 前都会重新暂存模板 —— 构建入口漏调会打进去上一轮的旧模板', () => {
+    // 暂存目录是 gitignored 的，构建入口不跑 prepare 脚本时，安装包里的
+    // resources/agent-templates/ 是上一次手动暂存的快照（或根本不存在）——
+    // 升级包于是带着旧版 sino 规范，而运行时 template_sync 再勤也只能同步到旧内容。
+    for (const [key, command] of [
+      ['beforeBuildCommand', tauriConf.build.beforeBuildCommand],
+      ['beforeDevCommand', tauriConf.build.beforeDevCommand],
+    ] as const) {
+      expect(command, key).toContain('node scripts/prepare_agent_templates.mjs');
+    }
+  });
+
   it('tauri.conf.json 的模板条目与 agent-templates/ 下的目录一一对应', () => {
     const onDisk = readdirSync(join(repoRoot, 'agent-templates'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())

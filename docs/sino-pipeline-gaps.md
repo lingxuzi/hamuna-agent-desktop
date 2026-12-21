@@ -3119,6 +3119,14 @@ CLI 录。补面板是下一步，不是遗漏。
 `[template-sync] startup sweep converged N workspace(s)`；本机用 lib 测试验证了选择逻辑与
 收敛本身，没有走完整安装→启动链路。`bench-find` 默认值（G36 的遗留）仍未改。
 
+**补记（2026-12-21）· 打包输入也是同一条链**：核对「Windows 升级后模板是否到最新」时发现
+`scripts/prepare_agent_templates.mjs` 没被任何构建入口调用（只有单测在跑它）。暂存目录
+`src-tauri/resources/agent-templates/` gitignored，构建不跑它就打到上一轮手动暂存的快照 —— 
+运行时收敛再勤也只能收敛到旧内容。已把 `node scripts/prepare_agent_templates.mjs` 前置进
+`src-tauri/tauri.conf.json` 的 `beforeDevCommand` / `beforeBuildCommand`（macOS 脚本、Windows
+脚本、CI 的 `tauri build` 与 `tauri dev` 都走这两个 hook），`agent-templates-packaging.unit.test.ts`
+加断言钉住两个 hook 都含这条命令。运行时收敛链路不变。
+
 ---
 
 ### G38 · 对标只拆「他做了什么」，没有「他相信什么」 🚧 进行中（2026-12-11，文档 + 契约测试已落，真跑未验）
