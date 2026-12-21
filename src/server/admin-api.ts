@@ -2274,8 +2274,8 @@ Commands:
                              with a selector that click / fill / upload accept
   net --match <substr>       The requests the page itself fetched, and their
                              bodies one at a time via --index <n>
-  bench-find <keyword>       对标账号候选：搜达人 → 粉丝 top3 → 逐个开主页
-                             → 算「最近 10 条作品点赞均值」。只读，不写台账；
+  bench-find <keyword>       对标账号候选：搜爆款作品 → 按作品点赞找作者
+                             → 开作者主页筛同量级 → 算「最近 10 条作品点赞均值」。只读，不写台账；
                              读的是渲染后的 DOM（带工作区登录态），不直连平台
                              API，所以不会被接口限流
 
@@ -2301,11 +2301,11 @@ Options:
                              hamuna_files/temp/captcha-<ts>.png)
   --password-stdin           Read the password from stdin (for 'login')
   --session <id>             Target a specific Chat session's browser
-  --top-fans <n>             bench-find: 取粉丝前几名（默认 3）
+  --top-fans <n>             bench-find: 爆款作品作者里取前几名（默认 3）
   --min-followers <n>        bench-find: 粉丝数下限（默认 1000000）
   --max-followers <n>        bench-find: 粉丝数上限（默认 0 = 不设上限）
   --target-followers <n>     bench-find: 目标粉丝数；传了按离它最近排序取 topN（默认 0 = 按粉丝降序）
-  --min-likes <n>            bench-find: 最近 N 条点赞均值门槛（默认 500）
+  --min-likes <n>            bench-find: 爆款作品点赞下限 & 最近 N 条点赞均值门槛（默认 500）
   --sample-size <n>          bench-find: 算均值的作品条数（默认 10）
   --all                      snapshot: include off-screen nodes (costlier)
   --file <path>              script: read the script from this file

@@ -18,7 +18,10 @@ import {
   browserActionForRoute,
   parseCount,
   cardsFromEval,
-  usersFromEval,
+  benchSearchUrl,
+  worksFromSearchEval,
+  hotWorkAuthorsFromWorks,
+  profileHeaderFromEval,
   pickTopByFollowers,
   profileWalkDecision,
   usableProfileSampleCount,
@@ -1840,7 +1843,7 @@ describe('hamuna CLI browser bench-find', () => {
     expect(benchSection).toContain("callApi('browser/navigate'");
     expect(benchSection).toContain("callApi('browser/eval'");
     expect(benchSection).toContain("callApi('browser/scroll'");
-    expect(benchSection).toContain("callApi('browser/click'");
+    expect(benchSection).not.toContain("callApi('browser/click'");
   });
 });
 
@@ -1945,93 +1948,111 @@ describe('hamuna CLI DOM 作品卡', () => {
   });
 });
 
-describe('hamuna CLI DOM 搜索达人卡', () => {
-  // 真实搜索结果页的卡内文字：统计行把抖音号和获赞数连在一起，昵称单独一行。
-  const RAW = [
-    {
-      userId: 'MS4wLjABAAAAdZIZXTMudi1CZufPA6-QEhfgMqsiCXpdM2rlKqdYGkfaRa2HsYeBBpaXLOK0yM7T',
-      lines: ['野生菌', '关注', '抖音号: Kacajun78.1万获赞5.3万粉丝'],
-    },
-    {
-      userId: 'MS4wLjABAAAAT61GAZ21aaxvZbv-SaK-_pamlxcf8opO29HjrcIuIYU3OQOccXutORYosdsTFVPI',
-      lines: ['小刚野生菌严选店', '抖音号: shunlongxian629.7万获赞163.7万粉丝'],
-    },
-  ];
+describe('hamuna CLI 爆款作品 → 作者（bench-find 发现链条）', () => {
+  const DY_USER = 'MS4wLjABAAAAdZIZXTMudi1CZufPA6-QEhfgMqsiCXpdM2rlKqdYGkfaRa2HsYeBBpaXLOK0yM7T';
+  const XHS_ID = '5abc6f17e8ac2b109179dfdf';
+  const NOTE = '65f0a1b2c3d4e5f6a7b8c9d0';
 
-  it('reads nickname and followers from the rendered card', () => {
-    const users = usersFromEval(RAW);
-    expect(users.map((u) => u.nickname)).toEqual(['野生菌', '小刚野生菌严选店']);
-    expect(users.map((u) => u.followerCount)).toEqual([53000, 1637000]);
-    expect(users[0]!.userId.startsWith('MS4w')).toBe(true);
+  it('searches works, not user cards', () => {
+    expect(benchSearchUrl('douyin', '露营')).toBe(
+      `https://www.douyin.com/search/${encodeURIComponent('露营')}?type=video`,
+    );
+    expect(benchSearchUrl('xiaohongshu', '露营')).toContain('search_result?keyword=');
   });
 
-  it('does not count the 关注 button as a nickname', () => {
-    const [user] = usersFromEval([{ ...RAW[0], lines: ['关注', '野生菌', '1万获赞5.3万粉丝'] }]);
-    expect(user!.nickname).toBe('野生菌');
+  it('parses douyin search work cards with their author', () => {
+    const works = worksFromSearchEval([
+      {
+        id: '7300000000000000001',
+        lines: ['1.2万', '露营第一课', '露营老张'],
+        userId: DY_USER,
+        nickname: '露营老张',
+      },
+      { id: '7300000000000000002', lines: ['520', '装备清单'], userId: DY_USER, nickname: '露营老张' },
+      { id: 'bad', lines: ['1万'], userId: DY_USER, nickname: 'x' },
+      { id: '7300000000000000003', lines: ['1万'], userId: 'nope', nickname: 'x' },
+    ]);
+    expect(works).toHaveLength(2);
+    expect(works[0]).toMatchObject({
+      awemeId: '7300000000000000001',
+      likes: 12000,
+      userId: DY_USER,
+      authorName: '露营老张',
+    });
   });
 
-  it('returns no users for an unrendered or blocked page', () => {
-    expect(usersFromEval(null)).toEqual([]);
-    expect(usersFromEval([{ userId: 'nope', lines: ['关注'] }])).toEqual([]);
+  it('parses xhs search work cards with author and likes', () => {
+    const works = worksFromSearchEval(
+      [
+        { id: NOTE, likesText: '1.2万', title: '露营装备清单', userId: XHS_ID, nickname: '老张' },
+        { id: NOTE, likesText: '5', title: '重复', userId: XHS_ID, nickname: '老张' },
+        {
+          id: '65f0a1b2c3d4e5f6a7b8c9d1',
+          likesText: '赞',
+          title: '零赞',
+          userId: 'bad',
+          nickname: 'x',
+        },
+      ],
+      'xiaohongshu',
+    );
+    expect(works).toHaveLength(1);
+    expect(works[0]).toMatchObject({
+      awemeId: NOTE,
+      likes: 12000,
+      userId: XHS_ID,
+      authorName: '老张',
+    });
   });
 
-  it('does not let the douyin id inflate the likes number', () => {
-    // `抖音号: Kacajun78` + `1万获赞` 粘一起时，获赞数不可信；粉丝数才是干净的。
-    const [user] = usersFromEval(RAW);
-    expect(user!.followerCount).toBe(53000);
+  it('filters works by likes, orders authors by hottest work, dedupes authors', () => {
+    const works = [
+      { awemeId: '1', pinned: false, likes: 300, title: '低', userId: 'a', authorName: 'A' },
+      { awemeId: '2', pinned: false, likes: 5000, title: 'B爆款', userId: 'b', authorName: 'B' },
+      { awemeId: '3', pinned: false, likes: 2000, title: 'A爆款', userId: 'a', authorName: 'A' },
+      { awemeId: '4', pinned: false, likes: null, title: '未知', userId: 'c', authorName: 'C' },
+      { awemeId: '5', pinned: false, likes: 9000, title: 'B更爆', userId: 'b', authorName: 'B' },
+    ];
+    const out = hotWorkAuthorsFromWorks(works, 500);
+    expect(out.rawWorks).toBe(5);
+    expect(out.belowLikes).toBe(2);
+    expect(out.authors).toEqual([
+      { userId: 'b', nickname: 'B', topWorkLikes: 9000, hotWorks: 2, sampleTitle: 'B更爆' },
+      { userId: 'a', nickname: 'A', topWorkLikes: 2000, hotWorks: 1, sampleTitle: 'A爆款' },
+    ]);
+  });
+
+  it('reads profile header stats for label-first, glued and xhs layouts', () => {
+    expect(
+      profileHeaderFromEval({ stats: ['获赞 1.2亿', '粉丝 5.3万', '关注 12'], bio: '野生菌科普' }),
+    ).toEqual({ followerCount: 53000, totalFavorited: 120000000, bio: '野生菌科普' });
+    expect(profileHeaderFromEval({ stats: ['5.3万获赞', '1.2万粉丝'], bio: '' })).toEqual({
+      followerCount: 12000,
+      totalFavorited: 53000,
+      bio: '',
+    });
+    expect(
+      profileHeaderFromEval(
+        { stats: ['获赞与收藏 3.4万', '粉丝・12.4万', '笔记・5606'], bio: 'x' },
+        'xiaohongshu',
+      ),
+    ).toEqual({ followerCount: 124000, totalFavorited: 34000, bio: 'x' });
+    expect(
+      profileHeaderFromEval(
+        { stats: ['粉丝 2.5万', '获赞与收藏：1.1万'], bio: '' },
+        'xiaohongshu',
+      ),
+    ).toEqual({ followerCount: 25000, totalFavorited: 11000, bio: '' });
+    expect(profileHeaderFromEval(null)).toEqual({
+      followerCount: null,
+      totalFavorited: null,
+      bio: '',
+    });
   });
 });
 
 describe('hamuna CLI 小红书 DOM 卡', () => {
-  const XHS_USER_ID = '5abc6f17e8ac2b109179dfdf';
   const XHS_NOTE_ID = '65f0a1b2c3d4e5f6a7b8c9d0';
-
-  it('reads nickname and followers from xhs search card lines', () => {
-    const users = usersFromEval(
-      [
-        {
-          userId: XHS_USER_ID,
-          lines: ['露营老张', '关注', '小红书号：laozhang', '1.2万粉丝', '获赞与收藏 3.4万'],
-        },
-      ],
-      'xiaohongshu',
-    );
-    expect(users).toHaveLength(1);
-    expect(users[0]!.nickname).toBe('露营老张');
-    expect(users[0]!.followerCount).toBe(12000);
-    expect(users[0]!.totalFavorited).toBe(34000);
-  });
-
-  it('reads xhs user-card form with katakana middle dot and skips tab noise', () => {
-    const users = usersFromEval(
-      [
-        {
-          userId: XHS_USER_ID,
-          lines: ['彩云之珍', '粉丝・12.4万', '笔记・5606'],
-        },
-        {
-          userId: '5abc6f17e8ac2b109179dfe0',
-          lines: ['直播', '户外野生菌', '9小时前更新', '粉丝・3242', '笔记・343', '关注'],
-        },
-      ],
-      'xiaohongshu',
-    );
-    expect(users.map((u) => u.nickname)).toEqual(['彩云之珍', '户外野生菌']);
-    expect(users.map((u) => u.followerCount)).toEqual([124000, 3242]);
-  });
-
-  it('reads label-first xhs follower form and drops invalid ids', () => {
-    const users = usersFromEval(
-      [
-        { userId: XHS_USER_ID, lines: ['露营老张', '粉丝 2.5万', '获赞与收藏：1.1万'] },
-        { userId: 'MS4wNotXhs', lines: ['x', '1万粉丝'] },
-      ],
-      'xiaohongshu',
-    );
-    expect(users).toHaveLength(1);
-    expect(users[0]!.followerCount).toBe(25000);
-    expect(users[0]!.totalFavorited).toBe(11000);
-  });
 
   it('reads xhs note cards, mapping 赞 to zero and pin marker', () => {
     const cards = cardsFromEval(

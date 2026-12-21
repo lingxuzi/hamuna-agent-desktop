@@ -5383,3 +5383,34 @@ describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初�
     expect(usr).toContain('下次会话开始我会先检查哪些行还空着');
   });
 });
+
+describe('G147 bench-find 从「关键词搜达人」改为「搜爆款作品 → 作品作者」（2026-12-21）', () => {
+  const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+  const kw = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/references/keyword-design.md'), 'utf8');
+  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
+
+  it('ops-benchmark 写清发现从爆款作品出发、新 filtered 字段与新错误判据', () => {
+    expect(bench).toContain('搜爆款作品 → 按点赞筛作品并去重出作者 → 开作者主页读粉丝/简介预筛 → 逐个开主页 → 算最近 N 条点赞均值');
+    expect(bench).toContain('搜索从作品出发');
+    expect(bench).toContain('爆款作品点赞下限');
+    expect(bench).toContain('从爆款作品作者里取多少个开主页算均值的候选');
+    expect(bench).toContain('{ rawWorks, belowLikes, authors, inspected, sellers,');
+    expect(bench).toContain('followerRange }');
+    expect(bench).toContain('`filtered.authors` 为 0');
+    expect(bench).toContain('`filtered.sellers / filtered.inspected` 一半以上');
+  });
+
+  it('keyword-design / CLAUDE.md / CLI skill 同步新口径', () => {
+    expect(kw).toContain('`filtered.sellers / filtered.inspected` > 50%');
+    expect(kw).toContain('`filtered.authors === 0` 且 `rawWorks > 0`');
+
+    expect(rootClaude).toContain('它按关键词**先搜爆款作品**');
+    expect(rootClaude).toContain('按最高赞作品排序去重出作者');
+    expect(rootClaude).toContain('巡检 3×topN、至少 12 个');
+
+    expect(cliSkill).toContain('搜爆款作品 → 按作品点赞排序去重出作者');
+    expect(cliSkill).toContain('发现从作品出发，不直接搜用户');
+    expect(cliSkill).toContain('{ rawWorks, belowLikes, authors, inspected, sellers, followerRange }');
+  });
+});

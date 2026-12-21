@@ -1095,7 +1095,7 @@ hamuna browser profile-works <profileUrl> --platform douyin --limit 30 --fast --
 兜底；其它平台未接入就报缺口。拆解已落库主页走 `browser open` + `scroll` + `eval`。
 
 ```bash
-hamuna browser bench-find "野生菌" --workspace <本工作区>   # 抖音，默认：粉丝 top3 / 粉丝 ≥100万 / 最近 10 条点赞均值 ≥500；--max-followers 默认 0（不设上限）；--target-followers 默认 0（按粉丝降序，传了按离目标最近排序）
+hamuna browser bench-find "野生菌" --workspace <本工作区>   # 抖音，默认：爆款作品 ≥500 赞 / 作者取 top3 / 粉丝 ≥100万 / 最近 10 条点赞均值 ≥500；--max-followers 默认 0（不设上限）；--target-followers 默认 0（按粉丝降序，传了按离目标最近排序）
 hamuna browser bench-find "露营" --platform xiaohongshu --workspace <本工作区>
 hamuna browser bench-find "露营" --top-fans 5 --min-followers 500000 --min-likes 1000 --json
 
@@ -1105,12 +1105,10 @@ hamuna browser bench-find "露营" --top-fans 20 --min-followers 4000 --max-foll
 
 `--fast` 跳过每个动作后的拟人停顿，实测把一次搜索从 2 分钟级压到十几秒（只读采集专用）。
 
-跑一遍「搜达人 → 粉丝 topN → 逐个开主页 → 算最近 10 条点赞均值」，输出候选表：粉丝数、
-实际算进均值的条数、点赞均值、过没过、主页 URL。**只读，不写台账** ——
-候选要人点头才 `hamuna ops add benchmark --source agent`。
+跑一遍「搜爆款作品 → 按作品点赞排序去重出作者 → 开作者主页读粉丝 / 简介预筛 → 逐个开主页 → 算最近 10 条点赞均值」，输出候选表：粉丝数、实际算进均值的条数、点赞均值、过没过、主页 URL。**只读，不写台账** —— 候选要人点头才 `hamuna ops add benchmark --source agent`。
 
-- **开主页前先预筛。** 搜索页达人卡的简介会解析进 `bio`；简介命中卖家 / 中转 / 招商信号（中转、批发、代充、招商、加微信、卡密、低价等）的卡先剔掉，粉丝已知且落在 `--min-followers`–`--max-followers` 区间外的卡也先剔掉，再取 topN。`--json` 的 `filtered` 给出 `{ raw, sellers, followerRange }`；卖家占原始卡一半以上说明关键词偏商品词，应换人群处境 / 场景词重搜。候选表每行带简介，便于五维相似卡判断。
-- **关键词要写成观众会搜的短语**：`[人群身份/阶段] + [使用场景/处境] + [痛点或任务] + [内容形态]`，6–14 字；别用品类词（「露营」「AI」）、商品词（「免费API」「代做」）或带歧义的行业词（「大模型评测」会命中车模 / 玩具），有歧义时加人群限定（「零基础学AI工具」）。跑完看 `filtered.sellers` 占比与前 20 条昵称 / 简介里的目标人群词，方向跑偏就换词重跑，不要硬看结果。
+- **发现从作品出发，不直接搜用户。** 搜索页按 `--min-likes` 筛出爆款作品（点赞未知不算），按最高赞作品排序给作者去重；巡检前 `max(3×topN, 12)` 个作者主页，读头部粉丝 / 获赞 / 简介：简介命中卖家 / 中转 / 招商信号（中转、批发、代充、招商、加微信、卡密、低价等）的作者剔掉，粉丝已知且落在 `--min-followers`–`--max-followers` 区间外的作者也剔掉，剩下的再按粉丝排序（或 `--target-followers` 最近）取 topN。`--json` 的 `filtered` 给出 `{ rawWorks, belowLikes, authors, inspected, sellers, followerRange }`；`filtered.authors === 0` 说明搜到的作品都低于 `--min-likes`，`sellers / inspected` 一半以上说明关键词偏商品词，应换人群处境 / 场景词重搜。候选表每行带主页简介，便于五维相似卡判断。
+- **关键词要写成观众会搜的短语**：`[人群身份/阶段] + [使用场景/处境] + [痛点或任务] + [内容形态]`，6–14 字；别用品类词（「露营」「AI」）、商品词（「免费API」「代做」）或带歧义的行业词（「大模型评测」会命中车模 / 玩具），有歧义时加人群限定（「零基础学AI工具」）。跑完看 `filtered.sellers / filtered.inspected` 占比与前 20 条昵称 / 简介里的目标人群词，方向跑偏就换词重跑，不要硬看结果。
 - **数据全部来自渲染后的 DOM**（`browser eval` 的结构化读取，见「读取页面数据」）。
   不调平台接口，所以没有接口限流、不需要签名。读的是工作区 profile 里的登录态
   渲染出来的页面 —— 这正是「无人值守采集」能成立的原因。

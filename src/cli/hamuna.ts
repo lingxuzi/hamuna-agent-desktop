@@ -3328,7 +3328,7 @@ export function printBrowserResult(action: string, result: Record<string, unknow
 //
 // 为什么在 CLI 里，而不是写进 skill 的一段操作口诀
 // -------------------------------------------------
-// 「搜达人 → 开主页 → 读页面 → 算三个条件」这串动作有几个只有代码能稳定处理的点：
+// 「搜爆款作品 → 找作者 → 开主页 → 读页面 → 算三个条件」这串动作有几个只有代码能稳定处理的点：
 //   1. 数据只能从**渲染后的 DOM** 取。`aweme/post` 那条 XHR 确实有精确字段，
 //      但抖音会限流（空 200 / `status_code=0`），而且 `browser net` 只保留最近
 //      40 条请求 —— 主页心跳每秒刷几条，手工 `open` 完再去 `net` 往往已经挤没了。
@@ -3353,13 +3353,18 @@ export function isBenchPlatform(value: string): value is BenchPlatformId {
   return (BENCH_PLATFORMS as readonly string[]).includes(value);
 }
 
-/** 搜索页地址。小红书默认落在综合结果页，用户卡与笔记卡同页渲染。 */
+/**
+ * 搜索页地址。对标发现从**作品**出发（爆款作品 → 作者），不再直接搜用户：
+ * 用户搜索按昵称/简介命中，方向词根本不保证落在作品内容上；作品搜索按内容命中，
+ * 再从作者反查账号，才是「谁在这个题材上做出过爆款」。
+ * 小红书默认落在笔记结果页（`source=web_search_result_notes`），不切「用户」tab。
+ */
 export function benchSearchUrl(platform: BenchPlatformId, keyword: string): string {
   const q = encodeURIComponent(keyword);
   if (platform === 'xiaohongshu') {
     return `https://www.xiaohongshu.com/search_result?keyword=${q}&source=web_search_result_notes`;
   }
-  return `https://www.douyin.com/search/${q}?type=user`;
+  return `https://www.douyin.com/search/${q}?type=video`;
 }
 
 /** 主页地址。两个平台的 id 形态不同：抖音是 MS4w… / 数字，小红书是 24 位十六进制。 */
@@ -3633,113 +3638,67 @@ export function cardFromLines(awemeId: string, lines: string[]): DomWorkCard {
   return { awemeId, pinned, likes, title };
 }
 
-export interface SearchUserCard {
-  userId: string;
-  nickname: string;
-  followerCount: number | null;
-  totalFavorited: number | null;
-  /** 达人卡上的简介；搜索页就给，用来在开主页前剔掉卖家和跑偏方向。 */
-  bio: string;
-}
-
 /**
  * 达人卡是不是卖货/中转/招商类账号。确定性规则而不是让模型猜：
  * 采集阶段只做「明显不是内容号」的粗筛，剩余候选仍要人看 bio 和作品。
  */
 const SELLER_BIO_PATTERN = /(api\s*中转|中转\s*api|接口中转|中转站|批发|代发|源头|代充|开票|招代理|招商|加盟|代理|加微|加v|加微信|vx|v信|微信号|卡密|对公|出售|供货|接码|号商|渠道|返利|折扣|低价|特价|充值|出售|旗舰店|专营店)/i;
 
-export function isSellerCard(card: Pick<SearchUserCard, 'nickname' | 'bio'>): boolean {
+export function isSellerCard(card: { nickname: string; bio: string }): boolean {
   return SELLER_BIO_PATTERN.test(`${card.nickname}\n${card.bio}`);
 }
 
-/** 从达人卡文字行里抽出不属于昵称/统计行的简介文本。 */
-function extractBio(lines: string[], nickname: string): string {
-  const out: string[] = [];
-  for (const raw of lines) {
-    const text = raw.trim();
-    if (!text || text === nickname) continue;
-    if (/获赞|粉丝|抖音号|小红书号/.test(text)) continue;
-    if (out.includes(text)) continue;
-    out.push(text);
+/**
+ * 抖音统计文案 → 粉丝 / 获赞。兼容两种排法：
+ *   - 达人卡：`1万获赞5.3万粉丝`（抖音号会粘在获赞前，获赞那半边不可信）；
+ *   - 主页头：`获赞 1.2万 粉丝 5.3万` 或独立一行。
+ */
+function parseDouyinStats(text: string): { followerCount: number | null; totalFavorited: number | null } {
+  const num = '([\\d.]+(?:万|w|W|萬|亿)?)';
+  const sep = '[·・•:： \\t]*';
+  let followerCount: number | null = null;
+  let totalFavorited: number | null = null;
+  // 搜索达人卡：数字在词前面（「1万获赞5.3万粉丝」），且抖音号会粘在获赞前。
+  const legacy = /([\d.]+(?:万|w|W|萬|亿)?)\s*获赞\s*([\d.]+(?:万|w|W|萬|亿)?)\s*粉丝/.exec(text);
+  if (legacy) {
+    totalFavorited = parseCount(legacy[1]!);
+    followerCount = parseCount(legacy[2]!);
   }
-  return out.join(' ').slice(0, 240);
+  // 主页头：标签在数字前面（「获赞 1.2万 粉丝 5.3万」）或独立一行。
+  if (followerCount === null) {
+    const m =
+      new RegExp(`粉丝数?${sep}${num}`).exec(text) ??
+      new RegExp(`${num}[ \\t]*粉丝数?`).exec(text);
+    if (m) followerCount = parseCount(m[1]!);
+  }
+  if (totalFavorited === null) {
+    const m =
+      new RegExp(`(?:获赞与收藏|获赞)${sep}${num}`).exec(text) ??
+      new RegExp(`${num}[ \\t]*(?:获赞与收藏|获赞)`).exec(text);
+    if (m) totalFavorited = parseCount(m[1]!);
+  }
+  return { followerCount, totalFavorited };
 }
 
 /**
- * 一张达人卡的**文字行** → 结构化卡。
- *
- * 抖音号本身也全是数字，和获赞数连在一起分不开 —— 所以获赞那半边不可信（本函数
- * 只取粉丝数用于排序，不把获赞当热度）。粉丝数紧挨 `粉丝` 二字，不吃这个歧义。
+ * 小红书统计文案 → 粉丝 / 获赞。卡片文案有两种排法：「1.2万粉丝」或「粉丝 1.2万」；
+ * 获赞同理（小红书合并成「获赞与收藏」）。两种都收，解析不出来保留 null ——
+ * 页面结构可能改版，宁可少一个数也不要编一个。
  */
-export function userCardFromLines(userId: string, lines: string[]): SearchUserCard {
-  const skipNick = new Set(['', '关注', '已关注', '认证徽章', '店铺账号', '互相关注']);
-  const joined = lines.join('\n');
-  const stats = /([\d.]+(?:万|w|W)?)获赞\s*([\d.]+(?:万|w|W)?)粉丝/.exec(joined);
-  let nickname = '';
-  for (const line of lines) {
-    const text = line
-      .replace(/^\s*[*-]\s+/, '')              // 列表项目符号
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')   // 先去掉 emoji 图片，它的 `]` 会截断匹配
-      .replace(/\]\([^)]*\)/g, '')
-      .replace(/[[\]!]/g, '')
-      .trim();
-    if (!text || skipNick.has(text)) continue;
-    if (text.includes('获赞') || text.includes('粉丝')) continue;
-    if (text.includes('抖音号')) continue;
-    nickname = text;
-    break;
-  }
-  const finalNick = nickname || '(unnamed)';
-  return {
-    userId,
-    nickname: finalNick,
-    followerCount: stats ? parseCount(stats[2]!) : null,
-    totalFavorited: stats ? parseCount(stats[1]!) : null,
-    bio: extractBio(lines, finalNick),
-  };
-}
-
-/**
- * 小红书的达人卡文字行 → 结构化卡。
- *
- * 卡片文案有两种排法：「1.2万粉丝」或「粉丝 1.2万」；获赞同理（小红书合并成
- * 「获赞与收藏」）。两种都收，解析不出来保留 null —— 搜索页本身不登录不给结果，
- * 但登录态和卡片结构都可能改版，宁可少一个数也不要编一个。
- */
-export function xhsUserCardFromLines(userId: string, lines: string[]): SearchUserCard {
-  const skipNick = new Set(['', '关注', '已关注', '互相关注', '回关', '直播']);
-  const joined = lines.join('\n');
+function parseXhsStats(text: string): { followerCount: number | null; totalFavorited: number | null } {
   const num = '([\\d.]+(?:万|w|W|萬|亿)?)';
   // 只吃同一行里的空白，不能跨行 —— 「2.5万\n获赞与收藏」会被误读成获赞数。
   // 分隔符同时收中点 `·` 和片假名中点 `・`（小红书用户卡实际用的是 `粉丝・3242`）。
   const sep = '[·・•:： \\t]*';
   const followers =
-    new RegExp(`${num}[ \\t]*粉丝数?`).exec(joined) ??
-    new RegExp(`粉丝数?${sep}${num}`).exec(joined);
+    new RegExp(`${num}[ \\t]*粉丝数?`).exec(text) ??
+    new RegExp(`粉丝数?${sep}${num}`).exec(text);
   const favorited =
-    new RegExp(`${num}[ \\t]*(?:获赞与收藏|获赞)`).exec(joined) ??
-    new RegExp(`(?:获赞与收藏|获赞)${sep}${num}`).exec(joined);
-  let nickname = '';
-  for (const line of lines) {
-    const text = line
-      .replace(/^\s*[*-]\s+/, '')
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-      .replace(/\]\([^)]*\)/g, '')
-      .replace(/[[\]!]/g, '')
-      .trim();
-    if (!text || skipNick.has(text)) continue;
-    if (/粉丝|获赞|小红书号|笔记/.test(text)) continue;
-    if (/更新$/.test(text)) continue;
-    nickname = text;
-    break;
-  }
-  const finalNick = nickname || '(unnamed)';
+    new RegExp(`${num}[ \\t]*(?:获赞与收藏|获赞)`).exec(text) ??
+    new RegExp(`(?:获赞与收藏|获赞)${sep}${num}`).exec(text);
   return {
-    userId,
-    nickname: finalNick,
     followerCount: followers ? parseCount(followers[1]!) : null,
     totalFavorited: favorited ? parseCount(favorited[1]!) : null,
-    bio: extractBio(lines, finalNick),
   };
 }
 
@@ -3930,64 +3889,232 @@ const XHS_PROFILE_CARD_QUERY = `(() => {
   return out;
 })()`;
 
-/** 搜索结果页的达人卡：`/user/MS4w…` 链接 + 卡内文字（含「…获赞…粉丝」）。 */
-const SEARCH_USER_QUERY = `(() => {
+/**
+ * 抖音搜索结果页的**作品卡**（`?type=video`）。
+ *
+ * 从 `/video/<id>` 链接往上找同时包含作者链接 `/user/MS4w…` 的最小祖先：
+ * 抖音搜索页类名是哈希，语义锚点只有链接和卡内文字。限定祖先里作品链接
+ * 不超过 4 个，防止爬到整个结果网格（那样一卡的文字会混进全部作品）。
+ * 作者昵称取作者链接自身的文字；统计/标题文字行交给 `cardFromLines`。
+ */
+const SEARCH_WORK_QUERY = `(() => {
   const seen = new Set();
   const out = [];
-  for (const a of document.querySelectorAll('a[href*="/user/MS4w"]')) {
-    const m = /\\/user\\/(MS4w[A-Za-z0-9_-]{10,})/.exec(a.getAttribute('href') || '');
+  for (const a of document.querySelectorAll('a[href*="/video/"]')) {
+    const m = /\\/video\\/(\\d{15,20})/.exec(a.getAttribute('href') || '');
     if (!m || seen.has(m[1])) continue;
-    seen.add(m[1]);
     let node = a;
-    let lines = [];
-    for (let up = 0; up < 8 && node; up += 1) {
+    let card = null;
+    let authorA = null;
+    for (let up = 0; up < 12 && node; up += 1) {
       node = node.parentElement;
       if (!node) break;
+      const author = node.querySelector('a[href*="/user/MS4w"]');
+      if (!author) continue;
       const text = (node.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
-      if (text.some(s => /获赞/.test(s) && /粉丝/.test(s))) {
-        lines = text;
-        break;
+      if (text.length < 2 || text.length > 80) continue;
+      const ids = new Set();
+      for (const va of node.querySelectorAll('a[href*="/video/"]')) {
+        const vm = /\\/video\\/(\\d{15,20})/.exec(va.getAttribute('href') || '');
+        if (vm) ids.add(vm[1]);
       }
+      if (ids.size > 4) continue;
+      card = node;
+      authorA = author;
+      break;
     }
-    out.push({ userId: m[1], lines });
+    if (!card || !authorA) continue;
+    const um = /\\/user\\/(MS4w[A-Za-z0-9_-]{10,})/.exec(authorA.getAttribute('href') || '');
+    if (!um) continue;
+    seen.add(m[1]);
+    const lines = (card.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+    out.push({
+      id: m[1],
+      lines,
+      userId: um[1],
+      nickname: (authorA.innerText || '').trim().split('\\n')[0].trim(),
+    });
   }
   return out;
 })()`;
 
 /**
- * 小红书搜索结果页的达人卡。
+ * 小红书搜索结果页的**作品卡**（默认笔记结果页）。
  *
- * 只认 `.user-list-item`，不扫全页 `/user/profile/` 链接：默认的「全部」结果里
- * 笔记作者也是 `/user/profile/<id>`，混进来会把笔记作者当候选。用户卡有稳定的
- * `.user-name` 与 `.user-desc-box`（粉丝 / 笔记数），按节点取，不猜行序。
+ * 卡片仍是 `section.note-item`（与主页同一种语义节点），但多了作者链接
+ * `/user/profile/<24hex>`。点赞读 `.like-wrapper .count`，标题读 `.footer .title`，
+ * 作者读 `.author .name` / `.name`，缺了退回作者链接文字。
  */
-const XHS_SEARCH_USER_QUERY = `(() => {
+const XHS_SEARCH_WORK_QUERY = `(() => {
   const seen = new Set();
   const out = [];
-  for (const root of document.querySelectorAll('.user-list-item')) {
-    const a = root.querySelector('a[href*="/user/profile/"]');
-    if (!a) continue;
-    const m = /\\/user\\/profile\\/([0-9a-f]{24})/i.exec(a.getAttribute('href') || '');
-    if (!m || seen.has(m[1])) continue;
-    seen.add(m[1]);
-    const lines = [];
-    const nameEl = root.querySelector('.user-name');
-    const name = nameEl ? (nameEl.innerText || '').trim() : '';
-    if (name) lines.push(name);
-    for (const el of root.querySelectorAll('.user-desc-box')) {
-      const text = (el.innerText || '').trim();
-      if (text) lines.push(text);
+  const roots = Array.from(document.querySelectorAll('section.note-item, .note-item'));
+  if (!roots.length) {
+    for (const a of document.querySelectorAll('a[href*="/explore/"], a[href*="/search_result/"]')) {
+      const root = a.closest('section') || a.parentElement;
+      if (root) roots.push(root);
     }
-    if (!lines.length) {
-      lines.push(...(root.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean));
+  }
+  const textOf = (el) => (el && el.innerText ? el.innerText.trim() : '');
+  for (const root of roots) {
+    let id = root.getAttribute('data-note-id') || '';
+    if (!/^[0-9a-f]{24}$/i.test(id)) {
+      const a = root.querySelector('a[href*="/explore/"], a[href*="/search_result/"]');
+      const m = /\\/(?:explore|search_result)\\/([0-9a-f]{24})/i.exec((a && a.getAttribute('href')) || '');
+      id = m ? m[1] : '';
     }
-    out.push({ userId: m[1], lines });
+    if (!id || seen.has(id)) continue;
+    const authorA = root.querySelector('a[href*="/user/profile/"]');
+    if (!authorA) continue;
+    const um = /\\/user\\/profile\\/([0-9a-f]{24})/i.exec(authorA.getAttribute('href') || '');
+    if (!um) continue;
+    seen.add(id);
+    const countEl = root.querySelector('.like-wrapper .count');
+    const likesEl = countEl || root.querySelector('.like-wrapper');
+    const likesText = likesEl ? textOf(likesEl) : null;
+    const titleEl = root.querySelector('.footer .title') || root.querySelector('.title');
+    const nameEl =
+      root.querySelector('.author .name') ||
+      root.querySelector('.author-wrapper .name') ||
+      root.querySelector('.name');
+    const nickname = (textOf(nameEl) || textOf(authorA)).split('\\n')[0].trim();
+    out.push({ id, likesText, title: textOf(titleEl), userId: um[1], nickname });
   }
   return out;
 })()`;
 
-function benchSearchUserQuery(platform: BenchPlatformId): string {
-  return platform === 'xiaohongshu' ? XHS_SEARCH_USER_QUERY : SEARCH_USER_QUERY;
+function benchSearchWorkQuery(platform: BenchPlatformId): string {
+  return platform === 'xiaohongshu' ? XHS_SEARCH_WORK_QUERY : SEARCH_WORK_QUERY;
+}
+
+/** 搜索页作品卡 + 作者身份。「爆款作品 → 作者」链条的输入单元。 */
+export interface SearchWorkCard extends DomWorkCard {
+  userId: string;
+  authorName: string;
+}
+
+/** 页面返回的原始作品卡（带作者）→ `SearchWorkCard`。 */
+export function worksFromSearchEval(
+  raw: unknown,
+  platform: BenchPlatformId = 'douyin',
+): SearchWorkCard[] {
+  if (!Array.isArray(raw)) return [];
+  const isXhs = platform === 'xiaohongshu';
+  const validUser = isXhs ? /^[0-9a-f]{24}$/i : /^MS4w[A-Za-z0-9_-]{10,}$/;
+  const byId = new Map<string, SearchWorkCard>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Record<string, unknown>;
+    const userId = typeof row.userId === 'string' ? row.userId : '';
+    if (!validUser.test(userId)) continue;
+    const parsed = cardsFromEval([row], platform)[0];
+    if (!parsed || byId.has(parsed.awemeId)) continue;
+    const nickname = typeof row.nickname === 'string' ? row.nickname.trim() : '';
+    byId.set(parsed.awemeId, { ...parsed, userId, authorName: nickname || '(unnamed)' });
+  }
+  return [...byId.values()];
+}
+
+/** 关键词搜索页里按热度筛出来的作者。 */
+export interface HotWorkAuthor {
+  userId: string;
+  nickname: string;
+  /** 该作者在搜索结果里点赞最高的一条作品（作者排序依据）。 */
+  topWorkLikes: number;
+  /** 该作者达到点赞下限的作品条数。 */
+  hotWorks: number;
+  /** 最高赞作品标题，便于判断方向。 */
+  sampleTitle: string;
+}
+
+/**
+ * 爆款作品 → 作者（纯函数）。
+ *
+ * 先过滤 `likes >= minLikes` 的作品（未知点赞不算爆款），按点赞降序，再按作者去重：
+ * 作者顺序 = 其最高赞作品在结果里的顺序。`minLikes = 0` 也要求作品读到了点赞数，
+ * 否则没法证明它是爆款。
+ */
+export function hotWorkAuthorsFromWorks(
+  works: SearchWorkCard[],
+  minLikes: number,
+): { authors: HotWorkAuthor[]; rawWorks: number; belowLikes: number } {
+  const hot = works.filter((w) => w.likes !== null && w.likes >= minLikes);
+  const sorted = [...hot].sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
+  const byAuthor = new Map<string, HotWorkAuthor>();
+  for (const work of sorted) {
+    const prev = byAuthor.get(work.userId);
+    if (prev) {
+      prev.hotWorks += 1;
+      if (prev.nickname === '(unnamed)' && work.authorName && work.authorName !== '(unnamed)') {
+        prev.nickname = work.authorName;
+      }
+      continue;
+    }
+    byAuthor.set(work.userId, {
+      userId: work.userId,
+      nickname: work.authorName || '(unnamed)',
+      topWorkLikes: work.likes ?? 0,
+      hotWorks: 1,
+      sampleTitle: work.title,
+    });
+  }
+  return {
+    authors: [...byAuthor.values()],
+    rawWorks: works.length,
+    belowLikes: works.length - hot.length,
+  };
+}
+
+/**
+ * 主页头部（粉丝 / 获赞 / 简介）的 DOM 查询。
+ *
+ * 主页头之后的文字会混进作品网格（里面的数字是单条作品点赞，不是粉丝数），
+ * 所以只取页面开头前 80 行里的统计行；简介优先语义节点，缺了才用头部非统计行兜底
+ * （卖家中转等信号经常写在简介里，宁可有噪声也不能漏判）。
+ */
+const PROFILE_HEADER_QUERY = `(() => {
+  const lines = (document.body.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+  const head = lines.slice(0, 80);
+  const stats = head.filter(s => /获赞|粉丝/.test(s)).slice(0, 12);
+  let bio = '';
+  const selectors = ['[data-e2e="user-bio"]', '.user-bio', '.user-desc', '.user-info .desc', '.user-info .user-desc'];
+  for (const sel of selectors) {
+    const el = document.querySelector(sel);
+    if (el && el.innerText && el.innerText.trim()) {
+      bio = el.innerText.trim().slice(0, 240);
+      break;
+    }
+  }
+  if (!bio) {
+    const extra = head.filter(s => !/获赞|粉丝|关注|抖音号|小红书号/.test(s));
+    bio = extra.slice(0, 6).join(' ').slice(0, 240);
+  }
+  return { stats, bio };
+})()`;
+
+export interface ProfileHeaderStats {
+  followerCount: number | null;
+  totalFavorited: number | null;
+  bio: string;
+}
+
+/**
+ * 主页头 DOM 结果 → 粉丝数 / 获赞数 / 简介。
+ * 数字全部走 `parseCount`；解析不出来是 `null`（未知），不编 0。
+ */
+export function profileHeaderFromEval(
+  raw: unknown,
+  platform: BenchPlatformId = 'douyin',
+): ProfileHeaderStats {
+  const empty: ProfileHeaderStats = { followerCount: null, totalFavorited: null, bio: '' };
+  if (!raw || typeof raw !== 'object') return empty;
+  const row = raw as Record<string, unknown>;
+  const stats = Array.isArray(row.stats)
+    ? row.stats.filter((line): line is string => typeof line === 'string')
+    : [];
+  const parsed = platform === 'xiaohongshu' ? parseXhsStats(stats.join('\n')) : parseDouyinStats(stats.join('\n'));
+  const bio = typeof row.bio === 'string' ? row.bio.trim() : '';
+  return { ...parsed, bio };
 }
 
 function benchProfileCardQuery(platform: BenchPlatformId): string {
@@ -4026,26 +4153,6 @@ export function cardsFromEval(raw: unknown, platform: BenchPlatformId = 'douyin'
     cards.push(cardFromLines(id, lines));
   }
   return cards;
-}
-
-/** 页面返回的原始达人卡 → `SearchUserCard`。 */
-export function usersFromEval(raw: unknown, platform: BenchPlatformId = 'douyin'): SearchUserCard[] {
-  if (!Array.isArray(raw)) return [];
-  const isXhs = platform === 'xiaohongshu';
-  const validId = isXhs ? /^[0-9a-f]{24}$/i : /^MS4w[A-Za-z0-9_-]{10,}$/;
-  const byId = new Map<string, SearchUserCard>();
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const row = item as Record<string, unknown>;
-    const userId = typeof row.userId === 'string' ? row.userId : '';
-    if (!validId.test(userId) || byId.has(userId)) continue;
-    const lines = Array.isArray(row.lines) ? row.lines.filter((l): l is string => typeof l === 'string') : [];
-    byId.set(
-      userId,
-      isXhs ? xhsUserCardFromLines(userId, lines) : userCardFromLines(userId, lines),
-    );
-  }
-  return [...byId.values()];
 }
 
 /**
@@ -4208,10 +4315,11 @@ function benchGateLine(gates: BenchGates, platform: BenchPlatformId): string {
       : `≥${gates.minFollowers}`;
   const rankNote =
     gates.targetFollowers > 0
-      ? `按离 ${gates.targetFollowers} 最近取 top${gates.topFans}`
-      : `搜索页取粉丝 top${gates.topFans}`;
+      ? `爆款作品作者按离 ${gates.targetFollowers} 最近取 top${gates.topFans}`
+      : `爆款作品作者取粉丝 top${gates.topFans}`;
   return (
-    `口径：粉丝 ${fanRange}（${rankNote}）/ ` +
+    `口径：搜爆款作品（≥${gates.minLikes} 赞）→ 作者开主页筛 / ` +
+    `粉丝 ${fanRange}（${rankNote}）/ ` +
     `最近 ${gates.sampleSize} 条作品点赞均值 ≥${gates.minLikes}（${heatNote}）`
   );
 }
@@ -4226,8 +4334,13 @@ interface BenchGates {
 }
 
 /**
- * `hamuna browser bench-find` 的执行体：一次跑完「搜达人 → 粉丝 top3 →
- * 逐个开主页 → 算最近 10 条点赞均值」。
+ * `hamuna browser bench-find` 的执行体：一次跑完「搜爆款作品 → 按点赞筛作品并
+ * 去重出作者 → 开作者主页读头部统计筛同量级 / 剔卖家 → 逐个开主页 → 算最近
+ * 10 条点赞均值」。
+ *
+ * 为什么从作品反查作者：用户搜索按昵称 / 简介命中，方向词（人群处境、场景）根本
+ * 不保证出现在账号资料里；作品搜索按内容命中，「谁在这个题材上做出过爆款」才可验证。
+ * 作者拿到后再按同量级粉丝区间与卖家信号筛，沿用原来的门槛判定。
  *
  * 只读、不落库。候选要人点头才 `ops add benchmark`。
  */
@@ -4259,70 +4372,122 @@ async function runBenchFind(
     console.error(`Error: 打不开搜索页 — ${String(opened.error ?? 'unknown error')}`);
     return { success: false, error: 'SEARCH_UNREACHABLE' };
   }
-  if (platform === 'xiaohongshu') {
-    // 小红书搜索页默认落在「全部」笔记结果；达人结果在「用户」tab 单独渲染，
-    // URL 的 type=user 不生效，只能像人一样点 tab。
-    const switched = await callApi('browser/click', {
-      ...base,
-      selector: '#user',
-    });
-    if (!switched.success) {
-      console.error(`Warning: 切换到「用户」搜索结果失败 — ${String(switched.error ?? 'unknown error')}`);
-    }
-  }
-  // 结果卡片是客户端渲染的，导航返回时 DOM 还可能是空的。轮询到出现达人卡为止。
-  let users: SearchUserCard[] = [];
+  // 搜索结果卡是客户端渲染的，导航返回时 DOM 还可能是空的。轮询到作品卡出现为止；
+  // 再滚两轮拿更多作品，避免前几条全是同一个作者。
+  let works: SearchWorkCard[] = [];
+  const collectWorks = async (): Promise<void> => {
+    const parsed = worksFromSearchEval(await evalInPage(base, benchSearchWorkQuery(platform)), platform);
+    if (!parsed.length) return;
+    const byId = new Map(works.map((w) => [w.awemeId, w]));
+    for (const w of parsed) if (!byId.has(w.awemeId)) byId.set(w.awemeId, w);
+    works = [...byId.values()];
+  };
   for (let i = 0; i < 40; i += 1) {
-    users = usersFromEval(await evalInPage(base, benchSearchUserQuery(platform)), platform);
-    if (users.length > 0) break;
+    await collectWorks();
+    if (works.length > 0) break;
     // 快速模式下 eval 几乎不等，页面没渲染完就连查全是空；补一个短间隔。
     if (cliFastMode) await sleep(200);
   }
-
-  // 开主页前先做确定性预筛：卖家/中转/招商号不占 topN 名额，粉丝已知且落在区间外
-  // 的也先剔掉。之前靠「粉丝 topN」直接开主页，商品词搜出来的中转商把内容号全挤掉了。
-  const sellers = users.filter((u) => isSellerCard(u));
-  const contentUsers = users.filter((u) => !isSellerCard(u));
-  const inRangeUsers = contentUsers.filter((u) => {
-    if (u.followerCount === null) return true;
-    if (u.followerCount < gates.minFollowers) return false;
-    if (gates.maxFollowers > 0 && u.followerCount > gates.maxFollowers) return false;
-    return true;
-  });
-  const filtered = {
-    raw: users.length,
-    sellers: sellers.length,
-    followerRange: contentUsers.length - inRangeUsers.length,
-  };
-  const pool = pickTopByFollowers(inRangeUsers, gates.topFans, gates.maxFollowers, gates.targetFollowers);
-  if (!pool.length) {
-    if (users.length > 0) {
-      console.error(
-        `Error: 搜索页找到 ${users.length} 个达人，但预筛后没有候选` +
-          `（卖家/中转/招商 ${filtered.sellers}，粉丝区间外 ${filtered.followerRange}）。` +
-          '放宽 --min-followers / --max-followers 或换关键词再试。',
-      );
-      return { success: false, error: 'NO_CANDIDATES_AFTER_FILTER' };
+  if (works.length > 0) {
+    for (let round = 0; round < 2; round += 1) {
+      const scroll = await humanScroll(base, 1200);
+      if (!scroll.ok) break;
+      await collectWorks();
+      if (scroll.atBottom) break;
     }
-    // 没达人不等于「这个词没有人」：没登录 / 验证码 / 页面还没渲染都会是空。
-    // 措辞要让下一轮 Agent 区分「未知」和「没有」。
+  }
+  if (!works.length) {
+    // 没作品不等于「这个词没有人」：没登录 / 验证码 / 页面还没渲染都会是空。
     console.error(
-      'Error: 搜索页没有解析到达人。这通常是登录态或页面渲染问题，' +
+      'Error: 搜索页没有解析到作品卡。这通常是登录态或页面渲染问题，' +
         `不是「这个词没有人」。确认浏览器已登录${platformLabel}后重试：\n` +
         `  hamuna browser open "${searchUrl}" --workspace <本工作区>`,
     );
     return { success: false, error: 'NO_CANDIDATES' };
   }
-  if (sellers.length > 0 && sellers.length * 2 >= users.length && !jsonMode) {
+
+  // 关键词 → 爆款作品 → 作者。点赞未知的作品不算爆款（无法证明）。
+  const hot = hotWorkAuthorsFromWorks(works, gates.minLikes);
+  if (!hot.authors.length) {
     console.error(
-      `Warning: 搜索页 ${users.length} 张达人卡里有 ${sellers.length} 张是卖家/中转/招商号，` +
+      `Error: 搜索页读到 ${hot.rawWorks} 条作品，但没有点赞 ≥${gates.minLikes} 的爆款作品。` +
+        '降低 --min-likes 或换关键词再试。',
+    );
+    return { success: false, error: 'NO_CANDIDATES_AFTER_FILTER' };
+  }
+
+  // 开作者主页读头部统计（粉丝 / 获赞 / 简介）。巡检数给 3× topN（下限 12），
+  // 留出被卖家 / 区间外剔掉后的余量；等头部数字渲染出来再判，不要拿搜索卡猜。
+  const authorPool = hot.authors.slice(0, Math.max(gates.topFans * 3, 12));
+  const eligible: Array<
+    HotWorkAuthor & { followerCount: number | null; totalFavorited: number | null; bio: string }
+  > = [];
+  let sellers = 0;
+  let followerRange = 0;
+  for (const [index, author] of authorPool.entries()) {
+    if (index > 0) await (cliFastMode ? humanPause(80, 180) : humanPause(800, 1800));
+    const profileUrl = benchProfileUrl(platform, author.userId);
+    const nav = await callApi('browser/navigate', { ...base, url: profileUrl });
+    if (!nav.success) {
+      console.error(`  ${author.nickname}: 打不开主页 — ${String(nav.error ?? 'unknown error')}`);
+    }
+    let header: ProfileHeaderStats = { followerCount: null, totalFavorited: null, bio: '' };
+    for (let i = 0; i < 8; i += 1) {
+      header = profileHeaderFromEval(await evalInPage(base, PROFILE_HEADER_QUERY), platform);
+      if (header.followerCount !== null || header.totalFavorited !== null || header.bio) break;
+      if (cliFastMode) await sleep(200);
+    }
+    if (isSellerCard({ nickname: author.nickname, bio: header.bio })) {
+      sellers += 1;
+      continue;
+    }
+    if (header.followerCount !== null) {
+      if (header.followerCount < gates.minFollowers) {
+        followerRange += 1;
+        continue;
+      }
+      if (gates.maxFollowers > 0 && header.followerCount > gates.maxFollowers) {
+        followerRange += 1;
+        continue;
+      }
+    }
+    eligible.push({ ...author, ...header });
+  }
+  const filtered = {
+    rawWorks: hot.rawWorks,
+    belowLikes: hot.belowLikes,
+    authors: hot.authors.length,
+    inspected: authorPool.length,
+    sellers,
+    followerRange,
+  };
+  const pool = pickTopByFollowers(eligible, gates.topFans, gates.maxFollowers, gates.targetFollowers);
+  if (!pool.length) {
+    console.error(
+      `Error: 爆款作品找到 ${hot.authors.length} 个作者（巡检 ${authorPool.length} 个），但预筛后没有候选` +
+        `（卖家/中转/招商 ${sellers}，粉丝区间外 ${followerRange}）。` +
+        '放宽 --min-followers / --max-followers 或换关键词再试。',
+    );
+    return { success: false, error: 'NO_CANDIDATES_AFTER_FILTER' };
+  }
+  if (sellers > 0 && sellers * 2 >= authorPool.length && !jsonMode) {
+    console.error(
+      `Warning: 巡检的 ${authorPool.length} 个爆款作品作者里有 ${sellers} 个是卖家/中转/招商号，` +
         '说明关键词偏向商品词。换成人群处境/场景词（如「大模型评测」「白嫖AI」）再搜通常能找到内容号。',
     );
   }
 
   if (!jsonMode) {
-    console.log(`关键词「${keyword}」→ 粉丝 top${gates.topFans}（原始 ${filtered.raw}，卖家 ${filtered.sellers}，粉丝区间外 ${filtered.followerRange}）：`);
-    for (const p of pool) console.log(`  ${p.nickname}  粉丝 ${fmtCount(p.followerCount)}`);
+    console.log(
+      `关键词「${keyword}」→ 读到 ${hot.rawWorks} 条作品（≥${gates.minLikes} 赞 ${hot.rawWorks - hot.belowLikes} 条` +
+        ` → ${hot.authors.length} 个作者，巡检 ${authorPool.length}，卖家 ${sellers}，粉丝区间外 ${followerRange}）` +
+        `→ 候选 top${gates.topFans}：`,
+    );
+    for (const p of pool) {
+      console.log(
+        `  ${p.nickname}  粉丝 ${fmtCount(p.followerCount)}  最高赞作品 ${fmtCount(p.topWorkLikes)}`,
+      );
+    }
     console.log('');
   }
 
@@ -4372,8 +4537,8 @@ async function runBenchFind(
         filtered,
         note:
           platform === 'xiaohongshu'
-            ? '点赞均值是唯一可算的热度；小红书作品卡只给点赞数，收藏/评论不进均值。'
-            : '点赞均值是唯一可算的热度；抖音 statistics.play_count 恒为 0，不要当播放量用。',
+            ? '候选来自搜索爆款作品的作者；点赞均值是唯一可算的热度，收藏/评论不进均值。'
+            : '候选来自搜索爆款作品的作者；点赞均值是唯一可算的热度，抖音 statistics.play_count 恒为 0，不要当播放量用。',
         candidates: rows,
       },
     };
@@ -4382,7 +4547,6 @@ async function runBenchFind(
   printBenchCandidates(rows, benchGateLine(gates, platform));
   return { success: true, data: { candidates: rows, filtered } };
 }
-
 
 /**
  * `hamuna browser profile-works`：一次命令完成「打开主页 → 滚到够条数 → 读 DOM 卡 →
@@ -7051,7 +7215,7 @@ export function buildRequestBody(
       }
       return { ...base, url, platform, limit };
     }
-    // `bench-find` 是 CLI 侧编排的复合动词（搜达人 → 逐个开主页 → 算三条件），
+    // `bench-find` 是 CLI 侧编排的复合动词（搜爆款作品 → 找作者逐个开主页 → 算三条件），
     // 没有对应的 Rust 单次调用。body 只带编排参数，`runBenchFind` 自己发多个
     // browser/{navigate,net}。
     if (action === 'bench-find') {
