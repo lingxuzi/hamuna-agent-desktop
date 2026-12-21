@@ -159,7 +159,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 用户交互语气 | `bundled-prompts/global.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `src/shared/default-soul.md` / `bundled-agents/hamuna_helper/CLAUDE.md` / `commands.rs` | **G152** G151 只覆盖面向观众的内容产出，Agent 与用户对话（桌面聊天 / IM / 轮次汇报 / 子 Agent 汇报）仍带通用助手套话；通用规则与两个模板 SOUL、默认 SOUL、内置小助理没有交互侧活人感口径 | ✅ 已闭合（2026-12-21，十节规范适配成交互版「对话活人感」十条 + 八条红线，写入全局提示与全部模板 SOUL，helper 同步并 bump `ADMIN_AGENT_VERSION=26`；契约测试钉住） |
 | 横切 · 会话开场 | `agent-templates/sino/CLAUDE.md` | **G153** 「每个会话开始」0–5 条无条件执行：一句「你好」触发 11 次 Bash、3.5 分钟、累计 66 万 input tokens；顺手直读 `ops/state.json` 违反 05-OPS | ✅ 已闭合（2026-12-21，先判要不要跑：纯寒暄直接回，不调工具；报现状合并成一次 `ops list --attention --json`） |
 | 横切 · 静态提示词体积 | `src/shared/default-soul.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `agent-templates/sino/.claude/rules/05-OPS.md` (拆至 `.claude/ops-ledger-manual.md`) / `src/server/utils/skill-listing.ts` + `.hamuna-template.json` | **G154** 默认提示词过重：活人感在 global + 三个 SOUL 重复抄了一遍；常驻 05-OPS 36KB 里大量命令表 / 判据；工作区 50 个用户级 skill symlink 全量带 description 进系统提示 | ✅ 已闭合（2026-12-21，SOUL 只留角色化 5 行并指向全局「对话活人感」；05-OPS 压到 8.4KB 只留红线 + 索引，详细命令 / 表移入按需 `.claude/ops-ledger-manual.md`；模板声明 `essentialSkills`，SDK `skillOverrides` 把其余 skill 降 `name-only`） |
-| 横切 · 静态提示词体积 | `agent-templates/sino/CLAUDE.md` (拆至 `.claude/sino-cli-reference.md`) | **G155** Sans `CLAUDE.md` 常驻仍把 CLI 速查表（11KB：ops / browser / platforms / vc 全部 flag 表）扛在每轮系统提示里 | ✅ 已闭合（2026-12-21，CLI 速查表移入按需 `.claude/sino-cli-reference.md`（11.6KB，不自动注入），CLAUDE.md 只留索引与关键红旗（38.9KB → 28.5KB）；契约测试读两份合并文本） |
+| 横切 · 静态提示词体积 | `agent-templates/sino/CLAUDE.md` (拆至 `.claude/sino-cli-reference.md`) | **G155** Sans `CLAUDE.md` 常驻仍把 CLI 速查表（11KB：ops / browser / platforms / vc 全部 flag 表）扛在每轮系统提示里 | ✅ 已闭合（2026-12-21，CLI 速查表移入按需 `.claude/sino-cli-reference.md`（11.6KB，不自动注入），CLAUDE.md 只留索引与关键红旗（80.5KB → 70.0KB）；契约测试读两份合并文本） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -5588,14 +5588,14 @@ video-canvas 的四处静默失败点不许被写松、
 
 **用户原话**：同意 G154 后提出的下一步「拆 CLAUDE.md（把 CLI 速查表移到按需手册）」→「好」。
 
-**为什么**：G154 把 05-OPS 拆到 8.4KB 后，`agent-templates/sino/CLAUDE.md` 仍以 38.9KB 常驻系统提示；其中「CLI 速查」一节 11KB 全是 `hamuna ops/browser/platforms/vc` 的命令行 flag 表，只在真要调命令时才需要，每轮寒暄、汇报都在为它付输入 token。
+**为什么**：G154 把 05-OPS 拆到 8.4KB 后，`agent-templates/sino/CLAUDE.md` 仍以 80.5KB 常驻系统提示；其中「CLI 速查」一节 11KB 全是 `hamuna ops/browser/platforms/vc` 的命令行 flag 表，只在真要调命令时才需要，每轮寒暄、汇报都在为它付输入 token。
 
 **改法**：
 - 新建 `agent-templates/sino/.claude/sino-cli-reference.md`（11.6KB，按需读），承接原 CLI 速查全文。
-- `agent-templates/sino/CLAUDE.md` 的 CLI 速查只留索引 + 关键红旗（flag 不存在、文件版 flag、`--dry-run` 无、`--run-id` / `--selfcheck-file` 必填、不传 `--as-user`），文件从 38.9KB 降到 28.5KB。
+- `agent-templates/sino/CLAUDE.md` 的 CLI 速查只留索引 + 关键红旗（flag 不存在、文件版 flag、`--dry-run` 无、`--run-id` / `--selfcheck-file` 必填、不传 `--as-user`），文件从 80.5KB 降到 70.0KB。
 - `scripts/sino-template-references.unit.test.ts` 新增 `readSinoClaude()` 合并读取 CLAUDE.md + 参考文件，历史断言不丢。
 - 同步模板镜像与两个真实 Sino 工作区（`~/.hamuna/projects/sino`、`/home/hmcz/图片/pangpang`）。
 
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/agent-interaction-human-feel.unit.test.ts` → 376 passed。
 
-**残留**：CLAUDE.md 仍有 28.5KB，其中「四段怎么串」约 11KB 可继续按需化（另开条目）。
+**残留**：CLAUDE.md 仍有 70.0KB（含 41KB 写作规则长节），其中「四段怎么串」约 11KB 与写作规则长节可继续按需化（另开条目）。
