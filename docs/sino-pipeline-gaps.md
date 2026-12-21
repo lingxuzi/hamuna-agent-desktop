@@ -5297,3 +5297,19 @@ video-canvas 的四处静默失败点不许被写松、
   - 评论线索：抖音主页点作品进 `?modal_id=…` → 点 `feed-comment-icon`（第一个）→ `net --match comment/list --index 0` → `scan-comments.mjs` 解析 13 条保留 1 条；小红书点 `xsec_token` 链接进详情页自动发 `comment/page` → `scan-comments.mjs` 正确识别 price 意图。采完 `browser close`。
 
 **残留**：`--fast` 压缩的是采集等待，不是页面加载本身，单次搜索仍需 15–35s（主要是打开搜索页 + 3 个主页）；面向平台的写动作（publish / 投票 / 互动）仍保持默认拟人节奏；小红书候选卡简介只读到「笔记・N」，没读到真正 bio；抖音搜索词噪音（「大模型评测」命中汽车模型 / 玩具模型）靠 Agent 按文档换人群处境词，不是代码能完全拦；`profile-works` 抖音卡标题偶发取成账号名，待后续看 DOM 行序。
+
+### G140 · bench-find 搜索词设计细化（命中方向目标） ✅ 已闭合（2026-12-21）
+
+**用户原话**：「搜索词可否更详细一点，尽可能的命中方向目标」。
+
+**为什么**：
+- G139 只写了「4–6 个本质词 + 品类词 / 商品词不算」，没给拆词公式、长度上限、歧义行业词的处理和「跑完一个词怎么判命中」；Agent 仍可能写出「大模型评测」这类被车模 / 玩具模型占屏的词，或者只换近义词凑数。
+- `bench-find` 是词驱动的搜索工具，代码无法改写出词；能拦住方向漂移的是拆词前一手的写法与跑完后的判据。
+
+**落点**：
+- 新建 `agent-templates/sino/.claude/skills/ops-benchmark/references/keyword-design.md`：取词来源（`03-USER.md` audience / direction / 已落库爆款标题）、`[人群身份/阶段] + [使用场景/处境] + [痛点或任务] + [内容形态]` 公式、三组正反例（AI 工具 / 露营 / Excel）、6–14 字与 2–4 个限定词、4–6 个本质词覆盖不同角度、行业词歧义加限定、主词命中后派生变体、跑完一个词的命中判据表（`filtered.sellers` 占比、前 20 条昵称 / bio 目标人群词比例、五维 ≥3 维、`NO_CANDIDATES_AFTER_FILTER`）、落进 `conclusion` 的最小搜索词记录。
+- `agent-templates/sino/.claude/skills/ops-benchmark/SKILL.md` 第 1 步改写为公式 + 长度 + 覆盖角度 + 逐词判命中，并指向 `references/keyword-design.md`；保留测试钉住的 `4–6 个本质词` / `品类词不算` 等表述。
+- `bundled-skills/hamuna-cli/SKILL.md` bench-find 段补关键词写法与跑完判据。
+- `src-tauri/src/commands.rs`：`SYSTEM_SKILLS_VERSION` 144→145（同步把过期断言 `CLI_VERSION` 109→110、`SYSTEM_SKILLS_VERSION` 143→145）；`src/shared/systemSkills.ts` 同步 145；模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区。
+
+**残留**：仍是 SOP 层约束，`bench-find` 不会自动拒绝商品词 / 歧义词；小红书候选卡简介只读到「笔记・N」，判「方向跑偏」时小红书只能靠昵称与标题。

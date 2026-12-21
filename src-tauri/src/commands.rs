@@ -2899,7 +2899,9 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // `commentFeedback` so the link is checkable against the topic.
 // 144: G139 — `--fast` collection pacing, `profile-works`, bench-find
 // seller/bio prefilter, and comment-clue click steps.
-const SYSTEM_SKILLS_VERSION: &str = "144";
+// 145: G140 — bench-find keyword design (who + scene + pain + content form,
+// ambiguity qualifiers, per-keyword hit signals).
+const SYSTEM_SKILLS_VERSION: &str = "145";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3690,8 +3692,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "109");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "143");
+        assert_eq!(CLI_VERSION, "110");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "145");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not
