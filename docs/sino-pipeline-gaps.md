@@ -142,6 +142,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `src/server/browser/ops-compliance.ts` / `browser-api.ts` / `src/cli/hamuna.ts` / `ops-publish/SKILL.md` / `publish-*.md` / `05-OPS.md` | **G136** G135 的合规闸门靠 SOP 调用工作区脚本，跳过脚本直接 `browser publish` 仍不受拦。服务端 `handleBrowserPublish` 在运营工作区（有 `ops/state.json`）发布前读 `ops/assets/<assetId>.plan.json` 校验 `compliance.publish`（规则与 `compliance-check.mjs --stage publish` 一致，单测 cross-check 钉住），没带 `--asset-id` 或不过直接拒、不碰浏览器；判定以当前会话工作区为准，`--workspace` 绕不过。✅ 已闭合（2026-12-20），详见文末 G136 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `src/cli/hamuna.ts` / `ops-topic/SKILL.md` / `ops-produce/SKILL.md` / `quality-gate.md` / `ai-flavor-gate.md` / `05-OPS.md` / `bundled-skills/hamuna-cli/SKILL.md` | **G137** 选题与内容制作都没有自检门：五道硬门、自我批判、同质取证、去 AI 味门（≥45/50）、综合质量闸（≥35/50）只写在 prompt 里，忘跑 / 没过 / 过了又改文案机器看不见。选题新建落盘 `ops/topics/<slug>.check.json`（`--selfcheck-file`，Rust store 对 Agent 建题强制校验）；制作结论落 plan.json `selfCheck.plan` / `selfCheck.ready`（去 AI 味 + 质量 + 平台规格二值项），Agent 首次置 `ready` 时 Rust store 校验 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready` 全 pass 与时间规则；`selfcheck.mjs --stage topic\|plan\|ready` 与 Rust 两份实现共用 fixture cross-check。人 / `OpsActor::User` 豁免，存量不回溯。✅ 已闭合（2026-12-20），详见文末 G137 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/baoyu-cover-image/` / `baoyu-xhs-images/` / `ops-produce/SKILL.md` / `ops-produce/references/{generation-channels,visual-director,xiaohongshu-viral-methodology,wechat-mp-article}.md` / `ops-direction/references/cover-skeleton.md` / `ops-benchmark-analysis/{SKILL.md,references/cover-design.md}` / `CLAUDE.md` | **G145** 图文走 `baoyu-xhs-images` skill、封面设计走 `baoyu-cover-image`；图片 backend 固定媒体中心 `hamuna vc`；raster-only + 文字由图片模型画（真值逐字取 `copy.md`）+ ⛔ No bitmap text patching；prompt 先落 `ops/assets/<assetId>/prompts/`；推翻 G132「不搬 baoyu 红线」的裁决。✅ 已闭合（2026-12-21），详见文末 G145 条目。 |
+| 横切 · 冷启动 | `ops-direction/references/cold-start.md` / `CLAUDE.md` / `scripts/sino-template-references.unit.test.ts` | **G148** 冷启动后新登录平台（抖音初始化完又登录小红书）没有增量检测：已登录平台集合是动态的，每平台各缺 active 方向与 `各平台内容形式倾向` 一条 → 第 0 步重算集合，缺项只补新平台、不重问画像 / 不重做骨架。✅ 已闭合（2026-12-21），详见文末 G148 条目。 |
 | 横切 · 对标发现 | `src/cli/hamuna.ts` / `ops-benchmark/SKILL.md` / `ops-benchmark/references/keyword-design.md` / `ops-direction/references/launch-standard.md` / `CLAUDE.md` / `bundled-skills/hamuna-cli/SKILL.md` / `src/server/admin-api.ts` | **G147** bench-find 从「关键词搜达人卡」改为「关键词搜爆款作品 → 按点赞筛作品去重出作者 → 开作者主页读粉丝/简介筛同量级与卖家 → 取 topN → 最近 N 条均赞」；`--min-likes` 兼作作品下限与均赞门槛，`filtered` 扩为 `{ rawWorks, belowLikes, authors, inspected, sellers, followerRange }`。✅ 已闭合（2026-12-21），详见文末 G147 条目。 |
 | 横切 · 冷启动 | `ops-direction/references/cold-start.md` / `CLAUDE.md` / `ops-direction/SKILL.md` / `ops-pipeline/SKILL.md` / `.claude/rules/03-USER.md` / `src/renderer/i18n/locales/{zh-CN,en-US}/chat.json` | **G146** 冷启动询问清单与「初始化完成」判据收成唯一权威 `cold-start.md`（画像 22 必填标签 / 已登录平台 active 方向五字段 / 封面骨架三样）；每次会话开始第 0 步先查，未完成就从中断处续接 grilling、答一项写一项、磁盘为唯一进度源；关掉 App 或「以后再说」后下次仍优先续问。✅ 已闭合（2026-12-21），详见文末 G146 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-topic/SKILL.md` / `scripts/fixtures/sino-selfcheck/cases.json` | **G138** 同质取证只填 `queries` + `verdict` + `searchedAt`，没有任何真实结果落点 —— Agent 写个 `unique` 就能过差异化门，事后无法复查搜过什么、平台上有几条同类 | ✅ 已闭合（2026-12-21，`similarity.samples` 每个列出的平台至少一条 http(s) 结果链接，每条带对应 `title` / `copy` / `commentFeedback`；JS 脚本与 Rust store 同规则 + 8 条反例 fixture；文档同步） |
@@ -5450,3 +5451,18 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit src/cli/hamuna.unit.test.ts` → 206 passed；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 见提交记录。
 
 **残留**：本机无法启动真实浏览器（`hamuna browser status` 报 `HAMUNA_PORT not set` / 模块缺失），新 DOM 查询（抖音作品卡、小红书笔记卡、作者主页头部统计）按既有语义锚点与稳定类名编写，尚未在真实登录页面上验证；首次实跑若卡片结构有变，按 `no candidates` / `filtered` 计数定位选择器。模板镜像与 `~/.hamuna/projects/sino/` 需同步。
+
+### G148 · 新登录平台触发增量冷启动 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「有一个问题，如果我先登录抖音账号进行冷启动了，又登录了小红书，是否也需要检测出来进行新登录平台的冷启动？」
+
+**为什么**：原判定里方向一项已写「每个已登录平台都有一条 active 方向」，逻辑上会因小红书缺方向而再次不完整；但「22 个必填标签非空」把 `各平台内容形式倾向` 当成一个整体标签，抖音填了即非空，新平台不会触发缺项；CLAUDE.md 第 0 步也只列 22 标签，容易被读成「一次填完永久完成」。
+
+**改法**：
+- `ops-direction/references/cold-start.md`：判据 1 的 `各平台内容形式倾向` 明确为「每个已登录平台各一条，缺某平台一条即缺项」；判据 2 下声明「已登录平台集合是动态的」；第二节加「新登录平台（增量冷启动）」条目：按续问规则只补新平台缺项（形式倾向 + 方向五字段 + active），不重问画像 / 不重做已有平台方向与封面骨架；画幅缺口留到制作前按 `cover-skeleton.md` 第七节补（需用户点头）；同一会话内登录后立即补一次第 0 步检测，退出登录的平台不计入缺项。
+- `agent-templates/sino/CLAUDE.md` 第 0 步同步一句动态集合与增量冷启动口径。
+- `scripts/sino-template-references.unit.test.ts` 新增 G148 describe 钉住以上契约。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 后续验证。
+
+**残留**：仍是 SOP / 文档层检测，没有 App 侧代码在登录成功瞬间强制触发第 0 步；跨会话的增量冷启动要等真实登录新平台后再实跑验证。

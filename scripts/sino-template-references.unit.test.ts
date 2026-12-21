@@ -5384,6 +5384,23 @@ describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初�
   });
 });
 
+describe('G148 新登录平台触发增量冷启动（2026-12-21）', () => {
+  const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
+  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  it('已登录平台集合动态：新平台缺方向 / 形式倾向 → 增量冷启动，只补缺项', () => {
+    expect(cold).toContain('**已登录平台集合是动态的**');
+    expect(cold).toContain('先登录了抖音并完成冷启动、后来又登录小红书');
+    expect(cold).toContain('**新登录平台（增量冷启动）**');
+    expect(cold).toContain('每个已登录平台各一条');
+    expect(cold).toContain('只补该平台缺的项');
+    expect(cold).toContain('不重问画像里已有答案的字段、不重做已有平台的方向、不重做封面骨架');
+    expect(cold).toContain('新平台登录后，同一会话内立即补一次第 0 步检测');
+    expect(cold).toContain('已退出登录（`loginState !== "success"`）的平台不计入缺项');
+    expect(rootClaude).toContain('**已登录平台集合是动态的**');
+    expect(rootClaude).toContain('按增量冷启动只补该平台缺项、不重问已答画像');
+  });
+});
+
 describe('G147 bench-find 从「关键词搜达人」改为「搜爆款作品 → 作品作者」（2026-12-21）', () => {
   const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
   const kw = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/references/keyword-design.md'), 'utf8');
