@@ -347,8 +347,20 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
     // 而读它的采集线只会去 `hamuna platforms --json` 拿 analyticsUrl，
     // 拿到空就以为要现场找入口。重复一个常量比多一个分支便宜。
     analyticsUrl: 'https://creator.xiaohongshu.com/new/home',
-    source: '作品管理页来自本项目登录判定用例；发布页路径来自参考实现，本机未实测。',
-    verifiedAt: '2026-11-15',
+    limits: {
+      // 实测 2026-12-21：标题框角标 `0 / 20`，正文角标 `0 /1000`，图片计数 `1/18`。
+      maxTitleLength: 20,
+      maxBodyLength: 1000,
+      maxImages: 18,
+      imageFormats: ['jpg', 'jpeg', 'png', 'webp'],
+    },
+    source:
+      '实测 2026-12-21（真机走通图文发布页、上传 1 张图）：直接 open publishUrl 默认落在' +
+      '「上传视频」tab，图文要从 creatorHomeUrl 点「发布图文笔记」卡片进去，落 ' +
+      '`/publish/publish?from=homepage&target=image`；workListUrl 从发布页侧栏' +
+      '「笔记管理」点进去核实。上限来自页面计数角标。点「发布」的判词未实测，' +
+      '`publishVerdict` 缺省 = 未核实。',
+    verifiedAt: '2026-12-21',
   },
   {
     id: 'kuaishou',

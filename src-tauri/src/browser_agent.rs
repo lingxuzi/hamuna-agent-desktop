@@ -207,6 +207,20 @@ const INSTALL_HELPERS: &str = r#"
       } catch (e) { /* cosmetic only */ }
     };
 
+    // A host's shadow root, open or closed. Closed roots are captured at
+    // document start by BROWSER_INIT_SCRIPT (`window.__hamunaClosedShadowRoot`):
+    // 小红书's <xhs-publish-btn> puts its real 发布 button in a closed root, and
+    // `el.shadowRoot` is null there — without this the host is all we ever see.
+    const __hamunaShadowRoot = (el) => {
+      if (!el) return null;
+      if (el.shadowRoot) return el.shadowRoot;
+      try {
+        return typeof window.__hamunaClosedShadowRoot === 'function'
+          ? window.__hamunaClosedShadowRoot(el)
+          : null;
+      } catch (e) { return null; }
+    };
+
     // ── The deep tree ─────────────────────────────────────────
     // `document.querySelectorAll` stops at a shadow boundary and at an
     // iframe. A growing share of component libraries — the Douyin creator
@@ -225,7 +239,7 @@ const INSTALL_HELPERS: &str = r#"
         let all;
         try { all = root.querySelectorAll('*'); } catch (e) { return; }
         for (const el of all) {
-          const sr = el.shadowRoot;
+          const sr = __hamunaShadowRoot(el);
           if (sr && !seen.has(sr)) { seen.add(sr); roots.push(sr); visit(sr); }
           if (__hamunaIsFrame(el)) {
             const doc = __hamunaFrameDoc(el);
@@ -329,7 +343,7 @@ const INSTALL_HELPERS: &str = r#"
           // One hop down a boundary: a shadow root, or the document of a
           // same-origin frame. A frame element never has a shadow root, so
           // the two cases do not collide.
-          root = el.shadowRoot || (__hamunaIsFrame(el) ? __hamunaFrameDoc(el) : null);
+          root = __hamunaShadowRoot(el) || (__hamunaIsFrame(el) ? __hamunaFrameDoc(el) : null);
           if (!root) {
             if (__hamunaIsFrame(el)) {
               throw new Error('The selector crosses an iframe whose document this page cannot reach (cross-origin). Match the control by visible text instead.');
@@ -2206,8 +2220,9 @@ pub fn snapshot_script(full_page: bool, root: &str) -> String {
 
     const childSuppress = suppress || interactive || /^h[1-6]$/.test(tag);
 
-    if (el.shadowRoot) {{
-      for (const c of el.shadowRoot.children) walk(c, childSuppress);
+    const shadow = __hamunaShadowRoot(el);
+    if (shadow) {{
+      for (const c of shadow.children) walk(c, childSuppress);
     }}
 
     if (tag === 'iframe' || tag === 'frame') {{

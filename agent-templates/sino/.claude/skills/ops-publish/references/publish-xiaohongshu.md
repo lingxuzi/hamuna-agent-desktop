@@ -7,14 +7,15 @@
 ## 平台口径
 
 - 形态：只做 `image_text` 图文（2026-12-19 人拍板），见 `../../ops-produce/references/platform-profiles.md`。
-- 规格：`hamuna platforms xiaohongshu --json`。`publishUrl` / `workListUrl` 在规格里 source 标「本机未实测」—— 按未核实处理，**从 `creatorHomeUrl` 点进去**，不直接 `open`。
+- 规格：`hamuna platforms xiaohongshu --json`。`publishUrl` 初值在 2026-12-21 实测过，但直接 `open` 默认落在「上传视频」tab；图文发布仍**从 `creatorHomeUrl` 点卡片进去**，不直接 `open`。
+- 限制值（`limits`）：标题 20 字、正文 1000 字、图片 18 张，图片格式 jpg / jpeg / png / webp（2026-12-21 页面角标实测）。
 - 登录态：`loginProbe` 是 `url`（`creator.xiaohongshu.com` 且 URL 不含 `login`）。
 - 域：`creator.xiaohongshu.com`。
 
 ## 入口与发布步骤（现场发现）
 
 1. `browser open https://creator.xiaohongshu.com/new/home`（`creatorHomeUrl`）。
-2. `browser fields` 找「发布笔记 / 发布」入口，点进去；每步用 `browser status` 确认 URL 变了。
+2. 点 `.group-list .publish-card .box`（首页「发布图文笔记」卡片）；每步用 `browser status` 确认 URL 变了。实测落点 `https://creator.xiaohongshu.com/publish/publish?from=homepage&target=image&openFilePicker=true`（默认图文 tab）。
 3. `browser fields` + `browser read` 摸清发布页：封面 / 多图上传的 file input、标题框、正文框、话题、必填设置项、发布按钮文字。
 4. 上传：多图一次传给同一个 file input（通用规则见 `../SKILL.md` 第 4 步）；张数与格式以 `hamuna platforms xiaohongshu --json` 的 `limits` 为准，缺字段以页面现场计数为准。
 5. 写文案：标题 / 正文 / 话题逐字取自 `ops/assets/<id>.copy.md`（规则见 `../SKILL.md` 第 5 步与 `copy-consistency.md`）；填完回读。
@@ -28,13 +29,13 @@
 |---|---|---|
 | 登录态 | 仅 URL 判定，无 DOM 探针实测 | — |
 | 后台首页 | 规格标为已核实（`verifiedAt: 2026-11-15`） | 2026-11-15 |
-| 发布入口路径 | **待实测** | — |
-| 上传控件 / 上限 | **待实测** | — |
-| 标题 / 正文框与上限 | **待实测** | — |
-| 封面 | **待实测** | — |
+| 发布入口路径 | 首页点 `.group-list .publish-card .box` → `/publish/publish?from=homepage&target=image&openFilePicker=true`（图文 tab）；直接 `open publishUrl` 默认是「上传视频」tab | 2026-12-21 |
+| 上传控件 / 上限 | `input.upload-input[type=file]`（多选；accept `.jpg,.jpeg,.png,.webp`）；图片角标 `1/18`，上限 18 张 | 2026-12-21 |
+| 标题 / 正文框与上限 | 标题 `input.d-text`（placeholder「填写标题会有更多赞哦」）角标 `0 / 20`；正文 tiptap contenteditable 角标 `0 /1000` | 2026-12-21 |
+| 封面 | **待实测**（页面有「获取封面建议」「编辑」控件） | — |
 | 话题 | **待实测** | — |
-| 发布按钮文字 / 判词 | **待实测**（`publishVerdict` 缺字段 = 未核实） | — |
-| 作品管理 / 回读 | 待实测 | — |
+| 发布按钮文字 / 判词 | 按钮文字「发布」「暂存离开」，在 `<xhs-publish-btn>` closed shadow root 内，`browser fields` 可见；判词未实测（`publishVerdict` 缺字段 = 未核实） | 2026-12-21 |
+| 作品管理 / 回读 | 侧栏「笔记管理」→ `/new/note-manager`；作品 id 回读**待实测** | 2026-12-21 |
 | 自互动入口与按钮 | **待实测**（从首页搜索进作品页，见 `../SKILL.md` 第 9 步） | — |
 
 ## 沉淀（实测走通 / 用户纠偏后必须写回）

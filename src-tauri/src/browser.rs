@@ -147,6 +147,28 @@ const BROWSER_INIT_SCRIPT: &str = r#"
     } catch (e) {}
   }
 
+  // 4. Keep closed shadow roots reachable from later helper scripts.
+  //
+  // 小红书发布页的 <xhs-publish-btn> 把「发布」按钮渲染在 closed shadow root 里：
+  // el.shadowRoot === null。页面脚本在文档解析期就 attachShadow，加载后再打补丁
+  // 拿不到已经建好的 root，所以这只能在 document-start 做。没有它，snapshot /
+  // click --text / publish-wait 只能看到宿主元素，找不到真正的提交按钮。
+  (function() {
+    if (typeof Element === 'undefined' || !Element.prototype || !Element.prototype.attachShadow) return;
+    var origAttachShadow = Element.prototype.attachShadow;
+    var closedRoots = new WeakMap();
+    window.__hamunaClosedShadowRoot = function(el) {
+      try { return closedRoots.get(el) || null; } catch (e) { return null; }
+    };
+    Element.prototype.attachShadow = function(init) {
+      var root = origAttachShadow.apply(this, arguments);
+      try {
+        if (init && init.mode === 'closed') closedRoots.set(this, root);
+      } catch (e) {}
+      return root;
+    };
+  })();
+
   try {
     var xhrOpen = XMLHttpRequest.prototype.open;
     var xhrSend = XMLHttpRequest.prototype.send;
@@ -3833,6 +3855,26 @@ mod tests {
             script.contains("hamuna-internal://dialog/"),
             "the guard must report the dialog to Rust — otherwise it is \
              answered and forgotten"
+        );
+    }
+
+    /// Closed shadow roots must be captured at document start.
+    ///
+    /// 小红书发布页的 <xhs-publish-btn> 把「发布」按钮放进 closed shadow root
+    /// （`el.shadowRoot === null`），页面在解析期就 attachShadow。补丁丢了这个
+    /// 钩子，`__hamunaRoots()` 就只能看到宿主元素，snapshot / click --text /
+    /// publish-wait 全部找不到真正的提交按钮。
+    #[test]
+    fn the_init_script_records_closed_shadow_roots() {
+        let script: &str = super::BROWSER_INIT_SCRIPT;
+        assert!(
+            script.contains("Element.prototype.attachShadow = function"),
+            "the init script lost its attachShadow override: closed shadow roots \
+             become invisible to every locator helper"
+        );
+        assert!(
+            script.contains("window.__hamunaClosedShadowRoot"),
+            "the closed shadow roots must be exposed on window for INSTALL_HELPERS"
         );
     }
 

@@ -1035,6 +1035,71 @@ describe('browser publish · 运营工作区合规闸门（G136）', () => {
   });
 });
 
+// callBrowser 曾用手写白名单拼 POST body，漏了 x/y/dx/mode/key/root/html/full：
+// 2026-12-21 小红书实测 `click-xy` 到 Rust 报「A point is required」，`press` 丢
+// key。这里逐个钉住不经白名单的字段确实到达 Rust（camelCase → snake_case）。
+describe('browser POST body forwarding（非白名单字段）', () => {
+  beforeEach(() => {
+    managementApi.mockReset();
+    managementApi.mockResolvedValue({ ok: true, data: {}, opened: false });
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: '/home/me/sino' };
+  });
+
+  it('click-xy 把 x / y 以数字发给 Rust', async () => {
+    const res = await handleBrowserAction('click-xy', { x: 104, y: 214 });
+    expect(res.success).toBe(true);
+    const body = managementApi.mock.calls[0][2] as Record<string, unknown>;
+    expect(body.x).toBe(104);
+    expect(body.y).toBe(214);
+  });
+
+  it('scroll-at 带 x / y / mode / delta / dx', async () => {
+    const res = await handleBrowserAction('scroll-at', {
+      x: 400,
+      y: 500,
+      mode: 'drag',
+      delta: -300,
+      dx: 12,
+    });
+    expect(res.success).toBe(true);
+    const body = managementApi.mock.calls[0][2] as Record<string, unknown>;
+    expect(body).toMatchObject({ x: 400, y: 500, mode: 'drag', delta: -300, dx: 12 });
+  });
+
+  it('press 把 key 发给 Rust', async () => {
+    await handleBrowserAction('press', { key: 'Enter' });
+    const body = managementApi.mock.calls[0][2] as Record<string, unknown>;
+    expect(body.key).toBe('Enter');
+  });
+
+  it('paste 把 html 发给 Rust', async () => {
+    await handleBrowserAction('paste', {
+      selector: '[contenteditable=true]',
+      value: '标题',
+      html: '<p>标题</p>',
+    });
+    const body = managementApi.mock.calls[0][2] as Record<string, unknown>;
+    expect(body.html).toBe('<p>标题</p>');
+  });
+
+  it('screenshot 的 full 与 snapshot 的 root 走 snake_case 字段名', async () => {
+    await handleBrowserAction('screenshot', { full: true });
+    expect((managementApi.mock.calls[0][2] as Record<string, unknown>).full).toBe(true);
+    managementApi.mockReset();
+    managementApi.mockResolvedValue({ ok: true, data: {}, opened: false });
+    await handleBrowserAction('snapshot', { root: '#main' });
+    expect((managementApi.mock.calls[0][2] as Record<string, unknown>).root).toBe('#main');
+  });
+
+  it('platform / assetId 仍然不下发给 Rust', async () => {
+    await handleBrowserAction('click', { text: '发布', platform: 'xiaohongshu', assetId: 'a1' });
+    const body = managementApi.mock.calls[0][2] as Record<string, unknown>;
+    expect(body.platform).toBeUndefined();
+    expect(body.asset_id).toBeUndefined();
+    expect(body.assetId).toBeUndefined();
+  });
+});
+
 describe('browser eval', () => {
   beforeEach(() => {
     managementApi.mockReset();

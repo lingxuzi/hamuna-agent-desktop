@@ -81,6 +81,8 @@ export interface BrowserActionPayload {
   x?: number;
   /** Client Y (CSS px) for the pointer verbs. */
   y?: number;
+  /** Horizontal motion for `scroll-at --drag` (px, positive = right); `delta` is the vertical motion. */
+  dx?: number;
   /** `scroll-at` mode: `wheel` (default) | `wheelTo` | `drag`. */
   mode?: string;
   /** Structured HTML for `paste` (plain text still goes in `value`). */
@@ -233,6 +235,50 @@ function payloadOf(resp: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
+ * 只由 Sidecar 消费、不该下发给 Rust 的 payload 字段。
+ * `platform` / `assetId` 是发布闸门的输入；`sessionId` / `workspace` 解析后
+ * （带 live 会话兜底）单独写入。
+ */
+const SERVER_ONLY_FIELDS = new Set(['platform', 'assetId', 'sessionId', 'workspace']);
+
+/**
+ * POST body for the Rust Management API.
+ *
+ * 从 payload 自动派生，不维护手写白名单。2026-12-21 小红书实测：手写白名单
+ * 漏了 x / y / dx / mode / key / root / html / full —— `click-xy` 到 Rust 就报
+ * 「A point is required」，`press` 同样丢掉 key，每个漏掉的字段都是整个动词失效。
+ * Rust `BrowserRequest` 的字段全是 `#[serde(default)]`，多出的未知字段会被忽略，
+ * 但漏掉一个就是静默坏功能，所以这里只排除 server 自有字段，其余按
+ * camelCase → snake_case 原样下发。
+ *
+ * 空字符串不下发（Rust 侧空串即「没传」）；数组按原样下发（空短语列表是有意义
+ * 的：平台没有已知话术），元素过滤掉空串。`successPhrases: []` 必须保留。
+ */
+function buildBrowserBody(payload: BrowserActionPayload): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (SERVER_ONLY_FIELDS.has(key) || value === undefined || value === null || value === '') {
+      continue;
+    }
+    const wireKey = key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+    if (Array.isArray(value)) {
+      body[wireKey] = value.filter((v): v is string => typeof v === 'string' && v !== '');
+    } else if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean'
+    ) {
+      body[wireKey] = value;
+    }
+  }
+  const sessionId = sessionIdFor(payload);
+  if (sessionId) body.session_id = sessionId;
+  const workspace = workspaceFor(payload);
+  if (workspace) body.workspace = workspace;
+  return body;
+}
+
+/**
  * Call one of the Rust Management API's browser endpoints.
  *
  * GET carries its parameters in the query string (Rust's `state` handler
@@ -250,84 +296,28 @@ async function callBrowser(
    */
   timeoutMs?: number,
 ): Promise<{ response: Record<string, unknown>; error: AdminResponse | null }> {
-  const fields: Array<[string, string | undefined]> = [
-    ['session_id', sessionIdFor(payload) || undefined],
-    ['url', payload.url],
-    ['selector', payload.selector],
-    ['text', payload.text],
-    ['value', payload.value],
-    ['query', payload.query],
-    ['engine', payload.engine],
-    // Scroll destination. A number would not survive the string filter
-    // below, so `delta` is added to the body separately.
-    ['to', payload.to],
-    // Credentials are POST-only. A query string lands in Rust's request log
-    // and in any URL a future caller prints, so they are added below, after
-    // the GET branch has already built its target.
-    ['username', method === 'POST' ? payload.username : undefined],
-    ['password', method === 'POST' ? payload.password : undefined],
-    // Same reasoning as the credentials: a local path in the query string
-    // would end up in Rust's request log.
-    ['file', method === 'POST' ? payload.file : undefined],
-    // A workspace is a local path — POST only, same as `file`. Rust reads it
-    // only when it has to create a browser.
-    ['workspace', method === 'POST' ? workspaceFor(payload) || undefined : undefined],
-    // `match` is a keyword on the Rust side, hence the quoted rename there.
-    ['match', payload.match],
-    // A JS expression can be arbitrarily long and contain newlines — it goes
-    // in the body, never the query string.
-    ['expr', method === 'POST' ? payload.expr : undefined],
-    // `download` targets. POST only: a signed CDN URL in a query string would
-    // land in Rust's request log, and the URL is per-call anyway.
-    ['download_url', method === 'POST' ? payload.downloadUrl : undefined],
-    ['output', method === 'POST' ? payload.output : undefined],
-    ['referer', method === 'POST' ? payload.referer : undefined],
-  ];
-
   let target = path;
   let body: Record<string, unknown> | undefined;
   if (method === 'GET') {
+    // GET 只用于 `state`，参数只能走 query string。凭证 / 本地路径 / 长表达式不
+    // 该进 URL（Rust 会把请求 URL 记进日志），它们只会出现在 POST body 里。
+    const fields: Array<[string, string | undefined]> = [
+      ['session_id', sessionIdFor(payload) || undefined],
+      ['url', payload.url],
+      ['selector', payload.selector],
+      ['text', payload.text],
+      ['value', payload.value],
+      ['query', payload.query],
+      ['engine', payload.engine],
+      ['to', payload.to],
+    ];
     const qs = fields
       .filter(([, value]) => typeof value === 'string' && value !== '')
       .map(([name, value]) => `${name}=${encodeURIComponent(value as string)}`)
       .join('&');
     if (qs) target = `${path}?${qs}`;
   } else {
-    body = Object.fromEntries(
-      fields.filter(([, value]) => typeof value === 'string' && value !== ''),
-    );
-    if (typeof payload.index === 'number') body.index = payload.index;
-    // `net` reads its body request as `body_of` so a reused payload cannot
-    // make `image-data` and `net` mistake each other's index.
-    if (typeof payload.bodyOf === 'number') body.body_of = payload.bodyOf;
-    if (typeof payload.tab === 'number') body.tab = payload.tab;
-    if (typeof payload.delta === 'number') body.delta = payload.delta;
-    if (payload.newTab) body.new_tab = true;
-    if (payload.fullPage) body.full_page = true;
-    // Multi-file upload: an array does not survive the string filter above.
-    // POST only, like `file` — paths do not belong in a logged query string.
-    if (method === 'POST' && Array.isArray(payload.files) && payload.files.length) {
-      body.files = payload.files.filter((f): f is string => typeof f === 'string' && f !== '');
-    }
-    // Publish verdict evidence. Arrays for the same reason as `files`; an
-    // empty phrase list is meaningful (platform has no known wording), so the
-    // empty case is forwarded rather than dropped.
-    if (method === 'POST' && typeof payload.successUrl === 'string' && payload.successUrl) {
-      body.success_url = payload.successUrl;
-    }
-    if (method === 'POST' && typeof payload.startUrl === 'string' && payload.startUrl) {
-      body.start_url = payload.startUrl;
-    }
-    if (method === 'POST' && Array.isArray(payload.successPhrases)) {
-      body.success_phrases = payload.successPhrases.filter(
-        (p): p is string => typeof p === 'string' && p !== '',
-      );
-    }
-    if (method === 'POST' && Array.isArray(payload.failurePhrases)) {
-      body.failure_phrases = payload.failurePhrases.filter(
-        (p): p is string => typeof p === 'string' && p !== '',
-      );
-    }
+    body = buildBrowserBody(payload);
   }
 
   // managementApi never throws — transport errors come back as `ok: false`,
