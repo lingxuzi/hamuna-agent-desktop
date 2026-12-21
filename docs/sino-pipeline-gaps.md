@@ -5313,3 +5313,21 @@ video-canvas 的四处静默失败点不许被写松、
 - `src-tauri/src/commands.rs`：`SYSTEM_SKILLS_VERSION` 144→145（同步把过期断言 `CLI_VERSION` 109→110、`SYSTEM_SKILLS_VERSION` 143→145）；`src/shared/systemSkills.ts` 同步 145；模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区。
 
 **残留**：仍是 SOP 层约束，`bench-find` 不会自动拒绝商品词 / 歧义词；小红书候选卡简介只读到「笔记・N」，判「方向跑偏」时小红书只能靠昵称与标题。
+
+### G141 · 选账号方向前用 `AskUserQuestion` grilling 消除歧义 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「用户选择账号方向时 grilling 用户消除所有歧义，使用 askuser tool」。
+
+**为什么**：
+- 旧 `ops-direction` 写着「没有方向或 draft 直接写回」「你要补的是他自己没说但一定会同意」—— 等于 Agent 替用户猜完定位 / 受众 / 支柱 / 目标 / 节奏，只把结果当成品交回去；没说清的决策没有变成问题，歧义就沉进了 `directions`。
+- 用户要的是写回前多轮 grilling：把决策树里前置已定的 frontier 一轮轮问完，只问决策、不问能自己查到的事实，且必须用 `AskUserQuestion` 工具而不是纯文本追问。
+- 与旧「用户点了交给 Agent 整理就你来定」不冲突：grilling 是问决策不是求二次点头，问清后直接落库，写回后不再确认。
+- 无人值守轮次没有人可答，不能假装 grilling，也不能自己把待定方向拍成 `active`。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md`：「两个动作」表改为 draft 先 `AskUserQuestion` grilling 再一次写回；新增「写回前必须用 `AskUserQuestion` grilling 消除歧义」：先查事实（`03-USER.md` / `ops` / 粉丝数）且矛盾交用户裁决、7 项歧义清单（定位差异 / 受众场景 / 支柱边界 / 目标阶段 / 变现产品 / 节奏产能 / 平台形式）与合格答案、frontier 协议（每轮 1–3 题，依赖答案的题放下一轮）、选项要求（2–4 个互斥项、推荐项第一并标「推荐」+ 理由、header ≤12 字）、「都行 / 你定」不消歧（追问二选一，连续两次拒绝才按推荐默认）、问完直接 `--status active` 写回不再求点头、无人值守不假装 grilling（写 draft + memory + 待问 frontier）；逐平台形式倾向补用 `AskUserQuestion`。
+- `agent-templates/sino/CLAUDE.md`：「方向是四段的前提」改为选方向先多轮 grilling 再拆五字段，并补无人值守不落 `active`。
+- `scripts/sino-template-references.unit.test.ts`：新增 G141 describe，钉住硬闸关键措辞与 CLAUDE.md 同步。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`。
+
+**残留**：仍是 SOP 层约束，`AskUserQuestion` 由 Agent 自觉调用，store 不会拦截 Agent 在没 grilling 时直接写 direction；真实会话里多轮 grilling 的题量 / 轮数尚未实跑校准；封面骨架仍是独立一次性 ≤4 题确认，不走本 grilling 循环。

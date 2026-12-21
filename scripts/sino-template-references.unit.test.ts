@@ -5131,3 +5131,26 @@ describe('G138 同质取证补真实结果链接（2026-12-21）', () => {
     expect(fixture).toContain('同质取证样本 title 为空 → 拦');
   });
 });
+
+describe('G141 选方向先用 AskUserQuestion grilling 消除歧义（2026-12-21）', () => {
+  it('ops-direction 把 grilling 写成写回前硬闸：frontier、每轮 ≤3 题、推荐项、追问都行、无人值守不假装', () => {
+    const direction = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+    expect(direction).toContain('写回前必须用 `AskUserQuestion` grilling 消除歧义');
+    expect(direction).toContain('不许用纯文本提问代替 `AskUserQuestion`');
+    expect(direction).toContain('直到决策树的 frontier 为空');
+    expect(direction).toContain('每次最多 3 题');
+    expect(direction).toContain('推荐项放第一并标「推荐」');
+    expect(direction).toContain('「都行 / 你定 / 随便」不算消歧');
+    expect(direction).toContain('问完就写，不再求第二次点头');
+    expect(direction).toContain('无人值守轮次没有人可问：不假装 grilling');
+    expect(direction).toContain('事实是 Agent 的活，不是用户的问题');
+    expect(direction).not.toContain('你要补的是**他自己没说但一定会同意**的部分');
+  });
+
+  it('CLAUDE.md 与 ops-direction 同步：先 grilling 再写回，不把待定方向落 active', () => {
+    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(rootClaude).toContain('先用 `AskUserQuestion` 多轮 grilling');
+    expect(rootClaude).toContain('选方向必须先 grilling 消除歧义');
+    expect(rootClaude).toContain('无人值守轮次不假装问人，不把待定方向落 `active`');
+  });
+});
