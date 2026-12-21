@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 通用设置新增「Claude Code 系统预设」开关（默认开启）；`hamuna browser` 沉淀并复用网页操作规则，失效后自动重新探索覆盖；`hamuna vc` 提交生成前按模型参数表校验 `--param`（未知参数不再静默丢弃）；`hamuna media --help` 补齐。
 
 ### Fixed
+- `hamuna browser bench-find`（抖音 / 小红书）在 `--fast` 下解析不到搜索页作品卡：搜索页 / 作者主页 / 主页首批作品卡的等待改为按真实时间轮询（搜索页最多 30s、主页 15s、滚动后等新卡 2s），不再用「固定轮次 × fast 短停顿」在页面还没渲染完时提前放弃；解析不到时输出 DOM 现场（视频 / 笔记 / 用户链接数）区分登录墙、未渲染与选择器失配。同时修正 `bundled-skills/hamuna-cli/SKILL.md` 里小红书仍写「点用户 tab / `.user-list-item`」的陈旧描述，并把 Rust 与 TS 的 `SYSTEM_SKILLS_VERSION` 对齐（此前 Rust 已是 146 而 TS 仍是 145）。
+- 系统提示词把「回复语言」提到最高优先级并写明无条件简体中文（含消息夹带英文报错 / 日志 / 代码的场景），修复回复偶尔中途切成英文；MiniApp `app.ai` 兜底提示词同步补中文要求。
 - 流式回答中途遇到 `API Error: Connection lost mid-response` 时自动退避重试（1s / 3s / 8s），不再直接把残缺回答当终态失败；已执行过工具的 turn 不重放。自动压缩期间遇到同样错误只显示「将自动重试」提示，不再把 `agentError` 标成终态错误。
 - 自动更新弹窗不再打断正在执行的 Chat / 定时任务 / 后台会话：有任务运行时暂缓显示，任务结束后再出现；标题栏的「重启更新」按钮仍可主动触发。
 - 日志目录统一受 `~/.hamuna/logs` 全树 50MB 硬上限约束（含 crash 子目录，按 mtime 淘汰最旧文件并跳过正在写的文件）；release 默认日志级别改为 Warn，unified 日志单文件 5MB 轮转（debug 50MB），Rust 与 Node 共用同一文件和上限。

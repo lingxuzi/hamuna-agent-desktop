@@ -20,6 +20,7 @@ import {
   cardsFromEval,
   benchSearchUrl,
   worksFromSearchEval,
+  waitForRendered,
   hotWorkAuthorsFromWorks,
   profileHeaderFromEval,
   pickTopByFollowers,
@@ -1958,6 +1959,59 @@ describe('hamuna CLI 爆款作品 → 作者（bench-find 发现链条）', () =
       `https://www.douyin.com/search/${encodeURIComponent('露营')}?type=video`,
     );
     expect(benchSearchUrl('xiaohongshu', '露营')).toContain('search_result?keyword=');
+  });
+
+  it('keeps polling page render until cards appear instead of giving up after fixed ticks', async () => {
+    let reads = 0;
+    const late = await waitForRendered(
+      async () => {
+        reads += 1;
+        return reads < 3 ? [] : ['card'];
+      },
+      (value) => value.length > 0,
+      { timeoutMs: 200, pollMs: 5 },
+    );
+    expect(late).toEqual(['card']);
+    expect(reads).toBe(3);
+
+    let readyReads = 0;
+    const immediate = await waitForRendered(
+      async () => {
+        readyReads += 1;
+        return ['card'];
+      },
+      (value) => value.length > 0,
+      { timeoutMs: 200, pollMs: 5 },
+    );
+    expect(immediate).toEqual(['card']);
+    expect(readyReads).toBe(1);
+  });
+
+  it('returns the last read when the render wait times out', async () => {
+    let reads = 0;
+    const empty = await waitForRendered(
+      async () => {
+        reads += 1;
+        return [] as string[];
+      },
+      (value) => value.length > 0,
+      { timeoutMs: 30, pollMs: 5 },
+    );
+    expect(empty).toEqual([]);
+    expect(reads).toBeGreaterThan(1);
+  });
+
+  it('waits by wall clock, not fast-mode tick count, on bench-find pages', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/cli/hamuna.ts'), 'utf8');
+    const start = source.indexOf('async function runBenchFind(');
+    const end = source.indexOf('async function runProfileWorks(', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const section = source.slice(start, end);
+    expect(section).toContain('waitForRendered(readSearchWorks');
+    expect(section).toContain('waitForRendered(\n      async () => profileHeaderFromEval');
+    expect(section).not.toContain('i < 40');
+    expect(section).not.toContain('cliFastMode) await sleep(200)');
   });
 
   it('parses douyin search work cards with their author', () => {

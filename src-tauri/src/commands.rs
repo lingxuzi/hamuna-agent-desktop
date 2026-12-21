@@ -2510,7 +2510,9 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // (G137) to the store gate. Without it an installed CLI cannot create a topic
 // as the Agent, because the store rejects any Agent topic create without a
 // passing check file.
-const CLI_VERSION: &str = "111";
+// 112: bench-find 等搜索页 / 作者主页渲染改为按真实时间轮询（不再用固定轮次），
+// --fast 下页面没渲染完不会再被提前判成 0 张作品卡；抖音 / 小红书搜索页查询同步加固。
+const CLI_VERSION: &str = "112";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2902,7 +2904,9 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 145: G140 — bench-find keyword design (who + scene + pain + content form,
 // ambiguity qualifiers, per-keyword hit signals).
 // 146: G147 — bench-find discovers via viral works → authors, not user cards.
-const SYSTEM_SKILLS_VERSION: &str = "146";
+// 147: hamuna-cli 的小红书 bench-find 描述同步到作品卡逻辑（不再点「用户」tab），
+// 并写明渲染等待按真实时间轮询、--fast 只缩短动作间停顿。
+const SYSTEM_SKILLS_VERSION: &str = "147";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3693,8 +3697,8 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "110");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "145");
+        assert_eq!(CLI_VERSION, "112");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "147");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

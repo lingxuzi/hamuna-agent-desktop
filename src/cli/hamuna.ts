@@ -3558,6 +3558,40 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * 页面渲染等待的上限 / 轮询间隔。按真实时钟算，不按次数算。
+ *
+ * 旧写法是「固定轮次 × `--fast` 下睡 200ms」：fast 把每次 eval 的拟人停顿压到
+ * 5–15ms，40 轮只剩 8 秒左右；搜索页 / 主页是客户端渲染的，首屏数据还没回来就被
+ * 判成空。`--fast` 只该缩短动作之间的人际停顿，不该缩短给页面渲染的时间。
+ */
+const BENCH_RENDER_WAIT_MS = 30_000;
+const BENCH_PROFILE_RENDER_WAIT_MS = 15_000;
+const BENCH_SCROLL_SETTLE_MS = 2_000;
+const BENCH_RENDER_POLL_MS = 300;
+
+/**
+ * 轮询到页面真的把数据渲染出来为止（wall-clock deadline）。
+ *
+ * 超时返回最后一次读到的值，由调用方决定怎么报错 / 兜底；`isReady` 抛错不特殊处理
+ * （读函数本身应当吞掉瞬时 DOM 错误并返回空值）。
+ */
+export async function waitForRendered<Value>(
+  read: () => Promise<Value>,
+  isReady: (value: Value) => boolean,
+  options: { timeoutMs?: number; pollMs?: number } = {},
+): Promise<Value> {
+  const timeoutMs = options.timeoutMs ?? BENCH_RENDER_WAIT_MS;
+  const pollMs = options.pollMs ?? BENCH_RENDER_POLL_MS;
+  const deadline = Date.now() + timeoutMs;
+  let last = await read();
+  while (!isReady(last) && Date.now() < deadline) {
+    await sleep(pollMs);
+    last = await read();
+  }
+  return last;
+}
+
+/**
  * 单位后缀 → 乘数。只收**中文平台真实会显示的形式**：万 / w（10⁴）、萬（繁体）、
  * 亿（10⁸）。
  *
@@ -3906,22 +3940,25 @@ const SEARCH_WORK_QUERY = `(() => {
     let node = a;
     let card = null;
     let authorA = null;
-    for (let up = 0; up < 12 && node; up += 1) {
-      node = node.parentElement;
-      if (!node) break;
-      const author = node.querySelector('a[href*="/user/MS4w"]');
-      if (!author) continue;
-      const text = (node.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
-      if (text.length < 2 || text.length > 80) continue;
-      const ids = new Set();
-      for (const va of node.querySelectorAll('a[href*="/video/"]')) {
-        const vm = /\\/video\\/(\\d{15,20})/.exec(va.getAttribute('href') || '');
-        if (vm) ids.add(vm[1]);
+    for (let up = 0; up < 13 && node; up += 1) {
+      // 卡本身可能就是 <a>（整卡可点）：先查当前节点，再往上爬。
+      const author = node.querySelector('a[href*="/user/"]');
+      if (author) {
+        const text = (node.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+        if (text.length >= 2 && text.length <= 80) {
+          const ids = new Set();
+          for (const va of node.querySelectorAll('a[href*="/video/"]')) {
+            const vm = /\\/video\\/(\\d{15,20})/.exec(va.getAttribute('href') || '');
+            if (vm) ids.add(vm[1]);
+          }
+          if (ids.size <= 4) {
+            card = node;
+            authorA = author;
+            break;
+          }
+        }
       }
-      if (ids.size > 4) continue;
-      card = node;
-      authorA = author;
-      break;
+      node = node.parentElement;
     }
     if (!card || !authorA) continue;
     const um = /\\/user\\/(MS4w[A-Za-z0-9_-]{10,})/.exec(authorA.getAttribute('href') || '');
@@ -3950,9 +3987,24 @@ const XHS_SEARCH_WORK_QUERY = `(() => {
   const out = [];
   const roots = Array.from(document.querySelectorAll('section.note-item, .note-item'));
   if (!roots.length) {
+    // 类名改版时退回到链接结构：从笔记链接往上找「含作者主页链接」的最小祖先。
+    const seenRoots = new Set();
     for (const a of document.querySelectorAll('a[href*="/explore/"], a[href*="/search_result/"]')) {
-      const root = a.closest('section') || a.parentElement;
-      if (root) roots.push(root);
+      let node = a;
+      let root = null;
+      for (let up = 0; up < 10 && node; up += 1) {
+        const profiles = node.querySelectorAll ? node.querySelectorAll('a[href*="/user/profile/"]').length : 0;
+        if (profiles > 2) break;
+        if (profiles >= 1) {
+          root = node;
+          break;
+        }
+        node = node.parentElement;
+      }
+      if (root && !seenRoots.has(root)) {
+        seenRoots.add(root);
+        roots.push(root);
+      }
     }
   }
   const textOf = (el) => (el && el.innerText ? el.innerText.trim() : '');
@@ -3985,6 +4037,33 @@ const XHS_SEARCH_WORK_QUERY = `(() => {
 
 function benchSearchWorkQuery(platform: BenchPlatformId): string {
   return platform === 'xiaohongshu' ? XHS_SEARCH_WORK_QUERY : SEARCH_WORK_QUERY;
+}
+
+/**
+ * 解析不到作品卡时的现场快照：用来区分「页面没渲染 / 没登录」和「DOM 有卡但
+ * 选择器对不上」。只读计数，不吐页面正文（可能带登录态信息）。
+ */
+const SEARCH_DIAG_QUERY = `(() => ({
+  href: location.href,
+  ready: document.readyState,
+  title: document.title,
+  textLines: (((document.body && document.body.innerText) || '').split('\\n').filter(s => s.trim())).length,
+  videoLinks: document.querySelectorAll('a[href*="/video/"]').length,
+  noteItems: document.querySelectorAll('section.note-item, .note-item').length,
+  noteLinks: document.querySelectorAll('a[href*="/explore/"], a[href*="/search_result/"]').length,
+  userLinks: document.querySelectorAll('a[href*="/user/"]').length,
+}))()`;
+
+function formatSearchDiag(raw: unknown): string {
+  if (!raw || typeof raw !== 'object') return 'diag=unavailable';
+  const r = raw as Record<string, unknown>;
+  const field = (key: string): string =>
+    typeof r[key] === 'string' || typeof r[key] === 'number' ? String(r[key]) : '?';
+  return (
+    `diag: href=${field('href')} ready=${field('ready')} title=${field('title')} ` +
+    `textLines=${field('textLines')} videoLinks=${field('videoLinks')} ` +
+    `noteItems=${field('noteItems')} noteLinks=${field('noteLinks')} userLinks=${field('userLinks')}`
+  );
 }
 
 /** 搜索页作品卡 + 作者身份。「爆款作品 → 作者」链条的输入单元。 */
@@ -4232,20 +4311,22 @@ async function captureProfilePages(
   let walkedToEnd = false;
   let rounds = 0;
 
-  // 主页是客户端渲染的：navigate 返回时 DOM 常常还是空的。快速模式下 eval 只等
-  // 几毫秒，直接进循环会被 profileWalkDecision 判成 stalled（实测 0 条作品）。
-  // 先轮询到第一批作品卡出现（最多 4s），慢模式第一轮就命中，不增加等待。
-  for (let wait = 0; wait < 20; wait += 1) {
-    const first = await evalInPage(base, benchProfileCardQuery(platform));
-    if (cardsFromEval(first, platform).length > 0) break;
-    await sleep(200);
-  }
+  // 主页是客户端渲染的：navigate 返回时 DOM 常常还是空的，直接进循环会被
+  // profileWalkDecision 判成 stalled（实测 0 条作品）。按真实时间等到第一批作品卡
+  // 出现（最多 15s）；读到的这批直接交给第 0 轮，不重复 eval。
+  let prefetched: DomWorkCard[] | null = await waitForRendered(
+    async () => cardsFromEval(await evalInPage(base, benchProfileCardQuery(platform)), platform),
+    (cards) => cards.length > 0,
+    { timeoutMs: BENCH_PROFILE_RENDER_WAIT_MS },
+  );
 
   for (let round = 0; round < PROFILE_MAX_ROUNDS; round += 1) {
     rounds = round + 1;
     let learnedAnything = false;
-    const raw = await evalInPage(base, benchProfileCardQuery(platform));
-    for (const card of cardsFromEval(raw, platform)) {
+    const cards =
+      prefetched ?? cardsFromEval(await evalInPage(base, benchProfileCardQuery(platform)), platform);
+    prefetched = null;
+    for (const card of cards) {
       // 置顶卡不是「最近发布」，排除。它的 id 仍会出现在推荐流里，靠这个标志区分。
       if (card.pinned) continue;
       const existing = byId.get(card.awemeId);
@@ -4296,6 +4377,20 @@ async function captureProfilePages(
     if (scroll.atBottom) walkedToEnd = true;
     // 滚到底却一条新的都没有：剩下的作品早就被渲染过，再滚是空转。
     if (scroll.atBottom && !scroll.moved) learnedAnything = false;
+    // 滚动触发的懒加载也是异步的：等新卡出现（或离屏卡补上点赞）再进下一轮，
+    // 否则 fast 模式下连着两轮读到同一份旧 DOM 会被 profileWalkDecision 判死。
+    prefetched = await waitForRendered(
+      async () => cardsFromEval(await evalInPage(base, benchProfileCardQuery(platform)), platform),
+      (cards) =>
+        cards.some((card) => {
+          if (card.pinned) return false;
+          const existing = byId.get(card.awemeId);
+          if (!existing) return true;
+          const stats = existing.statistics as Record<string, unknown> | undefined;
+          return card.likes !== null && typeof stats?.digg_count !== 'number';
+        }),
+      { timeoutMs: BENCH_SCROLL_SETTLE_MS },
+    );
   }
 
   return { items: [...byId.values()], rounds };
@@ -4372,36 +4467,43 @@ async function runBenchFind(
     console.error(`Error: 打不开搜索页 — ${String(opened.error ?? 'unknown error')}`);
     return { success: false, error: 'SEARCH_UNREACHABLE' };
   }
-  // 搜索结果卡是客户端渲染的，导航返回时 DOM 还可能是空的。轮询到作品卡出现为止；
-  // 再滚两轮拿更多作品，避免前几条全是同一个作者。
+  // 搜索结果卡是客户端渲染的，导航返回时 DOM 还可能是空的。按真实时间等作品卡
+  // 出现（不是固定轮次 —— fast 模式下固定 40 轮只剩几秒）；再滚两轮拿更多作品，
+  // 避免前几条全是同一个作者。滚动后的懒加载同样要等渲染。
   let works: SearchWorkCard[] = [];
-  const collectWorks = async (): Promise<void> => {
-    const parsed = worksFromSearchEval(await evalInPage(base, benchSearchWorkQuery(platform)), platform);
+  const readSearchWorks = async (): Promise<SearchWorkCard[]> =>
+    worksFromSearchEval(await evalInPage(base, benchSearchWorkQuery(platform)), platform);
+  const mergeWorks = (parsed: SearchWorkCard[]): void => {
     if (!parsed.length) return;
     const byId = new Map(works.map((w) => [w.awemeId, w]));
     for (const w of parsed) if (!byId.has(w.awemeId)) byId.set(w.awemeId, w);
     works = [...byId.values()];
   };
-  for (let i = 0; i < 40; i += 1) {
-    await collectWorks();
-    if (works.length > 0) break;
-    // 快速模式下 eval 几乎不等，页面没渲染完就连查全是空；补一个短间隔。
-    if (cliFastMode) await sleep(200);
-  }
+  mergeWorks(await waitForRendered(readSearchWorks, (parsed) => parsed.length > 0));
   if (works.length > 0) {
     for (let round = 0; round < 2; round += 1) {
       const scroll = await humanScroll(base, 1200);
       if (!scroll.ok) break;
-      await collectWorks();
+      const beforeIds = new Set(works.map((w) => w.awemeId));
+      mergeWorks(
+        await waitForRendered(
+          readSearchWorks,
+          (parsed) => parsed.some((w) => !beforeIds.has(w.awemeId)),
+          { timeoutMs: BENCH_SCROLL_SETTLE_MS },
+        ),
+      );
       if (scroll.atBottom) break;
     }
   }
   if (!works.length) {
     // 没作品不等于「这个词没有人」：没登录 / 验证码 / 页面还没渲染都会是空。
+    // 打一份 DOM 现场，区分「页面空」和「有卡但选择器对不上」。
+    const diag = await evalInPage(base, SEARCH_DIAG_QUERY);
     console.error(
       'Error: 搜索页没有解析到作品卡。这通常是登录态或页面渲染问题，' +
         `不是「这个词没有人」。确认浏览器已登录${platformLabel}后重试：\n` +
-        `  hamuna browser open "${searchUrl}" --workspace <本工作区>`,
+        `  hamuna browser open "${searchUrl}" --workspace <本工作区>\n` +
+        `  ${formatSearchDiag(diag)}`,
     );
     return { success: false, error: 'NO_CANDIDATES' };
   }
@@ -4431,12 +4533,13 @@ async function runBenchFind(
     if (!nav.success) {
       console.error(`  ${author.nickname}: 打不开主页 — ${String(nav.error ?? 'unknown error')}`);
     }
-    let header: ProfileHeaderStats = { followerCount: null, totalFavorited: null, bio: '' };
-    for (let i = 0; i < 8; i += 1) {
-      header = profileHeaderFromEval(await evalInPage(base, PROFILE_HEADER_QUERY), platform);
-      if (header.followerCount !== null || header.totalFavorited !== null || header.bio) break;
-      if (cliFastMode) await sleep(200);
-    }
+    // 主页头也是客户端渲染的。等到粉丝 / 获赞数字真的出来（或超时）再判：
+    // bio 兜底常常先于统计数字渲染，拿 `bio !== ''` 当就绪信号会过早放行。
+    const header: ProfileHeaderStats = await waitForRendered(
+      async () => profileHeaderFromEval(await evalInPage(base, PROFILE_HEADER_QUERY), platform),
+      (h) => h.followerCount !== null || h.totalFavorited !== null,
+      { timeoutMs: BENCH_PROFILE_RENDER_WAIT_MS },
+    );
     if (isSellerCard({ nickname: author.nickname, bio: header.bio })) {
       sellers += 1;
       continue;
