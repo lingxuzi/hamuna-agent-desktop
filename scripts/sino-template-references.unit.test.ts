@@ -2,6 +2,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+// Sino CLAUDE.md 常驻只留索引，CLI 命令表拆到按需的 .claude/sino-cli-reference.md。
+const readSinoClaude = () =>
+  [
+    readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8'),
+    readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/sino-cli-reference.md'), 'utf8'),
+  ].join('\n');
+
 // 05-OPS.md 常驻只留红线 + 索引，详细命令 / 表拆到按需手册；
 // 断言历史口径时读两份合并文本，避免为拆文件把契约丢掉。
 const OPS_MANUAL = 'agent-templates/sino/.claude/ops-ledger-manual.md';
@@ -229,7 +236,7 @@ describe('sino 方法论文件的出处', () => {
     // 「说成有个人会去发」= 承诺自动发布。这种句子只能出现在否定句里。
     for (const [name, body] of [
       ['HEARTBEAT.md', readFileSync(join(root, 'HEARTBEAT.md'), 'utf8')],
-      ['CLAUDE.md', readFileSync(join(root, 'CLAUDE.md'), 'utf8')],
+      ['CLAUDE.md', readSinoClaude()],
       ['ops-schedule', schedule],
     ] as const) {
       expect(body, name).not.toMatch(/(会|将|自动)在?到点自动发/);
@@ -625,7 +632,7 @@ describe('sino 方法论文件的出处', () => {
     // 目录树是 Agent 的「这里有什么」清单。少列一个 skill，等于那一段的能力在
     // 主 prompt 里不存在 —— 想改对标的 Agent 不会去翻 ops-benchmark-analysis。
     // 多列一个，则是点向一个不存在的目录。
-    const body = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const body = readSinoClaude();
     // 树只取 skills 那一段：再往下是 `ops/` 和 `memory/` 两棵别的树，里面的
     // `materials/`、`assets/`、`refs/` 长得跟 skill 目录一模一样 —— 不截断就会
     // 把它们当成 skill，测试永远红。
@@ -977,7 +984,7 @@ describe('sino 方法论文件的出处', () => {
     expect(skill).toMatch(/`video_aigc` 是商业内容的通道/);
 
     // 项目 CLAUDE.md 里同一句话也要收口，不然主 prompt 每轮教一次旧规则。
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).not.toMatch(/回落到会话里的 `mcp__\*` 生成工具/);
     expect(claude).toMatch(/通道先看形态，视频再按商业性分/);
     // 它只出视频 —— 少了这条，Agent 会拿「非商业」当理由把图文也塞给它。
@@ -1653,7 +1660,7 @@ describe('sino 方法论文件的出处', () => {
     expect(dataCollection).toMatch(/这里只处理\*\*已经落库的账号\*\*/);
     expect(dataCollection).toMatch(/不许另开平台内搜索、公开搜索或手开主页/);
 
-    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const rootClaude = readSinoClaude();
     expect(rootClaude).toMatch(/搜索对标账号必须用 `bench-find`/);
     expect(rootClaude).toMatch(/支持抖音 \/ 小红书/);
   });
@@ -1706,7 +1713,7 @@ describe('sino 方法论文件的出处', () => {
     const user = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/03-USER.md'), 'utf8');
     expect(user).toMatch(/各平台内容形式倾向/);
 
-    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const rootClaude = readSinoClaude();
     expect(rootClaude).toMatch(/找之前先确认自己当前粉丝数 F/);
     expect(rootClaude).toMatch(/--max-followers/);
     expect(rootClaude).toMatch(/起飞趋势/);
@@ -2066,7 +2073,7 @@ describe('sino 方法论文件的出处', () => {
     expect(ops).toMatch(/唯一例外是自己账号刚发布的那一条/);
     expect(ops).toMatch(/别人的内容永远不点赞不收藏/);
 
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toMatch(/唯一例外是自己账号\*\*刚发布的那一条\*\*/);
     expect(claude).toMatch(/别人的内容永远不点赞不收藏/);
 
@@ -2301,7 +2308,7 @@ describe('开新轮之前的收尾闸', () => {
     expect(pipeline).toMatch(/续跑不碰 `sources`/);
 
     // 自动加载的那一层也得有这条闸，否则只在跑一轮时才读到 skill。
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('开新轮之前先看上一条收没收尾');
   });
 
@@ -2313,7 +2320,7 @@ describe('开新轮之前的收尾闸', () => {
     expect(pipeline).toMatch(/--conclusion "作废/);
     expect(pipeline).toContain('面板轮次视图里空一块');
 
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toMatch(/不是 `ops remove run`/);
   });
 });
@@ -2367,7 +2374,7 @@ describe('评论不进选题：自己作品复盘，对标评论只找获客线�
     expect(rules).not.toContain('只有两种用途');
     expect(rules).not.toContain('找内容需求');
 
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('用途只有一种：找意向客户');
     expect(claude).toContain('评论不进选题');
     expect(claude).not.toContain('找内容需求');
@@ -3604,7 +3611,7 @@ describe('悬空相对路径修正 / surface 四种组合口径 / P0 路由补 a
     expect(existsSync(join(swsRefs, '../../ops-produce/SKILL.md'))).toBe(true);
   });
   it('surface 口径对齐实际四种组合，发布闸门只看括号里是否 user can see it', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).not.toContain('`surface:` 只有两种');
     expect(claude).toContain('是 `panel` / `collector` 两种 × 括号里的 `user can see it` / `nobody is watching` 两种，共四种组合');
     expect(claude).toContain('发布闸门只看括号里是不是 `user can see it`');
@@ -3633,7 +3640,7 @@ describe('默认形态按平台固定形态 / CLAUDE.md 补 autoRun 分支 / 心
     expect(pc).toContain('视频按零条 `video_aigc` 排，要改说一声');
   });
   it('CLAUDE.md 排到未来与会话开始第 5 条都补 autoRun 分支', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('`settings.autoRun` 为 `true` 时，到点由心跳 / 定时任务按 `ops-publish` 无人值守发并回写台账');
     expect(claude).toContain('`autoRun` 没开时明说\n  「到点需要你亮出那个页面说一声」，不要承诺「到点自动发」。');
     expect(claude).toContain('到点未发：`surface:` 显示 `user can see it`，或 `settings.autoRun` 为 `true` → 直接走\n     `ops-publish`（平台「允许自动发布」没开时会卡审批，见 `ops-publish`「点发布」）；两者都不满足 → 一句话报给用户');
@@ -3848,7 +3855,7 @@ describe('G90 三条裁决（2026-12-20）', () => {
     expect(rv).toContain('DOM 上读每条的点赞**约数**');
   });
   it('CLAUDE.md 与 05-OPS.md 不再写死评论扫描窗口 30 天', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).not.toContain('排序依据是该号 30 天中位数算出的相对倍数');
     expect(claude).toContain('最近 windowDays 天（面板设置，不写死天数）点赞中位数');
     const ops = readOpsRules();
@@ -4000,7 +4007,7 @@ describe('G96 三条裁决（2026-12-20）', () => {
   it('sino-auto-run 的 prompt 指向的「无人值守完整一轮」在 ops-pipeline 中存在，根 CLAUDE 记录了该任务', () => {
     const p = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
     expect(p).toContain('#### 无人值守完整一轮');
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('`sino-auto-run`');
     expect(claude).toContain('无人值守完整一轮');
   });
@@ -4008,7 +4015,7 @@ describe('G96 三条裁决（2026-12-20）', () => {
 
 describe('G97 两条裁决（2026-12-20）', () => {
   it('根 CLAUDE CLI 速查表按 CLI 源码补全：新增 hit 行，topic/asset/review/sku 补缺的 flag', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('| `hit` | `--platform`、`--work-url`、`--benchmark-id` |');
     expect(claude).toContain('`--deconstruction` / `--deconstruction-file`');
     expect(claude).toContain('`--copy-analysis` / `--copy-analysis-file`');
@@ -4018,7 +4025,7 @@ describe('G97 两条裁决（2026-12-20）', () => {
     expect(claude).toContain('`--text-files`（重复）');
   });
   it('根 CLAUDE 形态授权口径与 05-OPS 一致（autoRun 蕴含形态授权）', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('「允许 Agent 自动定形态」或「自动运营」（`settings.autoRun`，蕴含形态授权）才放行');
     expect(claude).toContain('开了「允许 Agent 自动定形态」或「自动运营」\n（后者蕴含形态授权）之后我能自己写');
   });
@@ -4127,7 +4134,7 @@ describe('G101 三条裁决（2026-12-20）', () => {
 
 describe('G102 三条裁决（2026-12-20）', () => {
   it('根 CLAUDE.md 与 cover-design 三处形态/画幅授权残留补授权前提', () => {
-    const root = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const root = readSinoClaude();
     const cover = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/references/cover-design.md'), 'utf8');
     expect(root).not.toContain('画幅只认\n人定的那一栏');
     expect(root).toContain('画幅缺省只认\n人定的那一栏');
@@ -4191,7 +4198,7 @@ describe('G104 三条裁决（2026-12-20）', () => {
     expect(batch).toContain('（无人值守轮次照 `ops-produce` 的「通则」：不等回答，卡点写当天 memory 与轮次汇报、run 记 `blockedOn`）');
   });
   it('autoRun 授权主入口补齐平台自动发布审批闸前提（根 CLAUDE / ops-pipeline / ops-publish）', () => {
-    const root = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const root = readSinoClaude();
     const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
     const publish = readFileSync(join(SKILLS_ROOT, 'ops-publish/SKILL.md'), 'utf8');
     expect(root).toContain('`autoRun` 只放行「有人在看」这道闸');
@@ -4615,21 +4622,21 @@ describe('G124 三条裁决（2026-12-20）', () => {
     expect(sw).toContain('       - 等用户回复"开始会诊"或调整评委（无人值守轮次没有人可问：不等回复，直接开始会诊，把评委名单写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
   });
   it('根 CLAUDE.md 复盘点头补 autoRun 两档分支', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('   - 该复盘的：一句话说出来（「上周那三条可以复盘了」），然后等用户点头再动手（无人值守轮次：`autoRun` 开着直接走 `ops-review`；开关没开（保守档）只写进轮次汇报不动手）。');
   });
 });
 
 describe('G125 三条裁决（2026-12-20）', () => {
   it('根 CLAUDE.md 对标与形态四处补无人值守分支', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('读不到问用户（无人值守轮次没有人可问：不估、不拿复盘里的单条净增当总数，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问），不拿复盘里的单条净增当总数，');
     expect(claude).toContain('- **我找的候选要用户点头才落库**（`source: agent`）—— 方向是策略，对标是策略的参照系（无人值守轮次没有人可问：不写 `source: agent` 候选，把候选与结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再提请点头）。');
     expect(claude).toContain('形态没定就停下来问（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 自己定并写回，开关没开停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），画幅缺省只认');
     expect(claude).toContain('判不准照样问人（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 判不准就停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。详见 `05-OPS.md`。');
   });
   it('根 CLAUDE.md 通道三处补无人值守分支', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('地址）。没连就停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），**不换通道**。');
     expect(claude).toContain('→ 停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不自己改形态、不硬按 `form` 走，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），说明按题材');
     expect(claude).toContain('- 视频题材判不出商业性 → 问人「这条是商用吗」，别自己挑一档（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
@@ -4835,7 +4842,7 @@ describe('G132 账号封面骨架：确认、存档与制作前检测（2026-12-
     const usr = readFileSync(join(SKILLS_ROOT, '../rules/03-USER.md'), 'utf8');
     expect(usr).toContain('以工作区 `ops/cover-system/spec.md` 为准');
 
-    const cl = readFileSync(join(SKILLS_ROOT, '../../CLAUDE.md'), 'utf8');
+    const cl = readSinoClaude();
     expect(cl).toContain('cover-system/           # 账号级封面骨架');
     expect(cl).toContain('**封面骨架是账号级永久资产**');
   });
@@ -4883,7 +4890,7 @@ describe('G134 平台规则来源每 30 天回读提醒（2026-12-20）', () => 
     expect(gate).toContain('建议同步回模板仓库');
   });
   it('sino 根 CLAUDE.md 记录 sino-rule-check 是 App 建的常驻任务，不归 Agent 建', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('`sino-rule-check`');
     expect(claude).toContain('「规则来源回读」一节');
     expect(claude).toContain('它由 App 建，不归 Agent 建');
@@ -4947,7 +4954,7 @@ describe('G136 发布合规闸门进服务端 browser publish（2026-12-20）', 
     expect(ops).toContain('合规校验');
     expect(ops).toContain('服务端直接拒，连浏览器都不碰');
 
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('hamuna browser publish --platform <id> --asset-id <assetId>');
     expect(claude).toContain('服务端会校验 `ops/assets/<assetId>.plan.json` 的 `compliance.publish`');
 
@@ -5002,7 +5009,7 @@ describe('G137 选题 + 制作自检门（2026-12-20）', () => {
     expect(ops).toContain('--selfcheck-file');
     expect(ops).toContain('ready.checkedAt');
 
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('--selfcheck-file');
     expect(claude).toContain('selfcheck.mjs --stage topic');
 
@@ -5110,7 +5117,7 @@ describe('G141 选方向先用 AskUserQuestion grilling 消除歧义（2026-12-2
   });
 
   it('CLAUDE.md 与 ops-direction 同步：先 grilling 再写回，不把待定方向落 active', () => {
-    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const rootClaude = readSinoClaude();
     expect(rootClaude).toContain('先用 `AskUserQuestion` 多轮 grilling');
     expect(rootClaude).toContain('选方向必须先 grilling 消除歧义');
     expect(rootClaude).toContain('无人值守轮次不假装问人，不把待定方向落 `active`');
@@ -5168,7 +5175,7 @@ describe('G142 最终推荐选题必须「反常识但合理」（2026-12-21）'
     expect(ops).toContain('`counterintuitive`');
     expect(ops).toContain('commonBelief` / `claim` / `evidence` / `boundary`');
 
-    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const rootClaude = readSinoClaude();
     expect(rootClaude).toContain('反常识四项');
     expect(rootClaude).toContain('过反常识闸');
   });
@@ -5214,7 +5221,7 @@ describe('G143 吸收 SuperC 两条选题自检：前 2 秒四问与手里真能
     const ops = readOpsRules();
     expect(ops).toContain('可行性门 evidence 要写清「手里真能给什么」及来源');
 
-    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const rootClaude = readSinoClaude();
     expect(rootClaude).toContain('可行性门 evidence 要写清「手里真能给什么」及来源');
     expect(rootClaude).toContain('标题和角度过前 2 秒四问');
     expect(rootClaude).toContain('具体可交付物');
@@ -5259,7 +5266,7 @@ describe('G144 堵住 Agent 手工补自检 / 凭记忆重建 plan（2026-12-21�
     expect(ops).toContain('上下文压缩 / 换会话接手后，磁盘是唯一事实源');
     expect(ops).toContain('不许凭记忆「补建」plan.json');
 
-    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const rootClaude = readSinoClaude();
     expect(rootClaude).toContain('用 `Skill` 工具调');
     expect(rootClaude).toContain('不许凭记忆补建 `plan.json`');
   });
@@ -5334,7 +5341,7 @@ describe('G145 图文走 baoyu-xhs-images、封面走 baoyu-cover-image，backen
 
 describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初始化是否完整（2026-12-21）', () => {
   const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
-  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const rootClaude = readSinoClaude();
   const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
   it('cold-start.md 是唯一权威：完成判据三件 + 磁盘唯一进度源 + 续问不重问', () => {
     expect(cold).toContain('**本文件是冷启动询问内容与「初始化完成」判据的唯一权威。**');
@@ -5379,7 +5386,7 @@ describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初�
 });
 
 describe('G149 向用户确认一律用 AskUserQuestion 且一次最多 3 题（2026-12-21）', () => {
-  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const rootClaude = readSinoClaude();
   const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
   const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
   it('CLAUDE.md 有全局唯一规则；方向 / 冷启动指向它而不是各写一套', () => {
@@ -5395,7 +5402,7 @@ describe('G149 向用户确认一律用 AskUserQuestion 且一次最多 3 题（
 
 describe('G148 新登录平台触发增量冷启动（2026-12-21）', () => {
   const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
-  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const rootClaude = readSinoClaude();
   it('已登录平台集合动态：新平台缺方向 / 形式倾向 → 增量冷启动，只补缺项', () => {
     expect(cold).toContain('**已登录平台集合是动态的**');
     expect(cold).toContain('先登录了抖音并完成冷启动、后来又登录小红书');
@@ -5413,7 +5420,7 @@ describe('G148 新登录平台触发增量冷启动（2026-12-21）', () => {
 describe('G147 bench-find 从「关键词搜达人」改为「搜爆款作品 → 作品作者」（2026-12-21）', () => {
   const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
   const kw = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/references/keyword-design.md'), 'utf8');
-  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const rootClaude = readSinoClaude();
   const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
 
   it('ops-benchmark 写清发现从爆款作品出发、新 filtered 字段与新错误判据', () => {
@@ -5522,7 +5529,7 @@ describe('G151 Sino 内容产出活人感（2026-12-21）', () => {
     expect(review).toContain('「活人感层（G151）」');
     const ops = readOpsRules();
     expect(ops).toContain('「活人感层（G151）」');
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('「活人感层（G151）」');
     expect(claude).toContain('对用户的交互 / 汇报按 `02-SOUL.md` 的「活人感」与全局「对话活人感」表达');
     const soul = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/02-SOUL.md'), 'utf8');
@@ -5533,7 +5540,7 @@ describe('G151 Sino 内容产出活人感（2026-12-21）', () => {
 
 describe('G153 寒暄不触发会话开始巡检（2026-12-21）', () => {
   it('CLAUDE.md 每个会话开始先判要不要跑，纯寒暄直接回一句', () => {
-    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    const claude = readSinoClaude();
     expect(claude).toContain('**先判这条消息要不要跑这一节。**');
     expect(claude).toContain('纯寒暄 / 致谢 / 非运营闲聊');
     expect(claude).toContain('不跑下面 0–5，也不为此调任何工具');
