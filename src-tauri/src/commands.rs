@@ -2512,7 +2512,8 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // passing check file.
 // 112: bench-find 等搜索页 / 作者主页渲染改为按真实时间轮询（不再用固定轮次），
 // --fast 下页面没渲染完不会再被提前判成 0 张作品卡；抖音 / 小红书搜索页查询同步加固。
-const CLI_VERSION: &str = "112";
+// 113: browser read 自动聚焦正文区 + --root；waitFor* 改走页内轮询（browser/wait）。
+const CLI_VERSION: &str = "113";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2906,7 +2907,8 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 146: G147 — bench-find discovers via viral works → authors, not user cards.
 // 147: hamuna-cli 的小红书 bench-find 描述同步到作品卡逻辑（不再点「用户」tab），
 // 并写明渲染等待按真实时间轮询、--fast 只缩短动作间停顿。
-const SYSTEM_SKILLS_VERSION: &str = "147";
+// 148: browser read 自动聚焦正文区并支持 --root；page.read({root})；wait 页内轮询。
+const SYSTEM_SKILLS_VERSION: &str = "148";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at

@@ -2,7 +2,7 @@
   "name": "hamuna",
   "description": "HamunaAgent - Desktop Claude Code for everyone. AI-powered productivity, not just for developers.",
   "type": "module",
-  "version": "1.0.116",
+  "version": "1.0.117",
   "license": "Apache-2.0",
   "packageManager": "npm@11.13.0",
   "engines": {
@@ -112,6 +112,7 @@
     "katex": "^0.16.27",
     "lucide": "^0.554.0",
     "lucide-react": "^0.554.0",
+    "mdast-util-gfm": "^3.1.0",
     "mdast-util-to-markdown": "^2.2.0",
     "mermaid": "^11.12.2",
     "monaco-editor": "^0.55.1",

@@ -7440,7 +7440,22 @@ export function buildRequestBody(
       return { ...base, tab };
     }
     if (action === 'read') {
-      return base;
+      // `--root` narrows the read to one subtree (a `>>>`-deep selector). As
+      // with snapshot, an `@N` ref only exists inside `browser script`.
+      if (flags.root !== undefined && typeof flags.root !== 'string') {
+        console.error('Error: --root needs a CSS selector value, e.g. --root "article".');
+        process.exit(2);
+      }
+      const root = typeof flags.root === 'string' ? flags.root.trim() : '';
+      if (/^@\d+$/.test(root)) {
+        console.error('Error: --root needs a CSS selector. @refs are only valid inside `hamuna browser script`,');
+        console.error("  e.g. `await page.read({ root: '@12' })`.");
+        process.exit(2);
+      }
+      return {
+        ...base,
+        ...(root ? { root } : {}),
+      };
     }
     if (action === 'snapshot') {
       // `--all` includes off-screen nodes. Default is viewport-only: a long

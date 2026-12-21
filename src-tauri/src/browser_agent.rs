@@ -43,8 +43,8 @@ const INSTALL_HELPERS: &str = r#"
   // would silently be undefined there — the wait probe would then throw
   // `__hamunaBlocked is not a function` on exactly the page it has to guard.
   // BUMP THIS when a helper is added or its contract changes.
-  if (window.__hamunaAgentHelpers !== 9) {
-    window.__hamunaAgentHelpers = 9;
+  if (window.__hamunaAgentHelpers !== 10) {
+    window.__hamunaAgentHelpers = 10;
 
     // Everything the agent can act on. `locate` and `fields` share this list
     // so a target the agent discovered is always a target it can click.
@@ -812,6 +812,7 @@ const INSTALL_HELPERS: &str = r#"
     window.__hamunaCenter = __hamunaCenter;
     window.__hamunaPress = __hamunaPress;
     window.__hamunaLocate = (selector, text) => __hamunaLocateDetailed(selector, text).el;
+    window.__hamunaFindBySelector = __hamunaFindBySelector;
     window.__hamunaFindByRole = __hamunaFindByRole;
     window.__hamunaRoleName = __hamunaRoleName;
     window.__hamunaImplicitRole = __hamunaImplicitRole;
@@ -1099,6 +1100,73 @@ pub fn document_html_script() -> String {
     format!(
         "{INSTALL_HELPERS} && (() => document.documentElement ? document.documentElement.outerHTML : '')()"
     )
+}
+
+/// Content-only HTML for `read`.
+///
+/// Reading the whole `documentElement` ships ~1.5 MB of scripts, styles and
+/// navigation chrome for a single page and then asks the Node side to parse
+/// and drop it again. The extraction belongs in the page: pick the content
+/// root (`article` / `main` / `[role=main]`, or an explicit `root` selector),
+/// clone it, strip non-content subtrees, and return only that.
+pub fn read_script(root: &str) -> String {
+    let root = js_string(root);
+    format!(
+        r#"{INSTALL_HELPERS} && (() => {{
+  const ROOT = {root};
+  const STRIP = 'script,style,noscript,template,svg,canvas,iframe,nav,aside,footer,form,[hidden],[aria-hidden="true"]';
+  let el = null;
+  if (ROOT) {{
+    el = window.__hamunaFindBySelector(ROOT);
+    if (!el) throw new Error('Read root matches no element: ' + ROOT);
+  }} else {{
+    let best = null;
+    let bestLen = 0;
+    for (const sel of ['article', 'main', '[role=main]']) {{
+      let list;
+      try {{ list = document.querySelectorAll(sel); }} catch (e) {{ continue; }}
+      for (const candidate of list) {{
+        if (!window.__hamunaVisible(candidate)) continue;
+        const len = (candidate.innerText || '').trim().length;
+        if (len > bestLen) {{ best = candidate; bestLen = len; }}
+      }}
+    }}
+    // A tiny "main" (or one that only holds a login box) is worse than body:
+    // fall back unless it clearly carries the content.
+    el = best && bestLen >= 120 ? best : document.body;
+  }}
+  if (!el) return '';
+  const clone = el.cloneNode(true);
+  let noise;
+  try {{ noise = clone.querySelectorAll(STRIP); }} catch (e) {{ noise = []; }}
+  for (const node of noise) {{
+    if (node.parentNode) node.parentNode.removeChild(node);
+  }}
+  return clone.outerHTML || '';
+}})()"#
+    )
+}
+
+/// In-page condition probe for the `wait` endpoint. The Rust handler polls
+/// these expressions itself, so a wait costs one HTTP hop instead of one per
+/// tick. Returns a boolean; a missing element / thrown expression is false.
+pub fn wait_selector_script(selector: &str) -> String {
+    let sel = js_string(selector);
+    format!(
+        "{INSTALL_HELPERS} && (() => {{ try {{ return !!window.__hamunaFindBySelector({sel}); }} catch (e) {{ return false; }} }})()"
+    )
+}
+
+/// URL-substring probe for `wait`.
+pub fn wait_url_script(substring: &str) -> String {
+    let needle = js_string(substring);
+    format!("(() => location.href.indexOf({needle}) !== -1)()")
+}
+
+/// Arbitrary expression probe for `wait`. Wrapped in `Boolean` so the
+/// transport sees a real boolean rather than a truthy object.
+pub fn wait_expression_script(expression: &str) -> String {
+    format!("Boolean(({expression}))")
 }
 
 /// List the page's visible form fields and buttons, each with a CSS selector
@@ -3575,13 +3643,22 @@ mod tests {
     }
 
     #[test]
+    fn read_and_wait_use_the_exported_deep_finder() {
+        // `__hamunaFindBySelector` is a local inside INSTALL_HELPERS; scripts
+        // run in a separate eval and only see `window.*` exports.
+        assert!(INSTALL_HELPERS.contains("window.__hamunaFindBySelector = __hamunaFindBySelector;"));
+        assert!(read_script("").contains("window.__hamunaFindBySelector("));
+        assert!(wait_selector_script("#a").contains("window.__hamunaFindBySelector("));
+    }
+
+    #[test]
     fn action_visuals_ride_the_helper_version() {
         // The pointer + ripple replaced the old flash-only outline, and the
         // keyboard / hover / double-click helpers were added on top of it. A
         // page that still has an older helper version never gets the new
         // functions, because the installer is skipped once the marker
         // matches — so the helpers and the version must move together.
-        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 9"));
+        assert!(INSTALL_HELPERS.contains("window.__hamunaAgentHelpers = 10"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-cursor"));
         assert!(INSTALL_HELPERS.contains("data-hamuna-ripple"));
     }
@@ -3600,6 +3677,9 @@ mod tests {
             snapshot_script(true, ""),
             snapshot_script(false, "#panel"),
             document_html_script(),
+            read_script(""),
+            read_script("#panel >>> article"),
+            wait_selector_script("#panel >>> button"),
             fields_script(),
             click_script("button", ""),
             press_script("", "", "Enter"),
@@ -3680,6 +3760,31 @@ mod tests {
         // A root that cannot be used must SAY it fell back, not quietly
         // return the whole page as if it were the subtree.
         assert!(scoped.contains("showing the whole page"), "{scoped}");
+    }
+
+    #[test]
+    fn read_extracts_the_content_root_and_strips_chrome() {
+        let auto = read_script("");
+        assert!(auto.contains("window.__hamunaFindBySelector(ROOT)"), "{auto}");
+        assert!(auto.contains("'article', 'main', '[role=main]'"), "{auto}");
+        assert!(auto.contains("script,style,noscript,template,svg,canvas,iframe,nav,aside,footer,form"), "{auto}");
+        assert!(auto.contains("clone.outerHTML"), "{auto}");
+        assert!(!auto.contains("document.documentElement ? document.documentElement.outerHTML"), "{auto}");
+
+        let scoped = read_script("#panel >>> article");
+        assert!(scoped.contains(r##"const ROOT = "#panel >>> article";"##), "{scoped}");
+        assert!(scoped.contains("Read root matches no element"), "{scoped}");
+    }
+
+    #[test]
+    fn wait_probes_return_booleans_for_each_condition_kind() {
+        let selector = wait_selector_script("#panel >>> button");
+        assert!(selector.contains("window.__hamunaFindBySelector"), "{selector}");
+        assert!(selector.contains("catch (e)"), "{selector}");
+        let url = wait_url_script("/publish");
+        assert!(url.contains("location.href.indexOf"), "{url}");
+        let expr = wait_expression_script("document.readyState === 'complete'");
+        assert!(expr.contains("Boolean(("), "{expr}");
     }
 
     /// Is `script` one expression rather than a statement list?
@@ -3881,7 +3986,7 @@ mod tests {
     /// open longest.
     #[test]
     fn helpers_carry_the_role_engine_and_the_bumped_version_gate() {
-        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 9)"));
+        assert!(INSTALL_HELPERS.contains("if (window.__hamunaAgentHelpers !== 10)"));
         for name in [
             "__hamunaFindByRole",
             "__hamunaRoleName",

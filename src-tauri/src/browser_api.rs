@@ -254,11 +254,17 @@ pub struct BrowserRequest {
     /// buries the controls that are actually on screen.
     #[serde(default)]
     pub full_page: bool,
-    /// Limit a `snapshot` to the subtree of this element (a `>>>`-deep
-    /// selector): a ref from the previous snapshot, or a CSS path. Empty means
-    /// the whole document.
+    /// Limit a `snapshot` / `read` to the subtree of this element (a
+    /// `>>>`-deep selector): a ref from the previous snapshot, or a CSS path.
+    /// Empty means the whole document (read auto-picks the content root).
     #[serde(default)]
     pub root: String,
+    /// `wait` condition: `selector` | `url` | `expression`.
+    #[serde(default)]
+    pub wait_kind: String,
+    /// `wait` ceiling in ms (default 15000, clamped to 30000).
+    #[serde(default)]
+    pub wait_timeout_ms: u64,
     /// Workspace whose browser profile the collector must use.
     ///
     /// Only read when the request has to *create* a browser (there is no panel
@@ -1459,13 +1465,127 @@ pub async fn browser_read_handler(Json(input): Json<BrowserRequest>) -> Json<ser
         Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
     };
 
-    let script = browser_agent::document_html_script();
+    let script = browser_agent::read_script(&input.root);
     match run_script(&label, &script).await {
         Ok(data) => {
             show_view_scan(&label, "read");
             Json(serde_json::to_value(BrowserResponse::ok(data, false)).unwrap_or_default())
         }
         Err(e) => Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    }
+}
+
+/// `POST /api/browser/wait` — wait for a selector, URL substring or JS
+/// expression, polling inside Rust. One HTTP hop for the whole wait instead
+/// of one per 250 ms tick.
+pub async fn browser_wait_handler(Json(input): Json<BrowserRequest>) -> Json<serde_json::Value> {
+    let strict = {
+        input.selector.trim().is_empty() && input.url.trim().is_empty()
+    };
+    let (_tab_id, label) = match if strict {
+        resolve_browser_strict(&input.session_id).await
+    } else {
+        resolve_browser(&input.session_id).await
+    } {
+        Ok(found) => found,
+        Err(e) => return Json(serde_json::to_value(BrowserResponse::err(e)).unwrap_or_default()),
+    };
+
+    let kind = input.wait_kind.trim().to_ascii_lowercase();
+    let (script, what) = if kind == "url" || (kind.is_empty() && !input.url.trim().is_empty()) {
+        (
+            browser_agent::wait_url_script(&input.url),
+            format!("URL containing {}", input.url),
+        )
+    } else if kind == "expression"
+        || kind == "expr"
+        || (kind.is_empty() && !input.script.trim().is_empty())
+    {
+        if input.script.trim().is_empty() {
+            return Json(
+                serde_json::to_value(BrowserResponse::err("wait expression is empty"))
+                    .unwrap_or_default(),
+            );
+        }
+        (
+            browser_agent::wait_expression_script(&input.script),
+            format!("expression {}", input.script),
+        )
+    } else if !input.selector.trim().is_empty() {
+        (
+            browser_agent::wait_selector_script(&input.selector),
+            format!("selector {}", input.selector),
+        )
+    } else {
+        return Json(
+            serde_json::to_value(BrowserResponse::err(
+                "wait needs a selector, a url substring, or an expr.",
+            ))
+            .unwrap_or_default(),
+        );
+    };
+
+    let app = match get_app_handle() {
+        Some(app) => app,
+        None => {
+            return Json(
+                serde_json::to_value(BrowserResponse::err("App handle not initialized"))
+                    .unwrap_or_default(),
+            )
+        }
+    };
+    let webview = match app.get_webview(&label) {
+        Some(w) => w,
+        None => {
+            return Json(
+                serde_json::to_value(BrowserResponse::err(format!(
+                    "Browser webview '{label}' is no longer alive"
+                )))
+                .unwrap_or_default(),
+            )
+        }
+    };
+
+    let timeout_ms = if input.wait_timeout_ms == 0 {
+        15_000
+    } else {
+        input.wait_timeout_ms.clamp(500, 30_000)
+    };
+    let deadline = tokio::time::Instant::now() + Duration::from_millis(timeout_ms);
+    loop {
+        // A navigation can kill the callback; bound each probe so the wait
+        // keeps polling instead of spending the whole budget on one stale doc.
+        match eval_value(&webview, &script, Duration::from_secs(3)).await {
+            Ok(serde_json::Value::Bool(true)) => {
+                return Json(
+                    serde_json::to_value(BrowserResponse::ok(
+                        serde_json::json!({ "matched": true }),
+                        false,
+                    ))
+                    .unwrap_or_default(),
+                );
+            }
+            Ok(_) => {}
+            Err(e) => {
+                if tokio::time::Instant::now() >= deadline {
+                    return Json(
+                        serde_json::to_value(BrowserResponse::err(format!(
+                            "Timed out after {timeout_ms}ms waiting for {what}: {e}"
+                        )))
+                        .unwrap_or_default(),
+                    );
+                }
+            }
+        }
+        if tokio::time::Instant::now() >= deadline {
+            return Json(
+                serde_json::to_value(BrowserResponse::err(format!(
+                    "Timed out after {timeout_ms}ms waiting for {what}"
+                )))
+                .unwrap_or_default(),
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }
 

@@ -91,6 +91,40 @@ describe('browser script', () => {
     expect(lines.join('\n')).toContain('showing the whole page');
   });
 
+  it('waitFor* 直接走 browser/wait，一轮请求等完不再自己轮询', async () => {
+    const { callApi, result } = run(
+      [
+        "await page.waitForSelector('#go');",
+        "await page.waitForURL('/done');",
+        "await page.waitForFunction('document.readyState === \"complete\"', { timeout: 3000 });",
+      ].join('\n'),
+      {},
+    );
+    await result;
+    const waits = (callApi as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .filter((c) => c[0] === 'browser/wait')
+      .map((c) => c[1]);
+    expect(waits[0]).toMatchObject({ waitKind: 'selector', selector: '#go', waitTimeoutMs: 15000 });
+    expect(waits[1]).toMatchObject({ waitKind: 'url', url: '/done' });
+    expect(waits[2]).toMatchObject({
+      waitKind: 'expression',
+      expr: 'document.readyState === "complete"',
+      waitTimeoutMs: 3000,
+    });
+  });
+
+  it('read({ root }) 把 @N 解析成 selector；read() 不带 root', async () => {
+    const { callApi, result } = run(
+      "await page.snapshot();\nawait page.read();\nawait page.read({ root: '@2' });",
+      { 'browser/snapshot': SNAPSHOT, 'browser/read': { markdown: '# hi', url: 'https://example.com' } },
+    );
+    await result;
+    const reads = (callApi as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .filter((c) => c[0] === 'browser/read');
+    expect(reads[0]?.[1]).not.toHaveProperty('root');
+    expect(reads[1]?.[1]).toMatchObject({ root: '#publish' });
+  });
+
   it('脚本抛错时带回原错误，success 为 false', async () => {
     const { result } = run("throw new Error('boom');", {});
     const res = await result;

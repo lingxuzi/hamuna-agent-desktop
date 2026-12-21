@@ -913,7 +913,7 @@ console.log(await page.eval('document.title'));
 EOF
 ```
 
-`page` 上的方法：`snapshot({all, root})` / `read()` / `fields()` / `status()` / `eval(expr)` /
+`page` 上的方法：`snapshot({all, root})` / `read({root})` / `fields()` / `status()` / `eval(expr)` /
 `goto` / `newTab` / `click` / `clickXY(x, y)` / `fill` / `paste(target, text, {html})` /
 `press` / `pressOn` / `selectOption` / `hover` / `dblclick` / `scroll` / `scrollAt(x, y, {…})` /
 `upload` / `screenshot({all, timeout})` / `tabs` / `selectTab` / `waitForSelector` /
@@ -985,7 +985,7 @@ hamuna browser search "tauri webview child"        # 搜索，返回标题/链�
 hamuna browser search "tauri webview" --engine 360   # 换引擎（默认 bing.cn）
 hamuna browser open https://example.com          # 打开（面板不存在时自动创建并显示）
 hamuna browser status                            # 当前页 title / url / readyState + 页面弹过的 alert/confirm/prompt
-hamuna browser read                              # 当前页正文，输出 Markdown
+hamuna browser read                              # 当前页正文，输出 Markdown（自动选正文区并去掉导航/脚本；--root <css> 只看子树）
 hamuna browser snapshot                          # 可操作元素树 + @N 编号（只读，不审批；--all 含视口外；--root @N 只看子树）
 hamuna browser script ./flow.js                  # 一个进程跑完多步（见上方"默认姿势"）
 hamuna browser eval --expr "document.title"      # 在页面里跑一个 JS 表达式，打印返回值

@@ -68,7 +68,7 @@ inline shell 引号，丢字符的方式你事后看不出来。结构化字段�
 ```bash
 hamuna browser status                  # title / url / state，还有 surface: 那一行
 hamuna browser open <url>              # 导航（没有面板时自动开）
-hamuna browser read                    # 当前页正文 → Markdown
+hamuna browser read                    # 当前页正文 → Markdown（自动聚焦 article/main；--root <css> 限定子树）
 hamuna browser eval --expr "<js>"      # 页面里跑一条同步表达式，返回值打印
 cat probe.js | hamuna browser eval --stdin   # 含引号换行时走 stdin
 hamuna browser scroll --down 3         # --up N / --delta 800 / --to bottom / --selector <css>

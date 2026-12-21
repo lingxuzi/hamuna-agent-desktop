@@ -216,6 +216,10 @@ pub async fn start_management_api() -> Result<u16, String> {
             post(crate::browser_api::browser_eval_handler),
         )
         .route(
+            "/api/browser/wait",
+            post(crate::browser_api::browser_wait_handler),
+        )
+        .route(
             "/api/browser/click",
             post(crate::browser_api::browser_click_handler),
         )

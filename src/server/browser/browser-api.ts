@@ -91,6 +91,10 @@ export interface BrowserActionPayload {
   full?: boolean;
   /** Include off-screen nodes in a `snapshot` (`--all`). */
   fullPage?: boolean;
+  /** `wait` condition: `selector` | `url` | `expression`. */
+  waitKind?: 'selector' | 'url' | 'expression';
+  /** `wait` ceiling in ms. */
+  waitTimeoutMs?: number;
   /**
    * Workspace whose browser profile to use **when a browser has to be
    * created** for this request.
@@ -464,6 +468,26 @@ export async function handleBrowserRead(payload: BrowserActionPayload): Promise<
     markdown: html ? htmlToMarkdown(html) : '',
     url: typeof response.url === 'string' ? response.url : '',
   });
+}
+
+/**
+ * `browser/wait` — wait for a selector, URL substring or expression.
+ *
+ * The Rust handler polls the page itself; this wrapper is one HTTP call for
+ * the whole wait instead of one per polling tick.
+ */
+export async function handleBrowserWait(payload: BrowserActionPayload): Promise<AdminResponse> {
+  const kind = payload.waitKind ?? 'selector';
+  const value = kind === 'url' ? payload.url : kind === 'expression' ? payload.expr : payload.selector;
+  if (!value || !value.trim()) {
+    return {
+      success: false,
+      error: `wait needs a ${kind === 'url' ? 'URL substring (url)' : kind === 'expression' ? 'JS expression (expr)' : 'selector'}.`,
+    };
+  }
+  const { error } = await callBrowser('/api/browser/wait', 'POST', payload);
+  if (error) return error;
+  return ok({ matched: true });
 }
 
 /**
@@ -1428,6 +1452,8 @@ export async function handleBrowserAction(
       return handleBrowserSnapshot(payload);
     case 'eval':
       return handleBrowserEval(payload);
+    case 'wait':
+      return handleBrowserWait(payload);
     case 'search':
       return handleBrowserSearch(payload);
     case 'images':
@@ -1473,7 +1499,7 @@ export async function handleBrowserAction(
     default:
       return {
         success: false,
-        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | snapshot | eval | search | click | click-xy | press | select-option | hover | dblclick | scroll | scroll-at | fill | paste | screenshot | upload | fields | net | download | submit | publish | images | image-data | login.`,
+        error: `Unknown browser action: ${action}. Use state | open | tabs | select | close | read | snapshot | eval | wait | search | click | click-xy | press | select-option | hover | dblclick | scroll | scroll-at | fill | paste | screenshot | upload | fields | net | download | submit | publish | images | image-data | login.`,
       };
   }
 }

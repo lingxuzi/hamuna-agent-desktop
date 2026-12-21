@@ -63,3 +63,16 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('<div><p>unclosed <b>bold')).toContain('unclosed');
   });
 });
+
+describe('htmlToMarkdown tables', () => {
+  it('keeps tables instead of degrading the whole page to empty markdown', () => {
+    const markdown = htmlToMarkdown(
+      '<main><h1>数据看板</h1><table><thead><tr><th>作品</th><th>播放</th></tr></thead>' +
+      '<tbody><tr><td>露营桌</td><td>12000</td></tr></tbody></table></main>',
+    );
+    expect(markdown).toContain('数据看板');
+    expect(markdown).toContain('露营桌');
+    expect(markdown).toContain('12000');
+    expect(markdown).toContain('|');
+  });
+});

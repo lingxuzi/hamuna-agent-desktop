@@ -57,9 +57,6 @@ export interface BrowserScriptResult {
 
 type Json = Record<string, unknown>;
 
-/** Poll interval for every wait helper. */
-const WAIT_POLL_MS = 250;
-
 /** Extract the response's object payload, or throw the server's error. */
 async function callAction(
   callApi: BrowserCallApi,
@@ -72,29 +69,6 @@ async function callAction(
   }
   const data = res.data;
   return data && typeof data === 'object' && !Array.isArray(data) ? (data as Json) : {};
-}
-
-/**
- * Deep-selector existence probe, compiled into one in-page expression.
- *
- * The snapshot's selectors cross shadow roots and same-origin frames with the
- * `>>>` marker, so `document.querySelector` alone would answer `false` for a
- * control that is actually there. This mirrors `__hamunaFindBySelector` on the
- * Rust side (which may not be installed on a freshly loaded page).
- */
-function selectorProbeExpression(selector: string): string {
-  return `(() => {
-  const segs = ${JSON.stringify(selector)}.split('>>>').map((s) => s.trim()).filter(Boolean);
-  let root = document;
-  let el = null;
-  for (const seg of segs) {
-    try { el = root.querySelector(seg); } catch (e) { return false; }
-    if (!el) return false;
-    root = el.shadowRoot || el.contentDocument || null;
-    if (!root && seg !== segs[segs.length - 1]) return false;
-  }
-  return true;
-})()`;
 }
 
 /**
@@ -139,24 +113,6 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
     return { selector: t };
   }
 
-  /** Poll `probe` until it returns true, or fail with `what`. */
-  async function waitUntil(probe: () => Promise<boolean>, what: string, timeoutMs: number): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      let ok = false;
-      try {
-        ok = await probe();
-      } catch {
-        // A navigation mid-wait makes the page eval throw. Treat it as "not
-        // yet" — the next poll lands on the new document.
-        ok = false;
-      }
-      if (ok) return;
-      if (Date.now() >= deadline) throw new Error(`Timed out after ${timeoutMs}ms waiting for ${what}`);
-      await sleep(WAIT_POLL_MS);
-    }
-  }
-
   const defaultWaitMs = 15_000;
 
   const page = {
@@ -188,9 +144,16 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
       return data;
     },
 
-    /** Page content as markdown (the reading verb). */
-    read(): Promise<Json> {
-      return action('browser/read');
+    /**
+     * Page content as markdown (the reading verb). `root` narrows it to one
+     * subtree; `@N` resolves through the latest snapshot's ref map.
+     */
+    async read(options: { root?: string } = {}): Promise<Json> {
+      const scope = options.root ? targetPayload(options.root) : null;
+      if (options.root && scope?.text) {
+        throw new Error('read root must be a selector or @ref, not a text= target');
+      }
+      return action('browser/read', { ...(scope?.selector ? { root: scope.selector } : {}) });
     },
 
     /** Visible form fields with selectors. */
@@ -393,28 +356,27 @@ export async function runBrowserScript(opts: BrowserScriptOptions): Promise<Brow
     },
 
     async waitForSelector(selector: string, options: { timeout?: number } = {}): Promise<void> {
-      await waitUntil(
-        async () => (await page.eval(selectorProbeExpression(selector))) === true,
-        `selector ${selector}`,
-        options.timeout ?? defaultWaitMs,
-      );
+      await action('browser/wait', {
+        waitKind: 'selector',
+        selector: String(selector),
+        waitTimeoutMs: options.timeout ?? defaultWaitMs,
+      });
     },
 
     async waitForURL(substring: string, options: { timeout?: number } = {}): Promise<void> {
-      const literal = JSON.stringify(String(substring));
-      await waitUntil(
-        async () => (await page.eval(`location.href.indexOf(${literal}) !== -1`)) === true,
-        `URL containing ${substring}`,
-        options.timeout ?? defaultWaitMs,
-      );
+      await action('browser/wait', {
+        waitKind: 'url',
+        url: String(substring),
+        waitTimeoutMs: options.timeout ?? defaultWaitMs,
+      });
     },
 
     async waitForFunction(expression: string, options: { timeout?: number } = {}): Promise<void> {
-      await waitUntil(
-        async () => Boolean(await page.eval(expression)),
-        `expression ${expression}`,
-        options.timeout ?? defaultWaitMs,
-      );
+      await action('browser/wait', {
+        waitKind: 'expression',
+        expr: String(expression),
+        waitTimeoutMs: options.timeout ?? defaultWaitMs,
+      });
     },
   };
 

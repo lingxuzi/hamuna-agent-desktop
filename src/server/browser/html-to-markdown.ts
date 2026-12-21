@@ -15,6 +15,7 @@
 import { fromHtml } from 'hast-util-from-html';
 import { toMdast } from 'hast-util-to-mdast';
 import { toMarkdown } from 'mdast-util-to-markdown';
+import { gfmToMarkdown } from 'mdast-util-gfm';
 import type { Element, Nodes, Root } from 'hast';
 
 /** Tags whose entire subtree is chrome rather than content. */
@@ -122,7 +123,9 @@ export function htmlToMarkdown(html: string, options: HtmlToMarkdownOptions = {}
   let markdown: string;
   try {
     const mdast = toMdast(tree);
-    markdown = toMarkdown(mdast, { bullet: '-', fences: true });
+    // GFM tables are very common on creator dashboards; without the table
+    // handler toMarkdown throws and the whole page degrades to ''.
+    markdown = toMarkdown(mdast, { extensions: [gfmToMarkdown()], bullet: '-', fences: true });
   } catch {
     return '';
   }

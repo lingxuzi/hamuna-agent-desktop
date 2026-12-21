@@ -376,6 +376,40 @@ describe('browser snapshot', () => {
   });
 });
 
+describe('browser wait and read root', () => {
+  beforeEach(() => {
+    managementApi.mockReset();
+    managementApi.mockResolvedValue({ ok: true, data: { matched: true } });
+    sessionContext.current = { sessionId: 'sess-1', workspacePath: '/home/me/sino' };
+  });
+
+  it('dispatch 认识 wait，并把 waitKind/waitTimeoutMs 转成 Rust 的 snake_case 字段', async () => {
+    const res = await handleBrowserAction('wait', {
+      waitKind: 'expression',
+      expr: 'document.readyState === "complete"',
+      waitTimeoutMs: 3000,
+    });
+    expect(res.success).toBe(true);
+    const [path, , body] = managementApi.mock.calls[0];
+    expect(path).toBe('/api/browser/wait');
+    expect(body.wait_kind).toBe('expression');
+    expect(body.wait_timeout_ms).toBe(3000);
+  });
+
+  it('wait 缺条件时本地拒绝，不浪费一次管理 API 调用', async () => {
+    const res = await handleBrowserAction('wait', {});
+    expect(res.success).toBe(false);
+    expect(managementApi).not.toHaveBeenCalled();
+  });
+
+  it('read --root 把 root 原样送进 Rust', async () => {
+    managementApi.mockResolvedValue({ ok: true, data: '<main><p>hi</p></main>' });
+    await handleBrowserAction('read', { root: 'main' });
+    expect(managementApi.mock.calls[0][0]).toBe('/api/browser/read');
+    expect(managementApi.mock.calls[0][2].root).toBe('main');
+  });
+});
+
 describe('browser click', () => {
   beforeEach(() => {
     managementApi.mockReset();
