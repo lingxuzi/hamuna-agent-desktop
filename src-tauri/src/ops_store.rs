@@ -2385,6 +2385,8 @@ const TOPIC_SELFCHECK_GATES: [&str; 5] = [
     "compliance",
     "series",
 ];
+const TOPIC_COUNTERINTUITIVE_KEYS: [&str; 4] =
+    ["commonBelief", "claim", "evidence", "boundary"];
 const TOPIC_SELFCHECK_CRITIQUE: [&str; 4] =
     ["failure", "whyOthers", "downside", "angleDurability"];
 const SCORE_GATES: [(&str, f64); 2] = [("aiFlavor", 45.0), ("quality", 35.0)];
@@ -2507,6 +2509,38 @@ fn is_http_url(value: Option<&Value>) -> bool {
             .next()
             .is_some_and(|host| !host.is_empty()),
         None => false,
+    }
+}
+
+/// 差异化门的反常识四项：常识 / 反转 / 依据 / 边界。四项都要非空 ——
+/// 只反转没依据就是标题党或造谣，机器卡住「写了没有」，语义真假仍由模型与复核兜底。
+fn check_counterintuitive(difference_gate: Option<&Value>, label: &str, problems: &mut Vec<String>) {
+    let Some(contrast) = difference_gate
+        .and_then(|g| g.get("counterintuitive"))
+        .filter(|g| g.is_object())
+    else {
+        problems.push(format!(
+            "{label}.gates.difference.counterintuitive 缺失：差异化门要交反常识四项（commonBelief / claim / evidence / boundary）。写不出有依据的反转就换角度或换方向，不许用常识版占位"
+        ));
+        return;
+    };
+    let hints = [
+        ("commonBelief", "目标观众真的相信 / 正在做的那句常识"),
+        ("claim", "与常识相反的一句话判断，和 --angle 同一句"),
+        ("evidence", "至少一条可验证依据 + 一句机制解释"),
+        ("boundary", "在什么条件下成立、什么条件下反过来"),
+    ];
+    for key in TOPIC_COUNTERINTUITIVE_KEYS {
+        if !non_empty_str(contrast.get(key)) {
+            let hint = hints
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, hint)| *hint)
+                .unwrap_or("");
+            problems.push(format!(
+                "{label}.gates.difference.counterintuitive.{key} 不能为空：{hint}"
+            ));
+        }
     }
 }
 
@@ -2788,6 +2822,7 @@ fn validate_topic_selfcheck(
     for key in TOPIC_SELFCHECK_GATES {
         let gate = check_evidence_gate(gates, key, "check", &mut problems);
         if key == "difference" {
+            check_counterintuitive(gate, "check", &mut problems);
             check_similarity(gate, "check", expected_platform, now, &mut problems);
         }
     }
@@ -4372,6 +4407,12 @@ mod tests {
                 "difference": {
                     "verdict": "pass",
                     "evidence": "有差异",
+                    "counterintuitive": {
+                        "commonBelief": "露营桌越便宜越划算",
+                        "claim": "租房党第一张露营桌最不该先买便宜的",
+                        "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮",
+                        "boundary": "一年只用一次时低价款够用"
+                    },
                     "similarity": {
                         "queries": ["q"],
                         "platforms": [platform, "web"],

@@ -41,6 +41,7 @@ const FUTURE_SKEW_MS = 5 * 60 * 1000;
 const ISO_WITH_TZ = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 const TOPIC_GATES = ['demand', 'difference', 'feasibility', 'compliance', 'series'];
+const COUNTERINTUITIVE_KEYS = ['commonBelief', 'claim', 'evidence', 'boundary'];
 const SELF_CRITIQUE_KEYS = ['failure', 'whyOthers', 'downside', 'angleDurability'];
 const SCORE_GATES = [
   ['aiFlavor', 45],
@@ -161,6 +162,27 @@ function checkEvidenceGate(gates, key, label, problems) {
     problems.push(`${label}.gates.${key}.evidence 不能为空：结论要附证据`);
   }
   return gate;
+}
+
+function checkCounterintuitive(differenceGate, label, problems) {
+  const c = isObj(differenceGate) ? differenceGate.counterintuitive : undefined;
+  if (!isObj(c)) {
+    problems.push(
+      `${label}.gates.difference.counterintuitive 缺失：差异化门要交反常识四项（commonBelief / claim / evidence / boundary）。写不出有依据的反转就换角度或换方向，不许用常识版占位`,
+    );
+    return;
+  }
+  const hints = {
+    commonBelief: '目标观众真的相信 / 正在做的那句常识',
+    claim: '与常识相反的一句话判断，和 --angle 同一句',
+    evidence: '至少一条可验证依据 + 一句机制解释',
+    boundary: '在什么条件下成立、什么条件下反过来',
+  };
+  for (const key of COUNTERINTUITIVE_KEYS) {
+    if (!nonEmptyStr(c[key])) {
+      problems.push(`${label}.gates.difference.counterintuitive.${key} 不能为空：${hints[key]}`);
+    }
+  }
 }
 
 function checkSimilarity(differenceGate, label, now, problems) {
@@ -336,7 +358,10 @@ function validateTopic(record, now, problems) {
 
   for (const key of TOPIC_GATES) {
     const gate = checkEvidenceGate(record.gates, key, 'check', problems);
-    if (key === 'difference') checkSimilarity(gate, 'check', now, problems);
+    if (key === 'difference') {
+      checkCounterintuitive(gate, 'check', problems);
+      checkSimilarity(gate, 'check', now, problems);
+    }
   }
 
   const critique = record.selfCritique;

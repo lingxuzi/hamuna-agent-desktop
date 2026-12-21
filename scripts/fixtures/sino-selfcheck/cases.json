@@ -15,7 +15,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "同类只讲参数，我们实测拆解",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["折叠桌 露营 测评"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -51,7 +57,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "换成租房场景重讲",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["折叠桌 测评", "便携桌 租房"],
               "platforms": ["xiaohongshu", "web"],
               "samples": [
@@ -88,7 +100,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -124,7 +142,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -155,7 +179,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -187,7 +217,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -218,7 +254,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -248,7 +290,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -279,7 +327,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -310,7 +364,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin"],
               "samples": [
@@ -340,7 +400,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": [],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -371,7 +437,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -402,7 +474,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -433,7 +511,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "verdict": "unique",
@@ -460,7 +544,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -490,7 +580,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -521,7 +617,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -553,7 +655,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -584,7 +692,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -615,7 +729,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -646,7 +766,13 @@
           "difference": {
             "verdict": "pass",
             "evidence": "有差异",
-            "similarity": {
+            "counterintuitive": {
+            "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+            "claim": "租房党的第一张露营桌最不该先买便宜的",
+            "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+            "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+          },
+                      "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
@@ -662,6 +788,144 @@
           "series": { "verdict": "pass", "evidence": "挂连载" }
         },
         "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "反常识四项缺失 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "rounds": 1,
+        "gates": {
+          "demand": {
+            "verdict": "pass",
+            "evidence": "评论区 12 条问同款价格"
+          },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "同类只讲参数，我们实测拆解",
+            "similarity": {
+              "queries": [
+                "折叠桌 露营 测评"
+              ],
+              "platforms": [
+                "douyin",
+                "web"
+              ],
+              "samples": [
+                {
+                  "platform": "douyin",
+                  "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C",
+                  "title": "折叠桌实测",
+                  "copy": "实测 6 款折叠桌承重与收纳",
+                  "commentFeedback": "评论多问承重"
+                },
+                {
+                  "platform": "web",
+                  "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84",
+                  "title": "折叠桌实测",
+                  "copy": "实测 6 款折叠桌承重与收纳",
+                  "commentFeedback": "评论多问承重"
+                }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": {
+            "verdict": "pass",
+            "evidence": "产品图已有 6 张"
+          },
+          "compliance": {
+            "verdict": "pass",
+            "evidence": "无绝对化用语"
+          },
+          "series": {
+            "verdict": "pass",
+            "evidence": "接第 3 期入门装备"
+          }
+        },
+        "selfCritique": {
+          "failure": "没人关心折叠桌承重",
+          "whyOthers": "嫌拆解麻烦",
+          "downside": "只损失半小时拍摄",
+          "angleDurability": "承重对比一周内仍成立"
+        }
+      }
+    },
+    {
+      "name": "反常识 claim 为空 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "rounds": 1,
+        "gates": {
+          "demand": {
+            "verdict": "pass",
+            "evidence": "评论区 12 条问同款价格"
+          },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "同类只讲参数，我们实测拆解",
+            "similarity": {
+              "queries": [
+                "折叠桌 露营 测评"
+              ],
+              "platforms": [
+                "douyin",
+                "web"
+              ],
+              "samples": [
+                {
+                  "platform": "douyin",
+                  "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C",
+                  "title": "折叠桌实测",
+                  "copy": "实测 6 款折叠桌承重与收纳",
+                  "commentFeedback": "评论多问承重"
+                },
+                {
+                  "platform": "web",
+                  "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84",
+                  "title": "折叠桌实测",
+                  "copy": "实测 6 款折叠桌承重与收纳",
+                  "commentFeedback": "评论多问承重"
+                }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            },
+            "counterintuitive": {
+              "commonBelief": "露营桌越便宜越划算，先买张普通的用着",
+              "claim": "   ",
+              "evidence": "实测 6 款折叠桌，低价款平均用 4 次就松垮，返工成本高于差价",
+              "boundary": "一年只用 1 次或只在阳台偶尔用，低价款够用"
+            }
+          },
+          "feasibility": {
+            "verdict": "pass",
+            "evidence": "产品图已有 6 张"
+          },
+          "compliance": {
+            "verdict": "pass",
+            "evidence": "无绝对化用语"
+          },
+          "series": {
+            "verdict": "pass",
+            "evidence": "接第 3 期入门装备"
+          }
+        },
+        "selfCritique": {
+          "failure": "没人关心折叠桌承重",
+          "whyOthers": "嫌拆解麻烦",
+          "downside": "只损失半小时拍摄",
+          "angleDurability": "承重对比一周内仍成立"
+        }
       }
     }
   ],

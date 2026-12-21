@@ -154,7 +154,8 @@ Easel 规则 1 保留其精神但不保留其判据：**不许硬凑**。判据�
 
 - **角度之间不可重复**（Easel 规则 6）。三个方案讲的是同一件事，等于一个方案。
 - **反向观点风险最高** —— 判断错就是跟全网对着干。判断不准就用别的角度。
-- 角度要写进 `--angle`，写成「专业解读：这条里没人说清的一点是 XXX」，
+- **六种角度是分类，不是免检牌。** 最终 `--angle` 还必须过 `ops-topic/SKILL.md` 的「反常识闸」：写出观众默认的常识版，再写有依据的反常识版（`commonBelief` / `claim` / `evidence` / `boundary`）。这里的「反向观点」只是立场分类 —— 没有证据撑腰就算抬杠，不算反常识。
+- 角度要写进 `--angle`，写成「反常识判断：大家默认 X，其实 Y —— 因为 Z」，
   不是只写「专业解读」四个字。四个字是分类，不是角度。
 
 ## 五、风险：这是唯一还带否决权的一节
@@ -182,14 +183,14 @@ hamuna ops add topic \
   --platform douyin \
   --run-id run-xxxxxxxx \
   --source hotspot \
-  --angle "专业解读：这条里没人说清的一点是…" \
+  --angle "反常识判断：大家默认…，其实… —— 因为…" \
   --selfcheck-file ops/topics/<slug>.check.json \
   --note "爆发期（2 小时前）/ 热度 A / 关联度高 / 风险：政策相关，已避开 —— 因为…" \
   --ref "https://热榜或原话题链接"
 ```
 
 **落库前先过选题自检门**（`ops-topic/SKILL.md`「自检门」）：写 `ops/topics/<slug>.check.json`
-（五道硬门 verdict + evidence、差异化门 `similarity` 同质取证（含每个平台至少一条真实结果链接、带对应标题 / 文案 / 评论反馈的 `samples`）、`selfCritique` 四问），
+（五道硬门 verdict + evidence、差异化门 `counterintuitive` 反常识四项 + `similarity` 同质取证（含每个平台至少一条真实结果链接、带对应标题 / 文案 / 评论反馈的 `samples`）、`selfCritique` 四问），
 跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`
 退出码 0 再落库。Agent 新建不带 `--selfcheck-file` 会被 store 直接拒。
 

@@ -5154,3 +5154,60 @@ describe('G141 选方向先用 AskUserQuestion grilling 消除歧义（2026-12-2
     expect(rootClaude).toContain('无人值守轮次不假装问人，不把待定方向落 `active`');
   });
 });
+
+describe('G142 最终推荐选题必须「反常识但合理」（2026-12-21）', () => {
+  it('ops-topic 把反常识闸写进差异化门：常识版 → 反常识版 → 依据 → 边界，四件套缺一就毙', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('反常识闸：先写常识版，再写反常识版');
+    expect(topic).toContain('commonBelief');
+    expect(topic).toContain('claim');
+    expect(topic).toContain('evidence');
+    expect(topic).toContain('boundary');
+    expect(topic).toContain('需求证据不等于反转证据');
+    expect(topic).toContain('合规门一票否决');
+    expect(topic).toContain('不要用常识版占推给用户的那一个名额');
+    expect(topic).toContain('写不出「常识真、反转有依据」');
+    expect(topic).toContain('反常识判断：大家默认…，其实… —— 因为…');
+  });
+
+  it('六种角度是分类不是免检牌；排序不参与反常识打分', () => {
+    const hot = readFileSync(
+      join(SKILLS_ROOT, 'ops-signal/references/hot-riding.md'),
+      'utf8',
+    );
+    expect(hot).toContain('六种角度是分类，不是免检牌');
+    expect(hot).toContain('没有证据撑腰就算抬杠，不算反常识');
+
+    const batch = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
+      'utf8',
+    );
+    expect(batch).toContain('反常识不是排序维度');
+    expect(batch).toContain('反常识闸在门前一票否决');
+  });
+
+  it('自检门 JS / Rust / fixture / 05-OPS / CLAUDE 同步校验 counterintuitive 四项', () => {
+    const script = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/selfcheck.mjs'), 'utf8');
+    expect(script).toContain('checkCounterintuitive');
+    expect(script).toContain("['commonBelief', 'claim', 'evidence', 'boundary']");
+
+    const store = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+    expect(store).toContain('fn check_counterintuitive');
+    expect(store).toContain('["commonBelief", "claim", "evidence", "boundary"]');
+
+    const fixture = readFileSync(
+      join(process.cwd(), 'scripts/fixtures/sino-selfcheck/cases.json'),
+      'utf8',
+    );
+    expect(fixture).toContain('反常识四项缺失 → 拦');
+    expect(fixture).toContain('反常识 claim 为空 → 拦');
+
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('`counterintuitive`');
+    expect(ops).toContain('commonBelief` / `claim` / `evidence` / `boundary`');
+
+    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(rootClaude).toContain('反常识四项');
+    expect(rootClaude).toContain('过反常识闸');
+  });
+});

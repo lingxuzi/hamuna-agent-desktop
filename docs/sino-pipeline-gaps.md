@@ -5331,3 +5331,22 @@ video-canvas 的四处静默失败点不许被写松、
 - 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`。
 
 **残留**：仍是 SOP 层约束，`AskUserQuestion` 由 Agent 自觉调用，store 不会拦截 Agent 在没 grilling 时直接写 direction；真实会话里多轮 grilling 的题量 / 轮数尚未实跑校准；封面骨架仍是独立一次性 ≤4 题确认，不走本 grilling 循环。
+### G142 · 最终推荐选题必须「反常识但合理」 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「目前的Agent最终选题偏常识化，没有吸引让人看下去的冲动。希望找到反常识但合理的选题」。
+
+**为什么**：
+- 旧选题链只要求 `--angle` 写一句「专业解读：这条里没人说清的一点是 XXX」；常识版题目也能填出这句话并通过差异化门，最终推给用户的题观众心里早有答案，没有点开冲动。
+- 「反常识」和「合理」是对立的：只反转没依据就是标题党 / 造谣，会撞合规门；不加结构约束，Agent 容易用稻草人、个例当规律、或是「为反而反」凑反差。
+- 需求门只证明「有人卡在这」，不等于「他们信的常识可以被反过来」；反常识必须在差异化门里独立取证，且不能当成综合分之外的第二排序器，否则无证据的怪题会靠「够反」排到前面。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：差异化门判据升级为「反常识且有依据的 `--angle`」；新增「反常识闸：先写常识版，再写反常识版」——`commonBelief`（观众真信的常识）/ `claim`（与常识相反的一句话，同 `--angle`）/ `evidence`（至少一条可验证依据 + 机制解释）/ `boundary`（成立与不成立条件）四件套缺一就毙，列五类反转来源（成本 / 因果 / 条件 / 主流失效 / 数值边界）与三类不许互相顶替（需求证据 ≠ 反转证据、合规仍一票否决、同质 ≠ 观众预期）；自我批判 `angleDurability` 改问证据能否撑住；`--angle` 示例改为「反常识判断：大家默认…，其实… —— 因为…」；`--note` 必写反常识四项；自检 JSON 示例与规则表加 `gates.difference.counterintuitive`。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：五步路径第 4 步先写常识版再定反常识版；撞题的反差要落在真常识上；补「反常识不是排序维度」——通过反常识闸后才能进综合分排序。
+- `agent-templates/sino/.claude/skills/ops-signal/references/hot-riding.md`：六种角度是分类不是免检牌；「反向观点」无证据只是抬杠，不算反常识；`--angle` 示例与自检说明同步。
+- `agent-templates/sino/.claude/rules/05-OPS.md`、`agent-templates/sino/CLAUDE.md`：自检门与选题出口同步 `counterintuitive` 四项。
+- `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` 与 `src-tauri/src/ops_store.rs`：新增 `checkCounterintuitive` / `check_counterintuitive`，四项都须非空；`scripts/fixtures/sino-selfcheck/cases.json` 为全部 topic 用例补合法四项，并新增「反常识四项缺失 → 拦」「反常识 claim 为空 → 拦」；`ops_store.rs` 的 `valid_topic_check` 同步。
+- `scripts/sino-template-references.unit.test.ts`：新增 G142 describe，钉住 SOP / 排序边界 / JS 与 Rust 校验 / fixture 同步。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`。
+
+**残留**：机器闸只验四项非空，不能判断「观众是否真信这条常识」「证据是否真实充分」「反转是否偷换概念」，语义真假仍由 Agent 取证与人工复核兜底；存量已落库选题和旧 check.json 不回溯重验；没有真实跑一轮验证新选题的吸引力数据，下一轮真实选题后看点击 / 完播表现再校准。
