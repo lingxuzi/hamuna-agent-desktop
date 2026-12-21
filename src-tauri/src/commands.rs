@@ -2893,7 +2893,9 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 141: sino templates + `hamuna-cli` document the G137 self-check gates
 // (`selfcheck.mjs --stage topic|plan|ready`, `--selfcheck-file`, plan.json
 // `selfCheck`) so the Agent runs the checks instead of hitting the store gate.
-const SYSTEM_SKILLS_VERSION: &str = "141";
+// 142: G138 — `similarity.samples` (real result links per platform) is required
+// by the self-check gate; `hamuna-cli` documents it.
+const SYSTEM_SKILLS_VERSION: &str = "142";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3685,7 +3687,7 @@ mod system_skills_tests {
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
         assert_eq!(CLI_VERSION, "109");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "141");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "142");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

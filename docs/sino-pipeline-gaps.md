@@ -141,6 +141,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `ops-produce/references/compliance-check.mjs` / `compliance-gate.md` / `ops-produce/SKILL.md` / `ops-publish/SKILL.md` / `publish-gates.md` | **G135** 合规关仍是 prompt 约束，没有代码强制：忘跑、跑了不通过、通过后改了文案，发布照走（唯一机器闸门 `content-guard.mjs` 只扫敏感信息）。plan.json 增加 `compliance: { plan?, publish? }`（verdict + 带时区 checkedAt + rounds?），新增 `compliance-check.mjs --stage plan\|publish` 校验「有结论且 pass、时间顺序对、publish 在 24 小时内」，退出码 7 拦住确认 / 发布。✅ 已闭合（2026-12-20），详见文末 G135 条目。 |
 | 横切 · 内容制作 SOP | `src/server/browser/ops-compliance.ts` / `browser-api.ts` / `src/cli/hamuna.ts` / `ops-publish/SKILL.md` / `publish-*.md` / `05-OPS.md` | **G136** G135 的合规闸门靠 SOP 调用工作区脚本，跳过脚本直接 `browser publish` 仍不受拦。服务端 `handleBrowserPublish` 在运营工作区（有 `ops/state.json`）发布前读 `ops/assets/<assetId>.plan.json` 校验 `compliance.publish`（规则与 `compliance-check.mjs --stage publish` 一致，单测 cross-check 钉住），没带 `--asset-id` 或不过直接拒、不碰浏览器；判定以当前会话工作区为准，`--workspace` 绕不过。✅ 已闭合（2026-12-20），详见文末 G136 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `src/cli/hamuna.ts` / `ops-topic/SKILL.md` / `ops-produce/SKILL.md` / `quality-gate.md` / `ai-flavor-gate.md` / `05-OPS.md` / `bundled-skills/hamuna-cli/SKILL.md` | **G137** 选题与内容制作都没有自检门：五道硬门、自我批判、同质取证、去 AI 味门（≥45/50）、综合质量闸（≥35/50）只写在 prompt 里，忘跑 / 没过 / 过了又改文案机器看不见。选题新建落盘 `ops/topics/<slug>.check.json`（`--selfcheck-file`，Rust store 对 Agent 建题强制校验）；制作结论落 plan.json `selfCheck.plan` / `selfCheck.ready`（去 AI 味 + 质量 + 平台规格二值项），Agent 首次置 `ready` 时 Rust store 校验 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready` 全 pass 与时间规则；`selfcheck.mjs --stage topic\|plan\|ready` 与 Rust 两份实现共用 fixture cross-check。人 / `OpsActor::User` 豁免，存量不回溯。✅ 已闭合（2026-12-20），详见文末 G137 条目。 |
+| 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-topic/SKILL.md` / `scripts/fixtures/sino-selfcheck/cases.json` | **G138** 同质取证只填 `queries` + `verdict` + `searchedAt`，没有任何真实结果落点 —— Agent 写个 `unique` 就能过差异化门，事后无法复查搜过什么、平台上有几条同类 | ✅ 已闭合（2026-12-21，`similarity.samples` 每个列出的平台至少一条 http(s) 结果链接；JS 脚本与 Rust store 同规则 + 4 条新 fixture；文档同步） |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
 | 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
@@ -5255,3 +5256,21 @@ video-canvas 的四处静默失败点不许被写松、
 - 文档：`ops-topic/SKILL.md`（新增「自检门：新建选题要交 check.json」节 + 落台账命令加 `--selfcheck-file` + 全毙 / 2 轮换源 / `blockedOn` 规则 + 不要做补一条）；`ops-produce/SKILL.md`（新增「制作自检：三闸落盘」节 + Plan schema envelope 加 `selfCheck?` + 发布前自检 + 做完命令先跑 `selfcheck.mjs --stage ready` + 合规 3 轮与 selfCheck 共用 rounds）；`quality-gate.md`（返工上限 1 次 → 三闸共用 3 轮、补 platformSpec 说明）；`ai-flavor-gate.md`（简报正文不进 plan.json，分数结论进 selfCheck）；`05-OPS.md`（新增「自检门（G137）」表）；`agent-templates/sino/CLAUDE.md`（topic 行加 `--selfcheck-file` + 说明段）；`bundled-skills/hamuna-cli/SKILL.md`（topic 示例 + 速查示例带 `--selfcheck-file`、flag 说明与 ready 服务端闸）；**各层 SOP 入口同步**：`ops-signal/references/hot-riding.md`（热点落台账）、`ops-benchmark-analysis/SKILL.md`（写 topic）及 `references/work-deconstruction.md` / `references/video-decomposition.md`、`ops-topic/references/candidate-batch.md`、`ops-pipeline/SKILL.md`（Topic / Produce 门槛 + 无人值守完整一轮 2–3 步）都写明先过选题/制作自检门再落库 / 置 ready —— 否则这些入口的示例命令会被 store 拒，SOP 走不通；`scripts/sino-template-references.unit.test.ts` 新增 G137 describe（含各层入口指向自检门的断言）。
 
 **残留**：脚本 `selfcheck.mjs` 在工作区里，Agent 能改或跳过 —— 真正的裁决在 Rust store（选题新建 / 首次 `ready`），脚本只是提前自检；plan 阶段（`selfCheck.plan`）没有服务端闸（靠脚本 + plan 确认流程）；`ready` 后编辑与选题状态流转不重验；机器校验的是「记录存在且自洽、分数达阈值」，不是「判定真的做对了」；真工作区跑一轮选题 → 制作为未验；模板与工作区副本不自动同步。
+
+
+### G138 · 同质取证补真实结果链接（`similarity.samples`） ✅ 已闭合（2026-12-21）
+
+**用户原话**：「选题出来之后看看平台上有没有重复内容，以及如何做出同选题差异化」→ 确认后「好」。
+
+**为什么**：
+- G137 落了 `gates.difference.similarity` 机器闸，但只校验 `queries` / `platforms` / `verdict` / `searchedAt` —— 这些全是 Agent 自己写的话，没有任何真实结果落点。写一个 `unique` 就能过差异化门，事后没人能复查当时搜了什么、平台上有几条同类。
+- 加验证链接：`samples` 每个列出的平台至少一条 http(s) 链接（搜到的同题内容链接；真一条同题都没搜到时贴搜索结果页链接）。机器仍只验形状不验可达 —— 它拦不住「编一个能打开的链接」，但至少留下可抽查的落点，也让「没搜过」写不出自洽的 check。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs`：`isHttpUrl` + `checkSimilarity` 校验 `samples` 非空数组、每项 `{ platform, url }`、`platform` 在 `platforms` 里、`url` 是 http(s)、`platforms` 每个平台至少一条样本。
+- `src-tauri/src/ops_store.rs`：同规则 Rust 实现（`is_http_url` + `check_similarity`），`valid_topic_check` 测试夹具补 `samples`。
+- `scripts/fixtures/sino-selfcheck/cases.json`：13 条 topic 用例补合法 `samples`，新增 4 条（缺 samples / 缺某平台样本 / url 非 http(s) / sample platform 不在 platforms 里）。
+- 文档：`ops-topic/SKILL.md`（形状示例 + 规则表 + 差异化门行）；`05-OPS.md`、`ops-benchmark-analysis/SKILL.md`、`ops-signal/references/hot-riding.md`、`bundled-skills/hamuna-cli/SKILL.md` 同步点出 `samples`。
+- `src-tauri/src/commands.rs`：`SYSTEM_SKILLS_VERSION` 141→142（并更新 `system_skills_tests` 断言）；`src/shared/systemSkills.ts` 常量同步 142。
+
+**残留**：`samples` 只验形状（http(s)、平台覆盖），不抓页面确认链接可达 / 真是同题内容；同质搜索本身仍靠 Agent 用 `hamuna browser search` 手动做，没有专用查重工具；存量选题 check.json 不回溯重验。

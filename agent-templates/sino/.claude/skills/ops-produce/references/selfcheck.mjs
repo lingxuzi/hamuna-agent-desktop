@@ -93,6 +93,11 @@ function nonEmptyStr(value) {
   return typeof value === 'string' && value.trim() !== '';
 }
 
+/** http(s) 链接：有协议、有主机名、无空白。不做网络可达校验（机器闸只看形状）。 */
+function isHttpUrl(value) {
+  return typeof value === 'string' && !/\s/.test(value) && /^https?:\/\/[^/?#]+/.test(value);
+}
+
 function finiteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -175,6 +180,40 @@ function checkSimilarity(differenceGate, label, now, problems) {
     }
     if (!sim.platforms.some((p) => p !== 'web')) {
       problems.push(`${label}.gates.difference.similarity.platforms 必须包含目标发布平台`);
+    }
+  }
+  // 同质取证的样本：只有 queries + verdict 时 Agent 写个 unique 就能过，
+  // 事后没人能复查它到底搜了什么。每个列出的平台至少一条真实结果链接。
+  const listed = Array.isArray(sim.platforms) ? sim.platforms.filter(nonEmptyStr) : [];
+  if (!Array.isArray(sim.samples) || sim.samples.length === 0) {
+    problems.push(
+      `${label}.gates.difference.similarity.samples 必须是非空的结果样本数组（每项 { platform, url }）`,
+    );
+  } else {
+    const covered = new Set();
+    sim.samples.forEach((sample, i) => {
+      const at = `${label}.gates.difference.similarity.samples[${i}]`;
+      if (!isObj(sample)) {
+        problems.push(`${at} 必须是对象 { platform, url }`);
+        return;
+      }
+      if (!nonEmptyStr(sample.platform) || !listed.includes(sample.platform)) {
+        problems.push(
+          `${at}.platform 必须是 platforms 里列出的平台 id，当前是 ${JSON.stringify(sample.platform)}`,
+        );
+      } else {
+        covered.add(sample.platform);
+      }
+      if (!isHttpUrl(sample.url)) {
+        problems.push(`${at}.url 必须是真实结果的 http(s) 链接，当前是 ${JSON.stringify(sample.url)}`);
+      }
+    });
+    for (const platform of listed) {
+      if (!covered.has(platform)) {
+        problems.push(
+          `${label}.gates.difference.similarity.samples 缺平台 ${platform} 的样本：platforms 里列了它就得给一条搜到的结果链接`,
+        );
+      }
     }
   }
   if (sim.verdict === 'block') {

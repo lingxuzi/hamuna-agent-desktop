@@ -2489,6 +2489,27 @@ fn check_evidence_gate<'a>(
     Some(gate)
 }
 
+/// http(s) 链接：有协议、有主机名、无空白。与 selfcheck.mjs 的 isHttpUrl 同口径；
+/// 只看形状，不校验可达。
+fn is_http_url(value: Option<&Value>) -> bool {
+    let Some(s) = value.and_then(|v| v.as_str()) else {
+        return false;
+    };
+    if s.chars().any(|c| c.is_whitespace()) {
+        return false;
+    }
+    let rest = s
+        .strip_prefix("https://")
+        .or_else(|| s.strip_prefix("http://"));
+    match rest {
+        Some(r) => r
+            .split(['/', '?', '#'])
+            .next()
+            .is_some_and(|host| !host.is_empty()),
+        None => false,
+    }
+}
+
 fn check_similarity(
     difference_gate: Option<&Value>,
     label: &str,
@@ -2526,7 +2547,7 @@ fn check_similarity(
             Some(out)
         },
     );
-    match platforms {
+    match &platforms {
         None => problems.push(format!(
             "{label}.gates.difference.similarity.platforms 必须是平台 id 数组"
         )),
@@ -2549,6 +2570,43 @@ fn check_similarity(
                 }
             }
         }
+    }
+    // 同质取证的样本：只有 queries + verdict 时 Agent 写个 unique 就能过，
+    // 事后没人能复查它到底搜了什么。每个列出的平台至少一条真实结果链接。
+    let listed: Vec<&str> = platforms.unwrap_or_default();
+    match sim.get("samples").and_then(|s| s.as_array()) {
+        Some(arr) if !arr.is_empty() => {
+            let mut covered: Vec<&str> = Vec::new();
+            for (i, sample) in arr.iter().enumerate() {
+                let at = format!("{label}.gates.difference.similarity.samples[{i}]");
+                if !sample.is_object() {
+                    problems.push(format!("{at} 必须是对象 {{ platform, url }}"));
+                    continue;
+                }
+                match sample.get("platform").and_then(|p| p.as_str()) {
+                    Some(p) if !p.trim().is_empty() && listed.contains(&p) => covered.push(p),
+                    other => problems.push(format!(
+                        "{at}.platform 必须是 platforms 里列出的平台 id，当前是 {other:?}"
+                    )),
+                }
+                if !is_http_url(sample.get("url")) {
+                    problems.push(format!(
+                        "{at}.url 必须是真实结果的 http(s) 链接，当前是 {:?}",
+                        sample.get("url")
+                    ));
+                }
+            }
+            for p in &listed {
+                if !p.trim().is_empty() && !covered.contains(p) {
+                    problems.push(format!(
+                        "{label}.gates.difference.similarity.samples 缺平台 {p} 的样本：platforms 里列了它就得给一条搜到的结果链接"
+                    ));
+                }
+            }
+        }
+        _ => problems.push(format!(
+            "{label}.gates.difference.similarity.samples 必须是非空的结果样本数组（每项 {{ platform, url }}）"
+        )),
     }
     match sim.get("verdict").and_then(|v| v.as_str()) {
         Some("unique") | Some("adaptable") => {}
@@ -4308,6 +4366,10 @@ mod tests {
                     "similarity": {
                         "queries": ["q"],
                         "platforms": [platform, "web"],
+                        "samples": [
+                            { "platform": platform, "url": "https://www.xiaohongshu.com/explore/abc" },
+                            { "platform": "web", "url": "https://www.bing.com/search?q=q" }
+                        ],
                         "verdict": "unique",
                         "searchedAt": now
                     }

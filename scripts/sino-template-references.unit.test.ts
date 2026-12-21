@@ -5074,3 +5074,37 @@ describe('G137 选题 + 制作自检门（2026-12-20）', () => {
     expect(cliSkill).toContain('--selfcheck-file ops/topics/<slug>.check.json');
   });
 });
+
+describe('G138 同质取证补真实结果链接（2026-12-21）', () => {
+  it('SOP / CLI / 05-OPS 都写明 similarity.samples 必填且每个平台至少一条', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('"samples"');
+    expect(topic).toContain('samples` 非空数组');
+    expect(topic).toContain('每个平台至少一条');
+
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('`samples`');
+
+    const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
+    expect(cliSkill).toContain('`samples`');
+  });
+
+  it('selfcheck.mjs 与 Rust store 都校验 samples', () => {
+    const script = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/selfcheck.mjs'), 'utf8');
+    expect(script).toContain('similarity.samples 必须是非空的结果样本数组');
+    expect(script).toContain('缺平台 ');
+
+    const store = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+    expect(store).toContain('similarity.samples 必须是非空的结果样本数组');
+    expect(store).toContain('fn is_http_url');
+
+    const fixture = readFileSync(
+      join(process.cwd(), 'scripts/fixtures/sino-selfcheck/cases.json'),
+      'utf8',
+    );
+    expect(fixture).toContain('同质取证缺 samples → 拦');
+    expect(fixture).toContain('同质取证 samples 缺某个平台的样本 → 拦');
+    expect(fixture).toContain('同质取证样本 url 不是 http(s) → 拦');
+    expect(fixture).toContain('同质取证样本 platform 不在 platforms 里 → 拦');
+  });
+});

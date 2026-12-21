@@ -18,6 +18,10 @@
             "similarity": {
               "queries": ["折叠桌 露营 测评"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -50,6 +54,10 @@
             "similarity": {
               "queries": ["折叠桌 测评", "便携桌 租房"],
               "platforms": ["xiaohongshu", "web"],
+              "samples": [
+                { "platform": "xiaohongshu", "url": "https://www.xiaohongshu.com/search_result?keyword=%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "adaptable",
               "searchedAt": "{{now-5m}}"
             }
@@ -83,6 +91,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -115,6 +127,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -142,6 +158,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -170,6 +190,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -197,6 +221,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -223,6 +251,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -250,6 +282,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "block",
               "searchedAt": "{{now-15m}}"
             }
@@ -277,6 +313,9 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -304,6 +343,10 @@
             "similarity": {
               "queries": [],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -331,6 +374,10 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }
@@ -358,6 +405,130 @@
             "similarity": {
               "queries": ["q"],
               "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证缺 samples → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证 samples 缺某个平台的样本 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q" }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证样本 url 不是 http(s) → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "www.douyin.com/search/q" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q" }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证样本 platform 不在 platforms 里 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "kuaishou", "url": "https://www.kuaishou.com/search/q" },
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q" }
+              ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
             }

@@ -343,7 +343,7 @@ hamuna ops add topic \
 
 **落库前先过选题自检门**（`ops-topic/SKILL.md`「自检门」）：对标拆解只提供需求 / 差异化证据，
 五道硬门的 verdict + evidence、差异化门的 `similarity` 同质取证（`queries`、目标平台 + `"web"`、
-`verdict`、`searchedAt`）、`selfCritique` 四问照样要补齐写进 `ops/topics/<slug>.check.json`，
+每个平台至少一条 http(s) 结果链接的 `samples`、`verdict`、`searchedAt`）、`selfCritique` 四问照样要补齐写进 `ops/topics/<slug>.check.json`，
 跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`
 退出码 0 再落库。Agent 新建不带 `--selfcheck-file` 会被 store 直接拒。
 
