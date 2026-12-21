@@ -2572,15 +2572,19 @@ fn check_similarity(
         }
     }
     // 同质取证的样本：只有 queries + verdict 时 Agent 写个 unique 就能过，
-    // 事后没人能复查它到底搜了什么。每个列出的平台至少一条真实结果链接。
+    // 事后没人能复查它到底搜了什么。每个列出的平台至少一条真实结果链接，
+    // 链接要带对应的标题、文案、评论反馈，光贴 URL 说明不了它跟本题什么关系。
     let listed: Vec<&str> = platforms.unwrap_or_default();
+    let sample_fields = [("title", "标题"), ("copy", "文案"), ("commentFeedback", "评论反馈")];
     match sim.get("samples").and_then(|s| s.as_array()) {
         Some(arr) if !arr.is_empty() => {
             let mut covered: Vec<&str> = Vec::new();
             for (i, sample) in arr.iter().enumerate() {
                 let at = format!("{label}.gates.difference.similarity.samples[{i}]");
                 if !sample.is_object() {
-                    problems.push(format!("{at} 必须是对象 {{ platform, url }}"));
+                    problems.push(format!(
+                        "{at} 必须是对象 {{ platform, url, title, copy, commentFeedback }}"
+                    ));
                     continue;
                 }
                 match sample.get("platform").and_then(|p| p.as_str()) {
@@ -2595,6 +2599,11 @@ fn check_similarity(
                         sample.get("url")
                     ));
                 }
+                for (key, label2) in sample_fields {
+                    if !non_empty_str(sample.get(key)) {
+                        problems.push(format!("{at}.{key} 必须是非空字符串（{label2}）"));
+                    }
+                }
             }
             for p in &listed {
                 if !p.trim().is_empty() && !covered.contains(p) {
@@ -2605,7 +2614,7 @@ fn check_similarity(
             }
         }
         _ => problems.push(format!(
-            "{label}.gates.difference.similarity.samples 必须是非空的结果样本数组（每项 {{ platform, url }}）"
+            "{label}.gates.difference.similarity.samples 必须是非空的结果样本数组（每项 {{ platform, url, title, copy, commentFeedback }}）"
         )),
     }
     match sim.get("verdict").and_then(|v| v.as_str()) {
@@ -4367,8 +4376,20 @@ mod tests {
                         "queries": ["q"],
                         "platforms": [platform, "web"],
                         "samples": [
-                            { "platform": platform, "url": "https://www.xiaohongshu.com/explore/abc" },
-                            { "platform": "web", "url": "https://www.bing.com/search?q=q" }
+                            {
+                                "platform": platform,
+                                "url": "https://www.xiaohongshu.com/explore/abc",
+                                "title": "折叠桌实测",
+                                "copy": "实测 6 款折叠桌的承重与收纳",
+                                "commentFeedback": "评论多问承重"
+                            },
+                            {
+                                "platform": "web",
+                                "url": "https://www.bing.com/search?q=q",
+                                "title": "折叠桌 露营 测评",
+                                "copy": "搜索结果页，无同题内容",
+                                "commentFeedback": "暂未读到评论"
+                            }
                         ],
                         "verdict": "unique",
                         "searchedAt": now

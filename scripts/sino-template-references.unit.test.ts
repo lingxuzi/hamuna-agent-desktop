@@ -5107,4 +5107,27 @@ describe('G138 同质取证补真实结果链接（2026-12-21）', () => {
     expect(fixture).toContain('同质取证样本 url 不是 http(s) → 拦');
     expect(fixture).toContain('同质取证样本 platform 不在 platforms 里 → 拦');
   });
+
+  it('samples 每条还要带 title / copy / commentFeedback，JS / Rust / 文档 / fixture 同步', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('commentFeedback');
+    expect(topic).toContain('title` / `copy` / `commentFeedback` 是该链接对应的标题、文案、评论反馈');
+
+    const script = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/selfcheck.mjs'), 'utf8');
+    expect(script).toContain("['commentFeedback', '评论反馈']");
+    expect(script).toContain('必须是非空字符串（');
+
+    const store = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+    expect(store).toContain('("commentFeedback", "评论反馈")');
+    expect(store).toContain('必须是非空字符串（');
+
+    const fixture = readFileSync(
+      join(process.cwd(), 'scripts/fixtures/sino-selfcheck/cases.json'),
+      'utf8',
+    );
+    expect(fixture).toContain('同质取证样本缺 title → 拦');
+    expect(fixture).toContain('同质取证样本缺 copy → 拦');
+    expect(fixture).toContain('同质取证样本缺 commentFeedback → 拦');
+    expect(fixture).toContain('同质取证样本 title 为空 → 拦');
+  });
 });

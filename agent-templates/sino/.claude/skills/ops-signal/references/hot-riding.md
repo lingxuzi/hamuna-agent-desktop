@@ -189,7 +189,7 @@ hamuna ops add topic \
 ```
 
 **落库前先过选题自检门**（`ops-topic/SKILL.md`「自检门」）：写 `ops/topics/<slug>.check.json`
-（五道硬门 verdict + evidence、差异化门 `similarity` 同质取证（含每个平台至少一条真实结果链接的 `samples`）、`selfCritique` 四问），
+（五道硬门 verdict + evidence、差异化门 `similarity` 同质取证（含每个平台至少一条真实结果链接、带对应标题 / 文案 / 评论反馈的 `samples`）、`selfCritique` 四问），
 跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`
 退出码 0 再落库。Agent 新建不带 `--selfcheck-file` 会被 store 直接拒。
 

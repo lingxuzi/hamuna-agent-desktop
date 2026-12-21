@@ -386,7 +386,7 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 
 **`--selfcheck-file <path>`（G137 选题自检门，Agent 新建选题必填）。** 指向一份
 `ops/topics/<slug>.check.json`（`stage: "topic"`、`verdict: "pass"`、五道硬门 verdict + evidence、
-`gates.difference.similarity` 同质取证（含每个平台至少一条 http(s) 结果链接的 `samples`）、`selfCritique` 四问、带时区的 `checkedAt`）。
+`gates.difference.similarity` 同质取证（含每个平台至少一条 http(s) 结果链接、带对应标题 / 文案 / 评论反馈的 `samples`）、`selfCritique` 四问、带时区的 `checkedAt`）。
 CLI 把相对路径按 cwd 解析成绝对路径发给 store，store 在写入时按同一套规则再校验一遍，
 缺文件 / 不过 / 时间不对直接拒。先跑
 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`

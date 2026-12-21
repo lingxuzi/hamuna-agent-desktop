@@ -19,8 +19,8 @@
               "queries": ["折叠桌 露营 测评"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -55,8 +55,8 @@
               "queries": ["折叠桌 测评", "便携桌 租房"],
               "platforms": ["xiaohongshu", "web"],
               "samples": [
-                { "platform": "xiaohongshu", "url": "https://www.xiaohongshu.com/search_result?keyword=%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "xiaohongshu", "url": "https://www.xiaohongshu.com/search_result?keyword=%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "adaptable",
               "searchedAt": "{{now-5m}}"
@@ -92,8 +92,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -128,8 +128,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -159,8 +159,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -191,8 +191,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -222,8 +222,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -252,8 +252,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -283,8 +283,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "block",
               "searchedAt": "{{now-15m}}"
@@ -314,7 +314,7 @@
               "queries": ["q"],
               "platforms": ["douyin"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -344,8 +344,8 @@
               "queries": [],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -375,8 +375,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -406,8 +406,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/%E6%8A%98%E5%8F%A0%E6%A1%8C", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=%E6%8A%98%E5%8F%A0%E6%A1%8C+%E6%B5%8B%E8%AF%84", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -464,7 +464,7 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "https://www.douyin.com/search/q" }
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -494,8 +494,8 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "douyin", "url": "www.douyin.com/search/q" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=q" }
+                { "platform": "douyin", "url": "www.douyin.com/search/q", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"
@@ -525,9 +525,133 @@
               "queries": ["q"],
               "platforms": ["douyin", "web"],
               "samples": [
-                { "platform": "kuaishou", "url": "https://www.kuaishou.com/search/q" },
-                { "platform": "douyin", "url": "https://www.douyin.com/search/q" },
-                { "platform": "web", "url": "https://www.bing.com/search?q=q" }
+                { "platform": "kuaishou", "url": "https://www.kuaishou.com/search/q", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证样本缺 title → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q", "title": "折叠桌 测评", "copy": "搜索结果页", "commentFeedback": "无评论" }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证样本缺 copy → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q", "title": "折叠桌实测", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q", "title": "折叠桌 测评", "copy": "搜索结果页", "commentFeedback": "无评论" }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证样本缺 commentFeedback → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q", "title": "折叠桌实测", "copy": "实测 6 款折叠桌承重与收纳" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q", "title": "折叠桌 测评", "copy": "搜索结果页", "commentFeedback": "无评论" }
+              ],
+              "verdict": "unique",
+              "searchedAt": "{{now-15m}}"
+            }
+          },
+          "feasibility": { "verdict": "pass", "evidence": "能做" },
+          "compliance": { "verdict": "pass", "evidence": "合规" },
+          "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+      }
+    },
+    {
+      "name": "同质取证样本 title 为空 → 拦",
+      "expectedOk": false,
+      "record": {
+        "version": 1,
+        "stage": "topic",
+        "verdict": "pass",
+        "checkedAt": "{{now-10m}}",
+        "gates": {
+          "demand": { "verdict": "pass", "evidence": "有需求" },
+          "difference": {
+            "verdict": "pass",
+            "evidence": "有差异",
+            "similarity": {
+              "queries": ["q"],
+              "platforms": ["douyin", "web"],
+              "samples": [
+                { "platform": "douyin", "url": "https://www.douyin.com/search/q", "title": "   ", "copy": "实测 6 款折叠桌承重与收纳", "commentFeedback": "评论多问承重" },
+                { "platform": "web", "url": "https://www.bing.com/search?q=q", "title": "折叠桌 测评", "copy": "搜索结果页", "commentFeedback": "无评论" }
               ],
               "verdict": "unique",
               "searchedAt": "{{now-15m}}"

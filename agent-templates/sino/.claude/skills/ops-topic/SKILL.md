@@ -179,7 +179,7 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 | # | 门 | 不过的信号 |
 |---|---|---|
 | 1 | **需求** | 说不出「谁、在什么场景、卡在哪」，或者证据只有「这个题材挺多人看」。看的人多不等于有人在等这条内容。判据与取证方法见下面「需求门」。 |
-| 2 | **差异化** | 同题材别人已经讲烂了，我没有新角度 / 新信息 / 新表达。判据是**能不能写出一句 `--angle`**：填不出来就是没差异。`hot-riding.md` 的六种切入角度是这句话的来源。同质取证要贴真实搜索结果的链接（见「自检门」的 `similarity.samples`）。 |
+| 2 | **差异化** | 同题材别人已经讲烂了，我没有新角度 / 新信息 / 新表达。判据是**能不能写出一句 `--angle`**：填不出来就是没差异。`hot-riding.md` 的六种切入角度是这句话的来源。同质取证要贴真实搜索结果的链接，并附上那条链接的标题、文案、评论反馈（见「自检门」的 `similarity.samples`）。 |
 | 3 | **可行性** | 需要的素材、权限、时间现在没有，或者做出来也赶不上。**先对照 SKU**：要宣传的卖点有没有 `texts` / brief 支撑、要用的图在不在 `images` 里；缺了就不算通过。 |
 | 4 | **合规** | 平台会限流、封号，或者有法律 / 品牌风险。判据以 `../ops-produce/references/compliance-gate.md` 的「通用规则 → 一票否决」+ 对应平台的「平台特化」节为准：灾难 / 事故 / 逝世类、政治敏感、涉事未定性、违禁内容、绝对化用语、虚假人设、制造对立、搬运洗稿、AIGC 冒充真实都在这一门。命中任意一条直接毙，不改写。 |
 | 5 | **连载挂钩** | 只能做成一次性、发完接不上任何系列：写不出挂进哪条支柱 / 系列，也写不出一句具体的下期钩子。热点题可豁免挂系列，但要在 `--note` 写明「一次性，不承担留人」。判据见下面「连载挂钩门」。 |
@@ -356,8 +356,20 @@ node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file op
         "queries": ["折叠桌 露营 测评"],
         "platforms": ["douyin", "web"],
         "samples": [
-          { "platform": "douyin", "url": "https://www.douyin.com/search/折叠桌露营测评" },
-          { "platform": "web", "url": "https://www.bing.com/search?q=折叠桌+露营+测评" }
+          {
+            "platform": "douyin",
+            "url": "https://www.douyin.com/search/折叠桌露营测评",
+            "title": "折叠桌露营实测：三件只带两件",
+            "copy": "实测 6 款折叠桌的承重与收纳，逐项对比",
+            "commentFeedback": "评论问得最多的是承重和收纳尺寸"
+          },
+          {
+            "platform": "web",
+            "url": "https://www.bing.com/search?q=折叠桌+露营+测评",
+            "title": "折叠桌 露营 测评 - 搜索结果",
+            "copy": "站外通用检索，未见同题内容",
+            "commentFeedback": "无评论"
+          }
         ],
         "verdict": "unique",
         "searchedAt": "2026-12-20T10:20:00+08:00"
@@ -385,7 +397,7 @@ node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file op
 | `checkedAt` | 带时区的 ISO 时间（`+08:00` 或 `Z`），不能比现在晚超过 5 分钟 |
 | `rounds` | 可选，1–3 的整数（自改循环最多 3 轮） |
 | `gates.demand` / `feasibility` / `compliance` / `series` | 每条 `{ verdict: "pass" \| "fail", evidence: "<非空>" }`，`evidence` 写这道门的判据结论 |
-| `gates.difference.similarity` | 同质取证：`queries` 非空字符串数组；`platforms` 必须同时含目标发布平台和 `"web"`（站外通用检索）；`samples` 非空数组，每项 `{ platform, url }`——`platform` 必须是 `platforms` 里列出的 id，`url` 是真实结果的 http(s) 链接，且 `platforms` 里每个平台至少一条（搜到的同题内容链接；一条同题都没搜到时贴该平台搜索结果页链接）；`verdict` 是 `unique` / `adaptable` / `block`（`block` = 同类已被占位，差异化门没过，拦）；`searchedAt` 带时区且不超前现在 5 分钟 |
+| `gates.difference.similarity` | 同质取证：`queries` 非空字符串数组；`platforms` 必须同时含目标发布平台和 `"web"`（站外通用检索）；`samples` 非空数组，每项 `{ platform, url, title, copy, commentFeedback }`——`platform` 必须是 `platforms` 里列出的 id，`url` 是真实结果的 http(s) 链接，`title` / `copy` / `commentFeedback` 是该链接对应的标题、文案、评论反馈（均非空字符串；没有评论就写「无评论」之类），且 `platforms` 里每个平台至少一条（搜到的同题内容链接；一条同题都没搜到时贴该平台搜索结果页链接）；`verdict` 是 `unique` / `adaptable` / `block`（`block` = 同类已被占位，差异化门没过，拦）；`searchedAt` 带时区且不超前现在 5 分钟 |
 | `selfCritique` | 四问 `failure` / `whyOthers` / `downside` / `angleDurability` 全部非空字符串 |
 
 自改上限与三个闸共用：这份自检最多改 3 轮（`rounds` 记第几轮过）。

@@ -183,18 +183,24 @@ function checkSimilarity(differenceGate, label, now, problems) {
     }
   }
   // 同质取证的样本：只有 queries + verdict 时 Agent 写个 unique 就能过，
-  // 事后没人能复查它到底搜了什么。每个列出的平台至少一条真实结果链接。
+  // 事后没人能复查它到底搜了什么。每个列出的平台至少一条真实结果链接，
+  // 链接要带对应的标题、文案、评论反馈，光贴 URL 说明不了它跟本题什么关系。
   const listed = Array.isArray(sim.platforms) ? sim.platforms.filter(nonEmptyStr) : [];
+  const sampleFields = [
+    ['title', '标题'],
+    ['copy', '文案'],
+    ['commentFeedback', '评论反馈'],
+  ];
   if (!Array.isArray(sim.samples) || sim.samples.length === 0) {
     problems.push(
-      `${label}.gates.difference.similarity.samples 必须是非空的结果样本数组（每项 { platform, url }）`,
+      `${label}.gates.difference.similarity.samples 必须是非空的结果样本数组（每项 { platform, url, title, copy, commentFeedback }）`,
     );
   } else {
     const covered = new Set();
     sim.samples.forEach((sample, i) => {
       const at = `${label}.gates.difference.similarity.samples[${i}]`;
       if (!isObj(sample)) {
-        problems.push(`${at} 必须是对象 { platform, url }`);
+        problems.push(`${at} 必须是对象 { platform, url, title, copy, commentFeedback }`);
         return;
       }
       if (!nonEmptyStr(sample.platform) || !listed.includes(sample.platform)) {
@@ -206,6 +212,11 @@ function checkSimilarity(differenceGate, label, now, problems) {
       }
       if (!isHttpUrl(sample.url)) {
         problems.push(`${at}.url 必须是真实结果的 http(s) 链接，当前是 ${JSON.stringify(sample.url)}`);
+      }
+      for (const [key, label2] of sampleFields) {
+        if (!nonEmptyStr(sample[key])) {
+          problems.push(`${at}.${key} 必须是非空字符串（${label2}）`);
+        }
       }
     });
     for (const platform of listed) {

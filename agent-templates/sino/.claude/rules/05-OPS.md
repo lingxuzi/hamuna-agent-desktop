@@ -85,7 +85,7 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 
 | 动作 | 必须交什么 | 服务端校验 |
 |---|---|---|
-| Agent `hamuna ops add topic` 新建选题 | `--selfcheck-file ops/topics/<slug>.check.json`：五道硬门 verdict + evidence、差异化门同质取证 `similarity`（`queries` 非空、`platforms` 含目标平台 + `"web"`、`samples` 每个列出的平台至少一条 http(s) 结果链接、`verdict` `unique\|adaptable\|block`、`searchedAt`）、自我批判四问 `selfCritique`（`failure` / `whyOthers` / `downside` / `angleDurability` 非空）；`stage: "topic"`、`verdict: "pass"`、`checkedAt` 带时区且不超前 5 分钟、`rounds` 可选 1–3 | 文件存在 + 与 `selfcheck.mjs --stage topic` 同一套规则全过才建 |
+| Agent `hamuna ops add topic` 新建选题 | `--selfcheck-file ops/topics/<slug>.check.json`：五道硬门 verdict + evidence、差异化门同质取证 `similarity`（`queries` 非空、`platforms` 含目标平台 + `"web"`、`samples` 每个列出的平台至少一条 http(s) 结果链接，每条带对应的 `title` / `copy` / `commentFeedback`、`verdict` `unique\|adaptable\|block`、`searchedAt`）、自我批判四问 `selfCritique`（`failure` / `whyOthers` / `downside` / `angleDurability` 非空）；`stage: "topic"`、`verdict: "pass"`、`checkedAt` 带时区且不超前 5 分钟、`rounds` 可选 1–3 | 文件存在 + 与 `selfcheck.mjs --stage topic` 同一套规则全过才建 |
 | Agent 首次把素材置 `ready`（`draft → ready`） | `ops/assets/<assetId>.plan.json` 里 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含平台规格二值项 `platformSpec`）全 `pass`；`plan.checkedAt ≤ confirmedAt`、`ready.checkedAt ≥ plan.checkedAt`、`ready.checkedAt` 距今 ≤24h、所有 `checkedAt` 带时区且不超前 5 分钟 | store 读 plan.json 校验，不过直接拒 |
 
 - 提前自检跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic|plan|ready --file <json>`

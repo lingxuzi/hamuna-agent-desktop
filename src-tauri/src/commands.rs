@@ -2895,7 +2895,9 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // `selfCheck`) so the Agent runs the checks instead of hitting the store gate.
 // 142: G138 — `similarity.samples` (real result links per platform) is required
 // by the self-check gate; `hamuna-cli` documents it.
-const SYSTEM_SKILLS_VERSION: &str = "142";
+// 143: G138 follow-up — each sample also carries `title` / `copy` /
+// `commentFeedback` so the link is checkable against the topic.
+const SYSTEM_SKILLS_VERSION: &str = "143";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3687,7 +3689,7 @@ mod system_skills_tests {
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
         assert_eq!(CLI_VERSION, "109");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "142");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "143");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not
