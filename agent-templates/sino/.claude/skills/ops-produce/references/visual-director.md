@@ -81,43 +81,44 @@
 - **不要硬把我们自己塞进每一张图。** 经常最好的一张是「产品不在场」的场景，让这个时节显得急。
 - 反向也要守住：灾难 / 事故 / 逝世类事件**不借**（`../../ops-signal/references/hot-riding.md`「五、风险」）。
 
-## 五、封面：先按风格选通道，文字不进模型
+## 五、封面：走 `baoyu-cover-image`，图片 backend 走媒体中心
 
-封面是这组图里最要紧的一张——**缩略图上大字要认得出**。**做之前先检测并读账号封面骨架 `ops/cover-system/spec.md` + 对应画幅 `skeleton-*.png`**（检测三样：台账 `自有封面骨架` rule `source=manual status=active` 不看 freshness、`spec.md`、所需画幅样张；缺任一按 `../../ops-direction/references/cover-skeleton.md` 走重新设计流程——有人请用户确认，无人值守停 `draft` 写 memory 与汇报，不走下面）。**有骨架时版式、字号、色位、品牌锤、通道一律按 `spec.md`**，并在 `styleRationale` 写明遵循项与只替换了什么。之后再读 `ops list rule --json` 里新鲜的 `对标@<账号名> 封面设计规范` 只作参考（看 `画面：` 风格标记仅作对照；与骨架冲突时丢掉对标项、以骨架为准；没有 fresh 规范就按骨架的通道走）。按这张表选通道（并行时按本条选题选用的那套系统走）：
+封面是这组图里最要紧的一张——**缩略图上大字要认得出**。**做之前先检测并读账号封面骨架 `ops/cover-system/spec.md` + 对应画幅 `skeleton-*.png`**（检测三样：台账 `自有封面骨架` rule `source=manual status=active` 不看 freshness、`spec.md`、所需画幅样张；缺任一按 `../../ops-direction/references/cover-skeleton.md` 走重新设计流程——有人请用户确认，无人值守停 `draft` 写 memory 与汇报，不走下面）。**有骨架时版式、字号、色位、品牌锤、通道一律按 `spec.md`**，并在 `styleRationale` 写明遵循项与只替换了什么。之后再读 `ops list rule --json` 里新鲜的 `对标@<账号名> 封面设计规范` 只作参考（看 `画面：` 风格标记仅作对照；与骨架冲突时丢掉对标项、以骨架为准；没有 fresh 规范就按骨架的通道走）。
+
+**封面设计走 `baoyu-cover-image` skill**（随包模板 `.claude/skills/baoyu-cover-image`），六维选型与 prompt 组装按它的 `SKILL.md`，**图片 backend 固定为媒体中心 `hamuna vc`**（§3.8）。按骨架 spec 的通道字段选参考图：
 
 | 骨架 spec 风格（对标规范仅对照） | 本地有可用真实物料 | 通道 |
 |---|---|---|
-| 实拍风格 | 有 | 用 `ops/materials/` / SKU `images` 的真实物料当底图或参考图，文字用 `huashu-design` skill 写 HTML 浮在底图上 |
-| 实拍风格 | 无 | **AIGC 生图出无字底图**（有参考图就带，没有就文生图），文字用 `huashu-design` skill 写 HTML 浮在底图上；plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍 |
-| 其他风格（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等） | — | **用 `huashu-design` skill 写 HTML 设计封面**（字与版式都在 HTML/CSS/SVG 里），走 `xhs_render.mjs` 渲染，**不走 AIGC 底图** |
+| 实拍风格 | 有 | `baoyu-cover-image` 按 spec 六维出 prompt；`hamuna vc upload` 拿素材 id，`i2i --image` 带真实物料参考图，再 `hamuna vc download` |
+| 实拍风格 | 无 | `baoyu-cover-image` + `hamuna vc` `t2i` 文生图；plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍 |
+| 其他风格（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等） | — | `baoyu-cover-image` + `hamuna vc` `t2i` |
 
-实拍风格走 AIGC 时，模型只出**无字底图**：图片模型画中文几乎必然出错（错字、缺笔画、糊成一团），文字用 `huashu-design` skill 写 HTML 浮在底图上，走 `xhs_render.mjs` 渲染。这样字永远是对的、可改、可复用。其他风格整张封面都由 HTML 设计完成，不经过模型。
+封面是 **raster-only** 位图（skill 的 ⛔ Raster only）：文字由图片模型画，真值逐字取 `copy.md`（封面中部文字 = 标题前 15 字）。**⛔ No bitmap text patching**：字错了 / 缺笔画 / 糊成一团 / 贴边溢出，**不许**用 ImageMagick / Pillow / Canvas / HTML / OCR 覆盖或重写位图里的字 —— 改 prompt 重生成，**换新 `--key` 并保留旧候选**。
 
 生成前先给这张表（`image_text` 走）：
 （把遵循骨架的哪几项、借用的对标参考（如有）、本条只换了什么和选了哪条通道写进 plan 的 `styleRationale`；骨架定义见 `../../ops-direction/references/cover-skeleton.md`，对标判据见 `../../ops-benchmark-analysis/references/cover-design.md`。）
 
 ```markdown
-| 图 | 角色 | 吸睛机制 | 画面策略（不含字） | 叠字 |
+| 图 | 角色 | 吸睛机制 | 画面策略 | 文字（模型画） |
 |---|---|---|---|---|
 | 1 | 封面 | oversized_headline + macro_texture | 锅底特写，左上留深色负空间 | `主标题`<br>`可选副标题` |
 | 2 | 配图 | creator_proof | 手掰菌子，桌面 | （无字） |
 ```
 
-表后面一句话收尾：**「封面字就这一行，底图我先出、再合成上去。」**
+表后面一句话收尾：**「封面字就这一行，逐字进 prompt，先出封面再看字。」**
 
-**AIGC 底图硬边界：** 底图 prompt 里必须写**「画面中不要出现任何文字、字母、数字、水印、logo」**；
-生成后底图上如果多出任何字，这张就不能用——重跑，不要「凑合能看」。
-**画面负空间是构图任务**：叠字的位置（左上 / 下三分之一）要在 prompt 里留出来，事后补不出来。
+**prompt 里画面与文字的边界**：画面（主体、构图、负空间、质感）写清；文字逐字给出（引号里给原文，不让模型改写）；再写一句「除上述文字外，画面中不要出现任何其他文字、字母、数字、水印、logo」。生成后逐张看原尺寸：多出任何字、错字、缺笔画 → 这张不能用，改 prompt 重跑，不「凑合能看」。
+**画面负空间是构图任务**：文字放在哪（左上 / 下三分之一）要在 prompt 里留出来。
 
 **文字怎么来**：从 `hook-title-formulas.md` 挑一句，压到 15 字以内；**封面中部文字 = 标题前 15 字**（图文双通道，不一致按搬运降权，见 `hook-title-formulas.md` 必守规则 4；抖音作品标题只有约 6 个汉字，封面中部取标题核心，不要求逐字等于前 15 字），封面文案与内容标题一致，不另写一套。
 
-**叠字怎么做**（`generation-channels.md` §3.8 有完整命令）：
+**出图怎么做**（`generation-channels.md` §3.8 有完整命令）：
 
-1. 记下封面实际像素尺寸（用 `hamuna vc` 的 `outputs[].width/height`，别用画幅比例估）。
-2. 用 `huashu-design` skill 写 HTML：底图作为 `background-image` 铺满画布，文字与版式都写在 HTML/CSS/SVG 里，不把文字交给图片模型生成。
-3. 主标题压到 15 字以内，超了在 HTML 里主动折行 —— 但两行以上的封面在缩略图上就散了，能压就压。
-4. 走 `xhs_render.mjs` 渲染出图，**自己看一眼**再报人：字有没有溢出、贴不贴边、在缩略图上认不认得出。
-   再走一遍下面的「一眼就懂」三问，任何一问答不上就重做底图或换标题，不要报人「做好了」。
+1. 先把最终 prompt 写进 `ops/assets/<id>/prompts/cover-<画幅>.md`（skill 的 hard 要求；标题逐字取 `copy.md`）。
+2. 按 §3.8 调 `hamuna vc i2i|t2i --prompt-file "ops/assets/<id>/prompts/cover-<画幅>.md" --param "<画幅参数>=<formAspect>" --key "$ASSET_ID-cover" --wait --out "ops/assets/<id>"`；skill 侧传 `--quick --aspect <画幅>`（不问人）。
+3. 主标题压到 15 字以内 —— 两行以上的封面在缩略图上就散了，能压就压；prompt 里写明字数上限与分行。
+4. 记下封面实际像素尺寸（用 `hamuna vc` 的 `outputs[].width/height`，别用画幅比例估），**自己看一眼**再报人：字有没有溢出、贴不贴边、在缩略图上认不认得出。
+   再走一遍下面的「一眼就懂」三问，任何一问答不上就改 prompt 重生成（换新 `--key`），不要报人「做好了」。
 
 ### 封面的验收判据：一眼就懂，不是字大就行
 

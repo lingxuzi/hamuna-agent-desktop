@@ -23,6 +23,8 @@ sino/                           # 我的家
 │   ├── ops-topic/              # 选题
 │   ├── ops-intake/             # 物料入库
 │   ├── ops-produce/            # 素材
+│   ├── baoyu-xhs-images/       # 图文卡片（ops-produce 的 image_text 必调）：style/layout/palette 选型，图片 backend 走媒体中心 hamuna vc
+│   ├── baoyu-cover-image/      # 封面设计（所有封面 / 首图必调）：六维选型，图片 backend 走媒体中心 hamuna vc
 │   ├── script-writing-studio/  # 剧本创作工作室：短剧 workflow（定脑洞 → 子 Agent 写剧本）+ 会诊/台词/资产/分镜/Seedance/声音（ops-produce 的 video_aigc 必调）
 │   ├── video-storyboard/       # 0.1s 分镜：抽帧 + 联系表 + 切点核对 + CSV 校验（对标爆款拆解用）
 │   ├── ops-schedule/           # 排期

@@ -28,8 +28,9 @@ import { describe, expect, it } from 'vitest';
 // `video-storyboard`（GitHub https://github.com/pher9527/video-storyboard-skill，MIT；
 // 2026-12-19 起移植为随包 Node 脚本放进 `agent-templates/sino/.claude/skills/video-storyboard/`，
 // 0.1s 分镜拆解爆款视频，结论沉淀为 `ops/templates/video/` 可复刻模板）。
-// `baoyu-cover-image`（用户本地参考 `/home/hmcz/Projects/referer/baoyu-skills/skills/baoyu-cover-image`，
-// 2026-12-20 起只借封面六维选型 / 26 个风格预设 / 确认策略；出图仍走 sino 通道，不搬其 raster-only 红线）。
+// `baoyu-cover-image` / `baoyu-xhs-images`（上游 `/home/hmcz/Projects/referer/baoyu-skills`，MIT；
+// 2026-12-21 起整包引入，保留原 LICENSE / VERSION；图片 backend 固定为媒体中心 `hamuna vc`，
+// 封面走 cover-image、图文走 xhs-images，推翻 G132「不搬 baoyu 红线」的裁决）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -88,11 +89,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / script-writing-studio / video-storyboard / baoyu-cover-image）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / script-writing-studio / video-storyboard / baoyu-cover-image / baoyu-xhs-images）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|script-writing-studio|video-storyboard|baoyu-cover-image/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|script-writing-studio|video-storyboard|baoyu-cover-image|baoyu-xhs-images/);
     }
   });
 
@@ -1211,79 +1212,57 @@ describe('sino 方法论文件的出处', () => {
     expect(skill).not.toMatch(/写进 plan 的 `style`。/);
   });
 
-  it('图文版式自己定：内部三个范式，只渲染选中的那个', () => {
+  it('图文版式自己定：三个方向在内部走完，不给人选（G145 起由 baoyu-xhs-images 选型）', () => {
     // 同一个失败模式换了一层：图文的三方向门原版要把三个范式的封面并排给用户挑，
-    // 无人值守时照样卡在制作前。视频那层已经改成自选（§0.3），图文留在原地就等于
-    // 一半的产出还得等人。
-    //
-    // 三个候选不能省：huashu-design 的核心纪律是「三个不同范式的骨架」，只出一个
-    // 方案就会滑回 AI 模板味。省的是并排图和等待，不是候选本身。
+    // 无人值守时照样卡在制作前。G145 换到 baoyu-xhs-images 选型后，这条契约照旧：
+    // 只出一个选中方案，候选在内部比较，不问人。
     const channels = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
     );
-    expect(channels).toMatch(/\*\*三个方向在内部走完，不给人选。\*\*/);
+    expect(channels).toMatch(/\*\*三个方向在内部走完，不给人选\*\*/);
     expect(channels).toMatch(/候选必须落在不同气质/);
-    expect(channels).toMatch(/选题 → 范式（不问人）/);
-    // 表里八个首选范式必须和 design-styles.md 逐字一致 —— 写错名字等于指空气，
-    // 而 Agent 会照着这个名字去 HTML 里编一个不存在的版式。
-    const styles = readFileSync(
-      join(process.cwd(), 'bundled-skills/huashu-design/references/design-styles.md'),
-      'utf8',
-    );
-    for (const name of [
-      '标本志 Specimen Journal',
-      '贴纸本 Product Notebook',
-      '索引 Index Ink',
-      '长卷 Panorama Strip',
-      '日报 Daily Paper',
-      '集换卡 Trading Cards',
-      '留白 Blank & Vertical',
-      '信息图 Area Infographic',
-    ]) {
-      expect(channels, name).toContain(name);
-      expect(styles, name).toContain(name);
-    }
-    // 同分兜底借的是 huashu 的秒数轮盘，不是自己发明的抽签。
-    expect(channels).toMatch(/date \+%S/);
-    expect(channels).toMatch(/秒数轮盘/);
     // 理由要落到 plan 里，否则下一轮看不到为什么选它。
     expect(channels).toMatch(/写进 plan 的 `paradigm`/);
+    expect(channels).toMatch(/styleRationale/);
 
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(skill).toMatch(/三个方向在内部想完、自己挑一个/);
     expect(skill).not.toMatch(/按设计三方向门先出三个方向给人选/);
     expect(skill).toMatch(/`paradigm`/);
+    expect(skill).toMatch(/baoyu-xhs-images/);
   });
 
-  it('封面文字 huashu-design HTML 叠字：底图无字，文字不进模型', () => {
-    // 图片模型写中文几乎必然出错（错字、缺笔画、糊成一团），而且一次付费生成改不了。
-    // 所以文字不进模型：底图 prompt 明确禁止文字，文字用 huashu-design 写 HTML 浮在底图上。
-    //
-    // 这条契约有两个失败形状，都静默：
-    // (a) 底图 prompt 没写「不要出现任何文字」→ 模型画了字，又叠一层字，封面作废。
-    // (b) 只写「文字本地合成」不指明 HTML 设计 → 又退回模型画字或固定模板压字。
+  it('封面走 baoyu-cover-image，图片 backend 固定媒体中心，raster-only 且禁止位图改字', () => {
+    // 用户原话（2026-12-21）：「封面设计走 baoyu-cover-image」。推翻 G132 的
+    // 「文字不进模型 / HTML 叠字」裁决：封面是图片模型出的 raster 位图，文字由模型画，
+    // 真值逐字取 copy.md；错字不许用 ImageMagick/Pillow/Canvas/HTML/OCR 改位图（skill 的
+    // ⛔ No bitmap text patching），改 prompt 重生成并换新 --key 保留旧候选。
     const channels = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
     );
-    expect(channels).toMatch(/### 3\.8 封面文字：huashu-design HTML 叠字，不进模型/);
-    expect(channels).toMatch(/画面中不要出现任何文字、字母、数字、水印、logo/);
-    expect(channels).toMatch(/huashu-design/);
-    expect(channels).toMatch(/xhs_render\.mjs/);
-    // 底图留着，换文案重排 HTML 不花第二次积分 —— 这是本地合成的收益，没写就没人这么做。
-    expect(channels).toMatch(/cover-base\.png/);
+    expect(channels).toMatch(/### 3\.8 封面设计：走 `baoyu-cover-image`/);
+    expect(channels).toMatch(/raster-only/i);
+    expect(channels).toMatch(/No bitmap text patching/);
+    expect(channels).toMatch(/prompts\/cover-<画幅>\.md/);
+    expect(channels).toMatch(/--quick --aspect/);
+    expect(channels).toMatch(/copy\.md/);
+    expect(channels).toMatch(/换新 `--key`/);
+    expect(channels).toMatch(/wechat-mp/);
+    // backend 只能是媒体中心，不能回落到 skill 自带的 Codex/Cursor 生成器。
+    expect(channels).toMatch(/Image Generation Tools 在 sino 固定为媒体中心 `hamuna vc`/);
 
     // 视觉导演那一节要给同一套做法，不然两个文件各说一套。
     const director = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'),
       'utf8',
     );
-    expect(director).toMatch(/先按风格选通道，文字不进模型/);
-    expect(director).toMatch(/huashu-design` skill 写 HTML 浮在底图上/);
-    expect(director).toMatch(/xhs_render\.mjs/);
+    expect(director).toMatch(/走 `baoyu-cover-image`，图片 backend 走媒体中心/);
+    expect(director).toMatch(/No bitmap text patching/);
+    expect(director).toMatch(/baoyu-cover-image` skill/);
 
-    // cover-text.mjs 仍保留为无 huashu-design 时的兜底，且不写死 px。
+    // cover-text.mjs 仍留在磁盘上（旧脚本，不再被封面 SOP 引用），且不写死 px。
     const scriptPath = join(SKILLS_ROOT, 'ops-produce/references/cover-text.mjs');
     expect(existsSync(scriptPath)).toBe(true);
     const script = readFileSync(scriptPath, 'utf8');
@@ -1292,38 +1271,29 @@ describe('sino 方法论文件的出处', () => {
     expect(script).toMatch(/isLightColor/);
   });
 
-  it('图文走 huashu-design 排版出图，不出「正常 AI 图」', () => {
-    // 需求原话：「图文不要出正常图，有设计感的多图拼接+文字」。
-    //
-    // 交付物是有版式的多图卡片，不是几张 AI 生成的漂亮照片。写反了会静默变成
-    // 「每张图扣一次积分、做出一堆一眼 AI 的东西」，而台账上看起来是正常产物。
+  it('图文走 baoyu-xhs-images，backend 固定媒体中心，不出「正常 AI 图」', () => {
     const channels = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
       'utf8',
     );
-    // 通道表里 image_text 这一行必须指向 huashu-design，不是媒体中心。
-    expect(channels).toMatch(/`image_text` \| \*\*huashu-design HTML 排版/);
-    expect(channels).toMatch(/### 3\.9 图文：huashu-design 排版出图/);
-    // 渲染器落点，且是随包 skill 里的那个 —— 写别的路径等于指空气。
-    expect(channels).toMatch(/\$HOME\/\.hamuna\/skills\/huashu-design/);
-    expect(channels).toMatch(/scripts\/xhs_render\.mjs/);
-    // 画布必须由 formAspect 定，三档都要出现（huashu 默认 1242×1660 是 3:4，
-    // 和小红书以外的画幅都对不上，写死就会出一批比例错的图）。
-    for (const dim of ['1080px × 1920px', '1080px × 1080px', '1920px × 1080px']) {
+    expect(channels).toMatch(/`image_text` \| \*\*图文卡片走 `baoyu-xhs-images`（§3\.9）\*\*/);
+    expect(channels).toMatch(/### 3\.9 图文：走 `baoyu-xhs-images`/);
+    expect(channels).toMatch(/Image Generation Tools 在 sino 固定为媒体中心 `hamuna vc`/);
+    expect(channels).toMatch(/--yes/);
+    expect(channels).toMatch(/--ref/);
+    expect(channels).toMatch(/prompts\/NN-\{type\}-\{slug\}\.md/);
+    expect(channels).toMatch(/No bitmap text patching/);
+    expect(channels).toMatch(/换新 `--key`/);
+    // 画布必须由 formAspect 定，三档都要出现（skill 默认 3:4，写死就会出一批比例错的图）。
+    for (const dim of ['1080 × 1920', '1080 × 1080', '1920 × 1080']) {
       expect(channels, dim).toContain(dim);
     }
-    // AI 生图限制（2026-12-17 按封面通道规则改）：只走实拍风格 / 有参考图就带 /
-    // 画面里不能有字；其他风格走 huashu-design HTML 设计，不走 AIGC 底图。
-    expect(channels).toMatch(/只走实拍风格/);
-    expect(channels).toMatch(/有参考图就带/);
-    expect(channels).toMatch(/画面里不能有字/);
-    expect(channels).toMatch(/实拍风格 \+ 本地确实没有可用真实物料/);
-    expect(channels).toMatch(/其他风格.*huashu-design.*不走 AIGC 底图/);
+    // 有真实物料就带参考图 i2i；没有才 t2i 并写明「无真实物料，AIGC 补底图」。
+    expect(channels).toMatch(/有真实物料就/);
+    expect(channels).toMatch(/AIGC 补底图/);
     expect(channels).toMatch(/不许把生成画面说成实拍/);
     // 需要真实视频时必须给拍摄方法，而不是硬做图文。
     expect(channels).toMatch(/给出拍摄方法/);
-    // 跑不了的 py 脚本要点名，否则 Agent 会照着 SKILL.md 去调 polish.py 然后卡住。
-    expect(channels).toMatch(/polish\.py shot/);
   });
 
   it('xhs_render.mjs 的画布由 HTML 决定，长卷才用 --width', () => {
@@ -2263,32 +2233,27 @@ describe('sino 方法论文件的出处', () => {
     expect(produce).toMatch(/styleRationale/);
     expect(produce).toMatch(/reference.*不当模板/);
 
-    // 用户原话（2026-12-17）：「如果对标账号封面为实拍风格，但本地没有真实物料可以使用
-    // AIGC 生图。如果是其他风格使用 huashu-design skill 使用 HTML 设计」。
-    // 风格标记写在 rule 的 `画面：` 开头，produce 据此选通道，避免两套通道靠感觉挑。
+    // 用户原话（2026-12-21）：「封面设计走 baoyu-cover-image」—— 风格标记仍写在
+    // rule 的 `画面：` 开头，但选通道的结果是「带参考图 i2i」还是「t2i 文生图」，
+    // backend 固定媒体中心 hamuna vc（G145）。
     expect(doc).toMatch(/`画面：` 开头先标风格/);
     expect(doc).toMatch(/实拍风格/);
     expect(doc).toMatch(/设计风格/);
     expect(doc).toMatch(/实拍风格\+设计风格/);
-    expect(doc).toMatch(/huashu-design/);
-    expect(doc).toMatch(/xhs_render\.mjs/);
-    expect(doc).toMatch(/AIGC 生图出\*\*无字底图\*\*/);
-    // 用户原话（2026-12-17）：「AIGC不要直接生成文字（容易乱码），可以生成无文字图片
-    // 作为背景，然后用huashu_design设计浮在上面的文字」。
-    expect(doc).toMatch(/再用 `huashu-design` skill 写 HTML 把文字浮在底图上/);
-    expect(produce).toMatch(/本地确实没有可用真实物料时，允许用 AIGC 生图补无字底图/);
-    expect(produce).toMatch(/文字用 `huashu-design` skill 写 HTML 浮在底图上/);
-    expect(produce).toMatch(/huashu-design` skill 写 HTML 设计封面/);
-    expect(produce).toMatch(/不走 AIGC 底图/);
+    expect(doc).toMatch(/baoyu-cover-image/);
+    expect(doc).toMatch(/hamuna vc/);
+    expect(doc).toMatch(/No bitmap text patching/);
+    expect(produce).toMatch(/封面设计走 `baoyu-cover-image` skill/);
+    expect(produce).toMatch(/本地确实没有可用真实物料才 `t2i`/);
+    expect(produce).toMatch(/No bitmap text patching/);
     const director = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'),
       'utf8',
     );
     expect(director).toMatch(/实拍风格/);
-    expect(director).toMatch(/AIGC 生图出无字底图/);
-    expect(director).toMatch(/文字用 `huashu-design` skill 写 HTML 浮在底图上/);
-    expect(director).toMatch(/huashu-design` skill 写 HTML 设计封面/);
-    expect(director).toMatch(/不走 AIGC 底图/);
+    expect(director).toMatch(/baoyu-cover-image/);
+    expect(director).toMatch(/hamuna vc/);
+    expect(director).toMatch(/No bitmap text patching/);
   });
 
   it('Rust 的拆解产物 TTL 与 skill 文档是同一个数', () => {
@@ -2845,8 +2810,8 @@ describe('剧本创作工作室（script-writing-studio）', () => {
     expect(imageText).toContain('文案先过三道闸，再动图');
     expect(imageText).toContain('不过不许排图 / 出图，也不许调任何付费生成');
     const gate = imageText.indexOf('shuorenhua');
-    const layout = imageText.indexOf('huashu-design');
-    const render = imageText.indexOf('xhs_render');
+    const layout = imageText.indexOf('**图文卡片走 `baoyu-xhs-images` skill**');
+    const render = imageText.indexOf('hamuna vc t2i|i2i');
     expect(gate).toBeGreaterThan(-1);
     expect(layout).toBeGreaterThan(gate);
     expect(render).toBeGreaterThan(layout);
@@ -3124,8 +3089,10 @@ describe('内容制作 SOP 三条裁决：费用确认口径 / 长度按粉丝�
     expect(xhs).not.toContain('代码生成或文生图');
     expect(xhs).not.toContain('只有纯文字/概念卡才用文生图');
     expect(xhs).not.toContain('没有实拍就按素材流程生成');
-    expect(xhs).toContain('`huashu-design` HTML 排版（`xhs_render.mjs`），不走文生图');
+    expect(xhs).toContain('baoyu-xhs-images');
+    expect(xhs).toContain('hamuna vc');
     expect(xhs).toContain('封面视觉与通道以 `generation-channels.md` §3.8–§3.9 为准');
+    expect(xhs).not.toContain('xhs_render');
   });
 });
 
@@ -3320,7 +3287,7 @@ describe('model-capability-gate 音轨残留 / SKILL 未定义 $VC / generation-
   it('SKILL 不再使用未定义的 $VC，直接写 hamuna vc', () => {
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(skill).not.toContain('$VC');
-    expect(skill).toContain('（看不到就用 `hamuna vc` 上传拿素材 id 当参考图）');
+    expect(skill).toContain('（`hamuna vc upload` 拿素材 id，用 `i2i --image` 带参考图）');
     expect(skill).toContain('- `hamuna vc poll` 超时，`status` 一直是 `queued` / `running`');
   });
 
@@ -4813,7 +4780,9 @@ describe('G132 账号封面骨架：确认、存档与制作前检测（2026-12-
     expect(cs).toContain('**26 个风格预设**');
     expect(cs).toContain('不超过 4 题');
     expect(cs).toContain('**先出样张再确认**');
-    expect(cs).toContain('**不用 AIGC 出样张**');
+    expect(cs).toContain('`hamuna vc credits`');
+    expect(cs).toContain('## 五、出图通道：走 `baoyu-cover-image`，图片 backend 走媒体中心');
+    expect(cs).toContain('No bitmap text patching');
     expect(cs).toContain('**用户点头才算确认。**');
     expect(cs).toContain('ops/cover-system/spec.md');
     expect(cs).toContain('`skeleton-9x16.png` / `skeleton-1x1.png` / `skeleton-16x9.png` / `skeleton-2.35x1.png`');
@@ -4821,8 +4790,6 @@ describe('G132 账号封面骨架：确认、存档与制作前检测（2026-12-
     expect(cs).toContain('--source manual');
     expect(cs).toContain('--status active');
     expect(cs).toContain('不传 `--sampledAt`，检测时也不看 `freshness`');
-    expect(cs).toContain('明确不照搬 baoyu-cover-image 的以下做法');
-    expect(cs).toContain('禁止 HTML 叠字');
     expect(cs).toContain('无人值守轮次（`autoRun` / 定时任务 / 心跳 / IM）没有人可点头');
     expect(cs).not.toContain('先出色板再确认');
     expect(cs).toContain('**任一缺失 = 没有默认封面骨架 → 走重新设计流程：**');
@@ -4841,7 +4808,7 @@ describe('G132 账号封面骨架：确认、存档与制作前检测（2026-12-
     expect(pr).toContain('**做封面 / 首图前先检测账号封面骨架（硬闸）**');
     expect(pr).toContain('**任一缺失 = 没有默认封面骨架**');
     expect(pr).toContain('**所有封面设计都依照 `ops/cover-system/spec.md`**');
-    expect(pr).toContain('封面版式照 `ops/cover-system/spec.md` 与对应画幅骨架');
+    expect(pr).toContain('版式照 `ops/cover-system/spec.md` 与对应画幅骨架');
     expect(pr).toContain('无人值守不许偏离');
     expect(pr).toContain('且依照 `ops/cover-system/spec.md` 的对应画幅骨架');
     expect(pr).toContain('不要跳过封面骨架检测');
@@ -5318,5 +5285,54 @@ describe('G144 堵住 Agent 手工补自检 / 凭记忆重建 plan（2026-12-21�
     );
     expect(fixture).toContain('缺 steps / 只有 selfCheck 的壳 plan → 拦');
     expect(fixture).toContain('version / assetId / topicId 缺失 → 拦');
+  });
+});
+
+describe('G145 图文走 baoyu-xhs-images、封面走 baoyu-cover-image，backend 固定媒体中心（2026-12-21）', () => {
+  const channels = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+  it('两个 baoyu skill 整包随模板分发，带 LICENSE / VERSION（vendored 判据）', () => {
+    for (const skill of ['baoyu-cover-image', 'baoyu-xhs-images']) {
+      const dir = join(SKILLS_ROOT, skill);
+      expect(existsSync(join(dir, 'SKILL.md')), skill).toBe(true);
+      expect(existsSync(join(dir, 'LICENSE')), skill).toBe(true);
+      expect(readFileSync(join(dir, 'VERSION'), 'utf8').trim(), skill).toMatch(/-hamuna\.\d+$/);
+    }
+  });
+  it('generation-channels：§3.8 / §3.9 指向两个 skill，backend 固定 hamuna vc，prompt 先落盘', () => {
+    expect(channels).toContain('### 3.8 封面设计：走 `baoyu-cover-image`，图片 backend 走媒体中心');
+    expect(channels).toContain('### 3.9 图文：走 `baoyu-xhs-images`，图片 backend 走媒体中心');
+    expect(channels).toContain('Image Generation Tools 在 sino 固定为媒体中心 `hamuna vc`');
+    expect(channels).toContain('不找、不装、不换、不问人');
+    expect(channels).toContain('raster-only');
+    expect(channels).toContain('⛔ No bitmap text patching');
+    expect(channels).toContain('换新 `--key` 并保留旧候选');
+    expect(channels).toContain('ops/assets/<ASSET_ID>/prompts/cover-<画幅>.md');
+    expect(channels).toContain('prompts/NN-{type}-{slug}.md');
+    expect(channels).toContain('真值唯一来源是 `ops/assets/<id>.copy.md`');
+    expect(channels).toContain('--quick --aspect <画幅>');
+    expect(channels).toContain('传 `--yes`');
+    expect(channels).toContain('失败只重试失败项一次');
+    expect(channels).toContain('不拿 huashu-design / 手写 HTML 顶替封面和图文');
+  });
+  it('ops-produce 与相关 references 自洽：wechat-mp 正文排版仍走 wechat_html.mjs，封面走 cover-image', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toContain('**图文卡片走 `baoyu-xhs-images` skill**');
+    expect(skill).toContain('**封面设计走 `baoyu-cover-image` skill**');
+    expect(skill).toContain('wechat_html.mjs');
+    expect(skill).toContain('不走上面对 `baoyu-xhs-images` 的卡片');
+    expect(skill).not.toContain('xhs_render.mjs` <cards.html>');
+
+    const vd = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/visual-director.md'), 'utf8');
+    expect(vd).not.toContain('文字不进模型');
+    expect(vd).not.toContain('底图我先出、再合成上去');
+    expect(vd).toContain('封面字就这一行，逐字进 prompt，先出封面再看字');
+
+    const wx = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/wechat-mp-article.md'), 'utf8');
+    expect(wx).toContain('走 `baoyu-cover-image`');
+    expect(wx).toContain('2.35:1（900×383）+ 1:1');
+
+    const bm = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
+    expect(bm).toContain('baoyu-cover-image');
+    expect(bm).toContain('hamuna vc');
   });
 });

@@ -1,8 +1,9 @@
 # 生成通道：谁来画、谁来拍、谁来配音
 
 > **方法论来源**：本项目自研（Easel / Beav 都不管"用哪个工具生成"）—— 没有上游要同步。
-> 图文排版一档借 `bundled-skills/huashu-design`（花叔Design，MIT），它是设计规范来源，
-> 通道本身仍是本项目自己的决定。
+> 图文卡片与封面设计两档走整包引入的 `baoyu-xhs-images` / `baoyu-cover-image`
+> （上游 `/home/hmcz/Projects/referer/baoyu-skills`，MIT，保留原 LICENSE / VERSION）；
+> 图片 backend 由本项目固定为媒体中心 `hamuna vc`，通道本身仍是本项目自己的决定。
 
 `visual-director.md` 管**画什么**（分镜、锚点、封面表）。这份管**拿什么去画**，
 以及没有工具可用时怎么办。
@@ -17,7 +18,7 @@
 
 | `form` | 通道 | 产物 |
 |---|---|---|
-| `image_text` | **huashu-design HTML 排版 → `xhs_render.mjs` 出图（§3.9）**。**图文不出「正常 AI 图」** —— 交付物是有设计感的多图卡片，文字和版式是主体。真实素材取自 `ops/materials/`；封面 / 首图按 fresh 封面规范的风格选通道：实拍风格本地无可用真实物料时用 AIGC 无字底图（有参考图就带，没有就文生图），文字仍用 huashu-design HTML 叠在底图上；其他风格走 HTML 设计，不走 AIGC 底图 | 逐张 PNG（封面 + 内页），画布由 `formAspect` 定 |
+| `image_text` | **图文卡片走 `baoyu-xhs-images`（§3.9）**，**封面设计走 `baoyu-cover-image`（§3.8）**；两者的图片 backend 固定为媒体中心 `hamuna vc`（§3.5）。真实素材取自 `ops/materials/`，有参考图就带（`$VC upload` → `i2i`），没有就文生图；不许把生成画面说成实拍 | 逐张 PNG（封面 + 内页），画幅由 `formAspect` 定 |
 | `text_only` | 不调生成，直接写 | 长文 |
 | `video_aigc` | **媒体中心视频（§三）** | 逐镜生成 → `hamuna media concat` 拼接 |
 | `video_clip` | **huashu-art-motion（§0.1）** | 一次出成片。**有真实素材就满幅用素材，没有就纯代码渲染** |
@@ -444,137 +445,115 @@ CLI 非 0 退出但 stderr 里没有 `error_message`、产物下不下来。这�
   只是给发布时挑曲子用的意图记录，**不是**生成参数，也没有任何通道能把音频文件
   合进 mp4。
 
-### 3.8 封面文字：huashu-design HTML 叠字，不进模型
+### 3.8 封面设计：走 `baoyu-cover-image`，图片 backend 走媒体中心
 
-图片模型写中文几乎必然出错（错字、缺笔画、糊成一团），而且一次付费生成改不了。所以
-**模型只出无字底图，文字用 `huashu-design` skill 写 HTML 浮在底图上**，再走 `xhs_render.mjs` 渲染。
+**所有封面 / 首图都走 `baoyu-cover-image` skill**（随包 `.claude/skills/baoyu-cover-image`，
+整包引入、保留原 LICENSE / VERSION）。选型的六维（type / palette / rendering / text / mood /
+font）与当前画幅以 `ops/cover-system/spec.md` 的骨架为准（`topic.formAspect` 与平台硬指标最高；
+`wechat-mp` 固定 `2.35:1` + `1:1` 两张）。**raster-only**：封面图是图片模型产出的位图，
+不拿 HTML / SVG / CSS 渲染替代（skill 的 ⛔ Raster only）。
 
-**底图 prompt 必须写**「画面中不要出现任何文字、字母、数字、水印、logo」。出图后先看：
-底图上多出任何一个字，这张就作废重跑 —— 叠上去的字和模型画出来的字会叠在一起。
+**Image Generation Tools 在 sino 固定为媒体中心 `hamuna vc`**：skill 自带的
+Codex / Cursor / `baoyu-image-gen` 等 backend 本机不存在，不找、不装、不换、不问人。
+skill 的 hard 要求照旧：**调 backend 前把每张完整最终 prompt 写进
+`ops/assets/<ASSET_ID>/prompts/cover-<画幅>.md`**，再 `--prompt-file` 喂给 `$VC`：
 
 ```bash
-cat > /tmp/cover.txt <<'EOF'
-<底图 prompt，含上面那句禁止文字>
-EOF
-
-$VC i2i --prompt-file /tmp/cover.txt \
-  --image "$PRODUCT_ID" --param "<画幅参数>=<formAspect>" --key "$ASSET_ID-cover-base" \
-  --wait --out "ops/assets/$ASSET_ID"
-mv "ops/assets/$ASSET_ID"/vc-*.png "ops/assets/$ASSET_ID/cover-base.png"
-
-# 写 HTML：cover-base.png 作 background-image 铺满画布，标题/副标题/版式都在 HTML/CSS/SVG 里
-node "$HOME/.hamuna/skills/huashu-design/scripts/xhs_render.mjs" \
-  "ops/assets/$ASSET_ID/cover.html" --out "ops/assets/$ASSET_ID" --jpg
+mkdir -p "ops/assets/$ASSET_ID/prompts"
+# prompt 由 baoyu-cover-image 按 SKILL.md 流程生成后写到这个文件（标题逐字取 copy.md）
+$VC i2i \
+  --prompt-file "ops/assets/$ASSET_ID/prompts/cover-<画幅>.md" \
+  --image "$PRODUCT_ID" \
+  --param "<该图片模型 params 里 open:true 的画幅参数>=<formAspect>" \
+  --key "$ASSET_ID-cover" --wait --out "ops/assets/$ASSET_ID"
+# 本地确实没有可用真实物料时：改成 $VC t2i，不带 --image，并在 plan 写明「无真实物料，AIGC 补底图」
 ```
 
-- 画布由 HTML 决定（9:16 写 1080×1920），底图按 `background-size: cover` 铺满；文字自己排版，不用固定模板。
-- 底图上方要留出文字负空间：深色图可在 HTML 里叠一层渐变保证字可读。
-- `cover-base.png` 留着 —— 换文案重排 HTML 不用再花一次积分。
-- `cover-text.mjs` 只在没有 `huashu-design` 或只要纯文字兜底时用，默认不走它。
+- **画幅只认 `formAspect` / 平台硬指标**：`--param` 画幅参数名照 `$VC models --kind image`
+  打出来的那一行写（§3.5）；`wechat-mp` 另出 `2.35:1`（900×383）与 `1:1` 两张。
+- **非交互参数照传**：`--quick --aspect <画幅>`（有人会话与无人值守都传 —— sino 的确认闸在
+  plan 确认，不在 skill 里再问一遍人）。无 `EXTEND.md` 时这就是 skill 的 non-interactive 路径。
+- **有真实物料就带参考图**：`$VC upload <path>` 拿素材 id，用 `i2i --image`（§3.3）；
+  没有可用真实物料才 `t2i`，plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。
+- **文字由模型画，真值来自 `copy.md`**：prompt 里的标题 / 副标题逐字取 `ops/assets/<id>.copy.md`
+  （封面中部文字 = 标题前 15 字）。skill 的 **⛔ No bitmap text patching** 照守：**不许**
+  用 ImageMagick / Pillow / Canvas / HTML / OCR 覆盖或重写位图里的字 —— 出图后自己逐张看，
+  错字、缺笔画、溢出、贴边、缩略图认不出 → 改 prompt 重跑，**换新 `--key` 并保留旧候选**
+  （同一 `--key` 重发只返回旧任务）。
+- 出图后自己看一眼再报人：字对不对、贴不贴边、缩略图上认不认得出；实际渲染的字进合规关。
+- 骨架样张（`skeleton-*.png`）也走这一条通道生成，存档到 `ops/cover-system/`（见
+  `ops-direction/references/cover-skeleton.md`）。
 
-**出图后自己看一眼再报人**：字有没有溢出、贴不贴边、缩略图上认不认得出。
+### 3.9 图文：走 `baoyu-xhs-images`，图片 backend 走媒体中心
 
-### 3.9 图文：huashu-design 排版出图，不出「正常 AI 图」
-
-`image_text` 的交付物是**有设计感的多图卡片**，文字和版式是主体。
-需求原话是「不要出正常图，有设计感的多图拼接+文字」。所以：
+`image_text` 的交付物是**有设计感的图文卡片**（封面 + 内页逐张 PNG）。排版、风格、
+版式全部走 `baoyu-xhs-images` skill（随包 `.claude/skills/baoyu-xhs-images`，整包引入、
+保留原 LICENSE / VERSION）：
 
 | 要什么 | 走哪 |
 |---|---|
-| 版式、字体、网格、色彩系统 | **`huashu-design` skill**（随包，`~/.hamuna/skills/huashu-design`） |
-| 真实产品 / 场景 / 人物画面 | `ops/materials/` 里的原件；实拍风格且无可用真实物料时按封面规范用 AIGC 无字底图（有参考图就带，没有就文生图），文字用 `huashu-design` HTML 叠在底图上 |
-| 纯文字卡片、数据、图解、封面大字 | HTML 直接排，**不进模型** |
+| style / layout / palette / preset 选型、prompt 组装 | **`baoyu-xhs-images` skill**（读它的 SKILL.md 与 references：选型用 style×layout matrix 与 26 预设，outline 策略按选题挑 A / B / C） |
+| 真实产品 / 场景 / 人物画面 | 有真实物料就 `$VC upload` 拿素材 id，用 `i2i --image` 带参考图；没有就 `t2i` 文生图，plan 写明「无真实物料，AIGC 补底图」，不许说成实拍 |
+| 出图 | 媒体中心 `hamuna vc`（§3.5），唯一 backend |
 
-**顺序反过来会白花钱**：先想清楚这一组图要怎么排（几张、每张讲什么、字放哪），
-再决定哪几张需要真实画面；需要就 `$VC` 生成（带参考图），不需要就不生成。
+**Image Generation Tools 在 sino 固定为 `hamuna vc`**：skill 自带的 Codex / Cursor /
+`baoyu-image-gen` 等 backend 本机不存在，不找、不装、不换、不问人。**raster-only**：
+不拿 HTML / SVG / CSS 渲染替代位图（skill 的 ⛔ Raster only）。
 
-#### 画布：由 `formAspect` 定，写进 HTML
-
-`huashu-design` 的小红书模块默认 1242×1660（3:4），但 ops 的画幅只有三档，
-**以 `formAspect` 为准**，直接把它们写成 `.xhs-page` 的宽高：
-
-| `formAspect` | `.xhs-page` 宽高 | 字号底线（正文 / 标签） |
-|---|---|---|
-| `9:16` | `1080px × 1920px` | 36 / 28 |
-| `1:1` | `1080px × 1080px` | 36 / 28 |
-| `16:9` | `1920px × 1080px` | 58 / 44 |
-
-字号底线按 1242 宽的 42 / 32 等比换算（`xhs_render.mjs` 也会按实际宽度再查一遍）。
-16:9 是横版，小红书用不上。
-
-#### 出图命令
+**顺序反过来会白花钱**：先定文案过三道闸（`copy.md`）→ 再定这一组几张、每张讲什么、
+哪张是封面 → 最后才调 `$VC`。每张的完整最终 prompt **先写文件**（skill 的 hard 要求）：
 
 ```bash
-HD="$HOME/.hamuna/skills/huashu-design"
-node "$HD/scripts/xhs_render.mjs" "ops/assets/$ASSET_ID/cards.html" \
-  --out "ops/assets/$ASSET_ID/export" --jpg
+mkdir -p "ops/assets/$ASSET_ID/prompts"
+# prompt 由 baoyu-xhs-images 按 SKILL.md 流程生成后写到 prompts/NN-{type}-{slug}.md
+$VC t2i \
+  --prompt-file "ops/assets/$ASSET_ID/prompts/01-cover-<slug>.md" \
+  --param "<该图片模型 params 里 open:true 的画幅参数>=<formAspect>" \
+  --key "$ASSET_ID-01" --wait --out "ops/assets/$ASSET_ID"
+# 有真实物料 / 后续 2+ 张带参考图（封面作 anchor）：$VC i2i --prompt-file ... --image <素材id> ...
 ```
 
-- **单张画布由 HTML 决定**，不需要传宽高；`--width` 只影响长卷（`.xhs-strip`）的切页宽。
-- 输出是 `01.png`… 逐张，`--jpg` 同时出一份 JPEG（小红书用 jpg 更小）。
-- 脚本会查四件会静默毁掉成图的事：字号低于底线、字出了页面、长卷字跨缝、字压字（✗，退出码 1）；
-  另有「字被盖住 / 字和色块挤」（`!`，不影响退出码）。**✗ 必须改完重跑。**
-- 它靠 App 随包的 playwright-core + chromium，不需要用户装 Python 或 Playwright。
+#### 画幅：由 `formAspect` 定，三档都要写进 prompt 与 `--param`
 
-#### 素材：真实画面从哪来
+skill 默认画布是 3:4；ops 画幅只有三档，**以 `formAspect` 为准**：在 prompt 的画布 /
+尺寸说明里写死，同时 `--param` 的 `<画幅参数>=<formAspect>` 对齐（参数名照
+`$VC models --kind image` 打出来的那一行写）：
 
-- **实拍风格 + 有真实产品图** → 先 `$VC upload` 拿素材 id（§3.3），当底图或参考图传进去，不要纯文生图；文字用 `huashu-design` HTML 叠在底图上。
-- **实拍风格 + 本地确实没有可用真实物料** → 用 AIGC 生图补**无字底图**（有参考图就带，没有就文生图），文字用 `huashu-design` HTML 叠在底图上；plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。
-- **其他风格**（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等，含纯氛围 / 背景 / 抽象纹理）→ 用 `huashu-design` skill 写 HTML 设计封面（CSS + SVG 排版），**不走 AIGC 底图**。
-- **需要真实视频展示** → 图文做不了这件事。停下报人，并给出拍摄方法（拍什么、怎么拍、
-  多长、什么画幅），让人决定是拍一段还是换形态。
+| `formAspect` | 像素 |
+|---|---|
+| `9:16` | `1080 × 1920` |
+| `1:1` | `1080 × 1080` |
+| `16:9` | `1920 × 1080` |
 
-#### AI 生图的限制
+16:9 是横版，小红书用不上。
 
-1. **只走实拍风格**：只有对标封面规范是实拍风格、且本地确实没有可用真实物料时才用 AIGC 生图；其他风格一律走 `huashu-design` HTML 设计。
-2. **有参考图就带**：把 `ops/materials/` 里的产品 / 场景原件上传成素材 id 再传进去；确实没有任何可用真实物料时才纯文生图，并在 plan 写明「无真实物料，AIGC 补底图」。不许把生成画面说成实拍。
-3. **画面里不能有字**：底图 prompt 写明「画面中不要出现任何文字、字母、数字、水印、logo」，
-   文字一律用 `huashu-design` HTML 排（§3.8 是同一个道理）。
+#### 确认与批次
 
-#### 设计纪律（不遵守会一眼看出是 AI 拼的）
+- **传 `--yes`**（有人会话与无人值守都传）：sino 的确认闸在 plan 确认那一步，不在 skill 里
+  再问一遍人。无 `EXTEND.md` 时 `--yes` 就是 skill 的非交互路径（跳过首次设置，用内建默认）。
+- **先出封面作 anchor，后续 2+ 张带封面作 `--ref`**（skill 的 batch policy）；默认 batch 4。
+  **失败只重试失败项一次**（skill 规则），重试用稳定的 `--key "$ASSET_ID-NN"`。
+- 产物落 `ops/assets/<ASSET_ID>/`（skill 默认写到 `image-cards/{topic-slug}/` 时，把
+  `prompts/` 与成品 PNG `mv` 进来；`05-OPS.md` 只认 `ops/assets/<assetId>/`）。
 
-- **三个方向在内部走完，不给人选。** `huashu-design` 的规矩是先想三个**不同范式**的方向
-  （骨架不同，不是只换配色），各出封面 + 一张最难内页并排给人挑。没人挑的会话里只渲染
-  选中的那个，另外两个各写一句为什么没选，进 plan 的 `styleRationale`。三个候选本身不省，
-  省下来的是并排图和等人回答的时间。候选必须落在不同气质（`大胆` / `中性` / `安静`），
-  都落同一种等于只想了三个同款。
-- **模板装饰要删**：每个标题上方的全大写小标签、`A · B · C` 中点连接、`01/02/03` 编号
-  （内容本身不是序列时）、按钮尾巴的 `→`。
-- **可读性底线不豁免**：正文对比度 ≥4.5:1，字与控件边框留边距，缩略图上认得出。
-- **出完自己看原尺寸**：`xhs_render.mjs` 查不出版式塌掉（网格挤成一列、图表没画出来）。
-  逐张打开看，再并排看整组节奏是不是每张一样。
+#### 文字的边界
 
-**选题 → 范式（不问人）。** 小红书图文有 8 种范式（`design-styles.md`「小红书图文」），
-按选题对：
+- **真值唯一来源是 `ops/assets/<id>.copy.md`**：prompt 里出现的标题 / 正文 / 标签逐字取它；
+  图片模型负责把字画进位图（skill 是 raster-only，文字交给模型）。
+- **⛔ No bitmap text patching**：不许用 ImageMagick / Pillow / Canvas / SVG / HTML / OCR
+  等覆盖或重写位图里的字。错字、缺笔画、溢出 → 改 prompt / 换 layout（skill 规则的修法），
+  **换新 `--key` 重跑并保留旧候选**。
+- **三个方向在内部走完，不给人选**：候选必须落在不同气质（editorial / 实拍向 / 高冲击），
+  按选题、骨架 spec、素材可用度自己打分，只出选中的那个；**不问人**。
+- **选型写进 plan**：选中的 style / layout / preset 写进 plan 的 `paradigm`（如
+  `minimal / balanced`）；为什么选它、另两个候选取舍写进 `styleRationale`。用户事后看得出来，
+  不同意就改。
+- 出完逐张看原尺寸：字对不对、有没有溢出、整组节奏是不是每张一样；实际渲染的字进合规关。
 
-| 选题在讲什么 | 首选范式 | 备选 |
-|---|---|---|
-| 原理 / 自然 / 文化长文，要权威感 | 标本志 Specimen Journal | 日报 Daily Paper |
-| 自家产品 / App / 品牌露出 | 贴纸本 Product Notebook | 集换卡 Trading Cards |
-| 数字结论 / 排行 / 清单 / 对比 | 索引 Index Ink | 信息图 Area Infographic |
-| 时间线 / 流水线 / 一组对象排成线 | 长卷 Panorama Strip | 集换卡 Trading Cards |
-| 发布 / 复盘 / 方法稿 / 年度总结 | 日报 Daily Paper | 标本志 Specimen Journal |
-| 一项一卡、可收集的清单 | 集换卡 Trading Cards | 索引 Index Ink |
-| 故事 / 单对象特写 / 金句 | 留白 Blank & Vertical | 标本志 Specimen Journal |
-| 构成 / 分布 / 达标率 | 信息图 Area Infographic | 索引 Index Ink |
+#### 需要真实视频展示
 
-三个候选按三件事打分：**题材契合**（首选 > 备选 > 其它）× **素材可用度**（范式要真照片 /
-截图而素材库里没有，就换一个，别拿占位图当成品）× **还原度**（<90% 的范式要写明哪部分用
-纯色块降级，如日报 80%）。前两名同分就用 `date +%S` 取 `S % 候选数` 抽一个；抽到和最近
-3 篇交付同范式的，顺延下一个。这条借的是 `huashu-design` 的秒数轮盘，用来抵消模型每次都
-往同一个安静极简上偏。
-
-选中的范式名写进 plan 的 `paradigm`，理由和落选的两个写进 `styleRationale`。
-
-#### huashu-design 里跑不了的部分
-
-随包的 huashu-design 有一批 `.py` 脚本要 Python 版 playwright。媒体运行时里有 playwright 和
-Chromium，但这些脚本没在它下面验证过。**能用的只有 `scripts/xhs_render.mjs`**（本项目的
-Node 移植）。这些不要试：
-`polish.py shot`（逐屏打磨截图）、`design_lint.py check`（通用体检）、`offline.py`（内联 CDN）、
-`export_deck_*.mjs`（deck 导出，要 pdf-lib / pptxgenjs，本 App 没装）。
-
-替代做法：打磨就看 `xhs_render.mjs` 出的原尺寸 PNG；体检就用它的 ✗ / ! 输出。
+图文做不了这件事。停下报人，并给出拍摄方法（拍什么、怎么拍、多长、什么画幅），让人决定
+是拍一段还是换形态。
 
 ## 四、工具不在 / 生成失败：三条路，别自己选第三条
 
@@ -582,6 +561,7 @@ Node 移植）。这些不要试：
 |---|---|
 | 媒体中心没连 | 报人「去 设置 → 生成通道 连一下」，停在这一步。**不要换通道，不要降级成自己拼** |
 | `video_clip` 但 `$MEDIA_PYTHON` 为空 / skill 不在 | 报人「去 设置 → 媒体运行时 下载媒体运行时」，停。**不要换成媒体中心**，也不要退回系统 python（风格和产物都不同） |
+| `baoyu-cover-image` / `baoyu-xhs-images` skill 不在工作区 | 报人「同步 sino 模板」，停。**不拿 huashu-design / 手写 HTML 顶替封面和图文** —— 选型与规则都在这两个 skill 里 |
 | 调用报错（余额不足 / 参数不合法 / 超时） | 重试**最多一次**；还失败就报人，带原始错误。余额不足可以说「去媒体中心看积分」，但不要替用户充值 |
 | 生成出来主体变形 / 产品认不出 | 加死锚点重跑，**有人在交互的会话重跑前问一句**（每张都是时间和钱）；无人值守自己判断重跑并写进轮次汇报。见 `visual-director.md` 第七节 |
 
@@ -595,6 +575,9 @@ Node 移植）。这些不要试：
 1. 媒体中心通道直接 `$VC download "$TASK_ID" --out "ops/assets/$ASSET_ID"`，图片和视频同一句；
    huashu-art-motion 通道的 `deliver.py --out` 指到同一个目录。**产物只能落在 `ops/assets/<assetId>/`**，文件名带角色
    （`cover.png` / `shot-01.mp4` / `vo.mp3`）。
+   **prompt 与产物放一起**：`baoyu-cover-image` / `baoyu-xhs-images` 写给 backend 的每份最终 prompt
+   存 `ops/assets/<assetId>/prompts/`（`cover.md` 或 `NN-{type}-{slug}.md`），和 PNG 同目录留着 ——
+   定稿 prompt 与成品一一对应，下一轮复盘不用猜当时写了什么。
 2. 台账里图片走 `--image`，成片走 `--video` —— **两者不同列**，别把视频塞进 `--image`。
 3. 源物料的路径记进 `--source-ref`，下一轮才知道这条成品用了哪批原图。
 

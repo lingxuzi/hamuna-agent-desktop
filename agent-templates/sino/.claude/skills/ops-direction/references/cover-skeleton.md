@@ -1,6 +1,6 @@
 # 账号封面骨架：确认、存档与重新设计
 
-> **方法论来源**：baoyu-cover-image（用户本地参考 `/home/hmcz/Projects/referer/baoyu-skills/skills/baoyu-cover-image`，2026-12-20 起只借六维选型菜单、26 个风格预设与确认策略）；版式硬指标承接 用户沉淀（`ops-direction/references/launch-standard.md` 起号期封面规格）。运行期读本文件即可，不依赖本地参考仓库。
+> **方法论来源**：baoyu-cover-image（整包引入 `.claude/skills/baoyu-cover-image`，保留原 LICENSE / VERSION；六维选型菜单、26 个风格预设、确认策略与出图流程以它为准）；版式硬指标承接 用户沉淀（`ops-direction/references/launch-standard.md` 起号期封面规格）。运行期读本文件与随包 skill，不依赖本地参考仓库。
 
 ## 一、它是什么
 
@@ -20,7 +20,7 @@
 
 ## 三、六维选型菜单
 
-维度与预设借用 baoyu-cover-image，**但只作选型菜单**；出图通道仍按 sino 规则走（见第五节），不照搬它的生成后端与红线。
+维度与预设来自 `baoyu-cover-image` skill（出图直接走它，见第五节）；选型输出落进 `spec.md`，封面出图时照 `spec.md` 的参数走 skill。
 
 | 维度 | 含义 | 选项（推荐项带一句理由给用户） |
 |---|---|---|
@@ -68,7 +68,7 @@
 3. **版式骨架** —— 给出 1 个推荐版式（分区 + 字位 + 品牌锤）与 2 个备选；起号期必须把 `launch-standard.md` 的「左上角账号名 + 中部一句完整钩子 + 右下角当期数字」结构作为默认 / 推荐。
 4. **画幅矩阵** —— 列出这条账号会用到的画幅（`9:16` / `1:1` / `16:9`，`wechat-mp` 追加 `2.35:1` + `1:1` 双构图），默认全选；让用户去掉不用的、补上遗漏的。
 
-**先出样张再确认**：问之前用 `huashu-design` skill 写 HTML 本地渲染 3 个风格候选的骨架样张给用户看（零积分；可以用真实物料，没有就用中性占位底图与占位文案，**不用 AIGC 出样张**，不把文字交给图片模型）。用户点头的那一套才进存档。
+**先出样张再确认**：问之前用 `baoyu-cover-image` skill（backend 走媒体中心 `hamuna vc`，见第五节）生成 3 个风格候选的骨架样张给用户看（可以让用户看后再点头；样张消耗积分，出之前先 `hamuna vc credits` 看余额。有真实物料就带参考图，没有就文生图 + 占位文案）。用户点头的那一套才进存档。
 
 **用户点头才算确认。** 只自己给方案、用户没明确选，不算确认。
 
@@ -78,14 +78,14 @@
 
 如果 `spec.md` 已有、只是缺某个画幅的 `skeleton-*.png`，只补那一张并同步更新 `spec.md` 的画幅矩阵；已有且用户确认过的部分不推翻。整份都没有（或用户要换风格）才整套重做。
 
-## 五、出图通道（沿用 sino，不搬 baoyu 红线）
+## 五、出图通道：走 `baoyu-cover-image`，图片 backend 走媒体中心
 
-**明确不照搬 baoyu-cover-image 的以下做法**：只出 raster 封面、禁止 HTML 叠字、把文字交给图片模型、以及它自己的图片生成后端。sino 的封面文字永远在 HTML/CSS/SVG 里，底图不出字。
+所有封面 / 首图 / 骨架样张都走 `baoyu-cover-image` skill（随包 `.claude/skills/baoyu-cover-image`），**图片 backend 固定为媒体中心 `hamuna vc`**（调用细节见 `ops-produce/references/generation-channels.md` §3.8）。skill 自带的 Codex / Cursor / `baoyu-image-gen` 等 backend 本机不存在，不找、不装、不换、不问人。**raster-only**：不拿 HTML / SVG / CSS 渲染替代位图；文字由图片模型画（真值逐字取 `copy.md`）；**⛔ No bitmap text patching**：错字 / 溢出改 prompt 重生成并换新 `--key` 保留旧候选，不用 ImageMagick / Pillow / Canvas / HTML / OCR 改位图。
 
-- **实拍风格**：优先用 `ops/materials/` 与 SKU `images` 的真实物料；本地确实没有可用真实物料时，允许用 AIGC 生成**无字底图**，再用 `huashu-design` skill 写 HTML 把文字浮在底图上，走 `xhs_render.mjs` 渲染。plan 写明「无真实物料，AIGC 补底图」。
-- **设计风格**：用 `huashu-design` skill 写 HTML 设计封面，再用 `xhs_render.mjs` 渲染，不走 AIGC 底图。
+- **实拍风格**：优先用 `ops/materials/` 与 SKU `images` 的真实物料（`$VC upload` 拿素材 id，`i2i --image` 带参考图）；本地确实没有可用真实物料才 `t2i` 文生图，plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。
+- **设计风格**：`baoyu-cover-image` 按 `spec.md` 六维选型 + `hamuna vc` `t2i`。
 - **实拍风格+设计风格**：按本条选题选用其中一套，写进 `styleRationale`。
-- 样张（骨架 `skeleton-*.png`）也走这套本地 HTML 渲染，**零积分**；底图用真实物料或中性占位，不调 AIGC 出样张。
+- 样张（骨架 `skeleton-*.png`）也走这一条通道生成（消耗积分，先 `hamuna vc credits` 看余额），按 `spec.md` 参数生成一张 cover 存 `ops/cover-system/skeleton-<画幅>.png`。
 
 ## 六、存档与台账
 
@@ -147,7 +147,7 @@ hamuna ops add rule \
 
 ## 七、制作前检测（硬闸）
 
-`ops-produce` 做**任何**封面 / 首图 / 视频封面（含 `image_text` 封面、`wechat-mp` 双构图、视频封面 / 首帧叠字）前必须检测，三样齐全才算有骨架：
+`ops-produce` 做**任何**封面 / 首图 / 视频封面（含 `image_text` 封面、`wechat-mp` 双构图、视频封面 / 首帧）前必须检测，三样齐全才算有骨架：
 
 1. `hamuna ops list rule --json` 里存在 `name === "自有封面骨架"`、`source === "manual"`、`status === "active"` 的规则（**忽略 `freshness`**）。
 2. `ops/cover-system/spec.md` 文件存在且非空。

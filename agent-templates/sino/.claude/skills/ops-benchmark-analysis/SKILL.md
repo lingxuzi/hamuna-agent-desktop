@@ -143,7 +143,7 @@ UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browse
 - `--name "对标@<账号名> 封面设计规范"`，`--source benchmark --status proposed --basis inference`；重拆时 update 同名旧规则，不新开一条。
 - `--rule` 必须包含固定骨架、文字系统、文案公式、色彩、画面、品牌锤、爆款差异、可借、不可借和档位；`画面：` 开头先标 `实拍风格` 或 `设计风格`；`reference` 档只记趋势，标注不可仿。
 - 只取骨架，不带原图、字体文件、他人画像或原句；拆完不把封面副本留在 `ops/`。
-- 下游 `ops-produce` 做封面前会读这条 `fresh` 的规范，在 `styleRationale` 写明借了哪一项、换掉了什么；并按风格选通道：实拍风格无真实物料走 AIGC 无字底图 + `huashu-design` HTML 叠字，其他风格走 `huashu-design` HTML 设计（见 `references/cover-design.md` 第五节）。
+- 下游 `ops-produce` 做封面前会读这条 `fresh` 的规范，在 `styleRationale` 写明借了哪一项、换掉了什么；并按通道走 `baoyu-cover-image`（backend 走媒体中心 `hamuna vc`：有真实物料带参考图 `i2i`，没有就文生图 `t2i` 并写明「无真实物料，AIGC 补底图」；见 `references/cover-design.md` 第五节与 `../ops-produce/references/generation-channels.md` §3.8）。
 
 ## 爆款抓取：门槛 → 拆解 → 文案（每轮对标分析自动做）
 
