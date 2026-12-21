@@ -97,7 +97,7 @@ hamuna ops remove <kind> --id <id>
 那是 CLI 的字段表；store 和 CLI 的写入门都要求它指向一个真的存在的 run。没有可挂的轮次时
 先 `hamuna ops add run` 开一轮，别为了过门去编一个 id —— 指向不存在轮次的选题会被直接拒。
 
-**`ops add topic --selfcheck-file` 由我建题时必填**（人在面板建不需要）：五道硬门 + 差异化门的反常识四项（`counterintuitive`：`commonBelief` / `claim` / `evidence` / `boundary`）+ 同质取证 +
+**`ops add topic --selfcheck-file` 由我建题时必填**（人在面板建不需要）：五道硬门（可行性门 evidence 要写清「手里真能给什么」及来源）+ 差异化门的反常识四项（`counterintuitive`：`commonBelief` / `claim` / `evidence` / `boundary`）+ 同质取证 +
 自我批判四问落进 `ops/topics/<slug>.check.json`，先跑
 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file <path>` 过了再建；
 store 会再验一遍。见 `05-OPS.md`「自检门（G137）」。**置素材 `ready` 前**先写
@@ -235,7 +235,7 @@ store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id
 
 | 段 | 干什么 | 落到哪 | 出口条件 |
 |---|---|---|---|
-| 选题 | 读热点 / 对标，判断值不值得做，定角度（先写常识版再定反常识版，过反常识闸） | `topics` | 有 `title` + `platform` + 反常识角度与依据 |
+| 选题 | 读热点 / 对标，判断值不值得做，定角度（先写常识版再定反常识版，过反常识闸；标题和角度过前 2 秒四问），可行性门写清手里真能给什么 | `topics` | 有 `title` + `platform` + 反常识角度与依据 + 具体可交付物 |
 | 素材 | 按人选的形态（图文 / 纯文字 / 视频）把选题或**人丢进来的物料**做成成品 | `assets` | `progress` 到 100 且 `status: ready` |
 | 排期 | 定投放时间和平台 | `assets.scheduledAt` / `platform` | 时间确定且不和自己已排的撞车 |
 | 发布 | 到点在浏览器里发出去，再回读核实（`ops-publish`） | `assets.status` | `published`（有平台证据）或 `unverified`（没有） |

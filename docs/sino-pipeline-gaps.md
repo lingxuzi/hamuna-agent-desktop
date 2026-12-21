@@ -5350,3 +5350,22 @@ video-canvas 的四处静默失败点不许被写松、
 - 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`。
 
 **残留**：机器闸只验四项非空，不能判断「观众是否真信这条常识」「证据是否真实充分」「反转是否偷换概念」，语义真假仍由 Agent 取证与人工复核兜底；存量已落库选题和旧 check.json 不回溯重验；没有真实跑一轮验证新选题的吸引力数据，下一轮真实选题后看点击 / 完播表现再校准。
+
+### G143 · 吸收 SuperC 两条选题自检：前 2 秒四问 + 手里真能给什么 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「`/home/hmcz/Projects/referer/SuperC-Skill/skills` 这里选题方法论可否学习」→ 评估后「按这两条改」。
+
+**为什么**：
+- SuperC 的「评论区 / 私信真需求最高优先级」与 sino 2026-12-19 拍板的「评论不进选题」直接冲突；固定配比、固定完播阈值、三栏池、回看曲线拆题也分别与现有 60/25/15、设置里的爆款阈值、选题库、复盘数据字段重复或条件不够，所以只吸收两条。
+- 「前 2 秒四问」（跟我有关 / 我在乎 / 和我想的不一样 / 我能马上看懂）里前三问已被需求门和反常识闸覆盖，第四问「马上看懂」补的是标题和角度的表达清晰度；放在 `shuorenhua` 之前做写法自检，不新增门 / 字段 / 分数，避免变成第二排序器。
+- 「手里真能给什么」补可行性门只查素材 / 时间却放过空讲道理的缺口：要求写明具体交付物（实测 / 复算数据 / 步骤清单 / 踩坑 / 一手资料 / SKU 事实）及来源，沿用现有 `gates.feasibility.evidence`，不扩展 schema。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：可行性门行补「手里真拿不出具体东西」；新增「可行性门：手里真能给什么」并明确写进 `gates.feasibility.evidence`、不是新增门和字段；新增「先过前 2 秒四问，再过 `shuorenhua`」四问与「不新增门 / 字段 / 分数，不参与综合分排序」；自检示例 `feasibility.evidence` 改为具体交付物；规则表、推给用户、不要做同步。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：五步路径可行性门写清手里真能给什么。
+- `agent-templates/sino/.claude/skills/ops-signal/references/hot-riding.md`：热点角度定稿前过前 2 秒四问；自检说明补可行性 evidence 要求。
+- `agent-templates/sino/.claude/rules/05-OPS.md`、`agent-templates/sino/CLAUDE.md`、`agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`：自检门与选题四段表同步两条自检。
+- `scripts/sino-template-references.unit.test.ts`：新增 G143 describe，钉住四问 / 可行性交付物 / 不新增门字段排序 / 文档同步。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`。
+
+**残留**：两条仍是 SOP 层自检，store 不校验「是否真的 2 秒看懂」和「交付物是否真实充分」（只验 `evidence` 非空）；未引用 SuperC 原文，也没有新增评论 / 私信 / 固定阈值 / 回看数据采集；需真实跑一轮选题看标题点击与完播表现再校准。

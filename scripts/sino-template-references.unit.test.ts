@@ -5211,3 +5211,56 @@ describe('G142 最终推荐选题必须「反常识但合理」（2026-12-21）'
     expect(rootClaude).toContain('过反常识闸');
   });
 });
+
+describe('G143 吸收 SuperC 两条选题自检：前 2 秒四问与手里真能给什么（2026-12-21）', () => {
+  it('ops-topic 把前 2 秒四问放在标题 / 角度定稿前，且明确不新增门 / 字段 / 排序', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('先过前 2 秒四问，再过 `shuorenhua`');
+    expect(topic).toContain('跟我有关吗？');
+    expect(topic).toContain('我在乎吗？');
+    expect(topic).toContain('和我想的不一样吗？');
+    expect(topic).toContain('我能马上看懂吗？');
+    expect(topic).toContain('四问是写法自检，不新增门、字段或分数，不参与综合分排序');
+    expect(topic).toContain('不要靠加长标题硬补');
+  });
+
+  it('可行性门要求写清手里真能给什么，并落进现有 feasibility.evidence', () => {
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('可行性门：手里真能给什么');
+    expect(topic).toContain('自己的实测 / 真实过程');
+    expect(topic).toContain('可执行的步骤、清单或可复用工具');
+    expect(topic).toContain('写不出、只剩「讲道理 / 讲概念 / 二手转述」');
+    expect(topic).toContain('把这一项写进 `gates.feasibility.evidence`');
+    expect(topic).toContain('不是新增的门和字段');
+    expect(topic).toContain('不要拿空讲道理的题凑数');
+  });
+
+  it('candidate-batch / hot-riding / 05-OPS / CLAUDE / pipeline 同步两条自检', () => {
+    const batch = readFileSync(
+      join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'),
+      'utf8',
+    );
+    expect(batch).toContain('可行性门（写清手里真能给什么');
+
+    const hot = readFileSync(
+      join(SKILLS_ROOT, 'ops-signal/references/hot-riding.md'),
+      'utf8',
+    );
+    expect(hot).toContain('前 2 秒四问');
+    expect(hot).toContain('可行性门 evidence 写清「手里真能给什么」');
+
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('可行性门 evidence 要写清「手里真能给什么」及来源');
+
+    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(rootClaude).toContain('可行性门 evidence 要写清「手里真能给什么」及来源');
+    expect(rootClaude).toContain('标题和角度过前 2 秒四问');
+    expect(rootClaude).toContain('具体可交付物');
+
+    const pipeline = readFileSync(
+      join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'),
+      'utf8',
+    );
+    expect(pipeline).toContain('可行性门写清手里真能给什么');
+  });
+});

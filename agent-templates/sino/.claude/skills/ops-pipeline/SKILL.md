@@ -195,7 +195,7 @@ hamuna ops list topic --json    # 只看选题
 - **进**：方向明确，有素材/规则/热点/对标输入。
 - **做**：判断值不值得做，给出选题记录。
 - **出**：台账里的 topic，带判断依据。
-- **门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。**Agent 新建选题必须过自检门**：写 `ops/topics/<slug>.check.json`（五道硬门 + 同质取证 + 自我批判四问）、`selfcheck.mjs --stage topic` 退出码 0、落库带 `--selfcheck-file`；缺文件 / 不过 store 直接拒（`ops-topic/SKILL.md`「自检门」）。
+- **门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。**Agent 新建选题必须过自检门**：写 `ops/topics/<slug>.check.json`（五道硬门 + 可行性门写清手里真能给什么 + 同质取证 + 自我批判四问）、`selfcheck.mjs --stage topic` 退出码 0、落库带 `--selfcheck-file`；缺文件 / 不过 store 直接拒（`ops-topic/SKILL.md`「自检门」）。
 - **Skill**：`ops-topic`
 
 ### 4. Produce — 制作
