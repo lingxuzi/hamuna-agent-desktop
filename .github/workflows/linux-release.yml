@@ -289,7 +289,9 @@ jobs:
           curl -fL --retry 5 --retry-delay 3 --retry-connrefused \
             -o "$SHERPA_DIR/$SHERPA_ARCHIVE" \
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/${SHERPA_ARCHIVE}"
-          tar tjf "$SHERPA_DIR/$SHERPA_ARCHIVE" | grep -q '/lib/.*\.so$'
+          # 不要用 `grep -q`：它匹配首行就退出会让 tar 收到 SIGPIPE，
+          # pipefail 下整步失败。完整读完再由 grep 退出码决定。
+          tar tjf "$SHERPA_DIR/$SHERPA_ARCHIVE" | grep '/lib/.*\.so$'
           echo "SHERPA_ONNX_ARCHIVE_DIR=$SHERPA_DIR" >> "$GITHUB_ENV"
           echo ">>> sherpa-onnx ${SHERPA_VERSION} shared libs staged: $SHERPA_DIR"
 
