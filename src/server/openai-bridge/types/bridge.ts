@@ -11,12 +11,13 @@ export interface BridgeConfig {
    * Time limit for receiving upstream response headers. Does not bound a
    * streaming response body.
    *
-   * Default 90000 (90s). Calibrated against 2083 measured bridge requests whose
+   * Default 60000 (60s). Calibrated against 2083 measured bridge requests whose
    * time-to-first-byte p50/p90/p99/max were 4.7/15.5/20.3/55.3s — zero samples
    * above 60s. The previous 300000 default let a genuinely dead upstream pin a
    * turn for five minutes with no distinguishable UI, which read to users as
-   * "the message sent but nothing ever happened". 90s keeps ~1.6x headroom over
-   * the observed max.
+   * "the message sent but nothing ever happened". 60s stays above the observed
+   * max and cuts the per-attempt stall of a hung upstream (which the SDK then
+   * retries up to 10x) by a third.
    */
   upstreamHeadersTimeoutMs?: number;
 

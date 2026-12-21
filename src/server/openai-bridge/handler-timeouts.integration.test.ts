@@ -26,7 +26,7 @@ describe('OpenAI bridge timeout ownership', () => {
   // nothing happens" symptom. Pin the calibrated default so a future edit can't
   // quietly restore the hang without failing this test.
   it('defaults the headers timeout well below the old 5-minute window', () => {
-    expect(DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS).toBe(90_000);
+    expect(DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS).toBe(60_000);
     expect(DEFAULT_UPSTREAM_HEADERS_TIMEOUT_MS).toBeLessThan(300_000);
   });
 
