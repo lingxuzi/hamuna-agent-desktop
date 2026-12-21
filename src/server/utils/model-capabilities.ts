@@ -29,6 +29,11 @@
  * because a proxy in front enforces a tighter cap), their value must win
  * over the preset default — otherwise their override is silently ignored.
  *
+ * App default: models with no configured `contextLength` resolve through
+ * `resolveEffectiveModelContextWindow` to `DEFAULT_CONTEXT_WINDOW` (512K).
+ * SDK's own fallback for non-Anthropic models is 200K, so unconfigured models
+ * also get the `[1m]` unlock and the injected env cap pulls them back to 512K.
+ *
  * Design:
  *   - Flat Map<modelId, capability>, keyed by the BARE model id. The `[1m]`
  *     capability suffix (and the malformed ` 1m` space form users type by hand,
@@ -39,15 +44,17 @@
  *     discovered model carrying `inputModalities` but no `contextLength`) keeps
  *     those fields but does NOT shadow a lower source's value for the fields it
  *     left undefined. (Per-entry first-wins let an incomplete override collapse
- *     the window to the SDK 200K default — #338.)
+ *     the window to the app default — #338.)
  *   - Rebuilt every call. Called at session-env build boundaries (Tab /
  *     CronTask / Agent / BackgroundCompletion session spawn, pre-warm,
  *     provider-verify, title-gen). Each call: ≤1 `readdirSync` + bounded
  *     `readFileSync` (capped at 256 files / 1 MB each) + one `config.json`
  *     read. Cache is deliberately skipped so mid-session provider edits take
  *     effect without an invalidate-hook.
- *   - Returns undefined if the model isn't in any registry — callers MUST
- *     treat undefined as "leave SDK's built-in default alone".
+ *   - Raw registry lookups return undefined for unregistered / contextLength-less
+ *     models. Callers that need an effective window MUST use
+ *     `resolveEffectiveModelContextWindow` (app default 512K) rather than
+ *     treating undefined as "SDK 200K default".
  *
  * Scope:
  *   - Covers the builtin Claude Agent SDK path in `agent-session.ts`. External
@@ -63,7 +70,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
 import { resolve } from 'path';
 import { getHomeDirOrNull } from './platform';
 import { stripBom } from '../../shared/utils';
-import { stripModelSuffix } from '../../shared/contextUsage';
+import { DEFAULT_CONTEXT_WINDOW, stripModelSuffix } from '../../shared/contextUsage';
 // PRESET_PROVIDERS now lives in src/shared/config-types (moved from
 // renderer/config/types in v0.2.9 to satisfy the dependency-cruiser
 // `sidecar-no-import-renderer` boundary rule). The historical concern
@@ -442,8 +449,9 @@ export function __resetModelCapabilityCacheForTests(): void {
 /**
  * Look up the context window for a model.
  * Returns undefined if the model isn't registered OR has no contextLength —
- * callers MUST treat undefined as "don't touch the env var" so SDK's
- * MODEL_CONTEXT_WINDOW_DEFAULT (200_000) remains in effect.
+ * callers that need an effective window MUST resolve through
+ * `resolveEffectiveModelContextWindow` (app default 512K), not treat undefined
+ * as SDK's MODEL_CONTEXT_WINDOW_DEFAULT (200_000).
  */
 export function lookupModelContextLength(modelId: string | undefined | null): number | undefined {
   const bare = stripModelSuffix(modelId); // registry is bare-keyed (#338)
@@ -489,6 +497,25 @@ export function lookupProviderModelContextLength(
   return providerMap.get(bare)?.contextLength ?? lookupModelContextLength(bare);
 }
 
+/**
+ * Effective context window for a model: configured `contextLength` when present,
+ * otherwise the app-wide default (`DEFAULT_CONTEXT_WINDOW`, 512K). Returns
+ * undefined only when no model id is given (empty pre-warm state).
+ *
+ * Unconfigured models ALSO need the `[1m]` unlock (`applyContextWindowSuffix`):
+ * SDK's own non-Anthropic fallback is 200K and `CLAUDE_CODE_AUTO_COMPACT_WINDOW`
+ * can only `Math.min` downward, so the suffix is what lets the 512K default
+ * actually exceed 200K; the env cap then holds the effective window at 512K.
+ */
+export function resolveEffectiveModelContextWindow(
+  modelId: string | undefined | null,
+  providerId?: string | null,
+): number | undefined {
+  const bare = stripModelSuffix(modelId);
+  if (!bare) return undefined;
+  return lookupProviderModelContextLength(bare, providerId) ?? DEFAULT_CONTEXT_WINDOW;
+}
+
 /** Full capability record (contextLength + maxOutputTokens + inputModalities). */
 export function lookupModelCapability(modelId: string | undefined | null): ModelCapability | undefined {
   const bare = stripModelSuffix(modelId); // registry is bare-keyed (#338)
@@ -498,9 +525,10 @@ export function lookupModelCapability(modelId: string | undefined | null): Model
 
 /**
  * Threshold above which we tag a model with `[1m]` — the SDK's
- * MODEL_CONTEXT_WINDOW_DEFAULT (200K). Anything the registry declares LARGER
- * than the SDK default needs the unlock, because the suffix is the ONLY lever
- * that raises the SDK window for a non-Anthropic model, and
+ * MODEL_CONTEXT_WINDOW_DEFAULT (200K). Anything whose effective window
+ * (configured contextLength, or the 512K app default for unconfigured models)
+ * is LARGER than the SDK default needs the unlock, because the suffix is the
+ * ONLY lever that raises the SDK window for a non-Anthropic model, and
  * `CLAUDE_CODE_AUTO_COMPACT_WINDOW` only `Math.min`'s downward (#335):
  *
  *   effective auto-compact window = min(suffix ? 1M : 200K, env cap) − ~33K
@@ -576,8 +604,11 @@ export function applyContextWindowSuffix(model: string | undefined | null): stri
   const bare = stripModelSuffix(model);
   if (!bare) return undefined;
   if (/\[1m\]/i.test(model)) return model;
-  const ctx = lookupModelContextLength(bare);
-  if (typeof ctx === 'number' && ctx > CONTEXT_WINDOW_UNLOCK_THRESHOLD) {
+  // Unconfigured models resolve to the 512K app default (> SDK's 200K floor),
+  // so they take the [1m] unlock path too; the env cap still pins the effective
+  // window to 512K.
+  const ctx = resolveEffectiveModelContextWindow(bare);
+  if (ctx !== undefined && ctx > CONTEXT_WINDOW_UNLOCK_THRESHOLD) {
     return `${bare}[1m]`;
   }
   return bare;
@@ -597,8 +628,8 @@ export function applyProviderContextWindowSuffix(
   const bare = stripModelSuffix(model);
   if (!bare) return undefined;
   if (/\[1m\]/i.test(model)) return model;
-  const ctx = lookupProviderModelContextLength(bare, providerId);
-  if (typeof ctx === 'number' && ctx > CONTEXT_WINDOW_UNLOCK_THRESHOLD) {
+  const ctx = resolveEffectiveModelContextWindow(bare, providerId);
+  if (ctx !== undefined && ctx > CONTEXT_WINDOW_UNLOCK_THRESHOLD) {
     return `${bare}[1m]`;
   }
   return bare;

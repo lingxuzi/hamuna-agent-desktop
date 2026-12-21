@@ -122,7 +122,3 @@ export function chooseBuiltinContextUsageModel(params: {
 
   return sdkResultModel ?? configuredModel;
 }
-
-export function inferContextWindowFromSdkModelTag(model: string | undefined | null): number | null {
-  return model && /\[1m\]/i.test(model) ? 1_000_000 : null;
-}

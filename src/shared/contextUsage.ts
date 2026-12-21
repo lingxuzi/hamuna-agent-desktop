@@ -10,11 +10,12 @@
 import type { ContextUsage } from './types/context-usage';
 
 /**
- * SDK `MODEL_CONTEXT_WINDOW_DEFAULT`。当 runtime 不报窗口、registry 也查不到时的兜底分母——
- * 与 sidecar 给非 Anthropic 模型回落的有效 auto-compact 窗口一致（agent-session.ts 注入
- * `CLAUDE_CODE_AUTO_COMPACT_WINDOW` 的同一语义）。约「窗口 − 13K」处触发自动压缩。
+ * 应用级默认上下文窗口（512K = 524_288）。模型未配置 `contextLength` 时的统一兜底：
+ * sidecar 注入 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` 并给未配置模型打 `[1m]` 解锁
+ * （`resolveEffectiveModelContextWindow` / `applyContextWindowSuffix`），ring 在本文件
+ * 回落到同一数值。约「窗口 − 13K」处触发自动压缩。
  */
-export const SDK_DEFAULT_CONTEXT_WINDOW = 200_000;
+export const DEFAULT_CONTEXT_WINDOW = 524_288;
 
 /**
  * 去掉模型 id 的能力后缀，返回裸 id。registry 的 key 是裸 id，查窗口前必须 strip——否则
@@ -51,7 +52,7 @@ export interface ComputeContextUsageInput {
 }
 
 /**
- * 归一化为 `ContextUsage`。窗口优先级：runtime 自报 → registry 查到 → 200K 兜底。
+ * 归一化为 `ContextUsage`。窗口优先级：runtime 自报 → registry 查到 → 应用默认 512K 兜底。
  * 占用为负/NaN 视为 0；usedPercent 封顶 100（压缩前可能 >100% 的瞬时高估不外溢）。
  */
 export function computeContextUsage(input: ComputeContextUsageInput): ContextUsage {
@@ -72,7 +73,7 @@ export function computeContextUsage(input: ComputeContextUsageInput): ContextUsa
       contextWindow = looked;
       windowSource = 'registry';
     } else {
-      contextWindow = SDK_DEFAULT_CONTEXT_WINDOW;
+      contextWindow = DEFAULT_CONTEXT_WINDOW;
       windowSource = 'default';
     }
   }

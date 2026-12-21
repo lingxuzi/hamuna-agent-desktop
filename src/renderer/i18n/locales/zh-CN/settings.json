@@ -487,7 +487,7 @@
       "invalidContext": "格式无效 — 输入 token 数，可带 k / m 后缀（上限 20m）",
       "modalityRequired": "至少选择一种模态",
       "contextEcho": "≈ {{tokens}} tokens · 下一轮对话生效",
-      "contextDefault": "未设窗口按 200K 估算 · 下一轮对话生效",
+      "contextDefault": "未设窗口按 512K 估算 · 下一轮对话生效",
       "saveFailed": "保存失败：{{message}}",
       "cancel": "取消",
       "saving": "保存中…",

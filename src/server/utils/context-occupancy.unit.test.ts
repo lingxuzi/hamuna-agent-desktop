@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { MessageUsage } from '../types/session';
 import {
   chooseBuiltinContextUsageModel,
-  inferContextWindowFromSdkModelTag,
   observedContextTokens,
   resolveContextOccupancyFromSdkBreakdown,
   resolveContextOccupancyTokens,
@@ -172,13 +171,5 @@ describe('chooseBuiltinContextUsageModel (#373 — SDK model aliases must not fo
       configuredModel: 'custom-model',
       lookupWindow,
     })).toBe('vendor-model-2026[1m]');
-  });
-});
-
-describe('inferContextWindowFromSdkModelTag', () => {
-  it('mirrors the SDK [1m] tag as a last-resort runtime window hint', () => {
-    expect(inferContextWindowFromSdkModelTag('deepseek-v4-pro-260425[1m]')).toBe(1_000_000);
-    expect(inferContextWindowFromSdkModelTag('deepseek-v4-pro')).toBeNull();
-    expect(inferContextWindowFromSdkModelTag(undefined)).toBeNull();
   });
 });

@@ -24,7 +24,7 @@ import { transformMcpServerForSpawn } from './mcp/mcp-server-transform';
 import { getCrossPlatformEnv } from './utils/platform';
 import { ensureDirSync } from './utils/fs-utils';
 import { getHamunaAgentNpmGlobalBinDir, getHamunaAgentNpmGlobalPrefix, scrubHamunaAgentNpmPrefixEnv } from './utils/npm-prefix-env';
-import { applyProviderContextWindowSuffix, lookupProviderModelContextLength, modelSupportsModality } from './utils/model-capabilities';
+import { applyProviderContextWindowSuffix, lookupProviderModelContextLength, modelSupportsModality, resolveEffectiveModelContextWindow } from './utils/model-capabilities';
 import { modelAliasEnvChangesForModel, resolveSessionModelAliases } from './utils/model-aliases';
 import { resolveEffectiveResumeAt } from './utils/rewind-anchor';
 import { buildForkUuidRemap, remapStoredSdkUuids } from './utils/fork-remap';
@@ -107,7 +107,6 @@ import { isAutoPublishGranted } from '../shared/socialPlatforms';
 import { computeContextUsage } from '../shared/contextUsage';
 import {
   chooseBuiltinContextUsageModel,
-  inferContextWindowFromSdkModelTag,
   resolveContextOccupancyFromSdkBreakdown,
   resolveContextOccupancyTokens,
   resolveContextWindowFromSdkBreakdown,
@@ -2341,9 +2340,9 @@ function resetTurnUsage(): void {
  * `turnState.currentTurnUsage.cacheReadTokens`（N 次工具调用求和），此源无该坑。
  *
  * 窗口：优先 `lookupModelContextLength`（与注入的 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` 同源）。
- * registry 无法识别版本化 / 用户手填 `[1m]` 模型时，才回落 SDK 控制面的 maxTokens 或 `[1m]`
- * 标签语义；缺省 SDK 200K。**不**用 `ModelUsage.contextWindow` 覆盖 registry 命中的模型
- * （对 bridge 的第三方 builtin 模型只回 200K 默认，与 auto-compact 实际窗口失配）。
+ * 未配置 contextLength 的模型按应用默认 512K 计（`resolveEffectiveModelContextWindow`），
+ * 仅当模型 id 为空时才回落 SDK 控制面。**不**用 `ModelUsage.contextWindow` 覆盖
+ * registry 命中的模型（对 bridge 的第三方 builtin 模型只回 200K 默认，与 auto-compact 实际窗口失配）。
  */
 async function broadcastBuiltinContextUsage(): Promise<void> {
   // **同步捕获** turn-末 state，再进入可能 await 的回落分支。`broadcastBuiltinContextUsage()`
@@ -2361,8 +2360,12 @@ async function broadcastBuiltinContextUsage(): Promise<void> {
   });
   const snapshotSessionId = sessionId;
   const snapshotQuerySession = lifecycleState.query;
-  const registryWindow = providerScopedLookup(snapshotModel);
-  let runtimeWindow: number | null = registryWindow ? null : inferContextWindowFromSdkModelTag(snapshotModel);
+  // Effective window = configured contextLength, else the 512K app default
+  // (the same value buildClaudeSessionEnv injects into CLAUDE_CODE_AUTO_COMPACT_WINDOW).
+  // Never adopt SDK's own reported window here: with the [1m] unlock the SDK
+  // headline is 1M while the env cap holds effective compaction at the window above.
+  const effectiveWindow = resolveEffectiveModelContextWindow(snapshotModel, currentProviderId);
+  let runtimeWindow: number | null = null;
 
   let occupied = occupiedFromPerCall;
 
@@ -2375,7 +2378,7 @@ async function broadcastBuiltinContextUsage(): Promise<void> {
     try {
       const ctx = await snapshotQuerySession.getContextUsage();
       occupied = resolveContextOccupancyFromSdkBreakdown(ctx);
-      if (!registryWindow) {
+      if (!effectiveWindow) {
         runtimeWindow = resolveContextWindowFromSdkBreakdown(ctx) ?? runtimeWindow;
       }
     } catch (err) {
@@ -3076,8 +3079,8 @@ export function setSessionModel(model: string, opts?: { imConfigSync?: boolean }
   // model's real window. Same rationale as the `provider` reason in
   // `setSessionProviderEnv` — env-baked knobs need a respawn.
   const providerId = getSessionProviderId() ?? SUBSCRIPTION_PROVIDER_ID;
-  const oldCtx = lookupProviderModelContextLength(oldModel, providerId);
-  const newCtx = lookupProviderModelContextLength(model, providerId);
+  const oldCtx = resolveEffectiveModelContextWindow(oldModel, providerId);
+  const newCtx = resolveEffectiveModelContextWindow(model, providerId);
   if (oldCtx !== newCtx) {
     if (lifecycleState.query) {
       console.log(`[agent] model window changed (${oldCtx ?? 'SDK-default'} → ${newCtx ?? 'SDK-default'}) → schedule deferred restart to reinject CLAUDE_CODE_AUTO_COMPACT_WINDOW`);
@@ -6239,19 +6242,15 @@ export function buildClaudeSessionEnv(
   // case (primary model hits its own 128K ceiling) is what this fixes;
   // sub-agents on a smaller window would be further over-capped, not
   // under-capped.
-  const modelContextLength = lookupProviderModelContextLength(resolvedModel, effectiveProviderId);
-  if (modelContextLength && modelContextLength > 0) {
+  const modelContextLength = resolveEffectiveModelContextWindow(resolvedModel, effectiveProviderId);
+  if (modelContextLength !== undefined) {
     env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = String(modelContextLength);
     console.log(`[env] CLAUDE_CODE_AUTO_COMPACT_WINDOW=${modelContextLength} (model=${resolvedModel ?? '(unknown)'})`);
   } else {
-    // Unknown / custom / missing-contextLength: clear any inherited value so
-    // SDK's built-in default (MODEL_CONTEXT_WINDOW_DEFAULT=200K) applies,
-    // exactly per product requirement #4. Logging only when a model is
-    // actually set — empty configState.currentModel at pre-warm is a normal startup state.
+    // No model configured yet (empty configState.currentModel at pre-warm is a
+    // normal startup state): clear any inherited value so SDK's built-in
+    // default applies rather than a stale shell env.
     delete env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
-    if (resolvedModel) {
-      console.log(`[env] No contextLength found for model=${resolvedModel} — SDK default 200K applies`);
-    }
   }
 
   // OpenAI Bridge: if provider uses OpenAI protocol, loopback to sidecar

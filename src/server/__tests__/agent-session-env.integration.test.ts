@@ -182,7 +182,7 @@ describe('session model alias resolution', () => {
     expect(env.ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME).toBe('MiniMax-M2.5');
   });
 
-  it('keeps split subagent alias env unchanged', () => {
+  it('wraps unconfigured subagent alias targets with the 512K default unlock', () => {
     const env = buildClaudeSessionEnv(
       {
         baseUrl: 'https://api.deepseek.example',
@@ -196,9 +196,12 @@ describe('session model alias resolution', () => {
       'provider-pro',
     );
 
-    expect(env.ANTHROPIC_DEFAULT_SONNET_MODEL).toBe('provider-pro');
-    expect(env.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe('provider-pro');
-    expect(env.ANTHROPIC_DEFAULT_HAIKU_MODEL).toBe('provider-flash');
+    // 未配置 contextLength 的模型走应用默认 512K：SDK ingress 加 [1m] 解锁，
+    // 展示名 `_MODEL_NAME` 保持裸 id。
+    expect(env.ANTHROPIC_DEFAULT_SONNET_MODEL).toBe('provider-pro[1m]');
+    expect(env.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe('provider-pro[1m]');
+    expect(env.ANTHROPIC_DEFAULT_HAIKU_MODEL).toBe('provider-flash[1m]');
+    expect(env.ANTHROPIC_DEFAULT_SONNET_MODEL_NAME).toBe('provider-pro');
   });
 });
 
@@ -288,6 +291,16 @@ describe('Claude SDK context window env', () => {
   it('keeps Opus 4.7 / 4.8 on the default 1M window', () => {
     expect(buildClaudeSessionEnv(undefined, 'claude-opus-4-7').CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('1000000');
     expect(buildClaudeSessionEnv(undefined, 'claude-opus-4-8').CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('1000000');
+  });
+
+  it('falls back to the 512K app default for models without configured contextLength', () => {
+    const env = buildClaudeSessionEnv(
+      { providerId: 'custom-unconfigured', baseUrl: 'https://unconfigured.example', apiKey: 'test-key' },
+      'brand-new-model-xyz',
+      { providerId: 'custom-unconfigured' },
+    );
+
+    expect(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('524288');
   });
 
   it('keeps provider-routed sessions eligible for registry-backed SDK 1M unlocks', () => {

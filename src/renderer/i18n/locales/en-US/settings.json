@@ -487,7 +487,7 @@
       "invalidContext": "Invalid format. Enter a token count; k / m suffixes supported, max 20m.",
       "modalityRequired": "Select at least one modality",
       "contextEcho": "≈ {{tokens}} tokens · takes effect next turn",
-      "contextDefault": "Unset context window is estimated as 200K · takes effect next turn",
+      "contextDefault": "Unset context window is estimated as 512K · takes effect next turn",
       "saveFailed": "Save failed: {{message}}",
       "cancel": "Cancel",
       "saving": "Saving...",

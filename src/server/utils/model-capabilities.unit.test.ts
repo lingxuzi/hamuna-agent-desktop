@@ -35,8 +35,11 @@ describe('applyContextWindowSuffix — registry-independent guards', () => {
     expect(applyContextWindowSuffix('FOO[1M]')).toBe('FOO[1M]'); // matches SDK has1mContext regex
   });
 
-  it('leaves an unregistered model unchanged (no entry → no suffix)', () => {
-    expect(applyContextWindowSuffix('totally-made-up-model-xyz')).toBe('totally-made-up-model-xyz');
+  it('tags an unregistered model with [1m] via the 512K app default', () => {
+    // 未配置 contextLength 的模型按应用默认 512K 算；SDK 非 Anthropic 默认窗口只有
+    // 200K，必须打 [1m] 解锁，再由注入的 env cap 压回 512K。
+    expect(applyContextWindowSuffix('totally-made-up-model-xyz')).toBe('totally-made-up-model-xyz[1m]');
+    expect(applyProviderContextWindowSuffix('provider-pro', 'unknown-provider')).toBe('provider-pro[1m]');
   });
 
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { computeContextUsage, stripModelSuffix, SDK_DEFAULT_CONTEXT_WINDOW } from './contextUsage';
+import { computeContextUsage, stripModelSuffix, DEFAULT_CONTEXT_WINDOW } from './contextUsage';
 
 describe('stripModelSuffix', () => {
   it('strips the [1m] suffix (case-insensitive)', () => {
@@ -63,15 +63,16 @@ describe('computeContextUsage', () => {
     expect(r.usedPercent).toBeCloseTo(50, 5);
   });
 
-  it('falls back to SDK default 200K when neither runtime nor registry knows', () => {
+  it('falls back to the app default 512K when neither runtime nor registry knows', () => {
     const r = computeContextUsage({
-      occupiedTokens: 100_000,
+      occupiedTokens: 262_144,
       runtimeWindow: null,
       source: 'gemini',
       model: 'some-custom-model',
       lookupWindow: noLookup,
     });
-    expect(r.contextWindow).toBe(SDK_DEFAULT_CONTEXT_WINDOW);
+    expect(r.contextWindow).toBe(DEFAULT_CONTEXT_WINDOW);
+    expect(DEFAULT_CONTEXT_WINDOW).toBe(524_288);
     expect(r.windowSource).toBe('default');
     expect(r.usedPercent).toBeCloseTo(50, 5);
   });
