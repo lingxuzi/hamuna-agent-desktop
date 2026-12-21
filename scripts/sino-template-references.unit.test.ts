@@ -5536,3 +5536,13 @@ describe('G151 Sino 内容产出活人感（2026-12-21）', () => {
     expect(soul).toContain('不借着活人感摆烂');
   });
 });
+
+describe('G153 寒暄不触发会话开始巡检（2026-12-21）', () => {
+  it('CLAUDE.md 每个会话开始先判要不要跑，纯寒暄直接回一句', () => {
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('**先判这条消息要不要跑这一节。**');
+    expect(claude).toContain('纯寒暄 / 致谢 / 非运营闲聊');
+    expect(claude).toContain('不跑下面 0–5，也不为此调任何工具');
+    expect(claude).toContain('hamuna ops list --attention --json');
+  });
+});

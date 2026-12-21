@@ -157,6 +157,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 模板升级同步 | `src-tauri/src/workspace_files/template_sync.rs` / `.claude/skills` / `CLAUDE.md` / `HEARTBEAT.md` | **G150** `user_modified` 冻结让升级到不了已被改过的 `CLAUDE.md` / `HEARTBEAT.md` / `.claude/skills/**`：工作区副本一旦被用户或工作区 Agent 编辑，后续每次升级都被跳过，新旧 SOP 永远停在旧版 | ✅ 已闭合（2026-12-21，非 `userOwned` 模板文件一律收敛 + 覆盖前按内容 hash 备份；工作区独有经验先回灌模板） |
 | 横切 · 内容产出文案 | `ops-produce/references/ai-flavor-gate.md` / `selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-produce` `ops-topic` `ops-review` `05-OPS` `CLAUDE.md` | **G151** 用户给的「角色扮演与对话演绎」规范未落到 Sino 内容产出：活人感只有评分表一行「有体感细节 vs 机械生硬」，无判据 / 红线 / 单项门槛，写出来的标题、口播、图文仍是通用 AI 口吻 | ✅ 已闭合（2026-12-21，规范 10 节逐条改适配成 Sino 内容产出映射表 + 八条红线 + 自检六问并入去 AI 味门；`aiFlavor.scores[3]` 活人感单项 ≥8 机器门，JS/Rust 同步 + fixture） |
 | 横切 · 用户交互语气 | `bundled-prompts/global.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `src/shared/default-soul.md` / `bundled-agents/hamuna_helper/CLAUDE.md` / `commands.rs` | **G152** G151 只覆盖面向观众的内容产出，Agent 与用户对话（桌面聊天 / IM / 轮次汇报 / 子 Agent 汇报）仍带通用助手套话；通用规则与两个模板 SOUL、默认 SOUL、内置小助理没有交互侧活人感口径 | ✅ 已闭合（2026-12-21，十节规范适配成交互版「对话活人感」十条 + 八条红线，写入全局提示与全部模板 SOUL，helper 同步并 bump `ADMIN_AGENT_VERSION=26`；契约测试钉住） |
+| 横切 · 会话开场 | `agent-templates/sino/CLAUDE.md` | **G153** 「每个会话开始」0–5 条无条件执行：一句「你好」触发 11 次 Bash、3.5 分钟、累计 66 万 input tokens；顺手直读 `ops/state.json` 违反 05-OPS | ✅ 已闭合（2026-12-21，先判要不要跑：纯寒暄直接回，不调工具；报现状合并成一次 `ops list --attention --json`） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -5549,3 +5550,18 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/agent-interaction-human-feel.unit.test.ts`；`cargo test --manifest-path src-tauri/Cargo.toml --lib commands::tests`。
 
 **残留**：提示词层约束，靠模型遵守、无运行时硬闸；「禁词 / 对举 / 四段模板」未做自动扫描（同 G151 残留）；`mino` 的 SOUL 是 `userOwned`，存量用户工作区不会自动更新（只新建工作区生效）。
+
+### G153 · 寒暄不触发会话开始巡检 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「sino塞了多少提示词，发一个你好调用了一堆工具」。
+
+**为什么**：`agent-templates/sino/CLAUDE.md` 的 `## 每个会话开始` 把「0 冷启动检测 → 1 ops list run → 2 ops list → 3 读 memory → 4 topics → 5 到点检查」写成每轮无条件步骤。模型收到「你好」照单执行：11 次 Bash、12 轮、TTFT 208s、累计 input 66 万 tokens（缓存读 61 万）、花费 $3.64，最终上下文涨到 127k。静态提示词本就有约 10.9 万字节（CLAUDE.md 38.5KB + 05-OPS 36KB + 其他 rules 19KB + global.md 13.7KB）+ 65 个 skill 的 frontmatter 3 万字符，寒暄也全量加载；报现状还被拆成多条命令重复拉 40KB 的 `ops list --json`。
+
+**改法**：
+- `agent-templates/sino/CLAUDE.md` 的 `## 每个会话开始` 顶部加闸：纯寒暄 / 致谢 / 非运营闲聊直接按 `02-SOUL.md` 回一句，不跑 0–5 也不调工具；问现状 / 接上一轮 / 给运营指令才跑；报现状优先一次 `hamuna ops list --attention --json`，能合并的合并。
+- `scripts/sino-template-references.unit.test.ts` 新增 G153 describe 钉住闸门与合并命令。
+- 同步模板镜像 `src-tauri/resources/agent-templates/sino/CLAUDE.md` 与两个真实 Sino 工作区（`~/.hamuna/projects/sino`、`/home/hmcz/图片/pangpang`）。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`。
+
+**残留**：只挡寒暄；真正问状态时仍会加载全量静态提示词（CLAUDE.md + 05-OPS + 65 skill 列表），要降首字延迟得拆小 CLAUDE.md / 精简 skill 清单，另开条目。
