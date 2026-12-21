@@ -142,6 +142,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `src/server/browser/ops-compliance.ts` / `browser-api.ts` / `src/cli/hamuna.ts` / `ops-publish/SKILL.md` / `publish-*.md` / `05-OPS.md` | **G136** G135 的合规闸门靠 SOP 调用工作区脚本，跳过脚本直接 `browser publish` 仍不受拦。服务端 `handleBrowserPublish` 在运营工作区（有 `ops/state.json`）发布前读 `ops/assets/<assetId>.plan.json` 校验 `compliance.publish`（规则与 `compliance-check.mjs --stage publish` 一致，单测 cross-check 钉住），没带 `--asset-id` 或不过直接拒、不碰浏览器；判定以当前会话工作区为准，`--workspace` 绕不过。✅ 已闭合（2026-12-20），详见文末 G136 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `src/cli/hamuna.ts` / `ops-topic/SKILL.md` / `ops-produce/SKILL.md` / `quality-gate.md` / `ai-flavor-gate.md` / `05-OPS.md` / `bundled-skills/hamuna-cli/SKILL.md` | **G137** 选题与内容制作都没有自检门：五道硬门、自我批判、同质取证、去 AI 味门（≥45/50）、综合质量闸（≥35/50）只写在 prompt 里，忘跑 / 没过 / 过了又改文案机器看不见。选题新建落盘 `ops/topics/<slug>.check.json`（`--selfcheck-file`，Rust store 对 Agent 建题强制校验）；制作结论落 plan.json `selfCheck.plan` / `selfCheck.ready`（去 AI 味 + 质量 + 平台规格二值项），Agent 首次置 `ready` 时 Rust store 校验 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready` 全 pass 与时间规则；`selfcheck.mjs --stage topic\|plan\|ready` 与 Rust 两份实现共用 fixture cross-check。人 / `OpsActor::User` 豁免，存量不回溯。✅ 已闭合（2026-12-20），详见文末 G137 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/baoyu-cover-image/` / `baoyu-xhs-images/` / `ops-produce/SKILL.md` / `ops-produce/references/{generation-channels,visual-director,xiaohongshu-viral-methodology,wechat-mp-article}.md` / `ops-direction/references/cover-skeleton.md` / `ops-benchmark-analysis/{SKILL.md,references/cover-design.md}` / `CLAUDE.md` | **G145** 图文走 `baoyu-xhs-images` skill、封面设计走 `baoyu-cover-image`；图片 backend 固定媒体中心 `hamuna vc`；raster-only + 文字由图片模型画（真值逐字取 `copy.md`）+ ⛔ No bitmap text patching；prompt 先落 `ops/assets/<assetId>/prompts/`；推翻 G132「不搬 baoyu 红线」的裁决。✅ 已闭合（2026-12-21），详见文末 G145 条目。 |
+| 横切 · 交互规范 | `agent-templates/sino/CLAUDE.md` / `ops-direction/SKILL.md` / `ops-direction/references/cold-start.md` / `scripts/sino-template-references.unit.test.ts` | **G149** 向用户确认问题的形式此前只在方向 grilling / 冷启动里钉了 `AskUserQuestion` + ≤3 题，其余 ops-* 的「问人 / 让用户点头」没规定形式 → CLAUDE.md 新增全局唯一规则「要用户确认 / 选择 / 拍板必须用 `AskUserQuestion`、一次最多 3 题、无人值守写 memory」，方向 / 冷启动指向它。✅ 已闭合（2026-12-21），详见文末 G149 条目。 |
 | 横切 · 冷启动 | `ops-direction/references/cold-start.md` / `CLAUDE.md` / `scripts/sino-template-references.unit.test.ts` | **G148** 冷启动后新登录平台（抖音初始化完又登录小红书）没有增量检测：已登录平台集合是动态的，每平台各缺 active 方向与 `各平台内容形式倾向` 一条 → 第 0 步重算集合，缺项只补新平台、不重问画像 / 不重做骨架。✅ 已闭合（2026-12-21），详见文末 G148 条目。 |
 | 横切 · 对标发现 | `src/cli/hamuna.ts` / `ops-benchmark/SKILL.md` / `ops-benchmark/references/keyword-design.md` / `ops-direction/references/launch-standard.md` / `CLAUDE.md` / `bundled-skills/hamuna-cli/SKILL.md` / `src/server/admin-api.ts` | **G147** bench-find 从「关键词搜达人卡」改为「关键词搜爆款作品 → 按点赞筛作品去重出作者 → 开作者主页读粉丝/简介筛同量级与卖家 → 取 topN → 最近 N 条均赞」；`--min-likes` 兼作作品下限与均赞门槛，`filtered` 扩为 `{ rawWorks, belowLikes, authors, inspected, sellers, followerRange }`。✅ 已闭合（2026-12-21），详见文末 G147 条目。 |
 | 横切 · 冷启动 | `ops-direction/references/cold-start.md` / `CLAUDE.md` / `ops-direction/SKILL.md` / `ops-pipeline/SKILL.md` / `.claude/rules/03-USER.md` / `src/renderer/i18n/locales/{zh-CN,en-US}/chat.json` | **G146** 冷启动询问清单与「初始化完成」判据收成唯一权威 `cold-start.md`（画像 22 必填标签 / 已登录平台 active 方向五字段 / 封面骨架三样）；每次会话开始第 0 步先查，未完成就从中断处续接 grilling、答一项写一项、磁盘为唯一进度源；关掉 App 或「以后再说」后下次仍优先续问。✅ 已闭合（2026-12-21），详见文末 G146 条目。 |
@@ -5466,3 +5467,18 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 后续验证。
 
 **残留**：仍是 SOP / 文档层检测，没有 App 侧代码在登录成功瞬间强制触发第 0 步；跨会话的增量冷启动要等真实登录新平台后再实跑验证。
+
+### G149 · 向用户确认一律用 AskUserQuestion 且一次最多 3 题 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「如果Agent想让用户确认某些问题，必须使用Askuserquestion，并且一次最多问3个问题」。
+
+**为什么**：`AskUserQuestion` 与「每轮最多 3 题」原本只写在 `ops-direction/SKILL.md` 的 grilling 硬闸和 `cold-start.md` 里；ops-topic 选题确认、ops-produce 形态 / 素材确认、ops-benchmark 候选点头、ops-schedule / ops-review 等其余流程只说「问人 / 让用户点头」，没规定提问形式 —— 这些流程仍可能把问题写成正文、一次抛五个问题等用户打字回复。规则散落在两处，新 skill 也要再抄一遍。
+
+**改法**：
+- `agent-templates/sino/CLAUDE.md` 在「红线」前新增全局唯一规则节「向用户确认：只用 AskUserQuestion，一次最多 3 题」：凡让用户确认 / 选择 / 拍板的提问必须调用 `AskUserQuestion`，不许正文等回复；一次最多 3 题；每题一个决策、2–4 个互斥选项、推荐项第一 + 理由、header ≤12 字；能自己查到的事实不问；用户说「都行」时用 `AskUserQuestion` 二选一确认；无人值守 / 工具不可用时不调用、写 memory 与轮次汇报；发布平台审批闸不归本节管。
+- `ops-direction/SKILL.md`、`cold-start.md` 的既有 grilling 硬闸指向该节（保留原细则，不删除）。
+- `scripts/sino-template-references.unit.test.ts` 新增 G149 describe 钉住全局规则与两处指向。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 365 passed。
+
+**残留**：规则为 SOP 层约束，平台 / 工具本身不会替 Agent 强制调用 `AskUserQuestion`；其余 ops-* skill 的「问人」措辞未逐条改写成「用 AskUserQuestion」，靠 CLAUDE.md 全局规则覆盖。

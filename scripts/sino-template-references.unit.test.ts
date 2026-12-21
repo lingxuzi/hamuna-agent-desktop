@@ -5384,6 +5384,21 @@ describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初�
   });
 });
 
+describe('G149 向用户确认一律用 AskUserQuestion 且一次最多 3 题（2026-12-21）', () => {
+  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+  const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
+  it('CLAUDE.md 有全局唯一规则；方向 / 冷启动指向它而不是各写一套', () => {
+    expect(rootClaude).toContain('## 向用户确认：只用 AskUserQuestion，一次最多 3 题');
+    expect(rootClaude).toContain('必须调用 `AskUserQuestion` 工具');
+    expect(rootClaude).toContain('不许把问题写在正文里等用户打字回复');
+    expect(rootClaude).toContain('**一次最多 3 题**（硬上限；1–3 题都行）');
+    expect(rootClaude).toContain('无人值守轮次（心跳 / 定时任务 / IM / `autoRun`）或工具不可用');
+    expect(dir).toContain('全局规则见 `CLAUDE.md`「向用户确认：只用 AskUserQuestion，一次最多 3 题」');
+    expect(cold).toContain('全局规则见 `CLAUDE.md`「向用户确认：只用 AskUserQuestion，一次最多 3 题」');
+  });
+});
+
 describe('G148 新登录平台触发增量冷启动（2026-12-21）', () => {
   const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
   const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
