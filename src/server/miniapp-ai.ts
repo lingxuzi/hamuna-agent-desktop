@@ -41,7 +41,8 @@ import { registerCall, releaseCall } from './miniapp-ai-abort';
 
 const SYSTEM_PROMPT =
   'You are a built-in assistant for a desktop MiniApp. Answer concisely. ' +
-  'You have no tools and cannot access the filesystem or the network.';
+  'You have no tools and cannot access the filesystem or the network. ' +
+  'Reply in Simplified Chinese; keep code, commands, identifiers and proper nouns as-is.';
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 /**

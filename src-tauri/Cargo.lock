@@ -2534,7 +2534,7 @@ dependencies = [
 
 [[package]]
 name = "hamuna"
-version = "1.0.102"
+version = "1.0.103"
 dependencies = [
  "active-win-pos-rs 0.11.0",
  "arboard",
