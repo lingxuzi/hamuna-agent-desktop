@@ -5598,4 +5598,4 @@ video-canvas 的四处静默失败点不许被写松、
 
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/agent-interaction-human-feel.unit.test.ts` → 376 passed。
 
-**残留**：CLAUDE.md 仍有 70.0KB（含 41KB 写作规则长节），其中「四段怎么串」约 11KB 与写作规则长节可继续按需化（另开条目）。
+**残留**：CLAUDE.md 的 41KB「自然语言写作规则」长节已于 2026-12-22 按用户拍板删除（「不要了」），删后 28.5KB（只剩总纲：copy.md + `shuorenhua` skill + G151 活人感层）；其中「四段怎么串」约 11KB 可继续按需化（另开条目）。
