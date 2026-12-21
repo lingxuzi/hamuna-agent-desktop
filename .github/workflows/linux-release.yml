@@ -264,6 +264,36 @@ jobs:
           echo ">>> AppImage runtime staged: $RUNNER_TEMP/runtime-x86_64"
 
       # ============================================================
+      # 8a2. 预取 sherpa-onnx 共享库 + 清掉可能存在的空缓存目录
+      #
+      # Why：sherpa-onnx-sys 的 build.rs 只要看到 target/sherpa-onnx-prebuilt/
+      # <archive>/lib 目录存在就直接复用、不检查里面有没有 .so。Swatinem/
+      # rust-cache 会把整个 target 存进缓存；如果某次中止的构建留下了空 lib
+      # 目录，之后每次构建都会早退并报 "No shared runtime libraries found"。
+      # 这里先校验 .so 是否存在、缺了就删；再用 curl 带重试把压缩包预取到
+      # SHERPA_ONNX_ARCHIVE_DIR，让 build.rs 不再在编译期隐式联网。
+      # 版本号从 Cargo.lock 读，不写死，跟随依赖升级。
+      # ============================================================
+      - name: Prefetch sherpa-onnx shared libs
+        run: |
+          set -euxo pipefail
+          SHERPA_CACHE="src-tauri/target/sherpa-onnx-prebuilt"
+          if ! find "$SHERPA_CACHE" -name '*.so' -print -quit 2>/dev/null | grep -q .; then
+            rm -rf "$SHERPA_CACHE"
+          fi
+          SHERPA_VERSION=$(awk '/^name = "sherpa-onnx-sys"/{f=1} f && /^version = /{gsub(/"/,"",$3); print $3; exit}' src-tauri/Cargo.lock)
+          test -n "$SHERPA_VERSION"
+          SHERPA_ARCHIVE="sherpa-onnx-v${SHERPA_VERSION}-linux-x64-shared-lib.tar.bz2"
+          SHERPA_DIR="$RUNNER_TEMP/sherpa-onnx"
+          mkdir -p "$SHERPA_DIR"
+          curl -fL --retry 5 --retry-delay 3 --retry-connrefused \
+            -o "$SHERPA_DIR/$SHERPA_ARCHIVE" \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/${SHERPA_ARCHIVE}"
+          tar tjf "$SHERPA_DIR/$SHERPA_ARCHIVE" | grep -q '/lib/.*\.so$'
+          echo "SHERPA_ONNX_ARCHIVE_DIR=$SHERPA_DIR" >> "$GITHUB_ENV"
+          echo ">>> sherpa-onnx ${SHERPA_VERSION} shared libs staged: $SHERPA_DIR"
+
+      # ============================================================
       # 8b. Tauri release build (AppImage + deb + updater 签名)
       #
       # Why 只这两个 bundle：Linux 上只有 AppImage 能产出 updater 产物

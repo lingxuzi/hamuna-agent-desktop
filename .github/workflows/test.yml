@@ -125,5 +125,14 @@ jobs:
             [ -f "agent-templates/$tpl/CLAUDE.md" ] \
               || printf '# CI placeholder for Tauri resource validation\n' > "agent-templates/$tpl/CLAUDE.md"
           done
+      # sherpa-onnx-sys build.rs 只看 target/sherpa-onnx-prebuilt/<archive>/lib
+      # 目录是否存在，不校验里面有没有 .so。rust-cache 恢复的空/残缺目录会让
+      # 构建早退并报 "No shared runtime libraries found"，这里先清掉残骸。
+      - name: Clear stale sherpa-onnx prebuilt cache
+        run: |
+          SHERPA_CACHE="src-tauri/target/sherpa-onnx-prebuilt"
+          if ! find "$SHERPA_CACHE" -name '*.so' -print -quit 2>/dev/null | grep -q .; then
+            rm -rf "$SHERPA_CACHE"
+          fi
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D clippy::disallowed_methods -D clippy::disallowed_macros
