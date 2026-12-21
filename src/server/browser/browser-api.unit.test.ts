@@ -723,12 +723,54 @@ describe('browser publish', () => {
     expect(String(res.recoveryHint?.message)).toContain('read the page');
   });
 
-  it('点击没让页面变化时不许报 published —— 那是把死点击说成发帖', async () => {
-    onCreatorBackend(false);
+  it('点击没让页面变化、判词也拿不到证据时不许报 published —— 那是把死点击说成发帖', async () => {
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '抖音创作者中心',
+        url: 'https://creator.douyin.com/creator-micro/content/upload',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({ ok: true, data: { ready: true, waitedMs: 600 } });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { tag: 'button', label: '发布', changed: false, urlChanged: false, page: { url: 'https://creator.douyin.com/creator-micro/content/upload' } },
+    });
+    managementApi.mockResolvedValueOnce({ ok: true, data: { verdict: 'unverified', toasts: [], waitedMs: 20_000 } });
     const res = await handleBrowserPublish({ platform: 'douyin', text: '发布' });
     // 请求本身成功（点击确实发出去了），但效果判定是「没变化」。
     expect(res.success).toBe(true);
     expect((res.data as Record<string, unknown>)?.published).toBe(false);
+  });
+
+  it('判词说成功但点击快照没拍到变化（SPA 慢半拍跳页）→ 仍算 accepted', async () => {
+    // 2026-12-21 小红书实测：点「发布」后页面稍晚才跳回 /publish/publish?published=true，
+    // click 的 after 快照还是旧文档（changed=false）；判词轮询等到了跳转。
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: '小红书创作服务平台',
+        url: 'https://creator.xiaohongshu.com/publish/publish?from=homepage&target=image',
+        readyState: 'complete',
+        userWatching: true,
+      },
+    });
+    managementApi.mockResolvedValueOnce({ ok: true, data: { ready: true, waitedMs: 600 } });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { tag: 'button', label: '发布', changed: false, urlChanged: false, page: { url: 'https://creator.xiaohongshu.com/publish/publish?from=homepage&target=image' } },
+    });
+    managementApi.mockResolvedValueOnce({
+      ok: true,
+      data: { verdict: 'success', url: 'https://creator.xiaohongshu.com/publish/publish?source=&published=true', toasts: [], waitedMs: 4000 },
+    });
+    const res = await handleBrowserPublish({ platform: 'xiaohongshu', text: '发布' });
+    expect(res.success).toBe(true);
+    expect((res.data as Record<string, unknown>)?.published).toBe(true);
+    const verdictBody = managementApi.mock.calls[3][2] as Record<string, unknown>;
+    expect(verdictBody.success_url_markers).toEqual(['published=true']);
   });
 
   // 没人看得见的地方发布 = 一条没人看见的帖子。审批链之所以有意义，就是用户

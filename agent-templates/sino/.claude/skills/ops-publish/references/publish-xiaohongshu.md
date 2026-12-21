@@ -21,7 +21,7 @@
 5. 写文案：标题 / 正文 / 话题逐字取自 `ops/assets/<id>.copy.md`（规则见 `../SKILL.md` 第 5 步与 `copy-consistency.md`）；填完回读。
 6. 过三关（`../SKILL.md` 第 6 步）。
 7. 发布：`hamuna browser publish --platform xiaohongshu --asset-id <assetId> --text "<现场看到的发布按钮文字>"`。**不要用 `browser click` 点发布。**
-8. 回读：从后台首页点进笔记管理页，按标题找到这条、读作品 id，写 `published --platform-work-id … --published-at …`；找不到写 `unverified`。
+8. 回读：从后台首页点进笔记管理页，按标题找到这条、从卡片 `data-impression` 的 `noteTarget.value.noteId` 读作品 id，写 `published --platform-work-id … --published-at …`；找不到写 `unverified`。
 
 ## 已实测记录
 
@@ -34,8 +34,8 @@
 | 标题 / 正文框与上限 | 标题 `input.d-text`（placeholder「填写标题会有更多赞哦」）角标 `0 / 20`；正文 tiptap contenteditable 角标 `0 /1000` | 2026-12-21 |
 | 封面 | **待实测**（页面有「获取封面建议」「编辑」控件） | — |
 | 话题 | **待实测** | — |
-| 发布按钮文字 / 判词 | 按钮文字「发布」「暂存离开」，在 `<xhs-publish-btn>` closed shadow root 内，`browser fields` 可见；判词未实测（`publishVerdict` 缺字段 = 未核实） | 2026-12-21 |
-| 作品管理 / 回读 | 侧栏「笔记管理」→ `/new/note-manager`；作品 id 回读**待实测** | 2026-12-21 |
+| 发布按钮文字 / 判词 | 按钮文字「发布」「暂存离开」，在 `<xhs-publish-btn>` closed shadow root 内，`browser fields` 可见。点「发布」后**没有 toast**，页面跳回 `/publish/publish?source=&published=true`；`publishVerdict.successUrlMarkers = ['published=true']`。失败话术未实测 | 2026-12-21 |
+| 作品管理 / 回读 | 侧栏「笔记管理」→ `/new/note-manager`；卡片 `data-impression` 里 `noteTarget.value.noteId` 是作品 id；刚发完显示「审核中」+ 发布时间 | 2026-12-21 |
 | 自互动入口与按钮 | **待实测**（从首页搜索进作品页，见 `../SKILL.md` 第 9 步） | — |
 
 ## 沉淀（实测走通 / 用户纠偏后必须写回）

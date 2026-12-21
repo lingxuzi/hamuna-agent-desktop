@@ -14,7 +14,7 @@ import { managementApi } from '../utils/management-api-client';
 import { getSessionEngine } from '../session-engine/selector';
 import { recordEmbeddedBrowserOutcome } from '../utils/embedded-browser-quota';
 import { htmlToMarkdown } from './html-to-markdown';
-import { checkPublishCompliance, isOpsWorkspace } from './ops-compliance';
+import { checkPublishCompliance, resolveOpsPublishWorkspace } from './ops-compliance';
 import {
   getSocialPlatformPublishProfile,
   isPlatformPublishHost,
@@ -114,6 +114,8 @@ export interface BrowserActionPayload {
   successPhrases?: string[];
   /** Toast phrases meaning "the platform refused it" (only `publish-verdict`). */
   failurePhrases?: string[];
+  /** URL substrings that, once new after the click, prove a publish landed (only `publish-verdict`). */
+  successUrlMarkers?: string[];
   /** `net`: print one recorded request's body (`--index <n>`). */
   bodyOf?: number;
   /**
@@ -1007,9 +1009,7 @@ async function checkOpsPublishCompliance(
   ).trim();
   const explicitWorkspace =
     typeof payload.workspace === 'string' ? payload.workspace.trim() : '';
-  const opsWorkspace = [sessionWorkspace, explicitWorkspace].find(
-    (workspace) => workspace !== '' && isOpsWorkspace(workspace),
-  );
+  const opsWorkspace = resolveOpsPublishWorkspace(sessionWorkspace, explicitWorkspace);
   if (!opsWorkspace) return null;
 
   const assetId = typeof payload.assetId === 'string' ? payload.assetId.trim() : '';
@@ -1203,6 +1203,9 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
       startUrl: typeof waitData.url === 'string' ? waitData.url : '',
       successPhrases: verdictPhrases ? [...verdictPhrases.successPhrases] : [],
       failurePhrases: verdictPhrases ? [...verdictPhrases.failurePhrases] : [],
+      successUrlMarkers: verdictPhrases?.successUrlMarkers
+        ? [...verdictPhrases.successUrlMarkers]
+        : [],
     },
     PUBLISH_VERDICT_TIMEOUT_MS,
   );
@@ -1222,7 +1225,10 @@ export async function handleBrowserPublish(payload: BrowserActionPayload): Promi
     //
     // 它仍然**不是**发布证明 —— 台账要的是回读作品列表读到作品 id。这个字段
     // 不许用来跳过那一步。
-    published: verdict === 'success' && data.changed === true,
+    // `changed` 只是点击后立刻拍的一张快照，SPA 慢半拍重置页面时它是 false
+    // （小红书 2026-12-21 实测：真发出去了但 changed=false）。判词本身已经由
+    // Rust 轮询过 URL 跳转 / 成功标记 / 平台话术，它说 success 才算数。
+    published: verdict === 'success',
     verdict,
     clickedButSilent,
     toasts: Array.isArray(verdictData.toasts) ? verdictData.toasts : undefined,

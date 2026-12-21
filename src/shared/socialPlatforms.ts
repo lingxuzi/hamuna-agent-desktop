@@ -241,6 +241,11 @@ export interface SocialPlatformSpec {
     successPhrases: readonly string[];
     /** toast / alert 里出现即判失败（平台的拒绝话术）。 */
     failurePhrases: readonly string[];
+    /**
+     * 点完发布后留在 URL 里的成功标记（不是跳去 workListUrl 的平台用，如小红书）。
+     * 命中任意一条且点击前的 URL 里没有 = 发布成功。
+     */
+    successUrlMarkers?: readonly string[];
   };
   /**
    * 创作者后台的评论管理页 —— 读「观众在我们自己作品下面说了什么」。缺 = 未核实。
@@ -354,12 +359,20 @@ export const SOCIAL_PLATFORM_SPECS: readonly SocialPlatformSpec[] = [
       maxImages: 18,
       imageFormats: ['jpg', 'jpeg', 'png', 'webp'],
     },
+    publishVerdict: {
+      // 2026-12-21 真机发布实测：点「发布」后没有 toast，页面跳回发布页并带上
+      // `published=true`（`/publish/publish?source=&published=true`），作品随后出现
+      // 在笔记管理里（审核中）。失败话术还没实测到，不瞎写词表。
+      successPhrases: [],
+      failurePhrases: [],
+      successUrlMarkers: ['published=true'],
+    },
     source:
-      '实测 2026-12-21（真机走通图文发布页、上传 1 张图）：直接 open publishUrl 默认落在' +
+      '实测 2026-12-21（真机走通图文发布全程并回读到作品）：直接 open publishUrl 默认落在' +
       '「上传视频」tab，图文要从 creatorHomeUrl 点「发布图文笔记」卡片进去，落 ' +
       '`/publish/publish?from=homepage&target=image`；workListUrl 从发布页侧栏' +
-      '「笔记管理」点进去核实。上限来自页面计数角标。点「发布」的判词未实测，' +
-      '`publishVerdict` 缺省 = 未核实。',
+      '「笔记管理」点进去核实。上限来自页面计数角标。成功信号是跳回发布页带 ' +
+      '`published=true`（无 toast）；作品 id 从笔记管理卡片的 data-impression 里读 noteId。',
     verifiedAt: '2026-12-21',
   },
   {

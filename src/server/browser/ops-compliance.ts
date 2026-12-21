@@ -41,6 +41,24 @@ export function isOpsWorkspace(workspace: string): boolean {
   return root !== '' && existsSync(join(root, OPS_STATE_RELATIVE_PATH));
 }
 
+/**
+ * 发布合规闸门读哪个工作区的台账。
+ *
+ * 显式 `--workspace` 优先，其次会话工作区；两者都必须是运营工作区（有
+ * `ops/state.json`）才算数。不能让 Agent 靠 `--workspace` 指去空目录绕过闸门：
+ * 那条路径不是运营工作区，会落回会话工作区继续校验。浏览器 profile、autoRun
+ * 开关都是按显式 `--workspace` 选的（`workspaceFor`），闸门必须读同一份台账，
+ * 否则从 CLI 给另一个运营工作区发布会去查会话所在工作区的 plan.json。
+ */
+export function resolveOpsPublishWorkspace(
+  sessionWorkspace: string | undefined,
+  explicitWorkspace: string | undefined,
+  isOps: (workspace: string) => boolean = isOpsWorkspace,
+): string | undefined {
+  const candidates = [explicitWorkspace, sessionWorkspace].map((w) => (w ?? '').trim());
+  return candidates.find((w) => w !== '' && isOps(w));
+}
+
 /** plan.json 的路径；assetId 不是合法 id 时返回 null（不拼路径）。 */
 export function planPathForAsset(workspace: string, assetId: string): string | null {
   if (!ASSET_ID.test(assetId)) return null;

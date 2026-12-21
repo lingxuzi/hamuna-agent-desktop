@@ -7,6 +7,7 @@ import {
   checkPublishCompliance,
   isOpsWorkspace,
   planPathForAsset,
+  resolveOpsPublishWorkspace,
   validatePublishCompliance,
 } from './ops-compliance';
 
@@ -228,6 +229,14 @@ describe('checkPublishCompliance：读工作区', () => {
     mkdirSync(join(ws, 'ops'), { recursive: true });
     writeFileSync(join(ws, 'ops/state.json'), '{}');
     expect(isOpsWorkspace(ws)).toBe(true);
+  });
+
+  it('resolveOpsPublishWorkspace：显式 --workspace 优先，非运营工作区落回会话工作区', () => {
+    const isOps = (ws: string) => ws === 'sino' || ws === 'global-scope';
+    expect(resolveOpsPublishWorkspace('global-scope', 'sino', isOps)).toBe('sino');
+    expect(resolveOpsPublishWorkspace('global-scope', 'empty-dir', isOps)).toBe('global-scope');
+    expect(resolveOpsPublishWorkspace('not-ops', 'also-not-ops', isOps)).toBeUndefined();
+    expect(resolveOpsPublishWorkspace(undefined, 'sino', isOps)).toBe('sino');
   });
 });
 

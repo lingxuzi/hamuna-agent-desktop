@@ -334,6 +334,14 @@ pub struct BrowserRequest {
     /// rejected publish as a posted one.
     #[serde(default)]
     pub failure_phrases: Vec<String>,
+    /// URL substrings that, once new after the click, prove a publish landed.
+    ///
+    /// For platforms that neither navigate to the work list nor toast on
+    /// success, e.g. Xiaohongshu redirects back to `/publish/publish` with
+    /// `published=true`. Same start_url guard as `success_url`: a marker
+    /// already in the pre-click URL proves nothing.
+    #[serde(default)]
+    pub success_url_markers: Vec<String>,
     /// JavaScript expression for `eval`.
     ///
     /// Must be one synchronous expression (the transport wraps it as
@@ -1628,14 +1636,13 @@ fn publish_verdict(navigated: bool, failed: bool, succeeded: bool) -> &'static s
 /// (`start_url` comes from `publish-wait`, read just before clicking). A
 /// navigation entry like 「作品发布」 links straight to the work list, so
 /// "the URL now contains success_url" alone would call that a publish.
-fn publish_navigated(url: &str, success_url: &str, start_url: &str) -> bool {
-    if success_url.is_empty() || !url.contains(success_url) {
-        return false;
-    }
-    if !start_url.is_empty() && start_url.contains(success_url) {
-        return false;
-    }
-    true
+fn publish_navigated(url: &str, success_url: &str, start_url: &str, markers: &[String]) -> bool {
+    let fresh = |needle: &str| {
+        !needle.is_empty()
+            && url.contains(needle)
+            && (start_url.is_empty() || !start_url.contains(needle))
+    };
+    fresh(success_url) || markers.iter().any(|m| fresh(m))
 }
 
 /// `POST /api/browser/publish-verdict` — read what the page says after a
@@ -1687,7 +1694,12 @@ pub async fn browser_publish_verdict_handler(
             // counting as a publish. Stale toasts are already filtered out by
             // `publish_verdict_script` (it drops anything in the pre-click
             // baseline snapshot).
-            let navigated = publish_navigated(&url, &input.success_url, &input.start_url);
+            let navigated = publish_navigated(
+                &url,
+                &input.success_url,
+                &input.start_url,
+                &input.success_url_markers,
+            );
             let joined = toasts.join(" | ");
             let failed = !input.failure_phrases.is_empty()
                 && input
@@ -3302,11 +3314,13 @@ mod tests {
             "https://creator.douyin.com/creator-micro/content/manage",
             "/content/manage",
             "https://creator.douyin.com/creator-micro/content/upload",
+            &[],
         ));
         assert!(publish_navigated(
             "https://creator.douyin.com/creator-micro/content/manage",
             "/content/manage",
             "",
+            &[],
         ));
         // Already on the work list before the click: being there now says
         // nothing (2026-12-20: a clicked nav link「作品发布」landed here and
@@ -3315,13 +3329,31 @@ mod tests {
             "https://creator.douyin.com/creator-micro/content/manage",
             "/content/manage",
             "https://creator.douyin.com/creator-micro/content/manage",
+            &[],
         ));
         assert!(!publish_navigated(
             "https://creator.douyin.com/creator-micro/content/upload",
             "/content/manage",
             "https://creator.douyin.com/creator-micro/content/upload",
+            &[],
         ));
-        assert!(!publish_navigated("https://example.com", "", ""));
+        assert!(!publish_navigated("https://example.com", "", "", &[]));
+        // Xiaohongshu: redirect back to the publish page with `published=true`
+        // (2026-12-21 real publish — no toast, no work-list jump).
+        let markers = vec!["published=true".to_string()];
+        assert!(publish_navigated(
+            "https://creator.xiaohongshu.com/publish/publish?source=&published=true",
+            "https://creator.xiaohongshu.com/new/note-manager",
+            "https://creator.xiaohongshu.com/publish/publish?from=homepage&target=image",
+            &markers,
+        ));
+        // Same URL already had the marker before the click → not evidence.
+        assert!(!publish_navigated(
+            "https://creator.xiaohongshu.com/publish/publish?source=&published=true",
+            "",
+            "https://creator.xiaohongshu.com/publish/publish?source=&published=true",
+            &markers,
+        ));
     }
 
     /// The click verdict must distinguish "nothing changed" from "could not
