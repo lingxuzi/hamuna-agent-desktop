@@ -154,6 +154,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 剧本创作工作室 | `ops-produce` / `script-writing-studio` | **G46** 短剧创作 workflow 与 script-writing-studio 全能力未进模板，`video_aigc` 没有必调的剧本 / 分镜 skill（旧 `aigc-video` / `creative-aigc` / `omniailab-ai-director` 已删） | ✅ 已闭合（2026-12-18，整包迁移 + 00 workflow + video_aigc 必调） |
 | 横切 · 爆款视频分镜与模板 | `ops-benchmark-analysis` / `video-storyboard` / `ops-topic` / `ops-produce` | **G47** 对标爆款拆解靠旧 `frames.mjs`，没有 0.1s 精度分镜与可校验时间轴；拆解结论随 7 天 TTL 清掉，沉淀不成可复刻模板，下游选题/制作接不上 | ✅ 已闭合（2026-12-19，`video-storyboard` 随包移植 + `ops/templates/video/` 耐久模板 + topic/produce 消费；契约测试绿，真片未验） |
 | 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） |
+| 横切 · 模板升级同步 | `src-tauri/src/workspace_files/template_sync.rs` / `.claude/skills` / `CLAUDE.md` / `HEARTBEAT.md` | **G150** `user_modified` 冻结让升级到不了已被改过的 `CLAUDE.md` / `HEARTBEAT.md` / `.claude/skills/**`：工作区副本一旦被用户或工作区 Agent 编辑，后续每次升级都被跳过，新旧 SOP 永远停在旧版 | ✅ 已闭合（2026-12-21，非 `userOwned` 模板文件一律收敛 + 覆盖前按内容 hash 备份；工作区独有经验先回灌模板） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -5490,3 +5491,20 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 365 passed。
 
 **残留**：规则为 SOP 层约束，平台 / 工具本身不会替 Agent 强制调用 `AskUserQuestion`；其余 ops-* skill 的「问人」措辞未逐条改写成「用 AskUserQuestion」，靠 CLAUDE.md 全局规则覆盖。
+
+### G150 · 模板升级必须完整同步 skills / CLAUDE.md / HEARTBEAT.md ✅ 已闭合（2026-12-21）
+
+**用户原话**：「sino 中 skills需要完整同步还有CLAUDE.md还有HEARTBEAT.md」。
+
+**为什么**：`template_sync.rs` 原来的 `user_modified` 规则是「工作区副本被改过就归用户，从此不再由 App 管」。这条规则看起来保护用户，实际后果是升级到不了用户的 SOP：工作区里的 `CLAUDE.md`、`HEARTBEAT.md`、`.claude/skills/**`、`.claude/rules/01-IDENTITY.md` / `02-SOUL.md` / `05-OPS.md` 一旦被用户或工作区里的 Agent 编辑过一次（哪怕只是加了一句实测笔记），后续每次升级 template_sync 都把它记进 `user_modified` 并跳过 —— 新版规则、修好的脚本、新 skill 全部卡在旧副本外面，用户以为升级了其实没变。`userOwned`（`.gitignore` / `03-USER.md` / `04-MEMORY.md` / `memory/` / `ops/`）才是「归用户」的边界。
+
+**改法**：
+- `src-tauri/src/workspace_files/template_sync.rs`：去掉 `Some(current)` 分支的 `user_touched` 冻结；凡不在 `userOwned` 里的模板文件，缺失就补、陈旧就覆盖、被编辑过也照样覆盖成模板版本。`user_modified` 字段保留，含义收窄为「工作区路径是目录 / 软链接，或退役文件无法证明是我方发的」—— 不覆盖也不删除。
+- `backup_existing` 的备份文件名改为 `<rel_path>.<sha256前8位>.bak`，并跳过已存在的同 hash 备份：否则下一次升级会把上一次捕获的用户编辑覆盖掉，备份等于没有。
+- 测试 `keeps_a_file_the_user_edited_after_we_wrote_it` 换成 `overwrites_a_template_owned_file_the_user_edited_and_backs_it_up`：验证模板前进 v2、工作区被改 `mine` → 覆盖成 v2、备份里有 `mine`；模板再到 v3 → 仍收敛且 v1 备份不被覆盖。
+- 强同步会覆盖本机两个 builtin 工作区（`~/.hamuna/projects/sino`、`/home/hmcz/图片/pangpang`）里工作区独有的经验，先把它们回灌 `agent-templates/sino/`（模板是单一源），再合入强同步：`ops-review/references/scan-comments.mjs` 的 `pathToFileURL(process.argv[1])` 中文路径守卫（手拼 `file://` 在含中文的工作区路径下永不相等，脚本 exit 0 却什么都不做）；`ops-review/references/platform-metrics.md` 小红书 2026-12-14 实测（端点 B 结构、`内容分析` 端点 / 字段映射 / DOM 数字顺序警告）；`.claude/rules/02-SOUL.md` 2026-12-19 例外句「用户说的状态也只是线索」。
+- 不收进模板：工作区 `publish-douyin.md` 里 2026-12-20 的抖音图文实测段落到模板（G89 / G101 已定平台固定形态禁止抖音图文，模板只留能力记录，不接执行配方）；工作区旧版 `scoring-and-benchmarks.md` 比模板落后（模板已改「头部组」口径），以模板为准。
+
+**测试**：`cargo test --manifest-path src-tauri/Cargo.toml --lib workspace_files::template_sync` → 18 passed；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/sino-scan-comments.unit.test.ts` → 391 passed（`sino-template-references` 新增 G150 describe 钉住三处回灌；`sino-scan-comments` 新增含中文路径目录实跑脚本的回归测试）。
+
+**残留**：用户 / Agent 对模板文件的下一次就地编辑仍会在下一次升级被覆盖（旧副本在 `~/.hamuna/template-backups/<workspace-key>/` 留底）；想让改动永久生效必须回写 `agent-templates/sino/` 并按路线图落条目。说明：本机工作区里 2026-12-20 抖音图文实测记录会随本次强同步从 `~/.hamuna/projects/sino` 移除（备份留底）。

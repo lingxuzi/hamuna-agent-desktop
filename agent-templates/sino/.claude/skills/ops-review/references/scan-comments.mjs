@@ -36,6 +36,7 @@
 // 输出：stdout 只有 JSON。
 
 import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 
 import { classifyIntents, opsModelFromArgs } from './classify.mjs';
 
@@ -362,6 +363,8 @@ async function main() {
 }
 
 // 只在被当脚本跑时读 stdin；作为模块 import 时（测试）不执行。
-if (import.meta.url === `file://${process.argv[1]}`) {
+// 用 pathToFileURL 而不是手拼 `file://`：工作区路径含中文时 import.meta.url 是百分号编码的，
+// 手拼的 argv[1] 不是，两者永不相等 —— 脚本会 exit 0 却什么都不做。
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => die(String(e && e.message ? e.message : e)));
 }

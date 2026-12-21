@@ -298,13 +298,72 @@ hamuna browser net --match '<端点关键字>'
 - 页面：`https://creator.xiaohongshu.com/new/home`
 - 端点 A：`GET /api/galaxy/creator/home/personal_info`（`fans_count`）
 - 端点 B：`GET /api/galaxy/v2/creator/note/user/posted?tab=0&page=<N>`
-- 状态：**未实测（2026-12-01）**
+- 状态：**实测 2026-12-14**
 
 笔记：`view_count`→`--views`、`likes`→`--likes`、`comments_count`→`--comments`、
 `collected_count`→`--saves`、`shared_count`→`--shares`。
 
 ⚠️ 需 `x-s` / `x-t` 签名头，由页面自带的 `window._webmsxyw` 生成。
 我们**不实现签名**，只读页面已经发出的那份。
+
+**端点 B 的实测结构（2026-12-14）**：`data.notes[]`，每条带
+`id`（作品 id）/ `display_title` / `time`（`YYYY-MM-DD HH:mm`）/ `view_count` /
+`likes` / `comments_count` / `collected_count` / `shared_count` / `tab_status` /
+`visible_time`（秒）/ `xsec_token`。作品 id 不在链接里，在 DOM 的
+`.note-card[data-impression]` 属性里（`noteTarget.value.noteId`）。
+
+⚠️ **作品列表页的 DOM 数字顺序是 观看 | 评论 | 点赞 | 收藏 | 分享**，跟直觉不一样
+（12-14 实测：水槽那条 DOM 显示 `44 0 1 2 2`，接口是 likes 1 / comments 0）。
+**读精确值一律读接口，不抠 DOM。**
+
+### 小红书 · 内容分析（逐条曝光与停留）—— 复盘取数走这里
+
+- 页面：创作后台首页 → 左侧「数据看板」→ 展开 →「内容分析」
+  （URL `https://creator.xiaohongshu.com/statistics/data-analysis`，由点击到达，不是拼出来的）
+- 端点 A：`GET /api/galaxy/creator/datacenter/permission/query`
+- 端点 B：`GET /api/galaxy/creator/datacenter/note/analyze/list?post_begin_time=<ms>&post_end_time=<ms>&type=0&page_size=10&page_num=1`
+- 状态：**实测 2026-12-14**
+
+**端点 A 是权限开关，先读它**：`status: 2` + `display_more_data: 1` = 数据权限已开通。
+没开通时（`status` 不是 2）内容分析页给不出曝光分项，笔记列表页仍能给观看数 ——
+这时候**不许拿观看数冒充曝光**。
+
+**端点 B 的字段映射（`data.note_infos[]`）**：
+
+| 字段 | 对应复盘字段 | 口径 |
+|---|---|---|
+| `imp_count` | `--impressions` | **曝光量**（平台把这条推出去多少次） |
+| `read_count` | `--views` | 阅读 / 观看数（小红书是观看数，不是播放） |
+| `like_count` | `--likes` | |
+| `fav_count` | `--saves` | 收藏 |
+| `comment_count` | `--comments` | |
+| `share_count` | `--shares` | |
+| `increase_fans_count` | `--followers` | **这条内容带来的涨粉**（不是账号总粉丝） |
+| `coverClickRate` | —（脚本自己算 `ctrPct`） | 平台给的封面点击率，0–1 小数（0.074 = 7.4%）。分母跟 `read_count / imp_count` 不完全一致，以平台这个为准 |
+| `view_time_avg` | — | 平均浏览时长（秒）。**图文没有完播率**，这个不是完播率 |
+| `audit_status` | — | 1 = 已过审 |
+| `post_time` / `update_time` / `user_update_time` | — | 毫秒时间戳（发布 / 数据更新时间 / 内容更新时间） |
+| `danmaku_count` | — | 弹幕，小红书恒 0 |
+
+**没有的字段**：曝光以外的曝光分项（封面曝光、页内曝光）平台不给；
+**单条完播率平台不给**，`--completionRate` 一律不传。
+
+`post_begin_time` / `post_end_time` 默认是最近 30 天；`total` 给符合条件的笔记总数。
+翻页靠页面自己发请求（`page_num` +1），一次一页 10 条。
+
+**怎么走到这一页**（`click --text` 认不出侧边栏，那些是 div 不是 button）：
+
+```bash
+hamuna browser open "https://creator.xiaohongshu.com/new/home"
+# 左侧「数据看板」要先点开子菜单；browser click --text 认不出 span/div，
+# 用 eval 触发页面自己的点击（同一套路由，页面自己跳）：
+#   [...document.querySelectorAll('.d-menu-item__title')].find(e=>e.textContent.trim()==='内容分析').closest('.d-menu-item').click()
+hamuna browser status                                    # 落到 /statistics/data-analysis
+hamuna browser net --match "permission/query" --index 0  # 先确认权限
+hamuna browser net --match "note/analyze/list" --index 0  # 逐条数据
+```
+
+⚠️ `browser net` 的记录住在页面内存里，**导航一次就全丢**：先 open → 等加载完 → 再 net。
 
 ### 头条 / 百家号
 

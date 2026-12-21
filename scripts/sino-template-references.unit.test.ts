@@ -5446,3 +5446,25 @@ describe('G147 bench-find 从「关键词搜达人」改为「搜爆款作品 �
     expect(cliSkill).toContain('{ rawWorks, belowLikes, authors, inspected, sellers, followerRange }');
   });
 });
+
+describe('G150 强同步前回灌的工作区独有经验（2026-12-21）', () => {
+  it('scan-comments.mjs 入口守卫按 pathToFileURL 比较，含中文路径也会执行', () => {
+    const src = readFileSync(join(SKILLS_ROOT, 'ops-review/references/scan-comments.mjs'), 'utf8');
+    expect(src).toContain("import { pathToFileURL } from 'node:url';");
+    expect(src).toContain('if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {');
+    expect(src).not.toContain('if (import.meta.url === `file://${process.argv[1]}`) {');
+  });
+
+  it('platform-metrics 小红书标记实测并记下内容分析端点与 DOM 顺序警告', () => {
+    const pm = readFileSync(join(SKILLS_ROOT, 'ops-review/references/platform-metrics.md'), 'utf8');
+    expect(pm).toContain('### 小红书 · 内容分析（逐条曝光与停留）');
+    expect(pm).toContain('端点 B：`GET /api/galaxy/creator/datacenter/note/analyze/list?post_begin_time=<ms>&post_end_time=<ms>&type=0&page_size=10&page_num=1`');
+    expect(pm).toContain('作品列表页的 DOM 数字顺序是 观看 | 评论 | 点赞 | 收藏 | 分享');
+    expect(pm).toContain('- 状态：**实测 2026-12-14**');
+  });
+
+  it('02-SOUL 收录「用户说的状态也只是线索」', () => {
+    const soul = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/02-SOUL.md'), 'utf8');
+    expect(soul).toContain('**用户说的状态也只是线索。**（2026-12-19）');
+  });
+});

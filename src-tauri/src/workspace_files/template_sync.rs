@@ -22,10 +22,13 @@
 //!   lists the paths the user (or the agent living in the workspace) owns:
 //!   profile sheets, journals, the ledger. Those are never written here.
 //! - **Per-workspace state records what we wrote.** Each file we write is
-//!   remembered by content hash, so a file the user edited since is
-//!   recognised as theirs and left alone from then on.
+//!   remembered by content hash, so a retired file can be proven ours (the
+//!   removal channel) without relying on the file name alone.
 //! - **Everything else converges**: missing files are added, stale files are
-//!   refreshed.
+//!   refreshed — even if the workspace copy was edited. `userOwned` is the
+//!   *only* boundary: `CLAUDE.md`, `HEARTBEAT.md` and `.claude/skills/**` are
+//!   the template's contract, and an upgrade must reach them. The old copy is
+//!   backed up under `~/.hamuna/template-backups/` before being replaced.
 //! - **What the template retired is removed.** The manifest lists those
 //!   retirements explicitly, and the same rule governs all of them: we only
 //!   remove what we can *prove* we shipped. A workspace copy whose bytes
@@ -183,9 +186,10 @@ impl TemplateManifest {
 struct TemplateFileState {
     /// sha256 of the content we last wrote.
     hash: String,
-    /// The user changed the file after we wrote it — the app stops managing
-    /// it from then on. Without this flag a user edit would be indistinguishable
-    /// from "the template moved on", and the next converge would undo it.
+    /// The workspace path is a directory / symlink instead of a regular file
+    /// (or a retired path we could not prove we shipped): never overwritten and
+    /// never deleted. Content edits do NOT set this — template-owned files
+    /// converge regardless and the replaced copy is backed up.
     #[serde(default)]
     user_modified: bool,
 }
@@ -338,10 +342,21 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 /// feature has no state file, so "stale template" and "user edit" look the
 /// same). The backup is the difference between "your edit is gone" and "your
 /// edit is one directory away".
+///
+/// The file name carries a content-hash suffix so a later upgrade does not
+/// clobber an earlier backup — otherwise a user edit captured on upgrade N is
+/// silently overwritten by the template version captured on upgrade N+1.
+/// Identical copies are not rewritten (no mtime churn).
 fn backup_existing(state_root: &Path, workspace: &Path, rel_path: &str) {
     let dir = backup_dir(state_root, workspace);
     let source = workspace.join(rel_path);
-    let target = dir.join(rel_path);
+    let Ok(hash) = hash_file(&source) else {
+        return;
+    };
+    let target = dir.join(format!("{}.{}.bak", rel_path, &hash[..8]));
+    if target.exists() {
+        return;
+    }
     if let Some(parent) = target.parent() {
         if let Err(e) = fs::create_dir_all(parent) {
             ulog_warn!(
@@ -597,8 +612,9 @@ fn retire_line_in_file(
 /// Converge `workspace` onto `template_dir`.
 ///
 /// Safe to call repeatedly: files already identical to the template are left
-/// alone, files the user owns are never written, and files the user edited
-/// after we wrote them are left alone from then on.
+/// alone, files the user owns (`userOwned`) are never written, and every other
+/// template-owned file converges onto the template — an edited copy is backed
+/// up under `state_root` before being replaced.
 pub fn sync_template_files(
     workspace: &Path,
     template_dir: &Path,
@@ -693,35 +709,13 @@ fn sync_template_files_with_state_root(
                     },
                 );
             }
-            Some(current) => {
-                let prior = previous.files.get(&rel_path);
-                let user_touched = match prior {
-                    Some(state) if state.user_modified => true,
-                    // We wrote it, and the workspace still holds what we wrote:
-                    // only the template moved on.
-                    Some(state) if state.hash == current => false,
-                    // We wrote it, and the workspace differs from what we
-                    // wrote: the user changed it.
-                    Some(_) => true,
-                    // No record at all: a workspace created before this feature
-                    // existed. "Stale template" and "hand-edited" look the same
-                    // from here, so back the old copy up and take the
-                    // template's version — the backup is what makes that safe.
-                    None => false,
-                };
-
-                if user_touched {
-                    report.user_modified.push(rel_path.clone());
-                    files.insert(
-                        rel_path,
-                        TemplateFileState {
-                            hash: current,
-                            user_modified: true,
-                        },
-                    );
-                    continue;
-                }
-
+            Some(_) => {
+                // Template-owned path (not in `userOwned`): the template is the
+                // contract, so an upgrade must reach it even if the workspace
+                // copy was edited by the user or by the agent living there.
+                // `userOwned` is the boundary for things that belong to the
+                // user; everything else (CLAUDE.md, HEARTBEAT.md, skills) must
+                // converge. Keep the replaced copy under template-backups.
                 backup_existing(state_root, workspace, &rel_path);
                 install_template_file(&source, &target)?;
                 report.updated.push(rel_path.clone());
@@ -1064,7 +1058,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_a_file_the_user_edited_after_we_wrote_it() {
+    fn overwrites_a_template_owned_file_the_user_edited_and_backs_it_up() {
         let tmp = tempfile::tempdir().unwrap();
         let state_root = tmp.path().join("state");
         let template_dir = tmp.path().join("template");
@@ -1077,29 +1071,44 @@ mod tests {
         // First converge: the workspace matches the template.
         sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
 
-        // The template moves on, and so does the user.
+        // The template moves on, and the workspace copy was edited (by the user
+        // or by the agent writing its findings into the skill file). The
+        // template is the contract: still converge, but keep the old copy.
         write(&template_dir.join("CLAUDE.md"), "v2");
         write(&workspace.join("CLAUDE.md"), "mine");
 
         let report =
             sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
 
-        assert_eq!(report.user_modified, vec!["CLAUDE.md"]);
-        assert!(report.updated.is_empty());
+        assert_eq!(report.updated, vec!["CLAUDE.md"]);
+        assert!(report.user_modified.is_empty());
         assert_eq!(
             fs::read_to_string(workspace.join("CLAUDE.md")).unwrap(),
-            "mine"
+            "v2"
         );
+        let backups: Vec<PathBuf> = fs::read_dir(backup_dir(&state_root, &workspace))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("CLAUDE.md.") && name.ends_with(".bak"))
+            })
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read_to_string(&backups[0]).unwrap(), "mine");
 
-        // And it stays the user's from then on, even if the template moves again.
+        // Later template revisions keep converging — and do not clobber the
+        // backup that captured the user's edit.
         write(&template_dir.join("CLAUDE.md"), "v3");
         let report =
             sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
-        assert_eq!(report.user_modified, vec!["CLAUDE.md"]);
+        assert_eq!(report.updated, vec!["CLAUDE.md"]);
         assert_eq!(
             fs::read_to_string(workspace.join("CLAUDE.md")).unwrap(),
-            "mine"
+            "v3"
         );
+        assert_eq!(fs::read_to_string(&backups[0]).unwrap(), "mine");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -279,5 +279,32 @@ describe('classifyIntent 的边界', () => {
     } else {
       expect(intents(comments)).toEqual([expected]);
     }
+  });
+});
+
+describe('入口守卫：工作区路径含中文时脚本仍会执行', () => {
+  // 曾经的 bug：入口判断写 `import.meta.url === \`file://${process.argv[1]}\``。
+  // 工作区路径含中文时 import.meta.url 是百分号编码的，argv[1] 不是 —— 两者永不相等，
+  // 脚本 exit 0 却什么都不做（stdout 空，下游把「没评论」当真结论）。
+  it('脚本放在含中文的目录里也能解析输入并输出 JSON', () => {
+    const referencesDir = resolve(
+      process.cwd(),
+      'agent-templates/sino/.claude/skills/ops-review/references',
+    );
+    const chineseDir = join(tmp, '中文工作区路径', 'references');
+    mkdirSync(chineseDir, { recursive: true });
+    for (const name of ['scan-comments.mjs', 'classify.mjs', 'classify-model.mjs']) {
+      copyFileSync(join(referencesDir, name), join(chineseDir, name));
+    }
+    const script = join(chineseDir, 'scan-comments.mjs');
+    const body = bodyFile('chinese-path.json', {
+      comments: [{ cid: 'x1', user: { nickname: 'u' }, text: '这个多少钱' }],
+    });
+    const out = execFileSync(
+      process.execPath,
+      [script, '--platform', 'douyin', '--file', body],
+      { encoding: 'utf8' },
+    );
+    expect(JSON.parse(out).comments.map((c: ScanComment) => c.id)).toEqual(['x1']);
   });
 });
