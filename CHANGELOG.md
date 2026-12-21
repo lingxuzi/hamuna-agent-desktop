@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `meta.json::dependencies`（CDN 依赖）落地。此前 iframe 的 CSP 是 `default-src 'none'`，作者**没有任何办法**加载 fabric / monaco / chart.js —— 只能手写进 HTML 然后被静默拦掉，这是"能力存在但没有生产者"的另一种形态。宿主按声明注入 `<script defer>` / `<link rel=stylesheet>`，并**只对声明过的 host** 放宽 `script-src` / `style-src`。放宽粒度是按 host 而非 `https:`：后者等于允许从任意域加载二级脚本，一次 CDN 投毒就升级成任意代码执行；`connect-src` 恒不放开（依赖是加载期资源，不是通道）。
 - 新增 `specs/tech_docs/miniapp_architecture.md`：记录能力按 owner 分流的路由、权限的双重判定、路径前缀 glob 语义、`ai` 与 `agent` 的分工与安全边界。
 - `TurnOwner` 提升到 `src/shared/sessionCompletion.ts` 作为单一真源。此前该结构在 shared 与 server 各有一份内联字面量，加一个 `kind` 时 TS 只会在其中一份上报错，另一份静默保持旧联合类型。
+- Sino 模板升级改为完整同步：模板归属文件（`CLAUDE.md` / `HEARTBEAT.md` / `.claude/skills/**` / `.claude/rules/`）升级必覆盖，只有 `userOwned`（`.gitignore`、`03-USER.md`、`04-MEMORY.md`、`memory/`、`ops/`）归用户；覆盖前按内容 hash 备份到 `~/.hamuna/template-backups/`。旧版 `user_modified` 冻结会让工作区副本被改过一次后永久收不到新规则、新 skill 与脚本修复。
+- 随包 Agent 模板在构建 / 开发前自动重新暂存（`prepare_agent_templates.mjs` 前置进 `beforeDevCommand` / `beforeBuildCommand`），升级包不再打进上一轮手工暂存的旧模板。
+- Sino 运营新增合规关与机器自检门：七平台违规规范同源覆盖选题 / 制作前 / 发布后，`hamuna browser publish` 服务端强检 `plan.json` 合规结论，Agent 新建选题与素材置 `ready` 必须先过 `selfcheck.mjs` 与 Rust store 校验（反常识四项、前 2 秒四问、同质取证带各平台结果链接、自我批判四问、去 AI 味门）；新增每月规则来源回读任务 `sino-rule-check`。
+- Sino 运营 SOP：冷启动询问清单收为唯一权威并在每次会话开始时检测初始化完整性（新登录平台增量补齐，不重问已答画像）；向用户确认统一用 `AskUserQuestion`（一次最多 3 题）；方向写回前先多轮 grilling 消歧；`bench-find` 改为先搜爆款作品再顺作者找对标账号；图文走 `baoyu-xhs-images`、封面走 `baoyu-cover-image`，出图固定走媒体中心 `hamuna vc`。
+- 通用设置新增「Claude Code 系统预设」开关（默认开启）；`hamuna browser` 沉淀并复用网页操作规则，失效后自动重新探索覆盖；`hamuna vc` 提交生成前按模型参数表校验 `--param`（未知参数不再静默丢弃）；`hamuna media --help` 补齐。
 
 ### Fixed
 - 流式回答中途遇到 `API Error: Connection lost mid-response` 时自动退避重试（1s / 3s / 8s），不再直接把残缺回答当终态失败；已执行过工具的 turn 不重放。自动压缩期间遇到同样错误只显示「将自动重试」提示，不再把 `agentError` 标成终态错误。
@@ -49,6 +54,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 消息文本里裸 `.mp4` 远程 URL（如 "1. 开场：https://…/video_xxx.mp4"）被预处理转成 `![url](url)` 后按图片渲染成裂图——`MarkdownImg` 改为按扩展名分类，视频 URL 渲染 `<video controls>`（本地视频路径已支持，远程补上）。
 - Windows/WebView2 下 widget 视频不能播放：沙箱 iframe 的 meta CSP 会与**父页面 CSP 取交集**，而父 CSP `media-src` 缺 `data:` 和 `https:` 通配（`img-src` 有）——本地 data: 视频和远程 https 视频全被交集拦掉（macOS WebKit 只认 meta CSP 所以正常）。父 CSP `media-src` 对齐 `img-src` 补上两个源。
 - Widget 本地视频从 base64 data: URL 改为**流式播放**（用户报"对话区域太卡"）：大视频 base64 膨胀 ~33% 且整段塞进 postMessage 会卡渲染线程——改为 finalize 时把本地 `<img>`/`<video>` src 重写为 `hamuna://widget-media/<绝对路径>`（Windows 为 `http://hamuna.localhost/...`），Rust `attachment_protocol` 新增 `widget-media` 路由**支持 HTTP Range 请求（206 Partial Content）**，WebView 渐进缓冲/可拖动进度条，HTML 里不再有巨型 base64。路径经 `validate_external_open_path`（canonicalize + home/tmp 前缀）校验 + 媒体扩展名白名单（防 AI 生成 HTML 任意读文件）；浏览器 dev 模式无 `hamuna://` 协议，保留 base64 fallback。沙箱 CSP `img-src`/`media-src` 补 `hamuna:` + `http://hamuna.localhost`。
+- 小红书图文发布真机走通：浏览器动作字段完整转发、closed shadow root 可见，发布判词不再被导航链接与旧 toast 误判为 `success`。
+- 开发启动时重建 `hamuna` CLI，避免 `~/.hamuna/bin/hamuna` 停在旧版本。
+- 上游 Bridge headers 超时由 90s 降为 60s，缩短上游挂死时每次重试的等待（60s 仍在历史实测最大 TTFB 之上）。
+- Sino `ops-review` 评论区解析脚本入口守卫在含中文的工作区路径下失效（`import.meta.url` 百分号编码与手拼 `file://` 永不相等，脚本 exit 0 却无输出）；同时回灌小红书内容分析实测端点与 DOM 数字顺序警告。
 
 ### Changed
 - **移除 lemo-opuscar，视频渲染改由随 App 带的 `huashu-art-motion` 承担。** lemo 的插件、SKILL、风格库（CC-BY-NC-4.0）与三档语音配方全部下线；它留下的「按需下载运行时」基础设施保留，载荷重组为一个通用的**媒体运行时**（`~/.hamuna/runtimes/media/<version>/`，压缩后约 380MB，设置 → 媒体运行时 下载一次）。不随安装包分发的原因没变：载荷把 NSIS 安装包推过 2GB，而 `makensis` 是 32 位进程，Windows 打包直接 `mmapping file is out of range` 失败。下载走 Rust（代理感知、流式 sha256 校验、tar 逐条拒路径逃逸、原子 rename 发布），校验根是仓库内的 `src/shared/media-runtime.json`；venv 由 sidecar 在下完后离线构建。许可证结论随之改变：huashu-art-motion 是 MIT，sino 原先「商业内容用 lemo 即侵权」的门禁不再成立，商业 / 非商业的分流保留，但理由换成「代码渲染交不出真实产品画面」。
