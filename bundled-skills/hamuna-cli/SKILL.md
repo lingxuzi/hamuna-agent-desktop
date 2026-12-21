@@ -976,6 +976,8 @@ hamuna browser script --rule douyin:publish-note --param title="新标题" --par
 
 **所有 `hamuna browser` 调用（单步命令、`script` 的每一步、`bench-find`）都会在每个操作后按类型随机停顿**：导航 2–5s、点击/输入 0.3–0.9s、读页 0.6–1.6s、滚动 0.4–1.1s。等页面优先用 `waitForSelector` / `waitForURL`，别靠这段停顿。
 
+**批量只读采集加 `--fast`**：跳过拟人停顿（导航 0.12–0.2s、点击 20–50ms、读页 5–15ms、滚动 10–30ms），`bench-find` / `profile-works` 的滚动一次滚到位，一次搜索从 2 分钟级压到十几秒。`--fast` 只给只读采集用；`browser publish`、投票、互动这类面向平台的写动作**不要**加。
+
 单步调试 / 一次性动作仍可用下面的原子命令：
 
 ```bash
@@ -1076,6 +1078,17 @@ hamuna browser download "<上面的 URL>" --output hamuna_files/temp/benchv/clip
 - **会弹审批**（与 `image-data` 同类：新发起外部请求 + 写工作区）。
 - 长视频按 5 分钟总超时算；超时是失败，不是部分成功。
 
+**读一个主页的近期作品（`profile-works`，只读）：**
+
+```bash
+hamuna browser profile-works <profileUrl> --platform douyin --limit 30 --fast --json
+```
+
+一条命令完成「打开主页 → 滚动到够条数 → 读 DOM 卡 → 推发布时间 → 算均赞和中位数」，
+替代 Agent 自己拼 `open` / `scroll` / `eval` 多轮命令；内部固定走快速采集节奏。输出
+`works[]`（`id` / `title` / `likes` / `publishedAt`）+ `avgLikes` / `medianLikes`。
+`--platform` 默认 `douyin`，小红书传 `xiaohongshu`；`--limit` 默认 30。**只读，不写台账。**
+
 **搜索对标账号（`bench-find`，支持抖音 / 小红书，`--platform` 默认 `douyin`）：**
 
 **搜索对标账号必须用 `bench-find`**，不许用平台搜索页 / 榜单 / 公开搜索 / 手开主页
@@ -1087,13 +1100,16 @@ hamuna browser bench-find "露营" --platform xiaohongshu --workspace <本工作
 hamuna browser bench-find "露营" --top-fans 5 --min-followers 500000 --min-likes 1000 --json
 
 # 找同量级号：按自己当前粉丝数给区间（示例：自己 8,000 粉 → 4,000–24,000）
-hamuna browser bench-find "露营" --top-fans 20 --min-followers 4000 --max-followers 24000 --target-followers 8000 --sample-size 30 --workspace <本工作区>
+hamuna browser bench-find "露营" --top-fans 20 --min-followers 4000 --max-followers 24000 --target-followers 8000 --sample-size 30 --fast --workspace <本工作区>
 ```
+
+`--fast` 跳过每个动作后的拟人停顿，实测把一次搜索从 2 分钟级压到十几秒（只读采集专用）。
 
 跑一遍「搜达人 → 粉丝 topN → 逐个开主页 → 算最近 10 条点赞均值」，输出候选表：粉丝数、
 实际算进均值的条数、点赞均值、过没过、主页 URL。**只读，不写台账** ——
 候选要人点头才 `hamuna ops add benchmark --source agent`。
 
+- **开主页前先预筛。** 搜索页达人卡的简介会解析进 `bio`；简介命中卖家 / 中转 / 招商信号（中转、批发、代充、招商、加微信、卡密、低价等）的卡先剔掉，粉丝已知且落在 `--min-followers`–`--max-followers` 区间外的卡也先剔掉，再取 topN。`--json` 的 `filtered` 给出 `{ raw, sellers, followerRange }`；卖家占原始卡一半以上说明关键词偏商品词，应换人群处境 / 场景词重搜。候选表每行带简介，便于五维相似卡判断。
 - **数据全部来自渲染后的 DOM**（`browser eval` 的结构化读取，见「读取页面数据」）。
   不调平台接口，所以没有接口限流、不需要签名。读的是工作区 profile 里的登录态
   渲染出来的页面 —— 这正是「无人值守采集」能成立的原因。

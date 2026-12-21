@@ -2510,7 +2510,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // (G137) to the store gate. Without it an installed CLI cannot create a topic
 // as the Agent, because the store rejects any Agent topic create without a
 // passing check file.
-const CLI_VERSION: &str = "109";
+const CLI_VERSION: &str = "110";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2897,7 +2897,9 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // by the self-check gate; `hamuna-cli` documents it.
 // 143: G138 follow-up — each sample also carries `title` / `copy` /
 // `commentFeedback` so the link is checkable against the topic.
-const SYSTEM_SKILLS_VERSION: &str = "143";
+// 144: G139 — `--fast` collection pacing, `profile-works`, bench-find
+// seller/bio prefilter, and comment-clue click steps.
+const SYSTEM_SKILLS_VERSION: &str = "144";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at

@@ -153,7 +153,10 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
         // flag's value, where `truthyCliFlag` would read "300" as false and
         // silently downgrade the command to a wheel scroll.
         key === 'drag' ||
-        key === 'rollback'
+        key === 'rollback' ||
+        // 批量采集（bench-find / profile-works / 评论扫描）跳过拟人停顿。
+        // 发布、投票、互动这类面向平台的写动作仍然走默认节奏。
+        key === 'fast'
       ) {
         flags[camelCase(key)] = key === 'create-attached'
           ? parseInlineBooleanFlag(key, inlineValue)
@@ -698,7 +701,7 @@ async function callApi(route: string, body: Record<string, unknown> = {}): Promi
     // 所有 CLI 浏览器调用都在这里统一停顿：单步命令、browser script 的每一步、
     // bench-find 的内部调用都必须经过 callApi，不能各自决定要不要等。
     const action = browserActionForRoute(route);
-    if (action) await sleep(humanPauseMs(action));
+    if (action) await sleep(cliFastMode ? fastPauseMs(action) : humanPauseMs(action));
   }
 }
 
@@ -3374,6 +3377,8 @@ export interface BenchCandidate {
   profileUrl: string;
   followerCount: number | null;
   totalFavorited: number | null;
+  /** 搜索页卡片上的简介（开主页前的预筛依据，也帮人判断方向）。 */
+  bio: string;
   /** 实际算进均值的作品条数；少于要求的 10 条说明这个号作品还不够老（或没加载全）。 */
   sampleSize: number;
   /** 最近 N 条作品的点赞均值；没读到作品时为 null（未知 ≠ 0）。 */
@@ -3462,6 +3467,7 @@ export function judgeCandidate(
     userId: string;
     followerCount: number | null;
     totalFavorited: number | null;
+    bio?: string;
     sampleSize: number;
     avgLikes: number | null;
     worksScanned: number;
@@ -3490,6 +3496,7 @@ export function judgeCandidate(
   const platform = base.platform ?? 'douyin';
   return {
     ...base,
+    bio: base.bio ?? '',
     platform,
     profileUrl: benchProfileUrl(platform, base.userId),
     passesFollowers,
@@ -3529,6 +3536,7 @@ function printBenchCandidates(
         `近 ${row.sampleSize} 条均赞 ${fmtCount(row.avgLikes)}`,
     );
     console.log(`    ${row.profileUrl}`);
+    if (row.bio) console.log(`    简介：${row.bio.slice(0, 80)}`);
     if (!row.passes) console.log(`    ${row.note}`);
   }
   const passed = sorted.filter((r) => r.passes).length;
@@ -3630,6 +3638,31 @@ export interface SearchUserCard {
   nickname: string;
   followerCount: number | null;
   totalFavorited: number | null;
+  /** 达人卡上的简介；搜索页就给，用来在开主页前剔掉卖家和跑偏方向。 */
+  bio: string;
+}
+
+/**
+ * 达人卡是不是卖货/中转/招商类账号。确定性规则而不是让模型猜：
+ * 采集阶段只做「明显不是内容号」的粗筛，剩余候选仍要人看 bio 和作品。
+ */
+const SELLER_BIO_PATTERN = /(api\s*中转|中转\s*api|接口中转|中转站|批发|代发|源头|代充|开票|招代理|招商|加盟|代理|加微|加v|加微信|vx|v信|微信号|卡密|对公|出售|供货|接码|号商|渠道|返利|折扣|低价|特价|充值|出售|旗舰店|专营店)/i;
+
+export function isSellerCard(card: Pick<SearchUserCard, 'nickname' | 'bio'>): boolean {
+  return SELLER_BIO_PATTERN.test(`${card.nickname}\n${card.bio}`);
+}
+
+/** 从达人卡文字行里抽出不属于昵称/统计行的简介文本。 */
+function extractBio(lines: string[], nickname: string): string {
+  const out: string[] = [];
+  for (const raw of lines) {
+    const text = raw.trim();
+    if (!text || text === nickname) continue;
+    if (/获赞|粉丝|抖音号|小红书号/.test(text)) continue;
+    if (out.includes(text)) continue;
+    out.push(text);
+  }
+  return out.join(' ').slice(0, 240);
 }
 
 /**
@@ -3656,11 +3689,13 @@ export function userCardFromLines(userId: string, lines: string[]): SearchUserCa
     nickname = text;
     break;
   }
+  const finalNick = nickname || '(unnamed)';
   return {
     userId,
-    nickname: nickname || '(unnamed)',
+    nickname: finalNick,
     followerCount: stats ? parseCount(stats[2]!) : null,
     totalFavorited: stats ? parseCount(stats[1]!) : null,
+    bio: extractBio(lines, finalNick),
   };
 }
 
@@ -3698,11 +3733,13 @@ export function xhsUserCardFromLines(userId: string, lines: string[]): SearchUse
     nickname = text;
     break;
   }
+  const finalNick = nickname || '(unnamed)';
   return {
     userId,
-    nickname: nickname || '(unnamed)',
+    nickname: finalNick,
     followerCount: followers ? parseCount(followers[1]!) : null,
     totalFavorited: favorited ? parseCount(favorited[1]!) : null,
+    bio: extractBio(lines, finalNick),
   };
 }
 
@@ -3721,6 +3758,21 @@ export function humanPauseMs(action: BrowserActionKind, random = Math.random): n
   const [minMs, maxMs] = HUMAN_ACTION_PAUSE_MS[action];
   return Math.round(minMs + random() * (maxMs - minMs));
 }
+
+/** 采集模式下的最短间隔：只防止同一帧里连发，不模拟人手速度。 */
+export const FAST_ACTION_PAUSE_MS: Record<BrowserActionKind, readonly [number, number]> = {
+  navigate: [120, 200],
+  click: [20, 50],
+  eval: [5, 15],
+  scroll: [10, 30],
+};
+
+export function fastPauseMs(action: BrowserActionKind, random = Math.random): number {
+  const [minMs, maxMs] = FAST_ACTION_PAUSE_MS[action];
+  return Math.round(minMs + random() * (maxMs - minMs));
+}
+
+let cliFastMode = false;
 
 const BROWSER_ROUTE_ACTION: Record<string, BrowserActionKind> = {
   navigate: 'navigate',
@@ -3773,7 +3825,9 @@ async function humanScroll(
   let remaining = totalPx;
   let moved = false;
   while (remaining > 0) {
-    const step = Math.min(remaining, 200 + Math.round(Math.random() * 300));
+    const step = cliFastMode
+      ? remaining
+      : Math.min(remaining, 200 + Math.round(Math.random() * 300));
     const res = await callApi('browser/scroll', { ...base, delta: step });
     if (!res.success) return { ok: false, atBottom: false, moved };
     const data = (res.data ?? {}) as Record<string, unknown>;
@@ -4071,6 +4125,15 @@ async function captureProfilePages(
   let walkedToEnd = false;
   let rounds = 0;
 
+  // 主页是客户端渲染的：navigate 返回时 DOM 常常还是空的。快速模式下 eval 只等
+  // 几毫秒，直接进循环会被 profileWalkDecision 判成 stalled（实测 0 条作品）。
+  // 先轮询到第一批作品卡出现（最多 4s），慢模式第一轮就命中，不增加等待。
+  for (let wait = 0; wait < 20; wait += 1) {
+    const first = await evalInPage(base, benchProfileCardQuery(platform));
+    if (cardsFromEval(first, platform).length > 0) break;
+    await sleep(200);
+  }
+
   for (let round = 0; round < PROFILE_MAX_ROUNDS; round += 1) {
     rounds = round + 1;
     let learnedAnything = false;
@@ -4095,6 +4158,7 @@ async function captureProfilePages(
         item = {
           aweme_id: card.awemeId,
           create_time: created,
+          title: card.title,
           statistics: card.likes === null ? {} : { digg_count: card.likes },
         };
       } else {
@@ -4102,6 +4166,7 @@ async function captureProfilePages(
         // DOM 顺序就是时间顺序（置顶已剔除），不做假时间排序。
         item = {
           note_id: card.awemeId,
+          title: card.title,
           statistics: card.likes === null ? {} : { digg_count: card.likes },
         };
       }
@@ -4207,13 +4272,38 @@ async function runBenchFind(
   }
   // 结果卡片是客户端渲染的，导航返回时 DOM 还可能是空的。轮询到出现达人卡为止。
   let users: SearchUserCard[] = [];
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < 40; i += 1) {
     users = usersFromEval(await evalInPage(base, benchSearchUserQuery(platform)), platform);
     if (users.length > 0) break;
+    // 快速模式下 eval 几乎不等，页面没渲染完就连查全是空；补一个短间隔。
+    if (cliFastMode) await sleep(200);
   }
 
-  const pool = pickTopByFollowers(users, gates.topFans, gates.maxFollowers, gates.targetFollowers);
+  // 开主页前先做确定性预筛：卖家/中转/招商号不占 topN 名额，粉丝已知且落在区间外
+  // 的也先剔掉。之前靠「粉丝 topN」直接开主页，商品词搜出来的中转商把内容号全挤掉了。
+  const sellers = users.filter((u) => isSellerCard(u));
+  const contentUsers = users.filter((u) => !isSellerCard(u));
+  const inRangeUsers = contentUsers.filter((u) => {
+    if (u.followerCount === null) return true;
+    if (u.followerCount < gates.minFollowers) return false;
+    if (gates.maxFollowers > 0 && u.followerCount > gates.maxFollowers) return false;
+    return true;
+  });
+  const filtered = {
+    raw: users.length,
+    sellers: sellers.length,
+    followerRange: contentUsers.length - inRangeUsers.length,
+  };
+  const pool = pickTopByFollowers(inRangeUsers, gates.topFans, gates.maxFollowers, gates.targetFollowers);
   if (!pool.length) {
+    if (users.length > 0) {
+      console.error(
+        `Error: 搜索页找到 ${users.length} 个达人，但预筛后没有候选` +
+          `（卖家/中转/招商 ${filtered.sellers}，粉丝区间外 ${filtered.followerRange}）。` +
+          '放宽 --min-followers / --max-followers 或换关键词再试。',
+      );
+      return { success: false, error: 'NO_CANDIDATES_AFTER_FILTER' };
+    }
     // 没达人不等于「这个词没有人」：没登录 / 验证码 / 页面还没渲染都会是空。
     // 措辞要让下一轮 Agent 区分「未知」和「没有」。
     console.error(
@@ -4223,17 +4313,23 @@ async function runBenchFind(
     );
     return { success: false, error: 'NO_CANDIDATES' };
   }
+  if (sellers.length > 0 && sellers.length * 2 >= users.length && !jsonMode) {
+    console.error(
+      `Warning: 搜索页 ${users.length} 张达人卡里有 ${sellers.length} 张是卖家/中转/招商号，` +
+        '说明关键词偏向商品词。换成人群处境/场景词（如「大模型评测」「白嫖AI」）再搜通常能找到内容号。',
+    );
+  }
 
   if (!jsonMode) {
-    console.log(`关键词「${keyword}」→ 粉丝 top${gates.topFans}：`);
+    console.log(`关键词「${keyword}」→ 粉丝 top${gates.topFans}（原始 ${filtered.raw}，卖家 ${filtered.sellers}，粉丝区间外 ${filtered.followerRange}）：`);
     for (const p of pool) console.log(`  ${p.nickname}  粉丝 ${fmtCount(p.followerCount)}`);
     console.log('');
   }
 
   const rows: BenchCandidate[] = [];
   for (const [index, p] of pool.entries()) {
-    // 每个主页之间停一会儿：连续开 3 个主页的节奏对真人来说太快，也是限流的主因。
-    if (index > 0) await humanPause(1500, 3200);
+    // 每个主页之间停一会儿：默认节奏模拟人手；--fast 只留最短间隔。
+    if (index > 0) await (cliFastMode ? humanPause(80, 180) : humanPause(1500, 3200));
     const profileUrl = benchProfileUrl(platform, p.userId);
     const nav = await callApi('browser/navigate', { ...base, url: profileUrl });
     if (!nav.success) {
@@ -4255,6 +4351,7 @@ async function runBenchFind(
           userId: p.userId,
           followerCount: p.followerCount,
           totalFavorited: p.totalFavorited,
+          bio: p.bio,
           // 没读到作品 = 未知（`avgLikes: null` / sampleSize 0），不是「点赞为 0」。
           sampleSize: summary.sampleSize,
           avgLikes: summary.avgLikes,
@@ -4272,6 +4369,7 @@ async function runBenchFind(
         platform,
         keyword,
         gates,
+        filtered,
         note:
           platform === 'xiaohongshu'
             ? '点赞均值是唯一可算的热度；小红书作品卡只给点赞数，收藏/评论不进均值。'
@@ -4282,7 +4380,84 @@ async function runBenchFind(
   }
 
   printBenchCandidates(rows, benchGateLine(gates, platform));
-  return { success: true, data: { candidates: rows } };
+  return { success: true, data: { candidates: rows, filtered } };
+}
+
+
+/**
+ * `hamuna browser profile-works`：一次命令完成「打开主页 → 滚到够条数 → 读 DOM 卡 →
+ * 推发布时间 → 算均赞和中位数」。替代 Agent 自己拼 open/scroll/eval 多轮命令。
+ * 只读、内部固定走快速采集节奏。
+ */
+async function runProfileWorks(
+  body: Record<string, unknown>,
+  jsonMode: boolean,
+): Promise<Record<string, unknown>> {
+  const url = String(body.url ?? '').trim();
+  const platform: BenchPlatformId =
+    typeof body.platform === 'string' && isBenchPlatform(body.platform) ? body.platform : 'douyin';
+  const limit = Math.max(1, Number(body.limit ?? 30));
+  const base: Record<string, unknown> = {};
+  if (typeof body.sessionId === 'string') base.sessionId = body.sessionId;
+  if (typeof body.workspace === 'string') base.workspace = body.workspace;
+
+  const prevFast = cliFastMode;
+  cliFastMode = true;
+  try {
+    const nav = await callApi('browser/navigate', { ...base, url });
+    if (!nav.success) {
+      console.error(`Error: 打不开主页 — ${String(nav.error ?? 'unknown error')}`);
+      return { success: false, error: 'PROFILE_UNREACHABLE' };
+    }
+    const walked = await captureProfilePages(base, limit, platform);
+    const ordered =
+      platform === 'douyin'
+        ? [...walked.items].sort((a, b) => Number(b.create_time) - Number(a.create_time))
+        : walked.items;
+    const works = ordered.slice(0, limit).map((item) => {
+      const stats = (item.statistics ?? {}) as Record<string, unknown>;
+      const likes = typeof stats.digg_count === 'number' ? stats.digg_count : null;
+      const created = typeof item.create_time === 'number' ? item.create_time : null;
+      return {
+        id: String(item.aweme_id ?? item.note_id ?? ''),
+        title: String(item.title ?? ''),
+        likes,
+        ...(created !== null
+          ? { publishedAt: new Date(created * 1000).toISOString(), publishedSec: created }
+          : {}),
+      };
+    });
+    const summary = summarizeRecentLikes(ordered, limit);
+    const likes = works.map((w) => w.likes).filter((n): n is number => typeof n === 'number').sort((a, b) => a - b);
+    const medianLikes =
+      likes.length === 0
+        ? null
+        : likes.length % 2 === 1
+          ? likes[(likes.length - 1) / 2]!
+          : Math.round((likes[likes.length / 2 - 1]! + likes[likes.length / 2]!) / 2);
+    const data = {
+      platform,
+      url,
+      rounds: walked.rounds,
+      sampleSize: summary.sampleSize,
+      avgLikes: summary.avgLikes,
+      medianLikes,
+      works,
+    };
+    if (!jsonMode) {
+      console.log(`主页 ${url}`);
+      console.log(
+        `读到 ${works.length} 条作品（算均值 ${summary.sampleSize} 条）：均赞 ${fmtCount(summary.avgLikes)}，中位 ${fmtCount(medianLikes)}`,
+      );
+      for (const w of works) {
+        const when = w.publishedAt ? w.publishedAt.slice(0, 10) : '—';
+        console.log(`  ${when}  ${fmtCount(w.likes)}  ${w.title.slice(0, 40)}  (${w.id})`);
+      }
+    }
+    return { success: true, data };
+  } finally {
+    cliFastMode = prevFast;
+  }
 }
 
 function printMcpOAuth(data: Record<string, unknown>): void {
@@ -5357,6 +5532,7 @@ function printOpsWriteResult(
 
 async function main(): Promise<void> {
   const { positional, flags } = parseArgs(rawArgs);
+  cliFastMode = flags.fast === true;
   const jsonMode = !!flags.json;
 
   // Top-level help (no args, or bare --help)
@@ -5462,6 +5638,13 @@ async function main(): Promise<void> {
     // 必须在 callApi 之前拦住，否则会打到不存在的 /api/admin/browser/bench-find。
     if (group === 'browser' && action === 'bench-find') {
       result = await runBenchFind(body, jsonMode);
+      if (jsonMode) console.log(JSON.stringify(result, null, 2));
+      if (!result.success) process.exit(1);
+      return;
+    }
+
+    if (group === 'browser' && action === 'profile-works') {
+      result = await runProfileWorks(body, jsonMode);
       if (jsonMode) console.log(JSON.stringify(result, null, 2));
       if (!result.success) process.exit(1);
       return;
@@ -5905,6 +6088,9 @@ export function buildRoute(group: string, action: string, rest: string[]): strin
   // buildRoute，这里返回一个显式标记，任何走到这里的分支都说明拦漏了。
   if (group === 'browser' && action === 'bench-find') {
     return 'browser/bench-find';
+  }
+  if (group === 'browser' && action === 'profile-works') {
+    return 'browser/profile-works';
   }
   // `browser script` 同上：脚本在 CLI 进程里跑，多次调 browser/*，没有单条路由。
   if (group === 'browser' && action === 'script') {
@@ -6836,6 +7022,35 @@ export function buildRequestBody(
     if (action === 'status' || action === 'state' || action === 'list') {
       return base;
     }
+    if (action === 'profile-works') {
+      const url = (typeof flags.url === 'string' ? flags.url : rest[0] ?? '').trim();
+      if (!url) {
+        console.error('Error: browser profile-works requires a profile URL.');
+        console.error('  Usage: hamuna browser profile-works <profileUrl> [--platform douyin|xiaohongshu] [--limit 30] --json');
+        process.exit(2);
+      }
+      const platform = typeof flags.platform === 'string' ? flags.platform.trim() : 'douyin';
+      if (!isBenchPlatform(platform)) {
+        console.error(
+          `Error: browser profile-works --platform must be one of: ${BENCH_PLATFORMS.join(', ')}.`,
+        );
+        process.exit(2);
+      }
+      const rawLimit = flags.limit;
+      let limit = 30;
+      if (rawLimit !== undefined) {
+        if (typeof rawLimit !== 'string' && typeof rawLimit !== 'number') {
+          console.error('Error: browser profile-works --limit needs a number.');
+          process.exit(2);
+        }
+        limit = Number(rawLimit);
+        if (!Number.isFinite(limit) || limit < 1) {
+          console.error('Error: browser profile-works --limit must be a number >= 1.');
+          process.exit(2);
+        }
+      }
+      return { ...base, url, platform, limit };
+    }
     // `bench-find` 是 CLI 侧编排的复合动词（搜达人 → 逐个开主页 → 算三条件），
     // 没有对应的 Rust 单次调用。body 只带编排参数，`runBenchFind` 自己发多个
     // browser/{navigate,net}。
@@ -6888,6 +7103,7 @@ export function buildRequestBody(
         // 样本 0 条算不出均值 → 每个号都会被判「未知」；至少 1 条。
         sampleSize: num('sampleSize', 10, 1),
         topFans: num('topFans', 3, 1),
+        ...(flags.fast === true ? { fast: true } : {}),
       };
     }
     if (action === 'tabs') {

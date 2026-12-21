@@ -38,6 +38,13 @@
 显示时，`close` 就会为它保留整个浏览器 —— 连当前这条 `www.douyin.com` 也一起关不掉。
 **要让 Agent 能关，用户得先收起采集器板。**
 
+## 2026-12-21 作品详情 modal 评论区默认收起（评论线索采集）
+
+- 从主页点作品封面进入 `?modal_id=…` 后，评论区默认不展开，页面也不会发 `comment/list`。
+- 必须再点 `[data-e2e="feed-comment-icon"]`（页面可能有多个，点第一个即可）→ 弹出「全部评论」面板 → 页面发出 `aweme/v1/web/comment/list/`。
+- 取响应体：`hamuna browser net --match comment/list --index 0 --json > /tmp/c0.json`，喂 `scan-comments.mjs --platform douyin --file /tmp/c0.json`。
+- 采集完 `hamuna browser close`。
+
 ## 待补
 
 - 公开作品页的首页搜索入口（新帖进索引要一段时间，还没在搜索结果里点到过）。

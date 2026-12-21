@@ -1818,7 +1818,7 @@ describe('hamuna CLI browser bench-find', () => {
     expect(end).toBeGreaterThan(start);
     const callApi = source.slice(start, end);
     expect(callApi).toContain('const action = browserActionForRoute(route);');
-    expect(callApi).toContain('if (action) await sleep(humanPauseMs(action));');
+    expect(callApi).toContain('await sleep(cliFastMode ? fastPauseMs(action) : humanPauseMs(action));');
 
     expect(browserActionForRoute('ops/read')).toBeNull();
     expect(browserActionForRoute('browser/navigate')).toBe('navigate');

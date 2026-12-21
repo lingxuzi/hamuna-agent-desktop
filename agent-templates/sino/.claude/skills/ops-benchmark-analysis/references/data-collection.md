@@ -35,6 +35,18 @@ hamuna browser read                          # 把当前页读成 markdown
   像「这号没作品」；而且 `browser net` 只留最近 40 条请求，页面的心跳 / 埋点会把它挤出环形
   缓冲。所以作品列表、点赞数、发布日期一律读渲染后的 DOM：
 
+**首选复合命令**（一条命令完成打开主页、滚动、读卡、推发布时间、算均赞和中位数）：
+
+```bash
+hamuna browser profile-works <benchmark.profileUrl> --platform douyin --limit 30 --fast --json
+```
+
+`--platform` 默认 `douyin`，小红书传 `xiaohongshu`；`--limit` 是要读的最近作品数（默认 30）。
+输出 `works[]`（`id` / `title` / `likes` / `publishedAt`）+ `avgLikes` / `medianLikes`。
+它内部固定走快速采集节奏，一条命令代替下面三步，只读、不写台账。需要单条精确互动数时再点开作品页读 `aweme/detail`。
+
+需要自己分步读时仍可走原子命令：
+
 ```bash
 hamuna browser open <benchmark.profileUrl>   # 进作者主页（台账记录 / bench-find 结果）
 hamuna browser scroll --down 10              # 触发懒加载，一次约 +10 张卡片

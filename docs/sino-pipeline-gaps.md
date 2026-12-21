@@ -50,9 +50,9 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 起号打法 | `ops-direction` / `ops-topic` / `ops-produce` / `ops-publish` | **G36** 起号期打法散在各文件、缺 60/25/15 配比与置顶策略；对标门槛（≥100 万）与产品新标准（10–100 万）冲突 | ✅ 已闭合（2026-12-11，新增 `launch-standard.md` 为唯一规范，全段对齐；`bench-find` 默认值待代码对齐） |
 | 横切 · 模板升级触达 | `template_sync.rs` / `lib.rs` / `start_tab_sidecar` | **G37** 升级后模板规范只在新会话启动时才收敛；fallback 启动路径不收敛；失败静默；sweep 与启动无并发锁 | ✅ 已闭合（2026-12-11，启动期 sweep + 全部入口收敛 + 工作区锁 + 失败日志；真升级包未验） |
 | 横切 · 对标认知层 | `ops-benchmark-analysis` | **G38** 对标只拆「他做了什么、效果如何」，没有「他相信什么」——爆款诀窍只学动作学不到 | 🚧 G38（2026-12-11，文档 + 契约测试 + 真跑一轮已落：拆 88.3 万粉号，18 条正文，落 5 条 rule；口播未转写、`data-collection.md` 深链禁令待收窄） |
-| 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落，真机字段名未验） |
+| 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落；2026-12-21 真机验过抖音 `comment/list` + 小红书 `comment/page` 解析，见 G139） |
 | 横切 · 对标爆款采集 | `ops-benchmark-analysis` | **G39** 对标只有账号级参照系，没有作品级的「他最近哪几条真的爆了」；爆款判据写死相对倍数，用户改不了；只有拆解没有文案分析 | 🚧 G39（2026-12-12，`hits` 集合 + `viralThreshold` 设置 + `copy-analysis.md` + 面板「爆款」页已落；真采集未跑） |
-| 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；2026-12-16 搜索对标账号收口为 `bench-find` 唯一入口；真跑未验；标题候选等 H9b 闭合） |
+| 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；2026-12-16 搜索对标账号收口为 `bench-find` 唯一入口；2026-12-21 抖音/小红书真跑已验证 `--fast` + 卖家预筛，见 G139；标题候选等 H9b 闭合） |
 | 横切 · 对标封面规范 | `ops-benchmark-analysis` / `ops-produce` | **G43** 拆解对标账号只拆账号规律和单条封面特征，没有沉淀成可复用的账号级封面设计规范 | 🚧 G43（2026-12-17，文档 + 契约测试已落；封面拆解真跑已验，produce 读取未验） |
 | 横切 · 平台形态口径 | `src/shared/ops.ts` / `OpsForms` / `ops-produce` | **G49** 平台能做什么形态只按平台能力判，Sino 的内容口径（各平台只做哪一档）没落点；知乎图文与三平台视频在规格里缺失 | ✅ 已闭合（2026-12-19，`OPS_PLATFORM_FORMS` + `allowedFormsForPlatform` + 面板过滤 + 文档同步；测试绿） |
 | 横切 · 冷启动向导 | `OpsWizard` / `Chat` / `ops*wizard` i18n | **G50** 冷启动向导要求人预填方向与物料；关闭向导后不会自动开始初始化对话 | ✅ 已闭合（2026-12-19，向导只剩登录；确认关闭即自动派工引导 03-USER.md 与方向初始化） |
@@ -143,7 +143,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `src/cli/hamuna.ts` / `ops-topic/SKILL.md` / `ops-produce/SKILL.md` / `quality-gate.md` / `ai-flavor-gate.md` / `05-OPS.md` / `bundled-skills/hamuna-cli/SKILL.md` | **G137** 选题与内容制作都没有自检门：五道硬门、自我批判、同质取证、去 AI 味门（≥45/50）、综合质量闸（≥35/50）只写在 prompt 里，忘跑 / 没过 / 过了又改文案机器看不见。选题新建落盘 `ops/topics/<slug>.check.json`（`--selfcheck-file`，Rust store 对 Agent 建题强制校验）；制作结论落 plan.json `selfCheck.plan` / `selfCheck.ready`（去 AI 味 + 质量 + 平台规格二值项），Agent 首次置 `ready` 时 Rust store 校验 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready` 全 pass 与时间规则；`selfcheck.mjs --stage topic\|plan\|ready` 与 Rust 两份实现共用 fixture cross-check。人 / `OpsActor::User` 豁免，存量不回溯。✅ 已闭合（2026-12-20），详见文末 G137 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-topic/SKILL.md` / `scripts/fixtures/sino-selfcheck/cases.json` | **G138** 同质取证只填 `queries` + `verdict` + `searchedAt`，没有任何真实结果落点 —— Agent 写个 `unique` 就能过差异化门，事后无法复查搜过什么、平台上有几条同类 | ✅ 已闭合（2026-12-21，`similarity.samples` 每个列出的平台至少一条 http(s) 结果链接，每条带对应 `title` / `copy` / `commentFeedback`；JS 脚本与 Rust store 同规则 + 8 条反例 fixture；文档同步） |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
-| 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；真账号数据未验） |
+| 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；2026-12-21 抖音/小红书真账号数据验过区间预筛与 `filtered` 输出，见 G139） |
 | 横切 · 公众号编排 | `ops-produce` / `ops-publish` | **G44** 公众号缺内容规范与排版转换；草稿 / 群发 / 回读链路和「草稿已建」状态没有落点 | 🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真后台未验） |
 | 横切 · 公众号风格蒸馏 | `ops-benchmark-analysis` / `ops-produce` | **G45** 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ G45（2026-12-18，探针 + 蒸馏规范 + `--style` 已落；真实公众号链接已验证） |
 | 横切 · 剧本创作工作室 | `ops-produce` / `script-writing-studio` | **G46** 短剧创作 workflow 与 script-writing-studio 全能力未进模板，`video_aigc` 没有必调的剧本 / 分镜 skill（旧 `aigc-video` / `creative-aigc` / `omniailab-ai-director` 已删） | ✅ 已闭合（2026-12-18，整包迁移 + 00 workflow + video_aigc 必调） |
@@ -5275,3 +5275,25 @@ video-canvas 的四处静默失败点不许被写松、
 - `src-tauri/src/commands.rs`：`SYSTEM_SKILLS_VERSION` 141→142（samples）→143（三字段，并更新 `system_skills_tests` 断言）；`src/shared/systemSkills.ts` 常量同步 143。
 
 **残留**：`samples` 只验形状（http(s)、平台覆盖、三字段非空），不抓页面确认链接可达 / 标题文案评论真是页面上那些；同质搜索本身仍靠 Agent 用 `hamuna browser search` 手动做，没有专用查重工具；存量选题 check.json 不回溯重验。
+### G139 · 对标 / 爆款拆解 / 评论线索提速与 bench-find 关键词预筛 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「实跑一下 对标账户查找，近期爆款内容拆解，评论线索搜寻功能， 目前感觉整体时间偏长，希望压缩90%的时间达到同样的效果。尤其是对标账户查找，关键词拆分经常不准确，导致找到的对标账号和方向偏差较大」。
+
+**为什么**：
+- 耗时大头不是页面加载，是 `callApi` 在每个 `browser/*` 路由后强制注入拟人停顿（navigate 2–5s、click 0.3–0.9s、eval 0.6–1.6s、scroll 0.4–1.1s），加上 `humanScroll` 把 1400px 拆成 4–5 次小滚动、主页之间 `humanPause(1.5–3.2s)`。改前实测抖音 112s、小红书 277s。
+- 关键词偏商品词时（「大模型API免费」「免费API」），搜索结果被 API 中转商 / 卖家霸屏，按粉丝 topN 直接开主页会把内容号全部挤掉；旧代码也没有输出简介，Agent 看不出候选是卖家。
+- 拆解与评论采集原本要 Agent 自己拼 open/scroll/eval/net 多条命令，每条都叠拟人停顿。
+- 快速模式的第一个坑：eval 停顿压到 5–15ms 后，SPA 还没渲染完就被读成空，bench-find 返回 0 条作品、搜索页报「没有解析到达人」。修法是渲染就绪轮询（搜索页 40×200ms、主页先等首批作品卡最多 4s），不是固定大 sleep。
+
+**落点**：
+- `src/cli/hamuna.ts`：`--fast`（`FAST_ACTION_PAUSE_MS` navigate 120–200ms / click 20–50ms / eval 5–15ms / scroll 10–30ms；`humanScroll` fast 一步滚完；主页间 80–180ms）；搜索 / 主页渲染就绪轮询；`SearchUserCard` 增加 `bio`（`extractBio`），`isSellerCard` 按昵称+简介识别卖家/中转/招商号，开主页前预筛卖家与粉丝区间并输出 `filtered`（raw/sellers/followerRange）；`NO_CANDIDATES_AFTER_FILTER` 区分「搜索页解析不到人」与「解析到但被预筛清空」；候选 JSON/人读输出带 `bio`；新增 `browser profile-works` 复合命令（打开主页 → 滚够 → 推发布时间 → 均赞/中位数，内部固定快速节奏）。
+- `src/cli/hamuna.unit.test.ts`：callApi 静态断言改为快速/默认两态；208 tests 通过。
+- 文档：`ops-benchmark/SKILL.md`（商品词不算本质词、卖家过半换人群处境/场景词、`--fast` 采集专用、预筛输出）；`ops-benchmark-analysis/references/data-collection.md`（首选 `profile-works`）；`ops-review/SKILL.md`（抖音评论默认收起、`feed-comment-icon` 第一个图标、`net` 40 条缓冲、`--index 0`、小红书 `xsec_token` + 自动发 `comment/page`）；`memory/topics/douyin.md`；`bundled-skills/hamuna-cli/SKILL.md`。
+- `src-tauri/src/commands.rs`：`CLI_VERSION` 109→110、`SYSTEM_SKILLS_VERSION` 143→144；`src/shared/systemSkills.ts` 同步 144；模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区。
+- 真跑（2026-12-21，Linux Tauri dev，抖音/小红书登录态）：
+  - 抖音 `bench-find "大模型评测" --fast` 15.8s（改前 112s，-86%）；`大模型测评` 17.4s；`AI工具测评` 预筛后候选超区间被清空（4.4s，正确报 `NO_CANDIDATES_AFTER_FILTER`）。
+  - 小红书 `bench-find "AI工具推荐" --fast` 33.5s（改前 277s，-88%）；`大模型测评` 26.9s；`大模型测评` 找到 179 万粉 / 142 万粉内容号，`AI工具推荐` 找到 1.7 万粉号且门槛全过。
+  - `profile-works` 抖音 3.9s / 小红书 4.0s，输出 works、均赞、中位数。
+  - 评论线索：抖音主页点作品进 `?modal_id=…` → 点 `feed-comment-icon`（第一个）→ `net --match comment/list --index 0` → `scan-comments.mjs` 解析 13 条保留 1 条；小红书点 `xsec_token` 链接进详情页自动发 `comment/page` → `scan-comments.mjs` 正确识别 price 意图。采完 `browser close`。
+
+**残留**：`--fast` 压缩的是采集等待，不是页面加载本身，单次搜索仍需 15–35s（主要是打开搜索页 + 3 个主页）；面向平台的写动作（publish / 投票 / 互动）仍保持默认拟人节奏；小红书候选卡简介只读到「笔记・N」，没读到真正 bio；抖音搜索词噪音（「大模型评测」命中汽车模型 / 玩具模型）靠 Agent 按文档换人群处境词，不是代码能完全拦；`profile-works` 抖音卡标题偶发取成账号名，待后续看 DOM 行序。

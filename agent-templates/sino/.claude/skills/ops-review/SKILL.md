@@ -357,6 +357,7 @@ hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
    在详情页重新读点赞数。**详情页的 DOM 比列表页全**，评论总数也只在这里有；要精确互动数就读页面自己取回的 `aweme/detail` 响应（`browser net --match 'aweme/detail'` 的 `statistics`，要登录态），DOM 上的仍是约数。
    **不许拿作品 id 拼 `/video/<id>` 直接 open** —— 拼出来的地址进不了登录态下的详情页，
    评论接口也不会发，采到的空结果会被当成「这条没人评论」。
+   **抖音的评论区默认收起**：点封面进入 `?modal_id=…` 后，还要再点一次 `[data-e2e="feed-comment-icon"]`（页面上可能有多个，点第一个）才会弹出「全部评论」面板并发出 `aweme/v1/web/comment/list/` 请求。`browser click --selector` 若返回「page did not change」，改用 `browser eval` 点第一个图标（`document.querySelectorAll('[data-e2e="feed-comment-icon"]')[0].click()`），确认页面出现「留下你的精彩评论」后再 `browser net`。`net` 的缓冲只保留最近 40 条请求，点开后要立刻抓，隔太久 `comment/list` 会被挤出缓冲。**小红书必须点带 `xsec_token` 的搜索 / 详情链接**（`a[href*="xsec_token"]`）；拿 `/explore/<id>` 无 token 直开是 404，不会发评论接口；小红书进详情页评论接口会自动发，不用再点。
 3. **算倍数取 top N，再下拉读评论。** 对 detail 页拿到的数算相对倍数，取前 `benchmarkWorks`
    条，下拉评论区读前 `commentsPerWork` 条。
 
@@ -378,7 +379,10 @@ hamuna ops settings --json > /tmp/ops-settings.json
 MODEL="<providerId>/<model>"
 HINTS="<clueHints 原文>"
 
-hamuna browser net --match comment --index 0 --json > /tmp/c0.json
+# 抖音：先在详情页点 [data-e2e="feed-comment-icon"] 打开评论区，再取 comment/list 响应
+hamuna browser net --match comment/list --index 0 --json > /tmp/c0.json
+# 小红书：点带 xsec_token 的链接进详情页，评论接口是 sns/web/v2/comment/page
+hamuna browser net --match comment/page --index 0 --json > /tmp/c0.json
 hamuna browser net --match comment --index 1 --json > /tmp/c1.json   # 滚动加载会发多次
 node .claude/skills/ops-review/references/scan-comments.mjs \
   --platform douyin --model "$MODEL" --hints "$HINTS" \
