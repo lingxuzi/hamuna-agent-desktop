@@ -45,6 +45,7 @@ describe('Agent 对用户交互的对话活人感（2026-12-21）', () => {
   it('默认 SOUL / mino 模板 / sino 模板各自有对用户交互的活人感段落', () => {
     const defaultSoul = read('src/shared/default-soul.md');
     expect(defaultSoul).toContain('## Interaction');
+    expect(defaultSoul).toContain('「对话活人感」');
     expect(defaultSoul).toContain('Never invent experience, data, tool output, or memories.');
     expect(defaultSoul).toContain('Short is fine; refusing, stalling, going silent, or giving half an answer is not.');
 
@@ -52,12 +53,17 @@ describe('Agent 对用户交互的对话活人感（2026-12-21）', () => {
     expect(minoSoul).toContain('## Human-Feel Rules (every conversation)');
     expect(minoSoul).toContain('Sound like you, not an assistant template.');
     expect(minoSoul).toContain('Short is fine; cold is not.');
-    expect(minoSoul).toContain('嘴角勾起一抹');
+    // 活人感十条只留一份在 global.md，SOUL 只指向它，不重复抄禁词表
+    expect(minoSoul).toContain('「对话活人感」');
+    expect(minoSoul).not.toContain('嘴角勾起一抹');
 
     const sinoSoul = read('agent-templates/sino/.claude/rules/02-SOUL.md');
     expect(sinoSoul).toContain('## 活人感（和用户对话时）');
     expect(sinoSoul).toContain('不借着活人感摆烂');
     expect(sinoSoul).toContain('给观众看的内容产出的「活人感层（G151）」是另一套');
+    expect(sinoSoul).toContain('全局系统提示「对话活人感」');
+    expect(sinoSoul).not.toContain('嘴角勾起一抹');
+    expect(defaultSoul).not.toContain('嘴角勾起一抹');
   });
 
   it('内置小助理同步沟通风格，并 bump ADMIN_AGENT_VERSION 以触达存量用户', () => {

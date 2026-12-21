@@ -158,6 +158,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容产出文案 | `ops-produce/references/ai-flavor-gate.md` / `selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-produce` `ops-topic` `ops-review` `05-OPS` `CLAUDE.md` | **G151** 用户给的「角色扮演与对话演绎」规范未落到 Sino 内容产出：活人感只有评分表一行「有体感细节 vs 机械生硬」，无判据 / 红线 / 单项门槛，写出来的标题、口播、图文仍是通用 AI 口吻 | ✅ 已闭合（2026-12-21，规范 10 节逐条改适配成 Sino 内容产出映射表 + 八条红线 + 自检六问并入去 AI 味门；`aiFlavor.scores[3]` 活人感单项 ≥8 机器门，JS/Rust 同步 + fixture） |
 | 横切 · 用户交互语气 | `bundled-prompts/global.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `src/shared/default-soul.md` / `bundled-agents/hamuna_helper/CLAUDE.md` / `commands.rs` | **G152** G151 只覆盖面向观众的内容产出，Agent 与用户对话（桌面聊天 / IM / 轮次汇报 / 子 Agent 汇报）仍带通用助手套话；通用规则与两个模板 SOUL、默认 SOUL、内置小助理没有交互侧活人感口径 | ✅ 已闭合（2026-12-21，十节规范适配成交互版「对话活人感」十条 + 八条红线，写入全局提示与全部模板 SOUL，helper 同步并 bump `ADMIN_AGENT_VERSION=26`；契约测试钉住） |
 | 横切 · 会话开场 | `agent-templates/sino/CLAUDE.md` | **G153** 「每个会话开始」0–5 条无条件执行：一句「你好」触发 11 次 Bash、3.5 分钟、累计 66 万 input tokens；顺手直读 `ops/state.json` 违反 05-OPS | ✅ 已闭合（2026-12-21，先判要不要跑：纯寒暄直接回，不调工具；报现状合并成一次 `ops list --attention --json`） |
+| 横切 · 静态提示词体积 | `src/shared/default-soul.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `agent-templates/sino/.claude/rules/05-OPS.md` (拆至 `.claude/ops-ledger-manual.md`) / `src/server/utils/skill-listing.ts` + `.hamuna-template.json` | **G154** 默认提示词过重：活人感在 global + 三个 SOUL 重复抄了一遍；常驻 05-OPS 36KB 里大量命令表 / 判据；工作区 50 个用户级 skill symlink 全量带 description 进系统提示 | ✅ 已闭合（2026-12-21，SOUL 只留角色化 5 行并指向全局「对话活人感」；05-OPS 压到 8.4KB 只留红线 + 索引，详细命令 / 表移入按需 `.claude/ops-ledger-manual.md`；模板声明 `essentialSkills`，SDK `skillOverrides` 把其余 skill 降 `name-only`） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -5565,3 +5566,19 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`。
 
 **残留**：只挡寒暄；真正问状态时仍会加载全量静态提示词（CLAUDE.md + 05-OPS + 65 skill 列表），要降首字延迟得拆小 CLAUDE.md / 精简 skill 清单，另开条目。
+
+### G154 · 默认提示词瘦身（活人感去重 / 拆 05-OPS / 精简 skill 清单） ✅ 已闭合（2026-12-21）
+
+**用户原话**：「默认提示词是不是太多了」→ 从三项削减里选「1,2,3」。
+
+**为什么**：G152 把交互活人感十条 + 八条红线全文抄进了 `global.md` 和三个 SOUL（`src/shared/default-soul.md`、mino / sino `02-SOUL.md`），同一会话重复注入 3–4k 字；常驻 `05-OPS.md` 36KB 把命令表、状态机细节、采集流程全放进了每轮系统提示；工作区同步了 50 个用户级 skill symlink，SDK 默认把描述全部塞进系统提示（虽受 `skillListingBudgetFraction=0.01` 截断，512K 窗口仍约 5K 字符/轮）。
+
+**改法**：
+- **活人感去重**：`bundled-prompts/global.md` 保留完整十条 + 八条红线；`src/shared/default-soul.md`、mino / sino `02-SOUL.md` 各只留 5 条角色化要点 + 指向全局「对话活人感」。`scripts/agent-interaction-human-feel.unit.test.ts` 改为断言 SOUL 指向全局且不再重复禁词表。
+- **拆 05-OPS**：`agent-templates/sino/.claude/rules/05-OPS.md` 从 36KB 压到 8.4KB，常驻只留唯一写者 / 绝对不做 / 补丁语义 / 形态授权红线 / 自检门红线 / 状态机红线 / 发布红线 / 采集边界红线 / 平台 id 与索引；详细命令、表格、流程移到按需读的 `agent-templates/sino/.claude/ops-ledger-manual.md`（34KB，不在自动注入范围）。契约测试改为读两份合并文本，保留历史断言。
+- **精简 skill 清单**：`agent-templates/sino/.hamuna-template.json` 声明 `essentialSkills`（15 个模板 skill + 自检门必需的 `shuorenhua`、通道必需的 `huashu-art-motion`、`marketing-ad-skill`、`hamuna-cli` / `hamuna-docs` / `hamuna-writing-system` / `hamuna-memory-*`）；新增 `src/server/utils/skill-listing.ts::buildSkillOverrides`，`agent-session.ts` 启动时读取模板清单与工作区 `.claude/skills/`，把名单外的 skill 以 SDK 原生 `settings.skillOverrides` 设为 `name-only`（仍可按名发现 / 调用，只是描述不进系统提示）。无模板清单的工作区行为不变。
+- 同步模板镜像（`prepare_agent_templates.mjs`）与两个真实 Sino 工作区（`~/.hamuna/projects/sino`、`/home/hmcz/图片/pangpang`）。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/agent-interaction-human-feel.unit.test.ts src/server/utils/skill-listing.unit.test.ts` → 379 passed；`npm run typecheck` 通过。
+
+**残留**：`CLAUDE.md` 38KB 本身仍未拆（G153 残留里的另一项，用户本轮只选 1/2/3）；`essentialSkills` 名单需要模板 skill 增减时同步维护（改模板 skill 目录时一起改 `.hamuna-template.json`）；外部 runtime（Claude Code / Codex / Gemini）不经 SDK `skillOverrides`，清单瘦身只作用于 builtin。

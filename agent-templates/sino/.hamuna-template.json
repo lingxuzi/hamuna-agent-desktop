@@ -32,5 +32,30 @@
       "path": ".claude/skills/ops-produce/references/tile.cjs",
       "sha256": "df7f1a64e9e0b7b656b1c14065009545b35d473acca68c2c9c159627d8e08f6f"
     }
+  ],
+  "essentialSkills": [
+    "baoyu-cover-image",
+    "baoyu-xhs-images",
+    "ops-benchmark",
+    "ops-benchmark-analysis",
+    "ops-direction",
+    "ops-intake",
+    "ops-pipeline",
+    "ops-produce",
+    "ops-publish",
+    "ops-review",
+    "ops-schedule",
+    "ops-signal",
+    "ops-topic",
+    "script-writing-studio",
+    "video-storyboard",
+    "huashu-art-motion",
+    "shuorenhua",
+    "marketing-ad-skill",
+    "hamuna-cli",
+    "hamuna-docs",
+    "hamuna-writing-system",
+    "hamuna-memory-update",
+    "hamuna-memory-gardener"
   ]
 }

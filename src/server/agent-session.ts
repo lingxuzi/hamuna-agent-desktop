@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { homedir } from 'os';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { createRequire } from 'module';
 import { query, getSessionMessages as sdkGetSessionMessages, forkSession as sdkForkSession, deleteSession as sdkDeleteSession, type Query, type SDKUserMessage, type AgentDefinition, type HookInput, type HookJSONOutput, type PreToolUseHookInput, type PostToolUseHookInput, type PermissionRequestHookInput, type SlashCommand as SdkSlashCommand } from '@anthropic-ai/claude-agent-sdk';
@@ -15,6 +15,7 @@ import { registerBridge as registerBridgeInRegistry, unregisterBridge as unregis
 import { getScriptDir, getBundledNodeDir, getSystemNodeDirs } from './utils/runtime';
 import { getMediaRuntimeRoot, venvPythonExe, bundledChromeExe } from './media/runtime';
 import { evaluateSkillReload, type SkillReloadResult } from './utils/skill-reload';
+import { buildSkillOverrides } from './utils/skill-listing';
 
 // Re-exported for sidecar API callers (index.ts) that want the pure result
 // type without importing the utils module directly.
@@ -10987,6 +10988,23 @@ async function startStreamingSession(preWarm = false): Promise<void> {
     });
     const systemPromptPresetEnabled = loadAdminConfig().systemPromptPresetEnabled !== false;
 
+    // 模板工作区 skill 清单瘦身：.hamuna-template.json 的 essentialSkills 之外的
+    // 工作区 skill 降成 name-only（仍可按名调用，不占 description 预算）。
+    let workspaceSkillOverrides: ReturnType<typeof buildSkillOverrides>;
+    try {
+      const templatePath = join(agentDir, '.hamuna-template.json');
+      if (existsSync(templatePath)) {
+        const manifest = JSON.parse(readFileSync(templatePath, 'utf8'));
+        const skillsDir = join(agentDir, '.claude', 'skills');
+        const names = existsSync(skillsDir)
+          ? readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => e.name)
+          : [];
+        workspaceSkillOverrides = buildSkillOverrides(manifest, names);
+      }
+    } catch {
+      // 读不到 manifest 就不降级，保持 SDK 默认行为。
+    }
+
     const commonQueryOptions = {
       enableFileCheckpointing: true,
       thinking: thinkingConfig,
@@ -10998,6 +11016,9 @@ async function startStreamingSession(preWarm = false): Promise<void> {
       settings: {
         cleanupPeriodDays: claudeTranscriptCleanupPeriodDays,
         plansDirectory: getSessionPlansDirectorySetting(sessionId),
+        // 模板声明了必需 skill 名单时，把其余 skill（多为用户级 symlink）降成
+        // name-only，只留必需项的 description 进系统提示。见 utils/skill-listing.ts。
+        ...(workspaceSkillOverrides ? { skillOverrides: workspaceSkillOverrides } : {}),
         // The Artifact tool (SDK 0.3.16x+) publishes HTML/MD to claude.ai —
         // an outward data flow HamunaAgent has not product-decided to expose.
         // Keep the tool surface frozen; revisit as its own feature if wanted.
