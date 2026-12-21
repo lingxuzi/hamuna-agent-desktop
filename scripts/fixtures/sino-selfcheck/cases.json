@@ -1134,6 +1134,44 @@
           }
         }
       }
+    },
+    {
+      "name": "缺 steps / 只有 selfCheck 的壳 plan → 拦",
+      "expectedOk": false,
+      "plan": {
+        "version": 1,
+        "assetId": "asset-a",
+        "topicId": "topic-a",
+        "form": "text_only",
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-10m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "version / assetId / topicId 缺失 → 拦",
+      "expectedOk": false,
+      "plan": {
+        "form": "text_only",
+        "steps": {},
+        "selfCheck": {
+          "plan": {
+            "verdict": "pass",
+            "checkedAt": "{{now-10m}}",
+            "gates": {
+              "aiFlavor": { "scores": [9, 9, 9, 9, 9], "total": 45, "verdict": "pass" },
+              "quality": { "scores": [7, 7, 7, 7, 7], "total": 35, "verdict": "pass" }
+            }
+          }
+        }
+      }
     }
   ],
   "produceReady": [

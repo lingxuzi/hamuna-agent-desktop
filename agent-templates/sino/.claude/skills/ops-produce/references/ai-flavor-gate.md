@@ -33,6 +33,19 @@ AI 味最重的来源不是句式，是**没有真东西硬写**：编出来的�
 **去 AI 味不是「我知道它说了什么」，是真的把 `shuorenhua` skill 跑一遍。** 读 SKILL.md 记住
 几条原则再自己改，产出的就是「我眼中的 shuorenhua」，不是 shuorenhua —— 两者会越差越远。
 
+- **怎么调**：用 `Skill` 工具调 `shuorenhua`（`{"skill": "shuorenhua"}`）。`~/.hamuna/skills/shuorenhua/`
+  是 skill 目录（`SKILL.md` + 参考文件），**没有 CLI 可执行文件** —— 不要用 Bash / `python3`
+  去找 CLI、探路径，找不到 CLI 不等于 skill 不可用。
+- **调不到就停，不许手工改稿冒充**：`Skill` 工具报错 / 不可用 / 交回来的东西不可用时，
+  不许「直接按规则手工改稿」然后把分数写到 45+ 当作定稿。停在 `draft`，本门写
+  `verdict: "fail"`（`rounds` 照记），把「shuorenhua skill 不可用：<原始报错>」写进当天
+  memory 与轮次汇报，等工具恢复后拿当前稿重跑。手改的稿只是草稿，不许写进 `copy.md` 定稿，
+  也不许在 `selfCheck` 里记 `pass`。
+- **没跑过就没有这组分数**：`selfCheck.*.gates.aiFlavor` 的分数结论只能来自这一版稿子刚跑完的
+  一遍；没跑就写在 `selfCheck` 里、或凭「我刚读过规则」把分数改成过线，都是伪造记录。
+- **上下文被压缩 / 换会话接手后重跑**：上一轮记忆里说跑过不算数 —— 先读磁盘看
+  `ops/assets/<assetId>.copy.md` 在不在，再在当前这版稿子上真重跑一遍，`checkedAt` 写当前
+  真实时刻（不是记忆里的时间或 plan 时间）。文件不在 = 从没写过，不许凭记忆「补建」。
 - Skill 位置：`~/.hamuna/skills/shuorenhua/SKILL.md`（随包 system skill，强制同步；参考
   `references/editing-guide.md` / `examples.md` 按需读）。
 - **输入是一句话**，不是整段正文堆进去：逐字贴 `shuorenhua` 的说明，再把待改文字放下面：

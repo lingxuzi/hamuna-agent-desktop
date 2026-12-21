@@ -377,7 +377,26 @@ function validateTopic(record, now, problems) {
   return record;
 }
 
+function checkPlanEnvelope(plan, problems) {
+  if (plan.version !== 1) {
+    problems.push(`plan.json 的 version 必须是 1，当前是 ${JSON.stringify(plan.version)}`);
+  }
+  for (const key of ['assetId', 'topicId']) {
+    if (!nonEmptyStr(plan[key])) {
+      problems.push(
+        `plan.json 的 ${key} 必须是非空字符串（envelope 字段）；只装 selfCheck 的壳不是 plan`,
+      );
+    }
+  }
+  if (!isObj(plan.steps)) {
+    problems.push(
+      'plan.json 的 steps 必须是对象（按 form 写的 title / body / script / scenes 等正文内容）；只写 selfCheck 的 plan.json 不是 plan',
+    );
+  }
+}
+
 function validatePlanPart(plan, now, problems) {
+  checkPlanEnvelope(plan, problems);
   const selfCheck = isObj(plan.selfCheck) ? plan.selfCheck : {};
   const planRecord = selfCheck.plan;
   const planAt = checkStamp(planRecord, 'selfCheck.plan', problems);

@@ -86,11 +86,13 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 | 动作 | 必须交什么 | 服务端校验 |
 |---|---|---|
 | Agent `hamuna ops add topic` 新建选题 | `--selfcheck-file ops/topics/<slug>.check.json`：五道硬门 verdict + evidence（可行性门 evidence 要写清「手里真能给什么」及来源）、差异化门反常识四项 `counterintuitive`（`commonBelief` / `claim` / `evidence` / `boundary` 非空，无依据的反转拦）、同质取证 `similarity`（`queries` 非空、`platforms` 含目标平台 + `"web"`、`samples` 每个列出的平台至少一条 http(s) 结果链接，每条带对应的 `title` / `copy` / `commentFeedback`、`verdict` `unique\|adaptable\|block`、`searchedAt`）、自我批判四问 `selfCritique`（`failure` / `whyOthers` / `downside` / `angleDurability` 非空）；`stage: "topic"`、`verdict: "pass"`、`checkedAt` 带时区且不超前 5 分钟、`rounds` 可选 1–3 | 文件存在 + 与 `selfcheck.mjs --stage topic` 同一套规则全过才建 |
-| Agent 首次把素材置 `ready`（`draft → ready`） | `ops/assets/<assetId>.plan.json` 里 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含平台规格二值项 `platformSpec`）全 `pass`；`plan.checkedAt ≤ confirmedAt`、`ready.checkedAt ≥ plan.checkedAt`、`ready.checkedAt` 距今 ≤24h、所有 `checkedAt` 带时区且不超前 5 分钟 | store 读 plan.json 校验，不过直接拒 |
+| Agent 首次把素材置 `ready`（`draft → ready`） | `ops/assets/<assetId>.plan.json` envelope 齐全（`version: 1` / `assetId` / `topicId` / `steps` 对象）+ `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含平台规格二值项 `platformSpec`）全 `pass`；`plan.checkedAt ≤ confirmedAt`、`ready.checkedAt ≥ plan.checkedAt`、`ready.checkedAt` 距今 ≤24h、所有 `checkedAt` 带时区且不超前 5 分钟 | store 读 plan.json 校验，不过直接拒 |
 
 - 提前自检跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic|plan|ready --file <json>`
   （0 放行 / 7 拦 / 2 用法错；stdout 只有 JSON，`problems` 逐条改）。
+- **去 AI 味门只能用 `Skill` 工具真跑 `shuorenhua`**（`{"skill": "shuorenhua"}`；它是 skill 目录，没有 CLI，不要用 Bash / python 找可执行文件）。`Skill` 工具失败 / 不可用就停在 `draft` 写 `verdict: "fail"` 报原始错误，**不许手工改稿冒充 shuorenhua 定稿**、不许把分数写成过线。
 - **时间不许编**：`checkedAt` 写真实检查时刻（带时区），拿计划时间顶替或改时间糊过去都会被时间规则抓到（超前 5 分钟 / 顺序倒置 / 超过 24 小时）。
+- **上下文压缩 / 换会话接手后，磁盘是唯一事实源**：先看 `ops/assets/` 下的 `copy.md` / `plan.json` 在不在。文件不在 = 从没写过，不许凭记忆「补建」plan.json 或凭记忆把上一轮的 `selfCheck` 字段（分数 / `checkedAt` / `platformSpec`）填回来；上一轮声称跑过的自检要在当前稿上真重跑。脚本只验形状 / 阈值 / 时间顺序，验不了「真的跑过」——没出图就不能在 ready 的 `platformSpec` 里填图片数。
 - **过了之后改字段不重验**（选题状态流转、已 ready 后编辑），但改文案 / 成品要自己重跑对应阶段并重写结论，否则旧结论不再代表这一版。
 - **3 轮还不过就停**：三道闸共用 `rounds`（1–3），写 `verdict: "fail"`，停在 `draft`，无人值守轮次写 memory + 轮次汇报，别硬推。
 

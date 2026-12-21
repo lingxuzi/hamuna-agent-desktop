@@ -2840,6 +2840,27 @@ fn validate_topic_selfcheck(
 }
 
 fn validate_plan_part(plan: &Value, now: i64, problems: &mut Vec<String>) -> Option<i64> {
+    // envelope 不是装饰：只写 selfCheck 的壳 plan.json 不是 plan（G144 实战里 Agent
+    // 从记忆里补建了一个没有 version / assetId / topicId / steps 的文件，自检脚本放行）。
+    if plan.get("version").and_then(|v| v.as_i64()) != Some(1) {
+        problems.push(format!(
+            "plan.json 的 version 必须是 1，当前是 {:?}",
+            plan.get("version")
+        ));
+    }
+    for key in ["assetId", "topicId"] {
+        if !non_empty_str(plan.get(key)) {
+            problems.push(format!(
+                "plan.json 的 {key} 必须是非空字符串（envelope 字段）；只装 selfCheck 的壳不是 plan"
+            ));
+        }
+    }
+    if !plan.get("steps").is_some_and(|v| v.is_object()) {
+        problems.push(
+            "plan.json 的 steps 必须是对象（按 form 写的 title / body / script / scenes 等正文内容）；只写 selfCheck 的 plan.json 不是 plan"
+                .to_string(),
+        );
+    }
     let self_check = plan.get("selfCheck");
     let plan_record = self_check.and_then(|s| s.get("plan"));
     let plan_at = check_selfcheck_stamp(plan_record, "selfCheck.plan", now, problems);
@@ -4482,6 +4503,8 @@ mod tests {
         let plan = serde_json::json!({
             "version": 1,
             "assetId": asset_id,
+            "topicId": "t1",
+            "steps": {},
             "compliance": {
                 "plan": { "verdict": "pass", "checkedAt": iso(-40 * 60 * 1000), "rounds": 1 }
             },

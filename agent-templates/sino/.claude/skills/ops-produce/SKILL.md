@@ -148,7 +148,7 @@ AIGC 补无字底图），实在没法做的把这条留在 `draft`、把卡点�
 
 **写完的第一件事是跑 `shuorenhua`，不是自查。** AIGC 生成器（包括我）的默认文风就是 AI 味
 本身 —— 绕过它先写、再自己「去」一遍，等于用一把不准的尺子量它。先草稿 → 过
-`references/ai-flavor-gate.md` 第零层（真实素材）与第一层（真的调用 `~/.hamuna/skills/shuorenhua`）
+`references/ai-flavor-gate.md` 第零层（真实素材）与第一层（用 `Skill` 工具调 `shuorenhua` —— 不是找 CLI，调不到就停，不许手工改稿冒充）
 → 产出即为 **文案基稿**，写进 `ops/assets/<assetId>.copy.md`。**顺序固定：草稿 → `shuorenhua` → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**，不能让 plan 先于 `copy.md`。
 **选题标题已在 `ops-topic` 定稿并过 `shuorenhua`，这里不改** —— `copy.md` 的标题逐字取 `topic.title`。**具体文案（正文 / 话题 / 口播）在这一步（出内容前）定下来并过 `shuorenhua`**；发布时上传的标题和正文**逐字**取自这份基稿，发布步骤不再送 `shuorenhua`、不再改字（见 `ops-publish` 第 5 步）。要改标题回 `ops-topic` 改 `topic.title`，别在 produce 改。
 **视频形态一样**：旁白 / 字幕定稿写进 `copy.md` 的 `## 口播` 节（与 `script.md` 一致），
@@ -270,6 +270,9 @@ node .claude/skills/ops-produce/references/compliance-check.mjs --stage plan --f
 
 规则（脚本和服务端同一套）：
 
+- **envelope 必须齐全**：`version: 1`、`assetId`、`topicId` 非空、`steps` 是对象（按 form 写的
+  `title` / `body` / `script` / `scenes` 等正文内容）。只写 `selfCheck` 的壳 `plan.json` 不是
+  plan，脚本和 store 都会拦。
 - `verdict` 只有 `pass` / `fail`。3 轮还不过就写 `fail`（配合 `rounds`），停 `draft` 报人；
   不通过也要写，别留着旧记录冒充「没跑过」。
 - `scores` 是五维整数分数数组（各 1–10，长度 5），`total` 必须等于五维之和；
@@ -288,8 +291,18 @@ store 会读 `ops/assets/<assetId>.plan.json` 并校验 `compliance.plan` + `sel
 都直接拒。人在面板上改状态不走这道闸；已 `ready` 之后再编辑不重验；`draft → failed` 也不验。
 plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 
+**上下文被压缩 / 换会话接手：磁盘是唯一事实源，不是记忆。** 开工前先看磁盘与台账
+（`ops/assets/<assetId>.copy.md`、`.plan.json` 在不在、`hamuna ops list asset --json`），
+再决定下一步。文件不在 = 从没写过，**不许凭记忆断言「刚才建过、只是没保存」然后直接补建
+`plan.json` / `selfCheck` 字段**；上一轮说过跑过的自检（含 `shuorenhua`）不算数 —— 在当前这版
+稿子上真重跑一遍，`checkedAt` 写当前真实时间再落盘。不核对磁盘就把自检结论写进文件是伪造记录。
+
 **改过文案 / 成品后**：plan 阶段改了就重跑 `--stage plan` 并重写 `selfCheck.plan`；
 成品阶段改了就重跑 `--stage ready` 并重写 `selfCheck.ready`（`checkedAt` 刷新）。旧结论不算数。
+**脚本只验形状、阈值和时间顺序，验不了「真的跑过」。** `selfCheck` 里的分数、`checkedAt`、
+`platformSpec.checks` 的 `measured`（如图片数）必须是这一版稿子当前真实测出来的：没出图就
+不能在 ready 的 `platformSpec` 里填图片张数；不许填一个刚好过线的分数；也不许把所有 `checkedAt`
+填成同一个记忆里的时间。
 
 ### Plan schema（v1）
 

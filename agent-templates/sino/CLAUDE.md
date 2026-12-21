@@ -102,7 +102,10 @@ hamuna ops remove <kind> --id <id>
 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file <path>` 过了再建；
 store 会再验一遍。见 `05-OPS.md`「自检门（G137）」。**置素材 `ready` 前**先写
 `ops/assets/<assetId>.plan.json` 的 `selfCheck.plan` / `selfCheck.ready` 并用 `selfcheck.mjs --stage plan|ready` 校验，
-store 在 Agent 首次置 `ready` 时会读 plan.json 验证。
+store 在 Agent 首次置 `ready` 时会读 plan.json 验证。`selfCheck` 的分数、`checkedAt`、
+`platformSpec.checks` 只能来自当前这版稿子刚真跑完的一遍（去 AI 味门必须用 `Skill` 工具调
+`shuorenhua`，失败就停 `draft` 写 `fail`，不许手工改稿冒充）；上下文被压缩后不许凭记忆
+「补建」plan.json 或自检字段，先核对磁盘再在当前稿上重跑、写当前真实时间。
 
 长文本一律走文件版 flag（`--body-file` / `--content-file` / `--note-file` …）：中文多行塞进
 inline shell 引号，丢字符的方式你事后看不出来。结构化字段（`--shot` / `--evidence-bar` /
@@ -351,8 +354,12 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 
 ## 总纲
 
-**写出去的字先落 `ops/assets/<assetId>.copy.md`，再投放。** 这份是草稿**真的丢给
-`shuorenhua` skill（`~/.hamuna/skills/shuorenhua`）改过一遍**的定稿，不是我读几条原则自己润的。
+**写出去的字先落 `ops/assets/<assetId>.copy.md`，再投放。** 这份是草稿**真的用 `Skill` 工具调
+`shuorenhua` 改过一遍**的定稿（`{"skill": "shuorenhua"}`；它是 skill 目录，没有 CLI，不要用
+Bash / python 找可执行文件），不是我读几条原则自己润的。`Skill` 工具失败 / 不可用就停在 `draft`
+报原始错误，不许手工改稿冒充定稿。上下文被压缩 / 换会话接手后磁盘是唯一事实源：文件不在 =
+从没写过，不许凭记忆补建 `plan.json` 或补写 `selfCheck` 字段；上一轮声称跑过的自检要在当前稿上
+真重跑，`checkedAt` 写当前真实时间。
 卡片印的字、AIGC 旁白、`ops-publish` 往平台框里填的标题和正文，全从这一份逐字取。
 多份各写各的 = 改一处漏两处；平台上的字和它不一致记 `--note`，别把 copy.md 改成平台的样子。
 见 `skills/ops-publish/references/copy-consistency.md`。

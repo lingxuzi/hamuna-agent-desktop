@@ -5264,3 +5264,59 @@ describe('G143 吸收 SuperC 两条选题自检：前 2 秒四问与手里真能
     expect(pipeline).toContain('可行性门写清手里真能给什么');
   });
 });
+
+describe('G144 堵住 Agent 手工补自检 / 凭记忆重建 plan（2026-12-21）', () => {
+  it('shuorenhua 只能通过 Skill 工具调用；调不到就停，不许手工改稿冒充', () => {
+    const gate = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'),
+      'utf8',
+    );
+    expect(gate).toContain('用 `Skill` 工具调 `shuorenhua`');
+    expect(gate).toContain('没有 CLI 可执行文件');
+    expect(gate).toContain('调不到就停，不许手工改稿冒充');
+    expect(gate).toContain('没跑过就没有这组分数');
+    expect(gate).toContain('上下文被压缩 / 换会话接手后重跑');
+
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('用 `Skill` 工具调 `shuorenhua`');
+    expect(produce).toContain('调不到就停，不许手工改稿冒充');
+
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('`Skill` 工具调 `shuorenhua`');
+    expect(topic).toContain('不是 Bash 找 CLI');
+  });
+
+  it('压缩 / 换会话后磁盘是唯一事实源：不许凭记忆补建 plan.json 或 selfCheck', () => {
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('上下文被压缩 / 换会话接手：磁盘是唯一事实源，不是记忆');
+    expect(produce).toContain('不许凭记忆断言');
+    expect(produce).toContain('脚本只验形状、阈值和时间顺序，验不了「真的跑过」');
+
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('去 AI 味门只能用 `Skill` 工具真跑 `shuorenhua`');
+    expect(ops).toContain('上下文压缩 / 换会话接手后，磁盘是唯一事实源');
+    expect(ops).toContain('不许凭记忆「补建」plan.json');
+
+    const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(rootClaude).toContain('用 `Skill` 工具调');
+    expect(rootClaude).toContain('不许凭记忆补建 `plan.json`');
+  });
+
+  it('selfcheck.mjs / Rust / fixture 同步校验 plan.json envelope（壳 plan 过不了）', () => {
+    const script = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/selfcheck.mjs'), 'utf8');
+    expect(script).toContain('function checkPlanEnvelope');
+    expect(script).toContain("for (const key of ['assetId', 'topicId'])");
+    expect(script).toContain('只写 selfCheck 的 plan.json 不是 plan');
+
+    const store = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+    expect(store).toContain('plan.json 的 version 必须是 1');
+    expect(store).toContain('只装 selfCheck 的壳不是 plan');
+
+    const fixture = readFileSync(
+      join(process.cwd(), 'scripts/fixtures/sino-selfcheck/cases.json'),
+      'utf8',
+    );
+    expect(fixture).toContain('缺 steps / 只有 selfCheck 的壳 plan → 拦');
+    expect(fixture).toContain('version / assetId / topicId 缺失 → 拦');
+  });
+});

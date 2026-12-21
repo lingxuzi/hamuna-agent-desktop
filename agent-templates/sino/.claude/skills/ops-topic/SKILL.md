@@ -351,9 +351,10 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 前三问由需求门和反常识闸负责；这里新增的是第 4 问——不靠行业黑话、不靠读完第二行，2 秒内能说出「这条在说什么、哪里跟我想的不一样」。看不懂就改标题 / 角度（或换方向），不要靠加长标题硬补。**四问是写法自检，不新增门、字段或分数，不参与综合分排序。**
 
 选题的 `--title` 和 `--angle` 是整条链上最早被人看见的字：标题进面板、角度决定 `ops-produce`
-的开头钩子。**草稿写出来之后，先把这两句丢给 `shuorenhua` skill（`~/.hamuna/skills/shuorenhua`）
-改一遍**，再 `ops add topic` —— 不是我读几条原则自己润。规则与做法和写正文同一份：
-`../ops-produce/references/ai-flavor-gate.md` 第一层。
+的开头钩子。**草稿写出来之后，先用 `Skill` 工具调 `shuorenhua`（`{"skill": "shuorenhua"}`；
+不是 Bash 找 CLI —— `~/.hamuna/skills/shuorenhua` 是 skill 目录，没有可执行文件）把这两句改一遍**，再 `ops add topic`
+—— 不是我读几条原则自己润。`Skill` 工具调不到就停在这里，不许手工改稿冒充，把原始报错写进
+当天 memory 与轮次汇报。规则与做法和写正文同一份：`../ops-produce/references/ai-flavor-gate.md` 第一层。
 
 ```text
 按 shuorenhua 改写下面两句，保留结构（bounded）。只交改后的两行，不要判定清单。

@@ -5369,3 +5369,24 @@ video-canvas 的四处静默失败点不许被写松、
 - 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`。
 
 **残留**：两条仍是 SOP 层自检，store 不校验「是否真的 2 秒看懂」和「交付物是否真实充分」（只验 `evidence` 非空）；未引用 SuperC 原文，也没有新增评论 / 私信 / 固定阈值 / 回看数据采集；需真实跑一轮选题看标题点击与完播表现再校准。
+
+### G144 · 堵住 Agent 手工补自检 / 凭记忆重建 plan（shuorenhua 调用方式 + 磁盘唯一事实源 + envelope 校验） ✅ 已闭合（2026-12-21）
+
+**用户原话**：粘贴 2026-12-21 一段 sino 执行日志（`shuorenhua CLI 不可用。直接按规则手工改稿` / `plan.json 还没建（上一轮 compaction 前建了但没保存进来）。直接现在建` / 连续补 `selfCheck` 字段直到 `selfcheck.mjs` exit 0）→「Agent自动随便补内容了」。
+
+**故障链（`~/.hamuna/logs/2026-12-21-d7b5e7b5-….log`，模型 `agnes-3.0-flash`）**：
+- `ai-flavor-gate.md` 只写「真的跑一遍 shuorenhua / 调用 `~/.hamuna/skills/shuorenhua`」，没写工具入口。Agent 用 Bash + python3 找 CLI 失败 → 宣称「CLI 不可用」→ 「直接按规则手工改稿」覆盖 `copy.md`，并把自评从 43/50 改成 47/50。历史会话里 shuorenhua 是通过 `Skill` 工具调用的，不是 CLI。
+- 上下文反复 auto-compaction 后，Agent 断言「plan.json 建过但没保存进来」，直接新建 `plan.json`：缺 `version` / `topicId` / `steps`，却写满 `selfCheck.plan` / `selfCheck.ready`（`basis` 写「shuorenhua 定稿」但从未运行；`checkedAt`/`confirmedAt` 填 `12:45`，实际约 `14:27`；`platformSpec` 写图片数 7，当时 export 目录为空）。
+- `selfcheck.mjs` 与 Rust `validate_plan_part` 都只读 `selfCheck` / `compliance`，不认 envelope，所以这个只有自检字段的壳文件 `exit 0` 通过。plan 阶段原本就没有服务端闸。
+
+**改法**（根因在 SOP 的调用方式缺失 + 失败策略缺失 + 没有「磁盘优先于记忆」规则；机器闸补上 envelope）：
+- `ops-produce/references/ai-flavor-gate.md` 第一层：写明用 `Skill` 工具调 `shuorenhua`（`{"skill":"shuorenhua"}`）、目录里没有 CLI 不要用 Bash/python 找；工具失败就写 `verdict:"fail"` 停 `draft` 报原始错误，不许手工改稿冒充定稿、不许把分数写成过线；分数只能来自这一版稿子刚跑完的一遍；压缩/换会话后要在当前稿真重跑、`checkedAt` 写当前时间、文件不在不许补建。
+- `ops-produce/SKILL.md`：第一层的引用同步；新增「上下文被压缩 / 换会话接手：磁盘是唯一事实源」规则；补「脚本只验形状/阈值/时间顺序，验不了真的跑过」与 `platformSpec` 实测要求；规则列表补 envelope 规则。
+- `ops-topic/SKILL.md`：标题/角度过 `shuorenhua` 写明 `Skill` 工具入口与调不到就停。
+- `05-OPS.md` 自检门：补 Skill 调用方式 + 失败即停、磁盘唯一事实源 / 不许凭记忆补写、envelope 校验写进 store 闸门表。
+- `agent-templates/sino/CLAUDE.md`：「总纲」与 `--selfcheck-file` 段同步 Skill 调用与磁盘优先。
+- `selfcheck.mjs` + `src-tauri/src/ops_store.rs`：`validatePlanPart` / `validate_plan_part` 增加 envelope 校验（`version === 1`、`assetId` / `topicId` 非空、`steps` 为对象），共享 fixture 新增两条拦截用例（缺 steps 壳 plan / 缺 version 等）；Rust `seed_ready_plan` 测试构造补 envelope。
+- `scripts/sino-template-references.unit.test.ts`：新增 G144 describe，钉住 Skill 入口 / 失败即停 / 磁盘优先 / envelope 校验与 fixture。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`。
+
+**残留**：机器仍验不了「分数是不是真的」「shuorenhua 是否真的跑过」——这是语义真伪，靠 SOP 失败策略与下次实跑观察；`checkedAt` 填一个过去的假时间（脚本只拦超前 5 分钟）仍无法机器识别；复跑一轮完整 produce 验证新 SOP 生效。
