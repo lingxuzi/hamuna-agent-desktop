@@ -110,6 +110,7 @@ describe('sino 方法论文件的出处', () => {
       'ops-benchmark/references/account-health.md',
       'ops-direction/references/launch-standard.md',
       'ops-direction/references/cover-skeleton.md',
+      'ops-direction/references/cold-start.md',
       'ops-signal/references/hot-riding.md',
       'ops-signal/references/hotlist-sources.md',
       'ops-topic/references/candidate-batch.md',
@@ -5334,5 +5335,51 @@ describe('G145 图文走 baoyu-xhs-images、封面走 baoyu-cover-image，backen
     const bm = readFileSync(join(SKILLS_ROOT, 'ops-benchmark-analysis/SKILL.md'), 'utf8');
     expect(bm).toContain('baoyu-cover-image');
     expect(bm).toContain('hamuna vc');
+  });
+});
+
+describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初始化是否完整（2026-12-21）', () => {
+  const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
+  const rootClaude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+  it('cold-start.md 是唯一权威：完成判据三件 + 磁盘唯一进度源 + 续问不重问', () => {
+    expect(cold).toContain('**本文件是冷启动询问内容与「初始化完成」判据的唯一权威。**');
+    expect(cold).toContain('22 个必填标签全非空');
+    expect(cold).toContain('`典型开头`、`典型结尾` 两项可空');
+    expect(cold).toContain('`loginState === "success"`');
+    expect(cold).toContain('`status === "active"`');
+    expect(cold).toContain('positioning` / `audience` / `pillar`（非空数组）/ `goal` / `cadence`');
+    expect(cold).toContain('`name === "自有封面骨架"`');
+    expect(cold).toContain('`ops/cover-system/spec.md` 存在且非空');
+    expect(cold).toContain('`skeleton-<画幅>.png`');
+    expect(cold).toContain('磁盘是唯一进度源');
+    expect(cold).toContain('从第一缺项开始续问');
+    expect(cold).toContain('答一项写一项');
+    expect(cold).toContain('下次会话开始仍走第 0 步、仍优先续问');
+    expect(cold).toContain('不调 `AskUserQuestion`、不假装 grilling');
+    expect(cold).toContain('每次 1–3 题');
+    expect(cold).toContain('阶段 1：画像');
+    expect(cold).toContain('阶段 2：方向');
+    expect(cold).toContain('阶段 3：账号封面骨架');
+    expect(cold).toContain('`video_aigc` 与 `video_clip` 各占多少');
+    expect(cold).toContain('baoyu-cover-image` + 媒体中心 `hamuna vc');
+  });
+  it('CLAUDE.md / ops-direction / ops-pipeline / 03-USER 都指向它，不另抄一份清单', () => {
+    expect(rootClaude).toContain('0. 先查冷启动初始化是否完整（优先于下面所有步骤）');
+    expect(rootClaude).toContain('ops-direction/references/cold-start.md');
+    expect(rootClaude).toContain('本轮先续接冷启动 grilling');
+    expect(rootClaude).toContain('磁盘是唯一进度源');
+
+    expect(dir).toContain('完整的冷启动询问清单（画像 / 方向 / 封面骨架）、「初始化完成」判据与中断续问规则见 `references/cold-start.md`（唯一权威）');
+    expect(dir).not.toContain('本地 HTML 渲染零积分样张');
+
+    const pl = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+    expect(pl).toContain('| 冷启动（最先） | 冷启动初始化未完成');
+    expect(pl).toContain('优先续接冷启动 grilling');
+
+    const usr = readFileSync(join(SKILLS_ROOT, '../rules/03-USER.md'), 'utf8');
+    expect(usr).toContain('ops-direction/references/cold-start.md');
+    expect(usr).toContain('答一项写一项');
+    expect(usr).toContain('下次会话开始我会先检查哪些行还空着');
   });
 });

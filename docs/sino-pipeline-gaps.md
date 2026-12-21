@@ -142,6 +142,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 内容制作 SOP | `src/server/browser/ops-compliance.ts` / `browser-api.ts` / `src/cli/hamuna.ts` / `ops-publish/SKILL.md` / `publish-*.md` / `05-OPS.md` | **G136** G135 的合规闸门靠 SOP 调用工作区脚本，跳过脚本直接 `browser publish` 仍不受拦。服务端 `handleBrowserPublish` 在运营工作区（有 `ops/state.json`）发布前读 `ops/assets/<assetId>.plan.json` 校验 `compliance.publish`（规则与 `compliance-check.mjs --stage publish` 一致，单测 cross-check 钉住），没带 `--asset-id` 或不过直接拒、不碰浏览器；判定以当前会话工作区为准，`--workspace` 绕不过。✅ 已闭合（2026-12-20），详见文末 G136 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `src/cli/hamuna.ts` / `ops-topic/SKILL.md` / `ops-produce/SKILL.md` / `quality-gate.md` / `ai-flavor-gate.md` / `05-OPS.md` / `bundled-skills/hamuna-cli/SKILL.md` | **G137** 选题与内容制作都没有自检门：五道硬门、自我批判、同质取证、去 AI 味门（≥45/50）、综合质量闸（≥35/50）只写在 prompt 里，忘跑 / 没过 / 过了又改文案机器看不见。选题新建落盘 `ops/topics/<slug>.check.json`（`--selfcheck-file`，Rust store 对 Agent 建题强制校验）；制作结论落 plan.json `selfCheck.plan` / `selfCheck.ready`（去 AI 味 + 质量 + 平台规格二值项），Agent 首次置 `ready` 时 Rust store 校验 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready` 全 pass 与时间规则；`selfcheck.mjs --stage topic\|plan\|ready` 与 Rust 两份实现共用 fixture cross-check。人 / `OpsActor::User` 豁免，存量不回溯。✅ 已闭合（2026-12-20），详见文末 G137 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/baoyu-cover-image/` / `baoyu-xhs-images/` / `ops-produce/SKILL.md` / `ops-produce/references/{generation-channels,visual-director,xiaohongshu-viral-methodology,wechat-mp-article}.md` / `ops-direction/references/cover-skeleton.md` / `ops-benchmark-analysis/{SKILL.md,references/cover-design.md}` / `CLAUDE.md` | **G145** 图文走 `baoyu-xhs-images` skill、封面设计走 `baoyu-cover-image`；图片 backend 固定媒体中心 `hamuna vc`；raster-only + 文字由图片模型画（真值逐字取 `copy.md`）+ ⛔ No bitmap text patching；prompt 先落 `ops/assets/<assetId>/prompts/`；推翻 G132「不搬 baoyu 红线」的裁决。✅ 已闭合（2026-12-21），详见文末 G145 条目。 |
+| 横切 · 冷启动 | `ops-direction/references/cold-start.md` / `CLAUDE.md` / `ops-direction/SKILL.md` / `ops-pipeline/SKILL.md` / `.claude/rules/03-USER.md` / `src/renderer/i18n/locales/{zh-CN,en-US}/chat.json` | **G146** 冷启动询问清单与「初始化完成」判据收成唯一权威 `cold-start.md`（画像 22 必填标签 / 已登录平台 active 方向五字段 / 封面骨架三样）；每次会话开始第 0 步先查，未完成就从中断处续接 grilling、答一项写一项、磁盘为唯一进度源；关掉 App 或「以后再说」后下次仍优先续问。✅ 已闭合（2026-12-21），详见文末 G146 条目。 |
 | 横切 · 内容制作 SOP | `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-topic/SKILL.md` / `scripts/fixtures/sino-selfcheck/cases.json` | **G138** 同质取证只填 `queries` + `verdict` + `searchedAt`，没有任何真实结果落点 —— Agent 写个 `unique` 就能过差异化门，事后无法复查搜过什么、平台上有几条同类 | ✅ 已闭合（2026-12-21，`similarity.samples` 每个列出的平台至少一条 http(s) 结果链接，每条带对应 `title` / `copy` / `commentFeedback`；JS 脚本与 Rust store 同规则 + 8 条反例 fixture；文档同步） |
 | 横切 · 复盘证据 | `ops_store.rs` / `hamuna ops` / `ops-produce` / `ops-publish` / `ops-review` | **G51** 发布前没有可对账的押注，复盘规则是看结果编的事后解释；没有防止发布后改预测的闸 | 🚧 G51（2026-12-19，store 闸门 + CLI + 三份 SOP + 契约测试已落；真发布周期未验） |
 | 横切 · 对标筛选 | `ops-benchmark` / `src/cli/hamuna.ts` / `launch-standard` / `launch-stages` | **G52** 找对标没先确认自己粉丝数；`bench-find` 只有粉丝下限、按粉丝降序取 topN，大号占满候选池；没有「最近有爆款 + 起飞趋势」的筛选 | 🚧 G52（2026-12-19，`--max-followers` + 同量级区间 + 起飞趋势判据 + 文档/契约测试已落；2026-12-21 抖音/小红书真账号数据验过区间预筛与 `filtered` 输出，见 G139） |
@@ -5410,3 +5411,25 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 359 passed。
 
 **残留**：`cover-text.mjs` 旧脚本仍留在磁盘（不再被封面 SOP 引用，测试只保留文件存在断言），后续可随模板清理；`xhs_render.mjs` 仍随 bundled `huashu-design` skill 分发（测试保留脚本自身契约），只是 sino 封面 / 图文 SOP 不再走它；新通道未用真实 `hamuna vc` 跑一轮完整封面 / 图文出图，需实跑验证模型对中文字形的稳定性与 `--key` 幂等行为；模板镜像需同步到真实工作区（`~/.hamuna/projects/sino/` 尚未含两个 baoyu skill 目录）。
+
+### G146 · 冷启动询问清单唯一权威 + 每次会话开始先查初始化是否完整 ✅ 已闭合（2026-12-21）
+
+**用户原话**：「还需要确定一下冷启动询问内容，同时，如果不小心关掉了，每次优先检查冷启动是否初始化完成，如果未初始化完整，则重新进入冷启动grilling阶段」。
+
+**为什么**：
+- 冷启动询问内容原本散在三处且互不一致：向导派工文案 `ops.wizard.dispatch.afterLogin` 列 11 项、`03-USER.md` footer 列 6 项、`ops-direction/SKILL.md` 列 7 项决策 + 逐平台形式倾向；没有一份写清「问什么、按什么顺序、落到哪个文件 / 字段」，Agent 读哪份取决于会话先加载什么。
+- 向导点「完成，交给 Sino」会写 `sinoOnboardedAt` 并派一条消息，但模板 `CLAUDE.md`「每个会话开始」1–5 步没有冷启动检查；用户中途关掉 App 后，下一次会话直接进入正常运营，Agent 不会续问，画像和方向永远停在半成品（`isProfileFilled` 只要任一字段非空就算填了，更看不出缺项）。
+- 把「进度」放在对话记忆里必然在压缩 / 换会话后蒸发；唯一可靠事实源只能是磁盘（`03-USER.md` + 台账 + `ops/cover-system/`）。
+
+**改法**：
+- 新增 `agent-templates/sino/.claude/skills/ops-direction/references/cold-start.md` 作为唯一权威：三件完成判据（`03-USER.md` 24 标签中 22 个必填非空，`典型开头` / `典型结尾` 可空；至少一个已登录平台且每个已登录平台有 `status: active` 方向五字段全非空；封面骨架三样：`自有封面骨架` active manual rule + `spec.md` 非空 + 画幅矩阵对应 `skeleton-*.png`）；每次会话开始第 0 步先检测；中断续问五条（磁盘唯一进度源、从第一缺项续问、答一项写一项、用户说停只停本轮并写 memory、无人值守不假装 grilling）；三阶段询问清单（画像六维必填标签顺序 → 方向 7 决策 + 逐平台形式倾向 → 封面骨架 ≤4 题 + 样张 + 点头存档）；全部遵守 `AskUserQuestion` 一次 ≤3 题、推荐项第一等既有 grilling 硬闸。
+- `agent-templates/sino/CLAUDE.md`「每个会话开始」前加第 0 步：先查冷启动初始化是否完整，未完成本轮先续接 grilling，不先出选题 / 做稿。
+- `ops-direction/SKILL.md` 冷启动节顶部指向 `references/cold-start.md`；顺手修掉残留的「本地 HTML 渲染零积分样张」，改为 `baoyu-cover-image` + 媒体中心 `hamuna vc`（与 G145 一致）。
+- `ops-pipeline/SKILL.md` 优先级表最前加「冷启动（最先）」行。
+- `.claude/rules/03-USER.md` footer 改为指向 `cold-start.md` 的询问清单并写明答一项写一项、下次会话接着问（不覆盖真实工作区的用户版本）。
+- zh-CN / en-US `chat.json` 的 `ops.wizard.dispatch.afterLogin` 开头补「每次会话先按 `cold-start.md` 检查 / 续问 / 每次最多 3 题、答一项写一项」，保留原 6 步与既有断言关键词。
+- `scripts/sino-template-references.unit.test.ts`：出处预期表登记 `ops-direction/references/cold-start.md`，新增 G146 describe 钉住判据 / 续问规则 / 各文件接线与 HTML 残留已清；`OpsWizard.test.tsx` 补 `cold-start.md` 与「每次会话一开始先按」断言。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 361 passed（含新增 2 条）。
+
+**残留**：仍为 SOP 层约束——「初始化完成」检测与续问由 Agent 每次会话读 `CLAUDE.md` 第 0 步后自行执行，App 侧 `sinoColdStart.ts` 只看三件「一件都没做」才自动弹向导，不判定「半成品」；真实关掉 App 再进入会话的续问尚未实跑验证。

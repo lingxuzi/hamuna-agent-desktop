@@ -90,6 +90,8 @@ describe('冷启动向导', () => {
     expect(message).toContain('内容形式倾向');
     expect(message).toContain('video_aigc');
     expect(message).toContain('不要发布');
+    expect(message).toContain('cold-start.md');
+    expect(message).toContain('每次会话一开始先按');
   });
 
   it('「以后再说」是逃生阀：只关面板，不派工', async () => {

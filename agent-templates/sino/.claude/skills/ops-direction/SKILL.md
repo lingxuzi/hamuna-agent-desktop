@@ -42,6 +42,8 @@ hamuna ops list rule --json         # 复盘沉淀的规律，方向要能解释
 
 ## 冷启动：先 grilling 消除歧义，再把原话拆开
 
+**完整的冷启动询问清单（画像 / 方向 / 封面骨架）、「初始化完成」判据与中断续问规则见 `references/cold-start.md`（唯一权威）。** 每次会话开始第 0 步都先按它检测；未完成就续接，不重问已落盘的项。
+
 用户的原话通常是「想让人记住我们懂露营装备」。这句话包含定位的种子，不含受众、支柱、
 目标和节奏。**「他一定会同意」不能靠猜** —— 写回前先用 `AskUserQuestion` 多轮 grilling
 把这些决策问清；grilling 是让选方向的人自己定，不是发明一个新赛道，也不是把写好的方向
@@ -127,7 +129,7 @@ hamuna ops list rule --json         # 复盘沉淀的规律，方向要能解释
 
 方向落库后、找对标前，和用户确认一套**账号级封面骨架**（之后所有制作内容的封面统一按它做；`ops-produce` 做封面前会检测，缺了就回到这里重新设计）。流程、6 维选型菜单、≤4 题确认、存档格式与检测硬闸见 `references/cover-skeleton.md`。
 
-- 有人在场的会话：给推荐 + 2 个备选，最多 4 题问完，本地 HTML 渲染零积分样张，**用户点头**后存档到 `ops/cover-system/spec.md` + 各画幅 `skeleton-*.png`，并落一条 `name=自有封面骨架` 的台账 rule（`source=manual`、`status=active`），同时把 `03-USER.md` 的「封面风格」指向 `ops/cover-system/spec.md`。
+- 有人在场的会话：给推荐 + 2 个备选，最多 4 题问完，先出 `baoyu-cover-image` + 媒体中心 `hamuna vc` 样张（消耗积分，先 `hamuna vc credits`），**用户点头**后存档到 `ops/cover-system/spec.md` + 各画幅 `skeleton-*.png`，并落一条 `name=自有封面骨架` 的台账 rule（`source=manual`、`status=active`），同时把 `03-USER.md` 的「封面风格」指向 `ops/cover-system/spec.md`。
 - 无人值守轮次没有人可点头：**不自己定骨架**，把「缺封面骨架，待用户确认」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，`ops-produce` 侧把这条素材停在 `draft`，继续其它活。
 
 ```bash

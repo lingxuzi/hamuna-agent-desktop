@@ -152,6 +152,7 @@ hamuna ops list topic --json    # 只看选题
 
 | 优先级 | 信号 | 动作 | 交给 |
 |---|---|---|---|
+| 冷启动（最先） | 冷启动初始化未完成（按 `../ops-direction/references/cold-start.md` 检测：画像必填项 / 已登录平台 active 方向 / 封面骨架任缺一） | 优先续接冷启动 grilling（从第一缺项问起、答一项写一项；无人值守只写 memory + 轮次汇报，不假装问人） | `ops-direction` |
 | P0 | 有 `ready` 且 `scheduledAt` 已过，且用户看得见浏览器页面（Chat 分屏在前台 / 采集器被接管到板上，`surface:` 显示 `user can see it`）；或本工作区 `settings.autoRun` 为 `true`（不管有没有人看；`autoRun` 只放行「有人在看」，平台「允许自动发布」审批闸仍要设置页开着，我读不到，卡审批就停下写 memory 报人，见自动档引用块） | 走发布 | `ops-publish` |
 | P0 | 有 `ready` 且 `scheduledAt` 已过，但没人在看页面（`settings.autoRun` 为 `false` 时） | **只提醒，不发布** | 向用户报告，等页面亮出来 |
 | P1 | 有已投放素材缺复盘（投放后有数据窗口） | 补复盘 | `ops-review` |
