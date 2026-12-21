@@ -156,6 +156,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） |
 | 横切 · 模板升级同步 | `src-tauri/src/workspace_files/template_sync.rs` / `.claude/skills` / `CLAUDE.md` / `HEARTBEAT.md` | **G150** `user_modified` 冻结让升级到不了已被改过的 `CLAUDE.md` / `HEARTBEAT.md` / `.claude/skills/**`：工作区副本一旦被用户或工作区 Agent 编辑，后续每次升级都被跳过，新旧 SOP 永远停在旧版 | ✅ 已闭合（2026-12-21，非 `userOwned` 模板文件一律收敛 + 覆盖前按内容 hash 备份；工作区独有经验先回灌模板） |
 | 横切 · 内容产出文案 | `ops-produce/references/ai-flavor-gate.md` / `selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-produce` `ops-topic` `ops-review` `05-OPS` `CLAUDE.md` | **G151** 用户给的「角色扮演与对话演绎」规范未落到 Sino 内容产出：活人感只有评分表一行「有体感细节 vs 机械生硬」，无判据 / 红线 / 单项门槛，写出来的标题、口播、图文仍是通用 AI 口吻 | ✅ 已闭合（2026-12-21，规范 10 节逐条改适配成 Sino 内容产出映射表 + 八条红线 + 自检六问并入去 AI 味门；`aiFlavor.scores[3]` 活人感单项 ≥8 机器门，JS/Rust 同步 + fixture） |
+| 横切 · 用户交互语气 | `bundled-prompts/global.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `src/shared/default-soul.md` / `bundled-agents/hamuna_helper/CLAUDE.md` / `commands.rs` | **G152** G151 只覆盖面向观众的内容产出，Agent 与用户对话（桌面聊天 / IM / 轮次汇报 / 子 Agent 汇报）仍带通用助手套话；通用规则与两个模板 SOUL、默认 SOUL、内置小助理没有交互侧活人感口径 | ✅ 已闭合（2026-12-21，十节规范适配成交互版「对话活人感」十条 + 八条红线，写入全局提示与全部模板 SOUL，helper 同步并 bump `ADMIN_AGENT_VERSION=26`；契约测试钉住） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -5528,4 +5529,23 @@ video-canvas 的四处静默失败点不许被写松、
 
 **测试**：`npx vitest run --project unit scripts/sino-selfcheck.unit.test.ts`（53 passed，含新增 3 条边界）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 见提交记录；`cargo test --manifest-path src-tauri/Cargo.toml --lib ops_store` → 见提交记录。
 
-**残留**：单项门槛仍是自评分数（机器只能验「活人感分 ≥8」，验不了分数真假，与 G144 残留同性质）；禁用高频套词 / 对举 / 四段模板目前靠活人感层清单 + `shuorenhua` + 自审人读，未做词表自动扫描（避免误伤正常用词）；映射表是 SOP 约束，需实跑一轮完整 produce 观察模型是否真的按活人感层写；模板镜像已同步但真实工作区下一次实际选题需观察。
+**残留**：对用户交互侧的活人感不在本条目（见 G152）；单项门槛仍是自评分数（机器只能验「活人感分 ≥8」，验不了分数真假，与 G144 残留同性质）；禁用高频套词 / 对举 / 四段模板目前靠活人感层清单 + `shuorenhua` + 自审人读，未做词表自动扫描（避免误伤正常用词）；映射表是 SOP 约束，需实跑一轮完整 produce 观察模型是否真的按活人感层写；模板镜像已同步但真实工作区下一次实际选题需观察。
+
+### G152 · Agent 与用户交互的「对话活人感」（全局规则 + 全部模板 SOUL + 默认 SOUL + 小助理） ✅ 已闭合（2026-12-21）
+
+**用户原话**：「另外我希望用户与Agent交互Agent也要表达出活人感，请检查agent-templates所有的模板还有通用规则」。
+
+**为什么**：G151 把「角色扮演与对话演绎」规范落到了观众可见的内容产出（`ops-produce/references/ai-flavor-gate.md`），并明确「不作用在对用户汇报」。结果 Agent 和用户直接对话时仍然是通用助手口吻：客服式开场、模板化四段汇报、堆形容词、无视人格设定、每轮重新介绍自己。规范里的角色本位 / 情绪克制 / 口语化为 / 去 AI 味 / 多轮连贯 / 高压场景本来就不只适用于写稿，也适用于对用户说的每一句话；通用规则（`bundled-prompts/global.md`）和两个模板的 SOUL、默认工作区 SOUL、内置小助理都是落点。
+
+**改法**（与 G151 分层：G151 管写给观众 / 平台看的文案，G152 管对用户说的话；两者共用同一份规范源但各自适配，保留「不摆烂 / 不冷场 / 不拒答 / 不编造」红线）：
+- `bundled-prompts/global.md`：新增「## 对话活人感（与用户交互时生效）」—— 十条（角色本位动机先行 / 情绪底色不表演 / 口语短句不说满 / 独立判断有边界 / 关系按熟悉度 / 可观察事实代替形容词 / 去 AI 味禁用套词与对举与四段模板与 emoji / 多轮连贯 / 高压场景 / 回应前内部过一遍不输出）+ 八条红线（不编造、不读心、不 OOC、不越权限、不留 AI 味、不牺牲正确性、不借活人感摆烂、不伪造关系互动）。适用于所有 Agent，角色 SOUL 只改语气不改红线。
+- `agent-templates/sino/.claude/rules/02-SOUL.md`：新增「## 活人感（和用户对话时）」，按 Sino 运营人格改写（具体做事的人不是客服 / 认错具体 / 不装熟群聊不代言 / 不越过 `05-OPS.md` 合规发布边界 / 指向 G151 内容侧）。
+- `agent-templates/mino/.claude/rules/02-SOUL.md`：新增「## Human-Feel Rules (every conversation)」（userOwned 文件，只随模板影响新工作区）。`src/shared/default-soul.md` 新增「## Interaction」（无模板工作区默认 SOUL 播种，Rust `memory_rules.rs` include）。
+- `bundled-agents/hamuna_helper/CLAUDE.md`：「沟通风格」追加 5 条；`src-tauri/src/commands.rs` bump `ADMIN_AGENT_VERSION` 25 → 26（存量 `~/.hamuna/` 同步），对应 Rust 测试改名 + 断言 + 新增 `v26_helper_has_human_feel_style_rules`。
+- G151 关联措辞同步：`agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md`、`agent-templates/sino/CLAUDE.md`、`ops-review/SKILL.md` 由「对用户汇报保持 02-SOUL、不搬摆烂冷场」改为指向 `02-SOUL.md` 活人感 + 全局「对话活人感」（同样不摆烂 / 冷场）。
+- 契约测试：`scripts/sino-template-references.unit.test.ts` G151 describe 断言同步（sino SOUL 正向含活人感）；新增 `scripts/agent-interaction-human-feel.unit.test.ts` 钉住四处落点 + 八条红线 + 禁用套词 + helper 版本。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/` 与真实工作区 `~/.hamuna/projects/sino/`（`ops/state.json` 不动）。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/agent-interaction-human-feel.unit.test.ts`；`cargo test --manifest-path src-tauri/Cargo.toml --lib commands::tests`。
+
+**残留**：提示词层约束，靠模型遵守、无运行时硬闸；「禁词 / 对举 / 四段模板」未做自动扫描（同 G151 残留）；`mino` 的 SOUL 是 `userOwned`，存量用户工作区不会自动更新（只新建工作区生效）。

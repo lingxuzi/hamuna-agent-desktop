@@ -2266,7 +2266,7 @@ fn copy_folder_to_templates_blocking(
 
 // ============= Admin Agent Sync =============
 
-const ADMIN_AGENT_VERSION: &str = "25";
+const ADMIN_AGENT_VERSION: &str = "26";
 
 /// Helper-bundled paths (relative to `~/.hamuna/`) that previous versions
 /// shipped but that have since been retired.
@@ -3788,8 +3788,8 @@ mod system_skills_tests {
     }
 
     #[test]
-    fn v25_helper_routes_product_knowledge_and_diagnosis() {
-        assert_eq!(ADMIN_AGENT_VERSION, "25");
+    fn v26_helper_routes_product_knowledge_and_diagnosis() {
+        assert_eq!(ADMIN_AGENT_VERSION, "26");
         let helper = include_str!("../../bundled-agents/hamuna_helper/CLAUDE.md");
         let support =
             include_str!("../../bundled-agents/hamuna_helper/.claude/skills/support/SKILL.md");
@@ -3798,6 +3798,14 @@ mod system_skills_tests {
         assert!(helper.contains("`/support`"));
         assert!(support.contains("先用 `/hamuna-docs` 确认正确产品预期"));
         assert!(support.contains("不读取 `~/.hamuna/credentials/`"));
+    }
+
+    #[test]
+    fn v26_helper_has_human_feel_style_rules() {
+        let helper = include_str!("../../bundled-agents/hamuna_helper/CLAUDE.md");
+        assert!(helper.contains("说人话、像个具体的人"));
+        assert!(helper.contains("不借着活人感摆烂"));
+        assert!(helper.contains("不读心、不装熟"));
     }
 
     #[test]

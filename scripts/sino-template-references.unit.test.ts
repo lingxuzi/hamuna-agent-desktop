@@ -5475,7 +5475,8 @@ describe('G151 Sino 内容产出活人感（2026-12-21）', () => {
   it('活人感层写进去 AI 味门：十节映射表 + 八条红线 + 内部自检六问 + 作用面排除项', () => {
     expect(flavor).toContain('## 活人感层（G151，写稿时按它写、shuorenhua 交回后按它验收）');
     expect(flavor).toContain('**作用面：写给观众 / 平台看的字**');
-    expect(flavor).toContain('**不作用在 Sino 对用户的汇报');
+    expect(flavor).toContain('**对用户的交互 / 汇报另按');
+    expect(flavor).toContain('全局「对话活人感」');
     expect(flavor).toContain('### 十节规范 → Sino 内容产出映射表（全量吸收，逐条改适配）');
     for (const row of [
       '一、最高原则',
@@ -5517,7 +5518,7 @@ describe('G151 Sino 内容产出活人感（2026-12-21）', () => {
     expect(fixture).toContain('成品阶段去 AI 味总分 46 但活人感 7 → 拦');
   });
 
-  it('各内容产出入门都指向活人感层，对用户汇报仍保持 SOUL.md', () => {
+  it('各内容产出入门都指向活人感层，对用户交互也按 SOUL.md 的活人感', () => {
     const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
     expect(produce).toContain('「活人感层」（G151）');
     expect(produce).toContain('`aiFlavor.scores[3]`（活人感）单项 ≥8');
@@ -5529,8 +5530,9 @@ describe('G151 Sino 内容产出活人感（2026-12-21）', () => {
     expect(ops).toContain('「活人感层（G151）」');
     const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
     expect(claude).toContain('「活人感层（G151）」');
-    expect(claude).toContain('对用户的汇报保持 `02-SOUL.md` 口吻，不搬摆烂 / 冷场条款');
+    expect(claude).toContain('对用户的交互 / 汇报按 `02-SOUL.md` 的「活人感」与全局「对话活人感」表达');
     const soul = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/02-SOUL.md'), 'utf8');
-    expect(soul).not.toContain('活人感');
+    expect(soul).toContain('## 活人感（和用户对话时）');
+    expect(soul).toContain('不借着活人感摆烂');
   });
 });
