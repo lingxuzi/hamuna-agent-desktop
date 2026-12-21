@@ -47,6 +47,11 @@ const SCORE_GATES = [
   ['aiFlavor', 45],
   ['quality', 35],
 ];
+// 去 AI 味门五维顺序：直接性 / 节奏 / 信任度 / 活人感 / 精炼度。
+// 总分够不等于活人感够（G151）：活人感单项 ≥8，Rust store 同规则。
+const SCORE_DIMENSION_FLOORS = {
+  aiFlavor: [{ index: 3, min: 8, name: '活人感' }],
+};
 
 function die(msg) {
   console.error(msg);
@@ -291,7 +296,16 @@ function checkScoreGate(gates, key, min, label, problems) {
       }
       total += score;
     }
-    if (valid) sum = total;
+    if (valid) {
+      sum = total;
+      for (const floor of SCORE_DIMENSION_FLOORS[key] ?? []) {
+        if (gate.scores[floor.index] < floor.min) {
+          problems.push(
+            `${label}.gates.${key}.scores[${floor.index}]（${floor.name}）${gate.scores[floor.index]} 低于单项门槛 ${floor.min}`,
+          );
+        }
+      }
+    }
   }
   if (sum !== null) {
     if (!Number.isInteger(gate.total) || gate.total !== sum) {

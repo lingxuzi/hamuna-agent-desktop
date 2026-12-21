@@ -354,7 +354,8 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 的开头钩子。**草稿写出来之后，先用 `Skill` 工具调 `shuorenhua`（`{"skill": "shuorenhua"}`；
 不是 Bash 找 CLI —— `~/.hamuna/skills/shuorenhua` 是 skill 目录，没有可执行文件）把这两句改一遍**，再 `ops add topic`
 —— 不是我读几条原则自己润。`Skill` 工具调不到就停在这里，不许手工改稿冒充，把原始报错写进
-当天 memory 与轮次汇报。规则与做法和写正文同一份：`../ops-produce/references/ai-flavor-gate.md` 第一层。
+当天 memory 与轮次汇报。规则与做法和写正文同一份：`../ops-produce/references/ai-flavor-gate.md` 第一层；
+标题与角度同样按同一份的「活人感层（G151）」写（具体号主视角、体感与边界，不写禁用套词 / 对举句式）。
 
 ```text
 按 shuorenhua 改写下面两句，保留结构（bounded）。只交改后的两行，不要判定清单。

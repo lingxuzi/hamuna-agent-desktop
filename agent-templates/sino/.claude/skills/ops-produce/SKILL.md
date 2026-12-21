@@ -147,9 +147,11 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 拿去排版。
 
 **写完的第一件事是跑 `shuorenhua`，不是自查。** AIGC 生成器（包括我）的默认文风就是 AI 味
-本身 —— 绕过它先写、再自己「去」一遍，等于用一把不准的尺子量它。先草稿 → 过
+本身 —— 绕过它先写、再自己「去」一遍，等于用一把不准的尺子量它。先草稿（**写稿前读
+`references/ai-flavor-gate.md` 的「活人感层」（G151）：具体号主视角、体感、八条红线**）→ 过
 `references/ai-flavor-gate.md` 第零层（真实素材）与第一层（用 `Skill` 工具调 `shuorenhua` —— 不是找 CLI，调不到就停，不许手工改稿冒充）
-→ 产出即为 **文案基稿**，写进 `ops/assets/<assetId>.copy.md`。**顺序固定：草稿 → `shuorenhua` → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**，不能让 plan 先于 `copy.md`。
+→ 产出即为 **文案基稿**，写进 `ops/assets/<assetId>.copy.md`（`shuorenhua` 交回后按活人感层验收：
+命中禁用套词 / 对举 / 固定四段模板就回草稿改再重跑第一层，不手工改定稿）。**顺序固定：草稿 → `shuorenhua` → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**，不能让 plan 先于 `copy.md`。
 **选题标题已在 `ops-topic` 定稿并过 `shuorenhua`，这里不改** —— `copy.md` 的标题逐字取 `topic.title`。**具体文案（正文 / 话题 / 口播）在这一步（出内容前）定下来并过 `shuorenhua`**；发布时上传的标题和正文**逐字**取自这份基稿，发布步骤不再送 `shuorenhua`、不再改字（见 `ops-publish` 第 5 步）。要改标题回 `ops-topic` 改 `topic.title`，别在 produce 改。
 **视频形态一样**：旁白 / 字幕定稿写进 `copy.md` 的 `## 口播` 节（与 `script.md` 一致），
 plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过门。
@@ -168,7 +170,8 @@ plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过�
 - 文案基稿过完 `shuorenhua` 后，按 `form` 把定稿写进 plan（`title` / `body` / `script` / `narration` 逐字取自 `copy.md`），写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
 - **脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸**，都过了才往下走。见下面「合规关跑两次」、
   「制作自检：三闸落盘」与 `references/ai-flavor-gate.md` —— 写前先过第零层真实素材闸门（没真东西就停下问人，不编经历），
-  写完过陌生人视角开头验收、跑 `shuorenhua`、人话保真，交付时附 3–4 行自审简报；
+  写完过陌生人视角开头验收、跑 `shuorenhua`、人话保真，按 `references/ai-flavor-gate.md` 活人感层
+  逐条验收（含八条红线与内部自检六问），交付时附 3–4 行自审简报；
   不过就重喂 `shuorenhua`，改到过为止。三闸结论都要落盘（`compliance.plan` + `selfCheck.plan`）
   并用 `selfcheck.mjs --stage plan` 校验通过，才算「文字阶段自检过了」，plan 才可确认。
 - **付费形态在 plan 确认前先看余额**：`image_text` / `video_aigc` 先跑 `hamuna vc credits`；plan 确认就是这笔钱的确认（`05-OPS.md`），估算费用写进 `direction.md` 与 plan 摘要，不另设「生成前报人」确认闸。
@@ -276,7 +279,7 @@ node .claude/skills/ops-produce/references/compliance-check.mjs --stage plan --f
 - `verdict` 只有 `pass` / `fail`。3 轮还不过就写 `fail`（配合 `rounds`），停 `draft` 报人；
   不通过也要写，别留着旧记录冒充「没跑过」。
 - `scores` 是五维整数分数数组（各 1–10，长度 5），`total` 必须等于五维之和；
-  `aiFlavor.total ≥ 45`、`quality.total ≥ 35`。
+  `aiFlavor.total ≥ 45` 且 `aiFlavor.scores[3]`（活人感）单项 ≥8、`quality.total ≥ 35`。
 - `rounds` 可选，1–3 的整数。**自改循环最多 3 轮，三道闸共用同一个 `rounds` 记账** ——
   合规、去 AI 味、综合质量不是每道闸各能改 3 次。
 - `checkedAt` 带时区的 ISO 时间（`+08:00` 或 `Z`），不能比现在晚超过 5 分钟；

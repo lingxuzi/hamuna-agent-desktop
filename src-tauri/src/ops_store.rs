@@ -2390,6 +2390,9 @@ const TOPIC_COUNTERINTUITIVE_KEYS: [&str; 4] =
 const TOPIC_SELFCHECK_CRITIQUE: [&str; 4] =
     ["failure", "whyOthers", "downside", "angleDurability"];
 const SCORE_GATES: [(&str, f64); 2] = [("aiFlavor", 45.0), ("quality", 35.0)];
+// 去 AI 味门五维顺序：直接性 / 节奏 / 信任度 / 活人感 / 精炼度。
+// 总分够不等于活人感够（G151）：活人感单项 ≥8，selfcheck.mjs 同规则。
+const SCORE_DIMENSION_FLOORS: [(&str, usize, f64, &str); 1] = [("aiFlavor", 3, 8.0, "活人感")];
 
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
@@ -2715,6 +2718,20 @@ fn check_score_gate(
                 }
             }
             if valid {
+                for (gate_key, index, min, dim) in SCORE_DIMENSION_FLOORS {
+                    if gate_key == key {
+                        if let Some(score) = scores
+                            .get(index)
+                            .and_then(|s| is_integer_number(Some(s)))
+                        {
+                            if score < min {
+                                problems.push(format!(
+                                    "{label}.gates.{key}.scores[{index}]（{dim}）{score} 低于单项门槛 {min}"
+                                ));
+                            }
+                        }
+                    }
+                }
                 sum = Some(total);
             }
         }

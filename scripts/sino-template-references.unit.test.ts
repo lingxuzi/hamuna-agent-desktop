@@ -5468,3 +5468,69 @@ describe('G150 强同步前回灌的工作区独有经验（2026-12-21）', () =
     expect(soul).toContain('**用户说的状态也只是线索。**（2026-12-19）');
   });
 });
+
+describe('G151 Sino 内容产出活人感（2026-12-21）', () => {
+  const flavor = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/ai-flavor-gate.md'), 'utf8');
+
+  it('活人感层写进去 AI 味门：十节映射表 + 八条红线 + 内部自检六问 + 作用面排除项', () => {
+    expect(flavor).toContain('## 活人感层（G151，写稿时按它写、shuorenhua 交回后按它验收）');
+    expect(flavor).toContain('**作用面：写给观众 / 平台看的字**');
+    expect(flavor).toContain('**不作用在 Sino 对用户的汇报');
+    expect(flavor).toContain('### 十节规范 → Sino 内容产出映射表（全量吸收，逐条改适配）');
+    for (const row of [
+      '一、最高原则',
+      '二、情绪系统',
+      '三、台词工艺',
+      '四、独立性',
+      '五、关系梯度',
+      '六、身体语言与环境交互',
+      '七、叙述风格去 AI 味',
+      '八、多轮连贯性',
+      '九、特殊高压场景',
+      '十、八条硬性红线',
+    ]) {
+      expect(flavor).toContain(row);
+    }
+    expect(flavor).toContain('「允许不配合 / 误解 / 冷场 / 不递话」**不搬进无人值守交付**');
+    expect(flavor).toContain('「沉默与极短回应的合法性」**不等于可以交半截稿或冷场**');
+    expect(flavor).toContain('### 活人感层八条硬性红线');
+    expect(flavor).toContain('不编造粉丝评论 / 私信 / 提问');
+    expect(flavor).toContain('### 回应前内部自检六问（只在内部过一遍，不输出）');
+    expect(flavor).toContain('**观众可见文案禁用高频套词**');
+    expect(flavor).toContain('嘴角勾起一抹');
+    expect(flavor).toContain('「不是…而是…」「与其说…不如说…」「既…又…」「一方面…另一方面…」');
+    expect(flavor).toContain('**自然重于热闹**');
+  });
+
+  it('活人感单项门槛 ≥8 写进评分规则，JS / Rust 同规则并有 fixture 边界用例', () => {
+    expect(flavor).toContain('**活人感维度（第 4 维，`scores[3]`）单项门槛 ≥8/10**');
+    const mjs = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/selfcheck.mjs'), 'utf8');
+    expect(mjs).toContain('const SCORE_DIMENSION_FLOORS = {');
+    expect(mjs).toContain("aiFlavor: [{ index: 3, min: 8, name: '活人感' }]");
+    expect(mjs).toContain('低于单项门槛');
+    const rust = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+    expect(rust).toContain('const SCORE_DIMENSION_FLOORS: [(&str, usize, f64, &str); 1] = [("aiFlavor", 3, 8.0, "活人感")];');
+    expect(rust).toContain('低于单项门槛');
+    const fixture = readFileSync(join(process.cwd(), 'scripts/fixtures/sino-selfcheck/cases.json'), 'utf8');
+    expect(fixture).toContain('去 AI 味总分 46 但活人感 7 低于单项门槛 → 拦');
+    expect(fixture).toContain('去 AI 味活人感刚好 8 总分 45 → 放行');
+    expect(fixture).toContain('成品阶段去 AI 味总分 46 但活人感 7 → 拦');
+  });
+
+  it('各内容产出入门都指向活人感层，对用户汇报仍保持 SOUL.md', () => {
+    const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(produce).toContain('「活人感层」（G151）');
+    expect(produce).toContain('`aiFlavor.scores[3]`（活人感）单项 ≥8');
+    const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+    expect(topic).toContain('「活人感层（G151）」');
+    const review = readFileSync(join(SKILLS_ROOT, 'ops-review/SKILL.md'), 'utf8');
+    expect(review).toContain('「活人感层（G151）」');
+    const ops = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+    expect(ops).toContain('「活人感层（G151）」');
+    const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+    expect(claude).toContain('「活人感层（G151）」');
+    expect(claude).toContain('对用户的汇报保持 `02-SOUL.md` 口吻，不搬摆烂 / 冷场条款');
+    const soul = readFileSync(join(process.cwd(), 'agent-templates/sino/.claude/rules/02-SOUL.md'), 'utf8');
+    expect(soul).not.toContain('活人感');
+  });
+});

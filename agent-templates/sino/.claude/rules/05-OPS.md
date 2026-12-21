@@ -90,7 +90,7 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 
 - 提前自检跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic|plan|ready --file <json>`
   （0 放行 / 7 拦 / 2 用法错；stdout 只有 JSON，`problems` 逐条改）。
-- **去 AI 味门只能用 `Skill` 工具真跑 `shuorenhua`**（`{"skill": "shuorenhua"}`；它是 skill 目录，没有 CLI，不要用 Bash / python 找可执行文件）。`Skill` 工具失败 / 不可用就停在 `draft` 写 `verdict: "fail"` 报原始错误，**不许手工改稿冒充 shuorenhua 定稿**、不许把分数写成过线。
+- **去 AI 味门只能用 `Skill` 工具真跑 `shuorenhua`**（`{"skill": "shuorenhua"}`；它是 skill 目录，没有 CLI，不要用 Bash / python 找可执行文件）。`Skill` 工具失败 / 不可用就停在 `draft` 写 `verdict: "fail"` 报原始错误，**不许手工改稿冒充 shuorenhua 定稿**、不许把分数写成过线。五维里的「活人感」（`scores[3]`）单项 ≥8，判据与八条红线见 `ops-produce/references/ai-flavor-gate.md`「活人感层（G151）」。
 - **时间不许编**：`checkedAt` 写真实检查时刻（带时区），拿计划时间顶替或改时间糊过去都会被时间规则抓到（超前 5 分钟 / 顺序倒置 / 超过 24 小时）。
 - **上下文压缩 / 换会话接手后，磁盘是唯一事实源**：先看 `ops/assets/` 下的 `copy.md` / `plan.json` 在不在。文件不在 = 从没写过，不许凭记忆「补建」plan.json 或凭记忆把上一轮的 `selfCheck` 字段（分数 / `checkedAt` / `platformSpec`）填回来；上一轮声称跑过的自检要在当前稿上真重跑。脚本只验形状 / 阈值 / 时间顺序，验不了「真的跑过」——没出图就不能在 ready 的 `platformSpec` 里填图片数。
 - **过了之后改字段不重验**（选题状态流转、已 ready 后编辑），但改文案 / 成品要自己重跑对应阶段并重写结论，否则旧结论不再代表这一版。

@@ -557,6 +557,9 @@ hamuna ops update review --id review-1a2b3c4d --predictionVerdict hit
 
 四段都写不出来，就是这轮没有结论 —— 说「这轮样本不足，没出结论」，别硬凑一条规则。
 
+复盘拆解里给人看的文字同样按 `../ops-produce/references/ai-flavor-gate.md`「活人感层（G151）」写：
+具体结论、有取舍、说清边界，不写套话 / 禁用高频套词 / 对举句式；对用户的汇报口吻仍按 `02-SOUL.md`。
+
 写了就落库：
 
 ```bash

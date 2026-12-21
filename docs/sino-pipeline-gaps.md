@@ -155,6 +155,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 爆款视频分镜与模板 | `ops-benchmark-analysis` / `video-storyboard` / `ops-topic` / `ops-produce` | **G47** 对标爆款拆解靠旧 `frames.mjs`，没有 0.1s 精度分镜与可校验时间轴；拆解结论随 7 天 TTL 清掉，沉淀不成可复刻模板，下游选题/制作接不上 | ✅ 已闭合（2026-12-19，`video-storyboard` 随包移植 + `ops/templates/video/` 耐久模板 + topic/produce 消费；契约测试绿，真片未验） |
 | 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） |
 | 横切 · 模板升级同步 | `src-tauri/src/workspace_files/template_sync.rs` / `.claude/skills` / `CLAUDE.md` / `HEARTBEAT.md` | **G150** `user_modified` 冻结让升级到不了已被改过的 `CLAUDE.md` / `HEARTBEAT.md` / `.claude/skills/**`：工作区副本一旦被用户或工作区 Agent 编辑，后续每次升级都被跳过，新旧 SOP 永远停在旧版 | ✅ 已闭合（2026-12-21，非 `userOwned` 模板文件一律收敛 + 覆盖前按内容 hash 备份；工作区独有经验先回灌模板） |
+| 横切 · 内容产出文案 | `ops-produce/references/ai-flavor-gate.md` / `selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-produce` `ops-topic` `ops-review` `05-OPS` `CLAUDE.md` | **G151** 用户给的「角色扮演与对话演绎」规范未落到 Sino 内容产出：活人感只有评分表一行「有体感细节 vs 机械生硬」，无判据 / 红线 / 单项门槛，写出来的标题、口播、图文仍是通用 AI 口吻 | ✅ 已闭合（2026-12-21，规范 10 节逐条改适配成 Sino 内容产出映射表 + 八条红线 + 自检六问并入去 AI 味门；`aiFlavor.scores[3]` 活人感单项 ≥8 机器门，JS/Rust 同步 + fixture） |
 | 横切 | 线索 / 对标 / 台账约束 | **G10** 线索缺「观众点题」档<br>**G11** 同一主页换个链接形态能重复添加<br>**G12** 对标获取 / 近期分析 / 冷启动分析三处口径互相矛盾<br>**G10b** 线索「值得跟进」谁说话<br>**G14** 必填与证据约束只落在一扇门<br>**G15** 「去哪找对标号」只有散文，没有可复现的执行路径<br>**G16** 一轮运营的输入 / 方案 / 走到哪没有实体承载<br>**G17** 轮次是可选字段，选题没挂上去，发布段因此空转<br>**G27** 「现在有什么卡在人那儿」散在七个字段，Agent 每轮自己筛、筛法还不一样 | ✅ 已闭合（`af27417a`）<br>✅ 已闭合（`canonical_benchmark_url`）<br>✅ 已闭合<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02）<br>✅ 已闭合（2026-12-02，`bench-find`）<br>✅ 已闭合（2026-12-02，`runs` 集合）<br>✅ 已闭合（2026-12-03，`--run-id` 必填 + 存在性校验）<br>🚧 G27（2026-12-06，`ops list --attention` 已落成，未在真台账验过） |
 
 ### 未闭合（下一轮从这里开始）
@@ -5508,3 +5509,23 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`cargo test --manifest-path src-tauri/Cargo.toml --lib workspace_files::template_sync` → 18 passed；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/sino-scan-comments.unit.test.ts` → 391 passed（`sino-template-references` 新增 G150 describe 钉住三处回灌；`sino-scan-comments` 新增含中文路径目录实跑脚本的回归测试）。
 
 **残留**：用户 / Agent 对模板文件的下一次就地编辑仍会在下一次升级被覆盖（旧副本在 `~/.hamuna/template-backups/<workspace-key>/` 留底）；想让改动永久生效必须回写 `agent-templates/sino/` 并按路线图落条目。说明：本机工作区里 2026-12-20 抖音图文实测记录会随本次强同步从 `~/.hamuna/projects/sino` 移除（备份留底）。
+
+### G151 · Sino 内容产出活人感（角色扮演规范逐条适配进现有去 AI 味门） ✅ 已闭合（2026-12-21）
+
+**用户原话**：「我想让Sino Agent有活人感，包括Agent写出来的东西，参考如下规范：」（附「角色扮演与对话演绎」10 节规范：最高原则与底层逻辑 / 情绪系统 / 台词工艺 / 独立性认知盲区边界 / 关系梯度 / 身体语言环境交互 / 叙述风格去 AI 味 / 多轮对话连贯性 / 特殊高压场景 / 八条硬性红线与回应前内部自检六问）。三点裁决：**作用面 = 内容产出为主**（选题、标题、口播稿、图文文案、封面文案、评论回复、复盘拆解；对用户汇报保持 `02-SOUL.md` 不引入摆烂 / 冷场 / 不配合）；**落点 = 扩现有门**（并入 `ai-flavor-gate.md` + `selfcheck.mjs` + Rust store，不动 gate 结构、不造第二套）；**冲突条款 = 全量吸收并逐条改适配**（写成完整映射表）。
+
+**为什么**：去 AI 味门原来只有 `shuorenhua` 一层风格规则和五维表里「活人感 | 有体感细节 vs 机械生硬」一行，没有可执行判据 —— 评分可以靠总分凑过线（其他四维拉高、活人感 6 分也过），也没有说清「角色扮演规范里哪些条款能搬进无人值守内容流水线、哪些不能」。原规范是面向角色扮演对话写的，直接搬会与 Sino 的硬闸冲突（无人值守必须交付完整内容、陌生人视角前 6/50/200 字、真实素材第零层、合规关）；不翻译就落不了地。
+
+**改法**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md`：新增「活人感层（G151，写稿时按它写、shuorenhua 交回后按它验收）」节 —— 明确作用面（观众 / 平台可见文案 + 复盘拆解；不作用于对用户汇报）、与硬闸的优先级（合规 / 第零层 / 陌生人视角 / 保真层赢）、**十节规范 → Sino 内容产出映射表**（逐条写清做法与明确排除项：允许不配合 / 冷场 / 摆烂不搬进无人值守，私欲偏见不越合规，偶尔跳脱不挤占前 200 字，不编造「有人问我」等）、**活人感层八条硬性红线**、**回应前内部自检六问**（只在内部过一遍不输出）；评分表「活人感」行指向本层判据，加单项门槛 ≥8/10 与 9–10 / 7–8 / 5–6 / 1–4 分档；页脚出处补记来源。
+- `agent-templates/sino/.claude/skills/ops-produce/references/selfcheck.mjs`：`SCORE_DIMENSION_FLOORS = { aiFlavor: [{ index: 3, min: 8, name: '活人感' }] }`，`checkScoreGate` 在总分校验之外检查 `scores[3] ≥ 8`（gate 结构 / 字段 / 阈值不变）。
+- `src-tauri/src/ops_store.rs`：同规则 `SCORE_DIMENSION_FLOORS` + `check_score_gate` 单项检查，与 JS 共用 `scripts/fixtures/sino-selfcheck/cases.json` 交叉校验。
+- `scripts/fixtures/sino-selfcheck/cases.json`：`producePlan` 新增「总分 46 但活人感 7 → 拦」「活人感刚好 8 总分 45 → 放行」；`produceReady` 新增「成品阶段总分 46 但活人感 7 → 拦」。
+- `ops-produce/SKILL.md`：写稿流程接入活人感层（草稿前读、`shuorenhua` 交回后验收，命中禁用项回草稿改再重跑第一层，不手工改定稿）；自检规则补 `aiFlavor.scores[3] ≥8`。
+- `ops-topic/SKILL.md`（标题 / 角度）、`ops-review/SKILL.md`（复盘拆解）、`.claude/rules/05-OPS.md`（自检门）、`agent-templates/sino/CLAUDE.md`（总纲）各加指向，作用面覆盖选题 / 标题 / 口播 / 图文 / 封面文案 / 评论钩子 / 复盘拆解；对用户汇报保持 `02-SOUL.md`。
+- `scripts/sino-template-references.unit.test.ts`：新增 G151 describe 钉住映射表覆盖十节与排除项、八条红线、自检六问、评分单项门槛、JS/Rust/fixture 同步与各入口指向。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`（不碰 `ops/state.json`）。
+
+**测试**：`npx vitest run --project unit scripts/sino-selfcheck.unit.test.ts`（53 passed，含新增 3 条边界）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts` → 见提交记录；`cargo test --manifest-path src-tauri/Cargo.toml --lib ops_store` → 见提交记录。
+
+**残留**：单项门槛仍是自评分数（机器只能验「活人感分 ≥8」，验不了分数真假，与 G144 残留同性质）；禁用高频套词 / 对举 / 四段模板目前靠活人感层清单 + `shuorenhua` + 自审人读，未做词表自动扫描（避免误伤正常用词）；映射表是 SOP 约束，需实跑一轮完整 produce 观察模型是否真的按活人感层写；模板镜像已同步但真实工作区下一次实际选题需观察。
