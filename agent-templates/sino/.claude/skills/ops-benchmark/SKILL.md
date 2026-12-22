@@ -32,7 +32,7 @@ hamuna ops list direction --json   # 方向在哪（对标必须方向相近）
 ```bash
 hamuna platforms <platform> --json         # 拿自己号的 creatorHomeUrl
 hamuna browser open <creatorHomeUrl>
-hamuna browser read                        # 粉丝数在后台首页的概况栏
+# 后台首页概况栏（2026-12-22 实测：browser read 会输出整页 HTML，优先 eval 读概况节点或 snapshot）
 ```
 
 读不到（没登录态 / 页面改了）就**问用户一个数**，别自己估（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进 `conclusion` 与当天 `memory/YYYY-MM-DD.md`、轮次汇报，下一轮有人时再问）。**别拿复盘里的

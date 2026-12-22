@@ -2289,7 +2289,7 @@ Options:
   --value <text>             Value to type (for 'fill')
   --url <url>                URL (for 'open'; may also be positional)
   --query <text>             Search query (for 'search'; may also be positional)
-  --engine <name>            Search engine: 360 (default) | bing | baidu
+  --engine <name>            Search engine: bing (default) | 360 | baidu
   --index <n>                Index (for 'image-data' from 'images'; for 'net'
                              from --match, prints that request's body)
   --match <substring>        URL substring filter (for 'net'; empty = all)

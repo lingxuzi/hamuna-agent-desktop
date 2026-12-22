@@ -7,7 +7,7 @@
 ## 平台口径
 
 - 形态：只做 `image_text` 图文（2026-12-19 人拍板），见 `../../ops-produce/references/platform-profiles.md`。
-- 规格：`hamuna platforms xiaohongshu --json`。`publishUrl` 初值在 2026-12-21 实测过，但直接 `open` 默认落在「上传视频」tab；图文发布仍**从 `creatorHomeUrl` 点卡片进去**，不直接 `open`。
+- 规格：`hamuna platforms xiaohongshu --json`。`publishUrl` 初值在 2026-12-21 实测过，但直接 `open` 默认落在「上传视频」tab；图文发布仍**从 `creatorHomeUrl` 点卡片进去**，不直接 `open`。2026-12-22 实测：直接 `open https://creator.xiaohongshu.com/publish/publish` 后，用 `browser eval` 点可见的 `.creator-tab`（innerText 为「上传图文」，`getBoundingClientRect().x > 0`；隐藏 duplicate 不能 `click --text`）可切到 `?from=tab_switch` 并上传 `input.upload-input` 成功，但正常流程仍优先从首页卡片进。
 - 限制值（`limits`）：标题 20 字、正文 1000 字、图片 18 张，图片格式 jpg / jpeg / png / webp（2026-12-21 页面角标实测）。
 - 登录态：`loginProbe` 是 `url`（`creator.xiaohongshu.com` 且 URL 不含 `login`）。
 - 域：`creator.xiaohongshu.com`。

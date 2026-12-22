@@ -167,7 +167,7 @@ hamuna ops update direction --platform douyin \
 ```bash
 hamuna platforms <id> --json       # 拿 creatorHomeUrl（自己号的创作者后台）
 hamuna browser open <creatorHomeUrl>
-hamuna browser read                # 粉丝数在后台首页的概况栏
+# 后台首页概况栏（2026-12-22 实测：browser read 输出整页 HTML，优先 eval 读概况节点或 snapshot）
 ```
 
 读不到就问用户一个数，别自己估（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。**别拿复盘里的 `metrics.followers` 当总数** ——

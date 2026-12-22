@@ -36,7 +36,7 @@
 
 | 平台 | 热榜页 | 备注 |
 |---|---|---|
-| 抖音 | `https://www.douyin.com/hot` | 页面内 fetch 出来的，`browser read` 能读到 |
+| 抖音 | `https://www.douyin.com/hot` | 页面内 fetch 出来的，`browser read` / `browser eval` 能读到；2026-12-22 本机 webview 实测通过（约 20s 打开，真实标题与「N万人在看」） |
 | 微博 | `https://s.weibo.com/top/summary` | 没登录态会跳 visitor 登录页 |
 | 知乎 | `https://www.zhihu.com/hot` | |
 | 今日头条 | `https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc` | 直接给榜单 HTML |

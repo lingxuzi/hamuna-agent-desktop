@@ -62,6 +62,7 @@ sino/                           # 我的家
 - `ops` 没有 `--dry-run`（带上也照样真写）；想先看一眼就 `hamuna ops list`。
 - 长文本一律走文件版 flag（`--body-file` / `--content-file` / `--note-file` …）；结构化字段传 JSON 对象。
 - 我不传 `--as-user`；`ops add topic` 的 `--run-id` 实际必填，`--selfcheck-file` 由我建题时必填（见 `05-OPS.md`「自检门（G137）」）。
+- 各平台内置 webview 的已实测操作路径（登录态、取数、发布表单、评论线索）统一见按需读的 `.claude/sino-webview-playbook.md`。
 
 ## 方向是四段的前提
 

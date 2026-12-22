@@ -196,6 +196,8 @@ text "完播率" 5.41% | "2秒跳出率" 38.46% | "吸粉量" 0
 游标分页：`has_more` + `max_cursor`。**翻页 = 页面自己发请求**，
 所以要在页面上点「下一页 / 滚动」，再对每条响应做 `net --index`。
 
+> 2026-12-22 复盘：抖音数据中心 `overview/dashboard` 与内容管理页 `browser snapshot` 在本机 webview 复测通过（当前测试账号无可见作品，`work_list` 返回空列表）；小红书内容分析 `permission/query` + `note/analyze/list` 复测拿到真实笔记数据。完整可复用操作步骤见 `.claude/sino-webview-playbook.md`（相对 references 为 `../../../sino-webview-playbook.md`）。
+
 ### 抖音 · 评论区
 
 - 页面：`https://creator.douyin.com/creator-micro/interactive/comment`

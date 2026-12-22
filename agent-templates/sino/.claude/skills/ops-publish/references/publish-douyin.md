@@ -28,6 +28,7 @@
 - （图文分支已停用，以下为能力记录）图文编辑页只有一个 file input，最后一次 `change` 读整个 `FileList`，分几次传会重复上传。最多 35 张（`limits.maxImages`），单张 ≤ 12 MiB，多图只走内联。上传后页面显示「已添加 N 张图片」。
 - 视频一次只有一个，别混进多图那批。
 - 视频页的发布按钮上传期间是灰的，由 `browser publish` 自己等可点。
+- 2026-12-22 实测：`open https://creator.douyin.com/creator-micro/content/upload` → `upload --selector 'input[type=file]' --file <final.mp4>` 成功，URL 跳到 `/creator-micro/content/post/video?enter_from=publish_page`；页面可能出现「继续编辑 / 放弃」草稿提示。上传、填标题、选可见性 `#sino-vis-private` 已验，未点发布。
 
 ### 封面（图文页可单独传，不占配图位；图文分支已停用，仅作能力参考）
 
@@ -51,13 +52,13 @@ hamuna browser click --selector "#sino-cover-thumb"
 
 | 框 | 选择器 | 上限 | 放什么 |
 |---|---|---|---|
-| 作品标题 | `input[placeholder="添加作品标题"]` | 20 字节（角标 `0/20`，一个汉字 3 字节，约 6 个汉字） | 一句话标题 |
+| 作品标题 | `input.semi-input`（2026-12-22 实测 placeholder 为「填写作品标题，为作品获得更多流量」；旧 `添加作品标题` 已失效） | 20 字节（角标 `0/20`，一个汉字 3 字节，约 6 个汉字） | 一句话标题 |
 | 作品描述 | `[contenteditable=true].zone-container` | 1000 字节（角标 `0 / 1000`） | 正文 + 话题 |
 
 `limits.maxTitleLength` 指作品标题框那 20 字节；`maxBodyLength` 指描述框 1000 字节。填框与「只从 `copy.md` 逐字取」的规则见 `../SKILL.md` 第 5 步与 `copy-consistency.md`。
 
 ```bash
-hamuna browser fill --selector 'input[placeholder="添加作品标题"]' --value "<标题>"
+hamuna browser fill --selector 'input.semi-input' --value "<标题>"
 hamuna browser fill --selector '[contenteditable=true].zone-container' --value "<正文>"
 ```
 
@@ -168,7 +169,7 @@ hamuna browser eval --expr "(()=>{const os=[...document.querySelectorAll('.semi-
 返回 `NONE` → 放弃不挂，交接写一句「今天热榜没有和「<搜索词>」对得上的词」。有结果 → 按 `.hot-count` 降序选第一条。**单选，选了清不掉**：点之前确认选哪条；选错只能再选对的替换；真要清掉只能刷新重填表单。关闭下拉：点标题框派发 mousedown（点 body / Escape 关不掉）：
 
 ```bash
-hamuna browser eval --expr "(()=>{const t=document.querySelector('input[placeholder=\"添加作品标题\"]');t.focus();t.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));return 'ok'})()"
+hamuna browser eval --expr "(()=>{const t=document.querySelector('input.semi-input');t.focus();t.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));return 'ok'})()"
 ```
 
 红线：搜到才挂，搜不到不硬蹭。2026-12-10 实测：搜「露营」→ 0 条；搜「英伟达」→ 4 条。

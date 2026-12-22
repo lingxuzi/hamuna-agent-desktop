@@ -3662,6 +3662,8 @@ export function cardFromLines(awemeId: string, lines: string[]): DomWorkCard {
     if (!text) continue;
     if (text === '置顶') { pinned = true; continue; }
     if (text === '共创') continue;
+    // 抖音 2026-12 的卡片会在点赞数上方渲染一枚「热点」角标；不跳过会被当成标题。
+    if (text === '热点') continue;
     const n = parseCount(text);
     if (n !== null) {
       if (likes === null) likes = n;
@@ -3869,17 +3871,17 @@ const PROFILE_CARD_QUERY = `(() => {
     const m = /\\/video\\/(\\d{15,20})/.exec(a.getAttribute('href') || '');
     if (!m || seen.has(m[1])) continue;
     seen.add(m[1]);
-    let node = a;
+    // 只信作品卡本身（<li> 或 <a>）。以前往上爬 8 层找「带数字的节点」，
+    // 页面懒加载时卡片还没水合，会一路爬到含主页头部（昵称 + 粉丝数）的容器，
+    // 把「昵称 / 粉丝数」当成每一条作品的「标题 / 点赞」。卡里读不到就留空，
+    // 让上层记为未知，绝不拿页面其它区域的数字冒充作品数据。
+    const linesOf = (node) => (node.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+    const isCardText = (text) =>
+      text.length >= 2 && text.some(s => /^\\d+(?:\\.\\d+)?\\s*(?:万|w|W)?$/.test(s));
+    const card = a.closest('li');
     let lines = [];
-    for (let up = 0; up < 8 && node; up += 1) {
-      node = node.parentElement;
-      if (!node) break;
-      const text = (node.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
-      if (text.length >= 2 && text.some(s => /^\\d+(?:\\.\\d+)?\\s*(?:万|w|W)?$/.test(s))) {
-        lines = text;
-        break;
-      }
-    }
+    if (card && isCardText(linesOf(card))) lines = linesOf(card);
+    else if (isCardText(linesOf(a))) lines = linesOf(a);
     out.push({ id: m[1], lines });
   }
   return out;
@@ -3926,17 +3928,49 @@ const XHS_PROFILE_CARD_QUERY = `(() => {
 /**
  * 抖音搜索结果页的**作品卡**（`?type=video`）。
  *
- * 从 `/video/<id>` 链接往上找同时包含作者链接 `/user/MS4w…` 的最小祖先：
- * 抖音搜索页类名是哈希，语义锚点只有链接和卡内文字。限定祖先里作品链接
- * 不超过 4 个，防止爬到整个结果网格（那样一卡的文字会混进全部作品）。
- * 作者昵称取作者链接自身的文字；统计/标题文字行交给 `cardFromLines`。
+ * 2026-12 起搜索卡不再给作者链 `/user/MS4w…`，DOM 里只剩 `@昵称` 文案；
+ * 作者 sec_uid 仍在卡片的 React fiber `memoizedProps.awemeInfo.authorInfo` 里
+ * （同一份数据还带精确的 diggCount / desc）。优先读 fiber，读不到再退回旧 DOM
+ * 路径（卡内同时有作品链接与作者链接的最小祖先）。
  */
 const SEARCH_WORK_QUERY = `(() => {
   const seen = new Set();
   const out = [];
+  const awemeFromFiber = (start, id) => {
+    let el = start;
+    for (let depth = 0; depth < 8 && el; depth += 1) {
+      const keys = Object.keys(el);
+      for (const k of keys) {
+        if (k.indexOf('__reactFiber$') !== 0) continue;
+        let f = el[k];
+        for (let up = 0; up < 15 && f; up += 1) {
+          const p = f.memoizedProps;
+          if (p && p.awemeInfo && String(p.awemeInfo.awemeId) === id) return p.awemeInfo;
+          f = f.return;
+        }
+      }
+      el = el.parentElement;
+    }
+    return null;
+  };
   for (const a of document.querySelectorAll('a[href*="/video/"]')) {
     const m = /\\/video\\/(\\d{15,20})/.exec(a.getAttribute('href') || '');
     if (!m || seen.has(m[1])) continue;
+    const ai = awemeFromFiber(a, m[1]);
+    if (ai && ai.authorInfo && ai.authorInfo.secUid) {
+      seen.add(m[1]);
+      const lines = [];
+      if (ai.stats && typeof ai.stats.diggCount === 'number') lines.push(String(ai.stats.diggCount));
+      const desc = ai.desc || ai.caption || '';
+      if (desc) lines.push(desc);
+      out.push({
+        id: m[1],
+        lines,
+        userId: ai.authorInfo.secUid,
+        nickname: ai.authorInfo.nickname || '',
+      });
+      continue;
+    }
     let node = a;
     let card = null;
     let authorA = null;
@@ -4152,9 +4186,36 @@ export function hotWorkAuthorsFromWorks(
  * （卖家中转等信号经常写在简介里，宁可有噪声也不能漏判）。
  */
 const PROFILE_HEADER_QUERY = `(() => {
-  const lines = (document.body.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+  const bodyText = document.body ? document.body.innerText || '' : '';
+  const lines = bodyText.split('\\n').map(s => s.trim()).filter(Boolean);
   const head = lines.slice(0, 80);
-  const stats = head.filter(s => /获赞|粉丝/.test(s)).slice(0, 12);
+  const statValue = (sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return '';
+    const parts = (el.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : '';
+  };
+  // 2026-12 起主页统计是「标签一行、数字一行」的独立节点，按行拼不出
+  // 「粉丝 45.5万」，直接读节点再拼回 parseDouyinStats 认识的形式。
+  let stats = [];
+  const fans = statValue('[data-e2e="user-info-fans"]');
+  const likes = statValue('[data-e2e="user-info-like"]');
+  if (fans) stats.push('粉丝 ' + fans);
+  if (likes) stats.push('获赞 ' + likes);
+  if (!stats.length) {
+    // 小红书等主页把「数字」「标签」拆成相邻两行（45 / 关注 / 411 / 粉丝 / 1.2万 / 获赞与收藏），
+    // 只留标签行会让 parseXhsStats 拿不到数字；命中行连同前后各一行一起拼回可解析的形态。
+    const isStatLine = (line) =>
+      /^(?:粉丝数?|获赞与收藏|获赞)$/.test(line) ||
+      /^(?:粉丝数?|获赞与收藏|获赞)[ \\t]*[\\d.]+/.test(line) ||
+      /^[\\d.]+[ \\t]*(?:万|w|W|萬|亿)?[ \\t]*(?:粉丝数?|获赞与收藏|获赞)$/.test(line);
+    const pairs = [];
+    head.forEach((line, i) => {
+      if (!isStatLine(line)) return;
+      pairs.push(head.slice(Math.max(0, i - 1), i + 2).join(' '));
+    });
+    stats = pairs.slice(0, 12);
+  }
   let bio = '';
   const selectors = ['[data-e2e="user-bio"]', '.user-bio', '.user-desc', '.user-info .desc', '.user-info .user-desc'];
   for (const sel of selectors) {
@@ -4162,6 +4223,17 @@ const PROFILE_HEADER_QUERY = `(() => {
     if (el && el.innerText && el.innerText.trim()) {
       bio = el.innerText.trim().slice(0, 240);
       break;
+    }
+  }
+  if (!bio) {
+    const info = document.querySelector('[data-e2e="user-info"]');
+    if (info) {
+      const skip = /^(关注|粉丝|获赞|更多|加入TA的群聊|分享主页|私信)$|^[\\d.]+\\s*(?:万|w|W|萬|亿)?$|^抖音号|^IP属地/;
+      const leaves = Array.from(info.querySelectorAll('*'))
+        .filter(el => el.children.length === 0)
+        .map(el => (el.innerText || '').trim())
+        .filter(t => t.length >= 4 && !skip.test(t));
+      bio = leaves.slice(0, 2).join(' ').slice(0, 240);
     }
   }
   if (!bio) {
@@ -4316,7 +4388,8 @@ async function captureProfilePages(
   // 出现（最多 15s）；读到的这批直接交给第 0 轮，不重复 eval。
   let prefetched: DomWorkCard[] | null = await waitForRendered(
     async () => cardsFromEval(await evalInPage(base, benchProfileCardQuery(platform)), platform),
-    (cards) => cards.length > 0,
+    // 卡壳先于文字水合出现；只看「anchor 在」会立刻结束等待，然后读到一排空标题。
+    (cards) => cards.some((card) => card.title !== '' && card.likes !== null),
     { timeoutMs: BENCH_PROFILE_RENDER_WAIT_MS },
   );
 
@@ -4335,6 +4408,10 @@ async function captureProfilePages(
         const stats = existing.statistics as Record<string, unknown> | undefined;
         if (card.likes !== null && typeof stats?.digg_count !== 'number') {
           existing.statistics = { digg_count: card.likes };
+          learnedAnything = true;
+        }
+        if (!existing.title && card.title) {
+          existing.title = card.title;
           learnedAnything = true;
         }
         continue;
@@ -4384,6 +4461,7 @@ async function captureProfilePages(
       (cards) =>
         cards.some((card) => {
           if (card.pinned) return false;
+          if (card.title === '' || card.likes === null) return false;
           const existing = byId.get(card.awemeId);
           if (!existing) return true;
           const stats = existing.statistics as Record<string, unknown> | undefined;

@@ -58,6 +58,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 冷启动向导 | `OpsWizard` / `Chat` / `ops*wizard` i18n | **G50** 冷启动向导要求人预填方向与物料；关闭向导后不会自动开始初始化对话 | ✅ 已闭合（2026-12-19，向导只剩登录；确认关闭即自动派工引导 03-USER.md 与方向初始化） |
 | 横切 · 冷启动形态倾向 | `ops-direction` / `chat.json` / `03-USER.md` | **G53** 初始化没按平台逐项确认内容形式倾向（`video_aigc` vs `video_clip`、`text_only` vs `image_text`）；派工文案第 4 步仍写「规模更大的对标账号」，与 G52 冲突 | ✅ 已闭合（2026-12-19，初始化逐平台 grilling + 落 `--cadence` / `03-USER.md` + 契约与 dom 测试） |
 | 横切 · 文案去 AI 味 | `ops-produce/references/ai-flavor-gate.md` | **G54** 去 AI 味只有写后词表 / shuorenhua，缺写前防假经历、陌生人开头验收、人话保真与自审简报（参考 SuperC-Skill） | ✅ 已闭合（2026-12-19，四点并入去 AI 味门 + ops-produce 流程 + 契约测试） |
+| 横切 · WebView 操作流程 | `agent-templates/sino/.claude/sino-webview-playbook.md` / `ops-*` / `src/cli/hamuna.ts` | **G156** 运营 webview 流程散落、选择器漂移、`browser search` 未被强制 | ✅ 已闭合（2026-12-22，playbook + 文档 + 回归测试；5 个平台未登录待补测） |
 | 横切 · 去 AI 味门触发 | `ops-produce/SKILL.md` | **G55** 去 AI 味门只在图文 / 纯文字分支显式挂，视频两条分支只写合规关；旁白落 `script.md` 与 `copy.md` 口径不一致，无任何工具校验 | ✅ 已闭合（2026-12-19，视频分支补过质量闸 + 旁白统一落 `copy.md` `## 口播` + 契约测试；运行时硬闸未做） |
 | 横切 · 选题连载与规则瘦身 | `ops-topic` / `ops-review` | **G56** 选题没有「发完能不能留住新粉」的连载挂钩检查；复盘只增规则不瘦身，重复 / 被推翻 / 过期规则会堆成噪音（参考 SuperC-Skill 漏斗 4 与定期瘦身） | ✅ 已闭合（2026-12-19，五道硬门含连载挂钩 + 复盘每 5–10 条瘦身提案 + 契约测试；安全阀待人点头） |
 | 横切 · 选题→内容→发布 SOP 自相矛盾 | `ops-schedule` / `ops-produce` / `ops-publish` / `ops-topic` / `05-OPS.md` | **G57** 全链只读审计发现 15 条 SOP 互相打架：排期形态表过期、`image_only` 死形态、公众号分支挂错形态、发布步骤只覆盖抖音、视频画幅门禁与 schema 冲突、图文先出图后过 AI 门、无人值守预览硬门卡死、步骤引用错位、选题旧门数、未来排期无人值守发不成立、发布文案口径与 copy 追加时机冲突、数量词与公众号分支重复 | ✅ G57（2026-12-19，15 条逐条 AskUserQuestion 定案并回写） |
@@ -5599,3 +5600,22 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/agent-interaction-human-feel.unit.test.ts` → 376 passed。
 
 **残留**：CLAUDE.md 的 41KB「自然语言写作规则」长节已于 2026-12-22 按用户拍板删除（「不要了」），删后 28.5KB（只剩总纲：copy.md + `shuorenhua` skill + G151 活人感层）；其中「四段怎么串」约 11KB 可继续按需化（另开条目）。
+
+### G156 · 运营全流程内置 webview 操作实测与可复用流程手册 ✅ 已闭合（2026-12-22）
+
+**用户原话**：「跑通所有整个运营流程所有需要操作内置webview的步骤（需要获取到真实数据，并且可以一次成功），然后push到github然后发windows版本。另外 ops-topic：选 browser search "<词>" 看不同平台话题热度 是必须执行的步骤」。
+
+**为什么**：
+- 旧流程散落在各 ops skill / references 中，且部分选择器已随平台改版漂移（抖音标题 placeholder、小红书发布 tab / 搜索链接 `xsec_token`、主页统计节点变化），Agent 每次要靠现场重新摸索，容易拿到空数据或报错。
+- `ops-topic` 关键词地图只把 `browser search` 写成括号里的可选写法，容易被跳过，导致话题热度没有站外维度。
+
+**落点**：
+- 新建 `agent-templates/sino/.claude/sino-webview-playbook.md`：2026-12-22 实测的抖音 / 小红书全流程（创作者后台首页、数据中心 / 内容分析 `net` 端点、内容管理 / 笔记管理、评论管理 / 详情评论线索、发布表单、搜索页 `xsec_token` 链接、主页作品 `profile-works` / `bench-find`、热榜、图片下载）与 5 个未登录平台的阻塞记录。
+- `ops-topic/SKILL.md`：明确 `hamuna browser search "<词>"` 是必须执行的步骤并写入 `--run-source`。
+- `ops-publish/references/publish-douyin.md`：标题选择器改为 `input.semi-input` / 新 placeholder，补上传实测与草稿提示；`publish-xiaohongshu.md` 补直接 publishUrl 切 tab 的实测。
+- `ops-review/references/platform-metrics.md`、`ops-signal/references/hotlist-sources.md`、`ops-benchmark/SKILL.md`、`ops-direction/SKILL.md`：补 2026-12-22 复测说明并指向 playbook。
+- `src/cli/hamuna.ts`：`PROFILE_HEADER_QUERY` 支持小红书相邻行统计，`PROFILE_CARD_QUERY` 只取卡片节点，`cardFromLines` 跳过「热点」角标，`SEARCH_WORK_QUERY` 读 React fiber 作者，`captureProfilePages` 等标题/点赞水合；`src/cli/hamuna.unit.test.ts` 补回归测试。
+- `src/server/admin-api.ts`：`browser search --help` 默认引擎文案 `360 (default)` 改为 `bing (default)`（与实际 Rust 默认一致）。
+- `src-tauri/src/commands.rs`：`CLI_VERSION` 114、`SYSTEM_SKILLS_VERSION` 149。
+
+**残留**：快手 / 视频号 / B站 / 知乎 / 公众号当前工作区未登录，只能停到登录页，需用户扫码后补测；真实 `browser publish` 提交与发布后回读 / 自互动未执行（不可逆外部动作，需有人在场与平台审批）。

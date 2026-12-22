@@ -1894,6 +1894,12 @@ describe('hamuna CLI DOM 作品卡', () => {
     expect(card!.title).toBe('置顶帖复盘');
   });
 
+  it('skips the 热点 badge instead of treating it as the work title', () => {
+    const [card] = cardsFromEval([{ id: '7710464778167392890', lines: ['热点', '400', '斗南买花'] }]);
+    expect(card!.likes).toBe(400);
+    expect(card!.title).toBe('斗南买花');
+  });
+
   it('treats a non-array or garbage payload as "nothing read"', () => {
     // 登录墙 / 空主页 / 未渲染完：空结果必须区别于「有卡但解析失败」。
     expect(cardsFromEval(null)).toEqual([]);
@@ -2014,6 +2020,28 @@ describe('hamuna CLI 爆款作品 → 作者（bench-find 发现链条）', () =
     expect(section).not.toContain('cliFastMode) await sleep(200)');
   });
 
+  it('reads douyin search authors from React fiber and profile stats from data-e2e nodes', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/cli/hamuna.ts'), 'utf8');
+    expect(source).toContain("k.indexOf('__reactFiber$')");
+    expect(source).toContain('data-e2e="user-info-fans"');
+    expect(source).toContain('data-e2e="user-info-like"');
+  });
+
+  it('scopes profile cards to the card node and joins adjacent xhs stat lines', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/cli/hamuna.ts'), 'utf8');
+    const cardStart = source.indexOf('const PROFILE_CARD_QUERY =');
+    const cardEnd = source.indexOf('const XHS_PROFILE_CARD_QUERY =', cardStart);
+    const cardQuery = source.slice(cardStart, cardEnd);
+    expect(cardStart).toBeGreaterThan(-1);
+    expect(cardQuery).toContain("const card = a.closest('li')");
+    // 不能再往上爬找「带数字的祖先」：未水合时会爬到主页头部把昵称/粉丝数当作品。
+    expect(cardQuery).not.toContain('up < 8');
+    const headerStart = source.indexOf('const PROFILE_HEADER_QUERY =');
+    const headerEnd = source.indexOf('export function profileHeaderFromEval', headerStart);
+    const headerQuery = source.slice(headerStart, headerEnd);
+    expect(headerQuery).toContain('head.slice(Math.max(0, i - 1), i + 2).join');
+  });
+
   it('parses douyin search work cards with their author', () => {
     const works = worksFromSearchEval([
       {
@@ -2102,6 +2130,17 @@ describe('hamuna CLI 爆款作品 → 作者（bench-find 发现链条）', () =
       totalFavorited: null,
       bio: '',
     });
+  });
+
+  it('joins adjacent xhs stat lines before parsing follower/like counts', () => {
+    // 小红书主页把「数字」和「标签」拆成相邻两行；PROFILE_HEADER_QUERY 拼回
+    // 「411 粉丝 1.2万」/「粉丝 1.2万 获赞与收藏」两种形态。
+    expect(
+      profileHeaderFromEval(
+        { stats: ['45 关注 411 粉丝 1.2万', '粉丝 1.2万 获赞与收藏'], bio: '' },
+        'xiaohongshu',
+      ),
+    ).toEqual({ followerCount: 411, totalFavorited: 12000, bio: '' });
   });
 });
 

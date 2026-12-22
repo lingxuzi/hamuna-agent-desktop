@@ -2513,7 +2513,9 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // 112: bench-find 等搜索页 / 作者主页渲染改为按真实时间轮询（不再用固定轮次），
 // --fast 下页面没渲染完不会再被提前判成 0 张作品卡；抖音 / 小红书搜索页查询同步加固。
 // 113: browser read 自动聚焦正文区 + --root；waitFor* 改走页内轮询（browser/wait）。
-const CLI_VERSION: &str = "113";
+// 114: bench-find 适配抖音搜索卡（React fiber 读作者）、主页统计节点与小红书相邻行统计，
+// 作品卡只读卡内节点并等标题/点赞水合。
+const CLI_VERSION: &str = "114";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2908,7 +2910,8 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 147: hamuna-cli 的小红书 bench-find 描述同步到作品卡逻辑（不再点「用户」tab），
 // 并写明渲染等待按真实时间轮询、--fast 只缩短动作间停顿。
 // 148: browser read 自动聚焦正文区并支持 --root；page.read({root})；wait 页内轮询。
-const SYSTEM_SKILLS_VERSION: &str = "148";
+// 149: bench-find 适配抖音搜索卡 React fiber 作者读取与主页统计节点解析。
+const SYSTEM_SKILLS_VERSION: &str = "149";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
