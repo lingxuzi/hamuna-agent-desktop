@@ -126,14 +126,16 @@
 - **sino 流水线 / 无人值守（`ops-produce` 调起、autoRun、定时任务）**：
   - 题材与方向已由 `ops-topic` / 方向 brief 给定 → **跳过开场白与反问**，直接按给定题材产出候选（可内部自选最优并写明理由）→ 大纲自审 → 子 Agent 写单集剧本；不虚构用户确认，假设与取舍写进 `ops/assets/<assetId>/direction.md` 与 `memory/YYYY-MM-DD.md`。
   - 台词 / 人设仍守上面全部硬约束；「等用户确认」映射为 sino 的**预览硬门**（`../../ops-produce/SKILL.md` 的 `video_aigc` 第 3 步：拼图 / 剧本确认前不调付费生成）。
+  - **端到端出片（sino video_aigc 必跑）**：剧本定稿后不要停、也不要交回 ops-produce 自己写脚本 / 分镜 —— 继续走 `02 → 03 → 05 → 04 → 06` 产出 `assets.md`、`storyboard.md`、`direction.md` 与可直接投喂的 prompt；经 `ops-produce` 三道闸、plan 与预览硬门放行后（`autoRun` 时由自审代点头），由本 skill 按 `../../ops-produce/references/generation-channels.md` §三 调媒体中心：先用 05 资产表与 prompt 生成资产图（`hamuna vc i2i|t2i`，真实产品物料先 `upload` 取 id，产物落 `ops/assets/<assetId>/assets/`），再用 06 视频提示词与资产图逐镜生成视频（`hamuna vc omni|t2v`），最后 `hamuna media concat` 拼成 `ops/assets/<assetId>/final.mp4`。
+  - 生成阶段一律遵守 `../../ops-produce/references/model-capability-gate.md` 与 `generation-channels.md`：只走媒体中心、不换通道、不猜模型能力；资产图与视频失败按 generation-channels 的错误处理（结果未知写 `failed` 最多自动重试一次）执行。ops-produce 只验收产物、填 plan 与更新台账，不再自己写脚本 / 分镜 / prompt。
   - 无人值守时**不能停在等人回答**；缺卖点、产品资料或关键事实时按 `../../ops-produce/SKILL.md` 规则停下报人 / 落 draft，不编造产品特点。
 
 ## 与 sino 产物的接口
 
 - 剧本：`ops/assets/<assetId>/script.md`（梗概 + 人物小传 + 单集剧本；带货 / 种草另含产品卖点与剧情融合说明）。
 - 会诊 / 台词记录：`ops/assets/<assetId>/diagnosis.md`（做过才写）。
-- 资产表：`ops/assets/<assetId>/assets.md`；分镜：`ops/assets/<assetId>/storyboard.md`；
-  路由与模型能力快照 / 取舍：`ops/assets/<assetId>/direction.md`。
+- 资产表：`ops/assets/<assetId>/assets.md`（资产图落 `ops/assets/<assetId>/assets/`，可投喂 prompt 落 `ops/assets/<assetId>/prompts/`）；分镜：`ops/assets/<assetId>/storyboard.md`；
+  路由与模型能力快照 / 取舍：`ops/assets/<assetId>/direction.md`；sino 端到端成片：`ops/assets/<assetId>/final.mp4`。
 - 最终 plan：`ops/assets/<assetId>.plan.json`，字段遵守 `ops-produce` 的 `video_aigc` schema
   （`version / assetId / topicId / form / formAspect / confirmedAt / autoApproved? / autoApprovedBasis? / steps`；step 只含
   `script / scenes[{prompt, durationSec, transition?, narration?}] / bgmMood? / estimatedDurationSec`），
@@ -141,7 +143,7 @@
 - 分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），
   判据见 `../../ops-produce/references/model-capability-gate.md`；`prompt_format` 缺失时一镜一任务 +
   `hamuna media concat` 拼接；`estimatedDurationSec` 等于各段之和，画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`）。
-- 本 skill 只做前期文字与参考资产，**不调用付费生成**；生成与通道归 `ops-produce`。
+- 生成规则与通道归 `ops-produce`（`generation-channels.md` / `model-capability-gate.md`）；对话模式默认只做前期文字与提示词，不调用付费生成。**sino `video_aigc` 端到端模式**下，本 skill 在上述闸门放行后负责调用媒体中心生成资产图与视频并拼成 `final.mp4`（产物落 `ops/assets/<assetId>/assets/` 与 `final.mp4`），不得绕过 `ops-produce` 的闸门、plan 与预览硬门，也不得另起通道。
 - 对白总字数「目标时长秒数 × 6 字/秒」是**单集文学剧本**的对白口径，动作与场景描述另计，不是视频时长。
   分镜时长由模型能力决定，目标时长与起号期上限冲突时先报人决定目标时长 / 切分，不静默砍剧情（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把冲突写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不静默砍剧情、不等回答）。
 

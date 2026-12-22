@@ -36,6 +36,8 @@
 
 如果用户已经给出剧本、定稿片段、资产映射或明确分镜任务，视为已确认并直接进入分镜流程。只有参考图、通用后缀、目标平台或必要剧情信息缺失且会影响分镜时，才追问。
 
+**sino `video_aigc` 端到端模式**：04 直接消费 05 产出的资产表 / 资产图（`ops/assets/<assetId>/assets.md` 与 `assets/`），分镜落 `ops/assets/<assetId>/storyboard.md`，随后继续走 06 视频提示词；不要交回 `ops-produce` 另写分镜或 prompt。分镜里的 `@图N` 顺序必须与随后 `hamuna vc omni --image` 的素材传入顺序一致。
+
 ### 模型能力硬前置（进入分镜前必读）
 
 分镜不是纯创作，**每一段都必须能喂给当前选定的视频模型**。进入 Phase 0 前先读 `../../ops-produce/references/model-capability-gate.md`，执行：

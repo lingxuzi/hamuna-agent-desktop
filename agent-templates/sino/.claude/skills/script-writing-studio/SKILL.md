@@ -15,7 +15,7 @@ description: 端到端中文剧本创作工作室。用于剧本、竖屏短剧�
 
 触发短剧 / 从灵感写故事 / 剧本创作时，先读 `references/00-short-drama-workflow.md`：按其对话开场白与 5 步互动流程（问灵感 + 确认本集目标时长 → 给候选脑洞 → 出单集完整故事大纲并确认），**用户选定脑洞、确认大纲后必须启用子 Agent 写剧本**，一次性产出单集正文（不逐集展开；对白总字数按“目标时长秒数 × 6 字/秒”动态计算，单集 ≥3 个爽点或反转，前三秒强钩子、结尾完整收束不设钩子；带货 / 种草另按产品资料做特点—场景—痛点映射并附融合说明）；单集完成后再回到本 skill 的专科模块（`02 → 03 → 05 → 04 → 06 → 07`）完成后续链路。
 
-sino 流水线（`ops-produce` 的 `video_aigc` / autoRun / 无人值守）同样必须调用本 skill：题材由选题给定，跳过开场白与反问，按 `00-short-drama-workflow.md` 的「两种运行模式」执行。
+sino 流水线（`ops-produce` 的 `video_aigc` / autoRun / 无人值守）同样必须调用本 skill：题材由选题给定，跳过开场白与反问，按 `00-short-drama-workflow.md` 的「两种运行模式」执行。在 `video_aigc` 端到端模式下，剧本定稿后继续走完 `05 资产 → 04 分镜 → 06 视频提示词`，并在 `ops-produce` 三道闸、plan 与预览硬门放行后（`autoRun` 由自审代点头）由本 skill 按 `../ops-produce/references/generation-channels.md` §三 调媒体中心生成资产图与每镜视频、用 `hamuna media concat` 拼成 `final.mp4`；ops-produce 不再另写剧本 / 分镜 / prompt。
 
 ## 分镜前模型能力硬前置（sino 媒体中心）
 

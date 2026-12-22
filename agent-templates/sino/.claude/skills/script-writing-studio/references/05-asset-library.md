@@ -162,6 +162,17 @@ SCV 不替代场景母版、MAP、SB 或 FF；FF 只锁定某一段第 0 秒画�
 
 分镜前资产检查、参考图用途映射、连续性资产交接包和 FF 首帧需求卡读 `05-handoff-output.md`。
 
+### sino `video_aigc` 端到端：资产图实际生成
+
+在 sino `video_aigc` 模式下，05 不只交资产表和 prompt：剧本 / 会诊 / 台词定稿并经 `ops-produce` 三道闸、plan、预览硬门放行后（`autoRun` 由自审代点头），**必须实际生成资产图**，供 04 分镜与 06 视频参考，不能停在「待生成」：
+
+1. 资产总表写进 `ops/assets/<assetId>/assets.md`，每个要生成图的资产写清编号、用途、`@图N` 映射与状态；可直接投喂的图片 prompt 逐个落 `ops/assets/<assetId>/prompts/asset-<编号>.md`（追加「出图 Prompt 默认尾缀」）。
+2. 调用规则只走 `../../ops-produce/references/generation-channels.md` §三（媒体中心 `hamuna vc`）：先读 `hamuna vc status --json` 与 `hamuna vc models --kind image --json`，按 `imageModel` 与 `capabilities` 选 `i2i` / `t2i` 及画幅参数；画幅只认 `formAspect`。
+3. **真实物料优先**：产品 / 场景有 `ops/materials/` 原件就 `hamuna vc upload <路径>` 取素材 id，用 `hamuna vc i2i --image <id> ...` 当参考图；**有产品实拍必须用实拍当参照，不许用生成画面顶替真实产品**。没有真实物料的通用角色 / 场景才用 `t2i`，并在 `direction.md` 写明「无真实物料，AIGC 补底图」。
+4. 命令形态：`hamuna vc i2i|t2i --prompt-file <prompt> --param "<图片模型参数>=<formAspect>" --key "<assetId>-asset-<编号>" --wait --out "ops/assets/<assetId>"`。`--key` 必须稳定（幂等，重试不重复扣费）；是否带参考图、参考图上限、prompt 字数上限一律按模型 `capabilities`。
+5. 下载后按角色 / 编号改名为 `ops/assets/<assetId>/assets/<编号>-<名称>.png`，把实际文件路径、像素尺寸（用 `outputs[].width/height`）写回 `assets.md`；生成后逐张看原尺寸（角色一致性、有没有溢出 / 乱码），不合格改 prompt 重生成并换新 `--key`，**不许用位图工具补字 / 修图**。
+6. 生成失败 / 结果未知按 `generation-channels.md` 处理：记录原因写 `--note`，最多自动重试一次；无人值守不重试、写 `failed` 并把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报。
+
 ---
 
 ## 9. 输出模式

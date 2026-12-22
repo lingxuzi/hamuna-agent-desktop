@@ -359,11 +359,12 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 1. **画幅还没定就停**。
 2. **商品优势先行**：带货片的卖点必须长在剧情和场景里，不能只是台词里的一句夸奖。
    取事实（`ops/materials/brief-<日期>.md` 里的卖点与禁用词、台账物料的 `note`；**没人写过卖点就停下问人**，别自己编；无人值守轮次缺卖点事实来源就停在 draft 并写 `memory/YYYY-MM-DD.md`，不编卖点）→ 用 FAB 提炼（判据看 `references/copy-frameworks.md` 的 FAB 一节，**不另定一套**）→ 定主打卖点 1 个 + 辅助 2-3 个 → 每个卖点变成剧情 / 场景里的一个具体元素（动作 / 道具 / 场景变化 / 反转的成因 / 人物处境）。
-3. **必须调用 `../script-writing-studio/SKILL.md`**：`video_aigc` 的剧本、短剧、创意叙事、分镜、资产与提示词全部走这个 skill，不许跳过它直接写分镜或 prompt。
-   - 先读它的 `../script-writing-studio/references/00-short-drama-workflow.md`：短剧 / 创意叙事按其 workflow 执行（开场白 + 确认本集目标时长 → 候选脑洞 → 确认单集完整故事大纲 → **启用子 Agent 写单集剧本** → 人物小传 + 故事梗概），再按其路由用 `02 → 03 → 05 → 04 → 06 → 07` 完成后续链路。
+3. **必须调用 `../script-writing-studio/SKILL.md` 端到端做完**：`video_aigc` 的剧本、资产表与资产图、分镜、视频提示词和最终成片全部由这个 skill 产出，**不许跳过它，也不许由 ops-produce 自己写剧本、自己按 `visual-director.md` 另起草分镜或 prompt**。
+   - 先读它的 `../script-writing-studio/references/00-short-drama-workflow.md` 的「sino 流水线」模式：题材已由选题给定，跳过开场白与反问，自动走完 `02 → 03 → 05 → 04 → 06 → 07`（子 Agent 写单集剧本 → 会诊 / 台词 → 资产表与资产提示词 → 分镜 → 视频提示词 → 媒体中心生成）。
    - 带货片同样先经该 skill 的 workflow 定设定与脚本；有商品时先过本节第 2 条「商品优势先行」，并按其「带货 / 种草单集」节：必须先拿到产品资料或产品图，分析产品特点—使用场景—用户痛点，再设计单集；未获得前不编造产品特点。
    - **风格名不另立 plan 字段**：它体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。题面没点名风格时，按 `ops list hit` 里同平台爆款的 `style` 权重排序（`role` / `partner`、30 天内、样本 ≥3）并结合卖点与素材自判，把选择依据写进 `ops/assets/<assetId>/direction.md`；只有「有人在场且判据与权重打架」才问一句，无人值守直接选。
-   - 剧本先落 `ops/assets/<assetId>/script.md`（草稿）；再按 `references/visual-director.md` 规划分镜草稿（景别、时长、画面、旁白/字幕、转场，**先不写进 plan**）；分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），判据见 `references/model-capability-gate.md`。
+   - 产物全部落 `ops/assets/<assetId>/`：`script.md`（剧本）、`diagnosis.md`、`assets.md` + `assets/`（资产图）、`prompts/`（可直接投喂的资产 / 视频 prompt）、`storyboard.md`、`direction.md`（含模型能力快照与取舍）；ops-produce 只做验收与 plan，不重写这些产物。分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），判据见 `references/model-capability-gate.md`。
+   - **付费生成也由该 skill 执行**（资产图 + 每镜视频 + `hamuna media concat` 拼成 `ops/assets/<assetId>/final.mp4`），但必须在步骤 4 三道闸、plan 与步骤 5 预览硬门放行之后（`settings.autoRun` 下由自审代点头）；调用规则照 `references/generation-channels.md` §三，不另起通道、不绕过闸门。
    - 选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，写 `scenes[]` 前先按 `video-template.md` 的「可复刻骨架 / 变量槽」逐槽展开，把借用与替换写进 `direction.md`；模板不替代 `script-writing-studio`，剧本与分镜仍走它。
 4. **过三道闸并写 plan**：`ops/assets/<assetId>/script.md` 的旁白逐字写入 `copy.md` 的 `## 口播`，
    按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→
@@ -377,8 +378,8 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
    单镜时长要同时过两关：叙事需要（默认 1–3 秒，未获同意不超 5 秒）和**当前默认模型的
    `capabilities.params.duration` 的 `[min, max]` 区间**（`hamuna vc status --json` 看 `videoModel`，`hamuna vc models --kind video --json` 读能力，不背模型名；实测两模型 min 都是 5 秒 —— 1–3 秒是叙事切点，单个任务落不进区间，按 min 生成、剪辑时再切）。
    单镜时长上限只认当前默认模型的 `capabilities.params.duration.max`（实时读数），不另设流水线封顶。
-6. **确认后按 `references/generation-channels.md` §三 调生成**：媒体中心（App 的
-   设置 → 生成通道）。没连就停下报人，**不换通道**（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。产物要吸收 `ops/materials/` 里的
+6. **确认后由 `script-writing-studio` 执行生成并成片**：同一轮 skill 调用继续按 `references/generation-channels.md` §三 调媒体中心（App 的
+   设置 → 生成通道）。没连就停下报人，**不换通道**（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。放行后由 skill 先生成资产图、再逐镜生成视频，最后 `hamuna media concat` 拼 `ops/assets/<assetId>/final.mp4`；ops-produce 只验收产物和回填台账，不自己写生成 prompt。产物要吸收 `ops/materials/` 里的
    真实产品图（先上传换成素材 id，再当参考图传进去，不是在 prompt 里描写）。
    **有产品实拍就必须用实拍当参照**，不许拿生成画面顶替真实产品。
    **先核对当前模型有没有多镜能力**：`capabilities` 里没有 `prompt_format` 就是单镜 ——

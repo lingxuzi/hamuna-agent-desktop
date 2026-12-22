@@ -801,7 +801,7 @@ describe('sino 方法论文件的出处', () => {
     expect(body).toContain('00-short-drama-workflow.md');
   });
 
-  it('分镜前读默认视频模型能力：能力门归 ops-produce，script-writing-studio 不调付费生成', () => {
+  it('分镜前读默认视频模型能力：能力门归 ops-produce，sino 端到端模式由 studio 按能力门执行生成', () => {
     const gate = readFileSync(
       join(SKILLS_ROOT, 'ops-produce/references/model-capability-gate.md'),
       'utf8',
@@ -833,7 +833,9 @@ describe('sino 方法论文件的出处', () => {
     expect(workflow).toContain('formAspect');
     expect(workflow).not.toContain('aspectRatio');
     expect(workflow).toContain('图 N：<角色>');
-    expect(workflow).toContain('不调用付费生成');
+    expect(workflow).toContain('generation-channels.md');
+    expect(workflow).toContain('final.mp4');
+    expect(workflow).toContain('hamuna vc i2i|t2i');
     expect(workflow).toContain('对白总字数「目标时长秒数 × 6 字/秒」是');
     // 带货 / 种草单集：先要产品资料，6 字/秒口径，高密度对白，3 秒强钩子。
     for (const token of [
@@ -2522,11 +2524,19 @@ describe('剧本创作工作室（script-writing-studio）', () => {
       '图 N：<角色>',
       'prompt_format',
       'hamuna media concat',
-      '不调用付费生成',
+      'final.mp4',
+      'generation-channels.md',
       '对白总字数「目标时长秒数 × 6 字/秒」是',
     ]) {
       expect(workflow, token).toContain(token);
     }
+    // 生成规则 / 模型能力门仍归 ops-produce；闸门放行后由 studio 端到端执行资产图 + 视频 + 成片。
+    expect(produce).toContain('端到端做完');
+    expect(produce).toContain('不许由 ops-produce 自己写剧本');
+    expect(produce).toContain('付费生成也由该 skill 执行');
+    const assets = readSkill('script-writing-studio/references/05-asset-library.md');
+    expect(assets).toContain('sino `video_aigc` 端到端：资产图实际生成');
+    expect(assets).toContain('ops/assets/<assetId>/assets/');
     // 生成通道 / 模型能力门仍归 ops-produce，skill 不越权。
     const gate = readSkill('ops-produce/references/model-capability-gate.md');
     for (const token of [
