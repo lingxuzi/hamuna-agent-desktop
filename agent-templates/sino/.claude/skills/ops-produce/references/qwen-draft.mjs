@@ -12,8 +12,8 @@
 // 为什么用浏览器而不是千问 API：用户选的是「网页版当起草原料」（不花 API 额度）；项目另有内置
 // 千问 provider（src/shared/config-types.ts），想走 API 就配 provider，不经过本脚本。
 //
-// 模型：默认选 `Qwen4`（`--model` 可改）—— 打开页面后自动找模型选择器点它；没选中就退出 7，
-// 不默默用别家模型出稿（页面改版用 `--model-selector` 校准 Qwen4 选项的选择器）。
+// 模型：默认选 `Qwen4`，页面里没有就兜底 `Qwen3.8`（`--model` 可改）—— 打开页面后自动找模型
+// 选择器点它；两个都没选中就退出 7，不默默用别家模型出稿（页面改版用 `--model-selector` 校准）。
 // 未登录：打开后若停在登录页 / 页面有登录按钮，退出 7 并提示「请先在内置 webview 登录千问」，
 // 登录后重跑即可（脚本不等待、不自带登录）。
 //
@@ -37,7 +37,7 @@
 //   node ... --brief-file ops/assets/<assetId>.qwen-revise-script.md \
 //     --out ops/assets/<assetId>.draft-qwen-script.md --session <同一 session 文件> --resume
 //
-// 可选：--url（默认 https://chat.qwen.ai/）--model（默认 Qwen4）--model-selector
+// 可选：--url（默认 https://chat.qwen.ai/）--model（默认 Qwen4，选不到兜底 Qwen3.8）--model-selector
 //      --session <session 状态文件> --resume（续用 --session 记录的原千问对话）
 //      --input-selector --reply-selector
 //      --timeout <秒，默认 180> --poll <毫秒，默认 2000> --stable <连续相同次数，默认 3> --min-chars <默认 40>
@@ -57,6 +57,7 @@ const EXIT_BLOCK = 7;
 const EXIT_USAGE = 2;
 const DEFAULT_URL = 'https://chat.qwen.ai/';
 const DEFAULT_MODEL = 'Qwen4';
+const FALLBACK_MODEL = 'Qwen3.8';
 const DEFAULT_WORKSPACE = join(homedir(), '.hamuna', 'projects', 'sino');
 const LOGIN_HINT = `千问未登录：请先在内置 webview 打开 ${DEFAULT_URL} 登录，登录后重跑本脚本`;
 
@@ -304,11 +305,23 @@ function assertLoggedIn(browser, stage) {
   return state;
 }
 
-function selectModel(browser, opts) {
-  const first = evalJson(browser, modelSelectExpr(opts.model));
-  const status = typeof first?.status === 'string' ? first.status : '';
+function trySelectModel(browser, model) {
+  const res = evalJson(browser, modelSelectExpr(model));
+  const status = typeof res?.status === 'string' ? res.status : '';
   if (status === 'already' || status === 'selected') {
-    return typeof first?.label === 'string' && first.label ? first.label : opts.model;
+    return { label: typeof res?.label === 'string' && res.label ? res.label : model };
+  }
+  return { status };
+}
+
+function selectModel(browser, opts) {
+  // 默认 Qwen4 选不到时兜底 Qwen3.8；显式 --model 不改默认就不兜底
+  const candidates = opts.model === DEFAULT_MODEL ? [DEFAULT_MODEL, FALLBACK_MODEL] : [opts.model];
+  let status = '';
+  for (const candidate of candidates) {
+    const picked = trySelectModel(browser, candidate);
+    if (picked.label) return picked.label;
+    status = picked.status || status;
   }
   if (opts.modelSelector) {
     const clicked = browser([
@@ -323,8 +336,9 @@ function selectModel(browser, opts) {
     ]);
     if (clicked === 'selected') return opts.model;
   }
+  const wanted = candidates.length > 1 ? `${candidates.join(' / ')}` : opts.model;
   throw new Error(
-    `没选中模型「${opts.model}」（状态 ${status || 'unknown'}）：用 \`hamuna browser snapshot\` 看现场，传 --model-selector 校准 Qwen4 选项的选择器`,
+    `没选中模型「${wanted}」（状态 ${status || 'unknown'}）：用 \`hamuna browser snapshot\` 看现场，传 --model-selector 校准模型选项的选择器`,
   );
 }
 
@@ -371,7 +385,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     }
   }
 
-  // 默认 Qwen4：没选中就停，不默默用别家模型出稿
+  // 默认 Qwen4，选不到兜底 Qwen3.8：都没选中就停，不默默用别家模型出稿
   const modelLabel = selectModel(browser, opts);
 
   // 等输入框出现（SPA 首屏）

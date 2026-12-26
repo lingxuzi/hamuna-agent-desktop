@@ -6288,6 +6288,7 @@ describe('G174 剧本 / 逐字口播稿默认先走千问网页版，整合规�
   it('qwen-draft.mjs 默认千问国内站点 + 默认 Qwen4 + 未登录提示，退出 7 fail-closed', () => {
     expect(script).toContain("https://chat.qwen.ai/");
     expect(script).toContain("const DEFAULT_MODEL = 'Qwen4';");
+    expect(script).toContain("const FALLBACK_MODEL = 'Qwen3.8';");
     expect(script).toContain('千问未登录：请先在内置 webview 打开');
     expect(script).toContain('没选中模型');
     expect(script).toContain('EXIT_BLOCK = 7');

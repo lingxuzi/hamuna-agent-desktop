@@ -46,7 +46,13 @@ if (action === 'paste') {
 }
 if (action === 'eval') {
   if (expr.includes('sino-qwen-model')) {
-    console.log(JSON.stringify({ status: process.env.SINO_FAKE_MODEL_STATUS || 'already', label: 'Qwen4' }));
+    const want = (expr.match(/const want = "([^"]+)"/) || [])[1] || 'Qwen4';
+    const missing = (process.env.SINO_FAKE_MISSING_MODELS || '').split(',');
+    if (missing.includes(want) || process.env.SINO_FAKE_MODEL_STATUS) {
+      console.log(JSON.stringify({ status: process.env.SINO_FAKE_MODEL_STATUS || 'no-trigger' }));
+      process.exit(0);
+    }
+    console.log(JSON.stringify({ status: 'already', label: want }));
     process.exit(0);
   }
   if (expr.includes('登录')) {
@@ -235,7 +241,7 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     expect(existsSync(s.outFile)).toBe(false);
   });
 
-  it('没选中 Qwen4 → 拦下退出 7，不默默用别家模型', () => {
+  it('Qwen4 和兜底 Qwen3.8 都没选中 → 拦下退出 7，不默默用别家模型', () => {
     const s = setup();
     const res = run(
       s,
@@ -246,8 +252,22 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
       },
     );
     expect(res.status).toBe(7);
-    expect(JSON.parse(res.stdout).problems.join('\n')).toContain('没选中模型「Qwen4」');
+    expect(JSON.parse(res.stdout).problems.join('\n')).toContain('没选中模型「Qwen4 / Qwen3.8」');
     expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('Qwen4 不在页面上 → 兜底选 Qwen3.8 并回报所选模型', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      {
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: '' }, { text: LONG }, { text: LONG }, { text: LONG }]),
+        SINO_FAKE_MISSING_MODELS: 'Qwen4',
+      },
+    );
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout).model).toBe('Qwen3.8');
   });
 
   it('--model-selector 兜底：自动探测选不到时点显式选项选择器', () => {

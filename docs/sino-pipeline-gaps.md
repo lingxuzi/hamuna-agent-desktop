@@ -6184,3 +6184,11 @@ video-canvas 的四处静默失败点不许被写松、
 **残留**：
 - 真实 chat.qwen.ai 的「新建对话」按钮选择器与 `/c/<id>` 形态未在 App 内置 webview 实测；首次真跑若「新建对话」点不到会退出 7 并提示，需按现场 `hamuna browser snapshot` 校准。
 - 模板镜像 `src-tauri/resources/agent-templates/` 被 `.gitignore:95` 忽略，只能本地同步，不进 git。
+
+### G175 追加 · 千问默认模型 Qwen4 选不到兜底 Qwen3.8 ✅ 已闭合（2026-12-26，单测 12/12 绿，真实网页未验）
+
+**缺口**：`chat.qwen.ai` 页面模型列表只有 `Qwen3.7-Plus` / `Qwen3.8-Max`，脚本默认写死 `Qwen4`，真跑必然退出 7。
+**用户原话**：「默认Qwen4 fallback Qwen3.8」。
+**做法**：`DEFAULT_MODEL = 'Qwen4'` 不动，新增 `FALLBACK_MODEL = 'Qwen3.8'`；`selectModel` 在 `--model` 仍是默认值时候选为 `[Qwen4, Qwen3.8]` 依次探，选到哪个回报哪个（`model` 字段是实际选中的模型名）；显式传 `--model` 不兜底；两个都没选到才退出 7（提示列出 `Qwen4 / Qwen3.8`），`--model-selector` 仍是最后的显式兜底。
+**落点**：`agent-templates/sino/.claude/skills/ops-produce/references/qwen-draft.mjs`（`FALLBACK_MODEL` / `trySelectModel` / `selectModel`）、`scripts/sino-qwen-draft.unit.test.ts`（fake 按 `const want` 区分模型、新增「Qwen4 不在页面上 → 兜底 Qwen3.8 并回报所选模型」；原「没选中 Qwen4」改为两个都没选中）、`agent-templates/sino/CLAUDE.md`、`ops-produce/SKILL.md`。
+**残留**：真实页面里 `Qwen3.8` 的展示文案（是否为 `Qwen3.8-Max`）与 `modelSelectExpr` 的模糊匹配是否命中未实测；对了页面若显示 `Qwen3.8-Max`，正则按字符间距补 `\s*` 的匹配（Q·w·e·n·3·.·8 能匹配中间插空格，但 `-Max` 后缀不受影响）理论能命中。
