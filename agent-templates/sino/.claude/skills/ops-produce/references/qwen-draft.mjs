@@ -39,7 +39,7 @@
 //
 // 可选：--url（默认 https://chat.qwen.ai/）--model（默认 Qwen4，选不到兜底 Qwen3.8）--model-selector
 //      --session <session 状态文件> --resume（续用 --session 记录的原千问对话）
-//      --input-selector --reply-selector
+//      --input-selector --reply-selector --model-wait <秒，默认 15，等 SPA 把模型按钮渲染出来>
 //      --timeout <秒，默认 180> --poll <毫秒，默认 2000> --stable <连续相同次数，默认 3> --min-chars <默认 40>
 // 页面改版导致自动探测选不到输入框 / 回复时，用 `hamuna browser snapshot` 看现场，把
 // `--input-selector` / `--reply-selector` 传进来（脚本不猜死选择器，取不到就退出 7）。
@@ -60,6 +60,7 @@ const DEFAULT_MODEL = 'Qwen4';
 const FALLBACK_MODEL = 'Qwen3.8';
 const DEFAULT_WORKSPACE = join(homedir(), '.hamuna', 'projects', 'sino');
 const LOGIN_HINT = `千问未登录：请先在内置 webview 打开 ${DEFAULT_URL} 登录，登录后重跑本脚本`;
+const CAPTCHA_HINT = `千问页面出现真人验证（#nocaptcha / 访问验证）：请在 App 内置 webview 里手动拖动滑块完成验证后重跑本脚本；脚本不代解验证码`;
 
 function die(msg) {
   console.error(msg);
@@ -83,6 +84,7 @@ export function parseArgs(argv) {
     modelSelector: null,
     inputSelector: null,
     replySelector: null,
+    modelWaitSec: 15,
     timeoutSec: 180,
     pollMs: 2000,
     stableSamples: 3,
@@ -124,6 +126,9 @@ export function parseArgs(argv) {
     } else if (t === '--reply-selector') {
       opts.replySelector = take(i + 1, t);
       i += 1;
+    } else if (t === '--model-wait') {
+      opts.modelWaitSec = Number(take(i + 1, t));
+      i += 1;
     } else if (t === '--timeout') {
       opts.timeoutSec = Number(take(i + 1, t));
       i += 1;
@@ -143,6 +148,7 @@ export function parseArgs(argv) {
   if (!opts.briefFile) die('缺 --brief-file <发给千问的 brief 文件>');
   if (!opts.out) die('缺 --out <取回的草稿写到哪>');
   if (!Number.isFinite(opts.timeoutSec) || opts.timeoutSec <= 0) die('--timeout 必须是正数（秒）');
+  if (!Number.isFinite(opts.modelWaitSec) || opts.modelWaitSec < 0) die('--model-wait 必须是非负数（秒）');
   if (!Number.isFinite(opts.pollMs) || opts.pollMs <= 0) die('--poll 必须是正数（毫秒）');
   if (!Number.isInteger(opts.stableSamples) || opts.stableSamples < 1) die('--stable 必须是正整数');
   if (!Number.isFinite(opts.minChars) || opts.minChars < 1) die('--min-chars 必须是正数');
@@ -176,7 +182,7 @@ export function modelSelectExpr(model) {
   const pat = want.trim().split('').map((ch) => ch.replace(/[.*+?^$()|[\\]\\\\{}]/g, '\\\\$&')).join('\\\\s*');
   const re = new RegExp(pat, 'i');
   const visible = (el) => el && el.offsetParent !== null;
-  const textOf = (el) => ((el.innerText || el.textContent || '') + '').trim();
+  const textOf = (el) => (((el.getAttribute && el.getAttribute('aria-label')) || '') + ' ' + (el.innerText || el.textContent || '')).trim();
   const clickables = () => [...document.querySelectorAll('button, [role="button"], [role="option"], [role="menuitem"], li, [class*="model"], [class*="Model"]')].filter(visible);
   const already = clickables().find((el) => re.test(textOf(el)) && el.matches('button, [role="button"]'));
   if (already) return { status: 'already', label: textOf(already).slice(0, 40) };
@@ -189,6 +195,16 @@ export function modelSelectExpr(model) {
 }
 
 /** 找一个可见输入框（textarea / contenteditable），给它打标记，返回它的 CSS 选择器。 */
+export function captchaProbeExpr() {
+  return `(() => {
+  // sino-qwen-captcha
+  const el = document.querySelector('#nocaptcha');
+  const visible = el && el.offsetParent !== null;
+  const text = document.body ? (document.body.innerText || '') : '';
+  return { captcha: Boolean(visible) || /访问验证|拖动滑块完成拼图/.test(text) };
+})()`;
+}
+
 export function inputProbeExpr() {
   return `(() => {
   const els = [...document.querySelectorAll('textarea, [contenteditable="true"]')]
@@ -297,6 +313,11 @@ function looksLikeLogin(url) {
   return /\/login\b|passport|signin/i.test(url);
 }
 
+function assertNoCaptcha(browser, stage) {
+  const value = evalJson(browser, captchaProbeExpr());
+  if (value?.captcha === true) throw new Error(`${CAPTCHA_HINT}（${stage}）`);
+}
+
 function assertLoggedIn(browser, stage) {
   const state = probeLogin(browser);
   if (state.login || looksLikeLogin(state.url)) {
@@ -314,14 +335,20 @@ function trySelectModel(browser, model) {
   return { status };
 }
 
-function selectModel(browser, opts) {
+async function selectModel(browser, opts) {
   // 默认 Qwen4 选不到时兜底 Qwen3.8；显式 --model 不改默认就不兜底
   const candidates = opts.model === DEFAULT_MODEL ? [DEFAULT_MODEL, FALLBACK_MODEL] : [opts.model];
   let status = '';
-  for (const candidate of candidates) {
-    const picked = trySelectModel(browser, candidate);
-    if (picked.label) return picked.label;
-    status = picked.status || status;
+  // 打开页面后 SPA 首屏还没把模型按钮渲染出来时会先返回 no-trigger：等到 --model-wait 再判失败。
+  const deadline = Date.now() + opts.modelWaitSec * 1000;
+  for (;;) {
+    for (const candidate of candidates) {
+      const picked = trySelectModel(browser, candidate);
+      if (picked.label) return picked.label;
+      status = picked.status || status;
+    }
+    if (Date.now() >= deadline) break;
+    await sleep(Math.min(opts.pollMs, 500));
   }
   if (opts.modelSelector) {
     const clicked = browser([
@@ -386,7 +413,8 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
   }
 
   // 默认 Qwen4，选不到兜底 Qwen3.8：都没选中就停，不默默用别家模型出稿
-  const modelLabel = selectModel(browser, opts);
+  assertNoCaptcha(browser, '选模型前');
+  const modelLabel = await selectModel(browser, opts);
 
   // 等输入框出现（SPA 首屏）
   let inputSel = opts.inputSelector;
@@ -409,6 +437,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     throw new Error('没找到千问输入框（可能未登录 / 页面改版）：用 `hamuna browser snapshot` 看现场，传 --input-selector');
   }
 
+  assertNoCaptcha(browser, '粘贴 brief 前');
   browser(['paste', '--selector', inputSel, '--value-file', resolve(opts.briefFile)]);
 
   const before = probeReply(browser, opts);

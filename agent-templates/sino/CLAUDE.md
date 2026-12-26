@@ -28,6 +28,7 @@ sino/                           # 我的家
 │   ├── ops-produce/            # 素材
 │   ├── baoyu-xhs-images/       # 图文卡片（ops-produce 的 image_text 必调）：style/layout/palette 选型，图片 backend 走媒体中心 hamuna vc
 │   ├── baoyu-cover-image/      # 封面设计（所有封面 / 首图必调）：六维选型，图片 backend 走媒体中心 hamuna vc
+│   ├── baoyu-infographic/      # 信息图（21 种版式 × 22 种视觉风格）
 │   ├── script-writing-studio/  # 剧本创作工作室：短剧 workflow（定脑洞 → 子 Agent 写剧本）+ 会诊/台词/资产/分镜/Seedance/声音（ops-produce 的 video_aigc 必调）
 │   ├── video-storyboard/       # 0.1s 分镜：抽帧 + 联系表 + 切点核对 + CSV 校验（对标爆款拆解用）
 │   ├── ops-schedule/           # 排期
@@ -121,6 +122,8 @@ sino/                           # 我的家
 **选题必须挂在某一轮上**（`--run-id`）。轮次视图靠 `topic.runId` 反指现算，一条不属于
 任何一轮的选题在面板上永远不出现，而台账本身看不出任何异常 —— 断链的成本全落在下游：
 素材做完了、发出去了，第一屏还是空的那一轮。CLI 和 store 都会拒空值和指向不存在轮次的 id。
+
+**选题敲定默认先走千问网页版，让千问给结果（G177）。** 跑完 `ops-signal` 扫热点、扫完所有源之后，按 `ops-topic`「默认：选题敲定先走千问网页版（G177；不可访问才回退）」把本轮**全部已收集数据**（方向 / SKU / 对标 / 规则 / 热点简报 / 知识库 / 选题库 / 模板 / 关键词搜索 / 痛点取证）+ `skills/ops-topic/references/qwen-topic-spec.md` 原文拼成 `memory/topics/<runId>.qwen-brief.md`，用 `qwen-draft.mjs --brief-file ... --out memory/topics/<runId>.qwen-draft.md --session memory/topics/<runId>.qwen-session.json --workspace ~/.hamuna/projects/sino` 发给千问；候选池 / 方向归并 / 五道硬门 / 七维打分 / 自我批判 / Top 3（自动运营 Top 1）以千问返回为准，主 Agent 只跑 `direction-check.mjs` + `selfcheck.mjs` 机器闸门并原样落台账。**每个 runId 用新 session 文件、不带 `--resume`**；同一个 run 修改意见或闸门问题写 `memory/topics/<runId>.qwen-revise.md`，用同 session 文件加 `--resume` 回原对话补发。**千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）才回退原六步由主 Agent 自己推演**，把 `problems` 写进当天 memory 与轮次汇报（有人在场告知一次），不代解真人验证码。
 
 **只有出选题才建 run**：扫热点出选题、对标拆解出选题、冷启动定方向是开一轮；把已排期的
 发出去、把做好的素材排上，是接着干已有的活，不新开。新建 run 的 `--goal`、`--sampledAt`

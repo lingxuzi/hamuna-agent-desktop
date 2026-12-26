@@ -45,9 +45,25 @@ if (action === 'paste') {
   process.exit(0);
 }
 if (action === 'eval') {
+  if (expr.includes('sino-qwen-captcha')) {
+    console.log(JSON.stringify({ captcha: process.env.SINO_FAKE_CAPTCHA === '1' }));
+    process.exit(0);
+  }
   if (expr.includes('sino-qwen-model')) {
     const want = (expr.match(/const want = "([^"]+)"/) || [])[1] || 'Qwen4';
     const missing = (process.env.SINO_FAKE_MISSING_MODELS || '').split(',');
+    if (process.env.SINO_FAKE_MODEL_STATUS === 'race') {
+      const cf = process.env.SINO_FAKE_MODEL_COUNTER;
+      let n = 0;
+      try { n = Number(readFileSync(cf, 'utf8')) || 0; } catch {}
+      writeFileSync(cf, String(n + 1));
+      if (n < Number(process.env.SINO_FAKE_MODEL_TRIGGER_AFTER || 0)) {
+        console.log(JSON.stringify({ status: 'no-trigger' }));
+        process.exit(0);
+      }
+      console.log(JSON.stringify({ status: 'already', label: want }));
+      process.exit(0);
+    }
     if (missing.includes(want) || process.env.SINO_FAKE_MODEL_STATUS) {
       console.log(JSON.stringify({ status: process.env.SINO_FAKE_MODEL_STATUS || 'no-trigger' }));
       process.exit(0);
@@ -131,7 +147,7 @@ function run(
 ): { status: number | null; stdout: string; stderr: string } {
   const res = spawnSync(
     process.execPath,
-    [SCRIPT, '--workspace', s.dir, '--poll', '5', '--timeout', '1', ...args],
+    [SCRIPT, '--workspace', s.dir, '--poll', '5', '--timeout', '1', '--model-wait', '0.05', ...args],
     {
       encoding: 'utf8',
       env: {
@@ -256,6 +272,22 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     expect(existsSync(s.outFile)).toBe(false);
   });
 
+  it('SPA 首屏模型按钮尚未渲染（先 no-trigger 后出现）→ 等到 --model-wait 再选中，不立即失败', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--model-wait', '1'],
+      {
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: '' }, { text: LONG }, { text: LONG }, { text: LONG }]),
+        SINO_FAKE_MODEL_STATUS: 'race',
+        SINO_FAKE_MODEL_TRIGGER_AFTER: '2',
+        SINO_FAKE_MODEL_COUNTER: join(s.dir, 'model-counter'),
+      },
+    );
+    expect(res.status).toBe(0);
+    expect(JSON.parse(res.stdout).model).toBe('Qwen4');
+  });
+
   it('Qwen4 不在页面上 → 兜底选 Qwen3.8 并回报所选模型', () => {
     const s = setup();
     const res = run(
@@ -287,6 +319,23 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     );
     expect(res.status).toBe(0);
     expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
+  });
+
+  it('出现真人滑块验证（#nocaptcha）→ 拦下退出 7 并明说请人完成验证，不代解', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      {
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: LONG }]),
+        SINO_FAKE_CAPTCHA: '1',
+      },
+    );
+    expect(res.status).toBe(7);
+    const problems = JSON.parse(res.stdout).problems.join('\n');
+    expect(problems).toContain('千问页面出现真人验证');
+    expect(problems).toContain('不代解验证码');
+    expect(existsSync(s.outFile)).toBe(false);
   });
 
   it('--session 新工作：打开首页建新对话，成功后记下会话地址与轮次', () => {

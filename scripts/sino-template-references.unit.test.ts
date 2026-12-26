@@ -6404,3 +6404,79 @@ describe('G173 每轮选题必先跑全网热点，run 至少 1 条 hotlist 快�
     expect(claude).toContain('新建时 `--run-source` 至少 1 条 `"hotlist": true`（G173');
   });
 });
+
+describe('G177 选题敲定默认走千问网页版：全部已收集数据发千问，千问给结果（2026-12-26）', () => {
+  const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+  const spec = readFileSync(
+    join(SKILLS_ROOT, 'ops-topic/references/qwen-topic-spec.md'),
+    'utf8',
+  );
+  const claude = readFileSync(join(SKILLS_ROOT, '../../CLAUDE.md'), 'utf8');
+  const opsRule = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+  const script = readFileSync(
+    join(SKILLS_ROOT, 'ops-produce/references/qwen-draft.mjs'),
+    'utf8',
+  );
+
+  it('ops-topic 写明默认先走千问：全部已收集数据拼 brief → qwen-draft → 千问给结果 → 主 Agent 只跑机器闸门落台账', () => {
+    expect(topic.split('---')[1]).toContain('G177');
+    expect(topic).toContain('默认：选题敲定先走千问网页版（G177；不可访问才回退）');
+    expect(topic).toContain('把全部数据发给千问网页版，让千问给选题结果');
+    expect(topic).toContain('qwen-topic-spec.md');
+    expect(topic).toContain('memory/topics/<runId>.qwen-brief.md');
+    expect(topic).toContain('memory/topics/<runId>.qwen-draft.md');
+    expect(topic).toContain('memory/topics/<runId>.qwen-session.json');
+    expect(topic).toContain('memory/topics/<runId>.qwen-revise.md');
+    expect(topic).toContain('全部已收集数据');
+    expect(topic).toContain('`--run-source` 里的条目');
+    expect(topic).toContain('`kb_query` Top 3–6 素材');
+    expect(topic).toContain('`memory/topic-backlog.md` 里的待用候选');
+    expect(topic).toContain('`hamuna browser search` 输出');
+    expect(topic).toContain('每条证据的链接、标题、原话、取数时刻一条不能删');
+    expect(topic).toContain('不自己重写标题、角度、分数或证据');
+    expect(topic).toContain('direction-check.mjs');
+    expect(topic).toContain('selfcheck.mjs --stage topic');
+    expect(topic).toContain('千问不可访问 = 回退原六步');
+    expect(topic).toContain('不代解验证码');
+    expect(topic).toContain('不要跳过千问直接自己定选题');
+  });
+
+  it('qwen-topic-spec.md 整合选题规范：数据边界 / 五道硬门 / 七维打分 / 自我批判 / JSON 输出格式', () => {
+    for (const s of [
+      '只输出下面「输出格式」要求的内容',
+      '不许编造 URL、评论、播放量、价格、SKU 卖点或搜索结果',
+      '候选池 5–10 条',
+      '方向匹配闸门（G171）',
+      '最多 3 个方向',
+      '五道硬门',
+      '反常识闸',
+      '七维加权打分（满分 10）',
+      '低于 7 分不进推荐',
+      '自我批判四问',
+      '交互模式推荐 Top 3',
+      '自动运营模式只取 Top 1',
+      '推荐候选 JSON',
+      'directionCheck',
+      '"stage"',
+    ]) {
+      expect(spec).toContain(s);
+    }
+  });
+
+  it('CLAUDE.md 自动加载层与 05-OPS.md 同步 G177 规则', () => {
+    expect(claude).toContain('选题敲定默认先走千问网页版，让千问给结果（G177）');
+    expect(claude).toContain('qwen-topic-spec.md');
+    expect(claude).toContain('memory/topics/<runId>.qwen-brief.md');
+    expect(claude).toContain('memory/topics/<runId>.qwen-draft.md');
+    expect(claude).toContain('memory/topics/<runId>.qwen-session.json');
+    expect(claude).toContain('千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）才回退原六步由主 Agent 自己推演');
+    expect(opsRule).toContain('选题敲定默认先走千问网页版（G177）');
+  });
+
+  it('qwen-draft.mjs 支持 --model-wait 与 aria-label 匹配，避免 SPA 首屏竞态误判没选中模型', () => {
+    expect(script).toContain("'--model-wait'");
+    expect(script).toContain('modelWaitSec: 15');
+    expect(script).toContain("getAttribute('aria-label')");
+    expect(script).toContain('await selectModel(browser, opts)');
+  });
+});

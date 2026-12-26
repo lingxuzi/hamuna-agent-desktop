@@ -5,6 +5,7 @@ description: >-
   当用户说「今天做什么」「有什么可做的」「帮我找几个选题」「这个热点能不能蹭」，
   或者你刚做完了复盘、要按规律开下一轮时，用这个 skill。
   每轮开工必先跑 ops-signal 扫全网热点（G173）；本 skill 消费它的简报，不自己另写扫榜流程。
+  选题敲定默认把本轮收集到的全部数据发给千问网页版，由千问给候选与结果（G177；不可访问才回退主 Agent 推演）。
   最终推荐给用户的选题必须是「反常识但合理」的角度：先写常识版，再写反常识版，并用证据证明合理性。
   产出是一条或几条选题记录——不是内容，不是脚本。
 ---
@@ -87,6 +88,55 @@ ls ops/templates/video/ ops/templates/content/ 2>/dev/null  # 对标爆款沉淀
 「热榜与定位无关」为由跳过扫描 —— 扫完发现没有可用条目是一轮扫描的结论，写进 `--run-source`
 （`hotlist: true`）与 `--note`，不是不扫的理由。两条通道的选择与约束见 `ops-signal` 的 `hotlist-sources.md`。
 
+## 默认：选题敲定先走千问网页版（G177；不可访问才回退）
+
+**扫完源、收集完本轮全部数据之后，默认把全部数据发给千问网页版，让千问给选题结果。**
+主 Agent 不自己先做一遍候选与打分再让千问复述；千问的输出就是本轮候选池 / 方向归并 / 五道硬门 / 七维打分 / 自我批判 / Top 3（自动运营 Top 1）的结论。
+
+### 1. 拼 brief（全部已收集数据，不删证据）
+
+把本轮收集到的全部数据拼进 `memory/topics/<runId>.qwen-brief.md`，顺序：
+
+1. `references/qwen-topic-spec.md` **原文**（千问选题规范）；
+2. 本轮模式（交互 Top 3 / 自动运营 Top 1）、目标平台、`--run-id`；
+3. 全部已收集数据（用 Bash 直接拼文件，不把全文读回主上下文）：
+   - `03-USER.md`（赛道 / 定位 / 差异点 / 语气与禁用词 / 受众 / 规则）；
+   - `hamuna ops list direction --json`、`sku --json`、`benchmark --json`、`rule --json`、`topic --json`、`run --json` 的完整 JSON；
+   - 本轮 `ops-signal` 热点简报与热榜扫描结果（`--run-source` 里的条目）；
+   - `kb_query` Top 3–6 素材；
+   - `memory/topic-backlog.md` 里的待用候选；
+   - `ops/templates/video/*.md` / `ops/templates/content/*.md` 摘要与 `ops/library/fragments/` 命中片段；
+   - 关键词地图扫出的搜索联想 / 高赞结果 / 站外搜索（含 `hamuna browser search` 输出）；
+   - 需求门痛点搜索的公开原话 / 评论摘录（链接或 id + 取数时刻 + 意图类型）；
+   - 本轮复盘结论与已有规则。
+
+网页版输入框有长度上限：重复原文去重、长模板只留槽位骨架与借用项，但**每条证据的链接、标题、原话、取数时刻一条不能删**，也不能替千问先下结论 / 先打分。
+
+### 2. 跑千问
+
+```bash
+node .claude/skills/ops-produce/references/qwen-draft.mjs \
+  --brief-file memory/topics/<runId>.qwen-brief.md \
+  --out memory/topics/<runId>.qwen-draft.md \
+  --session memory/topics/<runId>.qwen-session.json \
+  --workspace ~/.hamuna/projects/sino
+```
+
+- 默认模型 `Qwen4`，选不到自动兜底 `Qwen3.8`；登录态与模型由脚本自检（退出 7）。
+- 每个 `runId` 用新 session 文件、不带 `--resume`；同一个 run 里用户提修改意见或机器闸门没过要重出时，写 `memory/topics/<runId>.qwen-revise.md`（把 `problems` 与要改的点写进去），用**同一个 `--session` 文件加 `--resume`** 补发回原对话，不新开 session、不重贴全部数据。
+
+### 3. 取千问结果落台账
+
+- `memory/topics/<runId>.qwen-draft.md` 里的「推荐候选 JSON」就是本轮结果：主 Agent **原样**把每条推荐候选落 `ops/topics/<slug>.check.json`（补齐 `version: 1` / `stage: "topic"` / `checkedAt` 当前带时区时间 / `rounds`），标题 / 角度 / 来源 / 参考 / 备注逐字取自千问输出；不自己重写标题、角度、分数或证据。
+- **机器闸门主 Agent 跑**：先按千问给出的 `directionCheck` 跑 `direction-check.mjs`（大类 × 细分），再跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file ops/topics/<slug>.check.json`。任一非 0 把 `problems` 写进 `memory/topics/<runId>.qwen-revise.md` 用 `--resume` 让千问改（最多 3 轮）；还不过就这一批不落库。
+- 核对千问没编造：`ref` / 证据链接、评论原话、数字、取数时刻必须都能在 brief 里对上；对不上按编造处理，不落库并发 revise 重出。
+- 台账落地仍走 `hamuna ops add topic ... --selfcheck-file ...`；候选池 5–10 条同步写进 `memory/topic-backlog.md`（字段固定，取千问输出）。
+- 千问返回的候选低于 7 分不进推荐；交互只落 Top 3，自动运营只落 Top 1。
+
+### 4. 千问不可访问 = 回退原六步
+
+`qwen-draft.mjs` 退出 7（未登录 / 未选中模型 / 登录墙 / 真人验证 / 超时 / 打开失败等）/ 退出 2 / `hamuna browser` 不可用，就是千问不可访问：**不停下等登录**，把 `problems` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在当前会话告知一次），然后按下面的六步原链路自己完成选题；无人值守同样先尝试千问，失败记 memory 后回退。真实网页若卡在真人验证码（`访问验证`）同样退出 7，不代解验证码。
+
 ### 规则读侧：`active` 是依据，`proposed` 只是灵感
 
 `ops list rule --json` 里每条规则带 `status`（`proposed` / `active`）和 `freshness`。
@@ -111,7 +161,11 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 
 一轮的路径固定成六步：
 
-**先跑 `ops-signal` 扫全网热榜拿本轮热点简报（G173，每轮必跑）→ 扫源（知识库 Top 3–6 + 热点简报 + 对标 + 存量 + 时令 + 选题库）→ 写 5–10 条原始候选进 `memory/topic-backlog.md` → 每条候选过方向匹配闸门（G171）→ 归并出 2–3 个低相关方向 → 每个方向单独做痛点搜索 → 过五道硬门 → 七维加权打分 → 自我批判 → 选出 Top 3（自动运营 Top 1）。**
+**先跑 `ops-signal` 扫全网热榜拿本轮热点简报（G173，每轮必跑）→ 扫源（知识库 Top 3–6 + 热点简报 + 对标 + 存量 + 时令 + 选题库）→ 写 5–10 条原始候选进 `memory/topic-backlog.md` → 归并出 2–3 个低相关方向 → 每个方向单独做痛点搜索 → 过五道硬门 → 七维加权打分 → 自我批判 → 选出 Top 3（自动运营 Top 1）。**
+
+每条候选在过门和打分前先过方向匹配闸门（G171：大类 1–2 个 + 细分 2–4 个）。
+
+上面的扫源与取证做完后，默认按「默认：选题敲定先走千问网页版（G177）」把**全部已收集数据**发给千问网页版，由千问产出候选池 / 方向归并 / 过门 / 打分 / 自我批判 / Top 结果，主 Agent 只跑机器闸门校验并落台账；千问不可访问才回退下面六步由主 Agent 自己完成。
 
 0. **先写候选池 5–10 条。** 每条写清 `method`（见 `references/candidate-batch.md`）、具体场景、证据、
    评分、最可能怎么失败、取数时刻；候选题只进 `memory/topic-backlog.md`，**不进台账**。
@@ -153,7 +207,7 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 |---|---|---|---|---|
 | 大模型 API Token 平台免费额度实测 | `API` `Token` | `免费额度` `薅羊毛` `实测` `平台` | 「DeepSeek 免费额度实测：12 月还能白嫖多少 Token」「5 个免费 API 平台实测：哪个还能用」 | 「Claude被降级」（只沾 API，细分是模型降级）、「美区 Apple 礼品卡充值别反复试」（AI 省钱但跟 API 无关）、「20 美元会员换算」（Token 只是计量单位，细分是订阅横评） |
 
-`direction-check.mjs` 读 `03-USER.md`（赛道 / 一句话定位 / 差异点）+ `hamuna ops list direction --json`（positioning / pillar / goal），校验：大类 1–2 个、细分 2–4 个且至少 1 个出自方向原文、两级都不是泛内容词、每条候选同时含大类 + 细分；读不到方向时 fail-closed（7）。对标账号 / 爆款 / 评论线索只是原料 —— 哪怕来自已入库的对标，也要过闸（存量对标可能是按旧判据选的）。
+`direction-check.mjs` 读 `03-USER.md`（赛道 / 一句话定位 / 差异点）+ `hamuna ops list direction --json`（positioning / pillar / goal），校验：大类 1–2 个、细分 2–4 个且至少 1 个出自方向原文、两级都不是泛内容词、每条候选同时含大类 + 细分；读不到方向时 fail-closed（7）。对标账号 / 爆款 / 评论摘录只是原料 —— 哪怕来自已入库的对标，也要过闸（存量对标可能是按旧判据选的）。
 
 **起号期（0–5k 档）每条例题在 `--note` 里标明它属于哪条线**：「线：主线 / 测试 / 变现」。
 前 20 条按 `../ops-direction/references/launch-standard.md` 的 60/25/15 控制数量
@@ -609,6 +663,7 @@ hamuna ops add topic \
 
 ## 不要做
 
+- **不要跳过千问直接自己定选题。** 默认把全部已收集数据发给千问网页版让千问给结果（G177）；只有千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）才回退原六步，并把原因写进当天 memory 与轮次汇报。也不许自己先选好再让千问复述。
 - **不要自己另写扫榜流程。** 热榜采集、阶段判断、关联度打分 / 风险初判属于 `ops-signal`；但**每轮开工必须跑一次 `ops-signal`**（G173）—— 那是拉输入，不是「本 skill 扫榜」。
 - **不要拿常识题凑数。** 写不出「观众真信的常识 + 有依据的反转 + 边界」就换角度或换方向；无证据的反转、稻草人、个例当规律都不算反常识。
 - **不要拿空讲道理的题凑数。** 手里拿不出实测 / 数据 / 步骤 / 踩坑 / 一手资料这类具体交付物，就别硬推；补材料、换角度或换方向。

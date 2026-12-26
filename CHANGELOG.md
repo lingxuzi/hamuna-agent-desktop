@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sino 选题敲定默认先走千问网页版（G177）：扫完全部源后把本轮已收集数据（方向 / SKU / 对标 / 规则 / 热点简报 / 知识库 / 选题库 / 模板 / 关键词与痛点取证）+ `qwen-topic-spec.md` 原文拼 `memory/topics/<runId>.qwen-brief.md` 发给千问，候选池 / 方向归并 / 五道硬门 / 七维打分 / 自我批判 / Top 3 以千问返回为准；主 Agent 只跑 `direction-check.mjs` + `selfcheck.mjs` 机器闸门并原样落台账，每 runId 新 session、修改意见 `--resume` 补发；千问不可访问（退出 7 / 2 / 真人验证 / 登录墙）才回退原六步。
+- `qwen-draft.mjs` 新增 `--model-wait`（默认 15s）与 `aria-label` 匹配，修复 SPA 首屏模型按钮尚未渲染就判「没选中模型」的竞态；页面出现阿里云真人滑块验证（`#nocaptcha`）时明确退出 7 提示人工完成验证，不再含糊超时。
 - 对话页常驻 Agent Dock：展示主 Agent 状态与子 Agent 头像/动态昵称标签，点击子 Agent 展开只读活动详情（当前工具、最近步骤、耗时、工具数、token）；子 Agent 仍不可对话，可跳回对话中的工具卡片。
 - 从模板新建成员支持「选择已有工作区」：直接绑定已有文件夹作为成员工作区，不复制模板目录；已配置过的路径会提示并禁用创建，避免同一目录被两个成员重复占用。
 - Sino 模板新增 `creative-aigc` 创意 AIGC 前期工作台：短剧 / 创意叙事片的创意工作流（主题、大纲、分集剧本、人物小传）、剧本诊断与台词精修、资产库设计、按媒体中心选定默认视频模型能力编译 `video_aigc` 分镜 plan；不改动带货 30s 四风格路由。分镜把当前默认模型的 `params.duration.min/max`、`refs.image.max`、`prompt.max_length`、`prompt_format` 当作硬闸（无本轮能力快照不出分镜，模型变更即作废重排），`videoModel: null` 按单模型 / 问人 / 无人值守最严交集处理，不写死模型数字。`aigc-video`、`ops-produce` 与视觉导演的段长上限同步改为读取实时模型能力。
@@ -32,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 通用设置新增「Claude Code 系统预设」开关（默认开启）；`hamuna browser` 沉淀并复用网页操作规则，失效后自动重新探索覆盖；`hamuna vc` 提交生成前按模型参数表校验 `--param`（未知参数不再静默丢弃）；`hamuna media --help` 补齐。
 
 ### Fixed
+- 进入对话页报「界面渲染出错 / Importing a module script failed.」：`lazy` 路由 / chunk 加载失败时自动重载一次取新模块图（30s 冷却防循环），并监听 `vite:preloadError`；`AppErrorBoundary` 在重载中显示「正在重新加载…」而不是错误页。
+- `hamuna browser paste` / 滚轮脚本在刚导航完的页面上报 `window.__hamunaLocate is not a function`：脚本前缀补齐 `INSTALL_HELPERS`。
+- `hamuna browser paste --value-file` 从工作区外调用时即使传了 `--workspace` 也按 cwd 校验被拒：以 `--workspace` 为根解析文件路径。
 - `hamuna browser bench-find`（抖音 / 小红书）在 `--fast` 下解析不到搜索页作品卡：搜索页 / 作者主页 / 主页首批作品卡的等待改为按真实时间轮询（搜索页最多 30s、主页 15s、滚动后等新卡 2s），不再用「固定轮次 × fast 短停顿」在页面还没渲染完时提前放弃；解析不到时输出 DOM 现场（视频 / 笔记 / 用户链接数）区分登录墙、未渲染与选择器失配。同时修正 `bundled-skills/hamuna-cli/SKILL.md` 里小红书仍写「点用户 tab / `.user-list-item`」的陈旧描述，并把 Rust 与 TS 的 `SYSTEM_SKILLS_VERSION` 对齐（此前 Rust 已是 146 而 TS 仍是 145）。
 - 系统提示词把「回复语言」提到最高优先级并写明无条件简体中文（含消息夹带英文报错 / 日志 / 代码的场景），修复回复偶尔中途切成英文；MiniApp `app.ai` 兜底提示词同步补中文要求。
 - 流式回答中途遇到 `API Error: Connection lost mid-response` 时自动退避重试（1s / 3s / 8s），不再直接把残缺回答当终态失败；已执行过工具的 turn 不重放。自动压缩期间遇到同样错误只显示「将自动重试」提示，不再把 `agentError` 标成终态错误。
