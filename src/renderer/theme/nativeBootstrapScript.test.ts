@@ -46,7 +46,7 @@ describe('native Theme bootstrap script', () => {
 
     expect(readSnapshot(storage)).toEqual({
       version: 2,
-      themeId: 'default-black',
+      themeId: 'grok',
       appearanceMode: 'dark',
       themeSelectionExplicit: false,
     });
@@ -79,7 +79,7 @@ describe('native Theme bootstrap script', () => {
 
     expect(readSnapshot(storage)).toEqual({
       version: 2,
-      themeId: 'default-black',
+      themeId: 'grok',
       appearanceMode: 'dark',
       themeSelectionExplicit: false,
     });
@@ -99,7 +99,7 @@ describe('native Theme bootstrap script', () => {
 
     expect(readSnapshot(storage)).toEqual({
       version: 2,
-      themeId: 'default-black',
+      themeId: 'grok',
       appearanceMode: 'system',
       themeSelectionExplicit: false,
     });

@@ -14,7 +14,7 @@
  *   getOAuthStatus()           — Get current OAuth status for UI
  */
 
-import { discoverOAuth } from './discovery';
+import { discoverOAuthDetailed } from './discovery';
 import { dynamicRegister } from './registration';
 import {
   bindCallbackServer,
@@ -87,7 +87,7 @@ export async function probeOAuthRequirement(
   }
 
   // Fresh discovery
-  const discovery = await discoverOAuth(mcpUrl);
+  const { discovery } = await discoverOAuthDetailed(mcpUrl);
   if (!discovery) {
     return { required: false };
   }
@@ -125,8 +125,11 @@ export async function authorizeServer(
   // only a fallback for the fields it omits. Re-discovering there would fire a
   // network request the caller never asked for.
   let discovery = state?.discovery;
+  let discoveryNetworkError: string | undefined;
   if (!manualConfig?.clientId && !isDiscoveryCacheValid(discovery, mcpUrl)) {
-    discovery = await discoverOAuth(mcpUrl) ?? undefined;
+    const detailed = await discoverOAuthDetailed(mcpUrl);
+    discovery = detailed.discovery ?? undefined;
+    discoveryNetworkError = detailed.networkError;
     if (discovery) {
       await updateServerState(serverId, { discovery });
     }
@@ -158,6 +161,12 @@ export async function authorizeServer(
   } else {
     // === Auto mode ===
     if (!discovery) {
+      if (discoveryNetworkError) {
+        // 连不上对方 ≠ 对方没开 OAuth：报可行动的网络错误，别把用户送到根本不存在的「手动填凭据」入口
+        throw new Error(
+          `无法连接 ${new URL(mcpUrl).origin} 完成授权（${discoveryNetworkError}）。请检查网络后重试。`,
+        );
+      }
       throw new Error('OAuth metadata not found. Please provide client credentials manually.');
     }
 

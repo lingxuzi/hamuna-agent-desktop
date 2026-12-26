@@ -1121,12 +1121,6 @@
       }
     }
   },
-  "nxgd": {
-    "modal": {
-      "title": "余额不足，请充值",
-      "subtitle": "当前余额 ¥{{balance}}，充值完成后再继续对话"
-    }
-  },
   "ops": {
     "title": "运营",
     "channel": {
@@ -1190,9 +1184,9 @@
         "edit": "编辑复盘数据",
         "asset": "对应素材",
         "noAssets": "还没有素材，先建一条。",
-        "impressions": "曝光",
         "impressionsPh": "平台不给就留空",
         "views": "播放",
+        "viewsXhs": "观看数",
         "likes": "赞",
         "comments": "评论",
         "completion": "完播率 %"
@@ -1271,7 +1265,8 @@
     "delete": {
       "title": "删除这条记录",
       "message": "「{{name}}」将从台账里移除，操作不可撤销。",
-      "confirm": "删除"
+      "confirm": "删除",
+      "runMessage": "轮次「{{name}}」连同它的选题、素材、复盘产出将全部删除，操作不可撤销。"
     },
     "lead": {
       "topic": "<who>{{name}}</who> 最该先做：{{sub}}",
@@ -1307,6 +1302,7 @@
       },
       "review": {
         "views": "总播放",
+        "viewsXhs": "总观看",
         "interactions": "总互动",
         "completion": "平均完播"
       },
@@ -1315,6 +1311,12 @@
         "pending": "待确认修订",
         "covered": "覆盖平台"
       }
+    },
+    "term": {
+      "views": "播放",
+      "viewsXhs": "观看",
+      "impressions": "曝光",
+      "impressionsXhs": "曝光数"
     },
     "dist": {
       "empty": "还没有可统计的数据。",
@@ -1390,12 +1392,17 @@
         "col2": "平台",
         "empty": "本周没有排期。",
         "gapTitle": "还没排",
-        "gapSub": "从「素材」里挑一条补上"
+        "gapSub": "从「素材」里挑一条补上",
+        "gapPast": "未排 · 已过",
+        "gapToday": "今天还没排",
+        "today": "今天",
+        "subNote": "从「素材」里挑一条补上还没排的日子",
+        "quotaNote": "本周已排",
+        "quotaCount": "{{n}} 条"
       },
       "review": {
         "title": "表现最好的内容",
         "col1": "内容",
-        "col2": "播放",
         "empty": "还没有复盘数据。"
       },
       "direction": {
@@ -1408,31 +1415,56 @@
       "idle": "已滞留 {{days}} 天",
       "progress": "{{n}}%",
       "scheduleAt": "{{time}} · {{platform}}",
-      "impressions": "曝光 {{n}}",
+      "impressions": "{{word}} {{n}}",
       "ctr": "点击 {{rate}}%",
       "completion": "完播 {{rate}}%",
       "followers": "涨粉 {{n}}",
       "quote": "观众说",
       "edit": "编辑这条记录",
+      "editReview": "编辑复盘「{{title}}」",
       "start": "开工",
       "directionPending": "修订：{{reason}}",
       "due": "该收尾",
       "scheduledOn": "已排 {{date}}",
       "waiting": "待排期",
-      "idleWaiting": "做完 {{days}} 天还没排"
+      "idleWaiting": "做完 {{days}} 天还没排",
+      "interRate": "互动率 {{pct}}%"
     },
     "chart": {
       "title": "每日发布表现",
-      "aria": "近 15 天按发布日聚合的播放量折线图，峰值 {{peak}}",
+      "aria": "近 15 天按发布日聚合的{{word}}折线图，峰值 {{peak}}",
       "peak": "峰值 {{value}}",
-      "empty": "还没有可画的数据。"
+      "scopeNote": "仅看该平台 · 近 15 天按发布日聚合{{word}}",
+      "empty": "还没有可画的数据。",
+      "allNote": "近 15 天 · 按发布日聚合{{word}}",
+      "noPublish": "这一段时间还没有发布播放。"
+    },
+    "reviewBoard": {
+      "title": "分平台表现",
+      "platformCount": "{{n}} 个平台",
+      "countReviews": "复盘 {{n}} 条",
+      "viewing": "正在看",
+      "onlyHint": "只看 {{platform}} 的明细",
+      "clearHint": "取消只看 {{platform}} 的明细",
+      "share": "占全部 {{pct}}%",
+      "interRate": "互动率",
+      "completion": "平均完播",
+      "followers": "涨粉",
+      "best": "表现最好",
+      "bestViews": "{{n}} {{word}}",
+      "insightHighLow": "互动率 {{high}} 最高 {{highPct}}% · {{low}} 最低 {{lowPct}}%",
+      "insightSingle": "互动率 {{platform}} {{pct}}%",
+      "clear": "看全部平台",
+      "emptyTitle": "还没有复盘数据",
+      "emptyDesc": "发布之后把播放、互动和完播录进来，这里会按平台分开显示。"
     },
     "advice": {
       "title": "给你的建议",
       "empty": "还没有沉淀下来的规则，做一轮复盘就会长出来。",
       "emptyStale": "没有还站得住的结论了，跑一轮复盘重新验证。",
       "staleNote": "{{n}} 条结论的依据已过期，不再作为依据。",
-      "activate": "写进规则"
+      "activate": "写进规则",
+      "expiredTitle": "依据已过期"
     },
     "basis": {
       "verified": "已核实",
@@ -1462,7 +1494,7 @@
       },
       "review": {
         "top": "领跑优势",
-        "when": "按播放量排",
+        "when": "按{{word}}量排",
         "name": "第 1 名领先第 2 名 {{pct}}%",
         "namePlain": "目前只有一条有数据"
       },
@@ -1503,7 +1535,8 @@
         "2": "写一句模糊的话就够，结构化交给 Agent。",
         "3": "Agent 复盘后可能提议改方向，改动要你点头才生效。",
         "4": "一个平台一条方向，改平台等于换一个账号。"
-      }
+      },
+      "titleToggle": "要点（{{n}}）"
     },
     "account": {
       "open": "账号",
@@ -1547,6 +1580,7 @@
       "inProgress": "进行中",
       "conclusion": "这一轮的结论",
       "inputsTitle": "看了什么",
+      "fromHotlist": "热榜",
       "noInputs": "这一轮没记下输入。",
       "scheduledAt": "排在 {{at}}",
       "reviewed": "已复盘",
@@ -1565,11 +1599,34 @@
       "noConclusion": "这一轮没写结论。",
       "notReached": "还没走到这一段。",
       "editRow": "编辑「{{title}}」",
+      "curTag": "当前轮",
+      "oldTag": "旧轮只读 · 停在{{stage}}",
+      "blockedPrefix": "卡在：",
+      "blockedCardTitle": "这一轮卡在哪",
+      "stopHere": "当初停在这",
+      "continueHint": "还没走到这一段，从这里接着做。",
+      "noOutput": "这一段还没记下产出。",
+      "noRunTitle": "运营轮次",
+      "axisHint": "每一轮看过的热点与对标，以及这一轮产出了什么",
+      "axisCount": "共 {{count}} 轮",
+      "ledger": {
+        "topic": "看选题池",
+        "asset": "看素材明细",
+        "schedule": "看本周排期",
+        "review": "看复盘数据"
+      },
+      "notesDomain": "要点 · {{domain}}",
+      "notesGeneral": "通用要点",
+      "srcCount": "{{count}} 条",
+      "publishedConfirmed": "已回读",
+      "tbd": "待定",
+      "textOnly": "纯文字",
       "add": {
         "topic": "再加一条选题",
         "asset": "再加一条素材",
         "review": "补一条复盘"
-      }
+      },
+      "deleteRun": "删除轮次"
     },
     "clue": {
       "open": "线索",
@@ -1603,9 +1660,9 @@
     "hit": {
       "open": "爆款",
       "title": "对标爆款",
-      "scopeHint": "对标账号近期过了门槛、值得拆的作品；拆解与文案分析由 Agent 采集时写入",
+      "scopeHint": "对标账号近期过了门槛、值得拆的作品；点卡片看拆解",
       "summary": "{{count}} 条",
-      "empty": "还没有爆款。拆一轮对标，过了门槛的作品会出现在这里。",
+      "empty": "还没有爆款作品",
       "noTitle": "无标题作品",
       "unknownBenchmark": "未知对标账号",
       "published": "发布于 {{date}}",
@@ -1615,7 +1672,42 @@
       "sampledAt": "采样于 {{at}}",
       "deconstruction": "拆解分析",
       "copyAnalysis": "文案分析",
-      "delete": "删掉这条爆款"
+      "delete": "删掉这条爆款",
+      "emptySub": "在对话里让 Sino 跑一轮「对标爆款拆解」，过了门槛的作品会自动出现在这里",
+      "allPlatforms": "全部",
+      "platformFilter": "按平台筛选",
+      "kindVideo": "视频",
+      "kindImageText": "图文",
+      "analyzed": "已拆解",
+      "unanalyzed": "待拆解",
+      "openDetail": "查看拆解：{{title}}",
+      "back": "返回爆款",
+      "openOriginal": "打开原作品",
+      "analyze": "让 AI 拆解",
+      "reanalyze": "重新拆解",
+      "pendingTitle": "这条还没拆解",
+      "pendingImageHint": "AI 会看这条笔记的原图和正文，整理出封面设计、内容页版式、文案与吸引用户的原因（约 1 分钟）。",
+      "pendingVideoHint": "AI 会看这条视频的原片，整理出分镜镜头表和完整口播稿（约 1–2 分钟）。",
+      "galleryTitle": "原图页序（{{count}}）",
+      "pageLabel": "第 {{n}} 页",
+      "pageImageAlt": "第 {{n}} 页原图",
+      "coverDesign": "封面图设计",
+      "pageDesign": "内容页设计",
+      "textContent": "文字内容",
+      "whyItWorks": "为何会抓住用户",
+      "shotsTitle": "镜头设计",
+      "shotsCount": "共 {{count}} 镜",
+      "avgDuration": "平均 {{avg}}s/镜",
+      "shotsEmpty": "还没有镜头表，点「让 AI 拆解」整理分镜与口播稿。",
+      "colNo": "镜号",
+      "colTime": "时间码",
+      "colSize": "景别",
+      "colMove": "运镜",
+      "colVisual": "画面设计",
+      "colVoice": "口播 / 台词",
+      "voiceoverTitle": "完整口播稿",
+      "moreAnalysis": "总体拆解与文案分析",
+      "analyzePrompt": "请按 ops-benchmark-analysis skill「用户在爆款详情点「让 AI 拆解 / 重新拆解」时」拆解这一条爆款，不要新开 run、不要生成选题：hitId={{id}}，platform={{platform}}，benchmarkId={{benchmarkId}}，workUrl={{workUrl}}，标题「{{title}}」。图文回写 content-type=image_text、cover-url、image 和图文四块（--cover-design-file / --page-design-file / --text-content-file / --why-it-works-file）；视频下载原片用 video-storyboard 跑 analyze → 核对切点 → storyboard.csv → validate 0 error，把全量镜头逐行用 --shot 回写，并用 --voiceover-file 回写完整口播稿（无烧录字幕用 hamuna media transcribe 并注明未校对），同时写 --content-type video 和 --cover-url。拆完回读确认字段已落库，并删除 hamuna_files/temp/benchv/ 下的原片/帧/原图。"
     },
     "material": {
       "open": "物料库",
@@ -1883,6 +1975,30 @@
     },
     "aux": {
       "more": "更多"
+    },
+    "runGate": {
+      "title": "上一轮还没收尾",
+      "message": "最新一轮「{{name}}」还没有写结论，也没记卡点。要删掉这一轮连同它的选题、素材、复盘产出，再开始新一轮吗？删除不可撤销。",
+      "confirm": "删除旧轮，开始新一轮"
+    },
+    "review": {
+      "workStrip": {
+        "dist": "复盘平台"
+      },
+      "focus": {
+        "lead": "明显跑赢 · 领先第 2 名 {{pct}}% · 照它的结构再做一条",
+        "byViews": "按播放量排 · 照它的结构再做一条",
+        "sub": "{{platform}} · {{word}} {{views}}",
+        "subCompletion": " · 完播 {{pct}}%"
+      },
+      "pool": {
+        "title": "表现最好的内容",
+        "count": "{{n}} 条",
+        "empty": "还没有复盘数据。"
+      },
+      "advice": {
+        "written": "已写进规则"
+      }
     }
   }
 }

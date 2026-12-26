@@ -26,16 +26,13 @@ import ModelManagementPanel from '@/components/ModelManagementPanel';
 import { MiniAppModelSetting } from './components/MiniAppModelSetting';
 import { GlobalDefaultModelSetting } from './components/GlobalDefaultModelSetting';
 import GrokSubscriptionProvider from '@/components/GrokSubscriptionProvider';
-import NxgdSubscriptionProvider from '@/components/NxgdSubscriptionProvider';
 import SubscriptionProviderCardContent from '@/components/SubscriptionProviderCardContent';
 import { discoverGrokModels } from '@/config/services/grokSubscriptionService';
-import { discoverNxgdModels } from '@/config/services/nxgdSubscriptionService';
 import UsageStatsPanel from '@/components/UsageStatsPanel';
 import {
  getEffectiveModelAliases,
  CODEX_SUBSCRIPTION_PROVIDER_ID,
  XAI_SUBSCRIPTION_PROVIDER_ID,
- NXGD_PROVIDER_ID,
  normalizeDisabledProviderIds,
  normalizeProviderOrder,
  splitProviderModelInput,
@@ -4087,9 +4084,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
 
           {/* Subscription type - show status */}
           {provider.type === 'subscription' && (
-           provider.id === NXGD_PROVIDER_ID
-            ? <NxgdSubscriptionProvider />
-            : provider.id === XAI_SUBSCRIPTION_PROVIDER_ID
+           provider.id === XAI_SUBSCRIPTION_PROVIDER_ID
             ? <GrokSubscriptionProvider
              onAuthChanged={async () => {
               await refreshConfig();
@@ -7726,9 +7721,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
      discoveryAction={managingProvider.id === XAI_SUBSCRIPTION_PROVIDER_ID
       && providerVerifyStatus[XAI_SUBSCRIPTION_PROVIDER_ID]?.status === 'valid'
       ? discoverGrokModels
-      : managingProvider.id === NXGD_PROVIDER_ID
-        ? discoverNxgdModels
-        : undefined}
+      : undefined}
      discoveryUnavailableMessage={managingProvider.id === XAI_SUBSCRIPTION_PROVIDER_ID
       && providerVerifyStatus[XAI_SUBSCRIPTION_PROVIDER_ID]?.status !== 'valid'
       ? tSettings('providers.grok.loginToDiscover')

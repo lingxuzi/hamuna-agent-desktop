@@ -2980,7 +2980,7 @@ describe('hamuna CLI operations ledger', () => {
       goal: '给干菌子找一条能做的角度',
       sampledAt: '2026-12-02T10:00:00+08:00',
       runSource: [
-        JSON.stringify({ url: 'https://www.douyin.com/video/1', title: '菌子火锅翻车', metric: '5633 赞' }),
+        JSON.stringify({ url: 'https://www.douyin.com/hot/1', title: '菌子火锅翻车', metric: '5633 赞', hotlist: true }),
         JSON.stringify({ url: 'https://www.douyin.com/user/abc', title: '菌彩', benchmarkId: 'benchmark-1' }),
       ],
       conclusion: '这一轮推反常识那条',
@@ -2991,9 +2991,43 @@ describe('hamuna CLI operations ledger', () => {
     expect(body.item.goal).toBe('给干菌子找一条能做的角度');
     expect(body.item.blockedOn).toBe('抖音登录态失效');
     expect(body.item.sources).toEqual([
-      { url: 'https://www.douyin.com/video/1', title: '菌子火锅翻车', metric: '5633 赞' },
+      { url: 'https://www.douyin.com/hot/1', title: '菌子火锅翻车', metric: '5633 赞', hotlist: true },
       { url: 'https://www.douyin.com/user/abc', title: '菌彩', benchmarkId: 'benchmark-1' },
     ]);
+  });
+
+  it('refuses a new run without a hot-list input snapshot (G173)', () => {
+    // 没跑 ops-signal 就开轮 = 「看了什么」里一条热点都没有（run-41ef0e50）。
+    // 新建要求至少一条 hotlist:true；update 不要求（老轮次回写 conclusion 不带 sources）。
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('EXIT');
+    }) as never);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const base = { goal: 'x', sampledAt: '2026-12-16T09:00:00+08:00' };
+    try {
+      expect(() => buildRequestBody('ops', 'add', ['run'], base)).toThrow('EXIT');
+      expect(err.mock.calls.flat().join('\n')).toContain('hotlist');
+      err.mockClear();
+
+      expect(() =>
+        buildRequestBody('ops', 'add', ['run'], {
+          ...base,
+          runSource: [JSON.stringify({ url: 'https://www.douyin.com/video/1', title: '非热榜' })],
+        }),
+      ).toThrow('EXIT');
+      expect(err.mock.calls.flat().join('\n')).toContain('hot-list');
+      err.mockClear();
+
+      // update 不带 sources 照常放行
+      const updated = buildRequestBody('ops', 'update', ['run'], {
+        id: 'run-1',
+        conclusion: '定了',
+      }) as { item: Record<string, unknown> };
+      expect(updated.item.conclusion).toBe('定了');
+    } finally {
+      exit.mockRestore();
+      err.mockRestore();
+    }
   });
 
   it('a run source without a url never reaches the store', () => {
@@ -3026,7 +3060,7 @@ describe('hamuna CLI operations ledger', () => {
     }) as never);
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const six = Array.from({ length: 6 }, (_, i) =>
-      JSON.stringify({ url: `https://www.douyin.com/hot/${i}` }),
+      JSON.stringify({ url: `https://www.douyin.com/hot/${i}`, hotlist: i === 0 }),
     );
     try {
       expect(() =>
@@ -3076,6 +3110,7 @@ describe('hamuna CLI operations ledger', () => {
     const body = buildRequestBody('ops', 'add', ['run'], {
       goal: '这周该做什么',
       sampledAt: '2026-12-02T10:00:00+08:00',
+      runSource: [JSON.stringify({ url: 'https://www.douyin.com/hot/1', hotlist: true })],
     }) as { item: Record<string, unknown> };
 
     expect(body.item.kind).toBe('run');

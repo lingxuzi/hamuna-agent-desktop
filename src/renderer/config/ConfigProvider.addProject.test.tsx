@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     config: undefined as AppConfig | undefined,
     projects: [] as Project[],
     resolvePatch: undefined as (() => void) | undefined,
+    toggleMcpServerEnabled: vi.fn(async () => undefined),
 }));
 
 function clone<T>(value: T): T {
@@ -47,6 +48,9 @@ vi.mock('./services/providerService', () => ({
     deleteCustomProvider: vi.fn(),
     rebuildAndPersistAvailableProviders: vi.fn(async () => undefined),
     toggleMcpServerEnabled: vi.fn(async () => undefined),
+}));
+vi.mock('./services/mcpService', () => ({
+    toggleMcpServerEnabled: mocks.toggleMcpServerEnabled,
 }));
 
 vi.mock('./services/projectService', () => ({
@@ -106,6 +110,7 @@ function Probe() {
             <div data-testid="agent-ids">{(config.agents ?? []).map(agent => agent.id).join(',')}</div>
             <div data-testid="project-count">{projects.length}</div>
             <button type="button" onClick={() => void addProject('/tmp/new')}>add</button>
+            <button type="button" onClick={() => void addProject('/tmp/sino', { templateId: 'sino' })}>add-sino</button>
         </>
     );
 }
@@ -117,6 +122,7 @@ describe('ConfigProvider addProject member creation', () => {
         } as unknown as AppConfig;
         mocks.projects = [];
         mocks.resolvePatch = undefined;
+        mocks.toggleMcpServerEnabled.mockClear();
     });
 
     it('appends the new Agent once even when the config-changed refresh lands first', async () => {
@@ -134,5 +140,20 @@ describe('ConfigProvider addProject member creation', () => {
         await waitFor(() => expect(screen.getByTestId('project-count')).toHaveTextContent('1'));
 
         expect(screen.getByTestId('agent-ids').textContent).toBe('agent-new');
+    });
+
+    it('enables playwright + kb MCP for a Sino template project and stamps the migration marker', async () => {
+        render(<ConfigProvider><Probe /></ConfigProvider>);
+        await waitFor(() => expect(screen.getByTestId('loading')).toHaveTextContent('false'));
+
+        fireEvent.click(screen.getByRole('button', { name: 'add-sino' }));
+
+        await waitFor(() => expect(mocks.toggleMcpServerEnabled).toHaveBeenCalledWith('playwright', true));
+        expect(mocks.toggleMcpServerEnabled).toHaveBeenCalledWith('kb', true);
+        await waitFor(() => expect(mocks.resolvePatch).toBeDefined());
+        mocks.resolvePatch?.();
+        await waitFor(() => expect(mocks.projects[0]?.mcpEnabledServers).toEqual(['playwright', 'kb']));
+        expect(mocks.projects[0]?.sinoKbMcpInitializedAt).toBeTruthy();
+        await waitFor(() => expect(screen.getByTestId('project-count')).toHaveTextContent('1'));
     });
 });

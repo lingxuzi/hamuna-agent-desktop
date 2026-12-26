@@ -115,11 +115,12 @@ hamuna browser net --match 'note/analyze/list' --index 0
 
 - 第一次 eval 点击若报 `Browser returned malformed JSON: EOF...`，`browser close` 重开后再执行即可恢复。
 - 端点字段映射见 `skills/ops-review/references/platform-metrics.md`。
+- **取数只认 `note/analyze/list` 的接口 JSON**：`imp_count` = **曝光数** → `--impressions`；`read_count` = **观看数** → `--views`（小红书不叫播放量）。**不许用 `browser eval` / `browser read` 抠页面表格数字**（表头顺序 `曝光 | 观看 | 封面点击率 | 点赞 | 评论 | 收藏 | 涨粉 | 分享 | 人均观看时长 | 弹幕`，涨粉在分享**前**，抠 DOM 已读反过）；没读到就留空，禁止编造/估算。
 
 ### 笔记管理 / 回读
 
 - `open https://creator.xiaohongshu.com/new/note-manager`。
-- `browser eval` 读 `[data-impression]` 卡片；`noteTarget.value.noteId` 是作品 id；正文列有标题 / 时间 / 数字（DOM 数字顺序：观看 | 评论 | 点赞 | 收藏 | 分享）。
+- `browser eval` 读 `[data-impression]` 卡片；`noteTarget.value.noteId` 是作品 id；正文列有标题 / 时间 / 数字（DOM 数字顺序：观看 | 评论 | 点赞 | 收藏 | 分享；这里的观看是**观看数**，不是播放量，精确值读 `user/posted` 接口 JSON 的 `view_count`）。
 
 ### 发布（图文，不点发布）
 
@@ -154,19 +155,27 @@ hamuna browser fill --selector 'input.d-text' --value '<标题>'
 
 - `browser images` 列可见图片 URL → `browser download '<url>' --output hamuna_files/temp/<name>.jpg`。
 
-## 其它平台（2026-12-22 登录态实测）
+## 其它平台（2026-12-22 实测，2026-12-25 复测仍同）
 
 以下平台当前工作区**未登录**，只能停到登录页，按红线停下报人（不重试、不猜数据）：
 
 | 平台 | 打开后落点 |
 |---|---|
-| 快手 | `/profile` 显示「立即登录」 |
-| 视频号 | `/login.html` |
-| B站 | `passport.bilibili.com/login` |
-| 知乎 | `/signin?next=%2Fcreator` |
-| 公众号 | 扫码登录页 |
+| 快手 | `creatorHomeUrl` `https://cp.kuaishou.com/` 落 `cp.kuaishou.com/profile`（平台介绍页，显示「立即登录」） |
+| 视频号 | `https://channels.weixin.qq.com/login.html` |
+| B站 | `https://passport.bilibili.com/login?gourl=https%3A%2F%2Fmember.bilibili.com%2F` |
+| 知乎 | `https://www.zhihu.com/signin?next=%2Fcreator` |
+| 公众号 | 跳 `open.weixin.qq.com/cgi-bin/mpqrconnect?...` 扫码页 |
 
-用户扫码登录后按同法补测并回写本文件。
+公开页（无登录态）2026-12-25 实测同样受限，不能当采集替代：
+
+| 平台 | 公开页结果 |
+|---|---|
+| 快手 | `www.kuaishou.com/new-reco` 可打开（title「精彩推荐」），但正文只有登录提示与站点页脚，无作品数据；`www.kuaishou.com/profile/<id>` 能打开且 title 带用户名，但作品流被登录墙挡住（scroll 后正文仍无作品、`cards = 0`、`a[href*=video]` = 0） |
+| B站 | `space.bilibili.com` 跳 `passport.bilibili.com/pc/passport/login?gourl=...` |
+| 知乎 | `www.zhihu.com` 跳 `signin` |
+
+用户扫码登录后按同法补测并回写本文件（重点：创作者后台数据页端点、作品列表 DOM、发布表单、公开主页作品流）。
 
 ## 未执行的边界
 

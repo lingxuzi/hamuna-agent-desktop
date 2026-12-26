@@ -406,4 +406,23 @@ describe('BrowserPanel tab strip', () => {
     // The page itself is still shown.
     expect(urlBarText(container)).toContain('https://example.com');
   });
+
+  it('toggles mute for the frontmost tab and reflects it on the button', async () => {
+    const { container } = render(<BrowserPanel {...panelProps()} />);
+    await flush();
+
+    const muteButton = () => container.querySelector(
+      `button[aria-label="${label('mute')}"], button[aria-label="${label('unmute')}"]`,
+    ) as HTMLButtonElement | null;
+    expect(muteButton()).not.toBeNull();
+    expect(muteButton()!.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(muteButton()!);
+    await flush();
+
+    const muteCalls = invokeMock.mock.calls.filter(([cmd]) => cmd === 'cmd_browser_set_muted');
+    expect(muteCalls).toEqual([['cmd_browser_set_muted', { tabId: 'bt-1', muted: true }]]);
+    expect(muteButton()!.getAttribute('aria-pressed')).toBe('true');
+    expect(muteButton()!.getAttribute('aria-label')).toBe(label('unmute'));
+  });
 });

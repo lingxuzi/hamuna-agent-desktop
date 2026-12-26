@@ -31,6 +31,27 @@
     {
       "path": ".claude/skills/ops-produce/references/tile.cjs",
       "sha256": "df7f1a64e9e0b7b656b1c14065009545b35d473acca68c2c9c159627d8e08f6f"
+    },
+    {
+      "path": ".claude/skills/aigc-video",
+      "trees": [
+        "8535a04b767937926377f3db92c3ab4d74efeb45c6ccfcc9febe54483365fa64",
+        "a12dbe0d5eb95c9f2674c63c91c2330744e0ac8bae62641812806d7e27f5c5c6",
+        "ded9b6941d1627eaf6be999bb5ddaa57eafd83208f2d144061314a63e97730c8",
+        "710a20a5e374dbfe2b3f5837fb3c0ef60f8fc89b9c6231bf44a2091f9c228da7"
+      ]
+    },
+    {
+      "path": ".claude/skills/creative-aigc",
+      "trees": [
+        "9d0de87e60332d38ebf5d9438a4d7fc92dc51a98d0c16d09c852a8cbb018c820"
+      ]
+    },
+    {
+      "path": ".claude/skills/omniailab-ai-director",
+      "trees": [
+        "38b8164d16fe11e2087817aecb30b72f180c74d1d8a2f9536a79d8b739ad8914"
+      ]
     }
   ],
   "essentialSkills": [
@@ -50,7 +71,6 @@
     "script-writing-studio",
     "video-storyboard",
     "huashu-art-motion",
-    "shuorenhua",
     "marketing-ad-skill",
     "hamuna-cli",
     "hamuna-docs",

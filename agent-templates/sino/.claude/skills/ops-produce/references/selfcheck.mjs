@@ -26,6 +26,9 @@
 // `scripts/fixtures/sino-selfcheck/cases.json` 做 cross-check 单测。
 
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { scanDeai, parseAllowlist } from './deai-check.mjs';
 
 /** 不通过时的退出码，与 compliance-check.mjs 一致。 */
 const EXIT_BLOCK = 7;
@@ -455,6 +458,54 @@ function validateReady(plan, now, problems) {
   return readyRecord;
 }
 
+/**
+ * G165：plan / ready 阶段顺带机械扫 `ops/assets/<assetId>.copy.md`。
+ * copy.md 不存在就跳过（不是所有阶段都有文案基稿，fixture / 壳 plan 不因此失败）。
+ * 只把 hard 命中记成 problems；soft 由 Agent 改稿时按保真层裁决，不毙稿。
+ */
+async function checkCopyDeai(planFile, assetId, problems) {
+  if (!isSafeAssetId(assetId)) {
+    return;
+  }
+  const copyFile = join(dirname(resolve(planFile)), `${assetId}.copy.md`);
+  if (!existsSync(copyFile)) {
+    return;
+  }
+  let text;
+  try {
+    text = await readFile(copyFile, 'utf8');
+  } catch {
+    problems.push(`读不到 ${copyFile}：${assetId}.copy.md 存在但读取失败`);
+    return;
+  }
+  const allowPath = join(dirname(copyFile), 'deai-allow.txt');
+  // 白名单读 ops/ 下与 assets 同级的位置，其次 copy.md 同目录
+  let allow = [];
+  for (const candidate of [join(dirname(dirname(copyFile)), 'deai-allow.txt'), allowPath]) {
+    if (existsSync(candidate)) {
+      try {
+        allow = parseAllowlist(await readFile(candidate, 'utf8'));
+        break;
+      } catch {
+        // 读不到白名单就按无豁免扫
+      }
+    }
+  }
+  const result = scanDeai(text, { allow });
+  if (result.hardCount > 0) {
+    for (const hit of result.hard) {
+      problems.push(
+        `去 AI 味机械扫描命中「${hit.type}」（ops/assets/${assetId}.copy.md 第 ${hit.line} 行）：${hit.excerpt} —— ${hit.hint}；真对比 / 事实纠正句把原句片段写进 ops/deai-allow.txt 豁免`,
+      );
+    }
+  }
+}
+
+/** 与 ops_store.rs::is_valid_asset_id 同形：只许字母数字开头 + 字母数字下划线连字符。 */
+function isSafeAssetId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id);
+}
+
 async function main() {
   const { stage, file } = parseArgs(process.argv);
   const problems = [];
@@ -481,6 +532,9 @@ async function main() {
     } else {
       record = isObj(doc.selfCheck) ? doc.selfCheck.ready : undefined;
       validateReady(doc, now, problems);
+    }
+    if (isObj(doc) && nonEmptyStr(doc.assetId)) {
+      await checkCopyDeai(file, doc.assetId, problems);
     }
   }
 

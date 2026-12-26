@@ -62,27 +62,40 @@ function extractErrorMessage(body: string, status: number): string {
   }
 }
 
-/** Detect non-retryable 429 errors (quota exhausted vs temporary rate limit).
- *  Claude Agent SDK retries 429/rate_limit_error indefinitely with backoff,
- *  which is correct for temporary rate limits but wrong for permanent quota errors.
- *  We remap these to 402 so the SDK surfaces the error immediately. */
-function isQuotaExhausted(message: string): boolean {
-  const lower = message.toLowerCase();
+/** Detect non-retryable balance / quota exhaustion errors (permanent account
+ *  state vs a temporary rate limit). Claude Agent SDK retries 429 and 5xx
+ *  indefinitely with backoff — wrong for an empty wallet. Providers report
+ *  wallet exhaustion with arbitrary statuses, not just 429: an OpenAI-compat
+ *  relay in the wild returned HTTP 503 with
+ *  `{"code":"upstream_insufficient_balance","message":"上游模型渠道余额不足，请联系平台管理员"}`,
+ *  which the SDK retried until verify timed out at 30s. We match the failure
+ *  text / code across the whole error body and remap to 402 so the SDK
+ *  surfaces the error immediately. */
+function isQuotaExhausted(message: string, body: string): boolean {
+  const lower = `${message}\n${body}`.toLowerCase();
   return lower.includes('exceeded your current quota')
     || lower.includes('quota exceeded')
     || lower.includes('insufficient_quota')
+    || lower.includes('insufficient_balance')
+    || lower.includes('insufficient balance')
     || lower.includes('payment required')
     || lower.includes('billing_not_active')
-    || lower.includes('billing hard limit');
+    || lower.includes('billing hard limit')
+    || lower.includes('good standing')
+    || lower.includes('overdue')
+    || lower.includes('余额不足')
+    || lower.includes('欠费');
 }
 
 /** Translate an upstream error to Anthropic error format */
 export function translateError(status: number, body: string): { status: number; body: AnthropicErrorResponse } {
   const message = extractErrorMessage(body, status);
 
-  // Non-retryable quota errors: remap 429 → 402 so SDK won't retry infinitely.
-  // The SDK treats 429 as transient and retries, but quota exhaustion is permanent.
-  if (status === 429 && isQuotaExhausted(message)) {
+  // Non-retryable balance/quota errors: remap to 402 so SDK won't retry
+  // infinitely. The SDK treats 429 and 5xx as transient and retries, but an
+  // exhausted wallet / quota is permanent regardless of the status the
+  // provider chose to report it with.
+  if (isQuotaExhausted(message, body)) {
     return {
       status: 402,
       body: {

@@ -7,10 +7,10 @@
  * the Sidecar's own env does not reach the child, and uv falls back to
  * pypi.org — the slow path the mirror exists to avoid.
  *
- * History: this used to also assert the per-server `UV_INDEX_URL` of the
- * bundled `multimedia-creator` MCP. That MCP was removed from the manifest
- * (generation now goes through `hamuna vc`), taking the per-server key with
- * it; the Sidecar-level guarantee below is what still has consumers.
+ * History: this used to also assert a per-server `UV_INDEX_URL` for a bundled
+ * Python MCP. That entry was removed from the manifest (generation now goes
+ * through `hamuna vc`), taking the per-server key with it; the Sidecar-level
+ * guarantee below is what still has consumers.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

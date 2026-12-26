@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useTranslation } from 'react-i18next';
+import { Volume2, VolumeX } from 'lucide-react';
 
 import { listenWithCleanup } from '@/utils/tauriListen';
 
@@ -13,6 +14,7 @@ interface BoardRow {
   url: string;
   session_id: string;
   showing: boolean;
+  muted: boolean;
 }
 
 export default function CollectorBoard() {
@@ -40,10 +42,11 @@ export default function CollectorBoard() {
     return () => ac.abort();
   }, [refresh]);
 
-  const showingId = useMemo(
-    () => rows.find(row => row.showing)?.browser_tab_id ?? null,
+  const showingRow = useMemo(
+    () => rows.find(row => row.showing) ?? null,
     [rows],
   );
+  const showingId = showingRow?.browser_tab_id ?? null;
 
   const show = useCallback(async (browserTabId: string) => {
     setBusy(true);
@@ -58,17 +61,45 @@ export default function CollectorBoard() {
     }
   }, [refresh]);
 
+  const toggleMute = useCallback(async () => {
+    if (!showingRow) return;
+    const next = !showingRow.muted;
+    try {
+      await invoke('cmd_browser_set_muted', { tabId: showingRow.browser_tab_id, muted: next });
+      setError(null);
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      void refresh();
+    }
+  }, [showingRow, refresh]);
+
+  const muteLabel = showingRow?.muted ? t('collectorBoard.unmute') : t('collectorBoard.mute');
+
   return (
     <div className="cb-root">
       <header className="cb-header">
         <span className="cb-title">{t('collectorBoard.title')}</span>
-        <button
-          type="button"
-          className="cb-collapse"
-          onClick={() => { void invoke('cmd_collector_board_toggle'); }}
-        >
-          {t('collectorBoard.collapse')}
-        </button>
+        <div className="cb-header-actions">
+          <button
+            type="button"
+            className="cb-icon-btn"
+            onClick={() => { void toggleMute(); }}
+            disabled={busy || !showingRow}
+            aria-label={muteLabel}
+            aria-pressed={showingRow?.muted ?? false}
+            title={muteLabel}
+          >
+            {showingRow?.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            className="cb-collapse"
+            onClick={() => { void invoke('cmd_collector_board_toggle'); }}
+          >
+            {t('collectorBoard.collapse')}
+          </button>
+        </div>
       </header>
 
       <nav className="cb-list">
@@ -81,7 +112,15 @@ export default function CollectorBoard() {
             disabled={busy}
             onClick={() => { void show(row.browser_tab_id); }}
           >
-            <span className="cb-row-name">{workspaceName(row, t('collectorBoard.unnamed'))}</span>
+            <span className="cb-row-name">
+              <span className="cb-row-name-text">{workspaceName(row, t('collectorBoard.unnamed'))}</span>
+              {row.muted && (
+                <VolumeX
+                  className="cb-row-muted"
+                  aria-label={t('collectorBoard.muted')}
+                />
+              )}
+            </span>
             <span className="cb-row-url">{siteName(row.url, t('collectorBoard.loading'))}</span>
           </button>
         ))}

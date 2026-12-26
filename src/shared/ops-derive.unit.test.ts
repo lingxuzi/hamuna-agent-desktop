@@ -10,6 +10,7 @@ import {
   deriveRunViewList,
   deriveScheduleView,
   deriveTopicView,
+  latestUnfinishedRun,
   distTotal,
 } from './ops-derive';
 import type { OpsRun } from './ops';
@@ -561,6 +562,34 @@ describe('复盘域派生', () => {
     });
   });
 
+  it('全部复盘都来自小红书时，聚合数叫「总观看」不是「总播放」', () => {
+    const xhsOnly = state({
+      assets: ASSETS,
+      reviews: [
+        review({
+          id: 'x1',
+          assetId: 'a1',
+          platform: 'xiaohongshu',
+          metrics: {
+            impressions: 1164,
+            views: 165,
+            likes: 5,
+            comments: 4,
+            shares: 1,
+            saves: 8,
+            followers: 0,
+            completionRate: null,
+          },
+        }),
+      ],
+    });
+    expect(deriveReviewView(xhsOnly, NOW).metrics[0]).toEqual({
+      key: 'ops.metric.review.viewsXhs',
+      value: 165,
+      unit: 'count',
+    });
+  });
+
   it('总互动含赞、评、转、藏', () => {
     expect(view.metrics[1].value).toBe(1690);
   });
@@ -592,6 +621,93 @@ describe('复盘域派生', () => {
   it('给出有数据的日期区间与最近一次复盘距今天数', () => {
     expect(view.range.from).not.toBeNull();
     expect(view.lastReviewDaysAgo).toBe(2);
+  });
+});
+
+describe('复盘域 · 分平台聚合', () => {
+  const view = deriveReviewView(FULL, NOW);
+
+  it('只列出有复盘的平台，顺序跟平台注册表一致', () => {
+    expect(view.platforms.map((p) => p.platform)).toEqual(['xiaohongshu', 'douyin']);
+  });
+
+  it('平台指标只按该平台最新复盘聚合，口径与全局一致', () => {
+    const dy = view.platforms.find((p) => p.platform === 'douyin')!;
+    expect(dy.count).toBe(2);
+    expect(dy.views).toBe(14847);
+    expect(dy.sharePct).toBe(63.8);
+    expect(dy.interactionRatePct).toBe(7.3);
+    // 完播只对有值的取平均：r3 没给完播，不能被当 0 拉低。
+    expect(dy.completionRate).toBeCloseTo(0.41, 5);
+    expect(dy.followers).toBe(67);
+    expect(dy.best.reviewId).toBe('r1');
+    expect(dy.top.map((r) => r.reviewId)).toEqual(['r1', 'r3']);
+  });
+
+  it('平台趋势只看该平台，按发布日聚合', () => {
+    const dy = view.platforms.find((p) => p.platform === 'douyin')!;
+    const day = (key: string) => dy.series.find((p) => p.date === key)?.views;
+    expect(day('2026-11-10')).toBe(12847);
+    expect(day('2026-11-11')).toBe(2000);
+    expect(day('2026-11-05')).toBe(0);
+    expect(dy.series).toHaveLength(view.series.length);
+  });
+
+  it('跨平台结论给出互动率最高与最低的平台', () => {
+    const custom = state({
+      assets: ASSETS,
+      reviews: [
+        review({
+          id: 'lo',
+          assetId: 'a5',
+          platform: 'douyin',
+          metrics: {
+            impressions: null,
+            views: 1000,
+            likes: 10,
+            comments: 0,
+            shares: 0,
+            saves: 0,
+            followers: 0,
+            completionRate: null,
+          },
+        }),
+        review({
+          id: 'hi',
+          assetId: 'a6',
+          platform: 'xiaohongshu',
+          metrics: {
+            impressions: null,
+            views: 1000,
+            likes: 150,
+            comments: 0,
+            shares: 0,
+            saves: 0,
+            followers: 0,
+            completionRate: null,
+          },
+        }),
+      ],
+    });
+    expect(deriveReviewView(custom, NOW).platformInsight).toEqual({
+      high: 'xiaohongshu',
+      low: 'douyin',
+      highPct: 15,
+      lowPct: 1,
+    });
+  });
+
+  it('播放为 0 时互动率是 null 而不是 0，空复盘没有平台卡', () => {
+    const zero = deriveReviewView(
+      state({ assets: ASSETS, reviews: [review({ id: 'z', assetId: 'a5', platform: 'douyin' })] }),
+      NOW,
+    );
+    expect(zero.platforms[0].interactionRatePct).toBeNull();
+    expect(zero.platformInsight).toBeNull();
+
+    const empty = deriveReviewView(state({ assets: ASSETS, reviews: [] }), NOW);
+    expect(empty.platforms).toEqual([]);
+    expect(empty.platformInsight).toBeNull();
   });
 });
 
@@ -1390,5 +1506,25 @@ describe('运营轮次（run）', () => {
       NOW,
     );
     expect(view.sampledDaysAgo).toBe(2);
+  });
+});
+
+describe('latestUnfinishedRun', () => {
+  it('按 createdAt 找最新一轮：有 conclusion 或 blockedOn 都算收尾', () => {
+    const runs = [
+      { ...run({ id: 'r-old' }), createdAt: '2026-11-01T00:00:00Z', conclusion: '已复盘' },
+      // sampledAt 最晚但 createdAt 更早 → 不算「当前要关的那一轮」
+      { ...run({ id: 'r-sampled-late' }), createdAt: '2026-11-02T00:00:00Z', sampledAt: '2026-11-20T00:00:00Z', blockedOn: '没号' },
+      { ...run({ id: 'r-latest' }), createdAt: '2026-11-12T00:00:00Z' },
+    ];
+    expect(latestUnfinishedRun(runs)?.id).toBe('r-latest');
+    runs[2] = { ...runs[2], conclusion: '   ' };
+    expect(latestUnfinishedRun(runs)?.id).toBe('r-latest');
+    runs[2] = { ...runs[2], conclusion: '产出 2 条' };
+    expect(latestUnfinishedRun(runs)).toBeNull();
+  });
+
+  it('空列表返回 null', () => {
+    expect(latestUnfinishedRun([])).toBeNull();
   });
 });

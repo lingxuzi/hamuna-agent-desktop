@@ -12,7 +12,7 @@
 //       product surface (`command`, `args`, `url`, `headers`, `type`,
 //       `name`, `description`, `isBuiltin`, `isFree`, `requiresConfig`,
 //       `websiteUrl`, `configHint`, `platforms`, `hidesDefaultArgs`),
-//       user wins for `env` (so an end user's `AGNES_API_KEYS` override
+//       user wins for `env` (so an end user's `DEMO_API_KEY` override
 //       survives an upgrade that ships a fresh demo key) and `enabled`
 //       (so a user who disabled a bundled entry stays disabled — flipping
 //       back is an explicit Settings UI action).

@@ -17,7 +17,7 @@
 | 6 | **桌面通知** | 任务完成主动推送提醒（无需打开 App） |
 | 7 | **开机自启** | 后台常驻，电脑开机即在 |
 | 8 | **多 IM 渠道** | 飞书 / 钉钉 / Telegram 都能挂你的 AI |
-| 9 | **多模型支持** | Claude / 中国广电 / Codex / Gemini / OpenAI 兼容，同一会话可切换 |
+| 9 | **多模型支持** | Claude / Codex / Gemini / OpenAI 兼容，同一会话可切换 |
 | 10 | **多 Runtime 切换** | 内置 SDK / Claude Code / Gemini CLI / Codex CLI 自由切 |
 | 11 | **22 个内置 Skills** | 写文档 / 做 PPT / 做 Excel / 跑量化 / 做营销 / 上网 / 下载……即开即用 |
 | 12 | **MCP 工具扩展** | 3 个内置 + 无限自添加，接入任何第三方服务 |
@@ -99,7 +99,6 @@
 
 ### 2.10 Provider / Runtime 切换
 - Anthropic（Claude Sonnet / Opus / Haiku）
-- 中国广电 Token（nxgd，零登录免费，首选）
 - OpenAI 兼容（Chat Completions / Responses API）
 - xAI / Anthropic / Codex / xAI Subscription（OAuth / Cookie）
 - Claude Code / Codex / Gemini CLI（外部 Runtime）
@@ -162,7 +161,6 @@
 |-----|------|
 | `stock-datasource` | 股票行情 + 新闻（HTTP） |
 | `mobile-control` | 手机运营控制（控制手机执行） |
-| `multimedia-creator` | Agnes 视频 / 图片生成 |
 
 支持用户自添加任意 stdio / HTTP / SSE MCP。
 

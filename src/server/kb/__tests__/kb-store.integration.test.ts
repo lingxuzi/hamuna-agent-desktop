@@ -17,11 +17,16 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { defineGraph, defineNode } from '@nicia-ai/typegraph';
+import { createLocalSqliteStore } from '@nicia-ai/typegraph/sqlite/local';
 
+import { kbGraph } from '../kb-schema';
 import {
   addText,
   createKb,
   deleteKb,
+  getKbStore,
   graphData,
   graphSummary,
   listDocs,
@@ -238,5 +243,45 @@ describe('kb-store', () => {
       await resetKbStore();
       rmSync(freshHome, { recursive: true, force: true });
     }
+  });
+
+  // Regression: a new field on an existing node kind must be `.optional()` in
+  // the zod schema. `.default([])` emits it as JSON-Schema `required`, which
+  // TypeGraph classifies as a breaking diff when the field was absent before —
+  // every existing kb.sqlite then fails to open with "Schema migration
+  // required" (Relation.sources, 2026-12-15). A DB written under the older
+  // schema must auto-migrate and keep its rows.
+  it('auto-migrates a DB created before Relation.sources existed', async () => {
+    const legacyPath = join(tmpDir, 'legacy.sqlite');
+    const legacyGraph = defineGraph({
+      id: kbGraph.id,
+      nodes: {
+        Relation: {
+          type: defineNode('Relation', {
+            schema: z.object({
+              kbId: z.string(),
+              subject: z.string(),
+              object: z.string(),
+              relationType: z.string(),
+              weight: z.number(),
+              typed: z.boolean(),
+            }),
+          }),
+        },
+      },
+      edges: {},
+    });
+    const legacy = await createLocalSqliteStore(legacyGraph, { path: legacyPath });
+    await legacy.nodes.Relation.create(
+      { kbId: 'kb_legacy', subject: 'a', object: 'b', relationType: 'cooccur', weight: 1, typed: false },
+      { id: 'rel_legacy' },
+    );
+    await legacy.close();
+
+    await resetKbStore();
+    setKbStorePath(legacyPath);
+    const store = await getKbStore();
+    const rows = await store.nodes.Relation.find();
+    expect(rows.map((r) => r.id)).toEqual(['rel_legacy']);
   });
 });

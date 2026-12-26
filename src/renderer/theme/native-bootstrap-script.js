@@ -5,7 +5,7 @@
     const runId = __HAMUNA_BOOTSTRAP_RUN_ID__;
     if (localStorage.getItem(runKey) === runId) return;
 
-    let themeId = 'default-black';
+    let themeId = 'grok';
     let themeSelectionExplicit = false;
     const raw = localStorage.getItem(key);
 

@@ -35,7 +35,6 @@ import {
     ensureManagedCodexProviderDevGateDefault,
     mergePresetCustomModels,
 } from './services/appConfigService';
-import { getNxgdAuthState } from './services/nxgdSubscriptionService';
 import {
     getAllProviders,
     loadApiKeys as loadApiKeysService,
@@ -452,6 +451,28 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
                 console.log('[ConfigProvider] Created basicAgent(s) for projects without AgentConfig');
             }
 
+            // Existing Sino workspaces get `kb` MCP enabled once. The marker is
+            // written with the migration so a later manual toggle-off is respected.
+            const sinoKbPending = loadedProjects.filter(
+                p => p.templateId === SINO_TEMPLATE_ID && !p.hidden && !p.sinoKbMcpInitializedAt,
+            );
+            if (sinoKbPending.length > 0) {
+                try {
+                    await toggleMcpServerEnabled('kb', true);
+                    const migratedAt = new Date().toISOString();
+                    for (const project of sinoKbPending) {
+                        const enabled = new Set(Array.isArray(project.mcpEnabledServers) ? project.mcpEnabledServers : []);
+                        enabled.add('kb');
+                        project.mcpEnabledServers = Array.from(enabled);
+                        project.sinoKbMcpInitializedAt = migratedAt;
+                    }
+                    await saveProjects(loadedProjects);
+                    console.log(`[ConfigProvider] Enabled kb MCP for ${sinoKbPending.length} Sino workspace(s)`);
+                } catch (err) {
+                    console.warn('[ConfigProvider] Sino kb MCP migration failed; will retry next load:', err);
+                }
+            }
+
             if (!isMountedRef.current) return;
             configRef.current = loadedConfig;
             setConfig(loadedConfig);
@@ -501,39 +522,6 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
         managedCodexReadiness.reason,
         managedCodexModelListKey,
     ]);
-
-    // Stamp `verifyStatus[nxgd] = 'valid'` once server-side nxgd auth is
-    // registered. Chat's subscription provider filter (`isProviderAvailable`)
-    // gates on `verifyStatus[nxgd].status === 'valid'` for built-in
-    // subscription providers; nxgd is host-managed-auto-register (machine
-    // code auto-registered, apiKey server-side only) so it never runs the
-    // user-side `saveProviderVerifyStatus` that Grok triggers from OAuth.
-    // The cheapest reliable signal is `/api/nxgd/auth/state` (server holds
-    // module-level preload state from `preloadNxgdAuth`). We don't auto-
-    // populate `provider.models` here — `models: []` is the preset's natural
-    // empty default; the user picks a model via Settings → Manage Models or
-    // the first-run wizard's step 2 picker, both of which write to
-    // `presetCustomModels[nxgd]` and stamp valid on the way out.
-    useEffect(() => {
-        const nxgdSource = rawProviders.find(provider => provider.id === 'nxgd');
-        if (!nxgdSource) return; // nxgd removed by user → nothing to verify
-        let cancelled = false;
-        getNxgdAuthState()
-            .then(async (state) => {
-                if (cancelled) return;
-                if (!state.registered) return;
-                try {
-                    await saveProviderVerifyStatusService('nxgd', 'valid');
-                } catch (err) {
-                    console.warn('[nxgd] failed to stamp verifyStatus', err);
-                }
-            })
-            .catch((err) => {
-                if (cancelled) return;
-                console.warn('[nxgd] failed to read auth state', err);
-            });
-        return () => { cancelled = true; };
-    }, [rawProviders]);
 
     const syncNativeUiLanguageFromConfig = useCallback(async () => {
         if (!isTauriEnvironment()) return;
@@ -838,11 +826,13 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
             metadataPatch.hiddenAt = undefined;
         }
         if (options.templateId === SINO_TEMPLATE_ID) {
-            // Sino 的图文出图 / 视频出片要 Playwright MCP。有效集合是
-            // 「工作区 ∩ 全局」（getEffectiveMcpServers），两边都得开；
-            // toggleMcpServerEnabled 是幂等的，已开不会重复写盘。
-            metadataPatch.mcpEnabledServers = ['playwright'];
+            // Sino 的图文出图 / 视频出片要 Playwright MCP，选题要查工作区
+            // 知识库（kb）。有效集合是「工作区 ∩ 全局」（getEffectiveMcpServers），
+            // 两边都得开；toggleMcpServerEnabled 是幂等的，已开不会重复写盘。
+            metadataPatch.mcpEnabledServers = ['playwright', 'kb'];
+            metadataPatch.sinoKbMcpInitializedAt = new Date().toISOString();
             await toggleMcpServerEnabled('playwright', true);
+            await toggleMcpServerEnabled('kb', true);
         }
         if (Object.keys(metadataPatch).length > 0) {
             const updated = await patchProjectService(project.id, metadataPatch);

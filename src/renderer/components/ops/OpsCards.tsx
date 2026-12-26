@@ -1,10 +1,12 @@
 import { Pencil } from 'lucide-react';
+import { RatioChip } from './OpsBits';
 import { useTranslation } from 'react-i18next';
 
 import type {
   OpsAssetRow,
   OpsAssetView,
   OpsDistBar,
+  OpsReviewPlatform,
   OpsReviewRow,
   OpsReviewView,
   OpsScheduleView,
@@ -15,8 +17,10 @@ import {
   formatHotness,
   formatInteger,
   formLabel,
+  impressionsWord,
   platformLabel,
   shortDate,
+  viewsWord,
   weekdayShort,
 } from './opsFormat';
 
@@ -27,12 +31,15 @@ import {
 export function OpsCard({
   title,
   note,
+  action,
   className,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   /** 卡头右端的注记：列表卡放数值列的单位，分布卡不放。 */
   note?: string;
+  /** 卡头右端的动作（如筛选后「看全部平台」）。 */
+  action?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -41,6 +48,7 @@ export function OpsCard({
       <div className="ops-card-head">
         <h2>{title}</h2>
         {note && <span className="ops-meta">{note}</span>}
+        {action}
       </div>
       {children}
     </section>
@@ -66,6 +74,32 @@ export function OpsDistCard({
   // 百分比的分母是榜单之和（份额编码的诚实前提），不是台账全量 ——
   // 见 `ops-derive.ts::distTotal` 的注释。
   const total = view.dist.reduce((sum, bar) => sum + bar.value, 0);
+  if (view.domain === 'schedule') {
+    const max = Math.max(1, ...view.dist.map((bar) => bar.value));
+    return (
+      <OpsCard
+        title={t(`ops.dist.${view.domain}.title`)}
+        note={t('ops.pool.schedule.quotaNote')}
+        className={`ops-c-bars ops-quota ${className ?? ''}`}
+      >
+        {view.dist.length === 0 ? (
+          <p className="empty step-empty">{t('ops.pool.schedule.empty')}</p>
+        ) : (
+          view.dist.map((bar) => (
+            <div className="quota-row" key={`${bar.kind}:${bar.key}`}>
+              <div className="quota-top">
+                <span>{distLabel(bar, t)}</span>
+                <span>{t('ops.pool.schedule.quotaCount', { n: bar.value })}</span>
+              </div>
+              <div className="qbar">
+                <i style={{ width: `${Math.round((bar.value / max) * 100)}%` }} />
+              </div>
+            </div>
+          ))
+        )}
+      </OpsCard>
+    );
+  }
   return (
     <OpsCard
       title={t(`ops.dist.${view.domain}.title`)}
@@ -112,7 +146,7 @@ export function OpsDistCard({
  * 要读两处才能认出平台，而「这条是发到哪个平台」正是台账行最要紧的信息。
  * 直接写平台短名 + 品牌色底，一眼就够。
  */
-function Thumb({ platform }: { platform: string | null }) {
+export function PlatformBadge({ platform }: { platform: string | null }) {
   const { t } = useTranslation('chat');
   return (
     <span className="ops-lg" data-p={platform ?? undefined}>
@@ -168,30 +202,31 @@ function assetRowSub(row: OpsAssetRow, t: (key: string, values?: Record<string, 
   }
 }
 
-/** 可编辑行的壳：给标题旁一个铅笔入口。排期 / 复盘行不传 onEdit，原样渲染。 */
+/** 可编辑行的壳：给标题旁一个铅笔入口。排期行不传 onEdit，原样渲染。 */
 function RowShell({
   onEdit,
+  editLabel,
   children,
 }: {
   onEdit?: () => void;
+  editLabel?: string;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation('chat');
   if (!onEdit) return <div className="ops-list-row">{children}</div>;
+  const label = editLabel ?? t('ops.row.edit');
   return (
     <div className="ops-list-row editable">
       {children}
-      {onEdit && (
-        <button
-          type="button"
-          className="row-edit"
-          onClick={onEdit}
-          aria-label={t('ops.row.edit')}
-          title={t('ops.row.edit')}
-        >
-          <Pencil size={14} aria-hidden="true" />
-        </button>
-      )}
+      <button
+        type="button"
+        className="row-edit"
+        onClick={onEdit}
+        aria-label={label}
+        title={label}
+      >
+        <Pencil size={14} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -202,30 +237,74 @@ export function OpsPoolCard({
   onEditTopic,
   onEditAsset,
   onStartTopic,
+  onEditReview,
+  reviewScope,
+  onClearReviewScope,
 }: {
   view: OpsTopicView | OpsAssetView | OpsScheduleView | OpsReviewView;
   className?: string;
-  /** 选题 / 素材行的编辑入口。排期与复盘行的编辑入口在素材 / 复盘域。 */
+  /** 选题 / 素材行的编辑入口。排期行的编辑入口在素材域。 */
   onEditTopic?: (topicId: string) => void;
   onEditAsset?: (assetId: string) => void;
   /** 选题行的「开工」入口：确认形态后直接派工生成。 */
   onStartTopic?: (topicId: string) => void;
+  /** 复盘行的编辑入口。 */
+  onEditReview?: (reviewId: string) => void;
+  /** 按平台筛选复盘排行时传入该平台聚合（`deriveReviewView` 的 `platforms` 项）。 */
+  reviewScope?: OpsReviewPlatform | null;
+  onClearReviewScope?: () => void;
 }) {
   const { t, i18n } = useTranslation('chat');
   const head = `ops.pool.${view.domain}`;
+  const rows =
+    view.domain === 'review' && reviewScope ? reviewScope.top : view.pool;
+  const title =
+    view.domain === 'review' && reviewScope ? (
+      <>
+        {t(`${head}.title`)}
+        <span className="ops-scope">
+          <PlatformBadge platform={reviewScope.platform} />
+          {platformLabel(t, reviewScope.platform)}
+        </span>
+      </>
+    ) : (
+      t(`${head}.title`)
+    );
   return (
     <OpsCard
-      title={t(`${head}.title`)}
+      title={title}
       // 数值列的单位（热度 / 状态 / 平台 / 播放）收进卡头右端：列表里每行都是
-      // 同一个数，写一次比每行重复一次清楚。
-      note={t(`${head}.col2`)}
+      // 同一个数，写一次比每行重复一次清楚。复盘列只有单一平台时按平台的叫法
+      // （小红书叫「观看」不叫「播放」）。
+      note={
+        view.domain === 'review' && reviewScope
+          ? t('ops.reviewBoard.countReviews', { n: reviewScope.count })
+          : view.domain === 'review'
+            ? viewsWord(t, view.platforms.length === 1 ? view.platforms[0].platform : null)
+            : view.domain === 'schedule'
+              ? t('ops.pool.schedule.subNote')
+              : t(`${head}.col2`)
+      }
+      action={
+        view.domain === 'review' && reviewScope && onClearReviewScope ? (
+          <button type="button" className="ops-act sm" onClick={onClearReviewScope}>
+            {t('ops.reviewBoard.clear')}
+          </button>
+        ) : undefined
+      }
       className={`ops-c-top ${className ?? ''}`}
     >
-      {view.pool.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="ops-empty">{t(`${head}.empty`)}</p>
       ) : (
         <ol className="ops-list">
-          {renderRows(view, t, i18n.language, { onEditTopic, onEditAsset, onStartTopic })}
+          {renderRows(view, t, i18n.language, {
+            onEditTopic,
+            onEditAsset,
+            onStartTopic,
+            onEditReview,
+            reviewRows: view.domain === 'review' && reviewScope ? reviewScope.top : undefined,
+          })}
         </ol>
       )}
     </OpsCard>
@@ -240,6 +319,8 @@ function renderRows(
     onEditTopic?: (topicId: string) => void;
     onEditAsset?: (assetId: string) => void;
     onStartTopic?: (topicId: string) => void;
+    onEditReview?: (reviewId: string) => void;
+    reviewRows?: OpsReviewRow[];
   },
 ): React.ReactNode[] {
   switch (view.domain) {
@@ -247,37 +328,13 @@ function renderRows(
       return view.pool.map((row) => (
         <li key={row.id}>
           <RowShell onEdit={handlers.onEditTopic ? () => handlers.onEditTopic?.(row.id) : undefined}>
-            <Thumb platform={row.platform} />
+            <RatioChip aspect={row.formAspect} form={row.form} />
+            <PlatformBadge platform={row.platform} />
             <span className="t">
               <span className="ttl">
                 <strong>{row.title}</strong>
-                {row.skuName && <span className="ops-form-chip">{row.skuName}</span>}
-                {row.form && (
-                  <span className="ops-form-chip">
-                    {formLabel(t, row.form)}
-                    {row.formAspect && ` · ${row.formAspect}`}
-                  </span>
-                )}
-                {/* 开工入口放在标题列里，不放行尾 —— 行尾位置一动，
-                    右侧热度列就跟着每行飘。
-
-                    `planned` 也给这个入口：它可能是一次**没跑完**的开工（Agent
-                    崩了 / 派工消息丢了 / 形态选错了要换）。只有 `idea` 才给的话，
-                    用户点了开工就再也没有入口回到这里，那条选题就卡死在
-                    `planned` —— 面板上没有别的按钮能把它推下去。 */}
-                {(row.status === 'idea' || row.status === 'planned') && handlers.onStartTopic && (
-                  <button
-                    type="button"
-                    className="ops-row-start"
-                    onClick={() => handlers.onStartTopic?.(row.id)}
-                  >
-                    {t('ops.row.start')}
-                  </button>
-                )}
               </span>
-              <small>
-                {/* angle / note 都可能为空。空着时只印平台，不留一个悬空的「·」——
-                    模板是 "{{platform}} · {{detail}}"，没有 detail 就拼出「B站 · 」。 */}
+              <small title={row.sub ?? undefined}>
                 {row.sub
                   ? t('ops.row.platformSub', {
                       platform: platformLabel(t, row.platform),
@@ -286,7 +343,32 @@ function renderRows(
                   : platformLabel(t, row.platform)}
               </small>
             </span>
-            <span className="n">{formatHotness(row.hotness, locale)}</span>
+            <span className="ops-row-side">
+              {/* `planned` 也给这个入口：它可能是一次没跑完的开工（Agent
+                  崩了 / 派工消息丢了 / 形态选错了要换）。只有 `idea` 才给的话，
+                  用户点了开工就再也没有入口回到这里，那条选题就卡死在
+                  `planned`。 */}
+              {(row.status === 'idea' || row.status === 'planned') && handlers.onStartTopic && (
+                <button
+                  type="button"
+                  className="ops-row-start"
+                  onClick={() => handlers.onStartTopic?.(row.id)}
+                >
+                  {t('ops.row.start')}
+                </button>
+              )}
+              {row.skuName && <span className="tag">{row.skuName}</span>}
+              {row.form && (
+                <span className="tag">
+                  {formLabel(t, row.form)}
+                  {row.formAspect && ` · ${row.formAspect}`}
+                </span>
+              )}
+              <span className="num-inline">
+                <b>{formatHotness(row.hotness, locale)}</b>
+                {t('ops.pool.topic.col2')}
+              </span>
+            </span>
           </RowShell>
         </li>
       ));
@@ -296,7 +378,7 @@ function renderRows(
         return (
           <li key={row.id}>
             <RowShell onEdit={handlers.onEditAsset ? () => handlers.onEditAsset?.(row.id) : undefined}>
-              <Thumb platform={row.platform} />
+              <PlatformBadge platform={row.platform} />
               <span className="t">
                 <span className="ttl">
                   <strong>{row.title}</strong>
@@ -316,53 +398,70 @@ function renderRows(
           </li>
         );
       });
-    case 'schedule':
-      return view.pool.flatMap((day) =>
-        day.assets.length === 0
-          ? [
-              // 空档行右侧不填东西：那一列的列头是「平台」，塞一个「空缺」
-              // 胶囊进去，读起来像某个平台叫空缺。空缺本身已经由整行压暗 +
-              // 标题「还没排」说清，第三遍重复只是噪音。
-              <li key={day.date} className="empty">
-                <div className="ops-list-row">
-                  <span className="date">
-                    <b>{shortDate(day.date, locale)}</b>
-                    <small>{weekdayShort(day.date, locale)}</small>
-                  </span>
-                  <span className="t">
-                    <strong>{t('ops.pool.schedule.gapTitle')}</strong>
-                    <small>{t('ops.pool.schedule.gapSub')}</small>
-                  </span>
+    case 'schedule': {
+      // 本地今天（YYYY-MM-DD），与 day.date 同一口径。
+      const d = new Date();
+      const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate(),
+      ).padStart(2, '0')}`;
+      const targetGap =
+        view.pool.find((day) => day.empty && day.date >= todayKey) ??
+        view.pool.find((day) => day.empty);
+      const cols = view.pool.map((day) => {
+        const items = day.assets;
+        const isToday = day.date === todayKey;
+        const isPast = day.date < todayKey;
+        const isTarget = targetGap !== undefined && day.empty && day.date === targetGap.date;
+        const cls = [
+          'day-col',
+          items.length === 0 ? 'gap' : '',
+          isToday ? 'today' : '',
+          isPast && items.length === 0 ? 'past-gap' : '',
+          isTarget ? 'target-gap' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const emptyLabel = isPast
+          ? t('ops.pool.schedule.gapPast')
+          : isToday
+            ? t('ops.pool.schedule.gapToday')
+            : t('ops.pool.schedule.gapTitle');
+        return (
+          <div className={cls} key={day.date}>
+            <div className="day-hd">
+              <span>{weekdayShort(day.date, locale)}</span>
+              {isToday ? (
+                <span className="today-tag">{t('ops.pool.schedule.today')}</span>
+              ) : (
+                <small>{shortDate(day.date, locale)}</small>
+              )}
+            </div>
+            {items.map((entry) => (
+              <div className="day-item" key={entry.id}>
+                <div className="day-time">
+                  <PlatformBadge platform={entry.platform} />
+                  <span>{clockTime(entry.at, locale)}</span>
                 </div>
-              </li>,
-            ]
-          : day.assets.map((entry) => (
-              <li key={entry.id}>
-                <div className="ops-list-row">
-                  <span className="date">
-                    <b>{shortDate(day.date, locale)}</b>
-                    <small>{weekdayShort(day.date, locale)}</small>
-                  </span>
-                  <span className="t">
-                    <strong>{entry.title}</strong>
-                    {/* 只写时间：平台已经在右端那一列，写两遍等于同一行里
-                        念了两次同一个词。 */}
-                    <small>{clockTime(entry.at, locale)}</small>
-                  </span>
-                  {/* 右列是平台名，不是数字 —— 用 `.r`（14px / 600 / 右对齐），
-                      不用 `.n`（serif 16px 的数值列）。两者同宽同右缘，切域时
-                      列表右界不跳，但一个印「抖音」、一个印「12.4 万」。 */}
-                  <span className="r">{platformLabel(t, entry.platform)}</span>
+                <div className="day-item-title" title={entry.title}>
+                  {entry.title}
                 </div>
-              </li>
-            )),
-      );
+              </div>
+            ))}
+            {items.length === 0 && <div className="day-gap-label">{emptyLabel}</div>}
+          </div>
+        );
+      });
+      return [<div className="sched-grid" key="sched-grid">{cols}</div>];
+    }
     case 'review':
-      return view.pool.map((row, index) => (
+      return (handlers.reviewRows ?? view.pool).map((row, index) => (
         <li key={row.reviewId}>
-          <div className="ops-list-row">
+          <RowShell
+            onEdit={handlers.onEditReview ? () => handlers.onEditReview?.(row.reviewId) : undefined}
+            editLabel={t('ops.row.editReview', { title: row.title })}
+          >
             <span className="rank">{index + 1}</span>
-            <Thumb platform={row.platform} />
+            <PlatformBadge platform={row.platform} />
             <span className="t">
               <strong>{row.title}</strong>
               <small>{reviewSub(row, t, locale)}</small>
@@ -376,7 +475,7 @@ function renderRows(
               )}
             </span>
             <span className="n">{formatInteger(row.views, locale)}</span>
-          </div>
+          </RowShell>
         </li>
       ));
   }
@@ -391,7 +490,12 @@ function reviewSub(
   // 曝光和点击率成对出现：单看点击率判不出「没给量」（曝光只有几百时，
   // 点击率再高也不说明封面好），单看曝光判不出「没人点」。
   if (row.impressions !== null) {
-    parts.push(t('ops.row.impressions', { n: formatInteger(row.impressions, locale) }));
+    parts.push(
+      t('ops.row.impressions', {
+        n: formatInteger(row.impressions, locale),
+        word: impressionsWord(t, row.platform),
+      }),
+    );
   }
   if (row.ctrPct !== null) {
     // 一位小数：短视频点击率常见 2–10%，取整会把 1.4% 显示成 1%、0.6% 显示成 1%。

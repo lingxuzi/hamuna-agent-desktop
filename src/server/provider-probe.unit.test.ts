@@ -123,6 +123,9 @@ describe('composeVerifyFailureDetail — always non-empty (P0)', () => {
   it('appends the diagnostic line', () => {
     expect(composeVerifyFailureDetail({ diagnostic: 'HTTP 402 余额不足' })).toContain('诊断探测: HTTP 402 余额不足');
   });
+  it('appends the OpenAI pre-probe line when the SDK path still timed out', () => {
+    expect(composeVerifyFailureDetail({ preProbe: 'HTTP 503 上游模型渠道余额不足' })).toContain('预探测: HTTP 503 上游模型渠道余额不足');
+  });
 });
 
 describe('verifyTimeoutMessage — honest copy, no false "请检查网络连接"', () => {
@@ -156,6 +159,7 @@ describe('parseProviderError — 402/balance bucket + regression', () => {
       'insufficient_quota',
       '账户欠费',
       '余额不足',
+      'Access denied, please make sure your account is in good standing, see overdue-payment',
     ]) {
       expect(parseProviderError(t.toLowerCase(), t).error).toBe('余额不足或账户欠费，请检查供应商账户');
     }

@@ -83,8 +83,7 @@ export function parseModelsResponse(body: unknown): DiscoveredModel[] {
 
   let rawModels: unknown[] = [];
 
-  // Format C: top-level array — some endpoints (and our own /api/nxgd/models
-  // envelope after unwrapping `resp.models`) return the model list directly.
+  // Format C: top-level array — some endpoints return the model list directly.
   if (Array.isArray(body)) {
     rawModels = body;
   }

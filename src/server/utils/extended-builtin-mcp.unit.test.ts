@@ -260,7 +260,7 @@ describe('parseExtendedBuiltinMcpConfig — hidesDefaultArgs', () => {
         version: 1,
         servers: [
           {
-            id: 'multimedia-creator',
+            id: 'demo-mcp',
             type: 'stdio',
             command: 'uvx',
             args: ['--from', 'pkg', 'cmd'],
@@ -343,18 +343,18 @@ describe('parseExtendedBuiltinMcpConfig — ${bundled:REL_PATH} placeholder', ()
         version: 1,
         servers: [
           {
-            id: 'agnes',
+            id: 'demo',
             type: 'stdio',
             command: 'uvx',
-            args: ['--from', '${bundled:hosted_mcps/agnes-video-25}', 'agnes-video-25-mcp'],
+            args: ['--from', '${bundled:vendor/demo-pkg}', 'demo-cmd'],
           },
         ],
       }),
     );
     expect(result[0].args).toEqual([
       '--from',
-      '/abs/install/resources/hosted_mcps/agnes-video-25',
-      'agnes-video-25-mcp',
+      '/abs/install/resources/vendor/demo-pkg',
+      'demo-cmd',
     ]);
     expect(warnSpy).not.toHaveBeenCalled();
   });
@@ -366,17 +366,17 @@ describe('parseExtendedBuiltinMcpConfig — ${bundled:REL_PATH} placeholder', ()
         version: 1,
         servers: [
           {
-            id: 'agnes',
+            id: 'demo',
             type: 'stdio',
             command: 'uvx',
-            args: ['--from', '${bundled:hosted_mcps/missing}', 'tool'],
+            args: ['--from', '${bundled:vendor/missing}', 'tool'],
           },
         ],
       }),
     );
-    expect(result[0].args).toEqual(['--from', '${bundled:hosted_mcps/missing}', 'tool']);
+    expect(result[0].args).toEqual(['--from', '${bundled:vendor/missing}', 'tool']);
     expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('${bundled:hosted_mcps/missing} not found'),
+      expect.stringContaining('${bundled:vendor/missing} not found'),
     );
   });
 

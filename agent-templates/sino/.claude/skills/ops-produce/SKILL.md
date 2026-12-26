@@ -32,7 +32,7 @@ hamuna ops list direction --json
 hamuna ops list material --json
 ```
 
-还要读跟选题绑定的 topic（方向、平台、`--note` 里的判断）。先跑 `hamuna platforms <topic.platform> --json`，拿 `mediaKinds` 和 `limits`——硬上限只认这个命令；缺字段 = 还没核实，发布前现场看表单计数，不要猜。发布目标平台的创作口径读 `references/platform-profiles.md` 对应小节；它是口径，不是平台默认画幅。
+还要读跟选题绑定的 topic（方向、平台、`--note` 里的判断）。先跑 `hamuna platforms <topic.platform> --json`，拿 `mediaKinds` 和 `limits`——硬上限只认这个命令；缺字段 = 还没核实，发布前现场看表单计数，不要猜。发布目标平台的创作口径读 `references/platform-profiles.md` 对应小节；它是口径，不是平台默认画幅。**写作风格**：写稿前读 `03-USER.md` 的 `style` 与 `memory/styles/*.md`，按 `references/writing-styles.md` 挑一套（默认风格 / 命中的平台或栏目风格），一次只用一套，写进 `direction.md`；长期偏好读 `04-MEMORY.md`「长期偏好」。**商品卡 / 店铺卡**：带货 / 种草前读 `ops list sku --json` 对应 SKU 的 `images`（真实照片）与 `texts` 固定字段（`价格 / 卖点 / 适合人群 / 规格 / 不能说的话`）；探店读 `ops/library/shop-cards/<slug>.md`（约定见 `../ops-intake/references/library-parts.md`）。
 
 **读上游台账看机会，别读存量产物抄答案。** `ops/` 里旧稿 / 旧 plan / 旧封面是原始记录，
 用来参考结构、复用判断可以，但不要把它们当模板直接填空。每条素材重新从 topic 出发。
@@ -140,23 +140,59 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 
 ## 先规划，再动手
 
-`form` 明确、且对应的画幅门禁已过之后，**先出内容脚本草稿**（还不写进 plan），脚本定稿前不许
+### 文案 / 剧本一律委派专职 subagent 写盘（G167 硬规则）
+
+**所有具体文案与剧本（正文、口播、卡片文字、话题、长文、剧本-会诊-台词-资产 prompt-分镜-视频 prompt）都在专职 subagent 里完成并写盘，主 Agent 不在主上下文起草、重写或通读初稿全文。** 原因：主会话背着 Claude Code preset、全局 system prompt 与选题/合规/台账的长上下文，直接在主上下文写文案会被对话腔与 AI 套话污染；工作区 `.claude/agents/` 下的专职 subagent 没有 `claude_code` preset 与全局 append，只有干净的写作指令与 brief。**剧本与逐字口播稿默认先走千问网页版取起草原料（G174，见下文「默认：千问网页版起草剧本 / 逐字口播稿」）；千问不可访问才回退直接按 brief 写。**
+
+- **两个专职 subagent（模板自带 `.claude/agents/`，项目级自动发现，Chat 与定时任务都可用）**：
+  - `sino-copywriter`：写正文 / 口播 / 话题 / 卡片文字 / 长文，落 `ops/assets/<assetId>.copy.md`，同步 `script.md` 台词（`video_aigc`），把定稿文案逐字写进 `plan.json` 的 `steps` 与三闸结论（`compliance.plan` / `selfCheck.plan`），并在子代理内部跑 `deai-check.mjs` 与五维自评闭环。
+  - `sino-scriptwriter`（仅 `video_aigc`）：一次任务统稿跑完 `script-writing-studio` 文字链路（大纲自审 → 单集剧本 → `02` 会诊 → `03` 台词 → `05` 资产表与资产 prompt → `04` 分镜 → `06` 视频 prompt + `07` 声音文字方案 + `direction.md`），落 `ops/assets/<assetId>/` 下全部 studio 文字文件。**它不建 `copy.md`、不写 `plan.json`、不生成资产图或视频**（付费出图出片归主 Agent 过预览硬门后触发）。
+  - 两者名字与 `.claude/agents/` 下文件名一致（避免被其它同名 agent 覆盖）。若磁盘上找不到这两个 subagent（说明模板未同步），**不要退回主上下文代写文案**，报人同步模板后重试。
+- **调用方式**：用 `Agent` 工具（部分环境工具名显示为 `Task`，按当前工具列表里实际的名字调用；若提供 `subagent_type` 参数就传 `'sino-copywriter'` / `'sino-scriptwriter'`）**前台同步调用**：
+  - **严禁 `run_in_background: true`**：后台子代理的工具权限走 `PermissionRequest` 默认策略，`Write` / `Bash` 会被直接拒绝且无人可点。
+  - **严禁 `isolation: "worktree"`**：产物要写进当前真实工作区 `ops/assets/`，写进临时 worktree 主流程找不到。
+- **权限说明（如实告知用户一次即可，别反复弹解释）**：桌面 `auto`（acceptEdits）模式下 Bash 不在自动放行清单、`Agent`/`Task` 仅按字面匹配自动放行规则，首次调 subagent 或跑 node 脚本可能弹一次工具权限卡——点「允许 / 始终允许」后即继续；`fullAgency` 与 cron（默认 `fullAgency`）不会卡。若处在 IM 群聊（渠道默认禁 `Bash`/`Edit`/`Write`）导致 subagent 无法写盘，subagent 会如实报受阻，此时**停下报 blocker 或建议到 Chat 会话/私聊里做，不在主上下文代写文案**。
+- **主 Agent 准备 brief（只给事实与路径，不先写好一版正文塞给 subagent）**，至少包含：
+  `workspaceRoot`（工作区绝对路径）、`assetId`、`topicId`、`form`、`formAspect`（缺省仍按形态门禁停，不许 subagent 猜）、`topic.title`（逐字）、`topic.angle`、`topic.note` 里的「具体读者问题 / 内容写法 / 可借骨架 / 模板路径」、`autoRun` 是否为 `true`、以及对应形态的事实材料：
+  - 图文 / 长文：产品或主题的真实参数与事实来源（`ops/materials/` 文件路径、brief 文件内容要点、台账里与事实相关的 note 摘录，由你读好后贴进 brief，**不让 subagent 去读 `state.json`**）、封面骨架已检测通过的结论、参考选题规则里的可借点、卡片视觉方向（`image_text` 时你给 `baoyu-xhs-images` 选好的张数/每张主题/`paradigm`/`styleRationale`，或让 subagent 先出文案你后排图再补 `images[]`——二选一在 brief 写清谁填 `images[]`）。
+  - `video_clip`：语法 `grammar`（及选定的 `styleCard`/`styleRationale`）、总时长目标、`materialRef` 清单（`ops/materials/` 真实路径）、`scenes[]` 时长与画面规划（subagent 写旁白与 `onScreenText`）。
+  - `video_aigc`：第 2 步已提炼好的 FAB（主打 1 + 辅助 2–3 及对应剧情元素）、产品资料路径与真实卖点、目标时长建议、`VT-*` 模板路径（如有）、模型能力快照（`hamuna vc status --json` 的 `videoModel` 与 `hamuna vc models --kind video --json` 的 `capabilities` 摘要，或指示 scriptwriter 自跑这两条只读查询）。
+  - **千问起草原料（G174）**：`sino-scriptwriter` brief 带 `ops/assets/<assetId>.draft-qwen-script.md`、`sino-copywriter` 口播 brief 带 `ops/assets/<assetId>.draft-qwen-oral.md` —— 仅当千问成功取回时传路径；千问不可访问回退时不传，subagent 直接按 brief 写。
+  - 返工时额外带：`problems`（机器脚本 JSON 里的 `problems` 数组原文，或人的修改意见原话）、`roundsSoFar`（已用轮数，续记不超过 3）。**不要把整篇正文贴回 brief 里改**（只在修单句事实时给原句片段）。
+- **主 Agent 验收只跑机器脚本，不读正文全文**：
+  1. 若 subagent 回报 `deaiCheck.exitCode` 不是 `0`（含 `"denied"` 或 `7`）：主 Agent 自己跑 `node .claude/skills/ops-produce/references/deai-check.mjs --file ops/assets/<assetId>.copy.md` 复核；hard 命中把 `hard` 列表发回 subagent 改（soft 免清零，真对比白名单由主 Agent 审过 `allowSuggestions` 后再决定是否写 `ops/deai-allow.txt`）。
+  2. 跑文案三处逐字一致性校验（只输出 JSON 布尔、字数、字段名与差异下标，**不输出正文**）：
+     `node .claude/skills/ops-produce/references/verify-copy-sync.mjs --plan ops/assets/<assetId>.plan.json --topic-title "<topic.title>"`
+     exit `7` → 把返回的 `problems` 原样发回同一个 subagent（用 `Agent` 重新调用并附原任务要点+problems，或环境支持时用 `SendMessage` 续跑同一 subagent）修到 exit `0`。
+  3. 跑机械三闸脚本（命令见下两节）：
+     `node .claude/skills/ops-produce/references/content-guard.mjs --file ops/assets/<assetId>.plan.json`
+     `node .claude/skills/ops-produce/references/compliance-check.mjs --stage plan --file ops/assets/<assetId>.plan.json`
+     `node .claude/skills/ops-produce/references/selfcheck.mjs --stage plan --file ops/assets/<assetId>.plan.json`
+     任一 exit `7` → 把 `problems` 发回 subagent 改稿（subagent 会重写三闸结论与时间），**主 Agent 不手改正文句子、不手填自评分数冒充 pass**。
+  4. `compliance` 与 `selfCheck` 的 3 轮上限**三道闸与主 Agent 打回共用同一个 `rounds`**：subagent 内部改稿轮数与外部打回续记合计最多 3 轮，3 轮仍不过 → 把 `selfCheck.plan.verdict` / `compliance.plan.verdict` 如实写 `fail`（可让 subagent 落盘），素材停在 `draft`（有人报人附卡点，无人值守写 `memory/YYYY-MM-DD.md` 与轮次汇报）。
+- **主 Agent 仍负责的事（不委派）**：封面骨架检测、选题 `form` / `formAspect` 门禁、`hamuna vc credits` 余额查询与 plan 摘要确认（有人 `confirmedAt` / 无人 `autoApproved` + `autoApprovedBasis`）、`wechat_html.mjs` 排版生成 `wechat.html`、选图风格与写图 prompt 的整合（若排图在 subagent 交稿后做，主 Agent 可用 node 脚本把 `images[]` / `paradigm` / `styleRationale` 合进 `plan.json` 而不改正文）、预览硬门拼图、付费生成（`hamuna vc` 生图/生视频）与 `hamuna media concat` 出片、QA、成品 `selfCheck.ready` 与台账 `hamuna ops update`。
+- **上下文压缩 / 换会话接手**：仍以磁盘为准（`copy.md`、`plan.json`、`script.md` 在不在，机器脚本重跑一遍）。文件不在 = 没写过，重新派 subagent，不许在主上下文凭记忆补写文案或补填 `selfCheck`。
+
+`form` 明确、且对应的画幅门禁已过之后，按原 SOP **先出内容脚本草稿**（还不写进 plan）——G167 起草稿 → 按 `liveness.md` 重写 → 三道闸 → 定稿全部在 subagent 内完成，主上下文只接收 brief 回执、跑脚本核验 `copy.md` 与 `plan.json`（`plan` 的文案字段仍逐字取自 `copy.md`，不先于 `copy.md`），脚本定稿前不许
 生成任何图片 / 视频 / 音频。`video_aigc` / `video_clip` 的 `script` 是可直接配音的全文字；
 `image_text` 的 `body` 与每张图的 `prompt` / `text_on_image`；
 `text_only` 的 `outline` + 正文。**不许写「这里讲三个点」这种占位** —— 脚本要能原样拿去念、
 拿去排版。
 
-**写完的第一件事是跑 `shuorenhua`，不是自查。** AIGC 生成器（包括我）的默认文风就是 AI 味
-本身 —— 绕过它先写、再自己「去」一遍，等于用一把不准的尺子量它。先草稿（**写稿前读
-`references/ai-flavor-gate.md` 的「活人感层」（G151）：具体号主视角、体感、八条红线**）→ 过
-`references/ai-flavor-gate.md` 第零层（真实素材）与第一层（用 `Skill` 工具调 `shuorenhua` —— 不是找 CLI，调不到就停，不许手工改稿冒充）
-→ 产出即为 **文案基稿**，写进 `ops/assets/<assetId>.copy.md`（`shuorenhua` 交回后按活人感层验收：
-命中禁用套词 / 对举 / 固定四段模板就回草稿改再重跑第一层，不手工改定稿）。**顺序固定：草稿 → `shuorenhua` → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**，不能让 plan 先于 `copy.md`。
-**选题标题已在 `ops-topic` 定稿并过 `shuorenhua`，这里不改** —— `copy.md` 的标题逐字取 `topic.title`。**具体文案（正文 / 话题 / 口播）在这一步（出内容前）定下来并过 `shuorenhua`**；发布时上传的标题和正文**逐字**取自这份基稿，发布步骤不再送 `shuorenhua`、不再改字（见 `ops-publish` 第 5 步）。要改标题回 `ops-topic` 改 `topic.title`，别在 produce 改。
-**视频形态一样**：旁白 / 字幕定稿写进 `copy.md` 的 `## 口播` 节（与 `script.md` 一致），
-plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过门。
+**写完的第一件事是按 `references/liveness.md` 重写活人感，不是换几个词自查。** AIGC 生成器（包括我）的默认文风就是 AI 味
+本身。先草稿（**写稿前读 `references/liveness.md` 对应体裁清单 + `references/ai-flavor-gate.md` 的「活人感层」（G151）八条红线**）→ 过
+`references/ai-flavor-gate.md` 第零层（真实素材）与第一层（**直接按 `liveness.md` 重写草稿**：允许拆句并句、重排段落、砍空转过渡、把书面句改成嘴上能念的短句，不调外部改稿 skill）
+→ 产出即为 **文案基稿**，写进 `ops/assets/<assetId>.copy.md`（定稿前核保真层不丢数字 / 条件 / 情态，并按五维自评：`total ≥ 45` 且 `scores[3]` 活人感 ≥8；命中禁用套词 / 对举 / 固定四段模板或分数不过就继续按 `liveness.md` 改稿重评，3 轮不过停在 `draft`）。**顺序固定：草稿 → 按 `liveness.md` 重写活人感并过三道闸 → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**，不能让 plan 先于 `copy.md`。
+**选题标题已在 `ops-topic` 按活人感规则定稿，这里不改** —— `copy.md` 的标题逐字取 `topic.title`。**具体文案（正文 / 话题 / 口播）在这一步（出内容前）按 `liveness.md` 定下来并过五维自评**；发布时上传的标题和正文**逐字**取自这份基稿，发布步骤不再改写、不再改字（见 `ops-publish` 第 5 步）。要改标题回 `ops-topic` 改 `topic.title`，别在 produce 改。
+**视频形态一样**：旁白 / 字幕定稿写进 `copy.md` 的 `## 口播` 节（视频旁白若经 `liveness.md` 改过，**只把 `script.md` 里对应镜的旁白 / 台词句同步成定稿文字**，不动分镜结构、画面 prompt 与时长；`video_clip` 以 `copy.md` 为准回填 `scenes[].narration`），
+plan 的 `script` / `narration` 逐字取它，保证 `copy.md` / `script.md` / plan 三处口播一致，不许只在 `script.md` 里过门。
 
 - 读 `topic.note` / `topic.angle`，在 `03-USER.md` 里确认受众和口吻（用户没写就用中性口吻，不自作主张加人设）。
+- **不写通用稿（G158，G166 调整）**：`topic.note` 里有 `具体读者问题` 与 `内容写法` 时照做 ——
+  **场景 / 真实事实细节 / 有立场的观点**是硬要求（写不出就按 `references/ai-flavor-gate.md` 第零层停下补真实素材，
+  别退化成「XX 的 5 个技巧 / 全攻略 / 见仁见智」的通用稿；要换题回 `ops-topic`）。
+  `段落钩子` 与 `结尾收口`（旧 `结尾缺口`）是**参考提示**：允许步骤 / 参数段平实，不逐段硬凑好奇点、不每篇硬留讨论缺口；
+  `03-USER.md` 格式硬要求（如结尾引导收藏）优先。
 - `topic.note` 里有对标拆解的「可借」时，plan 必须写明借了哪条骨架、换掉了什么；没有可借就明说
   「从零起」。借的是骨架，字节不借 —— 判据见
   `../ops-benchmark-analysis/references/work-deconstruction.md` 第四节（视频）与第七节（图文）。
@@ -165,15 +201,21 @@ plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过�
   在 `ops/assets/<assetId>/direction.md` 写明借了哪条模板、换了哪些变量、保留了哪些不变量。
   模板只借结构，不复制原片像素 / 音轨 / 字体 / 台词；格式与边界见
   `../ops-benchmark-analysis/references/video-template.md`。
+  **做同款**：按模板的 `同款配方`（画面段 / 画面来源 / 台词功能 / 对应镜号 / 实测节奏）准备 A 段（出镜口播）与 B 段（画外画面）。Sino 没有数字人出镜通道 —— 没有 `ops/materials/` 里人给的真实口播素材就把 A 段退成画外旁白，不生成数字人、不伪造真人出镜；B 段按画面来源走既有通道。先过预览硬门（见下文）再付费生成，流程见 `video-template.md` 第六节。
+  `状态：草稿` 的模板不直接开做，先拿给用户确认（无人值守不选草稿）；三栏表单、确认与「只改这一次 vs 存进模板」见 `../ops-benchmark-analysis/references/content-template.md`。
+  若 `topic.note` 指向 `ops/templates/content/CT-*.md`（图文笔记 / 文章模板），先读模板按 `会照着做` 规划、按 `表单` 收集字段（缺必填且只能用户给的字段就按 `AskUserQuestion` 问，无人值守停 `draft`）；确认规则同上。
 - **做封面 / 首图前先检测账号封面骨架（硬闸）**：`hamuna ops list rule --json` 找 `name=自有封面骨架`、`source=manual`、`status=active`（账号级永久资产，**不看 `freshness`**），再确认 `ops/cover-system/spec.md` 与选题所需画幅的 `ops/cover-system/skeleton-<画幅>.png`（`wechat-mp` 还要 `skeleton-2.35x1.png` + `skeleton-1x1.png`）都存在。**任一缺失 = 没有默认封面骨架**：有人的会话立刻按 `../ops-direction/references/cover-skeleton.md` 的重新设计流程先请用户确认并存档，再回来做封面；无人值守轮次不能自己确认骨架 → 停在 `draft`，把「缺封面骨架」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。检测通过后**所有封面设计都依照 `ops/cover-system/spec.md`**（唯一账号级视觉权威；`topic.formAspect` 与平台硬指标永远最高），在 `styleRationale` 写明遵循骨架的哪几项、本条只换了什么。
 - **对标规范只作参考**：再读 `hamuna ops list rule --json`，找出 `source=benchmark`、名称形如 `对标@<账号名> 封面设计规范` 且 `freshness=fresh` 的规则（`stale` / `unknown` 不用）；`--rule` 里标了 `reference` 档的不当模板。只在骨架不冲突的 `可借` 范围内参考，冲突时以骨架为准并在 `styleRationale` 说明丢掉哪项；没有适用对标规范就写「无可用对标参考」，别硬套。判据见 `../ops-benchmark-analysis/references/cover-design.md`。**封面设计走 `baoyu-cover-image` skill**（随包模板 `.claude/skills/baoyu-cover-image`），图片 backend 固定为媒体中心 `hamuna vc`（`generation-channels.md` §3.8）：按 `ops/cover-system/spec.md` 的六维选型，骨架 spec 的通道字段（`实拍风格` / `设计风格` / 两套并行，对标规范 `画面：` 标记只作对照）决定是否优先带真实物料 —— 实拍风格先用本地真实物料（`hamuna vc upload` 拿素材 id，`i2i --image` 带参考图），本地确实没有可用真实物料才 `t2i` 并在 plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍；其他风格直接 `t2i`。**raster-only**，文字由图片模型画（真值逐字取 `copy.md`）；**⛔ No bitmap text patching** —— 错字 / 溢出改 prompt 重生成并换新 `--key` 保留旧候选，不用 ImageMagick / Pillow / Canvas / HTML 改位图。
-- 文案基稿过完 `shuorenhua` 后，按 `form` 把定稿写进 plan（`title` / `body` / `script` / `narration` 逐字取自 `copy.md`），写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
+- 文案基稿按 `liveness.md` 重写并过完三道闸落进 `copy.md` 后，按 `form` 把定稿写进 plan（`title` / `body` / `script` / `narration` 逐字取自 `copy.md`），写到 `ops/assets/<assetId>.plan.json`（schema 见下）。
 - **脚本过三道闸：合规关 + 去 AI 味门 + 综合质量闸**，都过了才往下走。见下面「合规关跑两次」、
   「制作自检：三闸落盘」与 `references/ai-flavor-gate.md` —— 写前先过第零层真实素材闸门（没真东西就停下问人，不编经历），
-  写完过陌生人视角开头验收、跑 `shuorenhua`、人话保真，按 `references/ai-flavor-gate.md` 活人感层
-  逐条验收（含八条红线与内部自检六问），交付时附 3–4 行自审简报；
-  不过就重喂 `shuorenhua`，改到过为止。三闸结论都要落盘（`compliance.plan` + `selfCheck.plan`）
-  并用 `selfcheck.mjs --stage plan` 校验通过，才算「文字阶段自检过了」，plan 才可确认。
+  写完过陌生人视角开头验收、按 `references/liveness.md` 重写、人话保真，按 `references/ai-flavor-gate.md` 活人感层
+  逐条验收（含八条红线与内部自检六问）并真自评五维分数，交付时附 3–4 行自审简报；
+  不过（含活人感 <8 或总分 <45）就按 `liveness.md` 对应体裁清单继续改稿重评，改到过为止（最多 3 轮）。定稿落 `copy.md` 后**必跑机械扫描**：
+  `node .claude/skills/ops-produce/references/deai-check.mjs --file ops/assets/<assetId>.copy.md`，退出码 7（假对比对举骨架）不放过，
+  真对比 / 事实纠正句写 `ops/deai-allow.txt` 豁免；soft 只是候选提醒（不毙稿、也不进 selfcheck 拦截），命中第一层套词才整句重写，不许为清零磨平口语（见 `references/ai-flavor-gate.md`「机械扫描（G165）」）。
+  三闸结论都要落盘（`compliance.plan` + `selfCheck.plan`）
+  并用 `selfcheck.mjs --stage plan` 校验通过（plan/ready 阶段会自动扫同目录 `copy.md`，hard 命中同样拦），才算「文字阶段自检过了」，plan 才可确认。
 - **付费形态在 plan 确认前先看余额**：`image_text` / `video_aigc` 先跑 `hamuna vc credits`；plan 确认就是这笔钱的确认（`05-OPS.md`），估算费用写进 `direction.md` 与 plan 摘要，不另设「生成前报人」确认闸。
 - **有人在的会话**：把 plan 摘要报给人，等确认后再开做（付费生成前仍过预览硬门，等人点头）。
 - **无人值守（仅 `settings.autoRun` 开着时）**：没有人回答确认。先按 `ops-pipeline` 的授权档位确认 `settings.autoRun` 为 `true` —— 只有这一档允许进制作；`autoRun` 没开时定时任务 / IM / 心跳属保守档，只能做低风险巡检和提醒（唯一例外是有人看着页面时发布到点素材），不要进制作、不要调付费生成。`autoRun` 开着时，脚本自审三道闸都
@@ -185,6 +227,19 @@ plan 的 `script` / `narration` 逐字取它，不许只在 `script.md` 里过�
   定不了也做不了的把这条停在 `draft`、把卡点写进当天 memory 与轮次汇报，继续本轮其它活。
 
 > `ops/assets/<assetId>.plan.json` 在，就说明这条规划过了。**不要重新规划**，接着做就行。只有人明确说"重做规划 / 换方案"，才覆盖 plan。
+
+### 默认：千问网页版起草剧本 / 逐字口播稿（G174；不可访问才回退）
+
+**默认路径**：`video_aigc` 写剧本（交 `sino-scriptwriter` 前）和 `video_aigc` / `video_clip` 写逐字口播稿（交 `sino-copywriter` 前）都先走千问网页版，除非千问不可访问才回退原 G167 链路直接写。它只产**起草原料**，不替代 G167：文案 / 剧本仍由两个专职 subagent 重写、写盘并过三道闸。`image_text` / `text_only` 默认不走千问（用户点名时仍可按 G172 可选方式写 brief 调用）。项目另内置千问 API provider，想走 API 直接配 provider，不走本脚本。默认模型 **`Qwen4`**（`--model` 可改）：打开页面后自动点选，没选中退出 7（`--model-selector` 校准）。
+
+1. **主 Agent 写 brief（整合规范 + 本题事实）**：`ops/assets/<assetId>.qwen-brief-script.md`（剧本）/ `ops/assets/<assetId>.qwen-brief-oral.md`（逐字口播稿）。最前面贴 `references/qwen-writing-spec.md` 对应一节**原文**（G174 整合规范），后面接本题事实：选题 `title` / `angle` / 读者问题与 `topic.note` + 真实素材与事实要点 + FAB 主打卖点 1 + 辅助 2–3 + 平台与 `formAspect` + 目标时长 + 模板 `VT-*` 槽位（如有）+ `03-USER.md` 的语气 / 禁用词 / 格式硬要求；口播稿 brief 另贴对应 `script.md` 台词段或 `video_clip` 场景规划原文。用 Bash `cat` / node 拼文件，不把剧本 / 口播全文读回主上下文。**不贴全量规范**（`liveness.md` + `ai-flavor-gate.md` + studio 规范约 5 万字符，网页版输入框放不下）。
+2. **跑脚本**（需 App 运行 + 用户已在内置 webview 登录千问）：
+   `node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file ops/assets/<assetId>.qwen-brief-script.md --out ops/assets/<assetId>.draft-qwen-script.md --workspace ~/.hamuna/projects/sino`
+   口播把文件名换成 `.qwen-brief-oral.md` / `.draft-qwen-oral.md`。
+   退出 `0` = 取回写进对应 `draft-qwen-*.md`；`7` = 没取到（未登录 / 没选中 Qwen4 / 登录墙 / 超时 / 找不到输入框 / 回复太短，stdout `problems` 原样记录）；`2` = 用法错或脚本 / 环境不可用。**`7` / `2` / 命令跑不起来 = 千问不可访问**：把 `problems` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在的会话告知用户一次「千问不可访问（原因），本轮回退 subagent 直写」，未登录时附「请先在内置 webview 打开 https://chat.qwen.ai/ 登录」等用户方便时登录），**不停下等登录、不中断本轮产出，也不把失败 / 旧输出当草稿**，直接走第 4 步回退。页面改版按提示用 `--model-selector` / `--input-selector` / `--reply-selector` 校准。脚本只做「打开 → 选 Qwen4 → 贴 brief → 等回复稳定 → 取回」。
+3. **把起草原料交给 subagent**：千问成功时，把 `draft-qwen-script.md` 写进 `sino-scriptwriter` brief 的输入材料；把 `draft-qwen-oral.md` 写进 `sino-copywriter` brief 的输入材料。它们只是**起草原料，不是定稿**：subagent 仍按 `references/qwen-writing-spec.md` 对应规范 / studio 规范 / `liveness.md` 重写并过三道闸后才落 `script.md` / `copy.md` / `plan.json`，**不许把千问返回逐字当 `script.md` / `copy.md` / `plan.json`**。机器闸照旧（`deai-check.mjs` / `verify-copy-sync.mjs` / `selfcheck.mjs`）。
+4. **回退路径**：千问不可访问（含无人值守轮次 `autoRun` / 定时 / IM 遇到登录墙、超时、无 App webview 等）→ 不传 draft 路径，按原 G167 链路直接委派 `sino-scriptwriter` / `sino-copywriter` 从题面 brief 写，同样过三道闸。**无人值守同样先尝试千问**（不再整条跳过），失败按上条记 memory 与轮次汇报，不假装成功。
+5. 不动台账 / 脚本 schema；用完按公共约定 `hamuna browser close`（本会话还有别的 webview 活时别关，按现场）。
 
 ## 合规关跑两次
 
@@ -297,8 +352,8 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 **上下文被压缩 / 换会话接手：磁盘是唯一事实源，不是记忆。** 开工前先看磁盘与台账
 （`ops/assets/<assetId>.copy.md`、`.plan.json` 在不在、`hamuna ops list asset --json`），
 再决定下一步。文件不在 = 从没写过，**不许凭记忆断言「刚才建过、只是没保存」然后直接补建
-`plan.json` / `selfCheck` 字段**；上一轮说过跑过的自检（含 `shuorenhua`）不算数 —— 在当前这版
-稿子上真重跑一遍，`checkedAt` 写当前真实时间再落盘。不核对磁盘就把自检结论写进文件是伪造记录。
+`plan.json` / `selfCheck` 字段**；上一轮说过跑过的自检不算数 —— 在当前这版
+稿子上按 `liveness.md` 重审并重新自评一遍，`checkedAt` 写当前真实时间再落盘。不核对磁盘就把自检结论写进文件是伪造记录。
 
 **改过文案 / 成品后**：plan 阶段改了就重跑 `--stage plan` 并重写 `selfCheck.plan`；
 成品阶段改了就重跑 `--stage ready` 并重写 `selfCheck.ready`（`checkedAt` 刷新）。旧结论不算数。
@@ -328,14 +383,14 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 
 **交付物是有设计感的多图卡片**（`baoyu-xhs-images` 选型出图）。文字和版式是主体，画面是配料。
 
-1. **先定文案**：标题逐字取 `topic.title`（已在 `ops-topic` 过 `shuorenhua`，不另拟、不改）；`copy-frameworks.md` 选框架 → `content-formats.md` 选结构（只有带货 / 详情页 / 信息流这类明确推产品时才用 `copy-structure-templates.md`） → `hook-title-formulas.md` 写钩子 → `hashtag-strategy.md` 配话题，写成文案草稿（**还不写进 plan**）。平台口径看 `platform-profiles.md`。
-2. **文案先过三道闸，再动图**（按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ `ai-flavor-gate.md` 第零层真实素材 → 陌生人视角 → 真跑 `shuorenhua` 得到 `ops/assets/<id>.copy.md` → 人话保真 → 自审简报 → 过质量闸（`quality-gate.md`））。`copy.md` 的标题逐字取 `topic.title`，正文 / 话题逐字取本步定稿；定稿后再写 plan，`title` / `body` / `hashtags` 逐字取自 `copy.md`；命中过 `phrases-to-remove.md` / `structures-to-avoid.md` / `zh-ai-markers.md` 的，重喂 `shuorenhua` 再往下。**不过不许排图 / 出图，也不许调任何付费生成** —— 先改文字便宜，改图是钱。
+1. **先定文案（委派 `sino-copywriter`）**：标题逐字取 `topic.title`（已在 `ops-topic` 按活人感规则定稿，不另拟、不改）。主 Agent 备好 brief（真实卖点与物料路径、平台 `platform-profiles.md` 口径要求、封面骨架检测结论；卡片张数 / `paradigm` / `styleRationale` 若尚未定，在 brief 注明 `images[]` 先由主 Agent 后补；指示 subagent 用 `copy-frameworks.md` 选框架 → `content-formats.md` 选结构（只有带货 / 详情页 / 信息流这类明确推产品时才用 `copy-structure-templates.md`）→ 参考 `hook-title-formulas.md` 写开头钩子 → `hashtag-strategy.md` 配话题），用 `Agent` 前台同步调用 `sino-copywriter` 在子代理内写成文案草稿（**还不写进 plan**），重写定稿后落 `ops/assets/<assetId>.copy.md` 并写 `plan.json` 文案字段（定稿后再写 plan，`title` / `body` / `hashtags` 逐字取自 `copy.md`）。
+2. **文案先过三道闸，再动图**（按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（`references/ai-flavor-gate.md` 第零层真实素材 → 陌生人视角 → `liveness.md`「清单 B. 图文正文」重写并核人话保真、五维自评活人感 ≥8）→ 过质量闸（`quality-gate.md`））：以上三道闸在 `sino-copywriter` 子代理内闭环完成并写入 `compliance.plan` / `selfCheck.plan`、跑过 `deai-check.mjs`；主 Agent 不在主上下文代写，只跑 `verify-copy-sync.mjs`、`content-guard.mjs`、`compliance-check.mjs --stage plan`、`selfcheck.mjs --stage plan` 复核，有问题把 `problems` 发回 `sino-copywriter` 改（三闸共用 3 轮预算；同时附 3–4 行自审简报）。**不过不许排图 / 出图，也不许调任何付费生成** —— 先改文字便宜，改图是钱。
 3. **再定一组图怎么排**：几张、每张讲什么、哪张是封面。画幅**只用 `topic.formAspect`**（9:16 → 1080×1920，1:1 → 1080×1080，16:9 → 1920×1080），不要自己挑。封面照样走 `baoyu-cover-image`（§3.8），版式照 `ops/cover-system/spec.md` 与对应画幅骨架（检测见「先规划，再动手」）；确需偏离骨架先请用户点头并更新 `spec.md`，无人值守不许偏离。
 4. **图文卡片走 `baoyu-xhs-images` skill**（随包模板 `.claude/skills/baoyu-xhs-images`）：读它的 `SKILL.md` 与 references 选 style / layout / palette / preset 与 outline 策略（A Story-Driven / B Information-Dense / C Visual-First）。**三个方向在内部想完、自己挑一个，不问人**；选中的 style / layout 组合写进 plan 的 `paradigm`，另两个各写一句为什么没选，和选中理由一起进 `styleRationale`。调 `hamuna vc` 前把每张的最终 prompt 写进 `ops/assets/<id>/prompts/NN-{type}-{slug}.md`（skill 的 hard 要求）。非交互参数照传 `--yes`。
 5. **画面从哪来（图片 backend 固定为媒体中心 `hamuna vc`，见 `generation-channels.md` §3.9）**：骨架 spec 通道为实拍风格时优先用 `ops/materials/` 与 SKU `images` 的真实产品 / 场景原件（`hamuna vc upload` 拿素材 id，用 `i2i --image` 带参考图）；本地确实没有可用真实物料才 `t2i` 文生图，在 plan 写明「无真实物料，AIGC 补底图」，不许把生成画面说成实拍。其他风格（海报 / 纯文字 / 插画 / 3D / 拼贴 / AI 场景等）直接 `t2i`。
 6. **出图**：先出封面作 anchor，后续 2+ 张带封面作 `--ref` 走 `i2i`；每张 `hamuna vc t2i|i2i --prompt-file <prompt> --param "<画幅参数>=<formAspect>" --key "$ASSET_ID-NN" --wait --out "ops/assets/<id>"`（画幅参数名照 `hamuna vc models --kind image` 写；失败只重试失败项一次）。**⛔ Raster only**：不用 HTML / SVG / CSS 渲染替代位图。**⛔ No bitmap text patching**：错字 / 缺笔画 / 溢出不许用 ImageMagick / Pillow / Canvas / HTML / OCR 改位图 —— 改 prompt 重生成并**换新 `--key` 保留旧候选**。出完逐张看原尺寸（字对不对、有没有溢出、整组节奏），实际渲染的字过合规关。
 7. **缺真实素材 / 需要真实视频展示**：实拍风格无真实物料按第 5 步 `t2i`，不停，plan 写明「无真实物料，AIGC 补底图」。**需要真实视频展示的，图文做不了，停下报人并给出拍摄方法**（拍什么、多长、什么画幅；无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把「需要真实视频展示、图文做不了」与拍摄方法写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不等回答）。
-8. **平台是 `wechat-mp` 时正文排版走这一条，不走上面对 `baoyu-xhs-images` 的卡片**：先读 `references/wechat-mp-article.md`，正文按它的结构 / 钩子 / 反 AI 9 条写完并跑过 `shuorenhua`，再用
+8. **平台是 `wechat-mp` 时正文排版走这一条，不走上面对 `baoyu-xhs-images` 的卡片**：委派 `sino-copywriter`（brief 注明平台 `wechat-mp` 与文章选题事实素材），由它读 `references/wechat-mp-article.md` 并在内部按它的结构 / 钩子 / 反 AI 9 条 + `references/liveness.md`「清单 C. 文章」写完正文、落 `copy.md` 并过完三道闸（含活人感 ≥8）、主 Agent 跑脚本复核通过后，再由主 Agent 跑排版脚本
    `node .claude/skills/ops-produce/references/wechat_html.mjs ops/assets/<id>.copy.md --theme <preset|blue|warm> [--style ops/refs/wechat-style/<slug>.json] --out ops/assets/<id>/wechat.html --preview ops/assets/<id>/wechat-preview.html`
    生成内联样式排版；用户给了参考链接要按它的排版来时才传 `--style`（蒸馏流程见 `../ops-benchmark-analysis/references/wechat-style-distill.md`，默认只作当篇参考）。封面按文章 §1 / §5 准备（2.35:1，900×383 + 1:1 上下双构图母图，两种裁切预览都要看，不由 `formAspect` 推出；`formAspect` 仍必填，只作用于正文配图比例；封面走 `baoyu-cover-image`，见 §3.8），图片上传与封面在发布阶段处理。
 
@@ -343,9 +398,9 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 
 ### `text_only`
 
-1. 结构：从 `content-formats.md`「长文骨架」的 8 种里选一个，`copy-frameworks.md` 定论证方式。
-2. 正文：按 outline 写草稿（**还不写进 plan**），章节之间要有过渡，不要 bullet 拼盘。知乎口径看 `platform-profiles.md`。
-3. 过三道闸：按「合规关 → 去 AI 味门 → 综合质量闸」的顺序，先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（同上，先跑 `shuorenhua` 得到 `copy.md`）→ 过质量闸（`quality-gate.md`）；过了之后再把 `outline` / `title` / `body` 写进 plan，`title` / `body` 逐字取自 `copy.md`。`body` 是完整正文（章节之间按 `outline` 展开），不是要点占位。长文额外看事实密度和段落节奏。
+1. **结构（brief 指定方法）**：主 Agent 在 brief 指示 `sino-copywriter` 从 `content-formats.md`「长文骨架」的 8 种里选一个，`copy-frameworks.md` 定论证方式，并按 `platform-profiles.md` 的知乎口径写。
+2. **正文（委派 `sino-copywriter` 一次写完，G167）**：主 Agent 备好 brief（真实素材与事实来源、`formAspect` 可为空），由 `sino-copywriter` 起草完整正文并按 `liveness.md`「清单 C. 文章」重写活人感，把非空 `outline[]` 与完整 `body`（章节间有过渡、不 bullet 拼盘、不是要点占位）落进 `copy.md`，再写入 `plan.json` 的 `steps`（`title` / `body` 逐字取自 `copy.md`、`estimatedWordCount` 填真实字数）。
+3. 过三道闸：按「合规关 → 去 AI 味门 → 综合质量闸」的顺序，先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（`liveness.md` 重写后五维 `total ≥45` 且活人感 `scores[3] ≥8`）→ 过质量闸（`quality-gate.md` ≥35），由 `sino-copywriter` 内部闭环完成、写 `compliance.plan` / `selfCheck.plan` 并跑 `deai-check.mjs`；主 Agent 跑 `verify-copy-sync.mjs`、`content-guard.mjs`、`compliance-check.mjs --stage plan`、`selfcheck.mjs --stage plan` 核验，不过把 `problems` 发回同一 subagent 改稿（最多 3 轮），不在主上下文改写正文。长文额外看事实密度和段落节奏。
 
 ### `video_aigc`
 
@@ -359,18 +414,16 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 1. **画幅还没定就停**。
 2. **商品优势先行**：带货片的卖点必须长在剧情和场景里，不能只是台词里的一句夸奖。
    取事实（`ops/materials/brief-<日期>.md` 里的卖点与禁用词、台账物料的 `note`；**没人写过卖点就停下问人**，别自己编；无人值守轮次缺卖点事实来源就停在 draft 并写 `memory/YYYY-MM-DD.md`，不编卖点）→ 用 FAB 提炼（判据看 `references/copy-frameworks.md` 的 FAB 一节，**不另定一套**）→ 定主打卖点 1 个 + 辅助 2-3 个 → 每个卖点变成剧情 / 场景里的一个具体元素（动作 / 道具 / 场景变化 / 反转的成因 / 人物处境）。
-3. **必须调用 `../script-writing-studio/SKILL.md` 端到端做完**：`video_aigc` 的剧本、资产表与资产图、分镜、视频提示词和最终成片全部由这个 skill 产出，**不许跳过它，也不许由 ops-produce 自己写剧本、自己按 `visual-director.md` 另起草分镜或 prompt**。
-   - 先读它的 `../script-writing-studio/references/00-short-drama-workflow.md` 的「sino 流水线」模式：题材已由选题给定，跳过开场白与反问，自动走完 `02 → 03 → 05 → 04 → 06 → 07`（子 Agent 写单集剧本 → 会诊 / 台词 → 资产表与资产提示词 → 分镜 → 视频提示词 → 媒体中心生成）。
-   - 带货片同样先经该 skill 的 workflow 定设定与脚本；有商品时先过本节第 2 条「商品优势先行」，并按其「带货 / 种草单集」节：必须先拿到产品资料或产品图，分析产品特点—使用场景—用户痛点，再设计单集；未获得前不编造产品特点。
-   - **风格名不另立 plan 字段**：它体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。题面没点名风格时，按 `ops list hit` 里同平台爆款的 `style` 权重排序（`role` / `partner`、30 天内、样本 ≥3）并结合卖点与素材自判，把选择依据写进 `ops/assets/<assetId>/direction.md`；只有「有人在场且判据与权重打架」才问一句，无人值守直接选。
-   - 产物全部落 `ops/assets/<assetId>/`：`script.md`（剧本）、`diagnosis.md`、`assets.md` + `assets/`（资产图）、`prompts/`（可直接投喂的资产 / 视频 prompt）、`storyboard.md`、`direction.md`（含模型能力快照与取舍）；ops-produce 只做验收与 plan，不重写这些产物。分镜前必须重读当前默认视频模型能力（`hamuna vc status --json` + `hamuna vc models --kind video --json`），判据见 `references/model-capability-gate.md`。
-   - **付费生成也由该 skill 执行**（资产图 + 每镜视频 + `hamuna media concat` 拼成 `ops/assets/<assetId>/final.mp4`），但必须在步骤 4 三道闸、plan 与步骤 5 预览硬门放行之后（`settings.autoRun` 下由自审代点头）；调用规则照 `references/generation-channels.md` §三，不另起通道、不绕过闸门。
-   - 选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，写 `scenes[]` 前先按 `video-template.md` 的「可复刻骨架 / 变量槽」逐槽展开，把借用与替换写进 `direction.md`；模板不替代 `script-writing-studio`，剧本与分镜仍走它。
-4. **过三道闸并写 plan**：`ops/assets/<assetId>/script.md` 的旁白逐字写入 `copy.md` 的 `## 口播`，
-   按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→
-   过 `references/ai-flavor-gate.md`（第零层真实素材 → 陌生人视角 → 真跑 `shuorenhua` → 人话保真
-   → 自审简报）→ 过质量闸（`quality-gate.md`）。**不过不许往下走**，改到过为止。
-   过了之后写 plan：`script` 与每镜 `narration` 逐字取自 `copy.md`（与 `script.md` 一致），`scenes[]` 按定稿分镜填。
+3. **必须调用 `../script-writing-studio/SKILL.md` 端到端做完**（G167 起文字子链路委派 `sino-scriptwriter` 按 studio 方法论写盘，付费生成由主 Agent 放行后触发）：`video_aigc` 的剧本、资产表与资产图、分镜、视频提示词和最终成片全部由这个 skill 链路端到端做完，**不许跳过它，也不许由 ops-produce 自己写剧本**（主 Agent 同样不许在主上下文代写剧本、自己按 `visual-director.md` 另起草分镜或 prompt）。
+   - 主 Agent 先备好 brief：第 2 步提炼好的 FAB（主打 1 + 辅助 2–3 及其剧情元素，遵守「商品优势先行」；没人写卖点就按第 2 步停下，不让 scriptwriter 编）、产品资料路径与产品图路径、目标时长建议、平台与 `formAspect`、模板路径（如有）、以及当前默认视频模型能力快照（先跑只读的 `hamuna vc status --json` + `hamuna vc models --kind video --json`，判据见 `references/model-capability-gate.md`；或让 scriptwriter 自跑这两条只读命令）。**委派前先按上文「默认：千问网页版起草」跑剧本起草原料**：成功把 `ops/assets/<assetId>.draft-qwen-script.md` 路径写进 brief，千问不可访问则按回退路径不传。然后用 `Agent` **前台同步**委派 `sino-scriptwriter`（禁后台、禁 worktree）。
+   - `sino-scriptwriter` 按 `../script-writing-studio/references/00-short-drama-workflow.md` 的「sino 流水线」模式一次统稿：跳过开场白与反问，内部选最优方向自审大纲 → 单集剧本 → 自动走完 `02 → 03 → 05 → 04 → 06 → 07` 文字链路，一次落盘 `ops/assets/<assetId>/` 下的 `script.md`、`diagnosis.md`、`assets.md`、`prompts/`（资产 prompt + 视频 prompt）、`storyboard.md`、`direction.md`（含模型能力快照与取舍）。带货片同样先按「带货 / 种草单集」做特点—场景—痛点映射，未获得产品资料前不编造特点。
+   - **风格名不另立 plan 字段**：体现在每段 `prompt` 的锚点里（身份 / 商品 / 场景复述）。题面没点名风格时，主 Agent 把 `ops list hit` 里同平台爆款的 `style` 权重信息（`role` / `partner`、30 天内、样本 ≥3）放进 brief，由 `sino-scriptwriter` 结合卖点与素材自判并把选择依据写进 `direction.md`；只有「有人在场且判据与权重打架」才由主 Agent 问一句，无人值守直接选。
+   - 主 Agent 只按 `sino-scriptwriter` 返回的 `metrics` 与文件存在性验收（对白字数与 `目标秒数 × 6` 偏差过大、缺文件、时长越界则把问题发回 `sino-scriptwriter` 改），**不读回剧本 / 分镜全文、不在主上下文改台词**。
+   - **付费生成也由该 skill 执行**（由主 Agent 触发 `script-writing-studio` 生成流程：资产图 + 每镜视频 + `hamuna media concat` 拼成 `ops/assets/<assetId>/final.mp4`），但必须在步骤 4 三道闸、plan 与步骤 5 预览硬门放行之后（`settings.autoRun` 下由自审代点头）；调用规则照 `references/generation-channels.md` §三 与 `script-writing-studio` 的生成阶段规则，不另起通道、不绕过闸门。`assets/` 资产图也在这时才生成（`sino-scriptwriter` 只写了资产表与资产 prompt）。
+   - 选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，brief 里让 `sino-scriptwriter` 先读模板按 `video-template.md` 的「可复刻骨架 / 同款配方 / 变量槽」逐槽展开，把借用与替换写进 `direction.md`；做同款时按 `video-template.md` 第六节准备 A/B 段并先过预览硬门；`状态：草稿` 的模板先请用户确认（无人值守不选草稿）。模板不替代 `script-writing-studio`，剧本与分镜仍走它。
+4. **过三道闸并写 plan**（委派 `sino-copywriter` 在 `sino-scriptwriter` 交稿后串行闭环，不并发）：**委派前先按上文「默认：千问网页版起草」跑逐字口播稿起草原料**（brief 贴「逐字口播稿规范」原文 + 本题事实 + 从 `script.md` 摘出的台词段；成功把 `ops/assets/<assetId>.draft-qwen-oral.md` 路径写进 brief，千问不可访问则按回退路径不传）。由 `sino-copywriter` 读取 `ops/assets/<assetId>/script.md`，取出旁白与讲解句写入 `copy.md` 的 `## 口播` 草稿，在子代理内按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（`references/ai-flavor-gate.md` 第零层真实素材 → 陌生人视角 → **按 `references/liveness.md`「清单 A. 口播」把 `## 口播` 的旁白与讲解句重写成念得出的口语短句**（剧情演绎类角色对白按 `liveness.md` 零节第 6 条例外处理，不强改成讲解短句）→ 人话保真（数字 / 卖点 / 条件不丢）→ 自评五维与自审简报）→ 过质量闸（`quality-gate.md`），并跑 `deai-check.mjs`。**不过不许往下走**，按 `liveness.md` 改稿重评到过为止（3 轮预算）。
+   `sino-copywriter` 定稿后**只同步回写 `script.md` 对应镜的旁白 / 台词句**（只换口播文字，不动分镜结构、画面 prompt 与时长），再写 `plan.json`：`script` 逐字取 `copy.md`「## 口播」，`scenes[]` 按定稿分镜填（`prompt` / `durationSec` 照 `storyboard.md` 提取不改写，`narration` 与该镜口播一致），并写入 `compliance.plan` / `selfCheck.plan`。
+   主 Agent 只跑 `verify-copy-sync.mjs --plan ops/assets/<assetId>.plan.json --topic-title "<topic.title>"`、`content-guard.mjs`、`compliance-check.mjs --stage plan`、`selfcheck.mjs --stage plan` 核验（`verify-copy-sync.mjs` 会自动检查口播每句已回写进 `script.md`），不过把 `problems` 发回 `sino-copywriter` 改。
 5. **预览硬门**：先拼**分镜拼图**给人看，确认构图、节奏、主体一致性；人没点头不调付费生成。
    **例外**：`settings.autoRun` 下由自审三道闸代点头（见上文「无人值守」），拼图自检照做，做完直接进第 6 步。
    有真实物料时优先拼**素材覆盖拼图**（本地 sharp 拼，零积分，`visual-director.md` §六有代码），
@@ -406,14 +459,8 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 2. **选风格**：按 `generation-channels.md` §0.3 自己定语法，必要时再加一张风格卡，写进
    plan 的 `grammar` / `styleCard`，理由写进 `styleRationale`。**不问人** —— 研究配方
    默认不用，只有实做卡全打不到时才启用，并在 `styleRationale` 里写明理由。
-3. **起草分镜**：`scenes[]` 每项起草 `durationSec` + `onScreenText` / `narration`；有档案素材
-   再加 `materialRef`（原件路径，写进 plan 的 `materialRef`）。**先不写进 plan**；画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`）。
-   选题 `--note` 指向 `ops/templates/video/VT-*.md` 时，先读模板按槽位骨架规划 `scenes[]`，
-   在 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；
-   模板不替代 `generation-channels.md` 的语法选择。
-4. **过三道闸并写 plan**：`scenes[]` 的旁白 / 字幕写入 `copy.md` 的 `## 口播`，按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→
-   过 `references/ai-flavor-gate.md`（第零层 → 陌生人视角 → 真跑 `shuorenhua` → 人话保真 → 自审简报）
-   → 过质量闸（`quality-gate.md`）。**不过不许出片**，改到过为止。过了之后把 `copy.md` 的口播逐字回填到 plan 的 `script` / `scenes[].narration`，再写到 `ops/assets/<assetId>.plan.json`。
+3. **起草分镜（委派 `sino-copywriter` 写文字与分镜口播）**：主 Agent 备好 brief（第 1–2 步定好的素材 `materialRef` 清单（原件路径写进 `materialRef`）、`grammar` / `styleCard` / `styleRationale`、目标总时长与画幅——画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`），`topic.note` 指向的 `VT-*` 模板路径及槽位要求——有模板时让 subagent 先读模板按槽位骨架规划并在 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；模板不替代 `generation-channels.md` 的语法选择）。**委派前先按上文「默认：千问网页版起草」跑逐字口播稿起草原料**（brief 贴「逐字口播稿规范」原文 + 本题事实 + 场景规划；成功把 `ops/assets/<assetId>.draft-qwen-oral.md` 路径写进 brief，千问不可访问则按回退路径不传）。然后用 `Agent` 前台同步委派 `sino-copywriter` 起草分镜：按 `scenes[]` 每项 `durationSec` + `onScreenText` / `narration` 写旁白并落盘（经 `copy.md` 定稿后写入 `plan.json` 的 `steps`：`grammar` / `styleCard?` / `styleRationale` / `scenes` / `script` / `estimatedDurationSec`）。
+4. **过三道闸并写 plan**（`sino-copywriter` 子代理内闭环 + 主 Agent 脚本复核）：`sino-copywriter` 内部把 `scenes[]` 的旁白 / 字幕写入 `copy.md` 的 `## 口播`，按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（`references/ai-flavor-gate.md` 第零层 → 陌生人视角 → 按 `liveness.md`「清单 A. 口播」重写口播 → 人话保真 → 自评五维与自审简报）→ 过质量闸（`quality-gate.md`），并跑 `deai-check.mjs`，保证 `scenes[].narration` 顺序拼接与 `## 口播` 逐字一致、`plan.script` 与 `## 口播` 逐字一致，落 `compliance.plan` / `selfCheck.plan`。**不过不许出片**，改到过为止（3 轮预算）。主 Agent 跑 `verify-copy-sync.mjs`、`content-guard.mjs`、`compliance-check.mjs --stage plan`、`selfcheck.mjs --stage plan` 核验，不过把 `problems` 发回 `sino-copywriter` 改，不在主上下文代写旁白。
 5. **出片**：按 `references/generation-channels.md` §0.1 跑 huashu-art-motion。画幅从 `formAspect`
    映射；研究配方（38–55）不是实做档，做正式片优先选实做卡。
 6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。huashu-art-motion 不花积分；
@@ -422,8 +469,8 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 ## 产物放哪
 
 素材落盘到 `ops/assets/<assetId>/`（相对工作区）。plan 在 `ops/assets/<assetId>.plan.json`。
-**`ops/assets/<assetId>.copy.md` 是文案基稿**：标题逐字取 `ops-topic` 定稿并过过 `shuorenhua` 的
-`topic.title`；正文 / 话题在这一步定稿并过 `shuorenhua`
+**`ops/assets/<assetId>.copy.md` 是文案基稿**：标题逐字取 `ops-topic` 按活人感规则定稿的
+`topic.title`；正文 / 话题在这一步按 `liveness.md` 定稿并过五维自评
 （视频形态另含 `## 口播`，与 `script.md` / `scenes[]` 旁白一致），
 发布时上传的文字逐字取自它（格式与发布侧写入规则见 `../ops-publish/references/copy-consistency.md`）。
 
@@ -442,6 +489,8 @@ BGM 风格和位置是内容决策，发布时只照着填 —— 临时挑一�
 封面也在这一步定，不在发布页挑。验收走 `references/visual-director.md` 的「一眼就懂」三问：
 缩到 200px 读得出主标题、读完知道这条讲什么、底图和字说同一件事。
 `hamuna ops update asset` 只改台账字段，**不负责搬文件**。
+
+**可复用零件收藏**：成品里值得再用的图 / 视频 / 文案 / 提示词，按 `../ops-intake/references/library-parts.md` 写一条 `ops/library/collected/<assetId>-<nn>.md`（只写指针，不把文件搬出 `ops/assets/`）。
 
 ## 更新台账
 
@@ -518,10 +567,10 @@ hamuna ops update topic --id <topicId> --status produced
 - 标题 / 正文 / 话题符合 `platform-profiles.md` 对应平台口径；硬上限已用 `hamuna platforms <id> --json` 核过。
 - 封面 / 首帧缩略图可读（小字在手机上看得清），且依照 `ops/cover-system/spec.md` 的对应画幅骨架（检测通过，`styleRationale` 写了遵循与变体）。
 - 事实、数字、引述有来源；没有就别写死。
-- 标题逐字来自 `topic.title`（`ops-topic` 过过 `shuorenhua`），正文 / 话题逐字来自 `ops/assets/<assetId>.copy.md`（这一步过过 `shuorenhua`）；`copy.md` 与实际交付一致。
+- 标题逐字来自 `topic.title`（`ops-topic` 按活人感规则定稿），正文 / 话题逐字来自 `ops/assets/<assetId>.copy.md`（这一步按 `liveness.md` 定稿并过五维自评）；`copy.md` 与实际交付一致。
 - 综合质量闸成品阶段跑过：按 `references/quality-gate.md` 查图片 / 视频类产物（文件存在、尺寸 / 格式、内容匹配、时长、拼接）并复评五维；不过不置 `ready`。结论写进 `selfCheck.ready.gates.quality`，平台规格二值项填 `selfCheck.ready.gates.platformSpec`。
 - 去 AI 味门真跑过：`copy.md`（视频含 `## 口播`）存在且与 plan / 成品逐字一致；第零层真实素材、
-  陌生人视角、`shuorenhua`、人话保真都过；自审简报已给（无人值守写进轮次汇报）。分数结论写进 `selfCheck.ready.gates.aiFlavor`。
+  陌生人视角、`liveness.md` 活人感规则、人话保真都过；自审简报已给（无人值守写进轮次汇报）。分数结论写进 `selfCheck.ready.gates.aiFlavor`（必须当前这版刚评的）。
 - `node .claude/skills/ops-produce/references/selfcheck.mjs --stage ready --file ops/assets/<id>.plan.json` 退出码 0。
 - 画幅符合 `topic.formAspect`；时长 / 文件格式符合平台要求（拿不准就现场看发布页）。
 - `prediction` 已写：一句话说明这条会怎样、凭什么，不是空话或事后才知道的结论。
@@ -532,7 +581,7 @@ hamuna ops update topic --id <topicId> --status produced
 - 不要漏写 `topic --status produced`。留在 `planned` 等于告诉主控「这条还没做」，下一轮会被重新派工。
 - 不要跳过 `form` / `formAspect` 门禁；也不要自己脑补默认画幅。
 - 不要跳过封面骨架检测：没骨架不自己定（有人请用户确认、无人值守停 `draft`），有骨架不偏离 `ops/cover-system/spec.md`。
-- 不要跳过 `ai-flavor-gate.md`（含视频两条分支）：没写过 `copy.md`、没真跑 `shuorenhua` 的稿不许置 `ready`。
+- 不要跳过 `ai-flavor-gate.md` 与 `liveness.md`（含视频两条分支）：没按活人感规则写并落 `copy.md`、没在当前稿上真自评五维分数的稿不许置 `ready`。
 - 不要在没确认 plan 的情况下开始产出成品（确认 = 有人点头，或 `autoRun` 下自审三道闸通过并标 `autoApproved`）。
 - 不要直接改 `ops/state.json`。所有字段变更走 `hamuna ops update asset`。
 - 不要为了"显得完整"虚构数据、截图、评论、播放量。

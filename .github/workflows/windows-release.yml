@@ -186,31 +186,6 @@ jobs:
       - name: Build frontend
         run: npm run build:web
 
-      # Sync the pinned agnes-video-25-mcp version from its pyproject.toml
-      # into the NSIS installer's `!define` placeholder (snapshot TODO #135).
-      # Single source of truth = hosted_mcps/agnes-video-25/pyproject.toml::
-      # version — the install-time wheel prefetch
-      # (Section HostedMcpPrefetch + hosted-mcp-prefetch.ps1) must match the
-      # pin in extended_buildin_mcp/mcp.json's `uvx --from` so the prefetched
-      # wheel is exactly what MCP spawns later resolve to. Drift is gated by
-      # the install-time smoke test (next step, assert 6/3).
-      - name: Sync agnes-video-25-mcp pin to installer.nsi
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $toml = Get-Content "hosted_mcps/agnes-video-25/pyproject.toml" -Raw
-          $ver = ($toml | Select-String -Pattern '(?m)^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-          if (-not $ver) { throw "could not parse version from pyproject.toml" }
-          Write-Host ">>> Pinned agnes-video-25-mcp version: $ver"
-          $path = "src-tauri/nsis/installer.nsi"
-          $content = Get-Content $path -Raw
-          $updated = $content -replace '(?m)^!define\s+AGNES_VIDEO_25_MCP_VERSION\s+"[^"]*"', "!define AGNES_VIDEO_25_MCP_VERSION `"$ver`""
-          if ($updated -eq $content) {
-            throw "no !define AGNES_VIDEO_25_MCP_VERSION placeholder found in $path — placeholder syntax may have drifted; check installer.nsi header"
-          }
-          Set-Content -Path $path -Value $updated -NoNewline
-          Write-Host ">>> Sed-injected AGNES_VIDEO_25_MCP_VERSION=$ver into installer.nsi"
-
       # ============================================================
       # 4. Tauri release build
       # ============================================================
@@ -356,48 +331,19 @@ jobs:
           # does not ship a uvx.exe, so this is what every MCP spawn that
           # wants `uvx` semantics actually runs against. If uv 0.12.x
           # (without the 0.11.33 pin) ever reaches an end user, THIS is
-          # the call that breaks. We stage AGNES_API_KEY to a dummy value
-          # so server start prints `--help` cleanly without hitting the
-          # real API — `uv tool run --from ... <cmd> --help` is the
+          # the call that breaks. `uv tool run --from ... --help` is the
           # canonical smoke for "uv tool run can resolve and bootstrap the
-          # wheel" without needing credentials or network egress.
+          # package" without needing credentials or network egress.
           $env:Path = (Split-Path $uvExe -Parent) + ";" + $env:Path
           $env:UV_INDEX_URL = "https://pypi.org/simple"
-          $env:AGNES_API_KEY = "smoke-test-dummy"
-          # Read pinned agnes-video-25-mcp version from pyproject.toml once
-          # so the uv `--from` smoke and the `pip show` pin check below
-          # agree (assert 5/3 was failing when they drifted — installer.nsi
-          # Section HostedMcpPrefetch now also installs this exact pin).
-          $expectedVer = (Get-Content "hosted_mcps/agnes-video-25/pyproject.toml" -Raw |
-            Select-String -Pattern '(?m)^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-          $smokeOut = & uv tool run --from agnes-video-25-mcp==$expectedVer agnes-video-25-mcp --help 2>&1
+          $smokeOut = & uv tool run --from pip pip --help 2>&1
           $smokeCode = $LASTEXITCODE
           if ($smokeCode -ne 0) {
             Write-Host "--- uv tool run --from smoke output ---"
             Write-Host $smokeOut
-            throw "[uv tool run --from agnes-video-25-mcp==$expectedVer agnes-video-25-mcp --help] exited $smokeCode — pin 0.11.33 may no longer be sufficient, or the 0.12.x --from rationale was never real"
+            throw "[uv tool run --from pip pip --help] exited $smokeCode — pin 0.11.33 may no longer be sufficient, or the 0.12.x --from rationale was never real"
           }
-          Write-Host ">>> uv tool run --from multimedia-creator MCP smoke OK"
-
-          # Assert 5/3 (TODO #135 — hosted-mcp-prefetch.ps1 ran and cached
-          # the wheel into per-user site-packages). If the install-time
-          # prefetch regressed (mirror chain drift, soft-fail swallowed a
-          # real install-time failure, version pin drifted from
-          # pyproject.toml), `pip show agnes-video-25-mcp` will not see the
-          # wheel, and the first user video request will fall through to
-          # the live PyPI fetch — exactly the slow path we're trying to
-          # avoid.
-          $pipShowAgnes = & $python -m pip show agnes-video-25-mcp 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            throw '`pip show agnes-video-25-mcp` failed (exit ' + $LASTEXITCODE + '): ' + $pipShowAgnes + ' — install-time Section HostedMcpPrefetch did not cache the wheel'
-          }
-          $agnesVer = ($pipShowAgnes | Select-String -Pattern '^Version:\s*(.+)$').Matches[0].Groups[1].Value
-          # Re-uses $expectedVer parsed above — single source of truth
-          # (pyproject.toml::version) so a drift only needs one edit.
-          if ($agnesVer -ne $expectedVer) {
-            throw 'agnes-video-25-mcp version pin mismatch: expected ' + $expectedVer + ' (from pyproject.toml), got ' + $agnesVer + ' — sync step or installer.nsi Section HostedMcpPrefetch are misaligned'
-          }
-          Write-Host ">>> pip-installed agnes-video-25-mcp = $agnesVer"
+          Write-Host ">>> uv tool run --from smoke OK"
 
           # Assert 6/3 (TODO #185 — bundled `nodejs/` must contain npx.cmd /
           # npm.cmd). These shims are how MCP servers spawned as `npx ...`

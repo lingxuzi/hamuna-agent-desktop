@@ -961,10 +961,60 @@ pub struct OpsHit {
     /// 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是它的保鲜期起点。
     #[serde(default)]
     pub sampled_at: String,
+    /// 内容形态：`image_text`（图文）/ `video`（视频），空串 = 未标。
+    #[serde(default)]
+    pub content_type: String,
+    /// 封面图 https 链接。只存 URL 不落像素文件（原图/原片版权拆完即删；图链过期前端回退占位）。
+    #[serde(default)]
+    pub cover_url: String,
+    /// 图文内页 https 图链。
+    #[serde(default)]
+    pub images: Vec<String>,
+    /// 图文拆解 · 封面图设计。
+    #[serde(default)]
+    pub cover_design: String,
+    /// 图文拆解 · 内容页设计（页序骨架）。
+    #[serde(default)]
+    pub page_design: String,
+    /// 图文拆解 · 文字内容。
+    #[serde(default)]
+    pub text_content: String,
+    /// 图文拆解 · 为何会抓住用户（留存 + 收藏/评论触发 + 可借/不可借）。
+    #[serde(default)]
+    pub why_it_works: String,
+    /// 视频拆解 · 镜头设计表（`video-storyboard` 校验通过的 storyboard.csv）。
+    #[serde(default)]
+    pub shots: Vec<OpsHitShot>,
+    /// 视频拆解 · 完整口播稿。
+    #[serde(default)]
+    pub voiceover: String,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
     pub updated_at: String,
+}
+
+/// 爆款视频的一个镜头。所有字段带 `#[serde(default)]`，因为 `--shot` 传进来的
+/// JSON 对象在 `merge_patch` 里只走整体反序列化、不会逐字段补默认值。
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpsHitShot {
+    #[serde(default)]
+    pub no: i64,
+    #[serde(default)]
+    pub start: String,
+    #[serde(default)]
+    pub end: String,
+    #[serde(default)]
+    pub duration: Option<f64>,
+    #[serde(default)]
+    pub shot_size: String,
+    #[serde(default)]
+    pub camera_move: String,
+    #[serde(default)]
+    pub visual: String,
+    #[serde(default)]
+    pub voice: String,
 }
 
 /// 一条**物料**：工作区里一个真实的原始文件（产品图、视频、竞品截图…）。
@@ -1068,9 +1118,15 @@ pub struct OpsRunSource {
     pub metric: String,
     /// 这条输入来自哪条对标账号（`benchmarks[].id`）。`None` = 不是对标来的。
     pub benchmark_id: Option<String>,
+    /// 这条输入来自本轮 `ops-signal` 扫的全网热榜（G173）。
+    ///
+    /// 不从 `url` / `kind` 推断：同一个作品链接既可能来自热榜也可能来自对标
+    /// 拆解。Agent 新建 run 时至少一条要标 `true`（见 `upsert_run` 第 4 道门）。
+    /// 旧数据没有这个字段，按 `false` 读。
+    pub hotlist: bool,
 }
 
-/// 反序列化中转：`kind` 不读，从 `url` 重算。
+/// 反序列化中转：`kind` 不读，从 `url` 重算；`hotlist` 是写者显式标的。
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawRunSource {
@@ -1081,6 +1137,8 @@ struct RawRunSource {
     metric: String,
     #[serde(default)]
     benchmark_id: Option<String>,
+    #[serde(default)]
+    hotlist: bool,
 }
 
 impl<'de> Deserialize<'de> for OpsRunSource {
@@ -1095,6 +1153,7 @@ impl<'de> Deserialize<'de> for OpsRunSource {
             title: raw.title,
             metric: raw.metric,
             benchmark_id: raw.benchmark_id,
+            hotlist: raw.hotlist,
         })
     }
 }
@@ -2218,7 +2277,7 @@ fn upsert_item_with_grant(
         OpsItemKind::Benchmark => upsert_benchmark(state, fields),
         OpsItemKind::Material => upsert_material(state, fields, actor),
         OpsItemKind::Sku => upsert_sku(state, fields),
-        OpsItemKind::Run => upsert_run(state, fields),
+        OpsItemKind::Run => upsert_run(state, fields, actor),
     })
 }
 
@@ -3708,6 +3767,12 @@ fn upsert_hit(
                 .to_string(),
         );
     }
+    hit.content_type = hit.content_type.trim().to_string();
+    if !hit.content_type.is_empty()
+        && !matches!(hit.content_type.as_str(), "image_text" | "video")
+    {
+        return Err("hit contentType must be image_text or video (or empty)".to_string());
+    }
     if hit.id.trim().is_empty() {
         hit.id = generate_id("hit");
     }
@@ -3986,7 +4051,7 @@ fn upsert_sku(
 ///
 /// `kind` 由 [`OpsRunSource`] 的反序列化从 `url` 重算，调用方传什么都会被丢弃。
 ///
-/// 新建（不是 update）还有三道门，和 `topic.angle` 一样落在 store 而不是只靠
+/// 新建（不是 update）还有四道门，和 `topic.angle` 一样落在 store 而不是只靠
 /// prompt：谁写都一样，CLI / 管理 API / 测试都逃不掉。
 ///
 /// 1. `goal` 与 `sampledAt` 非空 —— 一轮的价值是「当时要拿到什么」「看清输入的
@@ -3997,9 +4062,15 @@ fn upsert_sku(
 ///    叠出两条半成品轮次；现在由 store 拒绝，报错给出上一轮 id 和补写命令。
 /// 3. 只有会产出选题的轮次才该开 run —— 「这一轮会不会出选题」store 判不了，
 ///    仍靠 SOP 约束；这里只管字段完整性与不叠轮。
+/// 4. **Agent 新建的 run 至少要有一条热榜输入**（`hotlist: true`，G173）——
+///    `run-41ef0e50` 的 sources 有 5 条（链接抓取 + 对标），但一条热榜都没有，
+///    因为 `ops-topic` 把「没有热点简报不要自己扫热榜」当成了跳过 `ops-signal`
+///    的许可，全程没扫全网热点。人面板手加选题会经 `TopicForm` 开一条无
+///    sources 的 run（`OpsActor::User`），所以这道门只拦 Agent。
 fn upsert_run(
     state: &mut OpsState,
     patch: serde_json::Map<String, serde_json::Value>,
+    actor: OpsActor,
 ) -> Result<String, String> {
     let id = patch_id(&patch);
     let existing = id.as_deref().and_then(|id| state.runs.iter().find(|run| run.id == id));
@@ -4048,6 +4119,12 @@ fn upsert_run(
                     .to_string(),
             );
         }
+    }
+    if creating && actor != OpsActor::User && !run.sources.iter().any(|s| s.hotlist) {
+        return Err(
+            "[ops-store] a new run needs at least one hot-list input snapshot from this round's ops-signal scan (G173) — a round with no hot-list source means nobody scanned the web's hot lists, so the run's \"what I looked at\" timeline shows no heat at all. Run ops-signal first (interactive: browser; unattended: curl xxapi → 60s → newsnow, see ops-signal/references/hotlist-sources.md), then pass at least one --run-source with \"hotlist\": true, e.g. --run-source '{\"url\":\"https://www.douyin.com/hot/…\",\"title\":\"…\",\"metric\":\"…\",\"hotlist\":true}'."
+                .to_string(),
+        );
     }
     if creating {
         // 最近一条按 createdAt（与面板 `deriveRunViewList` 的 sampledAt 排序不同，
@@ -4228,7 +4305,46 @@ pub fn delete_item(
                 }
                 removed
             }
-            OpsItemKind::Run => remove_by_id(&mut state.runs, id, |r| r.id.as_str()),
+            OpsItemKind::Run => {
+                let removed = remove_by_id(&mut state.runs, id, |r| r.id.as_str());
+                if removed {
+                    // 轮次的产出靠 topic.run_id 反指，不在 run 上存 id 列表。
+                    // 删除轮次必须沿这条链把产出一起删掉，否则选题 / 素材 / 复盘
+                    // 会变成没主的历史孤儿；线索不是产出，只摘掉指向已删素材的引用。
+                    let mut dead_topics = std::collections::HashSet::new();
+                    state.topics.retain(|topic| {
+                        let dead = topic.run_id.as_deref() == Some(id);
+                        if dead {
+                            dead_topics.insert(topic.id.clone());
+                        }
+                        !dead
+                    });
+                    let mut dead_assets = std::collections::HashSet::new();
+                    state.assets.retain(|asset| {
+                        let dead = asset
+                            .topic_id
+                            .as_deref()
+                            .map(|topic_id| dead_topics.contains(topic_id))
+                            .unwrap_or(false);
+                        if dead {
+                            dead_assets.insert(asset.id.clone());
+                        }
+                        !dead
+                    });
+                    state.reviews.retain(|review| !dead_assets.contains(&review.asset_id));
+                    for clue in &mut state.clues {
+                        if clue
+                            .asset_id
+                            .as_deref()
+                            .map(|asset_id| dead_assets.contains(asset_id))
+                            .unwrap_or(false)
+                        {
+                            clue.asset_id = None;
+                        }
+                    }
+                }
+                removed
+            }
             OpsItemKind::Style => {
                 let matched = state.style.as_ref().map(|s| s.id == id).unwrap_or(false);
                 if matched {
@@ -5611,6 +5727,78 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
+    #[test]
+    fn hit_breakdown_fields_roundtrip_and_patch_keeps_untouched_fields() {
+        let ws = std::env::temp_dir().join(format!("hamuna-hit-breakdown-{}", std::process::id()));
+        let hit_patch = |extra: serde_json::Value| {
+            let mut map = serde_json::json!({
+                "platform": "douyin",
+                "benchmarkId": "benchmark-1a2b3c4d",
+                "workUrl": "https://www.douyin.com/video/901",
+            })
+            .as_object()
+            .cloned()
+            .expect("object");
+            for (k, v) in extra.as_object().expect("extra object") {
+                map.insert(k.clone(), v.clone());
+            }
+            map
+        };
+
+        let state = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: hit_patch(serde_json::json!({
+                    "contentType": "video",
+                    "coverUrl": "https://p3-sign.douyinpic.com/cover.jpeg",
+                    "shots": [{
+                        "no": 1, "start": "00:00:00.0", "end": "00:00:02.5", "duration": 2.5,
+                        "shotSize": "近景", "cameraMove": "固定", "visual": "手持折叠桌", "voice": "只带两件"
+                    }],
+                    "voiceover": "只带两件。其它都放下。",
+                })),
+            },
+            OpsActor::Agent,
+        )
+        .expect("video hit")
+        .0;
+        assert_eq!(state.hits[0].content_type, "video");
+        assert_eq!(state.hits[0].cover_url, "https://p3-sign.douyinpic.com/cover.jpeg");
+        assert_eq!(state.hits[0].shots.len(), 1);
+        assert_eq!(state.hits[0].shots[0].shot_size, "近景");
+        assert_eq!(state.hits[0].shots[0].duration, Some(2.5));
+        assert_eq!(state.hits[0].voiceover, "只带两件。其它都放下。");
+
+        // 只回写一张内页图：未传的 shots / voiceover / coverUrl 必须原样保留。
+        let state = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: hit_patch(serde_json::json!({ "images": ["https://img.example/p2.jpg"] })),
+            },
+            OpsActor::Agent,
+        )
+        .expect("patch")
+        .0;
+        assert_eq!(state.hits.len(), 1);
+        assert_eq!(state.hits[0].images, vec!["https://img.example/p2.jpg".to_string()]);
+        assert_eq!(state.hits[0].shots.len(), 1);
+        assert_eq!(state.hits[0].voiceover, "只带两件。其它都放下。");
+
+        let err = upsert_item_by(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Hit,
+                fields: hit_patch(serde_json::json!({ "contentType": "note" })),
+            },
+            OpsActor::Agent,
+        )
+        .expect_err("非法 contentType 必须被拒");
+        assert!(err.contains("contentType"), "报错点名 contentType：{}", err);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
     /// `autoRun` 蕴含形态授权，反过来不成立。
     #[test]
     fn auto_run_implies_the_form_grant_in_settings() {
@@ -5787,6 +5975,118 @@ mod tests {
     }
 
     #[test]
+    fn deleting_a_run_cascades_to_its_topics_assets_and_reviews() {
+        let ws = make_test_workspace("ops-delete-run-cascade");
+        let now = "2026-12-24T10:00:00";
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Run,
+                &serde_json::json!({
+                    "id": "r1", "goal": "找一条能做的角度", "sampledAt": now,
+                    "conclusion": "定了", "createdAt": now, "updatedAt": now,
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("run");
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Run,
+                &serde_json::json!({
+                    "id": "r2", "goal": "另一轮", "sampledAt": now,
+                    "conclusion": "定了", "createdAt": now, "updatedAt": now,
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("run2");
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Topic,
+                &serde_json::json!({
+                    "id": "t1", "title": "选题一", "angle": "角度一", "platform": "douyin",
+                    "runId": "r1", "status": "produced",
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("topic1");
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Topic,
+                &serde_json::json!({
+                    "id": "t2", "title": "选题二", "angle": "角度二", "platform": "douyin",
+                    "runId": "r2", "status": "idea",
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("topic2");
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Asset,
+                &serde_json::json!({
+                    "id": "a1", "topicId": "t1", "title": "素材一", "platform": "douyin",
+                    "status": "draft",
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("asset1");
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Asset,
+                &serde_json::json!({
+                    "id": "a2", "topicId": "t2", "title": "素材二", "platform": "douyin",
+                    "status": "draft",
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("asset2");
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Review,
+                &serde_json::json!({
+                    "id": "rv1", "assetId": "a1", "platform": "douyin",
+                    "publishedAt": now, "metrics": { "views": 10, "likes": 1, "comments": 0, "shares": 0, "saves": 0 },
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("review1");
+        upsert_item_by(
+            &ws,
+            upsert(
+                OpsItemKind::Review,
+                &serde_json::json!({
+                    "id": "rv2", "assetId": "a2", "platform": "douyin",
+                    "publishedAt": now, "metrics": { "views": 5, "likes": 0, "comments": 0, "shares": 0, "saves": 0 },
+                }),
+            ),
+            OpsActor::User,
+        )
+        .expect("review2");
+
+        let state = delete_item(&ws, OpsItemKind::Run, "r1").expect("delete run");
+        assert_eq!(state.runs.len(), 1);
+        assert_eq!(state.topics.len(), 1);
+        assert_eq!(state.topics[0].id, "t2");
+        assert_eq!(state.assets.len(), 1);
+        assert_eq!(state.assets[0].id, "a2");
+        assert_eq!(state.reviews.len(), 1);
+        assert_eq!(state.reviews[0].id, "rv2");
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
     fn deleting_a_missing_record_reports_error() {
         let ws = make_test_workspace("ops-delete-missing");
         let err = delete_item(&ws, OpsItemKind::Topic, "nope").expect_err("should fail");
@@ -5909,7 +6209,7 @@ mod tests {
                 "sampledAt": "2026-12-16T09:00:00+08:00",
                 "sources": [
                     { "url": "https://www.douyin.com/user/MS4wLjABAAAA", "kind": "work", "title": "菌彩" },
-                    { "url": "https://www.douyin.com/video/7300000000000000000", "title": "翻车" }
+                    { "url": "https://www.douyin.com/video/7300000000000000000", "title": "翻车", "hotlist": true }
                 ]
             })),
         )
@@ -5921,6 +6221,49 @@ mod tests {
         assert_eq!(run.sources[0].title, "菌彩");
         assert_eq!(run.sources[0].metric, "");
         assert_eq!(run.sources[0].benchmark_id, None);
+        // hotlist 是写者显式标的，不从 URL 推；旧数据不带这个字段 → false。
+        assert!(!run.sources[0].hotlist);
+        assert!(run.sources[1].hotlist);
+    }
+
+    #[test]
+    fn agent_run_requires_a_hot_list_source_but_a_user_run_does_not() {
+        // G173：`run-41ef0e50` 有 5 条 sources 却一条热榜都没有 —— 因为全程没扫
+        // 全网热点。Agent 新建的 run 至少一条 `hotlist: true`；人面板手加选题
+        // 会经 TopicForm 开一条无 sources 的 run，User actor 不受约束。
+        let ws = make_test_workspace("ops-run-hotlist-gate");
+        let base = |sources: serde_json::Value| {
+            run_upsert(serde_json::json!({
+                "goal": "找角度",
+                "sampledAt": "2026-12-16T09:00:00+08:00",
+                "sources": sources,
+            }))
+        };
+
+        let err = upsert_item(&ws, base(serde_json::json!([]))).expect_err("Agent 无热榜必须被拒");
+        assert!(err.contains("hot-list"), "unexpected error: {}", err);
+        assert!(err.contains("hotlist"), "error should tell the writer the field: {}", err);
+
+        let err = upsert_item(
+            &ws,
+            base(serde_json::json!([{ "url": "https://www.douyin.com/video/1", "hotlist": false }])),
+        )
+        .expect_err("Agent 只有非热榜条目必须被拒");
+        assert!(err.contains("hot-list"), "unexpected error: {}", err);
+
+        upsert_item(
+            &ws,
+            base(serde_json::json!([{ "url": "https://www.douyin.com/hot/1", "title": "上榜", "hotlist": true }])),
+        )
+        .expect("Agent 带热榜条目放行");
+
+        // 下一轮：User actor 无 sources 也放行（先收尾上一轮）。
+        let prev = read_state(&ws).expect("read").runs[0].id.clone();
+        upsert_item(&ws, run_upsert(serde_json::json!({ "id": prev, "conclusion": "定了" })))
+            .expect("close");
+        upsert_item_by(&ws, base(serde_json::json!([])), OpsActor::User)
+            .expect("User 手开无 sources 的轮次放行");
+        let _ = fs::remove_dir_all(&ws);
     }
 
     #[test]
@@ -5945,7 +6288,7 @@ mod tests {
         let ws = make_test_workspace("ops-run-source-cap");
         let make = |n: usize| -> serde_json::Value {
             let sources: Vec<_> = (0..n)
-                .map(|i| serde_json::json!({ "url": format!("https://www.douyin.com/hot/{}", i) }))
+                .map(|i| serde_json::json!({ "url": format!("https://www.douyin.com/hot/{}", i), "hotlist": i == 0 }))
                 .collect();
             serde_json::json!({ "goal": "cap", "sampledAt": "2026-12-16T09:00:00+08:00", "sources": sources })
         };
@@ -5965,13 +6308,13 @@ mod tests {
         // 空平台 = 通盘扫，合法。
         upsert_item(
             &ws,
-            run_upsert(serde_json::json!({ "goal": "通盘", "sampledAt": "2026-12-16T09:00:00+08:00" })),
+            run_upsert(serde_json::json!({ "goal": "通盘", "sampledAt": "2026-12-16T09:00:00+08:00", "sources": [{ "url": "https://www.douyin.com/hot/1", "hotlist": true }] })),
         )
         .expect("platformless run");
 
         let err = upsert_item(
             &ws,
-            run_upsert(serde_json::json!({ "goal": "x", "sampledAt": "2026-12-16T09:00:00+08:00", "platform": "抖音" })),
+            run_upsert(serde_json::json!({ "goal": "x", "sampledAt": "2026-12-16T09:00:00+08:00", "platform": "抖音", "sources": [{ "url": "https://www.douyin.com/hot/1", "hotlist": true }] })),
         )
         .expect_err("中文平台名必须被拒");
         assert!(err.contains("Unknown platform"), "unexpected error: {}", err);
@@ -5994,7 +6337,7 @@ mod tests {
         // 显式写空串也不行 —— 必填 = 不能空。update 把必填清回去同样要被拒。
         let (_, id) = upsert_item(
             &ws,
-            run_upsert(serde_json::json!({ "goal": "找角度", "sampledAt": "2026-12-16T09:00:00+08:00" })),
+            run_upsert(serde_json::json!({ "goal": "找角度", "sampledAt": "2026-12-16T09:00:00+08:00", "sources": [{ "url": "https://www.douyin.com/hot/1", "hotlist": true }] })),
         )
         .expect("valid run");
         let err = upsert_item(
@@ -6009,11 +6352,13 @@ mod tests {
     #[test]
     fn new_run_is_rejected_while_previous_run_is_unfinished() {
         let ws = make_test_workspace("ops-run-unfinished-gate");
+        let hot = || serde_json::json!([{ "url": "https://www.douyin.com/hot/1", "hotlist": true }]);
         let (_, first) = upsert_item(
             &ws,
             run_upsert(serde_json::json!({
                 "goal": "找角度",
                 "sampledAt": "2026-12-16T09:00:00+08:00",
+                "sources": hot(),
             })),
         )
         .expect("first run");
@@ -6023,6 +6368,7 @@ mod tests {
             run_upsert(serde_json::json!({
                 "goal": "第二轮",
                 "sampledAt": "2026-12-17T09:00:00+08:00",
+                "sources": hot(),
             })),
         )
         .expect_err("上一轮没收尾必须被拒");
@@ -6041,6 +6387,7 @@ mod tests {
             run_upsert(serde_json::json!({
                 "goal": "第二轮",
                 "sampledAt": "2026-12-17T09:00:00+08:00",
+                "sources": hot(),
             })),
         )
         .expect("second run allowed after previous is closed");
@@ -6067,6 +6414,7 @@ mod tests {
             run_upsert(serde_json::json!({
                 "goal": "第三轮",
                 "sampledAt": "2026-12-18T09:00:00+08:00",
+                "sources": hot(),
             })),
         )
         .expect("third run allowed after blockedOn is written");
@@ -6079,7 +6427,7 @@ mod tests {
         let ws = make_test_workspace("ops-topic-run-id");
         let (_, run_id) = upsert_item(
             &ws,
-            run_upsert(serde_json::json!({ "goal": "找角度", "sampledAt": "2026-12-16T09:00:00+08:00" })),
+            run_upsert(serde_json::json!({ "goal": "找角度", "sampledAt": "2026-12-16T09:00:00+08:00", "sources": [{ "url": "https://www.douyin.com/hot/1", "hotlist": true }] })),
         )
         .expect("run");
 

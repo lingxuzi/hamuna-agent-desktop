@@ -221,12 +221,13 @@ hamuna browser net --match "comment/list/select"
 页面上另有一条 `GET /aweme/v1/creator/comment/info?aid=2906`（95 字节），是评论总数之类的
 汇总，不是评论正文。
 
-### 曝光量（`--impressions`）：单作品这一层还没有端点
+### 曝光量（`--impressions`）：抖音单作品这一层还没有端点
 
 曝光量是「平台把这条推给了多少次」，和 `--views`（点了多少次进来看）是两个口径。
 复盘靠两者之比（点击率）把三种情况分开：没给量、给了量没人点、点了没看完。
 
-**这份清单里没有任何一个端点确认给过单作品的曝光量。** 账号级的
+**抖音这份清单里没有任何一个端点确认给过单作品的曝光量**（小红书有，见下方「小红书 · 内容分析」的
+`imp_count` → `--impressions`）。账号级的
 `overview/dashboard` 是日指标（见上一节），不是单作品的；`work_list` 的
 `items[].metrics` 里也没有曝光字段。
 
@@ -302,8 +303,8 @@ hamuna browser net --match '<端点关键字>'
 - 端点 B：`GET /api/galaxy/v2/creator/note/user/posted?tab=0&page=<N>`
 - 状态：**实测 2026-12-14**
 
-笔记：`view_count`→`--views`、`likes`→`--likes`、`comments_count`→`--comments`、
-`collected_count`→`--saves`、`shared_count`→`--shares`。
+笔记：`view_count`（**小红书叫「观看数」，不是播放量**）→`--views`、`likes`→`--likes`、
+`comments_count`→`--comments`、`collected_count`→`--saves`、`shared_count`→`--shares`。
 
 ⚠️ 需 `x-s` / `x-t` 签名头，由页面自带的 `window._webmsxyw` 生成。
 我们**不实现签名**，只读页面已经发出的那份。
@@ -332,10 +333,18 @@ hamuna browser net --match '<端点关键字>'
 
 **端点 B 的字段映射（`data.note_infos[]`）**：
 
+> **小红书术语（硬口径）**：`imp_count` 是**曝光数**（平台把这条推出去多少次），
+> `read_count` 是**观看数**（不是播放量）。录复盘时 `--impressions` 只能填 `imp_count`、
+> `--views` 只能填 `read_count`，两者不许互换，也不许把曝光数当「总播放」。
+> **数值只能从 `browser net` 读到的接口 JSON 里取**；不许用 `browser eval` / `browser read`
+> 抠页面表格（DOM 表头顺序是 `曝光 | 观看 | 封面点击率 | 点赞 | 评论 | 收藏 | 涨粉 | 分享 | 人均观看时长 | 弹幕`，
+> 涨粉在分享**前** —— 2026-12-24 就因抠 DOM 把涨粉/分享读反，还编出了接口里不存在的 4123/1837）。
+> 没读到就留空，不许编造或用旧记忆补。
+
 | 字段 | 对应复盘字段 | 口径 |
 |---|---|---|
-| `imp_count` | `--impressions` | **曝光量**（平台把这条推出去多少次） |
-| `read_count` | `--views` | 阅读 / 观看数（小红书是观看数，不是播放） |
+| `imp_count` | `--impressions` | **曝光数**（平台把这条推出去多少次） |
+| `read_count` | `--views` | **观看数**（不是播放量） |
 | `like_count` | `--likes` | |
 | `fav_count` | `--saves` | 收藏 |
 | `comment_count` | `--comments` | |

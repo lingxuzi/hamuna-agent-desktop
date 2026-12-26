@@ -211,9 +211,8 @@ pub fn start_tab_sidecar<R: Runtime>(
     // Python skills and the uv/uvx-backed extended_buildin_mcp entries.
     //
     // uv used to be pointed at Tsinghua here, but that mirror answered 403
-    // for the project's own `agnes-video-25-mcp` (and for a control package
-    // alongside it), so a `uv tool run` MCP failed to resolve its dependency
-    // at all. Aliyun serves both, and matches PIP_INDEX_URL.
+    // for some Python packages so a `uv tool run` MCP failed to resolve its
+    // dependency at all. Aliyun serves them and matches PIP_INDEX_URL.
     //
     // Cross-platform: same env reaches Sidecar on macOS/Linux so Homebrew
     // / apt pip installs also go through the mirror. Env-level injection

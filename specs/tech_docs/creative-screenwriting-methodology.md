@@ -297,7 +297,6 @@ XiaoLuo 短剧结构强调：**0-10s 视觉钩子**——用异常画面、未�
 ### 9.2 与 XiaoLuo 原文的差异（不复制部分）
 
 - ❌ 工作区文件 IO 不复制（XiaoLuo 不知道 `cmd_workspace_*`）
-- ❌ multimedia-creator MCP 不复制（XiaoLuo 不知道 `mcp__multimedia-creator__agnes25_*`）
 - ❌ 12 T 模板 / 11 项 gate / retry 铁律 不复制（XiaoLuo 不知道）
 - ❌ "世界观 / 奇幻 / 科幻"专门设计 不复制（本方法论不覆盖长篇设定）
 - ❌ "对接现实品牌 / 代言人 / 市场数据"红线不复制（CLAUDE.md 红线 + 法律红线已覆盖）

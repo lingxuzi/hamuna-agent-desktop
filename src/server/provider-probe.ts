@@ -72,6 +72,7 @@ export function parseProviderError(errorText: string, originalText?: string): Ve
     lower.includes('402') || lower.includes('payment required')
     || lower.includes('insufficient') || lower.includes('quota')
     || lower.includes('balance') || lower.includes('欠费') || lower.includes('余额')
+    || lower.includes('good standing') || lower.includes('overdue')
   ) {
     return { error: '余额不足或账户欠费，请检查供应商账户', detail: raw };
   } else if (lower.includes('rate limit') || lower.includes('429')) {
@@ -178,6 +179,8 @@ export interface FailureDetailContext {
   weakBridgeError?: string;
   /** Anthropic diagnostic-probe summary (non-authoritative). */
   diagnostic?: string;
+  /** OpenAI Layer-1 pre-probe summary (authoritative when it returned a body). */
+  preProbe?: string;
 }
 
 /**
@@ -205,6 +208,7 @@ export function composeVerifyFailureDetail(ctx: FailureDetailContext): string {
     lines.push(`bridge(可能相关, 未确认归属): ${ctx.weakBridgeError.slice(0, 300)}`);
   }
   if (ctx.diagnostic) lines.push(`诊断探测: ${ctx.diagnostic}`);
+  if (ctx.preProbe) lines.push(`预探测: ${ctx.preProbe}`);
   return lines.join('\n');
 }
 

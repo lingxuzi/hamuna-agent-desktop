@@ -34,7 +34,8 @@
 **Agent 写台账的两道自检闸在 store 里，不是 prompt 自觉。** 人在面板操作不受约束；存量不回溯。新建选题必带 `--selfcheck-file`（五道硬门 + 反常识四项 + 同质取证 + 自我批判）；首次置素材 `ready` 必带 `plan.json` 的 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含 `platformSpec`）。细节见手册。
 
 - 提前自检：`node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic|plan|ready --file <json>`（0 放行 / 7 拦 / 2 用法错）。
-- **去 AI 味门只能用 `Skill` 工具真跑 `shuorenhua`**（`{"skill": "shuorenhua"}`，没有 CLI）；失败就停在 `draft` 记 `fail`，**不许手工改稿冒充**。活人感层见 `ops-produce/references/ai-flavor-gate.md`「活人感层（G151）」。
+- **文案 / 剧本由 subagent 写盘（G167）**：`copy.md` 与 `plan.json` 文案字段及 `compliance.plan` / `selfCheck.plan` 由 `sino-copywriter` 写，剧本/分镜/prompt 由 `sino-scriptwriter` 写（前台同步调用，禁后台与 worktree）；主 Agent 只跑 `verify-copy-sync.mjs` + `selfcheck.mjs` / `compliance-check.mjs` / `content-guard.mjs` 复核，`problems` 发回 subagent 改，不在主上下文代写或手填分数。`selfCheck.ready` 仍在成品出来后按真实测量写。
+- **去 AI 味门按 `liveness.md` 活人感规则直接重写并自评五维分数**（不调外部改稿 skill）：总分 ≥45 且活人感 `scores[3]` ≥8，3 轮不过停在 `draft` 记 `fail`。写法与正反例见 `ops-produce/references/liveness.md` 与 `ai-flavor-gate.md`「活人感层（G151）」。
 - **时间不许编**（带时区、不超前 5 分钟、`ready.checkedAt` ≤24h）；**上下文压缩 / 换会话接手后以磁盘为准**：文件不在就从没写过，在当前稿上真重跑。
 - **3 轮还不过就停**（写 `fail` 停 `draft`）。
 
@@ -65,7 +66,7 @@
 - 线索离开 `new`（`qualified` / `archived`）归人，**Agent 只停 `new`**；`--content` 留原文不改写；`origin: benchmark` 必带 `--benchmark-id`，只留 3 天；`--intent` 判不出填 `other`。
 - 对标账号**先确认自己当前粉丝数 F**（不估算、不拿复盘 `metrics.followers` 顶替），候选区间与起飞趋势判据见手册；`--source agent` 要用户点头才写；`reference` 不许当模板。
 - 对标爆款 `hits`（天然键 `(platform, workUrl)`）是对标作品的一条观测、不是我们的选题；门槛读 `hamuna ops settings --json` 的 `viralThreshold`，不写死；**读不到的互动数不填、不填 0**。
-- **采集边界**：登录态只读自己后台与公开榜；**只读不互动** —— 回评论、私信、加好友、关注别人、给别人的内容点赞收藏一律留给用户，**唯一例外是自己账号刚发布的那一条**；**别人的内容永远不点赞不收藏**，自己更早的作品也不补。对标号公开评论只用于找获客线索（不进选题 / rules），**永远不发一个字**；只对 `loginState === 'success'` 的平台采集。
+- **采集边界**：登录态只读自己后台与公开榜；**只读不互动** —— 回评论、私信、加好友、关注别人、给别人的内容点赞收藏一律留给用户，**唯一例外是自己账号刚发布的那一条**；**别人的内容永远不点赞不收藏**，自己更早的作品也不补。评论可用于获客线索（`origin: benchmark`，3 天）和需求证据 / `comment_demand_insight` 候选（须具体评论摘录 + 评论链接或 id + 取数时刻 + 至少两条不同评论者 + 意图类型；自己作品评论区反复出现的具体问题同样可摘录作需求门证据）；评论正文不做内容拆解、不进 `rules`、不拿做爆款归因；**永远不发一个字**；只对 `loginState === 'success'` 的平台采集。
 - **采集完就关浏览器**：任务结束前最后一条命令 `hamuna browser close`（发布回读期间除外）；`kept` 挡住就原样报用户，不许说成已关闭。
 - 完整命令表、对标档位、采集边界、自己刚发布作品的消费与互动流程见手册。
 

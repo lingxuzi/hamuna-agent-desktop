@@ -106,6 +106,11 @@ hamuna ops update material --path ops/materials/1.jpg --note "折叠桌正面，
 
 一次问完，不要一个文件一轮。
 
+## 素材库零件（碎片 / 收藏 / 商品卡 / 店铺卡）
+
+`ops/library/` 是耐久零件目录，不是 `ops/materials/` 的子目录（物料目录仍是平的）：
+拆解碎片 `ops/library/fragments/<platform>-<workId>/`、生成记录收藏 `ops/library/collected/`、店铺卡 `ops/library/shop-cards/`；商品卡用现有 **SKU** 的 `images` + `texts` 固定字段承载，不新增字段。格式与边界见 `references/library-parts.md`。
+
 ## 不要做
 
 - **不要建 `asset`。** 物料不是成品：没有 `form`、没有 `progress`、没有状态。素材由

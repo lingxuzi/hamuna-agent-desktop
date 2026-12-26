@@ -39,9 +39,7 @@ import {
   withManagedCodexProviderCatalog,
   XAI_SUBSCRIPTION_API_BASE_URL,
   XAI_SUBSCRIPTION_PROVIDER_ID,
-  NXGD_PROVIDER_ID,
 } from '../../shared/config-types';
-import { getNxgdApiKeySync } from '../nxgd-auth';
 import { isRuntimeBackedProvider, managedCodexProviderPermissionToRuntimePermission } from '../../shared/providerExecution';
 import type { AgentConfig, ChannelConfig } from '../../shared/types/agent';
 import {
@@ -886,14 +884,12 @@ export function resolveSubscriptionAuthKind(
  * - `runtime-managed` 不在列：那属于外部运行时（Codex / Claude Code）。
  *
  * 这份清单过去在 `builtin-adapter.providerEnvForRouteRequest` 和
- * `materializeProviderRouteEnv` 两处各硬编码一份。加入第三种方式
- * `host-managed-auto-register`（广电）时只改了 `resolveProviderEnv` 的
- * 物化分支，两份白名单都漏了它，于是 nxgd 在 builtin 下被 409 挡在门外、
- * 一个 token 也流不出来。集中到这里，避免下一种认证方式重蹈覆辙。
+ * `materializeProviderRouteEnv` 两处各硬编码一份，新增认证方式时容易漏改
+ * 其中一处。集中到这里，避免下一种认证方式重蹈覆辙。
  */
 export const BUILTIN_MATERIALIZABLE_AUTH_KINDS: ReadonlySet<
   SubscriptionAuthPolicy['kind'] | undefined
-> = new Set(['host-managed-oauth', 'host-managed-auto-register']);
+> = new Set(['host-managed-oauth']);
 
 /**
  * Resolve provider environment from providerId by looking up the real provider definition
@@ -914,32 +910,14 @@ export function resolveProviderEnv(
 
   // Anthropic subscription remains SDK-native. Grok subscription is builtin
   // too, but its OAuth grant is owned by Rust and referenced here without a
-  // bearer so the Bridge can resolve it per request. 广电 (nxgd) is
-  // host-managed but its bearer comes from a server-side auto-register flow,
-  // not the OAuth grant path — handled by the dedicated branch below.
+  // bearer so the Bridge can resolve it per request.
   const subscriptionAuth = provider.subscriptionAuth as SubscriptionAuthPolicy | undefined;
   const subscriptionAuthKind = provider.type === 'subscription'
     ? subscriptionAuth?.kind
     : undefined;
   const isManagedOauth = subscriptionAuthKind === 'host-managed-oauth';
-  const isAutoRegister = subscriptionAuthKind === 'host-managed-auto-register';
-  if (provider.type === 'subscription' && !isManagedOauth && !isAutoRegister) return undefined;
+  if (provider.type === 'subscription' && !isManagedOauth) return undefined;
   if (isManagedOauth && providerId !== XAI_SUBSCRIPTION_PROVIDER_ID) return undefined;
-
-  // 广电：机器码驱动的自动注册；apiKey 由 server 端 nxgd-auth.ts 模块管理。
-  // 启动时已 preload 到 module-level 缓存（见 preloadNxgdAuth），sync 读即可。
-  if (isAutoRegister && providerId === NXGD_PROVIDER_ID) {
-    const nxgdKey = getNxgdApiKeySync();
-    if (!nxgdKey) return undefined;
-    const providerConfig = (provider.config ?? {}) as Record<string, unknown>;
-    return {
-      providerId,
-      providerName: typeof provider.name === 'string' ? provider.name : providerId,
-      baseUrl: providerConfig.baseUrl ? String(providerConfig.baseUrl) : undefined,
-      apiKey: nxgdKey,
-      authType: 'api_key',
-    };
-  }
 
   // Get API key from config. PRD 0.2.9 — also reject whitespace-only keys
   // (Codex review): a value like `"  "` is truthy and would silently be

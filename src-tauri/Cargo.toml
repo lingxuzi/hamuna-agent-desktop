@@ -1,6 +1,6 @@
 [package]
 name = "hamuna"
-version = "1.0.120"
+version = "1.0.121"
 description = "HamunaAgent - Desktop Claude Code for everyone"
 authors = ["HamunaAgent Team <hamuna.io@gmail.com>"]
 license = "Apache-2.0"
@@ -89,8 +89,6 @@ tantivy = "0.22"
 tantivy-jieba = "0.11"
 notify-debouncer-full = "0.6"
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
-# 硬件指纹第二因子：网卡 MAC 地址（en0 / 第一块物理网卡），OS 重装不变
-mac_address = "1.1"
 trash = "5.2.3"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 sha2 = "0.10"
@@ -115,6 +113,10 @@ nix = { version = "0.29", default-features = false, features = ["signal"] }
 # pulls in — no new lock entry, no new system library.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.18", features = ["v3_24"] }
+# Linux-only: `WebViewExt::terminate_web_process()` on browser tab close
+# (see browser.rs `close_webview_now`). Same crate version (2.0.2) and
+# feature set as wry 0.55.1 locks — no new lock entry, no new system library.
+webkit2gtk = { version = "2.0", features = ["v2_38"] }
 
 # macOS-only: runtime workaround for AppKit function-key private-use text
 # leaking from WKWebView arrow-key handling into focused text controls.
@@ -192,6 +194,11 @@ junction = "1.0"
 # the callback ourselves while still sharing the version locked in the dep
 # graph (notify-rust pulls 0.7.x transitively).
 tauri-winrt-notification = "0.7"
+# Engine-level mute for the embedded browser / collector webviews
+# (`browser.rs::apply_webview_mute`): `ICoreWebView2_8::SetIsMuted`.
+# Both crates are already in Cargo.lock via tauri/wry — no new compile units.
+webview2-com = "0.38"
+windows-core = "0.61"
 
 [build]
 jobs = 8

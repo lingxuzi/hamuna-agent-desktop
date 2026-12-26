@@ -125,6 +125,8 @@ export interface OpsReviewRow {
   ctrPct: number | null;
   views: number;
   completionRate: number | null;
+  /** 互动率（%）=（赞 + 评 + 转 + 藏）÷ 播放，一位小数；播放为 0 时 null。 */
+  interactionRatePct: number | null;
   followers: number;
   /** 一条观众原话（复盘时留的评论样本）。空 = 没留样。 */
   commentSample: string;
@@ -226,11 +228,44 @@ export const OPS_TREND_DAYS = 15;
 /** 建议卡最多放几条规则：新鲜的和过期的共用这三个名额。 */
 const ADVICE_SLOTS = 3;
 
+/** 复盘页「分平台表现」的一张平台卡：只按该平台最新复盘聚合，口径与全局一致。 */
+export interface OpsReviewPlatform {
+  platform: SocialPlatformId;
+  /** 该平台的复盘条数（每条素材只取最新一次）。 */
+  count: number;
+  views: number;
+  /** 占全部复盘播放的比例（0–100，一位小数）。 */
+  sharePct: number;
+  /** 互动率（%）=（赞 + 评 + 转 + 藏）÷ 播放，一位小数；播放为 0 时 null。 */
+  interactionRatePct: number | null;
+  /** 平均完播率（0–1，只对有值的取平均）；平台都没给时 null。 */
+  completionRate: number | null;
+  followers: number;
+  /** 该平台播放最高的一条。 */
+  best: OpsReviewRow;
+  /** 该平台播放前 5 条（点平台卡筛选时排行列表用）。 */
+  top: OpsReviewRow[];
+  /** 该平台近 `OPS_TREND_DAYS` 天按发布日聚合的播放量。 */
+  series: OpsTrendPoint[];
+}
+
+/** 跨平台互动率高/低对照；只有一个有互动率的平台时 high 与 low 相同。 */
+export interface OpsReviewPlatformInsight {
+  high: SocialPlatformId;
+  low: SocialPlatformId;
+  highPct: number;
+  lowPct: number;
+}
+
 export interface OpsReviewView {
   domain: 'review';
   metrics: OpsMetric[];
   lead: { published: number; totalViews: number; bestId: string | null };
   pool: OpsReviewRow[];
+  /** 按 `SOCIAL_PLATFORMS` 顺序，只含至少有 1 条复盘的平台。 */
+  platforms: OpsReviewPlatform[];
+  /** 有互动率的平台不足 2 个时只给那 1 个（high === low）；一个都没有时 null。 */
+  platformInsight: OpsReviewPlatformInsight | null;
   dist: OpsDistBar[];
   /**
    * 近 `OPS_TREND_DAYS` 天按发布日聚合的播放量，缺数据的日子补 0。
@@ -957,6 +992,9 @@ function isLaterReview(a: OpsReview, b: OpsReview): boolean {
 export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
   // 每条素材只算最新那次采样 —— 见 `latestReviewsByAsset` 的注释。
   const reviews = latestReviewsByAsset(state.reviews);
+  // 全部复盘都来自小红书时，这个聚合数是「总观看」不是「总播放」——
+  // 小红书叫观看数（read_count）。混合平台保持中性的「总播放」。
+  const allXhs = reviews.length > 0 && reviews.every((r) => r.platform === 'xiaohongshu');
   const totalViews = reviews.reduce((sum, r) => sum + r.metrics.views, 0);
   const totalInteractions = reviews.reduce(
     (sum, r) => sum + r.metrics.likes + r.metrics.comments + r.metrics.shares + r.metrics.saves,
@@ -973,26 +1011,36 @@ export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
   const titleOf = (review: OpsReview): string =>
     state.assets.find((a) => a.id === review.assetId)?.title ?? '';
 
+  const toRow = (r: OpsReview): OpsReviewRow => ({
+    reviewId: r.id,
+    assetId: r.assetId,
+    title: titleOf(r),
+    platform: r.platform,
+    impressions: r.metrics.impressions,
+    // 曝光为 null / 0 时不给 0%：0% 读起来像「一个都没点」，而事实是
+    // 「没有曝光数，比值算不出来」。和 `completionRate` 的约定一致。
+    ctrPct:
+      r.metrics.impressions != null && r.metrics.impressions > 0
+        ? (r.metrics.views / r.metrics.impressions) * 100
+        : null,
+    views: r.metrics.views,
+    completionRate: r.metrics.completionRate,
+    interactionRatePct:
+      r.metrics.views > 0
+        ? Math.round(
+            ((r.metrics.likes + r.metrics.comments + r.metrics.shares + r.metrics.saves) /
+              r.metrics.views) *
+              1000,
+          ) / 10
+        : null,
+    followers: r.metrics.followers,
+    commentSample: r.commentSample ?? '',
+  });
+
   const pool: OpsReviewRow[] = [...reviews]
     .sort((a, b) => b.metrics.views - a.metrics.views)
     .slice(0, 5)
-    .map((r) => ({
-      reviewId: r.id,
-      assetId: r.assetId,
-      title: titleOf(r),
-      platform: r.platform,
-      impressions: r.metrics.impressions,
-      // 曝光为 null / 0 时不给 0%：0% 读起来像「一个都没点」，而事实是
-      // 「没有曝光数，比值算不出来」。和 `completionRate` 的约定一致。
-      ctrPct:
-        r.metrics.impressions != null && r.metrics.impressions > 0
-          ? (r.metrics.views / r.metrics.impressions) * 100
-          : null,
-      views: r.metrics.views,
-      completionRate: r.metrics.completionRate,
-      followers: r.metrics.followers,
-      commentSample: r.commentSample ?? '',
-    }));
+    .map(toRow);
 
   const ranked = [...reviews].sort((a, b) => b.metrics.views - a.metrics.views);
   const top = ranked[0] ?? null;
@@ -1009,18 +1057,67 @@ export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
     .sort((a, b) => a.getTime() - b.getTime());
   const latest = publishedDates[publishedDates.length - 1] ?? null;
 
-  const byDay = new Map<string, number>();
-  for (const r of reviews) {
-    const published = parseDate(r.publishedAt);
-    if (!published) continue;
-    const key = localDateKey(published);
-    byDay.set(key, (byDay.get(key) ?? 0) + r.metrics.views);
+  const buildTrendSeries = (list: OpsReview[]): OpsTrendPoint[] => {
+    const byDay = new Map<string, number>();
+    for (const r of list) {
+      const published = parseDate(r.publishedAt);
+      if (!published) continue;
+      const key = localDateKey(published);
+      byDay.set(key, (byDay.get(key) ?? 0) + r.metrics.views);
+    }
+    const points: OpsTrendPoint[] = [];
+    for (let i = OPS_TREND_DAYS - 1; i >= 0; i -= 1) {
+      const key = localDateKey(addDays(startOfLocalDay(now), -i));
+      points.push({ date: key, views: byDay.get(key) ?? 0 });
+    }
+    return points;
+  };
+  const series = buildTrendSeries(reviews);
+
+  // 分平台聚合：平台顺序跟注册表走（卡片位置不随数据抖动），空平台不占卡。
+  const platforms: OpsReviewPlatform[] = [];
+  for (const spec of SOCIAL_PLATFORMS) {
+    const list = reviews.filter((r) => r.platform === spec.id);
+    if (list.length === 0) continue;
+    const sorted = [...list].sort((a, b) => b.metrics.views - a.metrics.views);
+    const views = list.reduce((sum, r) => sum + r.metrics.views, 0);
+    const interactions = list.reduce(
+      (sum, r) => sum + r.metrics.likes + r.metrics.comments + r.metrics.shares + r.metrics.saves,
+      0,
+    );
+    const platRates = list
+      .map((r) => r.metrics.completionRate)
+      .filter((r): r is number => typeof r === 'number' && Number.isFinite(r));
+    platforms.push({
+      platform: spec.id,
+      count: list.length,
+      views,
+      sharePct: totalViews > 0 ? Math.round((views / totalViews) * 1000) / 10 : 0,
+      interactionRatePct:
+        views > 0 ? Math.round((interactions / views) * 1000) / 10 : null,
+      completionRate:
+        platRates.length > 0 ? platRates.reduce((sum, r) => sum + r, 0) / platRates.length : null,
+      followers: list.reduce((sum, r) => sum + (r.metrics.followers || 0), 0),
+      best: toRow(sorted[0]),
+      top: sorted.slice(0, 5).map(toRow),
+      series: buildTrendSeries(list),
+    });
   }
-  const series: OpsTrendPoint[] = [];
-  for (let i = OPS_TREND_DAYS - 1; i >= 0; i -= 1) {
-    const key = localDateKey(addDays(startOfLocalDay(now), -i));
-    series.push({ date: key, views: byDay.get(key) ?? 0 });
-  }
+  const rated = platforms
+    .filter(
+      (p): p is OpsReviewPlatform & { interactionRatePct: number } =>
+        p.interactionRatePct !== null,
+    )
+    .sort((a, b) => b.interactionRatePct - a.interactionRatePct);
+  const platformInsight: OpsReviewPlatformInsight | null =
+    rated.length > 0
+      ? {
+          high: rated[0].platform,
+          low: rated[rated.length - 1].platform,
+          highPct: rated[0].interactionRatePct,
+          lowPct: rated[rated.length - 1].interactionRatePct,
+        }
+      : null;
 
   // 规则按「还能不能用」切成两摞，各自排好序。生效的先于待定，同档内按置信度
   // 降序。过期的那摞也用同一套排序 —— 它们是附注，但同样要让人一眼认出
@@ -1043,12 +1140,14 @@ export function deriveReviewView(state: OpsState, now: Date): OpsReviewView {
     metrics: [
       // 精确值，不是 compact：复盘的总播放/总互动是唯一需要「读到个位」的
       // 聚合数（判定哪条跑赢之前先看总量），`10.2万` 把 102,053 抹成一位小数。
-      { key: 'ops.metric.review.views', value: totalViews, unit: 'count' },
+      { key: allXhs ? 'ops.metric.review.viewsXhs' : 'ops.metric.review.views', value: totalViews, unit: 'count' },
       { key: 'ops.metric.review.interactions', value: totalInteractions, unit: 'count' },
       { key: 'ops.metric.review.completion', value: completion, unit: 'percent' },
     ],
     lead: { published: reviews.length, totalViews, bestId: top?.assetId ?? null },
     pool,
+    platforms,
+    platformInsight,
     dist: buildBars(
       'platform',
       sumEntries(reviews, (r) => r.platform, (r) => r.metrics.views),
@@ -1197,6 +1296,27 @@ export function deriveRunViewList(state: OpsState, now: Date): OpsRunView[] {
       if (!bt) return -1;
       return bt.localeCompare(at);
     });
+}
+
+/**
+ * 开新工作（新选题 / 新内容）前要看的那一轮：按 `createdAt` 最新的一轮。
+ *
+ * 只在它还没收尾（`conclusion` 与 `blockedOn` 都空）时返回它，否则返回 `null`。
+ * 口径与 Rust `upsert_run` 的「上一轮没收尾不许叠新轮」一致——那边也是看
+ * `createdAt` 最晚的那条，不看面板按 `sampledAt` 的展示顺序。
+ */
+export function latestUnfinishedRun(runs: OpsRun[]): OpsRun | null {
+  // 带时区偏移的 ISO 字符串按字典序比会误判先后，统一按解析后的时刻比。
+  const time = (iso: string) => {
+    const ms = Date.parse(iso);
+    return Number.isNaN(ms) ? 0 : ms;
+  };
+  const latest = runs.reduce<OpsRun | null>((best, run) => {
+    if (!best) return run;
+    return time(run.createdAt) > time(best.createdAt) ? run : best;
+  }, null);
+  if (!latest) return null;
+  return latest.conclusion.trim() || latest.blockedOn.trim() ? null : latest;
 }
 
 /** 按域取视图。 */

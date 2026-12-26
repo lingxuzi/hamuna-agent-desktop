@@ -1121,12 +1121,6 @@
       }
     }
   },
-  "nxgd": {
-    "modal": {
-      "title": "Insufficient balance — please top up",
-      "subtitle": "Current balance ¥{{balance}}. Top up to continue the conversation."
-    }
-  },
   "ops": {
     "title": "Operations",
     "channel": {
@@ -1190,9 +1184,9 @@
         "edit": "Edit review data",
         "asset": "Asset",
         "noAssets": "No assets yet. Create one first.",
-        "impressions": "Impressions",
         "impressionsPh": "Leave blank if unavailable",
         "views": "Views",
+        "viewsXhs": "Views",
         "likes": "Likes",
         "comments": "Comments",
         "completion": "Completion %"
@@ -1271,7 +1265,8 @@
     "delete": {
       "title": "Delete this record",
       "message": "“{{name}}” will be removed from the ledger. This cannot be undone.",
-      "confirm": "Delete"
+      "confirm": "Delete",
+      "runMessage": "Run “{{name}}” and every topic, asset, and review it produced will be deleted. This cannot be undone."
     },
     "lead": {
       "topic": "<who>{{name}}</who> first: {{sub}}",
@@ -1307,6 +1302,7 @@
       },
       "review": {
         "views": "Total views",
+        "viewsXhs": "Total views",
         "interactions": "Interactions",
         "completion": "Avg completion"
       },
@@ -1315,6 +1311,12 @@
         "pending": "Revisions waiting",
         "covered": "Platforms"
       }
+    },
+    "term": {
+      "views": "views",
+      "viewsXhs": "views",
+      "impressions": "impressions",
+      "impressionsXhs": "impressions"
     },
     "dist": {
       "empty": "Nothing to count yet.",
@@ -1390,12 +1392,17 @@
         "col2": "Platform",
         "empty": "Nothing scheduled this week.",
         "gapTitle": "Open slot",
-        "gapSub": "Pick one from Assets to fill it"
+        "gapSub": "Pick one from Assets to fill it",
+        "gapPast": "Open · past",
+        "gapToday": "Nothing today",
+        "today": "Today",
+        "subNote": "Pick one from Assets to fill an open day",
+        "quotaNote": "Scheduled this week",
+        "quotaCount": "{{n}}"
       },
       "review": {
         "title": "Top performers",
         "col1": "Post",
-        "col2": "Views",
         "empty": "No review data yet."
       },
       "direction": {
@@ -1408,31 +1415,56 @@
       "idle": "idle {{days}}d",
       "progress": "{{n}}%",
       "scheduleAt": "{{time}} · {{platform}}",
-      "impressions": "{{n}} impressions",
+      "impressions": "{{n}} {{word}}",
       "ctr": "{{rate}}% CTR",
       "completion": "{{rate}}% completion",
       "followers": "+{{n}} followers",
       "quote": "Audience",
       "edit": "Edit this record",
+      "editReview": "Edit review “{{title}}”",
       "start": "Start",
       "directionPending": "Revision: {{reason}}",
       "due": "Wrap up",
       "scheduledOn": "Scheduled {{date}}",
       "waiting": "Unscheduled",
-      "idleWaiting": "Done {{days}}d ago, unscheduled"
+      "idleWaiting": "Done {{days}}d ago, unscheduled",
+      "interRate": "{{pct}}% engagement"
     },
     "chart": {
       "title": "Publishing performance",
-      "aria": "Views by publish date over the last 15 days, peaking at {{peak}}",
+      "aria": "Last 15 days of {{word}} by publish date, peaking at {{peak}}",
       "peak": "Peak {{value}}",
-      "empty": "No data to plot yet."
+      "scopeNote": "This platform only · last 15 days of {{word}} by publish date",
+      "empty": "No data to plot yet.",
+      "allNote": "Last 15 days · {{word}} by publish date",
+      "noPublish": "No published views in this period yet."
+    },
+    "reviewBoard": {
+      "title": "By platform",
+      "platformCount": "{{n}} platforms",
+      "countReviews": "{{n}} reviews",
+      "viewing": "Viewing",
+      "onlyHint": "Show only {{platform}}",
+      "clearHint": "Stop showing only {{platform}}",
+      "share": "{{pct}}% of total",
+      "interRate": "Engagement",
+      "completion": "Avg completion",
+      "followers": "Followers",
+      "best": "Top post",
+      "bestViews": "{{n}} {{word}}",
+      "insightHighLow": "Engagement: {{high}} highest at {{highPct}}% · {{low}} lowest at {{lowPct}}%",
+      "insightSingle": "Engagement: {{platform}} at {{pct}}%",
+      "clear": "All platforms",
+      "emptyTitle": "No review data yet",
+      "emptyDesc": "Record views, engagement and completion after publishing and they show up here by platform."
     },
     "advice": {
       "title": "Suggestions",
       "empty": "No rules distilled yet. Run a review and they will appear.",
       "emptyStale": "No conclusion holds up anymore — run a review to re-verify them.",
       "staleNote": "{{n}} conclusions rest on expired evidence and no longer count.",
-      "activate": "Write into rules"
+      "activate": "Write into rules",
+      "expiredTitle": "Expired evidence"
     },
     "basis": {
       "verified": "Verified",
@@ -1462,7 +1494,7 @@
       },
       "review": {
         "top": "Lead",
-        "when": "ranked by views",
+        "when": "ranked by {{word}}",
         "name": "#1 leads #2 by {{pct}}%",
         "namePlain": "Only one post has data"
       },
@@ -1503,7 +1535,8 @@
         "2": "One vague sentence is enough — the Agent structures it.",
         "3": "After a review the Agent may propose a revision; it only takes effect when you accept.",
         "4": "One direction per platform. Changing the platform means a different account."
-      }
+      },
+      "titleToggle": "Notes ({{n}})"
     },
     "account": {
       "open": "Accounts",
@@ -1547,6 +1580,7 @@
       "inProgress": "In progress",
       "conclusion": "Conclusion",
       "inputsTitle": "What it looked at",
+      "fromHotlist": "Hot list",
       "noInputs": "No inputs recorded for this run.",
       "scheduledAt": "Scheduled {{at}}",
       "reviewed": "Reviewed",
@@ -1565,11 +1599,34 @@
       "noConclusion": "No conclusion recorded for this run.",
       "notReached": "Not reached in this run.",
       "editRow": "Edit “{{title}}”",
+      "curTag": "Current",
+      "oldTag": "Past · read-only · stopped at {{stage}}",
+      "blockedPrefix": "Blocked: ",
+      "blockedCardTitle": "Where this run got stuck",
+      "stopHere": "Stopped here",
+      "continueHint": "Not reached yet — pick it up here.",
+      "noOutput": "Nothing recorded at this step.",
+      "noRunTitle": "Ops runs",
+      "axisHint": "What each run looked at and produced",
+      "axisCount": "{{count}} runs",
+      "ledger": {
+        "topic": "Topic pool",
+        "asset": "Asset list",
+        "schedule": "This week",
+        "review": "Review data"
+      },
+      "notesDomain": "Notes · {{domain}}",
+      "notesGeneral": "General notes",
+      "srcCount": "{{count}}",
+      "publishedConfirmed": "Verified",
+      "tbd": "TBD",
+      "textOnly": "Text only",
       "add": {
         "topic": "Add another topic",
         "asset": "Add another asset",
         "review": "Add a review"
-      }
+      },
+      "deleteRun": "Delete run"
     },
     "clue": {
       "open": "Clues",
@@ -1603,9 +1660,9 @@
     "hit": {
       "open": "Viral",
       "title": "Benchmark hits",
-      "scopeHint": "Benchmark posts recently past the threshold worth deconstructing; the agent writes the deconstruction and copy analysis when it collects",
+      "scopeHint": "Benchmark posts recently past the threshold; click a card to read its breakdown",
       "summary": "{{count}} posts",
-      "empty": "No hits yet. Run a benchmark round — posts that clear the threshold show up here.",
+      "empty": "No viral hits yet",
       "noTitle": "Untitled post",
       "unknownBenchmark": "Unknown benchmark",
       "published": "posted {{date}}",
@@ -1615,7 +1672,42 @@
       "sampledAt": "sampled {{at}}",
       "deconstruction": "Deconstruction",
       "copyAnalysis": "Copy analysis",
-      "delete": "Delete this hit"
+      "delete": "Delete this hit",
+      "emptySub": "Ask Sino in chat to run a benchmark analysis — posts clearing the threshold appear here.",
+      "allPlatforms": "All",
+      "platformFilter": "Filter by platform",
+      "kindVideo": "Video",
+      "kindImageText": "Carousel",
+      "analyzed": "Analyzed",
+      "unanalyzed": "Not analyzed",
+      "openDetail": "Open breakdown: {{title}}",
+      "back": "Back to hits",
+      "openOriginal": "Open original",
+      "analyze": "Analyze with AI",
+      "reanalyze": "Re-analyze",
+      "pendingTitle": "Not analyzed yet",
+      "pendingImageHint": "AI reads the original images and caption, covering cover design, page layout, copy, and what hooks readers (about 1 min).",
+      "pendingVideoHint": "AI watches the original video and writes the shot list and full voiceover script (about 1–2 min).",
+      "galleryTitle": "Original pages ({{count}})",
+      "pageLabel": "Page {{n}}",
+      "pageImageAlt": "Original image page {{n}}",
+      "coverDesign": "Cover design",
+      "pageDesign": "Page layout design",
+      "textContent": "Copy content",
+      "whyItWorks": "Why it hooks readers",
+      "shotsTitle": "Shot design",
+      "shotsCount": "{{count}} shots",
+      "avgDuration": "avg {{avg}}s/shot",
+      "shotsEmpty": "No shot list yet — click Analyze with AI to extract shots and voiceover.",
+      "colNo": "#",
+      "colTime": "Timecode",
+      "colSize": "Size",
+      "colMove": "Move",
+      "colVisual": "Visual design",
+      "colVoice": "Voiceover / line",
+      "voiceoverTitle": "Full voiceover script",
+      "moreAnalysis": "Overall breakdown & copy analysis",
+      "analyzePrompt": "Follow ops-benchmark-analysis SKILL.md section 「用户在爆款详情点「让 AI 拆解 / 重新拆解」时」 to analyze this single hit. Do NOT create a new run or new topics: hitId={{id}}, platform={{platform}}, benchmarkId={{benchmarkId}}, workUrl={{workUrl}}, title \"{{title}}\". For image_text write back content-type=image_text, cover-url, images and the four breakdown files. For video download the original video, run video-storyboard analyze -> verify cuts -> storyboard.csv -> validate (0 errors), write ALL shots via repeated --shot JSON, and write --voiceover-file (prefer burned-in subtitles, else hamuna media transcribe marked unverified), plus --content-type video and --cover-url. Verify via ops list hit afterwards, and delete downloaded originals/frames/images under hamuna_files/temp/benchv/."
     },
     "material": {
       "open": "Materials",
@@ -1883,6 +1975,30 @@
     },
     "aux": {
       "more": "More"
+    },
+    "runGate": {
+      "title": "Previous run is still open",
+      "message": "The latest run “{{name}}” has no conclusion or blocker recorded. Delete this run together with its topics, assets, and reviews, then start a new one? Deletion cannot be undone.",
+      "confirm": "Delete run and start a new one"
+    },
+    "review": {
+      "workStrip": {
+        "dist": "Review platforms"
+      },
+      "focus": {
+        "lead": "Clearly ahead · {{pct}}% over #2 · make another with the same structure",
+        "byViews": "Ranked by views · make another with the same structure",
+        "sub": "{{platform}} · {{word}} {{views}}",
+        "subCompletion": " · {{pct}}% completion"
+      },
+      "pool": {
+        "title": "Best-performing content",
+        "count": "{{n}} items",
+        "empty": "No review data yet."
+      },
+      "advice": {
+        "written": "Written into rules"
+      }
     }
   }
 }

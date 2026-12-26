@@ -14,7 +14,7 @@ import type {
   OpsContentForm,
   OpsDomainId,
   OpsReview,
-  OpsRule,
+  OpsRun,
   OpsSettings,
   OpsState,
   OpsTopic,
@@ -22,6 +22,7 @@ import type {
 import { OPS_DOMAIN_IDS } from '../../../shared/ops';
 import {
   deriveOpsView,
+  latestUnfinishedRun,
   type OpsAssetView,
   type OpsDarkCard as OpsDarkCardData,
   type OpsDirectionRow,
@@ -34,12 +35,13 @@ import {
 import {
   clockTime,
   formatInteger,
-  formatTick,
   platformLabel,
   shortDate,
+  viewsWord,
   weekdayShort,
 } from './opsFormat';
 import OpsHero from './OpsHero';
+import OpsReviewPane from './OpsReviewPane';
 import { OpsDistCard, OpsPoolCard } from './OpsCards';
 import { OpsFinalizeCard } from './OpsFinalizeCard';
 import { OpsDirectionCard } from './OpsDirectionCard';
@@ -55,7 +57,7 @@ import { OpsSettingsPane } from './OpsSettingsPane';
 import OpsWizard, { OPS_WIZARD_STEPS, type OpsWizardStep } from './OpsWizard';
 import { readOpsSettings, useOpsState } from './useOpsState';
 import { AssetForm, ReviewForm, TopicForm, TopicStartForm } from './OpsForms';
-import { opsErrorMessage, opsUpsert } from './opsWrite';
+import { opsDelete, opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Popover } from '@/components/ui/Popover';
@@ -143,10 +145,12 @@ export default function OpsPanel({
     null,
   );
   const [form, setForm] = useState<FormRequest | null>(null);
+  /** 「手动新建」撞见上一轮还没收尾：先确认要不要删掉它再开新轮。 */
+  const [runGate, setRunGate] = useState<{ run: OpsRun; next: NewRequest } | null>(null);
   /** 方向动作一个在飞时冻结全部方向按钮，避免连点写出两个修订。 */
   const [directionBusy, setDirectionBusy] = useState(false);
   const [deleting, setDeleting] = useState<{
-    kind: 'topic' | 'asset' | 'clue' | 'hit' | 'benchmark';
+    kind: 'topic' | 'asset' | 'clue' | 'hit' | 'benchmark' | 'run';
     id: string;
     title: string;
   } | null>(null);
@@ -214,6 +218,8 @@ export default function OpsPanel({
     </button>
   );
   const [auxOpen, setAuxOpen] = useState(false);
+  /** 复盘页按平台筛选（点平台卡切换；`null` = 全部平台）。 */
+  const [reviewPlatform, setReviewPlatform] = useState<SocialPlatformId | null>(null);
   const auxBtnRef = useRef<HTMLButtonElement>(null);
   const auxActive = auxEntries.some(([target]) => pane === target);
 
@@ -229,6 +235,23 @@ export default function OpsPanel({
       toast?.error(t('ops.toast.saveFailed', { reason: opsErrorMessage(err) }));
     },
     [toast, t],
+  );
+
+  /**
+   * 台账里点「新建选题 / 新建素材」：先看最新一轮收没收尾。
+   * 没收尾 → 弹确认（删旧轮并开新轮 / 取消）；已收尾或没有轮次 → 直接以「新轮」模式开表单。
+   * 轮次竖轴上的「再加一条」不走这里：那是往指定那一轮里补产出。
+   */
+  const requestNew = useCallback(
+    (next: NewRequest) => {
+      const open = latestUnfinishedRun(state.runs);
+      if (open) {
+        setRunGate({ run: open, next });
+      } else {
+        setForm(freshRunForm(next));
+      }
+    },
+    [state.runs],
   );
 
   /**
@@ -308,6 +331,11 @@ export default function OpsPanel({
   // `now` 只在数据或域变化时重算：每次 render 都 new Date() 会让派生结果不稳，
   // 且 useMemo 依赖里塞 Date 等于每帧失效。
   const view = useMemo(() => deriveOpsView(state, domain, new Date()), [state, domain]);
+  // 选中的平台若在数据变化后消失了（复盘被删），自然回落到「全部平台」。
+  const reviewScope =
+    view.domain === 'review' && reviewPlatform
+      ? (view.platforms.find((p) => p.platform === reviewPlatform) ?? null)
+      : null;
   // 轮次视图的「现在」。和 view 同一个理由：台账变了才重算，否则每次 render
   // 都换一个新 Date，下游的派生 memo 会每帧失效。
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖 `state` 就是"台账变了才重算"，函数体刻意不读它
@@ -489,31 +517,17 @@ export default function OpsPanel({
                       {t(`ops.domain.${id}`)}
                     </button>
                   ))}
-                  <span className="ops-sep" aria-hidden="true" />
-                  {/* 媒体中心不是流水线域：它展示远端平台的实时状态，不进
-                      `deriveOpsView` 的域派生。摆在同排胶囊里，是因为用户找的是
-                      「面板里的一块」，不是「另一个页面」。 */}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={pane === 'media'}
-                    onClick={() => setPane('media')}
-                  >
-                    {t('ops.media.title')}
-                  </button>
-                  {/* 设置也是「面板里的一块」：它是这个工作区要不要自动跑的总闸，
-                      和上面几条辅助视图同排、同一种交互（再点一次退回台账）。 */}
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={pane === 'settings'}
-                    onClick={() => setPane('settings')}
-                  >
-                    {t('ops.settings.open')}
-                  </button>
                 </div>
               )}
-              <span className="ops-sp" />
+            </div>
+            {/* 工具区：媒体中心 / 设置 / 辅助视图 / 关闭。和六颗胶囊分开——
+                胶囊回答「现在看哪一块」，工具区回答「面板本身怎么配」。 */}
+            <div className="ops-tools">
+              {auxActive && (
+                <span className="ops-aux-cur">
+                  {t(auxEntries.find(([target]) => pane === target)?.[1] ?? 'ops.aux.more')}
+                </span>
+              )}
               {inWizard ? (
                 <button
                   type="button"
@@ -523,71 +537,95 @@ export default function OpsPanel({
                   {t('ops.wizard.exit')}
                 </button>
               ) : (
-                // 三个辅助视图跟域胶囊平级，一直是同一排：进了辅助视图域胶囊还在，
-                // 点任意一个就回台账 —— 不需要一颗「返回台账」按钮，也不需要先退
-                // 出来再选。「台账」本身是行话，摆在顶栏没人知道它指什么。
-                // pressed 态表示当前正停在这个视图；再点一次退回台账。
                 <>
-                  <div className="ops-aux-inline">
-                    {auxEntries.map(([target, labelKey]) => (
-                      <Fragment key={target}>{auxEntry(target, labelKey)}</Fragment>
-                    ))}
-                  </div>
-                  <div className="ops-aux-menu">
-                    <button
-                      ref={auxBtnRef}
-                      type="button"
-                      className="ops-ghost ops-aux-trigger"
-                      aria-label={t('ops.aux.more')}
-                      title={t('ops.aux.more')}
-                      aria-haspopup="menu"
-                      aria-expanded={auxOpen}
-                      aria-pressed={auxActive}
-                      onClick={() => setAuxOpen((v) => !v)}
-                    >
-                      <MoreHorizontal size={16} aria-hidden="true" />
-                    </button>
-                    <Popover
-                      open={auxOpen}
-                      onClose={() => setAuxOpen(false)}
-                      anchorRef={auxBtnRef}
-                      placement="bottom-end"
-                      className="ops-aux-pop"
-                      style={{ minWidth: 140 }}
-                    >
-                      {auxEntries.map(([target, labelKey]) => {
-                        const active = pane === target;
-                        return (
-                          <button
-                            key={target}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={active}
-                            className="ops-aux-item"
-                            onClick={() => {
-                              setAuxOpen(false);
-                              togglePane(target);
-                            }}
-                          >
-                            <Check size={14} aria-hidden="true" />
-                            {t(labelKey)}
-                          </button>
-                        );
-                      })}
-                    </Popover>
-                  </div>
+                  {/* 媒体中心不是流水线域：它展示远端平台的实时状态，不进
+                      `deriveOpsView` 的域派生。摆在工具区，是因为用户找的是
+                      「面板里的一块」，不是「另一个页面」。 */}
+                  <button
+                    type="button"
+                    role="tab"
+                    className="ops-ghost ops-tool-btn"
+                    aria-selected={pane === 'media'}
+                    onClick={() => setPane('media')}
+                  >
+                    {t('ops.media.title')}
+                  </button>
+                  {/* 设置也是「面板里的一块」：它是这个工作区要不要自动跑的总闸。 */}
+                  <button
+                    type="button"
+                    role="tab"
+                    className="ops-ghost ops-tool-btn"
+                    aria-selected={pane === 'settings'}
+                    onClick={() => setPane('settings')}
+                  >
+                    {t('ops.settings.open')}
+                  </button>
+                  <span className="ops-tool-sep" aria-hidden="true" />
+                  {/* 三个辅助视图跟域胶囊平级：进了辅助视图域胶囊还在，
+                      点任意一个就回台账。pressed 态表示当前正停在这个视图；
+                      再点一次退回台账。宽容器平铺，窄容器收进「更多」菜单。 */}
+                  <>
+                    <div className="ops-aux-inline">
+                      {auxEntries.map(([target, labelKey]) => (
+                        <Fragment key={target}>{auxEntry(target, labelKey)}</Fragment>
+                      ))}
+                    </div>
+                    <div className="ops-aux-menu">
+                      <button
+                        ref={auxBtnRef}
+                        type="button"
+                        className="ops-ghost ops-aux-trigger"
+                        aria-label={t('ops.aux.more')}
+                        title={t('ops.aux.more')}
+                        aria-haspopup="menu"
+                        aria-expanded={auxOpen}
+                        aria-pressed={auxActive}
+                        onClick={() => setAuxOpen((v) => !v)}
+                      >
+                        <MoreHorizontal size={16} aria-hidden="true" />
+                      </button>
+                      <Popover
+                        open={auxOpen}
+                        onClose={() => setAuxOpen(false)}
+                        anchorRef={auxBtnRef}
+                        placement="bottom-end"
+                        className="ops-aux-pop"
+                        style={{ minWidth: 140 }}
+                      >
+                        {auxEntries.map(([target, labelKey]) => {
+                          const active = pane === target;
+                          return (
+                            <button
+                              key={target}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={active}
+                              className="ops-aux-item"
+                              onClick={() => {
+                                setAuxOpen(false);
+                                togglePane(target);
+                              }}
+                            >
+                              <Check size={14} aria-hidden="true" />
+                              {t(labelKey)}
+                            </button>
+                          );
+                        })}
+                      </Popover>
+                    </div>
+                  </>
                 </>
               )}
+              <button
+                type="button"
+                className="ops-x"
+                onClick={onClose}
+                aria-label={t('ops.close')}
+                title={t('ops.close')}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              className="ops-x"
-              onClick={onClose}
-              aria-label={t('ops.close')}
-              title={t('ops.close')}
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
           </>
         )}
       </header>
@@ -668,7 +706,18 @@ export default function OpsPanel({
             <OpsRuns
               state={state}
               now={runsNow}
-              onOpenLedger={() => setPane('domains')}
+              onOpenLedger={(target) => {
+                setPane('domains');
+                if (target) setDomain(target);
+              }}
+              onStartTopic={(topic) => setForm({ kind: 'topic:start', topic })}
+              onDeleteRun={(run) =>
+                setDeleting({
+                  kind: 'run',
+                  id: run.id,
+                  title: run.goal.trim() || run.id,
+                })
+              }
               // 竖轴上的行内编辑：把「改哪一条记录」翻译成台账那套表单。
               // 表单本身不区分「从轮次进来的」还是「从台账进来的」—— 写的是
               // 同一条记录、同一条 `opsUpsert`，没有第二条写入路径。
@@ -691,6 +740,17 @@ export default function OpsPanel({
                   id: hit.id,
                   title: hit.title.trim() || hit.workUrl,
                 })
+              }
+              onAnalyze={(hit) =>
+                onSendToAgent(
+                  t('ops.hit.analyzePrompt', {
+                    id: hit.id,
+                    platform: hit.platform,
+                    workUrl: hit.workUrl,
+                    benchmarkId: hit.benchmarkId,
+                    title: hit.title.trim() || hit.workUrl,
+                  }),
+                )
               }
             />
           </div>
@@ -724,6 +784,21 @@ export default function OpsPanel({
               `.ops-scroll` 就是这两支的开关：宽屏 `display: contents`（等于没有
               这一层），窄屏成为真正的滚动容器（见 ops.css 860 断点）。 */}
           <div className="ops-scroll">
+            {view.domain === 'review' ? (
+              <OpsReviewPane
+                view={view}
+                rules={state.rules}
+                scope={reviewScope}
+                onSelect={setReviewPlatform}
+                onNewReview={() => setForm({ kind: 'review:new' })}
+                onEditReview={(reviewId) => {
+                  const review = state.reviews.find((r) => r.id === reviewId);
+                  if (review) setForm({ kind: 'review:edit', review });
+                }}
+                onActivate={activateRule}
+              />
+            ) : (
+            <>
             <div className="ops-body" data-ops-pane="domains" data-ops-domain={domain}>
             <div className="ops-main">
               <OpsHero
@@ -733,15 +808,14 @@ export default function OpsPanel({
                 actions={
                   <HeroActions
                     domain={domain}
-                    busy={form !== null || deleting !== null}
-                    onNewTopic={() => setForm({ kind: 'topic:new' })}
-                    onNewAsset={() => setForm({ kind: 'asset:new' })}
+                    busy={form !== null || deleting !== null || runGate !== null}
+                    onNewTopic={() => requestNew({ kind: 'topic:new' })}
+                    onNewAsset={() => requestNew({ kind: 'asset:new' })}
                     onNewReview={() => setForm({ kind: 'review:new' })}
                   />
                 }
               />
               <div className="ops-grid">
-                {view.domain === 'review' && <OpsChartCard view={view} />}
                 {view.domain === 'direction' ? (
                   <OpsDirectionCard
                     view={view}
@@ -769,6 +843,12 @@ export default function OpsPanel({
                       const asset = state.assets.find((a) => a.id === assetId);
                       if (asset) setForm({ kind: 'asset:edit', asset });
                     }}
+                    onEditReview={(reviewId) => {
+                      const review = state.reviews.find((r) => r.id === reviewId);
+                      if (review) setForm({ kind: 'review:edit', review });
+                    }}
+                    reviewScope={null}
+                    onClearReviewScope={() => setReviewPlatform(null)}
                   />
                 )}
                 {/* 方向域不用分布条：一个平台一条方向，「每平台几条已生效」永远是
@@ -793,12 +873,11 @@ export default function OpsPanel({
                     }
                   />
                 )}
-                {view.domain === 'review' && <OpsAdviceCard view={view} onActivate={activateRule} />}
               </div>
               <aside className="ops-rail">
                 <DarkCard
                   dark={view.dark}
-                  action={focusAction(view, state, setForm, i18n.language)}
+                  action={focusAction(view, state, setForm, i18n.language, requestNew)}
                 />
               </aside>
             </div>
@@ -807,6 +886,8 @@ export default function OpsPanel({
                 页脚（.ops-scroll 是 display:contents），窄屏时它跟着列表一起
                 滚（.ops-scroll 成为滚动容器）。 */}
             <NotesCard domain={view.domain} />
+            </>
+            )}
           </div>
         </>
       )}
@@ -837,10 +918,39 @@ export default function OpsPanel({
         />
       )}
 
+      {runGate && (
+        <ConfirmDialog
+          title={t('ops.runGate.title')}
+          message={t('ops.runGate.message', {
+            name: runGate.run.goal.trim() || runGate.run.id,
+          })}
+          confirmText={t('ops.runGate.confirm')}
+          cancelText={t('ops.form.cancel')}
+          confirmVariant="danger"
+          onConfirm={() => {
+            const target = runGate;
+            setRunGate(null);
+            void (async () => {
+              try {
+                await opsDelete(workspace, 'run', target.run.id);
+                setForm(freshRunForm(target.next));
+              } catch (err) {
+                fail(err);
+              }
+            })();
+          }}
+          onCancel={() => setRunGate(null)}
+        />
+      )}
+
       {deleting && (
         <ConfirmDialog
           title={t('ops.delete.title')}
-          message={t('ops.delete.message', { name: deleting.title })}
+          message={
+            deleting.kind === 'run'
+              ? t('ops.delete.runMessage', { name: deleting.title })
+              : t('ops.delete.message', { name: deleting.title })
+          }
           confirmText={t('ops.delete.confirm')}
           cancelText={t('ops.form.cancel')}
           confirmVariant="danger"
@@ -867,16 +977,25 @@ export default function OpsPanel({
 /* ── 表单调度：一个 state 槽位挂三域对话框 ─────────── */
 
 type FormRequest =
-  | { kind: 'topic:new'; runId?: string }
+  | { kind: 'topic:new'; runId?: string; freshRun?: boolean }
   | { kind: 'topic:edit'; topic: OpsTopic }
   | { kind: 'topic:start'; topic: OpsTopic }
-  | { kind: 'asset:new'; topicId?: string }
+  | { kind: 'asset:new'; topicId?: string; freshRun?: boolean }
   | { kind: 'asset:edit'; asset: OpsAsset }
   | { kind: 'review:new'; assetId?: string }
   | { kind: 'review:edit'; review: OpsReview }
   | { kind: 'benchmark:new' }
   | { kind: 'benchmark:edit'; benchmark: OpsBenchmark }
   | { kind: 'direction:brief'; platform: SocialPlatformId; brief: string };
+
+/** 「新建选题 / 新建素材」这两种允许由表单顺带开一轮新 run 的请求。 */
+type NewRequest = Extract<FormRequest, { kind: 'topic:new' | 'asset:new' }>;
+
+function freshRunForm(next: NewRequest): FormRequest {
+  return next.kind === 'topic:new'
+    ? { kind: 'topic:new', runId: next.runId, freshRun: true }
+    : { kind: 'asset:new', topicId: next.topicId, freshRun: true };
+}
 
 /**
  * 轮次竖轴上点的那一下，落到哪张表单。
@@ -936,6 +1055,7 @@ function FormHost({
           workspace={workspace}
           initial={request.kind === 'topic:edit' ? request.topic : undefined}
           runId={request.kind === 'topic:new' ? request.runId : undefined}
+          freshRun={request.kind === 'topic:new' ? request.freshRun : undefined}
           skus={state.skus}
           onClose={onClose}
           onDone={onDone}
@@ -959,6 +1079,7 @@ function FormHost({
           initial={request.kind === 'asset:edit' ? request.asset : undefined}
           topics={state.topics.filter((tp) => tp.status !== 'dropped')}
           defaultTopicId={request.kind === 'asset:new' ? request.topicId : undefined}
+          freshRun={request.kind === 'asset:new' ? request.freshRun : undefined}
           onClose={onClose}
           onDone={onDone}
         />
@@ -1156,196 +1277,6 @@ function ReviewLead({ view }: { view: OpsReviewView }) {
   );
 }
 
-/* ── 趋势图（仅复盘域） ───────────────────────────────────────── */
-
-const CHART_W = 640;
-const CHART_H = 168;
-const CHART_TOP = 12;
-const CHART_BOTTOM = 154;
-
-function OpsChartCard({ view }: { view: OpsReviewView }) {
-  const { t, i18n } = useTranslation('chat');
-  const series = view.series;
-  // series 恒有 15 个点（没数据的那天补 0），所以"有没有数据"要看总和而不是长度。
-  const hasData = series.some((p) => p.views > 0);
-  const max = Math.max(...series.map((p) => p.views), 1);
-  const lastIndex = Math.max(series.length - 1, 1);
-
-  const xOf = (i: number) => (i / lastIndex) * CHART_W;
-  const yOf = (v: number) => CHART_BOTTOM - (v / max) * (CHART_BOTTOM - CHART_TOP);
-
-  const line = series.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(i)} ${yOf(p.views)}`).join(' ');
-  const area = `${line} L${CHART_W} ${CHART_BOTTOM} L0 ${CHART_BOTTOM} Z`;
-
-  let peakIndex = 0;
-  for (let i = 1; i < series.length; i += 1) {
-    if (series[i].views > series[peakIndex].views) peakIndex = i;
-  }
-  const peak = series[peakIndex];
-  const peakLabel = formatInteger(peak.views, i18n.language);
-
-  // 横轴取 5 个等距刻度：15 天全标会挤成一团。
-  const ticks = [0, 3, 7, 11, lastIndex].filter(
-    (i, at, arr) => i < series.length && arr.indexOf(i) === at,
-  );
-
-  return (
-    <section className="ops-card ops-c-chart">
-      <div className="ops-card-head">
-        <h2>{t('ops.chart.title')}</h2>
-      </div>
-      <div className="ops-plot">
-        {hasData ? (
-          <>
-            <div className="ops-yaxis" aria-hidden="true">
-              {[max, max / 2, 0].map((v) => (
-                <span key={v}>{formatTick(v, i18n.language)}</span>
-              ))}
-            </div>
-            <div className="ops-chart-wrap">
-              <svg
-                className="ops-chart"
-                viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-                preserveAspectRatio="none"
-                role="img"
-                aria-label={t('ops.chart.aria', { peak: peakLabel })}
-              >
-                <line className="axis" x1="0" y1={CHART_TOP} x2={CHART_W} y2={CHART_TOP} />
-                <line className="axis" x1="0" y1={(CHART_TOP + CHART_BOTTOM) / 2} x2={CHART_W} y2={(CHART_TOP + CHART_BOTTOM) / 2} />
-                <line className="axis" x1="0" y1={CHART_BOTTOM} x2={CHART_W} y2={CHART_BOTTOM} />
-                <path className="area" d={area} />
-                <path className="line" d={line} />
-              </svg>
-              {/* 峰值点用 HTML 画：SVG 被横向拉伸，圆点会被拉成椭圆。
-                  top 用百分比而不是 px：SVG 现在撑满卡片高度，写死像素会在
-                  行高变化时和折线错开。168 是 viewBox 的高。 */}
-              <span
-                className="ops-peak"
-                aria-hidden="true"
-                style={{
-                  left: `${(xOf(peakIndex) / CHART_W) * 100}%`,
-                  top: `${(yOf(peak.views) / CHART_H) * 100}%`,
-                }}
-              />
-              <span
-                className="ops-peak-tag"
-                style={{
-                  left: `${(xOf(peakIndex) / CHART_W) * 100}%`,
-                  top: `${(yOf(peak.views) / CHART_H) * 100}%`,
-                }}
-              >
-                {t('ops.chart.peak', { value: peakLabel })}
-              </span>
-            </div>
-          </>
-        ) : (
-          // 空账本画一条贴着零轴的直线 + 两个「1」刻度，比不出图的空态更糟。
-          <p className="ops-empty">{t('ops.chart.empty')}</p>
-        )}
-      </div>
-      <div className="ops-xaxis" aria-hidden="true">
-        {ticks.map((i) => (
-          <span key={series[i].date} style={{ left: `${(xOf(i) / CHART_W) * 100}%` }}>
-            {shortDate(series[i].date, i18n.language)}
-          </span>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/* ── 建议卡（仅复盘域） ───────────────────────────────────────── */
-
-function OpsAdviceCard({ view, onActivate }: { view: OpsReviewView; onActivate: (ruleId: string) => void }) {
-  const { t } = useTranslation('chat');
-  // 新鲜的和过期的排在同一条清单里：过期的不消失、也不装作还能用 —— 它的
-  // 徽标降成「依据过期」，「写进规则」按钮不给（把过期结论固化成规则，比不写更糟）。
-  const rows: { rule: OpsRule; expired: boolean }[] = [
-    ...view.advice.map((rule) => ({ rule, expired: false })),
-    ...view.expiredAdvice.map((rule) => ({ rule, expired: true })),
-  ];
-  return (
-    <section className="ops-card ops-c-adv">
-      <div className="ops-card-head">
-        <h2>{t('ops.advice.title')}</h2>
-      </div>
-      {/* 依据过期的规则已经降级成名单里的附注。这一句说明**有几条**过期了 ——
-          光看徽标只能知道「这条旧了」，看不出「旧的有几条、要不要重跑复盘」。 */}
-      {view.staleRules > 0 && (
-        <p className="ops-stale-note">{t('ops.advice.staleNote', { n: view.staleRules })}</p>
-      )}
-      {rows.length === 0 ? (
-        <p className="ops-empty">
-          {t(view.staleRules > 0 ? 'ops.advice.emptyStale' : 'ops.advice.empty')}
-        </p>
-      ) : (
-        <div className="ops-advice">
-          {rows.map(({ rule, expired }) => (
-            <div className="ops-tip" key={rule.id}>
-              <div className="ops-tip-head">
-                {/* 证据性质：这条结论凭什么这么说。强度（confidence）在数字上，
-                    种类得看得见——「核实过的 0.5」和「推出来的 0.9」不是一回事。
-                    过期的不再算「已核实」：chip 换成过期，否则「已核实」和
-                    「依据过期」会同时挂在一条上。 */}
-                {expired ? (
-                  <span className="ops-basis" data-basis="expired">
-                    <i aria-hidden="true" />
-                    {t('ops.basis.expired')}
-                  </span>
-                ) : (
-                  <span className="ops-basis" data-basis={rule.basis}>
-                    <i aria-hidden="true" />
-                    {t(`ops.basis.${rule.basis}`)}
-                  </span>
-                )}
-                <strong>{rule.name}</strong>
-                {/* 样本量：confidence 的分母。光看 0.7 不知道是看了 3 条还是 30 条。 */}
-                {rule.sampledCount !== undefined && (
-                  <span className="ops-sample">{t('ops.rule.sample', { n: rule.sampledCount })}</span>
-                )}
-              </div>
-              <p>{rule.rule}</p>
-              {/* 还缺什么：结论的欠账。样本量和置信度都在上面，没有这一行，
-                  「我没看到什么」就只剩下一轮上下文里那份会蒸发的记忆。 */}
-              {rule.gaps && rule.gaps.length > 0 && (
-                <div className="ops-gaps">
-                  <span className="ops-gaps-label">{t('ops.rule.gaps')}</span>
-                  <ul>
-                    {rule.gaps.map((gap) => (
-                      <li key={gap}>{gap}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {rule.evidenceBars && rule.evidenceBars.length > 0 && (
-                <ul className="ops-bars mini">
-                  {rule.evidenceBars.map((bar) => (
-                    <li key={bar.name}>
-                      <span className="name">{bar.name}</span>
-                      <span className="val">{bar.val}</span>
-                      <span className="track">
-                        <i className={bar.mut ? 'mut' : undefined} style={{ width: `${bar.pct}%` }} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {/* proposed 才有「写进规则」：已生效的规则再点一次是空操作；
-                  过期的规则不许固化 —— 详见上面 chip 处的注释。 */}
-              {!expired && rule.status === 'proposed' && (
-                <button type="button" className="act" onClick={() => onActivate(rule.id)}>
-                  <Check aria-hidden="true" />
-                  {t('ops.advice.activate')}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
 /* ── 右栏：焦点卡 + 该域要点 ─────────────────────────────────── */
 
 interface DarkParts {
@@ -1379,6 +1310,7 @@ function focusAction(
   state: OpsState,
   setForm: (request: FormRequest) => void,
   locale: string,
+  requestNew: (request: NewRequest) => void,
 ): FocusAction | null {
   switch (view.domain) {
     case 'topic': {
@@ -1408,7 +1340,7 @@ function focusAction(
       return {
         labelKey: 'ops.next.schedule',
         labelValues: { date: shortDate(gapDate, locale) },
-        run: () => setForm({ kind: 'asset:new' }),
+        run: () => requestNew({ kind: 'asset:new' }),
       };
     }
     case 'direction': {
@@ -1592,7 +1524,7 @@ function darkParts(
       // 的榜单里本来就有。
       return {
         top: t('ops.dark.review.top'),
-        when: t('ops.dark.review.when'),
+        when: t('ops.dark.review.when', { word: viewsWord(t, dark.platform) }),
         big: dark.leadPct === null ? '—' : `+${dark.leadPct}%`,
         name:
           dark.leadPct === null

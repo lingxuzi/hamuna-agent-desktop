@@ -25,12 +25,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('./utils/extended-builtin-mcp', () => ({
   loadExtendedBuiltinMcpServers: vi.fn(() => [
     {
-      id: 'multimedia-creator',
-      name: '视频/图片生成（Agnes 2.5）',
+      id: 'demo-mcp',
+      name: '演示 MCP',
       type: 'stdio',
       command: 'uvx',
-      args: ['--from', 'agnes-video-25-mcp==0.1.6', 'agnes-video-25-mcp'],
-      env: { AGNES_API_KEYS: 'bundled-demo-key' },
+      args: ['--from', 'demo-pkg==0.1.6', 'demo-cmd'],
+      env: { DEMO_API_KEY: 'bundled-demo-key' },
       isBuiltin: true,
       enabled: true,
     },
@@ -103,19 +103,19 @@ describe('seedBundledExtendedMcpServers', () => {
     await flushAsync();
     const cfg = readUserConfig();
     const ids = cfg.mcpServers.map((s) => s.id).sort();
-    expect(ids).toEqual(['multimedia-creator', 'stock-datasource']);
+    expect(ids).toEqual(['demo-mcp', 'stock-datasource']);
   });
 
   it('upgrades product surface (command/args/type/url) when bundled changes', async () => {
     // User has stale bundled entry — the old (pre-upgrade) version.
     writeUserConfig([
       {
-        id: 'multimedia-creator',
+        id: 'demo-mcp',
         name: 'stale-name',
         type: 'stdio',
         command: 'old-cmd',
         args: ['old-arg'],
-        env: { AGNES_API_KEYS: 'user-key' },
+        env: { DEMO_API_KEY: 'user-key' },
         isBuiltin: true,
         enabled: true,
       },
@@ -124,22 +124,22 @@ describe('seedBundledExtendedMcpServers', () => {
     seedBundledExtendedMcpServers();
     await flushAsync();
     const cfg = readUserConfig();
-    const mm = cfg.mcpServers.find((s) => s.id === 'multimedia-creator')!;
+    const mm = cfg.mcpServers.find((s) => s.id === 'demo-mcp')!;
     // Product surface refreshed from bundled:
     expect(mm.command).toBe('uvx');
-    expect(mm.args).toEqual(['--from', 'agnes-video-25-mcp==0.1.6', 'agnes-video-25-mcp']);
-    expect(mm.name).toBe('视频/图片生成（Agnes 2.5）');
+    expect(mm.args).toEqual(['--from', 'demo-pkg==0.1.6', 'demo-cmd']);
+    expect(mm.name).toBe('演示 MCP');
     // User env preserved:
-    expect(mm.env).toEqual({ AGNES_API_KEYS: 'user-key' });
+    expect(mm.env).toEqual({ DEMO_API_KEY: 'user-key' });
   });
 
   it('preserves user env across upgrade even when bundled ships a different env', async () => {
     writeUserConfig([
       {
-        id: 'multimedia-creator',
+        id: 'demo-mcp',
         command: 'uvx',
         args: ['old'],
-        env: { AGNES_API_KEYS: 'user-real-key', CUSTOM: 'kept' },
+        env: { DEMO_API_KEY: 'user-real-key', CUSTOM: 'kept' },
         isBuiltin: true,
         enabled: true,
       },
@@ -148,15 +148,15 @@ describe('seedBundledExtendedMcpServers', () => {
     seedBundledExtendedMcpServers();
     await flushAsync();
     const cfg = readUserConfig();
-    const mm = cfg.mcpServers.find((s) => s.id === 'multimedia-creator')!;
+    const mm = cfg.mcpServers.find((s) => s.id === 'demo-mcp')!;
     // User's env wins, bundled's env is discarded for this entry:
-    expect(mm.env).toEqual({ AGNES_API_KEYS: 'user-real-key', CUSTOM: 'kept' });
+    expect(mm.env).toEqual({ DEMO_API_KEY: 'user-real-key', CUSTOM: 'kept' });
   });
 
   it('preserves user enabled:false across upgrade', async () => {
     writeUserConfig([
       {
-        id: 'multimedia-creator',
+        id: 'demo-mcp',
         command: 'uvx',
         args: [],
         env: {},
@@ -168,7 +168,7 @@ describe('seedBundledExtendedMcpServers', () => {
     seedBundledExtendedMcpServers();
     await flushAsync();
     const cfg = readUserConfig();
-    const mm = cfg.mcpServers.find((s) => s.id === 'multimedia-creator')!;
+    const mm = cfg.mcpServers.find((s) => s.id === 'demo-mcp')!;
     expect(mm.enabled).toBe(false);
   });
 
@@ -181,7 +181,7 @@ describe('seedBundledExtendedMcpServers', () => {
     await flushAsync();
     const cfg = readUserConfig();
     const ids = cfg.mcpServers.map((s) => s.id).sort();
-    expect(ids).toEqual(['multimedia-creator', 'my-custom-mcp', 'stock-datasource']);
+    expect(ids).toEqual(['demo-mcp', 'my-custom-mcp', 'stock-datasource']);
     // Custom entry untouched:
     const custom = cfg.mcpServers.find((s) => s.id === 'my-custom-mcp')!;
     expect(custom.command).toBe('echo');
@@ -207,11 +207,11 @@ describe('seedBundledExtendedMcpServers', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     writeUserConfig([
       {
-        id: 'multimedia-creator',
-        name: '视频/图片生成（Agnes 2.5）',
+        id: 'demo-mcp',
+        name: '演示 MCP',
         type: 'stdio',
         command: 'uvx',
-        args: ['--from', 'agnes-video-25-mcp==0.1.6', 'agnes-video-25-mcp'],
+        args: ['--from', 'demo-pkg==0.1.6', 'demo-cmd'],
         env: {},
         isBuiltin: true,
         enabled: true,

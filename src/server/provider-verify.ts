@@ -125,6 +125,8 @@ async function verifyViaSdk(
     diagnostic?: (signal: AbortSignal) => Promise<ProbeOutcome | undefined>;
     /** Managed subscription activation requires the SDK's terminal success. */
     requireTerminalResult?: boolean;
+    /** OpenAI Layer-1 probe summary already collected before the SDK call. */
+    preProbeSummary?: string;
   },
 ): Promise<{ success: boolean; error?: string; detail?: string; failureKind?: SubscriptionVerifyFailureKind }> {
   const TIMEOUT_MS = 30000;
@@ -184,6 +186,7 @@ async function verifyViaSdk(
       scopedBridgeError,
       weakBridgeError,
       diagnostic,
+      preProbe: opts.preProbeSummary,
     });
     const error = verifyTimeoutMessage({
       reason,
@@ -243,7 +246,13 @@ async function verifyViaSdk(
         thinking: thinkingConfig,
         stderr: (message: string) => {
           console.error(`[${logPrefix}] stderr:`, message);
-          stderrMessages.push(message);
+          // `[claude-code:unrecognized_model]` is the CLI's once-per-model
+          // telemetry for any non-Anthropic model id (see sidecar/stdio.rs) —
+          // expected noise, not a failure cause. Showing it as the only
+          // stderr line misleads users into blaming the model name.
+          if (!message.includes('[claude-code:unrecognized_model]')) {
+            stderrMessages.push(message);
+          }
         },
         systemPrompt: { type: 'preset' as const, preset: 'claude_code' as const },
         includePartialMessages: true,
@@ -421,6 +430,7 @@ export async function verifyProviderViaSdk(
   // connect-vs-transient), 2xx and hangs are inconclusive → fall through to the
   // unchanged SDK path, so this can only improve, never regress. See
   // classifyOpenAiProbeStatus for why 400/502 are intentionally excluded.
+  let preProbeSummary: string | undefined;
   if (apiProtocol === 'openai') {
     const probe = await probeOpenAiProviderViaBridge({
       providerEnv,
@@ -428,6 +438,7 @@ export async function verifyProviderViaSdk(
       sidecarPort: getSidecarPort(),
       startOneShotBridge: startVerificationBridge,
     });
+    preProbeSummary = summarizeProbeOutcome(probe);
     const shortCircuit = probe.status !== undefined
       && classifyOpenAiProbeStatus(probe.status) === 'definite-fail';
     if (shortCircuit) {
@@ -437,12 +448,12 @@ export async function verifyProviderViaSdk(
         baseUrl,
         model,
         apiProtocol,
-        diagnostic: summarizeProbeOutcome(probe),
+        diagnostic: preProbeSummary,
       });
       console.log(`[provider/verify] OpenAI Layer-1 short-circuit: HTTP ${probe.status} → ${parsed.error}`);
       return { success: false, error: parsed.error, detail };
     }
-    console.log(`[provider/verify] OpenAI Layer-1 inconclusive (${summarizeProbeOutcome(probe) ?? 'no response'}) → SDK verify`);
+    console.log(`[provider/verify] OpenAI Layer-1 inconclusive (${preProbeSummary ?? 'no response'}) → SDK verify`);
   }
 
   // Only OpenAI-protocol providers route through the bridge. Anthropic-protocol
@@ -484,6 +495,7 @@ export async function verifyProviderViaSdk(
         ? undefined
         : (signal) => probeAnthropicProviderDirect({ providerEnv, model, getProxyForProviderUrl, signal }),
       requireTerminalResult: credentialSource?.kind === 'managed-oauth',
+      preProbeSummary,
     });
   } finally {
     bridge?.release();

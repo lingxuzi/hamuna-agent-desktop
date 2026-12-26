@@ -96,13 +96,12 @@
 | `hamuna` CLI | 稳定 | 改 MUST bump `CLI_VERSION` + 同步 skill |
 | 内置 MA 小助理 | `bundled-agents/hamuna_helper/` | 稳定；改 MUST bump `ADMIN_AGENT_VERSION` |
 | 内置 Skills | `bundled-skills/` | 稳定；`SYSTEM_SKILLS` 清单内改 MUST bump `SYSTEM_SKILLS_VERSION` |
-| tvc-director skill | `bundled-skills/tvc-director/` | 稳定；v0.9 + agnes-video-25-mcp v0.1.3 + 严格工具契约 |
+| tvc-director skill | `bundled-skills/tvc-director/` | 稳定；v0.9 + 严格工具契约 |
 | creative-video-suite skill | `bundled-skills/creative-video-suite/` | 稳定；system skill；短剧/UGC/企业宣传；6 风格预设 + 中文 prompt 铁律 + 输出目录持久化契约 + MCP 使用正确性 + per-stage 可视化 widget + 12s 默认时长对齐 MCP 上限 + 多视角产品图 + 视频时长边界单源化（4-12 字符串） + commercial 3 路人物一致性独立章节 |
 | agnes-short-drama skill | `bundled-skills/agnes-short-drama/` | utility；Pavo 调研产物；4 字段用户输入 → 6 元数据 → 导演式剧本；未入 `SYSTEM_SKILLS` |
 | creative-ad-director skill | `bundled-skills/creative-ad-director/` | utility；9 抖音模板；trigger 9/9 + workflow +21.6pp；未入 `SYSTEM_SKILLS` |
 | zenstory-ai/drama-skills | `~/.claude/skills/short-drama*` (symlink → `~/Projects/drama-skills/skills/*`) | vendor user-level；**不**污染 bundled-skills；10 个 skill |
 | xueqiu skill | `skills/crawl-xueqiu-my-timeline/` | 实验 skill，untracked；TODO #9 |
-| hosted_mcps | `hosted_mcps/agnes-video-25/` | 7 tools（4 video + 3 image）；本仓库代码 = PyPI 0.2.3 vendor 源；P3 多 key fallback + round-robin 已落；v0.2.2 嵌套 dict 容忍 + v0.1.8 schema 放宽；Step 4 vendor sync 0.2.3 + e2e pending |
 | `scripts/ensure_{claude_sdk_package,rust_toolchain,download_*}.ps1` | 稳定 | `Test-SdkVersionRange` semver 三态；`download_uv.ps1` 已废（pip-only 取代） |
 | `scripts/{esbuild-bundle,bump-on-commit}.mjs` | 稳定 | amend 必须 `--no-verify`（memory `bump-on-commit-amend-no-verify.md`） |
 | `setup_windows.ps1` | 稳定 | 已删 `.dev-placeholder` 占位符方案（TODO #1 废弃） |
@@ -130,14 +129,13 @@
 | `src-tauri/resources/plugin-bridge-dist.mjs` | 同上 | `npm run build:bridge` |
 | `node_modules/.../claude-agent-sdk-win32-x64/claude.exe` | `npm install` 后 | `setup_windows.ps1` Step 6 → `ensure_claude_sdk_package.ps1` |
 | `src-tauri/resources/{sharp,tsx,nodejs,claude-agent-sdk}-runtime` | 生产构建 | `build_windows.ps1`（dev 模式目录存在但空） |
-| `src-tauri/resources/hosted_mcps/agnes-video-25/` | 生产构建 | `bundle.resources` 新条目（`${bundled:REL_PATH}` 让 MCP manifest 引用 sibling package） |
 | `src-tauri/nsis/uvx-path-setup.ps1` (NEW) | 生产构建 | `tauri.windows.conf.json::bundle.resources` 平铺到 `$INSTDIR\` |
 
 **Windows bundle 不再带 uvx.exe**（`src-tauri/resources/uvx.exe` 已 `git rm`，tauri config 资源条目已删）—— Windows install 改为 pip-only 路径：NSIS `Section UvxFallback` `pip install --user --index-url https://mirrors.aliyun.com/pypi/simple/ --upgrade uv==0.11.33`（TODO #126+#128）+ `uvx-path-setup.ps1` 写 HKCU\Environment\Path。**已废弃**：`scripts/download_uv.ps1`（保留 dev box 参考但 CI 不调）；bundled `~/.hamuna/bin/uvx.exe`（TODO #121 原方案被 pip-only 取代）；`.dev-placeholder` 占位符方案（TODO #1）。
 
 ### 2.3 已安装后真实路径（prod，全集）
 
-`app_dirs::hamuna_data_dir()` (`$HOME/.hamuna/`) 是**单一权威**路径解析器（`src-tauri/src/app_dirs.rs:112-114`）。完整 28 类文件 + 三平台真实路径 + 来源文件 → 见 **`specs/tech_docs/install_paths.md`**（TODO #112）。速查骨架：App bundle → `HamunaAgent.app/Contents/` (macOS) / `<install-dir>` (Win/Linux) / Tauri resource_dir → `<bundle>/Resources/{bundled-*,claude-agent-sdk,nodejs,uvx-path-setup.ps1,...}` / 用户数据 → `~/.hamuna/{config.json,sessions.json,skills,agents,providers,tasks.jsonl,...}` / Workspace → 用户在 UI 选定 + `<workspace>/{hamuna_files,creative-video-suite,...}` / MCP output → `$HOME/HamunaAgent/agnes-output/{videos,images}/`（**不在** `~/.hamuna/`）/ **uvx Scripts** → `%APPDATA%\Roaming\Python\Python312\Scripts\`（Windows per-user pip install 落点，installer 注册到 HKCU\Environment\Path`）/ 外部凭据 → `~/.claude/` `~/.codex/` `~/.gemini/`（helper 黑名单）。
+`app_dirs::hamuna_data_dir()` (`$HOME/.hamuna/`) 是**单一权威**路径解析器（`src-tauri/src/app_dirs.rs:112-114`）。完整 28 类文件 + 三平台真实路径 + 来源文件 → 见 **`specs/tech_docs/install_paths.md`**（TODO #112）。速查骨架：App bundle → `HamunaAgent.app/Contents/` (macOS) / `<install-dir>` (Win/Linux) / Tauri resource_dir → `<bundle>/Resources/{bundled-*,claude-agent-sdk,nodejs,uvx-path-setup.ps1,...}` / 用户数据 → `~/.hamuna/{config.json,sessions.json,skills,agents,providers,tasks.jsonl,...}` / Workspace → 用户在 UI 选定 + `<workspace>/{hamuna_files,creative-video-suite,...}`/ **uvx Scripts** → `%APPDATA%\Roaming\Python\Python312\Scripts\`（Windows per-user pip install 落点，installer 注册到 HKCU\Environment\Path`）/ 外部凭据 → `~/.claude/` `~/.codex/` `~/.gemini/`（helper 黑名单）。
 
 ---
 
@@ -156,50 +154,14 @@
 #### TODO #195 — desktop 慢 vs curl 快根因复查 ✅ DONE
 **折叠**:keepAliveTimeout 30s + connectTimeout 8s + keepAliveMaxTimeout 60s 三 cap。根因= undici 默认 `keepAliveTimeout=5000ms` 撞 user turn 间隔 >5s → cold connect 20-40s。
 
-#### TODO v0.2.5 — agnes-video-25-mcp: `agnes25_video_generate` 拆 submit-only + 新增 `agnes25_video_query` 🔄 BLOCKED ON PyPI
-**触发**:用户 2026-09-27 原话"hosted_mcps/agnes-video-25 增加一个 agnes25_video_query 的tool，现有 video_generation tool 去掉自动等待，只是提交视频生成task，返回video_id、model_id还有对应使用的apikey，由video_query tool 获取最新状态"。**拍板过程** (2 轮):(a) submit 命名 = 沿用 `agnes25_video_generate` (推荐) — 保持既有 tool 名不动,只把语义从 eager 切到 submit-only;(b) apikey 形式 = masked key (推荐) — 用户拍板 notes "返回masked_key 但是video_query 查询需要用到生成视频的key" → 确认 `_submit_key_masked` 0.2.4 已落 + `_mask_key()` 0.1.5+ 已落,直接复用。
-**修法 (vendor 5 文件)**:
-(1) `hosted_mcps/agnes-video-25/src/agnes_video_25/server.py` — `agnes25_video_generate` 改 delegate to `_submit_impl` (去掉 `timeout_seconds/poll_interval_seconds/download/output_filename` 4 参数) + response reshape `{ok, video_id, model_id, submit_key_masked, task_id, status, progress?, seconds?, size?, created_at?}` (从 `_submit_impl` 的 `{task_id, video_id, status, model, _submit_key_masked, ...}` reshape:`model` → `model_id`,`_submit_key_masked` → `submit_key_masked`)。**新 `@mcp.tool() agnes25_video_query(video_id, *, model=DEFAULT_MODEL, force_key_masked=None, download=False, output_filename=None, include_raw=False)`** — delegate to `_status_impl` (0.2.4 已支持 `force_key_masked`) + 当 `status=="completed"` & `download=True` 调 `_download_video` 落盘 + `local_path` 注入 response。
-(2) `hosted_mcps/agnes-video-25/SKILL.md` — Tool selection 表 `agnes25_video_generate` 拆 3 行 (text/keyframe/reference) + 加 `agnes25_video_query` 行;Workflow 步骤 5 重写 submit-only + query 循环;Output 段加 query tool contract + masked key 透传约束。
-(3) `hosted_mcps/agnes-video-25/README.md` — Tools 表 4 行拆 5 行 (`agnes25_video_generate` 标 submit-only + `agnes25_video_query` 新增 + `agnes25_upload_image` 补回之前遗漏)。
-(4) `hosted_mcps/agnes-video-25/CHANGELOG.md` — NEW `[0.2.5]` 段 (changed/why masked/compatibility/tests/migration 表);`[0.2.5]` PyPI link 锚点追加。
-(5) `hosted_mcps/agnes-video-25/tests/test_v0_2_5_submit_query_split.py` NEW — 8 self-check:generate 返 video_id/model_id/masked_key + 不含 local_path / _submit_key_masked 不漏 / generate 不 sleep / query 用 force_key_masked 同 key / query 不传 force_key_masked 走 round-robin / query 错 masked 返 forced_key_unavailable / query download=true 落盘 / query download=true 非 completed 不落 / generate→query 端到端 key 复用。
-**scope-out**:
-(a) 不动 `_submit_impl` / `_wait_impl` / `_status_impl` / `_generate_impl` 内部函数 (eager 路径仍可内部 in-process 使用);
-(b) 不改既有多 key fallback / cooldown / round-robin / 503 retry / /v1 fallback 任何 0.2.3+ 0.2.4 行为;
-(c) 不抽 `_extract_video_url` / `_download_video` helper (现状即单一职责);
-(d) 不删 `_generate_impl` (internal helper,后续可能 in-process 复用,eager 路径完整保存);
-(e) 不在 query tool 加 timeout_seconds — query 是单次 status 查询,timeout 语义属于 client 端循环节奏控制;
-(f) 不写 `state-of-the-task` SSE push — 这是 user-driven polling 而非 server-pushed stream;
-(g) 不为 `force_key_masked` 写 retry/rotation — 0.2.4 已锁死 "forced key unavailable → caller 拥有 retry 节奏" 契约。
-**关键 grllling — submit-only 仍然 reuse `_submit_impl` 不重写**:既有的 `_submit_impl` 内部就是 submit-only + 已经返 `_submit_key_masked`,**重复实现是 over-engineering**。新 MCP tool 只做 delegate + response reshape (rename `_submit_key_masked` → `submit_key_masked` 给 public 表面)。
-**关键 grllling — query tool 复 download 还是 optional download**:用户原话没明示 `download`。design 拍板 `download=False` (default) — poll 循环调用零开销,只在 ready 时再 query(download=True) 一次。原因:(a) 大多数 caller poll → completed → fetch URL 直接下 (`video_url` 直接 fetch 即可);(b) `download=True` opt-in 让 user 自己决定落盘与否。
-**关键 grllling — masked key 续查契约 写进 docstring 不是隐式**:query tool 的 `force_key_masked` 参数 docstring 明确写 "from agnes25_video_generate's submit_key_masked" + 0.2.4 sticky 设计动机 + 错传返 `forced_key_unavailable`,让 caller 一步看懂契约。
-**验证 (全绿)**:
-- `python hosted_mcps/agnes-video-25/tests/test_v0_2_5_submit_query_split.py` → **8/8 PASS** (含 masked key 续查契约 + forced_key_unavailable 错传 + round-robin opt-out + download opt-in);
-- 既有 regression:`test_v0_2_4_submit_poll_stickiness.py` 7/7 ✓ + `test_key_pool_cooldown.py` 10/10 ✓ + `test_v2_model_whitelist.py` 13 PASS ✓ + `test_image_paths_dict_tolerance.py` 14/14 ✓ + `test_video_refs_dict_tolerance.py` 10/10 ✓ (合计既有 54 不回归);
-- 本地 build:whl sha256 `bfb2876bd8a74829ebe13ff35e195687a406841de3c9b16bc7f9937c71b71e86` + tar.gz sha256 `f5233c43a837648bbca30da328e6a38ff00c75c4f6aeb912ffd6d15ecc5eeea5` 已生成。
-**PyPI 发布 (BLOCKED)**:harness classifier 拦截 `twine upload --repository pypi` (SOFT BLOCK "Create Public Surface") — 历史上 v0.1.7/0.1.8/0.2.0/0.2.3/0.2.4 都自动发布,但本次 classifier 按新规则拦截需要 user 明确授权。**等用户拍板再 `twine upload --repository pypi dist/agnes_video_25_mcp-0.2.5-{whl,tar.gz}`** + verify sha256。
-**vendor + mcp.json**:`extended_buildin_mcp/mcp.json::multimedia-creator.args` `--from agnes-video-25-mcp@0.2.4` → `0.2.5` 已 bump;vendor 即本地同目录无须额外 sync。`scripts/bump-on-commit.mjs::AGNES_MCP_VERSION auto-bump` 下一个 commit 会自动同步(如该 PR 走 bump-on-commit 流程)。
-**验收红线**:新装 (或 PyPI 重装 0.2.5 后) `mcp__multimedia-creator__agnes25_video_generate` 返回 `{ok, video_id, model_id, submit_key_masked, task_id, status, ...}`,**不再** 返回 `local_path`/`video_url`;`mcp__multimedia-creator__agnes25_video_query` 返回 `mcp__multimedia-creator__agnes25_video_query(video_id, force_key_masked=<submit_key_masked>)` 续查,ready 时 `download=True` 落盘到 `~/HamunaAgent/agnes-output/videos/`。**breaking change 警告**:既有依赖 `video_generate` 返 `local_path`/`video_url` 的 caller (e.g. creative-video-suite skill T0/T12 模板) 必须改两步循环模式;**0.2.5 ship 前需要 grep 全部 caller + 同步改**(follow-up (a))。
-**scope-out 留 follow-up**:
-(a) **break change caller audit** — grep 所有 `video_generate.*download=True` 调用方 + 同步改两步模式(必修,在 PyPI ship 前);
-(b) bundled-skills/creative-video-suite §5.2 narrative + tvc-director storyboard 等依赖 eager `local_path` 的模板:在 PyPI ship 前同步改或保留 v0.2.4 不升;
-(c) `creative-video-suite/references/agnes-ai-api.md` Tool selection 表同步改 submit-only 契约;
-(d) PyPI sha256 verify (待 ship 后用 PyPI simple API 回拉校验);
-(e) 真实 end-to-end 端到端:起新 Chat 调 `agnes25_video_generate(prompt="a wave")` → 拿 `submit_key_masked` → 循环 `agnes25_video_query(video_id, force_key_masked=...)` 到 `status=="completed"` → `agnes25_video_query(video_id, download=True)` 拿 `local_path`。
-**版本流转**:未 commit (等 user 拍板 commit 时机 + PyPI ship);PyPI 0.2.5 sha256 留 git log 维护 — 避免 §4 与 amend 循环漂移。
-
-> **§3.2 / §3.3 / §3.4 完成折叠（2026-09-29 · snapshot 增补）** — 历史 DONE narrative（#194 / #193 / #193.1 / #192 / #191 / #190 / #189 / #187 / #186 / #185 / #183-#184 / #162 / #163 / #157 / #144 / #130 / #122 / #123 / #124）已折叠到 §0 锚点 + §4 git log 双重索引；详细取舍 commit-by-commit。
-
 #### TODO #125 — `download_uv.ps1` 默认 pin 字符串字面量 + 锁版本 rationale ✅ DONE
 2 文件改动：line 99-117 删 GitHub API 调用 + 替换为字符串字面量 `$Version = "0.11.33"` + 详细注释 pin rationale + 不 auto-track 原因 + 裸数字字面量 bug 复述。**follow-up（同时落地）**：CI 实际跑的 uvx.exe 是 0.12.3 而非 0.11.33（pin 修复之前累积的 stale binary），数据修正 commit `66c2dee` 手动下载 0.11.33（SHA256 `c253ce86...`）+ 替换 `src-tauri/resources/{uvx.exe,.uv-version}`。
 
 #### TODO #126 — install-time `pip install uv` 缺版本 pin（PyPI latest 0.12.12 会破坏 mcp.json `--from`）✅ DONE
-**触发**：grlling 查 `bundleduvpath` 时发现 commit `9732280`（TODO #121 pip-only 落地）的 `installer.nsi:770` 用 `pip install --upgrade uv` 不 pin 版本。PyPI latest = uv 0.12.12（2026-09-09 发布）→ 撞 `197837b / 4812fbe / 37a7f21`（TODO #122 #125）"0.12.x 收紧 `uvx --from` 解析会破坏 mcp.json `multimedia-creator` spawn" rationale chain。bundled 退路已被 TODO #121 `git rm` 砍，新装机器无 fallback 必须 install-time 阻击。**改动 2 文件**（+12 -1）：`installer.nsi:770` `pip install --upgrade uv` → `pip install --upgrade uv==0.11.33` + 11 行注释；`mcp.json:41` description 删 2 条已废引用 drift + 改写真实 pip-only 链路。**已知风险**：(a) 0.12+ `--from` 收紧是否在 0.12.12 仍存在；(b) 清华源 0.11.33 mirror 同步延迟。下次 Windows 真实 install 跑 multimedia-creator spawn 验证 → **TODO #127 烟测即补此闭环**。
+**触发**：grlling 查 `bundleduvpath` 时发现 commit `9732280`（TODO #121 pip-only 落地）的 `installer.nsi:770` 用 `pip install --upgrade uv` 不 pin 版本。PyPI latest = uv 0.12.12（2026-09-09 发布）→ 撞 `197837b / 4812fbe / 37a7f21`（TODO #122 #125）0.12.x 收紧 `uvx --from` 解析会破坏 MCP `--from` spawn 的 rationale chain。bundled 退路已被 TODO #121 `git rm` 砍，新装机器无 fallback 必须 install-time 阻击。**改动 2 文件**（+12 -1）：`installer.nsi:770` `pip install --upgrade uv` → `pip install --upgrade uv==0.11.33` + 11 行注释；`mcp.json:41` description 删 2 条已废引用 drift + 改写真实 pip-only 链路。**已知风险**：(a) 0.12+ `--from` 收紧是否在 0.12.12 仍存在；(b) 清华源 0.11.33 mirror 同步延迟。下次 Windows 真实 install 跑 MCP `uvx --from` spawn 验证 → **TODO #127 烟测即补此闭环**。
 
 #### TODO #127 — windows-release.yml install-time smoke test (uvx rationale chain 兜底) ✅ DONE
-TODO #126 pin 0.11.33 后整条 rationale chain (`197837b / 4812fbe / 37a7f21 / 9732280 / a906d2b`) 无 CI 兜底。**改动 1 文件**（+108 -0）：`.github/workflows/windows-release.yml` step 19 后插 step 20，6 段断言：(1) 静默装 NSIS；(2) Python 3.12 落 `%LOCALAPPDATA%\Programs\Python\Python312\`；(3) `pip show uv` 版本严格 = `0.11.33`；(4) `uvx.exe` 落在 2 候选 Scripts dir 之一；(5) `HKCU\Environment\Path` 含 Scripts dir；(6) **关键 smoke** `uvx --from agnes-video-25-mcp==0.1.6 agnes-video-25-mcp --help` exit 0 → throw 中断 release 阻止坏 .exe 上 R2。**scope**：只加 `windows-release.yml`（workflow_dispatch, 5min 加时）；不加 `test.yml`（ubuntu 不构建 Windows）。**失败语义**：任一 throw → step fail → workflow fail → **R2 upload 不跑**。
+TODO #126 pin 0.11.33 后整条 rationale chain (`197837b / 4812fbe / 37a7f21 / 9732280 / a906d2b`) 无 CI 兜底。**改动 1 文件**（+108 -0）：`.github/workflows/windows-release.yml` step 19 后插 step 20，6 段断言：(1) 静默装 NSIS；(2) Python 3.12 落 `%LOCALAPPDATA%\Programs\Python\Python312\`；(3) `pip show uv` 版本严格 = `0.11.33`；(4) `uvx.exe` 落在 2 候选 Scripts dir 之一；(5) `HKCU\Environment\Path` 含 Scripts dir；(6) **关键 smoke** `uvx --from <pkg> <cmd> --help` exit 0 → throw 中断 release 阻止坏 .exe 上 R2。**scope**：只加 `windows-release.yml`（workflow_dispatch, 5min 加时）；不加 `test.yml`（ubuntu 不构建 Windows）。**失败语义**：任一 throw → step fail → workflow fail → **R2 upload 不跑**。
 
 #### TODO #128 — pip mirror 清华源 timeout → 阿里源 + PyPI fallback ✅ DONE
 清华源 `https://pypi.tuna.tsinghua.edu.cn/simple` 2026-09-10 fresh install 时 timeout（`9732280` rationale chain 之一撞新墙）；单一 mirror = 单点依赖（`197837b` 已栽过）→ **必须**带 fallback。**改动 2 文件**（+15 -2）：`installer.nsi:781` `pip install --index-url https://pypi.tuna.tsinghua.edu.cn/simple` → 主源 `https://mirrors.aliyun.com/pypi/simple/` + `${If} $1 != 0` ExecWait fallback `https://pypi.org/simple` + 13 行注释 + 显式 "DO NOT fall back to Tsinghua" 提醒；`mcp.json:41` description 改写 mirror 段（清华源引用 → 阿里主 + PyPI fallback + cross-link #128）。**已 #127 烟测兜底**：TODO #127 smoke step 5 不依赖走哪个 mirror，uvx 装上即 pass；新 mirror chain 由 workflow 自动验证。**未引入新设计**：mirror chain 是单点 fallback 标准模式，无新抽象/依赖。**未验证**：阿里源 0.11.33 同步延迟 / 阿里源从 US IP 拉时延 / PyPI 官方源大陆可达性。**版本流转**：0.3.147。
@@ -209,14 +171,8 @@ TODO #126 pin 0.11.33 后整条 rationale chain (`197837b / 4812fbe / 37a7f21 / 
 #### TODO #108 — creative-video-suite 视频时长边界单源化 ✅ DONE
 详见 §5.7 narrative + 10 文件改动：`agnes-ai-api.md §视频时长边界（单一权威 · 2026-09-09 加）` + 9 个 ref 全部 cross-link；dual constraint 4 下限 / 12 上限 / 9 合法值字符串集合；drama 90→72 残留修复；gate 11→12；T13 footnote 显式豁免。
 
-#### TODO #111 — hamuna_helper agnes-video-25 跨服务 MCP 路由（ADMIN_AGENT_VERSION 24→25）✅ DONE
-详见 §0 narrative + commits `931f5ef` feat + `7ff921f` chore。
-
 #### TODO #112 — 已安装 desktop 应用文件路径全集审计 ✅ DONE
 详见 §2.3 + `specs/tech_docs/install_paths.md` + commit `0a6d583`（216 行新文件 10 节）。**遗留**：(a) `specs/CLAUDE.md` 必读清单加 install_paths.md 一行 — TODO 已知独立 commit 补；(b) 跨语言 sync check lint（path-safety.ts vs commands.rs）未实现 — PRD 0.2.15 §7.2 TODO 独立 PR；(c) snapshot §2.3 + install_paths.md 双写风险 — 无 lint 拦截。
-
-#### TODO #113 — multimedia-creator MCP auto-bump pin on every commit ✅ DONE
-详见 `extended_buildin_mcp/mcp.json` + `scripts/bump-on-commit.mjs`。
 
 #### TODO #114 — creative-video-suite: video 阶段轮询 + 串行 + project.json 状态机同步 ✅ DONE
 #### TODO #115 — working tree 残留 4 个 version 文件 + SYSTEM_SKILLS_VERSION 未 bump ✅ DONE
@@ -226,23 +182,13 @@ TODO #126 pin 0.11.33 后整条 rationale chain (`197837b / 4812fbe / 37a7f21 / 
 #### TODO #119 — creative-video-suite: video_generate 强制默认 model="agnes-video-2.5-flash" 锁死 ✅ DONE
 #### TODO #120 — creative-ad-director: 抖音/创意广告 5 阶段 SKILL ✅ DONE
 
-#### TODO #131 — agnes-video-25 v0.1.7 `_coerce_image_paths_input` helper ✅ DONE
-**折叠（2026-09-29 · snapshot 增补）**：详见 §4 git log `c008edc` + `hosted_mcps/agnes-video-25/CHANGELOG.md [0.1.7]/[0.2.2]` 段。**v0.2.2 缓解**：递归 unwrap + `id()` 环检测 + 深度 8 上限；架构正确做法（BeforeValidator）未偿还。
-#### TODO #132 — agnes-video-25 v0.1.8 schema 层放宽 `image_paths: list[str] | dict | None` ✅ DONE
-**折叠（2026-09-29 · snapshot 增补）**：详见 §4 git log `f65a609` + `hosted_mcps/agnes-video-25/CHANGELOG.md [0.1.8]` 段。
 #### TODO #133 — 工具箱 stdio MCP 启动握手校验 (`/api/mcp/enable`) ✅ DONE
 **折叠（2026-09-29 · snapshot 增补）**：详见 §4 git log + `/home/hmcz/.claude/plans/mossy-dreaming-dewdrop.md`。9 unit + 3 integration 全绿；分支 `feature/mcp-stdio-startup-validation`（master 不直接 commit）。
-#### TODO #135 — Windows install-time prefetch `agnes-video-25-mcp` wheel ✅ DONE
-**折叠（2026-09-29 · snapshot 增补）**：详见 §4 git log `69a8c63` + TODO #127 smoke test 兜底。版本流转 0.3.157 → 0.3.158。
-#### TODO #134 — agnes-video-25 v0.2.0：agnes-video-v2.0 模型白名单 + 参数转义 🔄
-**折叠（2026-09-29 · snapshot 增补）**：详见 §4 git log。model ID = `agnes-video-v2.0`（带 v，非 `2.0` 也非 `v20` URL slug）；白名单仅 MCP server 改，skill 红线保持。0.2.0 PyPI sha256 verified @ 2026-09-11T15:35:04Z。
-**P3 多 key fallback 历史折叠**（2026-09-29 · snapshot 增补）：详见 §4 git log `d2403e6` + `hosted_mcps/agnes-video-25/CHANGELOG.md [0.1.6]/[0.2.3]`。in-memory KeyState 状态机 + 30s 窗口 reason split + round-robin 叠加 fallback（user 拍板方案 B）。
 ### 3.3 待办池
 
 #### TODO #17 — 2nd UGC 后半 5 段视频 🔄 quota-pending
 **触发**：TODO #104 1st UGC 成功后用户要求再跑一次端到端验证 URL 复用。**撞 429 daily quota**（request IDs: `20260908063506204136165EwLlEv8i` / `20260908064500904279309wqCF2qMO`），17h 24min 直至 2026-09-09 00:00 UTC 刷新。
 - **P3 落地后**用 2 个 key 重新跑（一个撞 1st quota，另一个备用）
-- **中间路径**：P3 spec 落地后，`.mcp.json` 配置 `AGNES_API_KEYS=key1,key2` 后**立刻**就能跑
 
 #### TODO #1 — `.dev-placeholder` 方案 ❌ 废弃
 已删；如未来 `tauri-build` 收紧校验目录非空，`beforeDevCommand` 才需补内容填充。
@@ -263,10 +209,6 @@ TODO #126 pin 0.11.33 后整条 rationale chain (`197837b / 4812fbe / 37a7f21 / 
 | `<pending>` | **fix(agent-session): in-process WebFetch blocklist override (snapshot TODO #190, 1 文件 / +12 -0; 主 Claude `query()` 的 `settings: {}` 加 `skipWebFetchPreflight: true` + 10 行注释)** |
 | `<pending>` | **fix(openai-bridge): tool parameters 不变量修复 web_search 400 (snapshot TODO #189, 4 文件 / +X -X; `EMPTY_OBJECT_SCHEMA` + `ensureObjectParameters` helper 单一真相源 + 两 translator 统一 fallback)** |
 | `<pending>` | **ci(windows): cache npm in windows-release.yml to skip ~2m51s cold npm ci on subsequent releases (snapshot TODO #129, 1 文件 / +5 -0)** |
-| `<see git log --grep="nsis-hosted-mcp-prefetch">` | **feat(install): NSIS install-time prefetch `agnes-video-25-mcp` wheel — inline `ExecWait` 紧接 §PythonInstall (Section HostedMcpPrefetch, 镜像链 Aliyun→PyPI fallback + soft-fail + version sed-injected from pyproject.toml); 4 人工 + 4 auto-bumped (package.json / package-lock.json / tauri.conf.json / Cargo.toml); smoke test assert 5/3 `pip show` 验证 install-time prefetch 真生效; hash 留 git log 维护 — 避免 §4 与 amend 循环漂移; snapshot TODO #135)** |
-| `<see git log --grep="agnes-video-v2.0">` | **feat(agnes-video-25): add agnes-video-v2.0 model whitelist with parameter translation (v0.2.0, snapshot TODO #134, 8 文件 / +1 新 test_v2_model_whitelist.py 42/42 + 0 回归; PyPI 0.2.0 sha256 verified @ 2026-09-11T15:35:04Z; hash 留 git log 维护 — 避免 §4 与 amend 循环漂移)** |
-| `c008edc` | **fix(agnes-video-25): tolerate dict-shaped image_paths (user trade-off) + vendor 0.1.7 PyPI publish + bump mcp.json pin (snapshot TODO #131, vendor 4 文件 + extended_buildin_mcp/mcp.json 1 文件)** |
-| `f65a609` | **fix(agnes-video-25): widen image_paths schema to make 0.1.7 helper reachable (v0.1.8) + vendor publish + bump mcp.json pin (snapshot TODO #132, vendor 3 文件 + extended_buildin_mcp/mcp.json 1 文件)** |
 | `<pending>` | **feat(bundled-skills): hamuna-writing-system 接 human-writing 硬门禁（阶段三 CHECKPOINT + 阶段四门禁 1 双源并集 + anti-ai-lexicon 顶部 ABSOLUTE 段 + scripts/check_prose.py 副本，TODO #183，4 文件 / +76 -4）** |
 | `<pending>` | **feat(bundled-skills): hamuna-writing-system 完全继承 human-writing 方法论 + 删除 human-writing 独立 skill（5 references 全量搬迁 + prose-methods.md 散文主干合订 + SKILL.md 文体分流 CHECKPOINT + §反例 #7 翻转 + anti-ai-lexicon 改本词典 + check_prose.py 回归用例，TODO #184，9 文件 / 1 删除）** |
 | `b63c915` | **fix(mcp): win32 npx bypasses .cmd shim; transform PATH rebuilt via getShellPath (snapshot TODO #185, 6 文件 / +252 -82; MyAgents Win 策略复刻 — node.exe + node_modules/npm/bin/npx-cli.js 直调，根除 npx.cmd shim 在无 login shell PATH 的 Tauri Sidecar 下"node is not recognized"；`getShellPath()` 替换 raw parentEnv.PATH，transform 与 prewarm 共享同一 PATH 重建；5/5+7/7+11/11+5/5+integration 43/43+classification 206+typecheck 0+eslint 0)** |
@@ -327,19 +269,6 @@ TODO #126 pin 0.11.33 后整条 rationale chain (`197837b / 4812fbe / 37a7f21 / 
 5. **发布前验"已提交态"**：并发 writer 可能提交组件改动却把配套测试 fix 留在工作区 → `git stash` 无关工作区再跑易红测试
 
 ### 5.2 决策待定（2026-09-08）
-
-- **creative-video-suite 模型 fallback 策略**（**2026-09-11 用户拍板：仅 MCP server 加 agnes-video-v2.0 白名单**）：
-  - 用户原话："agnes-video-25 mcp 增加支持 agnes video 2.0 模型" + 4 轮 grlling 拍板
-  - **已落地范围**（TODO #134）：MCP server 加 `agnes-video-v2.0` 白名单 + 参数转义层；接口输入参数不变；caller 显式 `model="agnes-video-v2.0"` 才走 v2.0 路径；不引入 MCP server 端自动降级（不违反"禁止 fallback"铁律）
-  - **skill 端红线保持**：`bundled-skills/creative-video-suite/references/agnes-ai-api.md:261` "v2.0 已下线"段不删 + 9 个模板硬编码 `model="agnes-video-2.5-flash"` 不动 + §5.2 "禁止 fallback"铁律不删 + TODO #119 锁死不松。**矛盾妥协**：MCP 端"available" vs skill 端"never call"——caller 必须显式且非 skill 自动调用才走 v2.0；creative-video-suite skill 永不自调 v2.0
-  - **未来 fallback 边界预案**（仅备忘，等下次会话明确再启动）：
-    - 触发：2.5-flash 失败 2 次后切换到 fallback 模型
-    - fallback 时允许：prompt 微调 / images[] 微调
-    - fallback 时禁止：mode / size / seconds / aspect_ratio / 工具切换
-  - **潜在下一动作**（用户未确认，不动）：
-    - 选项 a：skill 端放宽"v2.0 已下线"红线（creative-video-suite / tvc-director 接受 v2.0 fallback 路径）
-    - 选项 b：MCP server 端自动降级（v2.0 作为 2.5-flash 失败的自动 fallback）
-    - 选项 c：保持现状（仅 MCP 白名单，skill 端永不调用）
 
 ### §5.5-5.7 creative-video-suite 经验压缩锚点（2026-09-08/09 落地）
 

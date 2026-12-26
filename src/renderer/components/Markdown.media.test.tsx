@@ -150,8 +150,8 @@ describe('Markdown media rendering', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
-  it('renders multimedia-creator plain-text output lines as images (local + remote)', async () => {
-    // The exact shape the user reported: the MCP emits the output paths as
+  it('renders tool plain-text output lines as images (local + remote)', async () => {
+    // The exact shape the user reported: media tools emit the output paths as
     // PLAIN TEXT ("本地：<abs path> 远程：<url>") — preprocess converts them
     // to markdown image syntax, then local → blob img, remote → direct img.
     mocks.readLocalFileAsBlobUrl.mockResolvedValue(blobHandle('blob:local-media'));

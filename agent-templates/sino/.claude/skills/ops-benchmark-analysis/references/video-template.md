@@ -1,6 +1,6 @@
 # 爆款视频 → 可复刻模板
 
-> **方法论来源**：video-storyboard（https://github.com/pher9527/video-storyboard-skill，MIT）的 0.1s 分镜、联系表核对与校验契约，加上本节沉淀的「槽位提炼 + 变量替换」模板法。
+> **方法论来源**：video-storyboard（https://github.com/pher9527/video-storyboard-skill，MIT）的 0.1s 分镜、联系表核对与校验契约，加上本节沉淀的「槽位提炼 + 变量替换」模板法；「同款配方」与「做同款」按 Beav `docs/features/references.md` 裁剪（A/B 段、低清粗剪确认映射见第六节）。
 
 ---
 
@@ -37,6 +37,7 @@ ops/templates/video/<platform>-<workId>.md
 ```markdown
 # VT-<platform>-<workId> · <账号名> · <作品标题>
 
+状态：草稿
 ## 来源与适用范围
 - 来源作品：<作品链接>
 - 采样时刻：<ISO> · 拆解包：ops/refs/<platform>-<workId>/VIDEO.md
@@ -65,6 +66,18 @@ ops/templates/video/<platform>-<workId>.md
 - 画面：<实拍 / 生成 / 代码渲染特征，构图与主体关系>
 - 声音：<口播密度、音效触发点、字幕与语音关系>
 
+## 同款配方
+| 画面段 | 时间 | 画面来源 | 画面内容（谁在做什么） | 台词功能 | 对应镜号 | 实测节奏 |
+|---|---|---|---|---|---|---|
+| A 段（出镜口播） | 00:00:00.0–00:00:03.0 | 真人口播 / 无 | ... | 钩子 | 01–02 | 约 1.5s/镜 |
+| B 段（画外画面） | 00:00:03.0–00:00:12.0 | 实拍 / 空镜 / 录屏 / 字卡 / AI 生成 / 动画 | ... | 卖点演示 | 03–06 | 约 2.0s/镜 |
+
+同款配方要求：
+- 画面来源只用：`真人口播` / `实拍` / `空镜` / `录屏` / `字卡` / `AI 生成` / `动画`；看不准标「推断」。
+- 按**画面段**聚合（A 段 = 出镜口播，B 段 = 画外画面），段内可多条；对应镜号必须回指 `storyboard.csv` / `timeline.md`。
+- 「实测节奏」取 `timeline.md` / `storyboard.csv` 的实际切点间隔，不凭感觉写。
+- 「原片片段」只写镜号引用，不抄原片时间片段文件。
+
 ## 变量槽
 | 槽位 | 原片承担的功能 | 换皮时必须替换成 | 不可变约束 |
 |---|---|---|---|
@@ -91,12 +104,24 @@ ops/templates/video/<platform>-<workId>.md
 2. 每组算镜数、时长、密度、景别 / 运镜 / 转场规律；回指证据镜号。
 3. 写成 3–7 个槽位；把原片的具体内容改写成「功能 + 变量」，不复述原句、不用原品牌名以外的事实。
 4. 按 `video-decomposition.md` 第四节的通道映射填「推荐通道」；`live_action` / `film_footage` 未授权时写「需人定」，有形态授权时按题材 / 商业性定并写理由。
-5. 写下适用 / 不适用题材与 `[待核对]`，再按上面的格式落 `ops/templates/video/<platform>-<workId>.md`。
-6. 最后跑一次 `scripts/video_storyboard.mjs validate` 确认 `storyboard.csv` 0 error；模板里引用的镜头号必须能在表里找到。
+5. 按同一份分镜写「同款配方」：画面段 → 画面来源 / 画面内容 / 台词功能 / 对应镜号 / 实测节奏。
+6. 写下适用 / 不适用题材与 `[待核对]`，再按上面的格式落 `ops/templates/video/<platform>-<workId>.md`；新模板开头写 `状态：草稿`（确认、表单三栏、只改这一次 vs 存进模板见 `content-template.md`）。
+7. 最后跑一次 `scripts/video_storyboard.mjs validate` 确认 `storyboard.csv` 0 error；模板里引用的镜头号必须能在表里找到。
 
-## 六、下游怎么消费
+## 六、做同款：配方 → A/B 段 → 预览确认 → 成片
+
+Beav 的「做同款」是数字人出镜 A 段 + 画外画面 B 段，先给完整时长低清粗剪确认，再出成片。
+Sino 按现有通道裁剪，不新开通道：
+
+1. **先读模板里的同款配方**，把变量槽换成这条选题的主题 / 产品 / 卖点 / 台词；配方缺「画面来源 / 实测节奏」就先回第五步补齐，不凭印象做。
+2. **A 段（出镜口播）**：Sino **没有数字人出镜通道**。只有 `ops/materials/` 里人给的真实口播素材才做真人口播段；没有就把 A 段退成画外旁白配 B 段画面 —— **不生成数字人、不伪造真人出镜、不拿生成画面冒充实拍**（第零层真实素材闸门）。走 `video_aigc` 还是 `video_clip` 按选题 `form` 与 `03-USER.md` 各平台内容形式倾向定（`05-OPS.md` 形态门）。
+3. **B 段（画外画面）**：按画面来源走既有通道 —— `video_aigc` 走 `script-writing-studio`，`video_clip` 走 `huashu-art-motion`；实拍 / 录屏 / 空镜只从 `ops/materials/` 取，缺了停下报人（无人值守停 `draft` 并写 memory 与轮次汇报）。不新开通道。
+4. **预览确认（低清粗剪的等价物）**：Sino 没有视频剪辑器；用 `ops-produce` 的预览硬门 —— 先拼**分镜拼图**（有真实物料时加素材覆盖拼图），确认构图、节奏、主体一致性、A/B 段切点；人没点头不调付费生成（`autoRun` 下由自审三道闸代点头）。
+5. **成片**：放行后走 `ops-produce` 全流程（三道闸、plan、生成、QA），产物落 `ops/assets/<assetId>/`；不绕过 `ops-produce` 另做一套。
+
+## 七、下游怎么消费
 
 - **`ops-topic`**：读 `ops/templates/video/*.md` 当选题输入；借某条骨架时，在选题 `--note` 写 `模板：VT-<platform>-<workId>（借用：<槽位 1–N / 节奏 / 钩子类型>）`。
-- **`ops-produce`**：`video_aigc` / `video_clip` 规划前读模板；在 `direction.md` 或 plan 的 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量。plan schema 不新增字段。
+- **`ops-produce`**：`video_aigc` / `video_clip` 规划前读模板；在 `direction.md` 或 plan 的 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；按模板的 `同款配方` 准备 A/B 段，先过预览硬门（语义同第六节）。`状态：草稿` 的模板要先请用户确认（无人值守不选草稿）；`状态`、表单与「只改这一次 vs 存进模板」见 `content-template.md`。plan schema 不新增字段。
 - **不修改台账 schema**：模板不是新 kind，不写 `ops/state.json`，不建新集合。
 - **模板过期不用删**：它描述的是结构，不会像热度规律那样 30 天过期；但引用它时若平台 / 受众已变，要重新判断适用性。

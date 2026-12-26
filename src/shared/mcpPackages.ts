@@ -9,9 +9,14 @@ export const PLAYWRIGHT_MCP_PACKAGE_NAME = '@playwright/mcp';
 export const PLAYWRIGHT_MCP_PACKAGE_VERSION = '0.0.68';
 export const PLAYWRIGHT_MCP_PACKAGE_SPEC =
   `${PLAYWRIGHT_MCP_PACKAGE_NAME}@${PLAYWRIGHT_MCP_PACKAGE_VERSION}`;
+export const MOBILE_MCP_PACKAGE_NAME = '@mobilenext/mobile-mcp';
+export const MOBILE_MCP_PACKAGE_VERSION = '1.0.23';
+export const MOBILE_MCP_PACKAGE_SPEC =
+  `${MOBILE_MCP_PACKAGE_NAME}@${MOBILE_MCP_PACKAGE_VERSION}`;
 
 const PINNED_PRESET_MCP_VERSIONS: Readonly<Record<string, string>> = Object.freeze({
   [PLAYWRIGHT_MCP_PACKAGE_NAME]: PLAYWRIGHT_MCP_PACKAGE_VERSION,
+  [MOBILE_MCP_PACKAGE_NAME]: MOBILE_MCP_PACKAGE_VERSION,
 });
 
 /** Normalize legacy persisted preset specs such as `@playwright/mcp@latest`. */

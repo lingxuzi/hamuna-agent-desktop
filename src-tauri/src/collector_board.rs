@@ -373,6 +373,8 @@ pub struct BoardRow {
     pub session_id: String,
     /// Whether this is the page currently in the right-hand slot.
     pub showing: bool,
+    /// Whether the collector's audio is muted (collectors start muted).
+    pub muted: bool,
 }
 
 /// The board's current contents, for the React list.
@@ -387,6 +389,7 @@ pub async fn rows(app: &AppHandle, manager: &Arc<BrowserManager>) -> Vec<BoardRo
             workspace: session.workspace().unwrap_or("").to_string(),
             session_id: session.session_id().unwrap_or("").to_string(),
             showing: session.is_board_visible(),
+            muted: session.is_muted(),
             browser_tab_id,
         })
         .collect()

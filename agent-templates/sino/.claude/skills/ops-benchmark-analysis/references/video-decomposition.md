@@ -106,7 +106,7 @@ hamuna media transcribe hamuna_files/temp/benchv/<id>.mp4 --out hamuna_files/tem
 - **连续运镜算一镜**；极短闪切在 `medium` 可合并、`high` 按独立画面判断。
 - 写 `storyboard.csv`（列名固定：`shot_id,start,end,duration,shot_size,camera_move,visual_action,audio_dialogue,transition,notes`），
   然后 `validate --level <档位> --duration <meta 时长>` 必须 0 error；通过后再
-  `export --format md --out <work>/storyboard.md`。把 `storyboard.csv` / `storyboard.md` 复制进拆解包。
+  `export --format md --out <work>/storyboard.md`。把 `storyboard.csv` / `storyboard.md` 复制进拆解包，并按下文「回写 `hit` 台账」把每镜转成 `--shot` 参数落库。
 - 旧的 `references/frames.mjs` 只作历史兼容，不再作为主流程入口。
 
 然后**逐张读帧 / 联系表**（Agent 的读图能力）：
@@ -130,7 +130,8 @@ ls hamuna_files/temp/benchv/<id>-storyboard/frames/
 ### 第 4 步：summary —— 写拆解包
 
 按第五节的三文件格式落 `ops/refs/<platform>-<workId>/`（含 `storyboard.csv` / `storyboard.md`），
-并按 `video-template.md` 把结构提炼成耐久可复刻模板 `ops/templates/video/<platform>-<workId>.md`：
+并按 `video-template.md` 把结构提炼成耐久可复刻模板 `ops/templates/video/<platform>-<workId>.md`
+（含槽位骨架与**同款配方**；新模板写 `状态：草稿`）：
 
 ```bash
 mkdir -p ops/refs/<platform>-<workId>/video/shots ops/templates/video
@@ -313,10 +314,40 @@ narration: <这一镜要配的旁白>
 
 | 产物 | 落点 | 不进哪 |
 |---|---|---|
-| 逐镜事实（storyboard.csv / timeline / shots / 复刻提示词） | `ops/refs/<platform>-<workId>/` | 不进台账 —— `ops add` 没有对应 kind；7 天 TTL |
-| **可复刻模板**（槽位骨架 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md` | 不进 `ops/refs/`（会随 TTL 被清）；格式见 `video-template.md` |
+| 逐镜事实（storyboard.csv / timeline / shots / 复刻提示词） | `ops/refs/<platform>-<workId>/`（底稿）**+ 回写 `hit` 台账的 `shots` / `voiceover`**（面板详情读这里，不受 7 天 TTL 影响） | 不把原片帧缩略图存进工作区或台账 |
+| **可复刻模板**（槽位骨架 / 同款配方 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md` | 不进 `ops/refs/`（会随 TTL 被清）；格式见 `video-template.md` |
+| **拆解碎片**（单个可复用零件） | `ops/library/fragments/<platform>-<workId>/<nn>-<slug>.md` | 不进 `ops/refs/`、不带原片字节；见 `../ops-intake/references/library-parts.md` |
 | 跨条规律（「他每条前 3 秒必出产品」） | `hamuna ops add rule --source benchmark` | 不进 `ops/refs/` —— 那里只放单条的事实 |
 | 值得做的选题（≤3 条） | `hamuna ops add topic --source benchmark`（先过 `ops-topic/SKILL.md`「自检门」，带 `--selfcheck-file`） | 见 `SKILL.md`「最近爆款清单」 |
+
+
+### 回写 `hit` 台账：镜头设计 + 口播稿（面板爆款详情直接读）
+
+`video-storyboard validate` 0 error 之后，把 `storyboard.csv` 逐行转成 `--shot` JSON 对象写回 `hit`，
+再把完整口播稿写进 `voiceover`。**时间码用 `start` / `end` 原串（`HH:MM:SS.s`），不要只存秒数丢精度**；
+`shot_size`（景别）、`camera_move`（运镜）、`visual_action`（开头标画面来源：真人口播 / 实拍 / 空镜 / 录屏 / 字卡 / AI 生成）分别放进 `shotSize` / `cameraMove` / `visual`，`audio_dialogue` 放进 `voice`：
+
+```bash
+# 用脚本读校验通过的 CSV 生成 --shot 参数（每行一个 JSON 对象）；长口播稿写文件走 --voiceover-file
+hamuna ops add hit --platform <platform> \
+  --benchmark-id <benchmarkId> \
+  --work-url "<workUrl>" \
+  --content-type video \
+  --cover-url "<封面 https URL>" \
+  --shot '{"no":1,"start":"00:00:00.0","end":"00:00:02.4","duration":2.4,"shotSize":"近景","cameraMove":"固定","visual":"真人口播：人物正对镜头举起折叠桌","voice":"三件套你只带两件就够了"}' \
+  --shot '{"no":2,"start":"00:00:02.4","end":"00:00:05.1","duration":2.7,"shotSize":"特写","cameraMove":"推","visual":"实拍：桌面展开过程","voice":"剩下的交给这张桌子"}' \
+  --voiceover-file /tmp/hit-voiceover.txt \
+  --deconstruction-file /tmp/hit-decon.md \
+  --style talking-head \
+  --sampled-at "$(date +%FT%T%:z)"
+```
+
+- **口播稿 `voiceover`**：优先拼画面里逐镜核过的烧录字幕（按时间顺序连句成段，保留语气停顿）；
+  没有烧录字幕时用第 3 步的 `hamuna media transcribe <mp4> --out <txt>` 全文，**首行注明「语音识别，未校对」**。
+  配乐无人声段在口播稿里标 `[配乐 / 无口播 00:00:SS.s–00:00:SS.s]`，别留一片空白让人以为漏字。
+- **`shots` 是整体替换语义**（`--shot` 传新数组覆盖旧数组）：重拆时一次把所有镜头传全，别只传新增的一两镜。
+- **钩子与节奏写进 `deconstruction`**（前 3 秒静音可读画面证据、留存转折时间点、平均镜长与节奏带；
+  平均镜长 = 总时长 / 镜数，前端也会按 `shots` 现算，不用额外落字段）。
 
 **模板和拆解包分开放的理由**：拆解包是 7 天工作底稿，模板是后续选题 / 制作的耐久输入；
 混在一起，一周后 TTL 一清，学到的结构就没了。模板不是新台账集合，不进 `ops/state.json`。

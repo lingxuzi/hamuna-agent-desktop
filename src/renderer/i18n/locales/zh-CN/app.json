@@ -210,6 +210,9 @@
     "reload": "刷新",
     "editSource": "编辑源码",
     "openExternal": "在浏览器中打开",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "muteFailed": "无法切换静音：{{message}}",
     "close": "关闭浏览器",
     "newTab": "新标签页",
     "closeTab": "关闭标签页",
@@ -962,65 +965,6 @@
     "deleteTitle": "删除对话",
     "deleteMessage": "确定要删除「{{title}}」吗？此操作不可撤销。"
   },
-  "wizard": {
-    "pill": "广电（云广智能）已就位",
-    "pillCta": "选择第一个模型",
-    "laterCta": "稍后再说",
-    "step1": {
-      "title": "你的 AI 助手已就位",
-      "body": "机器码已自动开好广电账号，无需输入密码。点「开始」走完 5 步即可开聊。",
-      "cta": "开始"
-    },
-    "step2": {
-      "title": "选择第一个模型",
-      "body": "默认使用下面这个模型 — 中文友好、响应快，适合大多数日常任务。",
-      "modelBadge": "中文友好 · 速度优先",
-      "loading": "加载可用模型…",
-      "cta": "使用此模型",
-      "errorRetry": "重试",
-      "errorRateLimited": {
-        "title": "上游限流",
-        "body": "请在 {{seconds}} 秒后点重试"
-      },
-      "errorNetwork": {
-        "title": "获取最新模型列表失败",
-        "body": "{{message}}"
-      },
-      "warningStale": {
-        "title": "数据可能不是最新",
-        "body": "上次更新于 {{age}} 秒前，可继续使用"
-      }
-    },
-    "step3": {
-      "title": "看看余额",
-      "body": "按 token 计费，余额低于 ¥5 时弹窗提醒。",
-      "registered": "账号已就位",
-      "loading": "账号准备中…",
-      "cta": "继续"
-    },
-    "step4": {
-      "title": "想多充一点？",
-      "body": "选「不充」即可开聊，余额低于 ¥5 时再弹窗提醒。",
-      "options": {
-        "30": "¥30",
-        "100": "¥100",
-        "none": "不充",
-        "custom": "自定义"
-      },
-      "customHint": "金额",
-      "customPlaceholder": "0.1 - 5000",
-      "cta": "去支付",
-      "ctaLoading": "正在跳转…",
-      "ctaSkip": "跳过",
-      "errorFallback": "跳转支付失败，请稍后重试。"
-    },
-    "step5": {
-      "title": "可以开聊了",
-      "body": "模型与余额都已就绪。新对话将使用你刚选择的模型。",
-      "cta": "去 Chat",
-      "meta": "稍后可在 Settings → 广电调整模型与余额。"
-    }
-  },
   "marketplace": {
     "title": "小程序市场",
     "subtitle": "发现并安装小程序。",
@@ -1076,6 +1020,9 @@
   "collectorBoard": {
     "title": "采集器",
     "collapse": "收起",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "muted": "已静音",
     "emptyList": "还没有后台采集任务。定时任务需要读取榜单时会自动出现在这里。",
     "emptyStage": "选择左侧任一会话查看它的采集页面",
     "unnamed": "未命名",

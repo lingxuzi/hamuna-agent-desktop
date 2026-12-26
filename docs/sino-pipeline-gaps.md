@@ -37,13 +37,13 @@ signal（热点）是 topic 的输入，排在其前。
 | 阶段 | skill | 缺口 | 状态 |
 |---|---|---|---|
 | 0. Intake 物料入库 | `ops-intake` | — | ✅ 已闭合（`4052ab47`） |
-| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验；2026-12-19 起主引擎升级为 `video-storyboard`，见 G47） |
-| 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式 | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目） |
-| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点<br>**G48** 题源只有热榜/存量，缺关键词地图与常备选题库 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑：三方向全卡可行性门、零选题，卡 SKU texts 为空） |
-| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功<br>**G157** `video_aigc` 虽要求调用 `script-writing-studio`，但 studio 只交前期文字，ops-produce 仍要自己写剧本 / 分镜 / 生成，未端到端出片 | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频四种风格进模板）<br>✅ 增量：商品优势先行（2026-12-14，卖点分析 → 卖点长进剧情与场景）<br>✅ 增量：创意 AIGC（2026-12-18，创意工作流 / 剧本诊断 / 资产库 / 模型感知分镜）<br>✅ G157（2026-12-22，`video_aigc` 由 script-writing-studio 端到端出剧本→资产图→分镜→成片） |
+| 1. Direction / Benchmark | `ops-direction` / `ops-benchmark-analysis` | **G1** 对标只拆规律，不取最近爆款条目<br>**G21** 只拆「规律」，单条爆款能不能拆透取决于有没有原片；且从没做过跨账号横向对比<br>**G22** 收录对标号前不体检，收进来一个已经被限流 / 停更的号当参照系<br>**G30** 视频爆款拆不到镜头级，拆解包也沉淀不成可复刻配方<br>**G169** 账号方向要按三问定（给谁看人群画像 / 提供什么价值 / 差异化标签），一句话定位用固定句式<br>**G170** 对标搜索词拆着拆着就漂成相邻泛品类（赛道 AI 薅羊毛 → 词变成 AI 工具），prompt 规则拦不住；改为两级拆词（大类 × 细分）+ 机器闸 | ✅ 已闭合<br>✅ G21（2026-12-06，新增 `browser download` + 单条深拆 / 横向矩阵两份 reference）<br>✅ G22（2026-12-06，新增 `account-health.md`）<br>✅ G30（2026-12-08，`frames.mjs` 抽帧 + `video-decomposition.md`；真片未验；2026-12-19 起主引擎升级为 `video-storyboard`，见 G47）<br>✅ G169（2026-12-26，账号方向改为给谁看 / 提供什么价值 / 差异化标签三问 + `--positioning` 固定句式，复用现有两字段，下游不变；契约断言绿，真跑未验）<br>✅ G170（2026-12-26，两级拆词 大类×细分 + `keyword-check.mjs` 机器闸，`bench-find` 前必须过闸；契约断言 + 脚本单测绿，真跑未验） |
+| 2. Signal 热点（topic 的输入） | `ops-signal` | **H6** 定时任务是幻觉<br>**H5** 简报没有落盘路径<br>**H7** 关联度被做成硬门，跨赛道大热点在打分前就被扔<br>**H8** 取数只用 newsnow，`hot_value` 从没进过公式<br>**G173** 选题轮次不跑全网热榜扫描，run 的 `sources` 没有热榜条目（「看了什么」看不到热点） | ✅ 已闭合（不建任务 / 不落盘）<br>✅ 已闭合（2026-12-02，见 H7 条目）<br>✅ 已闭合（2026-12-02，见 H8 条目）<br>✅ G173（2026-12-26，规则层每轮必先跑 `ops-signal` + `OpsRunSource.hotlist` 机器闸：Agent 新建 run 至少 1 条 `hotlist: true`，User 面板不受约束；单测/契约断言绿，真跑未验） |
+| 3. Topic 选题 | `ops-topic` | **H1** `candidate-batch.md` 是孤儿<br>**H2** 「最多提 3 条」约束不存在<br>**H3** 72 小时接错门<br>**H4** `--angle` 没落库<br>**G2** 三条候选没有自我批判<br>**H9** 选题没有「真实需求」门，也没先归并低相关方向<br>**H9b** 需求门没写取证通道的降级链，「搜不到」会被当成「没需求」<br>**G42** 选题输入没有 SKU，角度落不到真实产品卖点<br>**G48** 题源只有热榜/存量，缺关键词地图与常备选题库<br>**G159** `kb_query` 没接入选题；候选池 5–10 条缺承载；方法证据边界模糊；评论被一刀切禁进选题<br>**G162** 选题排序用综合分（热度+关联度）、七维只做体检不排序，与 Beav 7 维加权打分口径不一致<br>**G171** 选题方向匹配只靠七维 `profileFit` 自评（2 分），候选只沾大类（AI / Token 字面）就漂成 AI 会员订阅 / 礼品卡；没有机器闸 | ✅ 已闭合（四门 → 三硬门 随 H7 同步）<br>🚧 H9（2026-12-09，规则已落；真跑一轮：热点与方向归并可用，取证通道断在原地）<br>🚧 H9b（2026-12-09，真跑暴露；规则待补）<br>🚧 G42（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑：三方向全卡可行性门、零选题，卡 SKU texts 为空；2026-12-23 纠偏：仅宣传产品题必填，纯内容题可空）<br>✅ G159（2026-12-23，kb preset + Sino 自动启用/迁移 + `kb_save` + `ops-topic` Top 3–6 接入 + backlog 5–10 字段 + 五方法边界 + 评论受控开放；单测/组件测试/契约断言绿，真跑未验）<br>✅ G162（2026-12-24，七维改 Beav 加权打分并作排序键，交互 Top 3 / 自动运营 Top 1，分数只写 check.json 不硬校验；契约断言绿，真跑未验）<br>✅ G165（2026-12-24，连载挂钩不再逼口播念下期预告；评论「归因禁令」与「具体问题摘录需求证据」拆开，自己作品评论区具体问题可摘录；契约断言绿，真跑未验）<br>✅ G171（2026-12-26，选题候选过两级拆词 大类×细分 的 `direction-check.mjs` 闸门，归并方向前必须过；契约断言 + 脚本单测绿，真跑未验） |
+| 4. Produce 制作 | `ops-produce` | **G3** 合规审查在发布前，不在生成前<br>**G4** 合规不过没有自改循环<br>**G5** AIGC 生成通道断链<br>**G5b** 分镜接不成成片<br>**G5c** 知识讲解 / 档案剪辑类选题无通道，`video_clip` 被硬关<br>**G5d** MCP 兜底与 lemo 抢 `video_aigc`<br>**G5e** 形态只能人定，Agent 进不了 produce；封面文字交给模型<br>**G5f** 图文指向生图，出的不是设计卡片；画布写死 3:4；视频占比没有输入<br>**G23** 只查「会不会被平台处理」，不查「会不会把我们自己的东西泄出去」<br>**G24** 制作失败没有落点，未知态只能重试或假装成功<br>**G157** `video_aigc` 虽要求调用 `script-writing-studio`，但 studio 只交前期文字，ops-produce 仍要自己写剧本 / 分镜 / 生成，未端到端出片<br>**G174** 剧本 / 逐字口播稿默认不先走千问网页版（G172 仅可选），规范未整合成可投喂 brief | ✅ 已闭合（`2ef14e25`）<br>✅ 增量：video-canvas 通道（`c4e92341`）<br>✅ 已闭合（2026-12-04，随包 ffmpeg + `media concat`）<br>✅ 已闭合（2026-12-04，第二条出片通道；2026-12-09 换为 huashu-art-motion，见 G5c）<br>✅ 已闭合（2026-12-04，见 G5d）<br>✅ 已闭合（2026-12-04，见 G5e）<br>✅ 已闭合（2026-12-04，见 G5f）<br>✅ G23（2026-12-06，`content-guard.mjs`）<br>✅ G24（2026-12-06，`failed` 状态 + 三处统计修复）<br>✅ 增量：`aigc-video` 风格路由（2026-12-14，带货 AIGC 视频四种风格进模板）<br>✅ 增量：商品优势先行（2026-12-14，卖点分析 → 卖点长进剧情与场景）<br>✅ 增量：创意 AIGC（2026-12-18，创意工作流 / 剧本诊断 / 资产库 / 模型感知分镜）<br>✅ G157（2026-12-22，`video_aigc` 由 script-writing-studio 端到端出剧本→资产图→分镜→成片）<br>✅ G165（2026-12-24，新增 `deai-check.mjs` 机械扫描接进 `selfcheck.mjs` 扫 `copy.md`，硬拦 12 类假对比骨架 + `ops/deai-allow.txt` 白名单；单测与契约断言绿，真跑未验） <br>✅ G167（2026-12-24，新增 `.claude/agents/sino-copywriter.md` 与 `sino-scriptwriter.md` 专职 subagent，正文/口播/长文/剧本-分镜-prompt 全部在子代理内写盘并闭环三闸，主 Agent 只跑机械脚本核验；单测与契约断言绿，真跑未验）<br>✅ G172（2026-12-26，可选：千问网页版起草原料 —— `qwen-draft.mjs` 打开千问、贴精简 brief、等回复稳定取回 `draft-qwen.md`，仍交 `sino-copywriter` 重写过三闸；仅用户点名、无人值守不跑；单测 + 契约断言绿，真实网页未验）<br>✅ G174（2026-12-26，剧本 / 逐字口播稿默认先走千问网页版：整合规范 `qwen-writing-spec.md` + 本题事实成 brief → `qwen-draft.mjs` → `draft-qwen-{script,oral}.md` 交 `sino-scriptwriter` / `sino-copywriter` 重写过三闸；千问不可访问回退 subagent 直写；单测 + 契约断言绿，真实网页未验） |
 | 5. Schedule 排期 | `ops-schedule` | — | ✅ |
 | 6. Publish 发布 | `ops-publish` | **G6c** 拒绝和成功在页面上长得一样，`changed` 把每次拒绝都报成已发布<br>**G26** 发布锁只持有写盘瞬间，跨不过浏览器提交；两个会话能同时发同一条<br>**G6d** 发布后没有完整消费与自互动，「发出去」就结束了<br>**G44** 公众号只有零散排版规则，没有内容规范与内联样式转换；草稿 / 群发 / 回读链路靠人工，草稿状态在状态机里没有落点 | ✅ G6 / G6b<br>🚧 G6c（代码闭合，真抖音页未验）<br>🚧 G26（2026-12-06，代码闭合，真页未验）<br>🚧 G6d（2026-12-08，文档闭合，真页未验）<br>🚧 G44（2026-12-18，文档 + 转换器 + 契约测试 + 草稿已建状态 `in_draft_box` 已落；真公众号后台未验） |
-| 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算<br>**G31** 复盘没有曝光量，判不出「平台没给量」还是「给了量没人点」 | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证）<br>✅ G31（2026-12-08，曝光字段 + 点击率 + 漏斗判据；面板录入与单作品曝光端点未落） |
+| 7. Review 复盘 | `ops-review` | **G18** 复盘没有定时器，也不横看多个 run；发布缺 BGM / 话题两个必做动作<br>**R2** 互动率 / 爆款组 / 提升倍数全靠心算，结论没有分母<br>**G25** 每个 asset 只留最新一条 review，+24h / +72h 的时序全丢，「速爆还是长尾」只能心算<br>**G31** 复盘没有曝光量，判不出「平台没给量」还是「给了量没人点」<br>**G168** 复盘页左侧「每日发布表现」被右侧长建议拉出大面积留白；小红书把曝光数叫成播放量（1837 是曝光数，播放叫观看数） | ✅ 已闭合（2026-12-04，见 G18）<br>✅ 定时任务改由 App 建（2026-12-05，见 G18 残留 #2）<br>🚧 R2（2026-12-06，算分层已落成，未用真数据验证）<br>🚧 G25（2026-12-06，`lifecycle[]` 已落成，未用真数据验证）<br>✅ G31（2026-12-08，曝光字段 + 点击率 + 漏斗判据；面板录入与单作品曝光端点未落）<br>✅ G165（2026-12-24，「曝光塌了」先走限流四步排查再归因内容；付费测审只建议人点、Agent 不自行投流；契约断言绿，真跑未验）<br>✅ G168（2026-12-25，图表随建议卡等高撑满 + 小红书平台感知术语 + 台账/文档口径纠偏；浏览器实测 1440/800/390，真跑未验） |
 | 横切 · 无人值守 | 设置页 + `ops-pipeline` | **G19** 无人值守时整条链走不到发布；沉淀进不了选题；开关可被自我授权、关掉后不停<br>**G19c** 授权是全局的、面板无处可拨、评论采集没有入口<br>**G19d** 拨了开关不生效，要等下次切 Tab | ✅ 已闭合（2026-12-05，见 G19）<br>✅ 已闭合（2026-12-05，见 G19「修正」）<br>✅ 已闭合（2026-12-05，见 G19「拨开关即时生效」） |
 | 全局 | 文档 / references | **G8** `CLAUDE.md` 目录树过期<br>**G9** `ops-topic/references/` 孤儿副本 | ✅ 已闭合 |
 | 横切 | 受众画像 | **G28** 画像只有「用户自己说的一句话」，没有从数据读到的受众；也没有「会过期」的意识 | ✅ G28 框架（2026-12-07，`audience-profile.md` 落成；数据源仍缺，见条目） |
@@ -52,6 +52,9 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 对标认知层 | `ops-benchmark-analysis` | **G38** 对标只拆「他做了什么、效果如何」，没有「他相信什么」——爆款诀窍只学动作学不到 | 🚧 G38（2026-12-11，文档 + 契约测试 + 真跑一轮已落：拆 88.3 万粉号，18 条正文，落 5 条 rule；口播未转写、`data-collection.md` 深链禁令待收窄） |
 | 横切 · 线索采集 | `ops-review` / `ops-benchmark-analysis` | **G29** 线索采集按「最近 N 条」而不是「爆款 top N」；三处「评论区不读」与两处「可读来获客」互相矛盾 | 🚧 G29（2026-12-08，文档 + 默认值 + 解析脚本已落；2026-12-21 真机验过抖音 `comment/list` + 小红书 `comment/page` 解析，见 G139） |
 | 横切 · 对标爆款采集 | `ops-benchmark-analysis` | **G39** 对标只有账号级参照系，没有作品级的「他最近哪几条真的爆了」；爆款判据写死相对倍数，用户改不了；只有拆解没有文案分析 | 🚧 G39（2026-12-12，`hits` 集合 + `viralThreshold` 设置 + `copy-analysis.md` + 面板「爆款」页已落；真采集未跑） |
+| 横切 · 对标爆款入库 | `ops-benchmark-analysis` / `ops-topic` | **G160** 对标爆款拆解完只落 hit / 模板文件，不回流进知识库，下轮 `ops-topic` 的 `kb_query` 查不到新拆的爆款 | ✅ 已闭合（2026-12-23，hit 落库后立刻 `kb_save` + 模板同步 `kb_save`，稳定 `sourceKey` 幂等覆盖；契约断言绿，真跑未验） |
+| 横切 · 做同款与模板体系 | `ops-benchmark-analysis` / `ops-intake` / `ops-produce` / `ops-topic` / `ops-direction` / `rules` / `CLAUDE.md` | **G161** Beav 的四块能力 Sino 没有：①「做同款」链路（拆解 → 同款配方 → A/B 段 → 预览确认 → 成片）②创作模板三栏 + 表单 + 草稿/只在这次改 vs 存进模板 + 体裁边界 ③素材库零件化（拆解碎片 / 生成记录收藏 / 商品卡 / 店铺卡）④写作风格库 + 长期偏好（按空间隔离） | ✅ 已闭合（2026-12-24，三份新 reference + 既有流程接入；全文件化不改 schema；契约断言绿，真跑未验） |
+
 | 横切 · 对标入口与质量 | `ops-benchmark` / `ops-direction` / `ops-review` | **G40** 候选发现不可复现（本质词怎么拆、跑几次没写）；「方向相近」没有可驳回的逐维判据；大佬号与可仿对象混在一档；模板库无稳定编号，拆解结论与写稿对不上 | 🚧 G40（2026-12-13，tier 三档全链落库 + 六步候选 + 五维卡 + 月度横向体检 + H/T/C/V 编号；2026-12-16 搜索对标账号收口为 `bench-find` 唯一入口；2026-12-21 抖音/小红书真跑已验证 `--fast` + 卖家预筛，见 G139；标题候选等 H9b 闭合） |
 | 横切 · 对标封面规范 | `ops-benchmark-analysis` / `ops-produce` | **G43** 拆解对标账号只拆账号规律和单条封面特征，没有沉淀成可复用的账号级封面设计规范 | 🚧 G43（2026-12-17，文档 + 契约测试已落；封面拆解真跑已验，produce 读取未验） |
 | 横切 · 平台形态口径 | `src/shared/ops.ts` / `OpsForms` / `ops-produce` | **G49** 平台能做什么形态只按平台能力判，Sino 的内容口径（各平台只做哪一档）没落点；知乎图文与三平台视频在规格里缺失 | ✅ 已闭合（2026-12-19，`OPS_PLATFORM_FORMS` + `allowedFormsForPlatform` + 面板过滤 + 文档同步；测试绿） |
@@ -62,7 +65,9 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 去 AI 味门触发 | `ops-produce/SKILL.md` | **G55** 去 AI 味门只在图文 / 纯文字分支显式挂，视频两条分支只写合规关；旁白落 `script.md` 与 `copy.md` 口径不一致，无任何工具校验 | ✅ 已闭合（2026-12-19，视频分支补过质量闸 + 旁白统一落 `copy.md` `## 口播` + 契约测试；运行时硬闸未做） |
 | 横切 · 选题连载与规则瘦身 | `ops-topic` / `ops-review` | **G56** 选题没有「发完能不能留住新粉」的连载挂钩检查；复盘只增规则不瘦身，重复 / 被推翻 / 过期规则会堆成噪音（参考 SuperC-Skill 漏斗 4 与定期瘦身） | ✅ 已闭合（2026-12-19，五道硬门含连载挂钩 + 复盘每 5–10 条瘦身提案 + 契约测试；安全阀待人点头） |
 | 横切 · 选题→内容→发布 SOP 自相矛盾 | `ops-schedule` / `ops-produce` / `ops-publish` / `ops-topic` / `05-OPS.md` | **G57** 全链只读审计发现 15 条 SOP 互相打架：排期形态表过期、`image_only` 死形态、公众号分支挂错形态、发布步骤只覆盖抖音、视频画幅门禁与 schema 冲突、图文先出图后过 AI 门、无人值守预览硬门卡死、步骤引用错位、选题旧门数、未来排期无人值守发不成立、发布文案口径与 copy 追加时机冲突、数量词与公众号分支重复 | ✅ G57（2026-12-19，15 条逐条 AskUserQuestion 定案并回写） |
-| 横切 · 选题口径 | `ops-topic` / `ops-review` / `ops-produce` / `ops-publish` / `ops-benchmark-analysis` / `05-OPS.md` / `CLAUDE.md` | **G58** 选题仍把评论当输入（对标评论的「需求线索」进候选、自己评论被写成「点题进选题」）；需求门写死「证据不取自目标发布平台」；标题归属模糊（`ops-topic` 定标题 vs `ops-produce` 出内容前同定标题+文案，两处口径打架） | ✅ 已闭合（2026-12-19，三条裁决落文档 + 契约断言：评论不进选题 / 平台内外皆可取证 / topic 定标题、produce 定文案） |
+| 横切 · 选题内容质量 | `ops-topic` / `ops-produce` / `ops-topic/references` / `CLAUDE.md` / `05-OPS.md` | **G158** 选题不回答「这个选题解决了我什么问题」；候选 `method` 与读者问题不入 `--note`；题目太大；内容容易写成通用稿，缺具体场景 / 真实细节 / 有立场的观点、每段好奇·质疑·共鸣点、结尾可讨论缺口 | ✅ 已闭合（2026-12-23，需求门 + 题够不够小 + 内容写法硬要求 + produce / AI 味门交接 + 契约测试） |
+| 横切 · 选题输入与评论边界 | `ops-topic` / `candidate-batch.md` / `CLAUDE.md` / `05-OPS.md` / `ops-review` / `ops-benchmark*` / `ConfigProvider` / `kb-tool` | **G159** `kb_query` 未接入选题且 Sino 工作区默认没开 `kb` MCP；缺 `kb_save` 沉淀通路；候选池 5–10 条缺落盘与字段；方法证据边界未钉死；评论一刀切禁进选题与公开评论可作需求证据冲突 | ✅ 已闭合（2026-12-23，kb preset + Sino 启用/迁移 + `kb_save` + backlog 5–10 字段 + 五方法边界 + 评论受控开放；单测 / 组件 / 契约断言绿，真跑未验） |
+| 横切 · 选题口径 | `ops-topic` / `ops-review` / `ops-produce` / `ops-publish` / `ops-benchmark-analysis` / `05-OPS.md` / `CLAUDE.md` | **G58** 选题仍把评论当输入（对标评论的「需求线索」进候选、自己评论被写成「点题进选题」）；需求门写死「证据不取自目标发布平台」；标题归属模糊（`ops-topic` 定标题 vs `ops-produce` 出内容前同定标题+文案，两处口径打架） | ✅ 已闭合（2026-12-19，三条裁决落文档 + 契约断言：评论不进选题 / 平台内外皆可取证 / topic 定标题、produce 定文案）；⚠️ 「评论不进选题」一半被 G159（2026-12-23）推翻：对标 / 公开公开评论可作获客线索或需求证据 / `comment_demand_insight` 候选，自己作品评论仍只复盘 |
 | 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `references/{visual-director,generation-channels}.md` | **G59** `text_only` plan 缺 `body`；选中的物料路径在 plan schema 里无字段；无人值守下仍有「每张重跑前问一句」「缺物料就停」等必须人回答的分支 | ✅ 已闭合（2026-12-19，schema 补 `body` + `materialRef`；问人 / 停下统一限定有人交互会话，无人值守自行判断或停 draft 继续） |
 | 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `script-writing-studio/references/00-short-drama-workflow.md` | **G60** plan schema 缺 `autoApproved` / `autoApprovedBasis` 落点且 `confirmedAt` 语义冲突；「先写 plan」与「版式 / 分镜从 `copy.md` 出发」顺序矛盾；`aspectRatio` 与 envelope `formAspect` 画幅双来源 | ✅ 已闭合（2026-12-19，envelope 补 `autoApproved?` / `autoApprovedBasis?`；顺序统一为草稿 → shuorenhua → `copy.md` → 逐字回填 plan；画幅只认 `formAspect`） |
 | 横切 · 内容制作 SOP | `ops-produce/SKILL.md` / `references/{quality-gate,ai-flavor-gate}.md` | **G61** 质量闸不过时「交付当前版本」与「不过不许往下走」冲突；质量闸要求检查图片 / 视频文件却在生成前跑；「两道门」与「质量闸」口径不一、两个五维评分阈值关系不清 | ✅ 已闭合（2026-12-20，质量闸改硬闸停 draft；质量闸跑两次（文字阶段 / 成品阶段）；统一三道闸，两套五维评分都要达阈值） |
@@ -154,9 +159,10 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 公众号风格蒸馏 | `ops-benchmark-analysis` / `ops-produce` | **G45** 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ G45（2026-12-18，探针 + 蒸馏规范 + `--style` 已落；真实公众号链接已验证） |
 | 横切 · 剧本创作工作室 | `ops-produce` / `script-writing-studio` | **G46** 短剧创作 workflow 与 script-writing-studio 全能力未进模板，`video_aigc` 没有必调的剧本 / 分镜 skill（旧 `aigc-video` / `creative-aigc` / `omniailab-ai-director` 已删） | ✅ 已闭合（2026-12-18，整包迁移 + 00 workflow + video_aigc 必调） |
 | 横切 · 爆款视频分镜与模板 | `ops-benchmark-analysis` / `video-storyboard` / `ops-topic` / `ops-produce` | **G47** 对标爆款拆解靠旧 `frames.mjs`，没有 0.1s 精度分镜与可校验时间轴；拆解结论随 7 天 TTL 清掉，沉淀不成可复刻模板，下游选题/制作接不上 | ✅ 已闭合（2026-12-19，`video-storyboard` 随包移植 + `ops/templates/video/` 耐久模板 + topic/produce 消费；契约测试绿，真片未验） |
-| 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） |
+| 横切 · 爆款拆解卡片与详情 | `OpsHits` / `ops_store.rs` `OpsHit` / `ops-benchmark-analysis` / `video-storyboard` / `hamuna ops hit` | **G164** 爆款页是散文列表（无封面图、无平台筛选、无图文/视频分流拆解）；拆解结果只写在两段散文或 7 天 TTL 的 `ops/refs` 里，面板上读不到封面四块与镜头口播 | ✅ 已闭合（2026-12-24，`OpsHit` 增形态/封面/内页图/图文四块/镜头表/口播稿字段 + Rust/CLI 回写链路 + `OpsHits` 平台筛选 grid 卡片与整页详情 + 派工拆解；Rust 单测 / dom 测试 / 契约断言绿，真工作区 Agent 拆一条未跑） |
+| 横切 · 物料库 ↔ 资料库 | `OpsMaterials` / `OpsWizard` / `kbClient` / `src/server/kb` | **G41** Sino 工作区共用一个同名 KB；物料上传不进资料库；无替换清理；知识库未接到 `kb` MCP 与选题 | 🚧 G41（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验）；✅ 2026-12-23 G159 补：`kb` preset + Sino 新建/存量自动开 + `kb_save` + `ops-topic` Top 3–6 接入 |
 | 横切 · 模板升级同步 | `src-tauri/src/workspace_files/template_sync.rs` / `.claude/skills` / `CLAUDE.md` / `HEARTBEAT.md` | **G150** `user_modified` 冻结让升级到不了已被改过的 `CLAUDE.md` / `HEARTBEAT.md` / `.claude/skills/**`：工作区副本一旦被用户或工作区 Agent 编辑，后续每次升级都被跳过，新旧 SOP 永远停在旧版 | ✅ 已闭合（2026-12-21，非 `userOwned` 模板文件一律收敛 + 覆盖前按内容 hash 备份；工作区独有经验先回灌模板） |
-| 横切 · 内容产出文案 | `ops-produce/references/ai-flavor-gate.md` / `selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-produce` `ops-topic` `ops-review` `05-OPS` `CLAUDE.md` | **G151** 用户给的「角色扮演与对话演绎」规范未落到 Sino 内容产出：活人感只有评分表一行「有体感细节 vs 机械生硬」，无判据 / 红线 / 单项门槛，写出来的标题、口播、图文仍是通用 AI 口吻 | ✅ 已闭合（2026-12-21，规范 10 节逐条改适配成 Sino 内容产出映射表 + 八条红线 + 自检六问并入去 AI 味门；`aiFlavor.scores[3]` 活人感单项 ≥8 机器门，JS/Rust 同步 + fixture） |
+| 横切 · 内容产出文案 | `ops-produce/references/ai-flavor-gate.md` / `selfcheck.mjs` / `src-tauri/src/ops_store.rs` / `ops-produce` `ops-topic` `ops-review` `05-OPS` `CLAUDE.md` | **G151** 用户给的「角色扮演与对话演绎」规范未落到 Sino 内容产出：活人感只有评分表一行「有体感细节 vs 机械生硬」，无判据 / 红线 / 单项门槛，写出来的标题、口播、图文仍是通用 AI 口吻<br>**G163** 调 `shuorenhua` bounded 改稿保留原段落骨架，口播 / 图文正文 / 文章机器味重 | ✅ 已闭合（2026-12-21，规范 10 节逐条改适配成 Sino 内容产出映射表 + 八条红线 + 自检六问并入去 AI 味门；`aiFlavor.scores[3]` 活人感单项 ≥8 机器门，JS/Rust 同步 + fixture）<br>✅ G163（2026-12-24，去掉 Sino 全链路 `shuorenhua` 调用；新增 `references/liveness.md` 三体裁活人感规则与正反例直接重写，五维 ≥45 / 活人感 ≥8 机器门不变；契约断言绿，真跑未验） |
 | 横切 · 用户交互语气 | `bundled-prompts/global.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `src/shared/default-soul.md` / `bundled-agents/hamuna_helper/CLAUDE.md` / `commands.rs` | **G152** G151 只覆盖面向观众的内容产出，Agent 与用户对话（桌面聊天 / IM / 轮次汇报 / 子 Agent 汇报）仍带通用助手套话；通用规则与两个模板 SOUL、默认 SOUL、内置小助理没有交互侧活人感口径 | ✅ 已闭合（2026-12-21，十节规范适配成交互版「对话活人感」十条 + 八条红线，写入全局提示与全部模板 SOUL，helper 同步并 bump `ADMIN_AGENT_VERSION=26`；契约测试钉住） |
 | 横切 · 会话开场 | `agent-templates/sino/CLAUDE.md` | **G153** 「每个会话开始」0–5 条无条件执行：一句「你好」触发 11 次 Bash、3.5 分钟、累计 66 万 input tokens；顺手直读 `ops/state.json` 违反 05-OPS | ✅ 已闭合（2026-12-21，先判要不要跑：纯寒暄直接回，不调工具；报现状合并成一次 `ops list --attention --json`） |
 | 横切 · 静态提示词体积 | `src/shared/default-soul.md` / `agent-templates/{mino,sino}/.claude/rules/02-SOUL.md` / `agent-templates/sino/.claude/rules/05-OPS.md` (拆至 `.claude/ops-ledger-manual.md`) / `src/server/utils/skill-listing.ts` + `.hamuna-template.json` | **G154** 默认提示词过重：活人感在 global + 三个 SOUL 重复抄了一遍；常驻 05-OPS 36KB 里大量命令表 / 判据；工作区 50 个用户级 skill symlink 全量带 description 进系统提示 | ✅ 已闭合（2026-12-21，SOUL 只留角色化 5 行并指向全局「对话活人感」；05-OPS 压到 8.4KB 只留红线 + 索引，详细命令 / 表移入按需 `.claude/ops-ledger-manual.md`；模板声明 `essentialSkills`，SDK `skillOverrides` 把其余 skill 降 `name-only`） |
@@ -178,7 +184,13 @@ signal（热点）是 topic 的输入，排在其前。
 | **G34** | 上一轮没收尾时，新一轮照样叠上去，两轮的「看过什么」混在一起 | ✅ 已闭合（2026-12-19，store 闸门 + 必填 goal/sampledAt） | 用户 2026-12-19：开 run 必填 goal + sampledAt、上一轮未收尾闸门落到 store、只有出选题才开 run。判据 = `conclusion` + `blockedOn` 都空；`upsert_run` 新建时校验并拒绝，报错带上一条 id；`ops-pipeline` / sino `CLAUDE.md` 同步 SOP。详见下方 G34 条目。 |
 | **G35** | 对标爆款评论区的「需求」没列为选题来源；旧红线「评论唯一用途是找意向客户」散在 5 处 | 🚧 进行中（2026-12-09，文档 + 契约测试已落，真跑未验） | 用户 2026-12-09：「分析对标账号近期爆款内容下面的评论，分析评论中是否有需求，把需求也沉淀成新选题的参考项」。采集链路本已存在（`ops-review` 判 `howto` / `topic`，`ops-topic` 读线索），真缺口是旧红线会让 Agent 拒读评论判需求。落点：`ops-review`「自动抓评论」单点定义两种用法，其余文件改引用；`ops-topic` 来源 2 改为「评论区线索（需求）」；契约测试 2 条。详见下方 G35 条目。 |
 | **G41** | Sino 工作区共用一个同名 KB；物料上传不进资料库；重传无精确替换 | 🚧 进行中（2026-12-15，每工作区独立空 KB + 文本类物料自动入库 + sourceKey 精确替换清理；单测/集成测试绿，App 真跑未验） | 用户 2026-12-15 三项决定：① 每个工作区独立空 KB ② 文本类物料上传自动写入 ③ 同来源重传精确清理替换（不留旧实体/关系）。落点：`src/server/kb/{kb-schema,kb-merge,kb-store,kb-service}.ts`、`src/server/kb-ingest.ts`、`src/server/kb-relations.ts`、`src/renderer/api/kbClient.ts`、`src/renderer/components/ops/materialKbSync.ts`、`OpsMaterials.tsx`、`OpsWizard.tsx`、`useAddWorkspace.ts`。详见下方 G41 条目。 |
-| **G42** | 选题输入没有 SKU，角度落不到真实产品卖点 | 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑三方向全卡可行性门、零选题，卡 SKU texts 为空） | 用户 2026-12-16 要求 Agent 在选题时读取 SKU 数据用于确定要宣传内容。落点：`src-tauri/src/ops_store.rs`（`OpsTopic.sku_id` + 存在性校验 + 删除 SKU 清引用）、`src/shared/ops.ts`、`src/cli/hamuna.ts`（`--sku-id`）、`src/shared/ops-derive.ts`（`skuName`）、`OpsForms.tsx`（SKU 下拉）、`OpsCards.tsx`（卡片显示 SKU）、`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（开工先读 `ops list sku --json`、落台账写 `--sku-id` + `--note` 写卖点、不编卖点 / 不把本地路径塞 `--ref`）、`05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md`。详见下方 G42 条目。 |
+| **G42** | 选题输入没有 SKU，角度落不到真实产品卖点 | 🚧 进行中（2026-12-16，专用 `skuId` 字段 + CLI + 面板已落；2026-12-17 真跑三方向全卡可行性门、零选题，卡 SKU texts 为空；2026-12-23 纠偏：SKU 仅宣传产品题必填，纯内容题可空） | 用户 2026-12-16 要求 Agent 在选题时读取 SKU 数据用于确定要宣传内容。落点：`src-tauri/src/ops_store.rs`（`OpsTopic.sku_id` + 存在性校验 + 删除 SKU 清引用）、`src/shared/ops.ts`、`src/cli/hamuna.ts`（`--sku-id`）、`src/shared/ops-derive.ts`（`skuName`）、`OpsForms.tsx`（SKU 下拉）、`OpsCards.tsx`（卡片显示 SKU）、`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（开工先读 `ops list sku --json`、落台账写 `--sku-id` + `--note` 写卖点、不编卖点 / 不把本地路径塞 `--ref`）、`05-OPS.md`、`bundled-skills/hamuna-cli/SKILL.md`。详见下方 G42 条目。 |
+| **G159** | `kb_query` 未接入选题；候选池 5–10 条无落盘；方法证据边界模糊；评论一刀切禁进选题 | ✅ 已闭合（2026-12-23，代码 + 文档 + 契约测试已落，真跑未验） | 用户 2026-12-23：「1+2+3+4」：① kb 接入 `ops-topic` 与 Sino 自动挂载 / `kb_save` 沉淀 ② 每轮 5–10 条候选进 `memory/topic-backlog.md`（固定 9 字段），方向 ≤3、台账只落 1 ③ 五方法证据边界（collision 1 母版 + 1 细节、comment 摘录 + 意图类型、知识库 Top 3–6、一条候选一个主方法）④ 评论受控开放（公开评论可作获客线索 / 需求证据；自己作品评论仍只复盘；不做内容拆解、不进 rules）。详见下方 G159 条目。 |
+| **G162** | 选题排序用综合分（0.6×热度 + 0.4×关联度）、七维只做体检不排序，口径与 Beav 7 维加权打分不一致 | ✅ 已闭合（2026-12-24，文档 + 契约断言已落，真跑未验） | 用户 2026-12-24：「迁移 Beav 的 7 维打分」→ 选「按 Beav 7 维逻辑给选题打分，排序取 Top 3，自动运营取 Top 1」+ 分数「只写进 check.json，不硬校验」。七维改 Beav 权重（2/2/2/1.5/1/1/0.5，满分 10，低于 7 分默认不进推荐），总分作排序键；综合分只留在热点简报。详见下方 G162 条目。 |
+| **G163** | 内容产出调用 `shuorenhua` skill 去 AI 味，bounded 改稿保留 AI 草稿骨架，口播 / 图文正文 / 文章机器味重 | ✅ 已闭合（2026-12-24，文档 + 契约断言已落，真跑未验） | 用户 2026-12-24：「口播，图文正文，文章。去掉shuorenhua skill调用，直接采用liveness.md的活人感规则」。详见下方 G163 条目。 |
+| **G165** | G163 去 AI 味只有自评分数无文本机械扫描；连载挂钩逼口播念下期预告与 liveness「说完就停」互搏；评论受控开放误伤自己作品评论区需求证据；复盘缺限流排查先归因内容 | ✅ 已闭合（2026-12-24，代码 + 文档 + 单测/契约断言已落，真跑未验） | 用户对照分析后对我提出的建议 1、2、3 回复「好」授权。详见下方 G165 条目。 |
+| **G166** | 活人感 `scores[3]` ≥8 分档绑死「真踩坑 / 亲历细节」且无素材时又禁编，逼模型编生活道具过闸；G158 要求每段都有好奇/质疑/共鸣点，soft 提醒被当清零考卷 → 改完比改前更不像活人写的 | ✅ 已闭合（2026-12-24，文档判据 + soft 正则 + 单测/契约断言已落，真跑未验） | 用户看两轮试稿后说「我怎么觉得改完了之后反而不像活人写的」，并选定「改判据 + soft 免清零」。详见下方 G166 条目。 |
+| **G167** | 具体文案/剧本在主上下文写，受 Claude Code preset、全局 system append 与长会话上下文污染，文风带着对话腔/AI 套话（用户 G166 改判据后仍觉不像活人写的深层来源之一） | ✅ 已闭合（2026-12-24，两个工作区专职 subagent + ops-produce/studio/CLAUDE 路由改写 + `verify-copy-sync.mjs` 与单测/契约断言已落，真跑未验） | 用户要求「所有的具体文案/剧本制作放在subagent里执行，避免主Agent上下文污染以及受claude preset影响」，AskUserQuestion 拍板「全部隔离」「工作区 `.claude/agents/*.md`」「subagent 内闭环」三项推荐项。详见下方 G167 条目。 |
 | **G43** | 拆解对标账号只拆账号规律和单条封面特征，没有沉淀成可复用的账号级封面设计规范 | 🚧 进行中（2026-12-17，文档 + 契约测试已落；封面拆解真跑已验，produce 读取未验） | 用户 2026-12-17 要求「拆解对标账号时同时要拆解内容封面设计规范」。落点：新增 `ops-benchmark-analysis/references/cover-design.md`（八项维度 / 样本口径 / 落 rule 模板 / produce 读取）；`ops-benchmark-analysis/SKILL.md` 每轮同步拆并落 `对标@<账号名> 封面设计规范`；`ops-produce/SKILL.md` + `visual-director.md` 规划封面时读 fresh 规范写进 `styleRationale`；`work-deconstruction.md` / `viral-patterns.md` / `analysis-templates.md` 指同一份；契约测试登记与断言。详见下方 G43 条目。 |
 | **G44** | 公众号只有零散排版规则，没有内容规范与内联样式转换；草稿 / 群发 / 回读链路靠人工，草稿状态在状态机里没有落点 | 🚧 进行中（2026-12-18，文档 + 转换器 + 契约测试 + `in_draft_box` 状态已落；真公众号后台未验） | 用户 2026-12-18 批准三项补齐：① 内容/结构规范 ② 微信内联样式 HTML 排版转换 ③ 草稿箱 / 人工群发 / 回读链路。落点：新增 `ops-produce/references/wechat-mp-article.md`（硬指标 / 8 结构 / 钩子 / 反 AI / 行内标记 / 封面）与 `wechat_html.mjs`（零依赖 Markdown → 内联样式 HTML + preview，转义与危险链接降级）；新增 `ops-publish/references/wechat-mp-publish.md`（现场找入口 / 查重 / 填草稿 / 只用 `browser publish --text "保存为草稿"` / 回读草稿箱 / 本人群发后回读置 `published`）；`ops-produce/SKILL.md`、`platform-profiles.md`、`content-formats.md`、`ops-publish/SKILL.md`、`publish-gates.md` 接入；`scripts/wechat-html.unit.test.ts` 新增，`scripts/sino-template-references.unit.test.ts` 登记两份新文档并断言公众号 token。**未验**：真公众号后台入口 / 按钮文字 / 草稿回读；**已拍板**：新增素材状态 `in_draft_box`（草稿已建，等本人群发）—— Rust `OpsAssetStatus::InDraftBox`（serde 改 `snake_case`）+ TS `OPS_ASSET_STATUSES` + 派生槽位（不算 publish / 不进制作中池 / 算本周完成）+ 待办 `assetDrafted` + 中英文标签 + 分布条颜色 + `05-OPS.md` / HEARTBEAT / ops-pipeline / ops-produce / ops-publish / `bundled-skills/hamuna-cli/SKILL.md`（`SYSTEM_SKILLS_VERSION` 131→132），公众号分支回读草稿后改写 `in_draft_box`。
 | **G45** | 用户给一篇公众号链接，系统不能蒸馏它的排版与文字风格；也没有按参考链接生成版式的入口 | ✅ 已闭合（2026-12-18，真实链接「锦江发布·萌宠周末」+ 复杂排版文章已验证） | 用户 2026-12-18 要求「微信公众号排版可否加入排版风格蒸馏功能，用户提供链接，蒸馏对应链接的排版还有文字风格」。落点：新增 `ops-benchmark-analysis/references/wechat-style-distill.md`（公开页读取 / 探针 / 排版 token 档案 / 文字风格 / 先参考再升格 / 同账号 ≥3 篇才落 rule）与 `wechat_style_probe.js`（浏览器内提取正文段落、强调元素、图片、图注、边框盒子、分割线）；`wechat_html.mjs` 新增 `--style <profile.json>`（白名单 token 覆盖，颜色 / px 校验，非法退出码 2）；`ops-benchmark-analysis/SKILL.md`、`ops-produce/SKILL.md`、`wechat-mp-article.md` 接入；`scripts/wechat-html.unit.test.ts` 新增 `--style` 正反用例；`scripts/sino-template-references.unit.test.ts` 登记新 reference 与断言。 |
@@ -886,6 +898,8 @@ Agent 会拿质量最差的那条（Bing 百科摘要）硬凑「用户原话」
 
 **2026-12-17 实地测试**：按 `ops-topic` 五步在 sino 工作区跑了一轮新选题（`run-99bb7aeb`，4 个对标主页 + 知乎问题页作 `run-source`）。输入归并 3 个低相关方向后，逐方向在非抖音平台取证（知乎问题页 + 小红书公开搜索页，浏览器通道可读）：方向 A 新手部位/涮秒数、方向 B 辨别合成肉/注水肉、方向 C 聚餐招待/包间点菜。结果三方向全部卡在可行性门，按规则零选题落库、未写 `--sku-id`、未编卖点：A 与已 produced 的 `topic-7142f649` / `topic-76d50678` 撞角度；B 卖点与 `topic-76d50678` 重叠；C 需求与差异化成立、`sku-83266eb3` 的 9 张图（包房/廊道/门头/大堂）正好匹配，但 `skus[].texts` 为空、`ops/materials/` 无 `brief-*.md`，无法引用套餐内容/卖点原文。另暴露：`sku-83266eb3` 的 9 张 images 全是门店环境图，牛肉切面、薄切肉片塔、菌汤锅、品牌墙、检疫证等产品图只在 `materials` 里未挂进 SKU。仍为 🚧：`skuId` 读侧与「不编卖点」闸门已真跑验证，但还没有一条带 `--sku-id` 的选题落库；等用户补 SKU texts（或 brief）后重跑即可闭合。
 
+**2026-12-23 规则纠偏**：SKU 不是所有选题的必选项。只有明确要宣传 / 带货 / 种草的产品题才必须落到具体 SKU 并写 `--sku-id`；纯内容题（知识 / 观点 / 热点 / 经验）不要求 SKU，可行性门改由实测 / 数据 / 步骤 / 踩坑 / 一手资料任一支撑。落点：`agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（输入表、选题五步、SKU 节、可行性门、落台账）与 `references/candidate-batch.md`（关键词地图：有 SKU 时用 SKU 卖点，否则用 direction / 赛道词）；模板镜像同步 `src-tauri/resources/agent-templates/sino/`。仍为 🚧：还没有一条带 `--sku-id` 的产品题真跑落库。
+
 **与 H9b 的关系**：同在 Topic 段，H9b（需求门取证降级链）仍是最靠前的未闭合项；G42 是用户 2026-12-16 点名的增量，不改变 H9b 的优先级。
 
 ### G43 · 拆对标账号时同时拆内容封面设计规范 🚧 进行中（2026-12-17，文档 + 契约测试已落，真跑未验）
@@ -1219,8 +1233,8 @@ macOS 公证未验（本机是 Linux），`build_macos.sh` 已扩展重签 `chro
 
 ### G5d · 通道从「MCP 兜底」收敛为「各形态一条专属通道」 ✅（2026-12-04）
 
-**当时的断点**：`generation-channels.md` §一 把 MCP 工具（`mcp__multimedia-creator__` 的
-`agnes25_*`）写成媒体中心的兜底 —— 媒体中心没连就回落到它。这条兜底本身有三个问题：
+**当时的断点**：`generation-channels.md` §一 把 MCP 生成工具写成媒体中心的兜底 ——
+媒体中心没连就回落到它。这条兜底本身有三个问题：
 
 1. **计费口径分裂**：媒体中心按张 / 按秒扣积分，面板上看得见；MCP 工具费用跑到别处，
    同一批内容一半账单在这里一半在那里。
@@ -3423,6 +3437,8 @@ sino 方向的三条支柱逐条对上，且 88.3 万落在 `launch-standard.md`
 
 ### G41 · 物料库 ↔ App 资料库：每工作区独立空 KB + 文本类自动入库 + 精确替换 🚧 进行中（2026-12-15，单测/集成测试绿，App 真跑未验）
 
+**2026-12-23 G159 补齐（kb 接进选题）**：`PRESET_MCP_SERVERS` 新增 builtin `kb`（`command: '__builtin__'`，免费）；`ConfigProvider` 对新建 Sino 工作区默认启用 `playwright` + `kb`，并对存量 Sino 工作区做一次性迁移（`Project.sinoKbMcpInitializedAt` 标记，避免覆盖用户后续手动关闭）；`kb-tool.ts` 新增 `kb_save`（`title` / `text` / `sourceKey`，同 key 精确替换，写工作区挂载的第一个 KB）；`ops-topic` 开工先查 `kb_query` Top 3–6 素材、缺失标「知识库未取证」、拆解包 / 视频模板 / 复盘沉淀写完后用 `kb_save` 沉淀。
+
 **用户原话（2026-12-15）**：「1. 每个工作区独立空KB 2. 文本类。3. 精确清理替换。」
 
 **三项决定与落点**：
@@ -3587,6 +3603,8 @@ video-canvas 的四处静默失败点不许被写松、
 变成第二份 topics、在下游冒充可选选题（同 SKILL.md「另外两个方向不推、不删、不落库」）。
 
 **回归护栏**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`。
+
+**2026-12-23 G159 补齐**：`memory/topic-backlog.md` 从「固定表头 + 纪律」升级为每轮先写 **5–10 条原始候选**（固定 9 字段：候选题 / method / 来源 / 谁·什么场景·卡在哪 / 证据 / 评分 / 最可能怎么失败 / 取数时刻 / 状态），再归并 2–3 个方向；候选池不是方向数，仍受「一次最多 3 个内部方向」与「台账只落 1 条」约束。
 
 **残留**：真跑一轮验证 Agent 会先扫 `memory/topic-backlog.md`、关键词拆解进 `--run-source`，
 以及库文件在无人值守轮次是否被正确维护。
@@ -3758,6 +3776,8 @@ video-canvas 的四处静默失败点不许被写松、
 **残留**：无。15 条（A1–A5 / B1–B3 / C1–C2 / D1–D5）全部定案并回写。
 
 ### G58 · 选题口径三条裁决：评论不进选题、平台内外皆可取证、标题归 topic 文案归 produce ✅ 已闭合（2026-12-19）
+
+> **2026-12-23 G159 修正**：本条第 1 条「评论不进选题」只保留一半 —— 自己作品下的评论与互动数据仍只用于复盘沉淀、不进选题；对标 / 公开作品的公开评论可用于获客线索（`origin: benchmark`，3 天）和需求证据 / `comment_demand_insight` 候选（须具体公开评论摘录 + 评论链接或 id + 取数时刻 + 至少两条不同评论者 + 意图类型）。评论正文仍不做内容拆解、不进 `rules`。
 
 **用户原话**：
 1. 「选题不考虑评论，自己作品下的评论内容以及互动数据用于复盘沉淀。对标账户下的评论只用来找获客线索。」
@@ -5517,6 +5537,8 @@ video-canvas 的四处静默失败点不许被写松、
 
 ### G151 · Sino 内容产出活人感（角色扮演规范逐条适配进现有去 AI 味门） ✅ 已闭合（2026-12-21）
 
+> **后续变更（G163，2026-12-24）**：本条中的「先 `shuorenhua` 改稿再按活人感层验收 / 重喂 shuorenhua」环节已被用户推翻，改为 Agent 直接按 `ops-produce/references/liveness.md` 重写并自评五维；十节映射、八红线、自检六问与 `scores[3] ≥8` 机器门继续保留。
+
 **用户原话**：「我想让Sino Agent有活人感，包括Agent写出来的东西，参考如下规范：」（附「角色扮演与对话演绎」10 节规范：最高原则与底层逻辑 / 情绪系统 / 台词工艺 / 独立性认知盲区边界 / 关系梯度 / 身体语言环境交互 / 叙述风格去 AI 味 / 多轮对话连贯性 / 特殊高压场景 / 八条硬性红线与回应前内部自检六问）。三点裁决：**作用面 = 内容产出为主**（选题、标题、口播稿、图文文案、封面文案、评论回复、复盘拆解；对用户汇报保持 `02-SOUL.md` 不引入摆烂 / 冷场 / 不配合）；**落点 = 扩现有门**（并入 `ai-flavor-gate.md` + `selfcheck.mjs` + Rust store，不动 gate 结构、不造第二套）；**冲突条款 = 全量吸收并逐条改适配**（写成完整映射表）。
 
 **为什么**：去 AI 味门原来只有 `shuorenhua` 一层风格规则和五维表里「活人感 | 有体感细节 vs 机械生硬」一行，没有可执行判据 —— 评分可以靠总分凑过线（其他四维拉高、活人感 6 分也过），也没有说清「角色扮演规范里哪些条款能搬进无人值守内容流水线、哪些不能」。原规范是面向角色扮演对话写的，直接搬会与 Sino 的硬闸冲突（无人值守必须交付完整内容、陌生人视角前 6/50/200 字、真实素材第零层、合规关）；不翻译就落不了地。
@@ -5636,3 +5658,502 @@ video-canvas 的四处静默失败点不许被写松、
 - `scripts/sino-template-references.unit.test.ts`：更新旧「不调用付费生成」断言为端到端生成契约（studio 负责生成、ops-produce 只管闸门 / 验收 / plan）。
 
 **残留**：仍是 prompt / SOP 层约束，无代码级强制校验「真的走了 studio 并产出 final.mp4」；`visual-director.md` 仍保留给图文封面 / 拼图判据，不删；真实付费视频生成链路仍按用户在设置里选定的媒体中心 / 模型执行，未连接时停在 `draft` 报人。
+
+### G158 · 选题要说清解决观众什么问题，内容不写通用稿 ✅ 已闭合（2026-12-23）
+
+**用户原话**：「选题除了选题内容之外还要解决以下两个问题：1. 这个选题解决了我什么问题。2. 不要写通用内容，要加入具体场景，真实细节和有立场的观点。每一段设置都需要让观众好奇，质疑或者共鸣的点，结尾留下可讨论的缺口」；此前同意从 Beav 选题逻辑借鉴「题够不够小」自检与 `method + 具体读者问题` 进 `--note`。
+
+**为什么**：
+- 旧需求门只证明「谁在什么场景卡在哪、有两条证据」，没有强制用观众听得懂的话回答「这个选题解决我什么问题」；候选来源方法（`trend_check` / `history_extension` / `knowledge_similar` / `collision`）和读者问题也不进 `--note`，下一轮不知道补哪个源，复盘无法按读者问题聚合。
+- 旧选题 SOP 与 produce 都不拦通用稿：方向级的大题（「XX 装备怎么选」）也能过门，写稿容易退化成「XX 的 5 个技巧 / 全攻略 / 见仁见智」的平铺信息，没有具体场景、真实细节、立场，也没有逐段钩子和结尾讨论缺口。
+- 是 SOP / 交接契约层收敛，不新增门 / 字段 / 分数，不参与综合分排序；真实细节与不编造仍由 produce 第零层真实素材闸门兜底。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：需求门从三样改为四样，新增「这个选题解决了我什么问题」并要求写进 `gates.demand.evidence` 与 `--note`；新增「题够不够小」三问自检；新增「内容写法硬要求：不写通用稿」（具体场景 / 真实细节 / 有立场的观点 / 每段好奇·质疑·共鸣点 / 结尾可讨论缺口 / 通用稿判据 + `--note` 交接单格式）；自检示例 demand evidence、规则表、`--note` 示例、落台账新增 `method + 具体读者问题` 与内容写法交接单要求、「不要做」补三条。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：五步路径补题够不够小与读者问题，方法表后写清 `--note` 的 `method + 具体读者问题`，撞题自检补内容写法。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：先规划读 `topic.note` 时逐条照做内容写法，不写通用稿，缺素材回第零层停或回 `ops-topic`。
+- `agent-templates/sino/.claude/skills/ops-produce/references/ai-flavor-gate.md`：新增「不写通用稿（G158，写前和交付前各查一遍）」五条。
+- `agent-templates/sino/CLAUDE.md`、`.claude/sino-cli-reference.md`、`.claude/skills/ops-pipeline/SKILL.md`、`.claude/ops-ledger-manual.md`：选题出口条件与自检门口径同步。
+- `scripts/sino-template-references.unit.test.ts`：新增 G158 describe，钉住上述措辞与各文档同步。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/sino/`；两个真实工作区（`~/.hamuna/projects/sino/`、`/home/hmcz/图片/pangpang/`）复制被权限闸拦截，未写入，等用户确认后再同步。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`。
+
+**残留**：仍是 SOP 层约束，store 只验 `gates.demand.evidence` 非空，验不了「问题是否真的解决」、内容是否真不通用、每段钩子是否成立；存量选题与旧 check.json 不回溯；下一步真跑一轮选题 + produce 看点击 / 完播 / 评论缺口效果再校准。
+
+### G159 · kb 接入选题 + 候选池 5–10 条 + 方法证据边界 + 评论受控开放 ✅ 已闭合（2026-12-23，真跑未验）
+
+**用户原话**：「1+2+3+4」：① 把现有 `kb_query` 接入 `ops-topic`（Sino 自动挂载 / 开启 `kb` MCP、对标拆解包·视频模板·复盘沉淀入库、选题先查 Top 3–6）；② 恢复候选池（每轮 5–10 条候选写 `memory/topic-backlog.md`，字段固定，方向 ≤3、台账仍只落 1 条）；③ 补方法边界（`collision` = 1 母版 + 1 细节来源；评论洞察须具体公开评论摘录；知识库题须引用 `kb_query` Top 3–6；一条候选只认一个主方法、证据不混）；④ 评论决策受控开放（自己作品评论只复盘；对标 / 公开作品公开评论可用于获客线索 + 需求证据 / `comment_demand_insight` 候选，须具体摘录 + 评论链接或 id + 取数时刻 + 至少两条不同评论者 + 意图类型；不做内容拆解、不进 `rules`、不直接落选题）。
+
+**为什么**：
+- `kb` 在 builtin MCP meta 里已有 `kb_query`，但既不在 `PRESET_MCP_SERVERS`，Sino 工作区也只默认启用 `playwright`，选题段拿不到知识库；同时没有写入通路，拆解包 / 模板 / 复盘沉淀无法回流成选题语料。
+- 候选池只活在当轮对话里，5–10 条原始候选无法保留、复用与复盘失败原因；候选数与「一次最多 3 个内部方向」「台账只落 1 条」三层容易混。
+- 五种方法证据边界未钉死，容易出现把 `collision` 两份证据平均、把知识库说成「有」但拿不出素材、或把评论概括当需求证据。
+- 2026-12-19「评论不进选题」与公开评论可用于需求证据的现实冲突，一刀切会让可用需求证据被 Agent 拒读。
+
+**落点**：
+- `src/shared/config-types.ts`：`PRESET_MCP_SERVERS` 新增 `kb`（`__builtin__`、内置、免费）；`Project.sinoKbMcpInitializedAt` 一次性迁移标记。
+- `src/renderer/config/ConfigProvider.tsx`：新建 Sino 工作区启用 `playwright` + `kb` 并写标记；存量 Sino 工作区 `load()` 时幂等迁移（先 `toggleMcpServerEnabled('kb', true)`，失败下轮重试，不覆盖用户后续手动关闭）。
+- `src/server/tools/kb-tool.ts`：新增 `kb_save`（`title` / `text` / `sourceKey?`，同 key 替换，写工作区首个挂载 KB；空 title/text/无工作区/无挂载均返回错误）；`src/server/tools/kb-tool.unit.test.ts` 覆盖。
+- `src/renderer/config/ConfigProvider.addProject.test.tsx`：覆盖 Sino 新建启用 `playwright` + `kb` 与迁移标记。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：开工先查 `kb_query` Top 3–6、缺失标「知识库未取证」不编造；候选池 5–10 条与固定 9 字段写 `memory/topic-backlog.md`；`kb_save` 沉淀规则与 `sourceKey`；六步路径；五方法列表；证据边界；评论受控开放口径；`method` 扩展 `comment_demand_insight`。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：五方法表（新增 `comment_demand_insight` 与「证据边界」列）、`collision` 1 母版 + 1 细节、知识库 Top 3–6、一条候选一个主方法、候选池 5–10 条与 9 字段表、知识库降级、候选池≠方向数、台账仍 1 条。
+- `agent-templates/sino/CLAUDE.md`、`.claude/rules/05-OPS.md`、`.claude/ops-ledger-manual.md`、`ops-review/SKILL.md`、`ops-benchmark/SKILL.md`、`ops-benchmark-analysis/SKILL.md` 及其 `references/{analysis-templates,copy-analysis,data-collection,viral-patterns,cognitive-layer}.md`：评论口径统一改受控开放，保留不做内容拆解 / 不进 `rules` / 自己作品评论只复盘。
+- `scripts/sino-template-references.unit.test.ts`：更新旧评论 / 路径 / method 断言，新增 G159 契约 describe。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（3 个 baoyu-infographic 既有失败与本次无关）；`npx vitest run --project unit src/server/tools/kb-tool.unit.test.ts`；`npx vitest run --project dom src/renderer/config/ConfigProvider.addProject.test.tsx`。
+
+**残留**：
+1. 真跑一轮未验：Sino 工作区里 Agent 是否真的先 `kb_query` Top 3–6 并写入 `topic-backlog.md`、`kb_save` 是否把拆解包 / 模板 / 复盘沉淀成功入库。
+2. `kb_query` / `kb_save` 只在内置 Runtime 可用；外部 Runtime 不承载内置 MCP，按文档降级标「知识库未取证」，不编造。
+3. `kb_save` 写工作区挂载的第一个 KB（`kbIds[0]`）；多 KB 挂载时目标 KB 选择后续按需补参数。
+4. 存量 Sino 工作区迁移依赖 App 重新加载 `ConfigProvider` 才执行；`sinoKbMcpInitializedAt` 保证一次性，不覆盖用户后续手动关闭。
+5. 模板镜像 `src-tauri/resources/agent-templates/sino/` 同步与两个真实工作区（`~/.hamuna/projects/sino/`、`/home/hmcz/图片/pangpang/`）复刻待本轮完成 / 用户确认。
+
+### G160 · 对标爆款拆解自动沉淀进知识库 ✅ 已闭合（2026-12-23，真跑未验）
+
+**用户原话**：「自动拆解对标账号热点内容然后沉淀进知识库是否可以」→ 方案第 1 步「在 `ops-benchmark-analysis` 爆款抓取后加 `kb_save`，不新增定时任务」→「好」。
+
+**为什么**：
+- `ops-benchmark-analysis` 已自动抓取 `viralThreshold` 爆款并落 `hit`（五层拆解 + 文案分析 + 风格标签）与可复刻模板，但拆完只留在台账 / `ops/templates/video/`，没进知识库；下轮 `ops-topic` 的 `kb_query` 查不到这些新鲜语料，知识库不会随拆解自动长大。
+- 不新增定时任务：把 `kb_save` 挂在已有 hit 落库与模板落盘之后，零新调度面。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark-analysis/SKILL.md`：hit 流程新增第 4 步「沉淀进知识库（每条 hit 落库后立刻做，不另起一轮）」——`sourceKey=benchmark:<benchmarkId>:<workUrl>`、title `对标爆款拆解 · <账号名> · <作品标题>`、text 平台 / 账号 / 链接 / 标题 / 发布时间 / 互动数 / style / 五层拆解 / 文案分析 / 可借与不可借 / 模板 ID；只存结论与可复用结构，不存原视频、完整字幕、评论正文；`kb_save` 不可用 / 未挂载 / 空库标「知识库未取证」跳过、不编造、不中断本轮；模板落盘后同步 `kb_save`（`sourceKey=video-template:<VT-id>`）；「结论落到哪」表新增知识库行。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：`kb_save` 示例 `sourceKey` 统一为 `benchmark:<benchmarkId>:<workUrl>`。
+- `scripts/sino-template-references.unit.test.ts`：旧断言统一 `benchmarkId`，新增 G160 describe。
+- 模板镜像同步到 `src-tauri/resources/agent-templates/sino/`。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（G160 3 断言通过；3 个 baoyu-infographic 既有失败与本次无关）。
+
+**残留**：
+1. 未新增 `sino-benchmark-scan` 定时任务（用户只同意第 1 步）；拆解仍需既有入口触发。
+2. 真跑一轮未验：hit 落库后 Agent 是否真调 `kb_save`、`kb_query` 下轮能否命中。
+3. `kb_save` 只在内置 Runtime 可用；外部 Runtime 按文档跳过。
+
+### G161 · Beav「做同款」+ 创作模板 + 素材库零件化 + 写作风格库 ✅ 已闭合（2026-12-24，真跑未验）
+
+**用户原话**：「Beav还有什么没有拆解的内容么」→ 我列出值得拆的 1–4 项 →「1+2+3+4」。
+
+**为什么**：
+- Beav 的四个未移植能力都断在 Sino 的「拆解 → 生产」之间：拆解只沉淀视频模板，缺「同款配方」与从配方到成片的路径；模板没有草稿/确认状态、表单和三栏边界；拆解碎片与生成记录只留在 `refs/`（7 天 TTL）或 `assets/` 里无法复用；写稿只有一份 `03-USER.md` 风格概述，没有多风格库和可跨轮生效的长期偏好。
+- 全部走工作区文件承载，不新增台账 kind、不改 `ops/state.json` / Rust / TS schema，避免为单点需求发明新集合。
+
+**落点**：
+- 新增 `agent-templates/sino/.claude/skills/ops-benchmark-analysis/references/content-template.md`：三栏（会照着做 / 需要你提供 / 不会照搬）、`## 表单` 表（`字段 | 必填 | 默认值 | 谁来填 | 说明`）、图文 / 文章模板落 `ops/templates/content/<platform>-<workId>.md`（`CT-`，`状态：草稿 | 已确认（YYYY-MM-DD）`）、只改这一次 vs 存进模板、五类可建模板体裁（剧情 / 舞蹈 / 纯音乐不建）、Agent 不能自己确认草稿。
+- 新增 `agent-templates/sino/.claude/skills/ops-intake/references/library-parts.md`：拆解碎片 `ops/library/fragments/<platform>-<workId>/<nn>-<slug>.md`、生成记录收藏 `ops/library/collected/<assetId>-<nn>.md`（只放指针不搬文件）、商品卡用现有 `OpsSku` 的 `images`（真实照片）+ `texts` 固定前缀字段（`价格：` / `卖点：` / `适合人群：` / `规格：` / `不能说的话：`），不知道留空不写；店铺卡 `ops/library/shop-cards/<slug>.md`。
+- 新增 `agent-templates/sino/.claude/skills/ops-produce/references/writing-styles.md`：`memory/styles/<slug>.md`（适用范围 / 默认 / 共通原则 / 风格规则 / 认可的范例表）、挑选与冲突顺序（合规红线 > 真实素材与事实 > 用户认可的风格规则 > 去 AI 味通用规则）、冷启动第一版风格总结、长期偏好落 `04-MEMORY.md`「长期偏好」表（`本空间` / `平台:<id>` / `账号` 三档，按空间隔离）。
+- `ops-benchmark-analysis/references/video-template.md`：新增「同款配方」表（A/B 段、画面来源枚举、实测节奏）；新增第六节「做同款：配方 → A/B 段 → 预览确认 → 成片」（Sino 没有数字人出镜通道：没人给真实口播就把 A 段退成画外旁白、不伪造真人出镜；没有视频剪辑器：低清粗剪映射为 `ops-produce` 预览硬门）；新模板 `状态：草稿`；原第六节顺延为第七节。
+- `ops-intake/SKILL.md`、`ops-benchmark-analysis/{SKILL.md,references/work-deconstruction.md,references/video-decomposition.md}`、`ops-topic/SKILL.md`、`ops-produce/{SKILL.md,references/ai-flavor-gate.md}`、`ops-direction/references/cold-start.md`、`ops-pipeline/SKILL.md`（`ops/templates/content/` 与 `ops/library/` 不清理）、`ops-ledger-manual.md`（商品卡固定字段 + 店铺卡指针）、`rules/03-USER.md`（写作风格指针）、`rules/04-MEMORY.md`（长期偏好表）、`CLAUDE.md`（工作区树补三目录）：接入对应消费点与指针。
+- `scripts/sino-template-references.unit.test.ts`：新 reference 加进「搬进来的方法论文件都在这个网里」清单，新增 G161 describe（4 条契约断言）。
+- 镜像同步 `src-tauri/resources/agent-templates/sino/`。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（G161 4 断言通过；3 个 baoyu-infographic 既有失败与本次无关）。
+
+**残留**：
+1. 真跑一轮未验：拆解是否真产出同款配方与草稿模板、`ops-intake` 是否按路径落库零件、`ops-produce` 是否真按风格库与长期偏好写稿并走预览硬门。
+2. Sino 没有数字人出镜通道与视频剪辑器；A 段退化规则与「低清粗剪 = 预览硬门」是文档层映射，没有新工具或通道支撑。
+3. 两个真实工作区（`~/.hamuna/projects/sino/`、`/home/hmcz/图片/pangpang/`）同步需用户明确授权后再做。
+
+### G162 · 迁移 Beav 7 维加权打分为选题排序键 ✅ 已闭合（2026-12-24，真跑未验）
+
+**用户原话**：「迁移Beav的7维打分」→ 形态选「按照 Beav 7 维逻辑给选题打分，然后排序取 Top3，自动运营的话则取 Top1」→ 落点选「只写进 check.json，不硬校验」。
+
+**为什么**：
+- Sino 旧口径把「七维体检（1–10，不设总分）」和「综合分 0.6×热度 + 0.4×关联度排序」拆成两套：一条题排第一靠的是热度和关联度，七个维度只用来找短板，跟「这条题值不值得做」的判断脱节。
+- Beav `content-topic-miner` §候选评分的七维权重本身就是总分制（满分 10、低于 7 分不进推荐），能直接当排序键；而且「足够小一篇讲透」「风险低事实边界清楚」两维补上了旧综合分看不见的判断。
+- 不把分数做成硬闸：先跑几轮看分布，避免模型自评分数被阈值卡成「永远差 0.2 分」；`selfcheck.mjs` 和 `ops_store.rs` 不校验 `scores`，不引入新失败模式。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：旧「七维打分」（1–10 体检）整节替换为「七维加权打分（迁移自 Beav content-topic-miner）」；权重 匹配创作者档案和账号方向 2 / 有明确目标读者和真实用户问题 2 / 有知识库·评论·历史内容支撑 2 / 传播钩子 1.5 / 能延展成系列或长期栏目 1 / 足够小一篇能讲透 1 / 风险低事实边界清楚 0.5，满分 10，低于 7 分默认不进推荐；`scores` 只写进 `ops/topics/<slug>.check.json`，脚本与 store 不硬校验；六步路径、自我批判（逐条顺延，答不下就毙）、「交互式推 Top 3 / 自动运营取 Top 1」、落台账、提给用户、`--note`/字段说明同步；关联度段注明综合分只留在 `ops-signal` 简报；check.json 示例与规则表加 `scores`。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：改动第 4/6 条、§一顺序句、§五整节改成「排序只用七维加权总分」（表加总分列、综合分仅参考）、《总分并列时不硬排》；§六候选池说明同步。
+- `agent-templates/sino/.claude/skills/ops-signal/references/hot-riding.md`：72 小时常青改判不再提旧「时效性」维度；「排序之后」前注明综合分只在热点简报排先后、不是选题最终排序键。
+- `scripts/sino-template-references.unit.test.ts`：改写「七维体检 / 排序归综合分」旧契约测试为 G162 新契约（权重、7 分线、Top 3 / Top 1、scores 不硬校验、旧口径不许回来），同步 5 处旧断言。
+- `docs/sino-pipeline-gaps.md`：进度表 Topic 行 + 未闭合表 + 本条。H9b（需求门取证降级链）仍是最靠前的未闭合段，本条不改变推进顺序。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（385 passed；3 个 baoyu-infographic / CLAUDE skills 树既有失败与本次无关）。
+
+**残留**：
+1. 真跑一轮未验：模型自评的七维总分分布是否稳定、7 分线是否常态全毙（若是再考虑调阈值或降为提示）。
+2. `scores` 未进 `selfcheck.mjs` / `ops_store.rs`：目前只记录不校验；若后续要硬校验需两处同步。
+3. ~~两个真实工作区与 `src-tauri/resources/agent-templates/` 镜像未同步~~ 已于 2026-12-24 同步（`prepare_agent_templates.mjs` + 三份文件拷贝；两个工作区旧文件备份在 `/tmp/sino-workspace-skill-backup-20261224-161519`）。
+
+### G163 · 去掉 shuorenhua 改稿环，直接用 liveness.md 活人感规则写口播 / 图文正文 / 文章 ✅ 已闭合（2026-12-24，真跑未验）
+
+**用户原话**：「目前Agent调用op-produce脚本机器味很重，查看liveness.md增加输出活人感特征」→ 追问后用户裁决：「口播，图文正文，文章。去掉shuorenhua skill调用，直接采用liveness.md的活人感规则」。
+
+**为什么**：
+- G151 把活人感规则放进了 `ai-flavor-gate.md` 的映射表，但流程上第一层强制「先真跑 `shuorenhua` skill 产出即定稿，命中问题重喂 `shuorenhua`，不许手工改定稿」。`shuorenhua` 的 bounded 模式明文「不直接删整句、不并句、不重排；句内清理」，原样保留 AI 草稿的段落骨架与书面长句；G151 的活人感层只能在旁边打分验收，改不动骨架，机器味照旧。
+- 此外映射表只有抽象规则，没有 `docs/liveness.md` 里可直接模仿的正反例（推茶杯式具体微动作、潜台词半句、句长起伏、反自我拉扯等），也没有给口播 / 图文 / 文章分开写落法。
+- 运行时 Sino 在自己工作区运行，读不到 git 仓库的 `docs/liveness.md`，所以完整规则随模板落进 `ops-produce/references/liveness.md`。
+- 保留既有硬闸：五维自评 ≥45 且 `scores[3]` 活人感 ≥8 的代码闸（`selfcheck.mjs` 与 `ops_store.rs` 本来只验分数、不验 `shuorenhua`，未改）；第零层真实素材闸、保真层（数字/条件/情态/责任不丢）、人话保真（用户原句优先）、合规关、G158 不写通用稿、前 6/50/200 字陌生人视角、发布只逐字取 `copy.md`。
+
+**落点**：
+- 新增 `agent-templates/sino/.claude/skills/ops-produce/references/liveness.md`（`方法论来源：用户沉淀（docs/liveness.md）`）：优先级边界（合规 > 真实素材保真 > 陌生人视角前 6/50/200 字 > 活人感；不搬摆烂、不编经历）+ liveness 十节规则与正反例 + 三体裁清单（A 口播：短句默读测试、去演讲腔、具体参照物、结尾不念结束语；B 图文正文：短段落、emoji 克制、物件价格进前两句；C 文章：破题不宏大、句长起伏、人话小标题、结尾收具体事）+ 交稿前内部自检六问。
+- `ops-produce/references/ai-flavor-gate.md`：第一层「真的跑一遍 shuorenhua」整节替换为「按 `liveness.md` 活人感规则重写草稿（不调外部改稿 skill）」，明确允许拆句并句重排、3 轮不过停 `draft` 写 `fail`、压缩后按磁盘重审重评；活人感层标题与正文、保真层引注、人话保真、页脚出处去掉 shuorenhua 依赖，保留十节映射 / 八红线 / 自检六问 / 45 与 8 门槛。
+- 全链路清理 shuorenhua 调用要求（保留「不再调用 shuorenhua」的说明）：
+  - `agent-templates/sino/.hamuna-template.json`：从 `essentialSkills` 移除 `"shuorenhua"`，使模板工作区 skill 清单瘦身不再给模型挂载该 skill（全局 `SYSTEM_SKILLS` 不动，`~/.hamuna/skills/shuorenhua` 不被清理，其它非 Sino 工作区仍可用）。
+  - `ops-produce/SKILL.md`：顺序固定改为「草稿 → 按 `liveness.md` 重写活人感并过三道闸 → `copy.md` 定稿 → 逐字回填 plan → 排图 / 分镜 / 生成」；`image_text`（含 wechat-mp 走清单 C）/ `text_only` / `video_aigc` / `video_clip` 各步同步替换；`video_aigc` 口播按清单 A 重写定稿后同步回写 `script.md` 对应镜旁白句（只改口播文字，不动分镜结构 / 画面 prompt / 时长），保证 `copy.md` / `script.md` / plan 三处一致。
+  - `ops-topic/SKILL.md`：「标题和角度先过 shuorenhua」改为按 `liveness.md` 与活人感层自检改稿落库（保留前 2 秒四问、平台字节长度规则、标题在 topic 定稿 produce 不改）。
+  - `ops-publish/SKILL.md` 与 `references/copy-consistency.md`：改为「发布这一步不润色、不改写，也不允许现场改字」，超长回退分别重过 `liveness.md` / 活人感规则；口播节引用清单 A。页首方法论来源行去掉 shuorenhua（保留 `Easel` 字样过出处测试）。
+  - `rules/05-OPS.md`、`ops-ledger-manual.md`、`sino-cli-reference.md`、根 `CLAUDE.md` 总纲、`wechat-mp-article.md`、`platform-profiles.md`、`wechat-style-distill.md` 同步替换为 `liveness.md` 写法 + 五维真实自评口径。
+- `scripts/sino-template-references.unit.test.ts`：`liveness.md` 加进「搬进来的方法论文件都在这个网里」；改写 7 处旧 shuorenhua 断言（第一层顺序、图文排版前锚点、title/produce/publish 定稿分工、固定顺序句、G143 前 2 秒四问后接 liveness、G144 shuorenhua 调用测试反转为禁止调用指令并保留磁盘为准断言、G151 活人感层标题）；新增 G163 describe（4 条断言：文件内容与出处、全模板禁止调用指令正则、`essentialSkills` 不含 shuorenhua 与三体裁指针、代码闸未动）。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（389 passed / 3 failed，3 个均为 baoyu-infographic 既有失败，与本次无关）。
+
+**残留**：
+1. 真跑一轮未验：Agent 按 `liveness.md` 直接改稿后的实际口播 / 图文 / 文章质感与五维自评 ≥8 的稳定性需真跑观察。
+2. 五维分数仍是模型自评 + `selfcheck.mjs` / `ops_store.rs` 阈值硬闸，未做套词 / 对举自动扫描（沿用 G151 残留）。
+3. ~~镜像与真实工作区未同步~~ 已完成：`prepare_agent_templates.mjs` 同步 `src-tauri/resources/agent-templates/sino/`，两个真实工作区（`~/.hamuna/projects/sino/`、`/home/hmcz/图片/pangpang/`）上述 14 个文件已覆盖同步（覆盖前备份在 `/tmp/sino-workspace-g163-backup-20261224-163426`）。全局 `bundled-skills/shuorenhua/` 刻意保留（非 Sino 会话仍可使用），其 orphan 清理由 `SYSTEM_SKILLS` 独立管理、不受 `essentialSkills` 影响。
+
+**后续补充（2026-12-24，剧情对白例外，用户「好」拍板）**：发现 `video_aigc` 剧情演绎的初稿是角色对白，若拿偏「对镜头讲解」的清单 A 去改会把戏剧冲突磨平。在 `liveness.md` 零节新增第 6 条「剧情对白例外（只针对角色对白，不含对镜头讲解旁白）」（人物性格 / 潜台词 / 戏剧冲突优先，只套口语颗粒、去套词对举、情绪惯性与该镜时长内自然语速可说完；对镜头旁白、带货口播、`video_clip` 讲解不适用），清单 A 开头加指引，`ops-produce/SKILL.md` `video_aigc` 第 4 步同步半句呼应，G163 describe 加第 5 条断言。测试 390 passed / 3 failed（仍为 baoyu-infographic 既有失败）；镜像与两个真实工作区的这 2 个文件已同步（覆盖前备份在 `/tmp/sino-workspace-g163-dialogue-backup-20261224-164424`）。
+
+### G164 · 爆款页分平台封面卡片墙与详情拆解 ✅ 已闭合（2026-12-24，真跑 Agent 拆解未验）
+
+**用户原话**：「爆款页面改为分平台，使用grid 卡片展现形式，卡片上显示封面图，还有内容数据（点赞，收藏，评论），点击进去后显示拆解和分析。拆解包括图文内容拆解和视频内容拆解，图文内容拆解包括封面图设计，内容页设计，文字内容，为何会抓住用户。同时参考 /home/hmcz/Projects/referer/SuperC-Skill/skills，beav，maitian内容拆解逻辑。视频内容拆解需要拆解出镜头设计，口播稿，使用video-storyboard skill进行拆解」
+
+**为什么与取舍**：
+- 原爆款页按对标账号分组平铺 `deconstruction` / `copyAnalysis` 散文，没有封面、没有平台筛选、没有图文/视频形态分流；视频分镜结果落在 `ops/refs/<platform>-<workId>/` 的 7 天 TTL 目录里，7 天后面板永远补不回来。
+- **不新建台账 kind，扩展 `OpsHit`**：爆款身份仍是 `(platform, workUrl)`，`hit` 本来就是作品级观测的落点；加 `contentType`（`image_text` / `video`）、`coverUrl`、`images[]`、图文四块（`coverDesign` / `pageDesign` / `textContent` / `whyItWorks`）、视频 `shots[]`（`no/start/end/duration/shotSize/cameraMove/visual/voice`）与 `voiceover`，保留旧 `deconstruction` / `copyAnalysis` 作详情页补充小节。
+- **封面只存 https URL，不下载像素文件进 `ops/`**：遵守「原图/原片是版权素材，拆完立刻删」红线（`ops/refs` 与 `hamuna_files/temp/benchv` 都会清像素），图链过期或防盗链失败时前端 `onError` 回退首字色牌。代价：平台签名图链过期后封面回落占位（点原作品可看），不为这个去改版权边界。
+- **三家调研的真实边界**：Beav（`docs/features/references.md` + `social-cover-director` + `image-director`）供封面注意力机制、逐卡论点/图上文案与逐镜字段；SuperC（`superc-benchmark` + `superc-cover`）供前 6 字/50–200 字留存、收藏与评论分开归因、250px 缩略图可读；**mdldm-maitian 没有对标爆款拆解方法**（它是自身发布与同龄复盘工具），只借鉴其「整页详情 + 顶部返回 + 数据条」界面组织，不伪造它的方法论来源（出处白名单只加 `SuperC`）。
+- **镜头数字段与显示分工**：落库存 `video-storyboard` 校验通过的逐镜事实（时间码原串 `HH:MM:SS.s`），平均镜长 / 镜头数由前端从 `shots` 现算，不落第二份真相。重拆时 `--shot` 传全量镜头（数组整体替换）。
+
+**落点**：
+- 数据层：`src/shared/ops.ts`（`OpsHitContentType` / `OpsHitShot` / `OpsHit` 扩展字段）、`src-tauri/src/ops_store.rs`（`OpsHit` + `OpsHitShot` serde 结构、`contentType` 枚举校验、`hit_breakdown_fields_roundtrip_and_patch_keeps_untouched_fields` 单测）、`src/cli/hamuna.ts`（`OPS_FIELDS.hit` 增 `contentType` / `coverUrl` / `image` / 四块 `*-file` / `shot` jsonList / `voiceover-file`）；`src-tauri/src/commands.rs` `CLI_VERSION` → 115、`SYSTEM_SKILLS_VERSION` → 150；同步 `bundled-skills/hamuna-cli/SKILL.md` 与 `.claude/sino-cli-reference.md`。
+- 拆解流程：`ops-benchmark-analysis/SKILL.md`（结构化字段写入 + 第 4 节面板派工「让 AI 拆解 / 重新拆解」执行规则）、`references/work-deconstruction.md`（第七节四块判据表 + `--xxx-file` 回写命令 + `可借：/不可借：` 保留，出处补 Beav social-cover-director/image-director 与 SuperC 并写明麦田无拆解方法）、`references/video-decomposition.md`（第八节回写 `hit`：CSV → `--shot`、字幕/transcribe → `--voiceover-file`）；`scripts/sino-template-references.unit.test.ts` 白名单加 `SuperC` 与 G164 describe。
+- 前端：`src/renderer/components/ops/OpsHits.tsx`（平台胶囊带计数 + `ops-hit-wall` 封面卡片墙：形态标、已拆解/待拆解状态、两行截断标题、账号、赞/藏/评 `null`→`—`、封面失败回退首字；点卡片整页切详情：返回按钮、封面+赞藏评统计+原作品链接+「让 AI 拆解 / 重新拆解」、图文原图页序图集+四块拆解、视频镜头统计+镜头表+口播稿、待拆解空状态卡、`useCloseLayer` 不需要因为非弹窗；删除按钮保留面板确认框）、`OpsPanel.tsx`（`onAnalyze` → `onSendToAgent(t('ops.hit.analyzePrompt'))`，沿用既有「关闭运营面板回到对话执行」的派工语义）、`ops.css`（封面卡片、详情、镜头表、容器查询 760/380px、深胶囊浅字激活态、字阶只用 12/14/16/20/22/28px）、`zh-CN`/`en-US` `chat.json`。
+
+**测试**：`cargo test --manifest-path src-tauri/Cargo.toml --lib hit_breakdown`（1 passed）；`npx vitest run --project dom src/renderer/components/ops`（23 files / 121 tests passed）；`npm run typecheck` + 改动文件 eslint 通过；`sino-template-references.unit.test.ts` 新增 G164 断言通过（baoyu-infographic 3 个既有失败保持基线）。
+
+**残留**：
+1. 未在真实 Tauri 窗口跑过「点让 AI 拆解 → Agent 真下原片/原图 → `video-storyboard` 校验 → 台账回写 → 面板刷新」端到端链路；平台签名图链过期后封面回落占位属预期。
+2. `onSendToAgent` 会关闭运营面板（Chat.tsx 既有实现），派工后用户在对话里看进度，手动重开爆款页看结果；未为此改 `Chat.tsx` 的共享行为。
+3. 封面比例统一 `3:4` 裁切（横屏 B站封面在卡片里裁上下），详情镜头表无原片缩略图（守版权红线）。
+
+
+### G165 · 去 AI 味机械扫描 + 连载口播预告解互搏 + 评论归因/需求证据拆分 + 限流四步排查 ✅ 已闭合（2026-12-24，真跑未验）
+
+**用户原话**：「好」（对我提出的对照太上老君工作流建议 1、2、3 授权；建议 4 标题收丹解耦与建议 5 号主原话库**未授权、未做**）。
+
+**为什么与取舍**：
+1. **去 AI 味机械硬闸（`deai-check.mjs`）**：G163 后去 AI 味只有 `liveness.md` 重写 + 五维自评分数，模型自己给自己的分没有独立文本扫描兜底。太上老君仓库的去 AI 味 Python 脚本是 CC BY-NC 4.0，**不照抄源码**，按假对比句式结构用 Node 独立编写。硬拦只放 12 类结构化假对比骨架（`不是…而是…`、`与其说…不如说…`、`不在于…而在于…`、`你以为…其实…`、`不只是/不仅…更是…`、`只…不够还要…`、`只有…才是…`、`X不是问题Y才是`、`不叫/不算X叫Y`、指代对举、`既…又…`（排除「既然/既是」）、`一方面…另一方面…`），命中退出码 7 毙稿；**故意不硬拦**「不是 A，是 B」（`liveness.md` 正例「不是贵，是光圈小了一档」）与「似乎/仿佛」（保真层情态），这两类进 soft 提醒。soft（套词 / 伪深度 / 商务黑话 / 报幕腔 / 一句 ≥4 个「的」/ 四字三连排比 / 破折号 >5 处）只提醒不毙稿，由保真层逐句裁决。
+2. **接进 `selfcheck.mjs` 不改 Rust schema**：`plan` / `ready` 且 `assetId` 合法时自动扫同目录 `<assetId>.copy.md`，`copy.md` 不存在就跳过 —— 因此 `scripts/fixtures/sino-selfcheck/cases.json` 与 `src-tauri/src/ops_store.rs` 交叉校验零影响、Rust 侧不改。白名单查找 `ops/deai-allow.txt`（assets 上级，一行一原句片段，`#` 注释）→ `copy.md` 同目录；只豁免 hard。主入口守卫用 `fileURLToPath(import.meta.url)`（非 ASCII 工作区 `/home/hmcz/图片/pangpang` 下 `new URL().pathname` 百分号编码会让 CLI 永不执行）。测试中还发现 soft 结构匹配原本放在切了逗号的分句上导致「不是 A，是 B」永远扫不到，已改为跨逗号句段匹配（词频仍在分句查避免刷屏）。
+3. **连载挂钩门解互搏**：旧五道门第 5 门要求「写得出下期钩子」且选题 `--note` 交接单让 Agent 在结尾念下期预告，直接撞 `liveness.md` 清单 A 第 7 条「说完就停」（预告一亮正片结束信号、完播率跳水）。改为 `--note` 记「下期选题关系」（给下一轮选题看的后台备忘），明文「口播 / 正文结尾不念下期预告」，想留人用真实资料锚点（清单放置顶评论）不用口头预告；`content-formats.md` B站结构结尾同步改「不念下期预告」。
+4. **评论红线精确化**：G159 受控开放把「防拿评论反推爆款归因」扩大成了「自己作品评论不进选题 / 不直接落选题」，误伤自己评论区反复出现的具体问题这个最真的需求来源。拆成两件事：归因/内容拆解/进 `rules` 禁令保留并写明「不拿做爆款归因」；评论区反复出现的具体问题摘录（**自己作品评论区也算**）按「具体原话 + 链接或 id + 取数时刻 + ≥2 评论者 + 意图类型」作需求门证据 / `comment_demand_insight` 候选。同步 `ops-review`、`ops-topic`、`05-OPS.md`、`CLAUDE.md` 红线、`ops-ledger-manual.md`、`ops-benchmark-analysis`、`ai-flavor-gate.md` 第八节、`candidate-batch.md`。
+5. **限流四步排查（复盘盲区）**：`ops-review` 漏斗「曝光塌了」原先直接归因选题热度/时段/权重。先走限流四步（① 官方违规通知与账号体检 ② 推荐页流量占比接近 0% 才是限流，推了几百停住是前几秒没留住人 ③ 付费加热测审拿驳回理由 —— **只建议人去点，Agent 不自行投流、不花一分钱** ④ 四个连坐坑：字幕/封面敏感词比口播多、背景隐私敏感招牌、主页简介站外导流、AI 未声明或频繁删稿），四步都排除才按漏斗表归因内容。
+
+**落点**：
+- 新增 `agent-templates/sino/.claude/skills/ops-produce/references/deai-check.mjs`；修改 `selfcheck.mjs`（`checkCopyDeai` / `isSafeAssetId`）。
+- `ops-produce/SKILL.md`、`ops-produce/references/ai-flavor-gate.md`（「机械扫描（G165）」节）、`ops-produce/references/liveness.md`（第七节对举变体指针）、`content-formats.md`。
+- `ops-topic/SKILL.md`（连载挂钩门、`--note` 模板、评论受控开放段）、`ops-topic/references/candidate-batch.md`。
+- `ops-review/SKILL.md`（限流四步节、漏斗曝光行、评论需求证据口径）、`rules/05-OPS.md`、`ops-ledger-manual.md`、`agent-templates/sino/CLAUDE.md`、`ops-benchmark-analysis/SKILL.md` 与 `references/data-collection.md`。
+- 测试：新增 `scripts/sino-deai-check.unit.test.ts`（12 类 hard 各一条、liveness 正例不硬拦、白名单只豁 hard、soft 不毙稿、破折号、de-chain、CLI 退出码 0/7/2 与白名单文件）；`scripts/sino-template-references.unit.test.ts` 更新连载/评论契约断言并新增 G165 describe。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/sino-deai-check.unit.test.ts scripts/sino-selfcheck.unit.test.ts` → 476 passed / 3 failed（3 个均为 baoyu-infographic 既有失败，基线不变）。
+
+**残留**：
+1. 真跑未验：Agent 在真实制作轮次写 `copy.md` 后被 `deai-check.mjs` 拦下重写、以及 `ops/deai-allow.txt` 的实际命中率需真跑观察。
+2. `selfcheck.mjs` 自动扫 `copy.md` 只覆盖 `plan` / `ready` 阶段且 `copy.md` 存在时；Rust `ops_store.rs` 不校验文案文本（只校 `selfCheck` 分数与时间），绕过脚本直写 Rust 的调用不经过这道文本硬闸（与 `content-guard.mjs` 同属脚本层闸）。
+3. 太上老君去 AI 味脚本为 CC BY-NC 4.0 非商业许可，本实现全部独立编写未复制源码；限流四步同样按方法论独立重写。
+
+
+### G166 · 活人感判据改为「判断与取舍」而非亲历细节 + soft 免清零 + 段落钩子降为参考 ✅ 已闭合（2026-12-24，真跑未验）
+
+**用户原话**：「我怎么觉得改完了之后反而不像活人写的」→ AskUserQuestion 选定「改判据 + soft 免清零（推荐）」。
+
+**为什么与取舍**（根因诊断，三处规则互搏造出「范文腔」）：
+1. **≥8 分机器门逼模型编经历**：G151 分档写「9–10 = 只有这个号主写得出的具体选择（真踩坑 / 真偏好 / 真边界），7–8 = 有具体细节与立场」，同时卡 `scores[3] ≥ 8`；而第零层与 `liveness.md` 零节第 2 条明令没素材不许编经历。没有号主亲历素材时，模型想过 8 分闸，只能现场编造「我家就放着两个小喷瓶 / 这点我试过」这类伪生活道具，读者一眼假。
+2. **五段 checklist 太齐整**：G158 要求「每一段都要设置好奇/质疑/共鸣点」「结尾留下可讨论的缺口」，加上画像格式硬要求，产出的稿固定是「痛点钩子→编号步骤→原理解释→适用边界→结尾引导」五段闭环，节奏均匀像作业。
+3. **soft 被当考卷清零**：G165 `deai-check.mjs` 虽声明 soft 不毙稿，模型看到 soft 命中列表仍会本能消项，把正常口语也磨平（例如把「不是完全不粘，是得先把锅烧透」这类口语纠正也改掉）。
+
+**落点**：
+- `ops-produce/references/ai-flavor-gate.md`：
+  - 活人感分档改写（**硬闸 `scores[3] ≥ 8` 与总分 ≥45 保持不变，JS/Rust 一行未动**）：9–10 改为「判断鲜明、取舍清楚 + 真实资料细节支撑，**不要求写第一人称经历**」；7–8 为「观点明确、边界说清、读着顺口」；明确「为过 8 分门编造亲历细节 = 第零层违规，判 1–4 低分」。
+  - 「不写通用稿」：场景 / 真实事实细节（明写指参数、用量、时间、现象，非生活道具）/ 有立场的观点保留硬要求；**每段钩子、结尾讨论缺口降为参考**，允许步骤/参数段平实；明写 `03-USER.md` 格式硬要求（如结尾引导收藏、步骤编号）优先。
+  - 「机械扫描（G165）」节补「soft 不毙稿也不许为 `softCount` 清零去磨平口语，只有命中第一层套词 / 读着不像人话才整句重写」。
+- `ops-produce/references/liveness.md` 第七节补「活人感不靠编亲历（G166）」。
+- `ops-topic/SKILL.md`（内容写法段、`--note` 模板 `段落钩子` 改参考提示 / `结尾缺口` 改 `结尾收口`、落库段、不要做段）、`ops-topic/references/candidate-batch.md`（自检问句与来源行注）、`ops-produce/SKILL.md`（G158 接手段 + G165 soft 描述）、`agent-templates/sino/CLAUDE.md`（选题行内容写法）同步。`--note` 字段机器本就不在 `selfcheck.mjs` / `ops_store.rs` 校验，无 schema 影响。
+- `ops-produce/references/deai-check.mjs`：`four-char-stack` 正则从 `四字[、，]四字[、，]四字` 收窄为**只查顿号列举** `四字、四字、四字`，修掉「腕没劲的，这锅别买，端着确实」误报。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts scripts/sino-deai-check.unit.test.ts scripts/sino-selfcheck.unit.test.ts` → **481 passed / 3 failed**（3 个均为 baoyu-infographic 既有失败）。G158 describe 断言同步更新为新判据（不弱化 `scores[3]≥8` 机器门断言），新增 G166 describe（3 条）与四字排比误报单测（2 条）。
+
+**残留**：
+1. 真跑未验：真实 Sino 会话自评五维时是否还会惯性编亲历 / 给自评分灌水仍需观察（自评分本质仍是模型自评，机器闸只能卡数字卡不了「这分是不是真值 8」）。
+2. 选题 `--note` 里已有的旧 `段落钩子` / `结尾缺口` 字段文本仍会被读取，但按新口径只作参考提示处理；未批量改写存量台账。
+
+### G167 · 文案与剧本制作全面下沉专职 Subagent ✅ 已闭合（2026-12-24，真跑未验）
+
+**用户原话**：「所有的具体文案/剧本制作放在subagent里执行，避免主Agent上下文污染以及受claude preset影响」。AskUserQuestion 三项拍板全选推荐：**隔离范围 = 全部隔离**（标题角度外的正文/口播/卡片文字/长文，及 `script-writing-studio` 剧本-会诊-台词-资产 prompt-分镜-视频 prompt 全部在 subagent 内写盘）；**落地方式 = 工作区 `.claude/agents/*.md`**（靠 SDK `settingSources: ['project']` 从磁盘自动发现，Chat 与 cron/无人值守都能用，不依赖 Chat 前端 push `agents`）；**门禁归属 = subagent 内闭环**（subagent 自己读 `liveness.md`、跑 `deai-check.mjs` 与五维自评，主 Agent 只跑机械脚本核验，不读全文初稿）。
+
+**根因与为什么这样解**（实证代码 / SDK 二进制核对后的结论）：
+- 主会话 system prompt 由 Claude Code preset + 主会话 `appendSystemPrompt`（`global.md` 等）+ 长会话历史组成，既有对话腔、又有 G162–G166 一路叠下来的规则讨论痕迹；直接在主上下文写正文/剧本，等于让刚聊完台账和门禁的「运营经理」顺手当「撰稿人」，文风和视角都被污染。
+- 从 SDK 二进制（`claude`）确认：磁盘 `.claude/agents/*.md` 子代理的 system prompt = `frontmatter` 后的 body + CLI 固定 Notes，**不含 `claude_code` preset、不含主会话 `appendSystemPrompt`**；工作区 `CLAUDE.md` 仍会通过 `userContext` 注入（`omitClaudeMd` 是内建 agent 专用字段，磁盘 frontmatter 不支持），所以两个 agent 的 body **自带**全部写作硬规则（G166 禁编亲历、`scores[3]` 分档、soft 免清零、`03-USER.md` 格式优先、剧情对白例外），并写明每次任务用 Read 重读 `liveness.md` / `ai-flavor-gate.md` / `03-USER.md` 磁盘最新版。
+- CLI 合并优先级 `projectSettings` 会被 `flagSettings`（SDK `agents` 选项）覆盖，故命名用 `sino-copywriter` / `sino-scriptwriter` 且 `frontmatter.name` 与文件名一致；frontmatter 不写 `permissionMode`（SDK `toSdkAgentDefinition` 不透传）、省略 `model`（继承主会话模型，避免第三方 provider 不认 `sonnet` 别名或 context-window suffix 误包 `'inherit'`）；`tools: Read, Write, Edit, Glob, Grep, Bash`（native build 必须显式含 Grep/Glob 才注册专用工具）；`disallowedTools: Agent, Task, AskUserQuestion`（防嵌套派生与弹问人卡；缺事实返回 `status: "blocked"` 交主 Agent）。
+- CLI Notes 要求「最终回复是返回值，不贴大段内容；作为下游工具输入的文件可以写盘」，因此两份 agent 与两个 skill 都明确声明：`copy.md` / `script.md` / `storyboard.md` / `assets.md` / `prompts/*.md` / `direction.md` / `plan.json` 是下游门禁、渲染、发布工具的**输入文件**必须写盘，而最终消息只回路径、分数、字数与 3–4 行简报，**绝不贴全文**。
+
+**落点**：
+- 新增 `agent-templates/sino/.claude/agents/sino-copywriter.md`：负责正文/口播/话题/长文/卡片文字，写 `ops/assets/<assetId>.copy.md`（`## 标题` 逐字取 `topic.title`、`## 正文`、`## 话题`、`## 口播`、`## 发布设置`，不写发布后才有的 `## 最终发布稿`）与 `plan.json` 的文案 `steps`、`compliance.plan`、`selfCheck.plan`；`video_aigc` 同步回写 `script.md` 对应镜台词（不动分镜结构与画面 prompt）。子代理内跑 `deai-check.mjs` 到 exit 0 并自评五维，三闸共用 `rounds` ≤3；Bash 被权限拒时如实报 `deaiCheck: "denied"` 交主 Agent 代跑，不伪造结果。
+- 新增 `agent-templates/sino/.claude/agents/sino-scriptwriter.md`（仅 `video_aigc`）：一次任务统稿跑完 studio 文字链路（大纲自审 → 单集剧本与人物小传梗概 → `02` 会诊 `diagnosis.md` → `03` 台词 → `05` `assets.md` 与资产 prompt → `04` `storyboard.md` → `06` 视频 prompt → `07` 声音与模型能力快照写入 `direction.md`）。**严禁付费出图出片、不写 `copy.md` / `plan.json`、不碰 `state.json`**；资产图（`assets/`）留到预览硬门放行后生成。分镜与 prompt 受 `model-capability-gate.md` 实时模型能力约束，台词字数按 `目标秒数 × 6` 用脚本核验。
+- 新增机械一致性脚本 `ops-produce/references/verify-copy-sync.mjs`：stdout 只输出 JSON（`ok/form/wordCounts/sceneCount/durationSum/problems`），**不打印正文原文**；比对 `copy.md` 标题与 `topic.title` / `steps.title`、正文与 `steps.body`、话题与 `hashtags`；视频比对 `## 口播` 与 `steps.script`（`video_clip` 另核 `scenes[].narration` 拼接，`video_aigc` 另核口播每段已回写进 `script.md` 且各镜旁白在 `## 口播` 内）。为免纯断句差异误报，`video_aigc` 比对去标点/空白/说话人前缀后的连续片段。
+- `ops-produce/SKILL.md`：「先规划，再动手」顶部新增 G167 硬规则块（分工、brief 必带字段、禁 `run_in_background: true`、禁 `worktree`、主 Agent 只跑 `deai-check` / `verify-copy-sync` / `content-guard` / `compliance-check` / `selfcheck` 并把 `problems` 发回 subagent、`rounds` 三闸共用、IM 群聊禁 Bash/Edit/Write 时如实报 blocker 不在主上下文代写）；`image_text`（含 `wechat-mp` 第 8 步，排版 `wechat_html.mjs` 仍主 Agent 跑）、`text_only`、`video_aigc`（先 `sino-scriptwriter` 再 `sino-copywriter` 串行，不并发抢 `script.md`）、`video_clip` 四形态全部改为委派写法。所有原契约不变量（三闸顺序、先 `copy.md` 后 `plan`、FAB 先于调 skill、画幅只认 `formAspect`、`script-writing-studio` 端到端出片）原样保留。
+- `script-writing-studio/SKILL.md` 与 `references/00-short-drama-workflow.md`：sino 流水线模式下文字产物统一交 `sino-scriptwriter` 一次落盘，主上下文只核 `metrics` 与文件存在性、不读回全文；付费生成留在主 Agent 过三道闸、plan 确认与预览硬门后按原 studio 生成规则执行（不再回头重写剧本）。非 sino 的对话模式保持原互动与通用子 Agent 约定不变。
+- `agent-templates/sino/CLAUDE.md`（目录树加 `.claude/agents/` 两项；「自然语言写作规则」总纲首段加 G167 纪律）与 `.claude/rules/05-OPS.md`（自检门 G137 补分工说明）。`userOwned` 仅 `03-USER.md` / `04-MEMORY.md` / `memory` / `ops` / `.gitignore`，`.claude/agents/` 与上述文件均非 userOwned，`template_sync` 会自动下发到既有工作区。
+- 测试：新增 `scripts/sino-copy-sync.unit.test.ts`（4 条纯函数 + CLI 用例，验证图文/纯文字/两视频分支、标题锁定 `topic.title`、`script.md` 未回写拦截、报错不含正文原文）；`scripts/sino-template-references.unit.test.ts` 尾部新增 G167 describe（5 条：frontmatter 工具与禁嵌套、两个 agent 关键规则、四形态委派与禁后台/worktree、studio 与 CLAUDE/OPS 同步）。
+
+**权限与兼容性残留风险（已查实，未改 App 代码）**：
+1. **SDK 规范工具名是 `Agent`（`Task` 只是别名），而 `src/server/agent-session.ts` 的 `allowedTools` / step 1.5 自动放行只硬编码匹配 `'Task'`**（`matchesPattern` 精确相等，别名不互通）：在 `auto`（acceptEdits）模式下，模型若用 `Agent` 工具名调用，首次会走 `promptUser` 弹权限卡（无超时，等人点允许/始终允许）；Bash 同理不在 `auto` 自动放行清单。`fullAgency` 与 cron（`resolveScheduledTurnPermissionMode` 默认 `fullAgency`）不会卡。文档已要求前台同步调用并向用户如实说明首次权限确认；若希望 `auto` 下连首次都不弹，需要 App 侧在 `agent-session.ts` 把 `Agent` 与 `Task` 一并纳入放行（本次未改服务端权限代码）。
+2. **后台子代理默认被拒**：`backgroundAgentPermissionMode` 默认 `'inherit'`，`run_in_background: true` 的子代理用未「始终允许」过的 `Write`/`Bash` 会被 `PermissionRequest` hook 直接 deny。故两处 agent 描述、body 与 `ops-produce` 全部硬写禁 `run_in_background: true`。
+3. **IM 群聊渠道禁用 `Bash`/`Edit`/`Write`**（`DEFAULT_GROUP_TOOLS_DENY`）在 `bypassPermissions` 下同样是硬闸：群里跑 subagent 无法写盘。已在 `ops-produce` 写明此时停下报 blocker 或建议到 Chat/私聊执行，不在主上下文代写。
+4. 真跑未验：还没在真实 Sino 桌面会话里跑通「主 Agent 派 `sino-copywriter` / `sino-scriptwriter` 落盘 + 打回返工 + 后续生图出片」全链路。
+
+**测试**：`npx vitest run --project unit scripts/sino-copy-sync.unit.test.ts scripts/sino-template-references.unit.test.ts scripts/sino-deai-check.unit.test.ts scripts/sino-selfcheck.unit.test.ts scripts/agent-templates-packaging.unit.test.ts` → **502 passed / 3 failed**（G167 相关测试全部通过；`sino-template-references` 仍有 3 个 `baoyu-infographic` 相关失败，来自工作区并发 writer 新增的未跟踪目录 `agent-templates/sino/.claude/skills/baoyu-infographic/` 缺方法论来源且未列进 `CLAUDE.md` skills 树，与 G167 无关）。另 `npm run test:classification` 报 `src/server/browser/ops-compliance.unit.test.ts` 直接 import `child_process`（他人并发改动，本次未触碰）。
+
+**2026-12-24 增补（口播留存写法，借鉴 SuperC-Skill）**：用户问 `/home/hmcz/Projects/referer/SuperC-Skill/skills` 可借鉴否；对照后只取 2 条 sino 现存缺口，其余（前 6/50/200 字、禁用词、事实四问、原意保真、押注 `--prediction` 已有）不搬，标题重设定 / 下期预告收尾 / 五步逐步确认 3 条与 sino 红线冲突不搬。落点：`ops-produce/references/liveness.md` 零节第 3 条补「第 50–200 字做一次拉人回来的转折（破误区 / 先曝踩坑 / 痛点提问 / 人群二分，四选一，每句只新增一个具体信息，不复述标题）」；`ops-produce/references/content-formats.md` 短视频脚本节补「**槽位写法：**」段（每格标占总时长比例与留人动作，只借槽位顺序与占比不照抄样本原句）。`scripts/sino-template-references.unit.test.ts` 加 1 条契约断言；模板打包（sino 2 个变化）并同步 `/home/hmcz/.hamuna/projects/sino` 与 `/home/hmcz/图片/pangpang`（备份 `/tmp/sino-workspace-oral-retention-backup-20261224-202504`）。
+
+### G168 · 复盘页左侧图表留白 + 小红书口径「曝光数 / 观看数」纠偏 ✅ 已闭合（2026-12-25，浏览器实测 1440/800/390；真跑未验）
+
+**用户原话**：「复盘页面 [Image #2] 中给你的建议太多的话会导致左侧每日发布表现大面积留白。另外小红书采集数据1837总播放不对，1837叫曝光数，真正的播放量数据叫观看数」。
+
+**根因与取舍**：
+- **留白**：复盘域 `chart adv` 同行，网格 stretch 让左右卡片等高；右侧建议一长，整行被拉高。但 `.trend-plot` 写死 `height:196px`，`.ops-card` 是 flex column，剩余高度全空在左卡底部。修法是让图表吃满卡片而不是给行高设上限：`.trend-plot` 改 `flex:1 1 auto; min-height:196px; margin-top:4px; margin-bottom:26px`；`.chart-empty` 加 `margin:auto 0`；`OpsChartCard` 的 HTML 覆盖层（圆点 / 参考线 / 峰值标签）从绝对 px 改百分比（`yPct(v) = yp(v)/CHART_H*100`），与 SVG `viewBox="0 0 1000 196"` + `preserveAspectRatio="none"` 一起伸缩。实测 1440 宽：左卡与建议卡等高 722px、plot 622px 填满，无留白；800 / 390 单列退化为 196px 高，正常。
+- **顺带修掉的既有窄屏塌陷**：在 760 宽实测时发现 `@container (max-width:960px)` 把复盘域 `.ops-body` 压成单列 `minmax(0,1fr)`，但 `grid-template-areas` 仍是两栏 → areas 撑出隐式第二列，`1fr` 被挤成 `0px`，图表卡塌成 34px 竖条、Hero 也消失（570–960 宽整域受影响）。修法是同一断点里 `grid-template-areas:none` + `:is(.ops-hero,.ops-card,.ops-next){grid-area:auto}` 回到单列 DOM 顺序；用 `:is()` 是为了不破坏 `OpsPanel.layout.test.tsx` 对 `.ops-k { grid-area: x }` 的正则解析。
+- **小红书口径**：原台账 `review-6a0886e5` 的 `views=1837, impressions=4123` 是编造（小红书没有这个接口口径）。真机重采 note `6b288d1b0000000009014b12`：`imp_count=1164`（曝光数）、`read_count=165`（观看数）、点赞 5 / 评论 4 / 收藏 8 / 分享 1 / 涨粉 0。用户已拍板：小红书 1837 这类数叫**曝光数**，真正的播放量叫**观看数**。面板所有可见术语改成平台感知（`ops.term.views/viewsXhs/impressions/impressionsXhs` + `viewsWord()` / `impressionsWord()`），抖音等平台仍叫「播放 / 曝光」；混合平台聚合保持中性「播放」。
+- **为什么不改数据模型**：`metrics.views` 字段仍是「观看 / 播放」一列，只换标签与平台语义；小红书 `imp_count` 进 `impressions`、`read_count` 进 `views`，与既有存储和抖音口径兼容，不新增字段。
+
+**落点**：
+- `src/renderer/components/ops/ops.css`：`.ops-c-chart` 图表撑满（`.trend-plot` flex + `.chart-empty` margin）＋ 960 断点 domains 单列拆 areas / 重置 grid-area。
+- `src/renderer/components/ops/OpsPanel.tsx`：`OpsChartCard` 覆盖层坐标改百分比（`yPct` / 网格线 / 圆点 / 峰值标签），`scopeNote`、`aria-label`、`DarkCard when` 接 `viewsWord(t, platform)`。
+- `src/renderer/components/ops/opsFormat.ts`：新增 `viewsWord` / `impressionsWord`（小红书取 Xhs 键）。
+- `src/renderer/components/ops/OpsReviewBoard.tsx`：平台卡单位与「表现最好」数值用平台词。
+- `src/renderer/components/ops/OpsCards.tsx`：分布条 note 用 `viewsWord`；复盘行曝光数用 `impressionsWord`。
+- `src/renderer/components/ops/OpsForms.tsx`：复盘录入表单字段 label 按选中平台切换（曝光 / 曝光数、播放 / 观看数）。
+- `src/shared/ops-derive.ts`：`deriveReviewView` 全部复盘为小红书时首指标 key 用 `ops.metric.review.viewsXhs`（zh「总观看」），混合平台保持 `views`（「总播放」）。
+- `src/renderer/i18n/locales/{zh-CN,en-US}/chat.json`：新增 `ops.term.*`、`ops.metric.review.viewsXhs`、`ops.form.review.viewsXhs`；删 `ops.form.review.impressions` / `ops.pool.review.col2` / `ops.reviewBoard.views`；`ops.row.impressions` / `ops.chart.aria` / `ops.chart.scopeNote` / `ops.reviewBoard.bestViews` / `ops.dark.review.when` 改 `{{word}}` 模板。
+- 5 份 sino 文档硬口径：`agent-templates/sino/.claude/skills/ops-review/SKILL.md`、`ops-review/references/platform-metrics.md`、`ops-review/references/scoring-and-benchmarks.md`、`sino-webview-playbook.md`、`ops-ledger-manual.md`（小红书 `imp_count`=曝光数 / `read_count`=观看数 / 单条完播率不给；不得把「播放 / 播放量」写成小红书口径）。
+- 真实台账纠偏（`HAMUNA_PORT=31416 hamuna ops update`）：`review-6a0886e5`（小红书：impressions 1164 / views 165 / likes 5 / comments 4 / saves 8 / shares 1 / followers 0，note 改口径说明）、`review-40497a52`（同口径更正）、`rule-21c956f6`（去掉把曝光数当播放量的规则依据）。
+- 真实工作区记忆纠偏：`~/.hamuna/projects/sino/memory/2026-12-24.md` 与 `memory/topics/xiaohongshu.md` 写入小红书曝光数 / 观看数硬口径。
+- 测试：`src/shared/ops-derive.unit.test.ts`（新增「全部小红书复盘聚合叫总观看」）；`src/renderer/components/ops/OpsPanel.test.tsx`（aria-label / 分平台标签 / 表单曝光数·观看数）；`scripts/sino-template-references.unit.test.ts` 更新 G168 相关旧断言。
+- 接线验证：`npx vitest run --project unit src/shared/ops-derive.unit.test.ts`（89 passed）、`--project dom src/renderer/components/ops/OpsPanel.test.tsx`（19 passed）、`OpsPanel.layout.test.tsx`（5 passed）、`npm run typecheck`、改动 TS/TSX eslint 全绿；`sino-template-references` 余 3 个既有失败来自并发 session 的 `baoyu-infographic/` 与未跟踪 `CLAUDE.md`，与 G168 无关。
+
+**残留**：
+1. 真机 `/review` 会话未跑；台账更正后未触发真实复盘 Agent 重核。
+2. 390 宽下 15 个日期刻度仍然拥挤重叠（既有问题，G168 未动）。
+3. `docs/sino-pipeline-gaps.md` 只回写本条目；未 commit（并发 writer 常态，改动留工作区）。
+
+### G169 · 账号方向三问 + 固定句式定位 ✅ 已闭合（2026-12-26，契约断言绿，真跑未验）
+
+**用户原话**：「Sino账号方向改为以下三个维度：第一步：先锁死账号方向（定位）… 1. 给谁看：人群画像（年龄、痛点、兴趣、目标） 2. 提供什么价值：是干货、情绪、避坑、娱乐、资讯、审美、教程？ 3. 差异化标签：别人和你同类账号相比，你的独特视角是什么？ 定位越窄，选题越好出… 输出一句话定位：我为【谁】提供【什么价值】，区别于同类账号的点是【xxx】。」
+
+**取舍**（AskUserQuestion 拍板）：只改定位部分，不碰内容支柱 / 目标 / 节奏 / 形式倾向，下游 ops-topic、launch-standard 60/25/15、发布验收不受影响；落库复用现有两字段 —— `--positioning` 写固定句式，`--audience` 写人群画像一句，不新增字段、不改 Rust/TS/CLI/面板。`--positioning` 的【谁】是 `--audience` 同一人群的缩写；人群画像没有后台数据时人口统计仍标「待观察」不编（沿 `audience-profile.md`）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-direction/SKILL.md`：grilling 决策表「定位与差异点 / 受众与场景」改为「给谁看 / 提供什么价值 / 差异化标签」三行；「四步」1–2 改为先写 `--audience` 再按固定句式拼 `--positioning`；示例命令与顶部导语同步。
+- `agent-templates/sino/.claude/skills/ops-direction/references/cold-start.md`：阶段 1 identity 标注固定句式；阶段 2 决策清单改为「给谁看（人群画像）/ 提供什么价值 / 差异化标签 / 内容支柱 / 目标与阶段 / 变现与产品 / 节奏与产能约束 / 平台与形式倾向」8 项（增量冷启动的计数同步）。
+- `agent-templates/sino/.claude/rules/03-USER.md`：identity 提示补固定句式（保留并发 writer 的「写作风格」行）。
+- `scripts/sino-template-references.unit.test.ts`：新增 G169 describe 两条契约断言；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts -t G169` → 2 passed（全文件仍有 3 个既有 `baoyu-infographic` 并发失败，与本次无关）。
+
+**残留**：真会话跑一轮冷启动方向 grilling 未验。
+
+### G170 · 对标搜索词两级拆词闸门（大类 × 细分，不许漂成相邻泛品类）✅ 已闭合（2026-12-26，契约断言 + 脚本单测绿，真跑未验）
+
+**用户原话**：「对标账号分词还是有问题，明明选定赛道为AI薅羊毛，但选择的对标账号分词最终变成了AI工具」。2026-12-21 只改过 `keyword-design.md` 一轮（prompt 版），这次复现说明文档自觉不够。之后用户又校正拆词模型（2026-12-26 二次反馈）：「应该先拆大类，AI，然后再是省钱，白嫖，薅羊毛之类的。这样会更加地精准。」
+
+**根因**（两处叠加）：
+1. **few-shot 示例反向诱导**：`keyword-design.md` 第一行示例是「给普通人讲 AI 工具 → 零基础学AI工具 / 普通人AI工具测评 / 打工人AI提效 / AI工具避坑」，`ops-benchmark/SKILL.md` 也拿「普通人AI工具测评」「零基础学AI工具」当 ✅ 范例。模型照抄，任何 AI 相邻方向都被拉回「AI 工具」。
+2. **没有结构约束也没有机器闸**：拆词是纯 LLM 自由输出，代码侧 `bench-find` 只执行关键词；「AI工具避坑」6 字、像观众会敲的话、有内容形态，所有 prompt 硬规则都满足，只是换了赛道 —— 没有任何环节能拦。
+
+**拆词模型校正（初版锚词模型已废弃）**：初版把「AI」当泛词拉黑、要求每个词带方向原文逐字锚词；方向「AI省钱」时只会拆出「省钱…」，白嫖 / 薅羊毛这种同向近义扩展进不来，且放过「省钱App实测」这类丢大类的词。改为**两级拆词再组合**：大类（1–2 个，品类词 AI / 大模型 / 露营 / Excel）× 细分（2–4 个，方向核心角度词 省钱 / 白嫖 / 薅羊毛 / 免费；至少 1 个出自方向原文，其余可近义扩展）→ 每个搜索词**同时含 ≥1 大类 + ≥1 细分**；两级都不能是泛内容词（工具 / 推荐 / 测评 / 教程 / 软件 / 攻略 …）。这样「AI省钱」拆出「AI省钱」「AI白嫖」「AI薅羊毛」「AI免费额度」，丢大类（「省钱攻略」）和丢细分（「AI工具」）两头都拦。
+
+**取舍**：不加新状态、不改 CLI / 面板 / 台账 schema；`keyword-check.mjs` 机器闸与 `selfcheck.mjs` 同构（stdout JSON、0 放行 / 7 拦 / 2 用法错）。方向原文读不到时 fail-closed（7），不放行。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-benchmark/references/keyword-check.mjs`（新）：`--platform` / `--direction-file`（测试与非 App 环境回退；否则 `hamuna ops list direction --json`）/ `--category a,b` / `--sub a,b` + 位置参数搜索词；校验大类 1–2 个、细分 2–4 个且至少 1 个出自方向原文、两级非泛内容词、每个词同时含大类 + 细分、搜索词 4–6 个 / 4–16 字 / 不重复。
+- `agent-templates/sino/.claude/skills/ops-benchmark/references/keyword-design.md`：重写为「拆大类 → 拆细分 → 组合成词 → 过机器闸 → 命中判定」；删掉「给普通人讲 AI 工具」整行示例，首行换成「AI 省钱」正反例（含「大模型 API Token 薅羊毛」行）；长度口径对齐脚本 4–16 字。
+- `agent-templates/sino/.claude/skills/ops-benchmark/SKILL.md` 步骤 1：改为两级拆词 + 每词带大类 + 细分 + 跑 `bench-find` 前 MUST 过 `keyword-check.mjs`（退出非 0 不许跑）；删掉「普通人AI工具测评」「零基础学AI工具」范例，明确「AI工具 / AI工具避坑 / AI工具推荐」是只保大类的泛词。
+- `scripts/sino-keyword-check.unit.test.ts`（新）：8 例 —— AI省钱两级通过、AI工具泛词（丢细分）全拦、省钱攻略（丢大类）拦、泛内容词细 / 大类拦、细分全不出自原文拦、数量 / 长度 / 重复拦、读不到方向 fail-closed、用法错退出 2。
+- `scripts/sino-template-references.unit.test.ts`：新增 G170 describe 断言两级拆词规则、机器闸命令、旧锚词模型与 AI 工具范例已移除。
+- 真实工作区 `~/.hamuna/projects/sino/.claude/skills/ops-benchmark/` 已同步（`keyword-check.mjs` + `keyword-design.md` + `SKILL.md`，与模板 diff 空）。
+
+**残留**：真会话按新流程拆词 + 过闸跑一轮 `bench-find` 未验；真实工作区旧词（2026-12-23 那批「AI工具实测对比 / 零基础学AI工具」等）需要按新闸重拆。
+
+### G171 · 选题方向匹配两级拆词闸门（大类 × 细分，别把「AI 会员订阅」当「API Token 平台」）✅ 已闭合（2026-12-26，契约断言 + 脚本单测绿，真跑未验）
+
+**用户原话**：「选题生成匹配的逻辑我觉得还是有问题」（用户选「先跑一遍看现象」后，从真实工作区 2026-12-26 那轮 `run-41ef0e50` 取证）。
+
+**现象（真实工作区 `~/.hamuna/projects/sino`）**：`direction` `dir-douyin` 的定位是「每天实测一个免费或高性价比的大模型 API Token 平台」，受众是「用大模型 API 写代码搭应用的个人开发者」，支柱「免费额度实测 / 性价比平台对比 / 薅羊毛时效播报 / 避坑」。但该轮落库的三条选题全是 AI 会员订阅题材 —— 「Claude被降级」（Claude Code / Pro 订阅者）、「充值别反复试」（美区 Apple 礼品卡订 AI 会员）、「20刀别信换算图」（$20 会员订阅换算）—— 七维里的 `profileFit` 三条全打了 **2/2** 满分。
+
+**根因**（三处叠加）：
+1. **方向匹配只有 2 分自评**：`scores.profileFit` 判据一句「符合 `direction` 定的调性、受众、禁区吗？」，脚本和 store 都不校验；`避坑` 这类泛支柱能吸收任何 AI 题材，没有硬门。
+2. **对标账号本身按旧判据入库**：`benchmark-9ee6b2fc`（冰话AI，2026-12-23 入库，早于 G170）的 `why` 写「同样做 AI 会员/订阅省钱与避坑」——这是 AI 会员订阅号，不是 API Token 平台号；`ops-topic` 把它的爆款（Claude 降级 / 礼品卡 / $20 会员）当合法原料，选题一路顺着漂。
+3. **与 G170 同一个病，只修了搜索词那侧**：方向「大模型 API Token 平台免费额度实测」的两级是 大类（API / Token）× 细分（免费额度 / 薅羊毛 / 实测 / 平台）；三条选题只沾了 Token / API 字面（20 刀那条的 Token 只是计量单位），细分全落在会员 / 订阅 / 礼品卡 —— 和「AI 薅羊毛 → AI 工具」同构的「只保大类丢细分」。
+
+**修法**：方向匹配复用 G170 的两级拆词模型并加机器闸 —— 先拆大类（1–2 个，品类词 API / Token / 大模型 / AI）× 细分（2–4 个，方向核心角度词，至少 1 个出自 03-USER.md 赛道 / 一句话定位 / 差异点 + direction positioning / pillar / goal，不读 audience），每条候选的「标题 + 角度」必须同时含 ≥1 大类 + ≥1 细分；归并方向 / 痛点搜索前 MUST 跑 `direction-check.mjs`，退出 7 = 拦下（候选毙或回源重找，不许改 `--sub` 凑词迁就）。七维 `profileFit` 判据同步改为「过 G171 闸门才算匹配」。
+
+**取舍**：不加新状态、不改 CLI / 面板 / 台账 schema；脚本与 `keyword-check.mjs` / `selfcheck.mjs` 同构（stdout JSON、0 放行 / 7 拦 / 2 用法错）；闸门只校验结构 + 原文锚定，不判语义（与 G170 同一信任模型）；方向读不到 fail-closed（7）。存量对标账号没有回溯重筛（残留）。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/references/direction-check.mjs`（新）：`--platform` / `--direction-file`（测试与非 App 环境回退；否则 `hamuna ops list direction --json`）/ `--category a,b` / `--sub a,b` + 位置参数候选（每条 = `标题 + 角度`）；校验大类 1–2 个、细分 2–4 个且至少 1 个出自方向原文、两级非泛内容词、每条候选同时含大类 + 细分、候选去重；读不到方向 fail-closed。
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`：六步路径在「写 5–10 条候选」后插入「每条候选过方向匹配闸门（G171）」；新增「方向匹配闸门」节（两级拆词 + 跑闸命令 + 正反例表：三条真实漂移选题作 ❌）；七维表 `profileFit` 判据改为「过 G171 方向匹配闸门（同时命中 大类 × 细分），只沾大类不算」。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`：一、路径顺序补「每条候选过方向匹配闸门（G171，`direction-check.mjs`）」。
+- `scripts/sino-direction-check.unit.test.ts`（新）：8 例 —— 两级都带放行、2026-12-26 真实三条漂移选题全拦（Claude 降级只沾 API 无细分 / 礼品卡两级都无 / 20刀只有 Token 计量单位）、只保大类拦、只保细分拦、泛内容词当大类 / 细分拦、细分全不出自原文拦、audience 独有词不算原文（不读 audience）、读不到方向 fail-closed、用法错退出 2。
+- `scripts/sino-template-references.unit.test.ts`：新增 G171 describe 两条契约断言（SKILL.md 闸门规则 / 命令 / 旧 `profileFit` 自评口径已替换；candidate-batch 顺序 + 脚本存在）。
+- 真实工作区 `~/.hamuna/projects/sino/.claude/skills/ops-topic/` 已同步（`SKILL.md` + `references/direction-check.mjs` + `references/candidate-batch.md`，与模板 diff 空）。
+
+**测试**：`npx vitest run --project unit scripts/sino-direction-check.unit.test.ts` → 8 passed；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts -t G171` → 2 passed。
+
+**残留**：
+- 真会话按 G171 闸门重跑一轮选题未验；用户没要求本轮重出选题 / 改已落库的三条（仍留在台账）。
+- 真实工作区存量对标 `benchmark-9ee6b2fc`（冰话AI）是 AI 会员订阅号，与 `dir-douyin` 的 API Token 平台方向两级都不匹配；G171 只在选题口拦下它带出的候选，对标本身应另行按新判据重筛（换掉 / 降为 reference），未做。
+
+### G172 · 可选：千问网页版起草原料（写稿前跳千问网页版，取回初稿，仍归 subagent 过闸）✅ 已闭合（2026-12-26，单测 + 契约断言绿，真实网页未验）
+
+**用户原话**：「可否写剧本/口播的时候跳转到千问网页版，将选题，规范发给网页版，等到其生成后再返回」；选「网页版当起草原料（推荐）」。追加：「qwen默认使用Qwen4模型，如果没有登录则提示用户登录」——脚本默认 `--model Qwen4`（自动点选模型选择器，没选中退出 7，`--model-selector` 校准）；未登录（登录页 / 页面有登录按钮）退出 7 并提示「请先在内置 webview 打开 https://chat.qwen.ai/ 登录，登录后重跑本脚本」，主 Agent 原样报给用户，不代登录。
+
+**取舍与边界（为什么不是「把全部规范贴给千问让它直接出定稿」）**：
+- `liveness.md` + `ai-flavor-gate.md` + `03-USER.md` 约 5 万字符，千问网页版输入框放不下；只能由主 Agent 写精简 brief（选题 + 事实素材 + 写稿要求摘要）。
+- 网页版是聊天框不是 agent：读不到工作区、跑不了 `deai-check.mjs`、写不了 `copy.md`。所以它只产出**起草原料** `ops/assets/<assetId>.draft-qwen.md`，仍交 `sino-copywriter` 按 `liveness.md` 重写并过三道闸，不许逐字当 `copy.md` / `plan.json`。
+- 不走千问 API：项目已有内置千问 provider（`src/shared/config-types.ts`），想走 API 直接配 provider；网页版只服务「不花 API 额度」的场景。
+- 依赖 App 内置 webview 的 `hamuna browser`（`HAMUNA_PORT`）与用户已登录千问；**无人值守轮次（autoRun / 定时 / IM）不跑**（没人处理登录墙 / 验证码），停在 `draft` 写 memory 与汇报。
+- DOM 不猜死：输入框 / 回复节点自动探测 + `--input-selector` / `--reply-selector` 校准；取不到 / 登录墙 / 超时 / 回复太短一律退出 7 fail-closed。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/qwen-draft.mjs`（新）：`--brief-file` `--out` `--workspace` `--url`（默认 `https://chat.qwen.ai/`）`--model`（默认 `Qwen4`）`--model-selector` `--input-selector` `--reply-selector` `--timeout`（秒）`--poll`（毫秒）`--stable` `--min-chars`；流程 = `browser open` → 登录探针（登录页 / 登录按钮 → 退出 7 提示登录）→ 选模型（已是 Qwen4 跳过；否则点开模型选择器点 Qwen4；选不到退出 7，可用 `--model-selector` 显式点选项）→ 探测输入框（20s 内）→ `browser paste --value-file` → 记 baseline 最后一条回复 → `browser press Enter` → 轮询最后一条回复非 baseline、够 min-chars 且连续 stable 次相同 → 写 out；stdout JSON（含 `model`）；退出 0 / 7 / 2。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：新增「可选：千问网页版起草原料（G172，仅用户点名时）」节（brief 写法、命令、取回只是原料、无人值守不跑）。
+- `scripts/sino-qwen-draft.unit.test.ts`（新）：7 例 —— 新对话端到端（open/paste/press 且每次带 `--workspace`、探针选 Qwen4、写 out 并回报 model）、已有旧回复必须等新回复稳定（不把旧回复取回）、一直等不到新回复退出 7、未登录退出 7 并提示登录、没选中 Qwen4 退出 7、`--model-selector` 兜底、缺 brief 退出 2（用 fake `hamuna` 注入 PATH）。
+- `scripts/sino-template-references.unit.test.ts`：新增 G172 describe 2 条契约断言（SKILL 规则 + 脚本站点与 fail-closed）。
+- 真实工作区 `~/.hamuna/projects/sino/.claude/skills/ops-produce/` 已同步（`SKILL.md` + `references/qwen-draft.mjs`）。
+
+**测试**：`npx vitest run --project unit scripts/sino-qwen-draft.unit.test.ts` → 7 passed；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts -t G172` → 2 passed。
+
+**残留**：
+- 真实千问网页版（`https://chat.qwen.ai/`）在 App 内置 webview 里的 DOM 探测（登录按钮 / Qwen4 模型选择器 / 输入框 / 最后一条回复节点 / 是否 Enter 发送）未实测；首次真跑若探不到，按报错提示用 `hamuna browser snapshot` 校准 `--model-selector` / `--input-selector` / `--reply-selector`。
+- 登录态需用户自己在内置 webview 登录千问；脚本只检测并提示，不代登录、不等待登录完成。
+
+> **G174（2026-12-26）取代本条的「仅用户点名才走」与「无人值守不跑」**：剧本（`video_aigc`）与逐字口播稿（`video_aigc` / `video_clip`）默认先走千问网页版，千问不可访问才回退 subagent 直写；`image_text` / `text_only` 仍是用户点名时的可选项。详见文末 G174 条目。
+
+### G173 · 每轮选题必先跑全网热点扫描，run 的输入快照必须含热榜条目 ✅ 已闭合（2026-12-26，单测 + 契约断言绿，真跑未验）
+
+**用户原话**：「找选题时，没有找全网热点，导致轮次中看了什么一直是空」。
+
+**现象**（2026-12-26 实测修正）：真实台账唯一 run `run-41ef0e50` 的 `sources` 其实有 5 条
+（2 条抖音对标作品 + github issue + anthropic news + modeldial），不是字面上的空 ——
+但**一条热榜条目都没有**；00:19 开轮那个会话读到的是 `runs: 0 / topics: 0`，面板「看了什么」
+里看不出任何全网热点。当天 `memory/2026-12-26.md` 与会话日志确认全程没跑 `ops-signal`。
+
+**根因**：
+- `ops-topic/SKILL.md` 原文写着「没有热点或热榜与定位无关时，靠两条常备的题源继续出题」+
+  「**没有热点简报时，不要自己去扫热榜。** 需要热点输入就先跑 `ops-signal`」—— 被读成
+  「今天没热点 / 热榜无关 → 可以跳过 `ops-signal`」。规则只说「不要自己扫」，没说「每轮必先跑
+  `ops-signal`」。
+- `ops-pipeline` 开一轮顺序第 2 步只是陈述式说明（「`ops-signal` 跑完，手上有榜的条目和链接，
+  `sources` 才有东西可存」），没有写成不可跳过的闸。
+- CLI / store 对 `sources` 只校验单 URL + 上限 5，不要求非空或含热榜条目，Agent 跳过扫描
+  照样能开轮。
+
+**修法（规则层 + 机器闸，两层缺一不可）**：
+- 规则层：把「每轮选题开工第一件事是跑 `ops-signal` 扫全网热榜」写进 `ops-topic`（frontmatter、
+  题源、输入表、六步路径、开 run 的 `--run-source` 要求、不要做）；`ops-signal` 标明是每轮选题
+  开工的固定第一步；`ops-pipeline`、`CLAUDE.md`、`sino-cli-reference.md`、`candidate-batch.md`
+  同步。写明扫完发现整批无关也是结论（写进 `--run-source` + `--note`），不是跳过的理由；
+  两条通道：交互用 browser，无人值守（心跳 / IM / 定时）用 `curl` 打聚合接口
+  （`ops-signal/references/hotlist-sources.md`）。
+- 机器闸：`OpsRunSource` 新增 `hotlist: boolean`（TS `src/shared/ops.ts` + Rust `OpsRunSource` /
+  `RawRunSource`，旧数据 `#[serde(default)]` 读 `false`）。store `upsert_run(state, patch, actor)`
+  在 `creating && actor != OpsActor::User` 时要求 `run.sources.iter().any(|s| s.hotlist)`，否则拒并
+  提示先跑 `ops-signal` + 传 `--run-source '{"url":"…","title":"…","metric":"…","hotlist":true}'`；
+  CLI `buildOpsItem` 在 `kind === 'run' && creating` 同样提前 exit 2；`admin-api` 帮助文本与示例
+  同步。面板 `OpsRuns`「看了什么」在 `hotlist` 条目 meta 前标「热榜 / Hot list」。
+
+**取舍（为什么不是「CLI 里要求 `--run-source` 非空」就够）**：
+- 非空不等于扫了热榜：`run-41ef0e50` 的 5 条非空且全是链接抓取，照样没扫全网热点。必须有一个
+  显式字段 `hotlist` 标明「这条来自本轮热榜扫描」；不从 `url` / `kind` 推断（同一个作品链接既可能
+  来自热榜也可能来自对标拆解，`skillType`/`kind` 已有注释说明这是 `source` 的事）。
+- 不能用 `kind: 'hotspot'` 承载：`OpsSourceRefKind` 注释明确拒绝（URL 判不出是否热榜）。
+- 只拦 Agent 新建、不拦 User：面板 `TopicForm` 手加选题会经 `upsert_item_by(..., User)` 建一条
+  无 sources 的 run，不能把人手操作卡住；update 也不拦（老轮次回写 `conclusion` 不带 sources）。
+- 沿用 G34 unfinished-run 门先例：prompt 规则会被当成可选项，关键不变量必须落 store 由 actor 判。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-topic/SKILL.md`（8 处：frontmatter、题源、`--run-source`
+  要求、输入表热点简报行、热点简报必跑段、六步路径、开 run 输入要求、不要做）。
+- `agent-templates/sino/.claude/skills/ops-signal/SKILL.md`（frontmatter「每轮选题开工的固定第一步
+  （G173）」+ 交接节「开 run 的输入快照里必须有本轮热榜条目（G173）」）。
+- `agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`（新建 run 必填、开一轮顺序第 2 步、
+  示例 `--run-source` 加 `"hotlist":true`、P4 注）。
+- `agent-templates/sino/.claude/skills/ops-topic/references/candidate-batch.md`（顺序 prepend 先跑
+  `ops-signal`、扫源清单前加必跑）。
+- `agent-templates/sino/CLAUDE.md`（四段怎么串的 run 必填）。
+- `agent-templates/sino/.claude/sino-cli-reference.md`（run 行建时必填 + `--run-source` 补 `hotlist`）。
+- `src/shared/ops.ts`（`OpsRunSource.hotlist: boolean` + 注释）。
+- `src-tauri/src/ops_store.rs`（`OpsRunSource` / `RawRunSource` / `Deserialize` 加 `hotlist`；
+  `upsert_run(state, patch, actor)` 第 4 道门；`upsert_item_with_grant` 传 `actor`；6 个既有 run 测试
+  补热榜条目 + 新增 `agent_run_requires_a_hot_list_source_but_a_user_run_does_not` 覆盖 Agent 空 /
+  Agent 仅非热榜 / Agent 带热榜 / User 无 sources 四态）。
+- `src/cli/hamuna.ts`（`OPS_FIELDS.run` 注释 + `buildOpsItem` creating 时 hotlist 门）+
+  `src/cli/hamuna.unit.test.ts`（更新 4 个既有用例 + 新增无热榜 / update 放行用例）。
+- `src/renderer/components/ops/OpsRuns.tsx`（meta 前加 `ops.run.fromHotlist`）+
+  `src/renderer/i18n/locales/{zh-CN,en-US}/chat.json`（`ops.run.fromHotlist` 热榜 / Hot list）+
+  `OpsPanel.test.tsx` fixture 加 `hotlist: false`。
+- `src/server/admin-api.ts`（`--run-source` 字段说明、on add 必须有 `hotlist: true`、示例）。
+- `docs/sino-pipeline-gaps.md`（本条目 + 总览表 Signal 行）。
+- `scripts/sino-template-references.unit.test.ts`（G173 describe 契约断言）。
+- 模板镜像 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/`
+  同步（镜像 gitignored，不进 git）。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts -t G173`；
+`npx vitest run --project unit src/cli/hamuna.unit.test.ts`；Rust `ops_store` run 相关测试；
+`npm run typecheck`；eslint 改动文件。
+
+**残留**：
+- 真会话按 G173 重跑一轮选题未验（真跑时交互用 browser、无人值守用 curl 打聚合接口是否顺畅，
+  以及面板「热榜」标签的真实显示）。
+- `OpsRunSource.hotlist` 是新增字段，存量 `run-41ef0e50` 的 5 条 sources 会被读成 `hotlist: false`
+  （正确：当初确实没扫热榜），不回溯。
+- 模板镜像 `src-tauri/resources/agent-templates/` 被 `.gitignore:95` 忽略，只能本地同步，不进 git；
+  发版打包时随构建重新生成。
+
+### G174 · 剧本 / 逐字口播稿默认先走千问网页版，整合规范成 brief，不可访问才回退 ✅ 已闭合（2026-12-26，单测 + 契约断言绿，真实网页未验）
+
+**用户原话**：「默认都走千问，除非千问不可访问。由目前剧本/逐字口播稿规范整合后提交到千问上」。
+
+**现状 / 根因**：
+- G172 把千问网页版做成「仅用户点名时」的可选项，默认写剧本（`sino-scriptwriter`）和写逐字口播稿（`sino-copywriter`）都不调用千问。
+- G172 的 brief 要求是「主 Agent 写精简 brief（选题 + 素材 + `03-USER.md` 语气 + `liveness.md` 要点摘要）」，没有一份固化下来的整合规范，每次靠主 Agent 临场摘抄，容易漏约束、随规范演进而漂移。
+- 没有「千问不可访问时怎么办」的默认路径：旧规则是交互等用户登录、无人值守整条不跑。
+
+**修法**：
+- 新增 `ops-produce/references/qwen-writing-spec.md`（G174 整合稿）：把现有剧本规范（`script-writing-studio` 单集完整 / 前 3 秒强钩子 / ≥3 爽点反转 / 对白总字数 = 目标秒数 × 6 / 结尾完整收束不设下集钩子 / 带货只使用真实 FAB 与资料 / 禁用套词与对举 / 合规 / 分镜式输出格式）与逐字口播稿规范（`liveness.md` 清单 A 的 15–25 字长短交错 / 前 3 句定生死 / 书面词改口语 / 数字给参照物 / 结尾说完就停 / 保真不编亲历 / 禁用套词对举 / 标点 / 合规 / 剧情对白例外 / 按段只输出要念的字）压成两节可直接粘贴的 brief 规范。仍在网页版输入框容量内，不再贴 5 万字符全量规范。
+- `ops-produce/SKILL.md` 将 G172 可选节换成「**默认：千问网页版起草剧本 / 逐字口播稿（G174；不可访问才回退）**」：
+  - 范围：`video_aigc` 写剧本（交 `sino-scriptwriter` 前）与 `video_aigc` / `video_clip` 写逐字口播稿（交 `sino-copywriter` 前）默认先走千问；`image_text` / `text_only` 不动（用户点名仍按 G172 可选）。
+  - brief 文件：`.qwen-brief-script.md` / `.qwen-brief-oral.md` = `qwen-writing-spec.md` 对应节原文 + 本题事实（选题、真实素材与 FAB、平台画幅、目标时长、模板槽位、`03-USER.md` 语气禁用词；口播另贴 `script.md` 台词段或 `video_clip` 场景规划）。用 Bash 拼文件，不把全文读回主上下文。
+  - 产出：`draft-qwen-script.md` / `draft-qwen-oral.md`，仍只是**起草原料**，写进对应 subagent brief 的输入材料；`sino-scriptwriter` / `sino-copywriter` 仍按全量规范重写、过三道闸并落 `script.md` / `copy.md` / `plan.json`，不许逐字照抄。
+  - 回退：`qwen-draft.mjs` 退出 `7`（未登录 / 未选中 Qwen4 / 登录墙 / 超时 / 找不到输入框 / 回复太短）/ 退出 `2` / 命令不可用 = 千问不可访问 → `problems` 原样写进当天 memory 与轮次汇报，有人会话告知用户一次后**继续回退 G167 直写链路**，不停等登录、不中断本轮；无人值守同样先尝试千问，失败记 memory 回退。
+  - 流程落地：`video_aigc` 第 3 步（scriptwriter 前）与第 4 步（copywriter 前）、`video_clip` 第 3 步（copywriter 前）与 G167 brief 输入清单均补千问起草原料位。
+- `sino-scriptwriter.md` / `sino-copywriter.md`：新增「千问起草原料」输入约定（只作参考初稿，仍按 studio / `liveness.md` 重写并过闸，不许逐字照抄），最终回复新增 `qwenDraftUsed` 布尔。
+- `qwen-draft.mjs`：只更新头部注释与用法路径（G174 默认、`-script` / `-oral`、不可访问回退），脚本行为与退出码不变（G172 单测仍覆盖）。
+- `scripts/sino-template-references.unit.test.ts`：G172 describe 改写为 G174 契约（默认走千问、整合规范文件存在且含两节关键约束、回退语义、subagents 输入约定、旧「仅用户点名 / 无人值守不跑」文案已移除；`qwen-draft.mjs` 常量断言保留）。
+
+**取舍与边界（为什么千问仍只产起草原料、不直接定稿）**：
+- 网页版是聊天框不是 agent：读不到工作区文件、跑不了 `deai-check.mjs` / `verify-copy-sync.mjs` / `selfcheck.mjs`，也没法保证合规与五维自评；定稿必须仍归 `sino-scriptwriter` / `sino-copywriter` 过三道闸，避免为了默认走千问绕过机器闸。
+- 规范整合成一份静态文件而不是每次让主 Agent 临场摘要：G172 的简洁 brief 容易漏「剧情对白例外 / 带货不编参数 / 目标秒数 × 6 / 禁用对举」这类硬约束；固化后模板与规范同仓演进，契约测试可钉住。
+- 「千问不可访问」选择回退而不是停下等登录：用户要的是「默认都走千问，除非不可访问」，登录墙 / 页面改版 / 无 App webview 都不该让当日生产停摆；交互会话只提醒一次，用户登录后下一轮自动恢复默认千问。
+- 不走千问 API：项目已有内置千问 provider，网页版只服务「不花 API 额度」的默认路径。
+- 不改台账 / CLI / plan schema、不动 `image_text` / `text_only` 默认链路，也不新增状态或命令。
+
+**落点**：
+- `agent-templates/sino/.claude/skills/ops-produce/references/qwen-writing-spec.md`（新）：G174 剧本 / 逐字口播稿整合规范（两节：硬约束 + 输出格式）。
+- `agent-templates/sino/.claude/skills/ops-produce/SKILL.md`：G172 可选节改为 G174 默认节；G167 规则、brief 输入清单、`video_aigc` 第 3/4 步、`video_clip` 第 3 步补千问前置与回退。
+- `agent-templates/sino/.claude/agents/sino-scriptwriter.md` / `sino-copywriter.md`：千问起草原料输入约定 + `qwenDraftUsed` 返回字段。
+- `agent-templates/sino/.claude/skills/ops-produce/references/qwen-draft.mjs`：头部注释与用法路径更新（行为不变）。
+- `docs/sino-pipeline-gaps.md`：本条目 + 总览表 Produce 行 G174 + G172 条目取代注。
+- `scripts/sino-template-references.unit.test.ts`：G174 契约断言（取代 G172 的旧默认口径断言）。
+- 模板镜像 `src-tauri/resources/agent-templates/sino/` 与真实工作区 `~/.hamuna/projects/sino/` 同步（镜像 gitignored，不进 git）。
+
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts -t "G17[24]"`；`npx vitest run --project unit scripts/sino-qwen-draft.unit.test.ts`。
+
+**残留**：
+- 真实千问网页版（`https://chat.qwen.ai/`）在 App 内置 webview 里的 DOM 探测仍沿用 G172 的未实测状态；`qwen-writing-spec.md` 整合 brief 的真实输入长度上限与千问回复质量 / 稳定性未真跑验证。
+- 无人值守轮次（`autoRun` / 定时 / IM）实际遇到登录墙 / 超时后回退写 memory 的链路未真跑验证。
+- 模板镜像 `src-tauri/resources/agent-templates/` 被 `.gitignore:95` 忽略，只能本地同步，不进 git。
+

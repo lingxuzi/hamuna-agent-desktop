@@ -1,11 +1,10 @@
 /**
  * Unit tests for `transformMcpServerForSpawn` PATH injection logic.
  *
- * We mock the runtime helpers (`getBundledPythonBinDir`,
- * `getBundledAgnesMcpBinDirs`) so the assertions don't depend on actual
+ * We mock `getBundledPythonBinDir` so the assertions don't depend on actual
  * staging on disk — the production code path is straightforward, but the
  * gate (only macOS injects) and the prepend order (host-arch first, then
- * other arch, then agnes bin) are regression-prone and worth pinning.
+ * other arch) are regression-prone and worth pinning.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +15,6 @@ vi.mock('../utils/runtime', async (importOriginal) => {
   return {
     ...actual,
     getBundledPythonBinDir: vi.fn(),
-    getBundledAgnesMcpBinDirs: vi.fn(() => []),
     getBundledCusePath: vi.fn(() => null),
     findPipInstalledUvxScriptsDir: vi.fn(() => null),
   };
@@ -25,14 +23,11 @@ vi.mock('../utils/runtime', async (importOriginal) => {
 import { transformMcpServerForSpawn } from './mcp-server-transform';
 import {
   findPipInstalledUvxScriptsDir,
-  getBundledAgnesMcpBinDirs,
   getBundledPythonBinDir,
 } from '../utils/runtime';
 
 const PY_ARM = '/Resources/python-arm64/bin';
 const PY_X64 = '/Resources/python-x64/bin';
-const AGNES_ARM = '/Resources/hosted-mcps/agnes-video-25-mcp-arm64/bin';
-const AGNES_X64 = '/Resources/hosted-mcps/agnes-video-25-mcp-x64/bin';
 
 describe('transformMcpServerForSpawn — macOS PATH injection', () => {
   const originalPlatform = process.platform;
@@ -40,7 +35,6 @@ describe('transformMcpServerForSpawn — macOS PATH injection', () => {
 
   beforeEach(() => {
     vi.mocked(getBundledPythonBinDir).mockReset();
-    vi.mocked(getBundledAgnesMcpBinDirs).mockReset().mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -53,19 +47,18 @@ describe('transformMcpServerForSpawn — macOS PATH injection', () => {
     Object.defineProperty(process, 'arch', { value: 'arm64', configurable: true });
   }
 
-  it('on darwin/arm64 injects bundled python + agnes bin into PATH, host arch first', async () => {
+  it('on darwin/arm64 injects bundled python dirs into PATH, host arch first', async () => {
     setPlatformDarwinArm64();
     vi.mocked(getBundledPythonBinDir).mockImplementation((arch?: 'arm64' | 'x64') =>
       arch === 'arm64' ? PY_ARM : arch === 'x64' ? PY_X64 : null,
     );
-    vi.mocked(getBundledAgnesMcpBinDirs).mockReturnValue([AGNES_ARM, AGNES_X64]);
 
     const result = await transformMcpServerForSpawn({
-      id: 'multimedia-creator',
-      name: 'multimedia-creator',
+      id: 'demo',
+      name: 'demo',
       isBuiltin: true,
       type: 'stdio',
-      command: 'agnes-video-25-mcp',
+      command: 'python3',
       args: [],
       env: {},
     });
@@ -74,10 +67,7 @@ describe('transformMcpServerForSpawn — macOS PATH injection', () => {
     const path = result.spawn!.env.PATH;
     // host arch (arm64) must come BEFORE other arch (x64) for python dirs
     expect(path.indexOf(PY_ARM)).toBeLessThan(path.indexOf(PY_X64));
-    // python dirs come first, then agnes bin dirs (prepend order)
     expect(path.startsWith(`${PY_ARM}:${PY_X64}:`)).toBe(true);
-    expect(path).toContain(`:${AGNES_ARM}:`);
-    expect(path).toContain(`:${AGNES_X64}:`);
     // original PATH preserved at the end
     expect(path.endsWith(process.env.PATH ?? '')).toBe(true);
   });
@@ -88,14 +78,13 @@ describe('transformMcpServerForSpawn — macOS PATH injection', () => {
     vi.mocked(getBundledPythonBinDir).mockImplementation((arch?: 'arm64' | 'x64') =>
       arch === 'x64' ? PY_X64 : arch === 'arm64' ? PY_ARM : null,
     );
-    vi.mocked(getBundledAgnesMcpBinDirs).mockReturnValue([AGNES_ARM, AGNES_X64]);
 
     const result = await transformMcpServerForSpawn({
-      id: 'multimedia-creator',
-      name: 'multimedia-creator',
+      id: 'demo',
+      name: 'demo',
       isBuiltin: true,
       type: 'stdio',
-      command: 'agnes-video-25-mcp',
+      command: 'python3',
       args: [],
       env: {},
     });
@@ -108,14 +97,13 @@ describe('transformMcpServerForSpawn — macOS PATH injection', () => {
     Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
     Object.defineProperty(process, 'arch', { value: 'x64', configurable: true });
     vi.mocked(getBundledPythonBinDir).mockReturnValue(null);
-    vi.mocked(getBundledAgnesMcpBinDirs).mockReturnValue([]);
 
     const result = await transformMcpServerForSpawn({
-      id: 'multimedia-creator',
-      name: 'multimedia-creator',
+      id: 'demo',
+      name: 'demo',
       isBuiltin: true,
       type: 'stdio',
-      command: 'agnes-video-25-mcp',
+      command: 'python3',
       args: [],
       env: {},
     });
@@ -136,21 +124,20 @@ describe('transformMcpServerForSpawn — macOS PATH injection', () => {
     vi.mocked(getBundledPythonBinDir).mockImplementation((arch?: 'arm64' | 'x64') =>
       arch === 'arm64' ? PY_ARM : null,
     );
-    vi.mocked(getBundledAgnesMcpBinDirs).mockReturnValue([AGNES_ARM]); // only arm64
 
     const originalPath = process.env.PATH ?? '';
     const result = await transformMcpServerForSpawn({
-      id: 'multimedia-creator',
-      name: 'multimedia-creator',
+      id: 'demo',
+      name: 'demo',
       isBuiltin: true,
       type: 'stdio',
-      command: 'agnes-video-25-mcp',
+      command: 'python3',
       args: [],
       env: {},
     });
 
     const path = result.spawn!.env.PATH;
-    expect(path.startsWith(`${PY_ARM}:${AGNES_ARM}:`)).toBe(true);
+    expect(path.startsWith(`${PY_ARM}:`)).toBe(true);
     expect(path.endsWith(originalPath)).toBe(true);
     expect(path).not.toContain(PY_X64); // null filtered
   });
@@ -175,7 +162,6 @@ describe('transformMcpServerForSpawn — npx resolution', () => {
 
   beforeEach(() => {
     vi.mocked(getBundledPythonBinDir).mockReset().mockReturnValue(null);
-    vi.mocked(getBundledAgnesMcpBinDirs).mockReset().mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -229,7 +215,9 @@ describe('transformMcpServerForSpawn — npx resolution', () => {
     });
 
     expect(result.spawn!.command).toMatch(/npx$/);
-    expect(result.spawn!.args).toEqual(['-y', '@mobilenext/mobile-mcp@latest']);
+    // Builtin preset: legacy `@latest` in persisted config is normalized to
+    // the pinned version so every spawn doesn't pay a registry metadata check.
+    expect(result.spawn!.args).toEqual(['-y', '@mobilenext/mobile-mcp@1.0.23']);
   });
 
   it('on win32 prefixes PATH with the resolver-chosen nodeDir (npx inner-spawn node lookup)', async () => {
@@ -369,7 +357,6 @@ describe('transformMcpServerForSpawn — Windows uv PATH injection', () => {
     Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
     vi.mocked(findPipInstalledUvxScriptsDir).mockReset().mockReturnValue(null);
     vi.mocked(getBundledPythonBinDir).mockReset().mockReturnValue(null);
-    vi.mocked(getBundledAgnesMcpBinDirs).mockReset().mockReturnValue([]);
     shellPathSpy = vi.spyOn(shellUtils, 'getShellPath').mockReturnValue(BASE_PATH);
   });
 
@@ -391,9 +378,9 @@ describe('transformMcpServerForSpawn — Windows uv PATH injection', () => {
   }
 
   // Both spellings must be probed: `uvx` is the documented Python-MCP
-  // launcher, but the bundled multimedia-creator MCP declares bare `"command":
-  // "uv"` (with `tool run --from ...`). Gating on `uvx` alone left that
-  // server with an unresolvable `uv` → spawn ENOENT.
+  // launcher, but entries may declare bare `"command": "uv"` (with
+  // `tool run --from ...`). Gating on `uvx` alone leaves `uv` unresolvable
+  // → spawn ENOENT.
   it.each(['uv', 'uvx'])(
     'prepends the pip Scripts dir for a bare %s command',
     async (command) => {

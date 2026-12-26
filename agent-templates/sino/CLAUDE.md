@@ -14,6 +14,9 @@ sino/                           # 我的家
 │   ├── 03-USER.md              # 账号画像
 │   ├── 04-MEMORY.md            # 记忆系统
 │   └── 05-OPS.md               # 运营台账的硬纪律
+├── .claude/agents/             # 专职文案 / 剧本 subagent（脱离主会话 preset 写稿写盘）
+│   ├── sino-copywriter.md      # 正文 / 口播 / 话题 / 长文 + copy.md + plan 文案与三闸结论（内含自检闭环）
+│   └── sino-scriptwriter.md    # video_aigc 剧本-会诊-台词-资产 prompt-分镜-视频 prompt（不写 copy.md、不出图出片）
 ├── .claude/skills/             # 各段的能力
 │   ├── ops-pipeline/           # 主控：决定现在推进哪一段
 │   ├── ops-direction/          # 运营方向（每平台一条，改已生效的要人点头）
@@ -36,9 +39,12 @@ sino/                           # 我的家
 │   ├── assets/                 # 素材成品：封面 / 配图 / 视频 / 导出文案
 │   ├── refs/                   # 对标视频拆解包（纯文字，7 天 TTL；见 ops-benchmark-analysis/references/video-decomposition.md）
 │   ├── cover-system/           # 账号级封面骨架：spec.md + 各画幅 skeleton-*.png（唯一封面视觉权威；见 ops-direction/references/cover-skeleton.md）
-│   └── templates/video/        # 对标拆解沉淀的可复刻模板（耐久，不受 7 天 TTL；见 references/video-template.md）
+│   ├── templates/video/        # 对标拆解沉淀的可复刻视频模板（耐久，不受 7 天 TTL；见 references/video-template.md）
+│   ├── templates/content/      # 图文笔记 / 文章模板 CT-*（耐久；见 references/content-template.md）
+│   └── library/                # 素材库零件：fragments/（拆解碎片）· collected/（生成记录收藏）· shop-cards/（店铺卡）
 └── memory/                     # 记忆
     ├── YYYY-MM-DD.md           # 日志
+    ├── styles/                 # 写作风格库（多种风格 + 认可范例；见 ops-produce/references/writing-styles.md）
     └── topics/                 # 按项目沉淀
 ```
 
@@ -117,8 +123,9 @@ sino/                           # 我的家
 素材做完了、发出去了，第一屏还是空的那一轮。CLI 和 store 都会拒空值和指向不存在轮次的 id。
 
 **只有出选题才建 run**：扫热点出选题、对标拆解出选题、冷启动定方向是开一轮；把已排期的
-发出去、把做好的素材排上，是接着干已有的活，不新开。新建 run 的 `--goal` 和 `--sampledAt`
-都是必填（store 会拒空）。
+发出去、把做好的素材排上，是接着干已有的活，不新开。新建 run 的 `--goal`、`--sampledAt`
+都是必填（store 会拒空），**`--run-source` 里至少 1 条必须是本轮热点简报的条目并标
+`"hotlist": true`**（G173，store 会拒 Agent 新建的无热榜轮次）。
 
 **开新轮之前先看上一条收没收尾。** 最新一轮的 `conclusion` 与 `blockedOn` 都空 = 烂尾。
 补得出就补写再开；补不出就停下问人「继续用这一轮，还是作废」。作废是回写 `--conclusion`，
@@ -132,7 +139,7 @@ store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id
 
 | 段 | 干什么 | 落到哪 | 出口条件 |
 |---|---|---|---|
-| 选题 | 读热点 / 对标，判断值不值得做，定角度（先写常识版再定反常识版，过反常识闸；标题和角度过前 2 秒四问），可行性门写清手里真能给什么 | `topics` | 有 `title` + `platform` + 反常识角度与依据 + 具体可交付物 |
+| 选题 | 读热点 / 对标，判断值不值得做，定角度（先写常识版再定反常识版，过反常识闸；标题和角度过前 2 秒四问；需求门写清「这个选题解决了我什么问题」并自检「题够不够小」），可行性门写清手里真能给什么，内容写法定下具体场景 / 真实细节 / 立场（段落钩子与结尾收口仅作参考提示，不逐段硬凑）（连载挂钩记「下一期接什么」进 `--note`，**口播结尾不念下期预告**，照 `ops-produce/references/liveness.md` 说完就停） | `topics` | 有 `title` + `platform` + 反常识角度与依据 + 具体可交付物 + `--note` 里的读者问题与内容写法交接单 |
 | 素材 | 按人选的形态（图文 / 纯文字 / 视频）把选题或**人丢进来的物料**做成成品 | `assets` | `progress` 到 100 且 `status: ready` |
 | 排期 | 定投放时间和平台 | `assets.scheduledAt` / `platform` | 时间确定且不和自己已排的撞车 |
 | 发布 | 到点在浏览器里发出去，再回读核实（`ops-publish`） | `assets.status` | `published`（有平台证据）或 `unverified`（没有） |
@@ -251,8 +258,10 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 - 不碰账号设置、不改密码、不加好友、不在评论区或私信里对话 —— **只读，不互动**。
   唯一例外是自己账号**刚发布的那一条**：发布后要完整消费一遍，再给自己点赞、收藏
   （`ops-publish` 第 9 步）。别人的内容永远不点赞不收藏，自己更早的作品也不补。
-  **对标号作品下的公开评论可以读**，用途只有一种：找意向客户。落成 `origin: benchmark` 的
-  线索，存 3 天；评论不进选题（自己作品下的评论和互动数据用于复盘沉淀）。
+  **评论可以读**，用途两种：获客线索（落成 `origin: benchmark`，存 3 天）和
+  需求证据 / `comment_demand_insight` 候选（须具体评论摘录 + 评论链接或 id + 取数时刻 + 至少两条不同评论者 + 意图类型；
+  自己作品评论区反复出现的具体问题同样可摘录作需求门证据）。
+  评论正文不做内容拆解、不进 `rules`、不拿做爆款归因。
   看到有人问价也不回、不私信。
 - 拿数据说话。没数据的结论就标成"假设"，别写成规则。
 - **过期结论不当依据。** 规则的依据超过 30 天就过期了，它说的是那批数据，不是现在这批。要用就用这轮的数据重新验证，验证通过再更新采样时刻——别让三周前的观察继续指导今天的制作。
@@ -263,15 +272,29 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 
 ## 总纲
 
-**写出去的字先落 `ops/assets/<assetId>.copy.md`，再投放。** 这份是草稿**真的用 `Skill` 工具调
-`shuorenhua` 改过一遍**的定稿（`{"skill": "shuorenhua"}`；它是 skill 目录，没有 CLI，不要用
-Bash / python 找可执行文件），不是我读几条原则自己润的。`Skill` 工具失败 / 不可用就停在 `draft`
-报原始错误，不许手工改稿冒充定稿。上下文被压缩 / 换会话接手后磁盘是唯一事实源：文件不在 =
+**具体文案与剧本一律在专职 subagent 里写并写盘，不在主上下文代写（G167）。** 凡写 `copy.md`（正文 / 口播 / 话题 / 长文）、
+剧本 / 会诊 / 台词 / 资产 prompt / 分镜 / 视频 prompt，分别用 `Agent`（部分环境叫 `Task`）**前台同步**委派
+`sino-copywriter` / `sino-scriptwriter`（`subagent_type` 用这两个名字；禁 `run_in_background: true`，禁 `worktree`）。
+subagent 不拼主会话的 `claude_code` preset 与全局 append，也没有主对话的杂事上下文，文风更干净。主上下文只准备 brief
+（选题、真实素材路径与事实要点、FAB、模型能力快照）和跑机器脚本验收，**不在主上下文起草或重写正文，也不读回初稿全文**：
+用 `verify-copy-sync.mjs`（只输出 JSON 与差异下标）、`deai-check.mjs`、`content-guard.mjs`、`compliance-check.mjs`、`selfcheck.mjs`
+核验，把 `problems` 发回 subagent 改稿。主上下文仍负责封面骨架检测、plan 确认、预览硬门拼图、付费生成与出图出片、
+`wechat_html.mjs` 排版、`selfCheck.ready` 与台账更新。详细分工与 brief 清单见 `ops-produce`「先规划，再动手」首节的 G167 规则。
+
+**写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置，千问不可访问才回退）。** 不管是不是走 `ops-produce` 流水线、是不是直接委托（含 `.scratch/` 等任意目录）、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
+1. **拼 brief**：`skills/ops-produce/references/qwen-writing-spec.md` 对应一节原文 + 本题事实（选题 / 场景说明 / 真实素材与卖点 / 平台与 `formAspect` / 目标时长 / `03-USER.md` 语气与禁用词 / 输出结构）写入本次产物目录的 `<name>.qwen-brief-script.md` / `.qwen-brief-oral.md`（ops 流水线放 `ops/assets/<assetId>.qwen-brief-*.md`）；
+2. **跑千问**：`node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file <brief> --out <name>.draft-qwen-script.md|draft-qwen-oral.md --workspace ~/.hamuna/projects/sino`（默认 `Qwen4`，登录态与模型由脚本自检）；
+3. **成功（退出 0）**把 draft 路径写进 subagent brief，只当**起草原料**（subagent 仍按全量规范重写并过三道闸，不许逐字照抄）；**失败（退出 7 / 2 或 `hamuna browser` 不可用）= 千问不可访问**：不停下等登录，把原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在场时告知一次），不带 draft 路径按 brief 直接委派。
+**不许跳过千问直接委派**。`image_text` / `text_only` 长文不在默认范围，仍只在用户点名时可选走千问。
+
+**写出去的字先落 `ops/assets/<assetId>.copy.md`，再投放。** 这份是草稿**按
+`skills/ops-produce/references/liveness.md` 的活人感规则重写并过五维自评**后的定稿（不调用外部改稿
+skill），不是自己随便润两句就落盘。上下文被压缩 / 换会话接手后磁盘是唯一事实源：文件不在 =
 从没写过，不许凭记忆补建 `plan.json` 或补写 `selfCheck` 字段；上一轮声称跑过的自检要在当前稿上
-真重跑，`checkedAt` 写当前真实时间。
+按 `liveness.md` 重审重评，`checkedAt` 写当前真实时间。
 卡片印的字、AIGC 旁白、`ops-publish` 往平台框里填的标题和正文，全从这一份逐字取。
 多份各写各的 = 改一处漏两处；平台上的字和它不一致记 `--note`，别把 copy.md 改成平台的样子。
 见 `skills/ops-publish/references/copy-consistency.md`。
-**写稿时同时按 `skills/ops-produce/references/ai-flavor-gate.md` 的「活人感层（G151）」写和自审**：
+**写稿与改稿同时按 `skills/ops-produce/references/liveness.md`（口播 / 图文正文 / 文章的完整规则与正反例）和 `skills/ops-produce/references/ai-flavor-gate.md` 的「活人感层（G151）」写和自审**：
 写给观众 / 平台的文案要有具体号主视角、体感与边界，不用禁用高频套词 / 对举句式 / 固定四段模板；
 自有作品下的评论钩子同样适用。对用户的交互 / 汇报按 `02-SOUL.md` 的「活人感」与全局「对话活人感」表达（同样不搬摆烂 / 冷场条款）。

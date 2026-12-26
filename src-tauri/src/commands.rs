@@ -2515,7 +2515,9 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // 113: browser read 自动聚焦正文区 + --root；waitFor* 改走页内轮询（browser/wait）。
 // 114: bench-find 适配抖音搜索卡（React fiber 读作者）、主页统计节点与小红书相邻行统计，
 // 作品卡只读卡内节点并等标题/点赞水合。
-const CLI_VERSION: &str = "114";
+// 115: `ops add/update hit` 新增 contentType / cover-url / image / 图文四块拆解
+//（--cover-design 等及 *-file）/ --shot（JSON 镜头）/ --voiceover（及文件），供爆款详情卡片与 AI 拆解回写。
+const CLI_VERSION: &str = "115";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2911,7 +2913,8 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 并写明渲染等待按真实时间轮询、--fast 只缩短动作间停顿。
 // 148: browser read 自动聚焦正文区并支持 --root；page.read({root})；wait 页内轮询。
 // 149: bench-find 适配抖音搜索卡 React fiber 作者读取与主页统计节点解析。
-const SYSTEM_SKILLS_VERSION: &str = "149";
+// 150: hamuna-cli 补 `ops hit` 结构化拆解回写字段（content-type / cover-url / 图文四块 / shot 镜头表 / voiceover）。
+const SYSTEM_SKILLS_VERSION: &str = "150";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -4714,7 +4717,7 @@ pub async fn cmd_wecom_qr_poll(
 
 // ============= Network Diagnostics =============
 
-#[derive(serde::Serialize)]
+#[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NetworkProbeResult {
     pub ok: bool,
@@ -4791,6 +4794,46 @@ mod network_probe_tests {
         assert!(!is_loopback_http_url(&parsed("https://api.example.com/v1")));
         assert!(!is_loopback_http_url(&parsed("http://192.168.1.2:8080/v1")));
     }
+
+    #[tokio::test]
+    async fn provider_probe_uses_post_and_accepts_any_http_status() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind mock provider");
+        let port = listener.local_addr().expect("addr").port();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.expect("accept");
+            let mut buf = vec![0u8; 2048];
+            let n = socket.read(&mut buf).await.expect("read request");
+            let request_line = String::from_utf8_lossy(&buf[..n])
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            if request_line.starts_with("POST /v1 ") {
+                let _ = socket
+                    .write_all(
+                        b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    )
+                    .await;
+            }
+            request_line
+        });
+
+        let result = super::cmd_probe_provider_network(
+            format!("http://127.0.0.1:{port}/v1"),
+            "custom-test".to_string(),
+        )
+        .await
+        .expect("probe returns Ok");
+
+        let request_line = server.await.expect("server task");
+        assert!(request_line.starts_with("POST /v1 "), "got: {request_line}");
+        assert!(result.ok, "any HTTP status means reachable: {result:?}");
+        assert_eq!(result.http_status, Some(405));
+    }
 }
 
 fn classify_reqwest_error(error: &reqwest::Error) -> &'static str {
@@ -4819,17 +4862,12 @@ fn classify_reqwest_error(error: &reqwest::Error) -> &'static str {
 }
 
 async fn send_probe_request(
-    client: &reqwest::Client,
+    request: reqwest::RequestBuilder,
     url: &str,
     stage: &str,
     failure_message: &str,
 ) -> NetworkProbeResult {
-    match client
-        .get(url)
-        .header(reqwest::header::USER_AGENT, NETWORK_PROBE_USER_AGENT)
-        .send()
-        .await
-    {
+    match request.send().await {
         Ok(response) => {
             let status = response.status();
             network_probe_result(
@@ -4935,8 +4973,18 @@ pub async fn cmd_probe_provider_network(
         }
     };
 
+    // Probe with POST, not GET: the API contract is POST, and some
+    // OpenAI/Anthropic-compatible local routers (e.g. 9router) accept TCP on
+    // `GET /v1` but never answer it, so a GET probe timed out and blocked
+    // verification of a provider that was actually reachable. Any HTTP status
+    // (401/404/405/...) still means the network path reached the provider.
+    let request = client
+        .post(&target_url)
+        .header(reqwest::header::USER_AGENT, NETWORK_PROBE_USER_AGENT)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body("{}");
     Ok(send_probe_request(
-        &client,
+        request,
         &target_url,
         "provider_http",
         "当前网络无法连接供应商，请检查网络或配置代理",
@@ -5052,8 +5100,11 @@ pub async fn cmd_probe_proxy(
         }
     };
 
+    let request = client
+        .get(PROXY_CONNECTIVITY_TEST_URL)
+        .header(reqwest::header::USER_AGENT, NETWORK_PROBE_USER_AGENT);
     let result = send_probe_request(
-        &client,
+        request,
         PROXY_CONNECTIVITY_TEST_URL,
         "external_http",
         "已检测到本地代理，但无法访问全球互联网，请检查代理软件节点或规则",

@@ -86,7 +86,7 @@ export function preprocessMarkdownContent(content: string): string {
   processed = processed.replace(/^(\d+\.)([^\s\n\d])/gm, '$1 $2');
 
   // 2f. Render BARE absolute local media paths and bare http(s) media URLs
-  // inline. AI tools (multimedia-creator, etc.) frequently emit the output
+  // inline. AI tools frequently emit the output
   // path as PLAIN TEXT — e.g. "本地：/home/…/out.png" / "远程：https://…/a.png"
   // — rather than markdown image syntax. Nothing renders; the message just
   // shows a path string. Convert to `![path](path)` so the existing media

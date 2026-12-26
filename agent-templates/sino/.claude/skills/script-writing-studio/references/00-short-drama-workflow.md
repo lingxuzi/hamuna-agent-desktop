@@ -69,6 +69,7 @@
 - **整个单集由一个子 Agent 任务统稿**（内部可按场景拆分，但一集只由一个子 Agent 统稿），
   避免把整篇剧本塞进主上下文；子 Agent 产出写到 `ops/assets/<assetId>/script.md`
   （或用户指定的剧本文件），主上下文只读回验收：对白总字数是否符合“目标时长 × 6 字/秒”、是否 ≥3 个爽点或反转、前三秒是否有强钩子、结尾是否完整收束不设钩子、人物一致性。
+  （sino 流水线例外见下方「两种运行模式」：sino 委派 `sino-scriptwriter` 统一落盘，主上下文只核 metrics 与脚本计数，不读回全文。）
 - **不要把整篇剧本贴回主对话**，也不要在主上下文重写子 Agent 的正文；需要修改时把修改意见
   发回该子 Agent，或在 `01b-script-drafting.md` 的改稿流程里处理。
 - 写完自检：对白总字数符合“目标时长秒数 × 6 字/秒”、单集内有 ≥3 个爽点或反转、前三秒有强钩子、结尾完整收束不设钩子、没有平淡铺垫；带货 / 种草另检产品特点—场景—痛点映射是否落地。
@@ -123,12 +124,14 @@
 
 - **对话模式（有人在场）**：严格按上面的开场白 / 候选 / 确认 / 反馈流程互动，保持亲切、专业的创作者姿态；
   一次最多问 3 个会改变方向的问题（目标时长、产品资料等属于会改变方向的问题，优先问清）。
-- **sino 流水线 / 无人值守（`ops-produce` 调起、autoRun、定时任务）**：
-  - 题材与方向已由 `ops-topic` / 方向 brief 给定 → **跳过开场白与反问**，直接按给定题材产出候选（可内部自选最优并写明理由）→ 大纲自审 → 子 Agent 写单集剧本；不虚构用户确认，假设与取舍写进 `ops/assets/<assetId>/direction.md` 与 `memory/YYYY-MM-DD.md`。
-  - 台词 / 人设仍守上面全部硬约束；「等用户确认」映射为 sino 的**预览硬门**（`../../ops-produce/SKILL.md` 的 `video_aigc` 第 3 步：拼图 / 剧本确认前不调付费生成）。
-  - **端到端出片（sino video_aigc 必跑）**：剧本定稿后不要停、也不要交回 ops-produce 自己写脚本 / 分镜 —— 继续走 `02 → 03 → 05 → 04 → 06` 产出 `assets.md`、`storyboard.md`、`direction.md` 与可直接投喂的 prompt；经 `ops-produce` 三道闸、plan 与预览硬门放行后（`autoRun` 时由自审代点头），由本 skill 按 `../../ops-produce/references/generation-channels.md` §三 调媒体中心：先用 05 资产表与 prompt 生成资产图（`hamuna vc i2i|t2i`，真实产品物料先 `upload` 取 id，产物落 `ops/assets/<assetId>/assets/`），再用 06 视频提示词与资产图逐镜生成视频（`hamuna vc omni|t2v`），最后 `hamuna media concat` 拼成 `ops/assets/<assetId>/final.mp4`。
-  - 生成阶段一律遵守 `../../ops-produce/references/model-capability-gate.md` 与 `generation-channels.md`：只走媒体中心、不换通道、不猜模型能力；资产图与视频失败按 generation-channels 的错误处理（结果未知写 `failed` 最多自动重试一次）执行。ops-produce 只验收产物、填 plan 与更新台账，不再自己写脚本 / 分镜 / prompt。
-  - 无人值守时**不能停在等人回答**；缺卖点、产品资料或关键事实时按 `../../ops-produce/SKILL.md` 规则停下报人 / 落 draft，不编造产品特点。
+- **sino 流水线 / 无人值守（`ops-produce` 调起、autoRun、定时任务）**（G167：文字创作全面下沉 `sino-scriptwriter` subagent）：
+  - 题材与方向已由 `ops-topic` / 方向 brief 给定 → **跳过开场白与反问**，直接内部自选最优方向，不虚构用户确认；假设与取舍写进 `ops/assets/<assetId>/direction.md`（由 `sino-scriptwriter` 落笔），暂定项与卡点由主 Agent 记入 `memory/YYYY-MM-DD.md`。`video_clip` 的画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`），`video_aigc` 同样只认该 `formAspect`。主上下文备好 brief（`workspaceRoot`、`assetId`、`topic.title`/`angle`/`note`、产品资料与真实卖点路径、FAB 主打卖点与剧情元素、平台与 `formAspect`、目标时长建议、`VT-*` 模板路径（如有）、模型能力快照——先跑只读 `hamuna vc status --json` + `hamuna vc models --kind video --json` 获取，或让 scriptwriter 自跑这两条只读命令），用 `Agent`（或 `Task`）**前台同步**调用工作区 subagent `sino-scriptwriter`（`subagent_type: 'sino-scriptwriter'`；**禁 `run_in_background: true`**——后台权限默认拒 `Write`/`Bash`；**禁 `isolation: "worktree"`**）。
+  - **一次任务统稿写完并落盘全部 studio 文字文件**：`sino-scriptwriter` 在独立子上下文里完成「内部选最优脑洞写明理由 → 大纲自审 → 单集剧本 → 阶段 C 人物小传与梗概 → `02` 会诊（`diagnosis.md`）→ `03` 台词精修 → `05` 资产表与资产 prompt（`assets.md` + `prompts/`）→ `04` 分镜（`storyboard.md`）→ `06` 视频 prompt（`prompts/`）→ `07` 声音方案与模型能力快照写入 `direction.md`」，**中间不暂停等用户确认**。台词 / 人设仍守上面全部硬约束（≥3 个爽点或反转、前三秒强钩子、对白字数按 `目标时长秒数 × 6` 验收、结尾完整收束不设钩子），另守 Sino `liveness.md` 剧情对白例外与去套词规则。
+  - **主上下文不读回全文验收**：只看 `sino-scriptwriter` 返回的 `metrics`（对白字数比、爽点数、钩子、收束布尔、单段时长是否落在模型 `duration` 区间、prompt 文件数）与磁盘文件存在性；不合格或机器检查发现偏差时，把 `problems` 发回 `sino-scriptwriter` 改稿（同样前台同步调用，不自己代写）。`sino-scriptwriter` 不写 `copy.md` / `plan.json`、不生成资产图或视频（`assets/` 下的图片留到放行后再生成）。
+  - 口播 / 正文定稿交 `ops-produce` 的 `sino-copywriter`（会把口播定稿回写 `script.md` 对应镜台词，不动分镜结构与画面 prompt）；「等用户确认」映射为 sino 的**预览硬门**（`../../ops-produce/SKILL.md` 的 `video_aigc` 第 5 步：拼图 / 预览硬门放行前不调付费生成）与 plan 确认。
+  - **端到端出片（sino video_aigc 必跑，付费生成留在主 Agent 闸门后执行）**：经 `ops-produce` 三道闸、plan 确认与预览硬门放行后（`autoRun` 时由自审代点头），由主 Agent 在本 skill 生成阶段规则下按 `../../ops-produce/references/generation-channels.md` §三 调媒体中心：先用 05 资产表与 `prompts/` 里的资产 prompt 生成资产图（`hamuna vc i2i|t2i`，真实产品物料先 `upload` 取 id，产物落 `ops/assets/<assetId>/assets/`），再用 06 视频提示词与资产图逐镜生成视频（`hamuna vc omni|t2v`），最后 `hamuna media concat` 拼成 `ops/assets/<assetId>/final.mp4`。若环境里有 `script-writing-studio` 的生成执行流程，按其生成命令规范跑，但**不回头重写剧本 / 分镜正文**（生成失败重跑只修参数或锚点，需改剧本台词退回 `sino-scriptwriter`）。
+  - 生成阶段一律遵守 `../../ops-produce/references/model-capability-gate.md` 与 `generation-channels.md`：只走媒体中心、不换通道、不猜模型能力；资产图与视频失败按 generation-channels 的错误处理（结果未知写 `failed` 最多自动重试一次）执行。ops-produce 与主上下文只验收产物、核对 plan 与更新台账，不再自己写脚本 / 分镜 / prompt。
+  - 无人值守时**不能停在等人回答**；缺卖点、产品资料或关键事实时按 `../../ops-produce/SKILL.md` 规则停下报人 / 落 draft（`sino-scriptwriter` 也会返回 `status: "blocked"` 交主 Agent 处理），不编造产品特点。若 `.claude/agents/sino-scriptwriter.md` 不在磁盘上，报人同步模板，不在主上下文代写剧本。
 
 ## 与 sino 产物的接口
 

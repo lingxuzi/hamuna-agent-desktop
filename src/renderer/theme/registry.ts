@@ -27,6 +27,7 @@ import type { ResolvedTheme, ThemeDefinition, ThemePreviewSwatches } from './typ
 import { absolutelyThemeManifest } from './themes/absolutely';
 import { codexThemeManifest } from './themes/codex';
 import { defaultBlackThemeManifest } from './themes/default-black';
+import { grokThemeManifest } from './themes/grok';
 import { linearThemeManifest } from './themes/linear';
 import { myAgentsDefaultTheme } from './themes/hamuna-default';
 import { createPresetTheme, type PresetThemeManifest } from './themes/preset-theme';
@@ -721,6 +722,7 @@ export const themeRegistry = new ThemeRegistry(
       proofThemeManifest,
       codexThemeManifest,
       raycastThemeManifest,
+      grokThemeManifest,
     ].map(presetFactory),
   ],
 );

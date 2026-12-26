@@ -264,6 +264,10 @@ import {
   type McpPrewarmOwner,
 } from './session-core/mcp-prewarm-policy';
 import {
+  shouldRetryPrewarmWhileActive,
+  shouldSchedulePrewarmAfterConfigUpdate,
+} from './session-core/prewarm-schedule-policy';
+import {
   beginPromotedItem,
   cancelDetachedAdmissionTicket,
   cancelTurnAdmissionTicket,
@@ -2793,9 +2797,17 @@ export function setMcpServers(servers: McpServerDefinition[]): void {
   }
 
   // Pre-warm: start/restart subprocess + MCP servers ahead of user's first message
-  resetPreWarmFailCount(); // Config changed — reset retry tracking
-  if (!lifecycleState.processing || lifecycleState.preWarming) {
-    schedulePreWarm();
+  // Only arm when something actually changed (or no session exists yet) —
+  // React mount sync fires identical `/api/mcp/set` pushes several times.
+  if (shouldSchedulePrewarmAfterConfigUpdate({
+    changed: mcpDecision.changed,
+    applied: mcpDecision.applied,
+    hasQuerySession: Boolean(lifecycleState.query),
+  })) {
+    resetPreWarmFailCount(); // Config changed — reset retry tracking
+    if (!lifecycleState.processing || lifecycleState.preWarming) {
+      schedulePreWarm();
+    }
   }
 }
 
@@ -2834,9 +2846,17 @@ export function setAgents(agents: Record<string, AgentDefinition>): void {
   }
 
   // Pre-warm: start/restart subprocess + MCP servers ahead of user's first message
-  resetPreWarmFailCount(); // Config changed — reset retry tracking
-  if (!lifecycleState.processing || lifecycleState.preWarming) {
-    schedulePreWarm();
+  // Identical pushes (mount sync fires `/api/agents/set` 3× in 40ms) and
+  // snapshot-rejected updates must not re-arm the debounce timer.
+  if (shouldSchedulePrewarmAfterConfigUpdate({
+    changed: agentsDecision.changed,
+    applied: agentsDecision.applied,
+    hasQuerySession: Boolean(lifecycleState.query),
+  })) {
+    resetPreWarmFailCount(); // Config changed — reset retry tracking
+    if (!lifecycleState.processing || lifecycleState.preWarming) {
+      schedulePreWarm();
+    }
   }
 }
 
@@ -3322,7 +3342,16 @@ export function schedulePluginDeferredRestart(): void {
 
 export function forceReloadActiveSession(reason: RestartReason = 'mcp'): void {
   if (lifecycleState.query) {
-    if (lifecycleState.processing && !lifecycleState.preWarming) {
+    if (lifecycleState.preWarming) {
+      // Still inside the pre-warm grace window: the SDK subprocess has not
+      // served a turn yet. Batch this reload with the debounced pre-warm timer
+      // (drains via scheduleDeferredRestart → abort → single restart) instead
+      // of aborting a process that only just spawned — mount-time config
+      // pushes (official-tools / agents) land 1s after the first push and
+      // used to kill the pre-warm they raced with.
+      console.log(`[agent] reload requested during pre-warm → batching deferred restart (reason=${reason})`);
+      scheduleDeferredRestart(reason);
+    } else if (lifecycleState.processing) {
       console.log(`[agent] reload requested during active turn → deferring restart (reason=${reason})`);
       scheduleDeferredRestart(reason);
     } else {
@@ -3386,15 +3415,25 @@ function schedulePreWarm(): void {
     }
 
     if (isSessionActive()) {
-      // Session still cleaning up OR a fresh `startStreamingSession()` is mid-spawn
-      // (`lifecycleState.processing=true` but `lifecycleState.query` not yet assigned). RETRY instead of
-      // calling startStreamingSession() — that would become a "stale awaiter" on
-      // lifecycleState.termination and wake later for an unrelated reason. Don't drain
-      // pendingConfigRestart here either: a setter that ran during the spawn window
-      // (e.g. `setSessionProviderEnv` at the `lifecycleState.processing && !lifecycleState.query` branch)
-      // may have legitimately latched a reason that needs to apply against the
-      // spawning subprocess once `lifecycleState.query` is set on the next timer fire.
-      schedulePreWarm();
+      // Session still cleaning up / starting / pre-warming: RETRY instead of
+      // calling startStreamingSession() (that would become a "stale awaiter" on
+      // lifecycleState.termination and wake later for an unrelated reason).
+      // Don't drain pendingConfigRestart here either: a setter that ran during
+      // the spawn window (e.g. `setSessionProviderEnv` at the
+      // `lifecycleState.processing && !lifecycleState.query` branch) may have
+      // legitimately latched a reason that needs to apply against the spawning
+      // subprocess once `lifecycleState.query` is set on the next timer fire.
+      //
+      // A *settled* live session (query present, control plane ready, no abort,
+      // not pre-warming) does NOT need a retry — rescheduling there looped the
+      // timer every 500ms for the whole session lifetime after any config push.
+      if (shouldRetryPrewarmWhileActive({
+        abortRequested: lifecycleState.abortRequested,
+        preWarming: lifecycleState.preWarming,
+        sdkControlReady: lifecycleState.sdkControlReady,
+      })) {
+        schedulePreWarm();
+      }
       return;
     }
     // Truly idle — no session and not spawning. Clear any leftover reasons (e.g.

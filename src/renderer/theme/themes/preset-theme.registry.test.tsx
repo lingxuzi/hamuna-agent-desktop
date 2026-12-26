@@ -5,6 +5,7 @@ import { ThemeRegistry } from '../registry';
 import { absolutelyThemeManifest } from './absolutely';
 import { codexThemeManifest } from './codex';
 import { defaultBlackThemeManifest } from './default-black';
+import { grokThemeManifest } from './grok';
 import { linearThemeManifest } from './linear';
 import { myAgentsDefaultTheme } from './hamuna-default';
 import { createPresetTheme } from './preset-theme';
@@ -19,6 +20,7 @@ const manifests = [
   proofThemeManifest,
   codexThemeManifest,
   raycastThemeManifest,
+  grokThemeManifest,
 ] as const;
 
 describe('production-minified preset Theme Registry', () => {

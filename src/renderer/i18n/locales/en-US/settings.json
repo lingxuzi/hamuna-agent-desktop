@@ -316,39 +316,6 @@
         "verification_error": "Grok model or protocol verification failed. Try again"
       }
     },
-    "nxgd": {
-      "description": "Machine-code auto-registration · pay-as-you-go balance · low-balance reminder under ¥5",
-      "status": {
-        "idle": "Not connected",
-        "registering": "Auto-registering…",
-        "registered": "Connected",
-        "lowBalance": "Low balance",
-        "error": "Connection failed"
-      },
-      "balance": {
-        "refresh": "Refresh balance"
-      },
-      "recharge": {
-        "title": "Top up",
-        "subtitle": "Pick an amount and complete payment",
-        "confirm": "Confirm top-up",
-        "userId": "User ID: {{id}}",
-        "custom": "Custom",
-        "customPlaceholder": "0.1 ~ 5000",
-        "failed": "Failed to create order. Try again later.",
-        "openedHint": "The checkout page has opened in a new window. Please complete payment in your browser, then return here and click \"Later\" to close.",
-        "reopen": "Reopen checkout page",
-        "summary": {
-          "orderNo": "Order no.",
-          "amount": "Amount",
-          "expiresAt": "Expires at"
-        },
-        "modal": {
-          "later": "Later",
-          "goPay": "Go to pay"
-        }
-      }
-    },
     "managedCodex": {
       "settingsTitle": "Codex Subscription Settings",
       "settingsDescription": "Use a ChatGPT Codex subscription account",

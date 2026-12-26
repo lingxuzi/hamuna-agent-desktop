@@ -896,6 +896,29 @@ export interface OpsBenchmark {
  * 天然键是 `(platform, workUrl)`：同一条作品被反复扫到只合并成一条，
  * 数字刷新、拆分更新。
  */
+/** 爆款作品形态：`image_text` 图文 / `video` 视频。 */
+export type OpsHitContentType = 'image_text' | 'video';
+
+/**
+ * 爆款视频的一个镜头（`video-storyboard` 的 `storyboard.csv` 校验通过后落回台账的一行）。
+ * 时间码用 `HH:MM:SS.s` 字符串原样存，面板不做二次舍入。
+ */
+export interface OpsHitShot {
+  no: number;
+  start: string;
+  end: string;
+  /** 秒；读不到为 null。 */
+  duration: number | null;
+  /** 景别（特写 / 近景 / 中景 / 全景…）。 */
+  shotSize: string;
+  /** 运镜（推 / 拉 / 摇 / 移 / 固定…）。 */
+  cameraMove: string;
+  /** 画面与动作（含画面来源：真人口播 / 实拍 / 空镜 / 录屏 / 字卡 / AI）。 */
+  visual: string;
+  /** 这一镜的口播 / 台词 / 烧录字幕。 */
+  voice: string;
+}
+
 export interface OpsHit {
   id: string;
   /** 属于哪个对标账号（`benchmarks[].id`）。 */
@@ -921,6 +944,27 @@ export interface OpsHit {
   style: OpsHitStyle | '';
   /** 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是它的保鲜期起点。 */
   sampledAt: string;
+  /** 内容形态：`image_text` / `video`，空串 = 未标（详情按 shots / 拆解内容回落判断）。 */
+  contentType?: OpsHitContentType | '';
+  /**
+   * 封面图 https 链接。只存 URL 不下载像素文件进工作区：
+   * 原图/原片是版权素材（拆完即删红线），且图床链接过期后由前端回退首字占位。
+   */
+  coverUrl?: string;
+  /** 图文内页 https 图链（同样只存链接，不落像素文件）。 */
+  images?: string[];
+  /** 图文拆解 · 封面图设计（注意力机制 / 标题层级 / 主色构图 / 250px 可读性）。 */
+  coverDesign?: string;
+  /** 图文拆解 · 内容页设计（页序骨架：每张作用 / 论点 / 字图比 / 留白 / 统一视觉锚点）。 */
+  pageDesign?: string;
+  /** 图文拆解 · 文字内容（标题句式 / 正文结构与前 200 字留存转折 / 槽位公式 / 原文摘录）。 */
+  textContent?: string;
+  /** 图文拆解 · 为何会抓住用户（留存钩子 + 收藏触发与评论触发分开归因 + 可借/不可借）。 */
+  whyItWorks?: string;
+  /** 视频拆解 · 镜头设计表（`video-storyboard` 校验通过的 storyboard.csv）。 */
+  shots?: OpsHitShot[];
+  /** 视频拆解 · 完整口播稿（烧录字幕优先，否则 `hamuna media transcribe` 并注明未校对）。 */
+  voiceover?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1172,6 +1216,15 @@ export interface OpsRunSource {
   metric: string;
   /** 来源对标账号（`OpsBenchmark.id`）。`null` = 不是对标来的。 */
   benchmarkId: string | null;
+  /**
+   * 这条输入来自本轮 `ops-signal` 扫的全网热榜（G173）。
+   *
+   * 不从 `url` / `kind` 推断：同一个作品链接既可能来自热榜也可能来自对标拆解。
+   * Agent 新建 run 时至少一条要标 `true`（store 与 CLI 都拦），否则「看了什么」
+   * 里一条热点都没有 = 这一轮没扫全网热点（`run-41ef0e50` 就是这么发生的）。
+   * 面板里的人操作不受约束。旧数据没有这个字段，按 `false` 读。
+   */
+  hotlist: boolean;
 }
 
 /**

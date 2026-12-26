@@ -48,14 +48,6 @@ ${StrLoc}
 !define OUTFILE "{{out_file}}"
 !define ARCH "{{arch}}"
 
-; HamunaAgent: pinned agnes-video-25-mcp version for install-time wheel prefetch.
-; Single source of truth = hosted_mcps/agnes-video-25/pyproject.toml::version.
-; windows-release.yml "Sync agnes-video-25-mcp pin to installer.nsi" step
-; (snapshot TODO #135) sed-replaces the placeholder with the real version
-; before `tauri build` invokes makensis, so this literal matches the wheel
-; on PyPI that `extended_buildin_mcp/mcp.json` will then `uvx --from`.
-; Drift is gated by windows-release.yml step 4b smoke test (assert 6/3).
-!define AGNES_VIDEO_25_MCP_VERSION "__AGNES_VIDEO_25_MCP_VERSION__"
 !define ADDITIONALPLUGINSPATH "{{additional_plugins_path}}"
 !define ALLOWDOWNGRADES "{{allow_downgrades}}"
 !define DISPLAYLANGUAGESELECTOR "{{display_language_selector}}"
@@ -737,57 +729,13 @@ Section PythonInstall
   python_done:
 SectionEnd
 
-; HamunaAgent: hosted MCP wheel prefetch (snapshot TODO #135). Runs
-; immediately after Section PythonInstall (NOT inside Section UvxFallback)
-; so the wheel lands in PEP 370 user-site-packages the moment Python is
-; available — `uvx --from agnes-video-25-mcp` MCP spawns from then on
-; hit the cache instead of doing a live PyPI fetch on first user turn.
-;
-; **Runs on both fresh install AND upgrade** (no `$UpdateMode <> 1` guard,
-; unlike §PythonInstall / §UvxFallback). Upgrade users previously kept
-; whatever `agnes-video-25-mcp` they had on first install, never picking
-; up the new pin from `hosted_mcps/agnes-video-25/pyproject.toml::version`
-; that windows-release.yml syncs in — so vendor 0.2.0 changes never
-; reached installed users. Removing the guard lets `pip install --user
-; --upgrade` bump the wheel to the current pin on every install run.
-;
-; Inline ExecWait (no separate PowerShell script) by user request:
-; "setup 安装完python之后直接pip 安装" — matches the §UvxFallback uv-install
-; pattern verbatim, soft-fail (no abort on failure; just DetailPrint
-; warning + Sidecar retries on first spawn via the existing uvx --from
-; path). Version is sed-injected from pyproject.toml::version by
-; windows-release.yml "Sync agnes-video-25-mcp pin" step.
-;
-; Mirror chain rationale: matches §UvxFallback (TODO #128) — primary
-; Aliyun for southern-China / Telecom users, fallback PyPI official,
-; Tsinghua **NOT** in the chain (observed timeout 2026-09-10).
-Section HostedMcpPrefetch
-  StrCpy $4 ""
-  ${If} ${FileExists} "$LOCALAPPDATA\Programs\Python\Python312\python.exe"
-    StrCpy $4 "$LOCALAPPDATA\Programs\Python\Python312\python.exe"
-  ${Else}
-    StrCpy $4 "python"
-  ${EndIf}
-  DetailPrint "Prefetching agnes-video-25-mcp==${AGNES_VIDEO_25_MCP_VERSION} wheel (best-effort)"
-  ExecWait '"$4" -m pip install --user --index-url https://mirrors.aliyun.com/pypi/simple/ --upgrade agnes-video-25-mcp==${AGNES_VIDEO_25_MCP_VERSION}' $1
-  ${If} $1 != 0
-    DetailPrint "Aliyun PyPI mirror failed (exit $1); falling back to PyPI official"
-    ExecWait '"$4" -m pip install --user --index-url https://pypi.org/simple --upgrade agnes-video-25-mcp==${AGNES_VIDEO_25_MCP_VERSION}' $1
-  ${EndIf}
-  ${If} $1 == 0
-    DetailPrint "Hosted MCP wheel prefetch OK (agnes-video-25-mcp==${AGNES_VIDEO_25_MCP_VERSION})"
-  ${Else}
-    DetailPrint "Hosted MCP wheel prefetch failed (exit $1) — Sidecar will retry on first spawn"
-  ${EndIf}
-SectionEnd
-
 ; HamunaAgent: uvx fallback — pip-only install (Windows install no
 ; longer bundles uvx.exe; see TODO #121). Resolves the user's
 ; environment by `pip install uv` from the Tsinghua PyPI mirror
 ; (https://pypi.tuna.tsinghua.edu.cn/simple) — uv's PyPI package ships
 ; a `uvx` trampoline alongside `uv`, so a successful install unblocks
-; MCP spawns of `uvx ddg-search` / `uvx --from agnes-video-25-mcp
-; agnes-video-25-mcp` without needing the GitHub release direct fetch
+; MCP spawns of `uvx --from <pkg> <cmd>` without needing the GitHub
+; release direct fetch
 ; (which is unreliable behind the GFW for 0.11.x).
 ;
 ; Skipped entirely in update mode: upgrade flows should rely on the
@@ -825,14 +773,13 @@ Section UvxFallback
     ;
     ; Pinned to uv==0.11.33 to match the rationale chain in commits
     ; 197837b / 4812fbe / 37a7f21 (and snapshot TODO #122 / #125): the
-    ; 0.12.x line tightened `uvx --from` parsing and breaks the
-    ; multimedia-creator MCP spawn in extended_buildin_mcp/mcp.json
-    ; (`--from agnes-video-25-mcp==<pin> agnes-video-25-mcp`).
+    ; 0.12.x line tightened `uvx --from` parsing and breaks
+    ; `uv tool run --from <pkg> <cmd>` MCP spawns.
     ; Without this pin, `--upgrade uv` would walk the user to the
     ; latest PyPI release (currently 0.12.12) on every fresh install
     ; and silently break uvx-driven MCPs. Bump this pin together
-    ; with TODO #122 / #125 (and verify against the multimedia-creator
-    ; spawn below); do NOT auto-track.
+    ; with TODO #122 / #125 (and verify against the uv `--from` smoke
+    ; below); do NOT auto-track.
     ;
     ; Mirror chain: primary Aliyun (https://mirrors.aliyun.com/pypi/simple/)
     ; for southern-China / Telecom users, fallback to PyPI official

@@ -112,7 +112,7 @@ UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browse
   （抖音视频的 `desc` 通常只有 1–3 句，真正的观点在音频里）。
 - **不单独跑一轮。** 它的原料（`desc` + 口播）正好在「最近爆款清单」和「视频逐镜拆解」
   这两个已经在做的动作里被读出来 —— 在它们下游顺手做，不重新采一遍。
-- **评论文字一个字都不进这一层。** 评论只有一种用途（获客线索），见 `ops-review`「自动抓评论」。
+- **评论文字一个字都不进这一层。** 评论文字有获客线索 + 需求证据两种用途，见 `ops-review`「自动抓评论」；不做内容拆解。
 
 **「什么内容会爆」用相对倍数判**：点赞 ≥ 该号近 30 天点赞中位数的 3 倍。
 **同号内部的相对倍数用约数也能算**（分子分母同口径，误差方向一致）；**跨账号比绝对值不行**。
@@ -124,9 +124,10 @@ UI 上的互动数是约数，要精确值就进单条作品页，`hamuna browse
 **评论区的文字不进这一节的结论。** 拆解读的是互动**数**的结构（赞评藏转的比例），
 不是评论正文 —— 拿别人受众在别人选题下说的话当「什么内容会爆」的依据，是错的输入源。
 
-**评论区文字只用来找意向客户**（定义在 `ops-review` 的「自动抓评论」，这一节不另立一套）：
-说「多少钱 / 在哪买」的进 `clues`（`origin: benchmark`，3 天 TTL），给人跟进。
-点题的留言也不进选题 —— 选题不看评论。
+**评论区文字可用于获客线索 + 需求证据**（定义在 `ops-review` 的「自动抓评论」，这一节不另立一套）：
+说「多少钱 / 在哪买」的进 `clues`（`origin: benchmark`，3 天 TTL），给人跟进；
+说「想看 X / 怎么做的」等可作需求证据 / `comment_demand_insight` 候选（须具体摘录 + 链接或 id +
+取数时刻 + 至少两条不同评论者 + 意图类型）；不拿留言反推爆款归因，不进 `rules`。
 
 **分开落：** 获客线索进 `clues`，内容规律进 `rules` / `topics`。
 **不许拿这些线索反推「这个号靠什么涨粉」** —— 问价的人和点赞的人是两拨人。
@@ -181,11 +182,23 @@ hamuna ops settings --json   # 取 viralThreshold: { minLikes, minSaves, minComm
 
 对每条选中的作品：
 
-1. **拆解分析** → `references/work-deconstruction.md` 五层，结果写进 `deconstruction`。
-2. **文案分析** → `references/copy-analysis.md` 四组，结果写进 `copyAnalysis`。
+1. **分形态拆进面板可读的结构字段**（面板「爆款」详情直接渲染这些字段）：
+   - **先标形态与封面**：`--content-type image_text|video`、`--cover-url <https 封面链>`，图文再逐个 `--image <https 内页图链>`。只存 https URL，不把原图/原片像素文件留在工作区。
+   - **图文四块**（`work-deconstruction.md` 第七节）：`--cover-design`（封面图设计）/ `--page-design`（内容页设计，逐张作用+图上文案+构图）/ `--text-content`（文字内容，含前 6 字抓手与 50–200 字留存转折）/ `--why-it-works`（为何会抓住用户，收藏与评论触发分开归因 + `可借：` / `不可借：`）。各自走 `--xxx-file`。
+   - **视频镜头设计与口播稿**（`video-decomposition.md`）：**必须用内置 `video-storyboard` skill 跑 `analyze` → 联系表核对切点 → 写 `storyboard.csv` → `validate` 0 error**，把每一行转成 `--shot '{"no":1,"start":"…","end":"…","duration":2.4,"shotSize":"景别","cameraMove":"运镜","visual":"画面（含画面来源）","voice":"口播"}'`（`--shot` 可重复，重拆时传全量镜头）；完整口播稿（烧录字幕优先，无字幕用 `hamuna media transcribe` 并在首行注「语音识别，未校对」，配乐无人声段标注时间码）写 `--voiceover-file`。
+   - 同时把五层总体判断写进 `deconstruction`、文案四组写进 `copyAnalysis`（`references/copy-analysis.md`：标题公式 / 开头句式 / 正文分段 / 结尾引导），作为详情页的「总体拆解与文案公式」补充。
 3. **风格标签** → 看画面/结构自动判 `--style`：`talking-head`（口播）/ `alien-science`（外星人科普）/
    `ancient-absurd`（古代荒诞）/ `brainhole`（自定义脑洞）/ `other`（判不出别硬猜）。
    Agent 拆完顺手标，不需要人确认。
+4. **沉淀进知识库（每条 hit 落库后立刻做，不另起一轮）**：用 `kb_save` 把这条爆款的拆解结论
+   写进当前工作区知识库，供下轮 `ops-topic` 用 `kb_query` 查素材。
+   - `sourceKey`：`benchmark:<benchmarkId>:<workUrl>`（同一条作品重扫覆盖旧文，不堆重复）。
+   - `title`：`对标爆款拆解 · <账号名> · <作品标题>`。
+   - `text`：平台 / 账号 / 作品链接 / 标题 / 发布时间 / 点赞·收藏·评论数（读到的才写）/ `--style` /
+     五层拆解结论 / 文案分析结论 / 可借与不可借 / 可复刻模板 ID（有则写）。
+   - 只存结论与可复用结构；不把原视频、完整字幕、评论正文塞进知识库。
+   - `kb_save` 不可用（外部 Runtime）/ 未挂载知识库 / 空库：如实记「知识库未取证」跳过，
+     不编造文档、不因此中断本轮；`hit` 已落库的仍保留。
 
 ```bash
 hamuna ops add hit --platform douyin \
@@ -207,7 +220,16 @@ hamuna ops add hit --platform douyin \
 - 长文本一律走 `--deconstruction-file` / `--copy-analysis-file`：中文多行塞进 shell
   引号，丢字符的方式事后看不出来。
 
-### 4. 不产出的东西
+### 4. 用户在爆款详情点「让 AI 拆解 / 重新拆解」时
+
+面板会把一条明确指令发进对话，包含：`hitId`、`platform`、`workUrl`、`benchmarkId`。收到这条指令时**不要新开 run、不要顺手产出选题**，只针对这一条作品执行：
+
+1. `hamuna ops list hit --json` 核对它当前是否已有拆解字段（用户点「重新拆解」就整段重做，`--shot` 传全量镜头）。
+2. 图文按 `work-deconstruction.md` 第七节拿原图 → 逐张看 → 回写 `--content-type image_text` + `--cover-url` + `--image` + 四块字段。
+3. 视频按 `video-decomposition.md` 下原片 → 跑 `video-storyboard` 全流程并 `validate` 0 error → 回写 `--content-type video` + `--cover-url` + 全量 `--shot` + `--voiceover-file`。
+4. 拆完回读 `hamuna ops list hit --json` 确认字段非空（没写回面板就只显示「待拆解」），向用户用一句话汇报落点；清理 `hamuna_files/temp/benchv/` 下的原片、帧与原图。
+
+### 5. 不产出的东西
 
 - **不做成选题。** `hit` 是观测，选题是「我们要做的」。要不要把它变成选题，
   由下面「最近爆款清单」从 hit 里挑，最多 3 条。
@@ -267,9 +289,13 @@ hamuna ops add hit --platform douyin \
   `ops/refs/<platform>-<workId>/`**，不进台账 —— 那是逐镜细节，按 7 天 TTL 清掉。
   同一轮的**结论**（为什么爆、怎么写）进 `hit.deconstruction` / `hit.copyAnalysis`，
   两者不混：`ops/refs/` 是工作底稿，`hit` 是留在台账里的观测。
-- **拆完沉淀可复刻模板**：按 `references/video-template.md` 提炼槽位骨架 / 变量槽 /
+- **拆完沉淀可复刻模板**：按 `references/video-template.md` 提炼槽位骨架 / 同款配方 / 变量槽 /
   复刻提示词骨架，落 `ops/templates/video/<platform>-<workId>.md`（模板 ID
   `VT-<platform>-<workId>`）。该目录**不在 7 天 TTL 内**，是后续选题和制作的耐久输入。
+  模板落盘后同步 `kb_save` 一份（`sourceKey=video-template:<VT-id>`，title 带模板 ID 与账号名，
+  text 为模板正文）；同模板重拆覆盖旧文，不重复入库。新模板开头写 `状态：草稿`，只有用户点头才改 `已确认`（确认与三栏 / 表单见 `references/content-template.md`）。
+- **可复用碎片**：拆出的单个零件（钩子 / 转折 / 金句 / 封面文案公式等）按 `../ops-intake/references/library-parts.md` 存 `ops/library/fragments/<platform>-<workId>/`；只留文字，不带原片字节，评论原文不进碎片。
+- **图文笔记 / 文章**拆完若形式可迁移（口播讲解 / AI 动画讲解 / AI 混剪讲解 / 图文笔记 / 文章），按 `references/content-template.md` 产 `ops/templates/content/<platform>-<workId>.md`（`CT-`，`状态：草稿`）；剧情、舞蹈、纯音乐不建模板。
 - 跨条规律照旧进 `rules`；拆解包只放单条的事实（镜头表、复刻提示词），模板只放可复用结构，三者不混。
 - **审批次数 = 要拆的条数。** 先把这一轮要拆的清单算完，再一次下完原片。
 - 帧、联系表和原片在 `hamuna_files/temp/`，拆完立刻删；`ops/` 下只留纯文字。
@@ -283,9 +309,11 @@ hamuna ops add hit --platform douyin \
 | 拆出什么 | 落到哪 |
 |---|---|
 | **他靠什么涨粉**（爆款拉新 / 稳定输出 / 系列养粉）、爆款选题类型、开头钩子、互动结构 | `hamuna ops add rule --source benchmark` |
-| **可复刻视频模板**（槽位骨架 / 节奏 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md`（见 `references/video-template.md`） |
+| **可复刻视频模板**（槽位骨架 / 节奏 / 同款配方 / 变量槽 / 复刻提示词骨架） | `ops/templates/video/<platform>-<workId>.md`（见 `references/video-template.md`）；图文笔记 / 文章模板落 `ops/templates/content/<platform>-<workId>.md`（见 `references/content-template.md`） |
+| **拆解碎片**（钩子 / 转折 / 金句 / 封面文案公式 / 版式片段等零件） | `ops/library/fragments/<platform>-<workId>/<nn>-<slug>.md`（见 `../ops-intake/references/library-parts.md`） |
 | **账号级封面设计规范**（骨架 / 文字 / 文案公式 / 色彩 / 画面 / 品牌锤 / 爆款差异 / 可借不可借） | `hamuna ops add rule --source benchmark`，名称 `对标@<账号名> 封面设计规范`（已有则 update，见 `references/cover-design.md`） |
 | **他近期过了门槛的单条作品**（含拆解 + 文案分析） | `hamuna ops add hit ...`（天然键 `(platform, workUrl)`，见上面「爆款抓取」） |
+| **爆款拆解与视频模板进知识库**（供下轮 `ops-topic` 查） | `kb_save`：单条 `sourceKey=benchmark:<benchmarkId>:<workUrl>`；模板 `sourceKey=video-template:<VT-id>`；同 key 覆盖，不可用就跳过不编造 |
 | 具体能做的选题（他做过、我们没做、且值得做） | `hamuna ops add topic --source benchmark`（Agent 落库先过 `ops-topic/SKILL.md`「自检门」，带 `--selfcheck-file`） |
 | **最近爆款清单**（这一轮里真的爆了的那几条作品） | 同上，`ops add topic --source benchmark`，`--ref` 用作品链接，带 `--selfcheck-file` |
 | 我们自己的起号方案（目标 / 节奏 / 支柱 / 前 10 条测试发什么） | 走 `ops-direction` —— **要人点头**（无人值守轮次没有人可问：不自己写方案，把结论写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再走 `ops-direction`） |
@@ -381,9 +409,8 @@ store 会按域名和路径自动判 `kind`：
 ## 红线
 
 - **只读，不互动**：回评论、私信、加好友、点赞关注 —— 一律留给用户。
-- **别人作品下的评论文字只用于获客。** 这一节判爆款、判互动结构只看互动**数**；
-  评论正文是 `ops-review`「自动抓评论」的输入，落成 `clues`；不作为选题依据
-  （理由见上一节「唯一例外」）。
+- **别人作品下的评论文字可用于获客线索 + 需求证据，不做内容拆解。** 这一节判爆款、判互动结构只看互动**数**；
+  评论正文是 `ops-review`「自动抓评论」的输入，落成 `clues` 或需求证据；评论不进 `rules`。
 - **不碰别人账号后台 / 私域数据**。公开主页、公开达人榜、用户贴的链接可以读。
 - **规模写证据，不写字段**。粉丝量级这类数字会过期，过期后就是一句谎。
 - **拿数据说话**。没数据就写进 `--gap`，别把推断写成结论。

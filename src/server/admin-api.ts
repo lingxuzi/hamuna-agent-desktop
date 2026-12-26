@@ -2759,8 +2759,14 @@ Run fields (one operating round — what it looked at, what it decided):
                                old round makes the two differ, and only this
                                one says whether the inputs are already stale.
   --run-source <json>          One input snapshot: {"url":"https://...",
-                               "title":"...","metric":"5633 赞","benchmarkId":"..."}
-                               (repeatable, AT MOST 5 per run). Keep the
+                               "title":"...","metric":"5633 赞","benchmarkId":"...",
+                               "hotlist":true}
+                               (repeatable, AT MOST 5 per run). On add, at
+                               least one snapshot MUST have "hotlist": true —
+                               it came from this round's ops-signal hot-list
+                               scan; a new run without one is rejected (a round
+                               with no hot-list source means nobody scanned the
+                               web's hot lists). Keep the
                                highest-scoring inputs: the snapshot exists to
                                show why this round decided what it did, not to
                                mirror every row that was scanned. 'metric' is
@@ -2820,7 +2826,7 @@ Examples:
   hamuna ops list topic
   hamuna ops add topic --title "选题标题" --platform douyin --angle "专业解读：这一点没人说清" --tag 热点 --source hotspot
   hamuna ops update topic --id topic-1a2b3c4d --status produced
-  hamuna ops add run --goal "Find a reusable night scene" --sampledAt 2026-12-02T09:10:00+08:00 --run-source '{"url":"https://...","metric":"5633 赞"}'
+  hamuna ops add run --goal "Find a reusable night scene" --sampledAt 2026-12-02T09:10:00+08:00 --run-source '{"url":"https://www.douyin.com/hot/…","title":"…","metric":"5633 赞","hotlist":true}'
   hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300`,
 
   tts: `hamuna tts — Local text-to-speech (Kokoro, offline)

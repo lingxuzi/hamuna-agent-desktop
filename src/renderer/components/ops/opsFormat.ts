@@ -71,6 +71,27 @@ export function formLabel(
   return t(`ops.form.kind.${form}`);
 }
 
+/**
+ * 小红书的指标叫法不同：曝光叫「曝光数」，观看叫「观看」—— 不叫播放。
+ * 文案里凡是要说「播放 / 曝光」的地方都过这两个 helper，别硬编码词。
+ */
+const isXiaohongshu = (platform: SocialPlatformId | null | undefined) =>
+  platform === 'xiaohongshu';
+
+export function viewsWord(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  platform: SocialPlatformId | null | undefined,
+): string {
+  return t(isXiaohongshu(platform) ? 'ops.term.viewsXhs' : 'ops.term.views');
+}
+
+export function impressionsWord(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  platform: SocialPlatformId | null | undefined,
+): string {
+  return t(isXiaohongshu(platform) ? 'ops.term.impressionsXhs' : 'ops.term.impressions');
+}
+
 /** `2026-11-14` 或 ISO → `11/14`。 */
 export function shortDate(iso: string, locale: string): string {
   const d = new Date(iso);

@@ -72,7 +72,12 @@ export const RelationNode = defineNode('Relation', {
     relationType: z.string(),
     weight: z.number(),
     typed: z.boolean(),
-    sources: z.array(z.string()).default([]),
+    // Must stay `.optional()`, never `.default([])`: zod `.default` emits the
+    // field as JSON-Schema `required`, and TypeGraph classifies a newly added
+    // required property on an existing node kind as a BREAKING schema diff
+    // (throwOnBreaking) → every pre-existing KB DB fails to open. Readers use
+    // `sources ?? []`, writers always pass it explicitly.
+    sources: z.array(z.string()).optional(),
   }),
   description: 'A relation between two entities; subject/object are labels.',
 });

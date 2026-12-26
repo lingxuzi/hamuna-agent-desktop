@@ -5135,6 +5135,18 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'style', flag: 'style', type: 'text' },
     // 采样时刻：这些数字是什么时候读到的。数字会过期，这一刻是保鲜期起点。
     { field: 'sampledAt', flag: 'sampledAt', type: 'text' },
+    // 内容形态与封面/内页图链：只存 https URL，原图/原片拆完即删不落工作区。
+    { field: 'contentType', flag: 'contentType', type: 'text' },
+    { field: 'coverUrl', flag: 'coverUrl', type: 'text' },
+    { field: 'images', flag: 'image', type: 'list' },
+    // 图文拆解四块：封面图设计 / 内容页设计 / 文字内容 / 为何抓住用户。
+    { field: 'coverDesign', flag: 'coverDesign', type: 'text', fileFlag: 'coverDesignFile' },
+    { field: 'pageDesign', flag: 'pageDesign', type: 'text', fileFlag: 'pageDesignFile' },
+    { field: 'textContent', flag: 'textContent', type: 'text', fileFlag: 'textContentFile' },
+    { field: 'whyItWorks', flag: 'whyItWorks', type: 'text', fileFlag: 'whyItWorksFile' },
+    // 视频镜头设计（--shot 一个 JSON 对象一镜，来自 storyboard.csv）与完整口播稿。
+    { field: 'shots', flag: 'shot', type: 'jsonList' },
+    { field: 'voiceover', flag: 'voiceover', type: 'text', fileFlag: 'voiceoverFile' },
   ],
   benchmark: [
     { field: 'platform', flag: 'platform', type: 'text', required: true },
@@ -5175,7 +5187,8 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // 时刻就分不清输入过期没有。store 同样会拒空，这里提前拦是为了少一次往返。
     { field: 'goal', flag: 'goal', type: 'text', fileFlag: 'goalFile', required: true },
     { field: 'sampledAt', flag: 'sampledAt', type: 'text', required: true },
-    // 输入快照，每条一个 JSON 对象 `{"url","title","metric","benchmarkId"}`。
+    // 输入快照，每条一个 JSON 对象 `{"url","title","metric","benchmarkId","hotlist"}`；
+    // 新建时至少一条 `"hotlist": true`（G173，来自本轮 ops-signal 热榜扫描）。
     // 用 JSON 而不是 `url|title` 这种分隔串：metric 里常自带 `|` 以外的中文，
     // 而标题里出任何分隔符都会把一条输入劈成两条假记录。
     // `--run-source` 而不是 `--source`：topic 已有 `--source hotspot|benchmark`，
@@ -5405,23 +5418,40 @@ function buildOpsItem(
     // 拿到的 workspace root 可能是两回事，绝对路径让 Rust 侧只做存在性校验。
     item.selfcheckFile = resolvePath(process.cwd(), item.selfcheckFile.trim());
   }
-  if (kind === 'run' && Array.isArray(item.sources)) {
-    // 一条输入的全部价值是事后能点回去。缺 url 的条目在 CLI 这扇门就挡掉，
-    // 否则要等整轮跑完、Rust 把整个包体拒回来，报错还落在一个看不懂的位置。
-    item.sources.forEach((entry, index) => {
-      const url = (entry as Record<string, unknown>).url;
-      if (typeof url !== 'string' || url.trim() === '') {
-        console.error(`Error: --run-source #${index + 1} needs a "url" field.`);
+  if (kind === 'run') {
+    const sources = Array.isArray(item.sources) ? item.sources : [];
+    if (Array.isArray(item.sources)) {
+      // 一条输入的全部价值是事后能点回去。缺 url 的条目在 CLI 这扇门就挡掉，
+      // 否则要等整轮跑完、Rust 把整个包体拒回来，报错还落在一个看不懂的位置。
+      item.sources.forEach((entry, index) => {
+        const url = (entry as Record<string, unknown>).url;
+        if (typeof url !== 'string' || url.trim() === '') {
+          console.error(`Error: --run-source #${index + 1} needs a "url" field.`);
+          process.exit(2);
+        }
+      });
+      // 上限与 `ops_store.rs::OPS_RUN_MAX_SOURCES` 一致。这里也拦一遍是为了让报错
+      // 落在一个能看懂的位置，并顺带说清下一步：留分高的那几条，不是把榜缩水。
+      if (item.sources.length > OPS_RUN_MAX_SOURCES) {
+        console.error(
+          `Error: a run records at most ${OPS_RUN_MAX_SOURCES} input snapshots, got ${item.sources.length}. ` +
+            `Keep the top-scoring ones — the snapshot shows why this round decided what it did, ` +
+            `not every row that was scanned.`,
+        );
         process.exit(2);
       }
-    });
-    // 上限与 `ops_store.rs::OPS_RUN_MAX_SOURCES` 一致。这里也拦一遍是为了让报错
-    // 落在一个能看懂的位置，并顺带说清下一步：留分高的那几条，不是把榜缩水。
-    if (item.sources.length > OPS_RUN_MAX_SOURCES) {
+    }
+    // G173：Agent 新建 run 至少一条来自本轮 ops-signal 热榜简报（`"hotlist": true`）。
+    // store 同样会拒；CLI 提前拦是为了在能看懂的位置报错并说清接下来干什么。
+    // update 不强求（老轮次 / 令牌回写都不带 sources）。
+    if (
+      creating &&
+      !sources.some((entry) => (entry as Record<string, unknown>).hotlist === true)
+    ) {
       console.error(
-        `Error: a run records at most ${OPS_RUN_MAX_SOURCES} input snapshots, got ${item.sources.length}. ` +
-          `Keep the top-scoring ones — the snapshot shows why this round decided what it did, ` +
-          `not every row that was scanned.`,
+        'Error: a new run needs at least one hot-list input snapshot from this round\'s ops-signal scan (G173). ' +
+          'Run ops-signal first (see ops-signal/references/hotlist-sources.md), then pass ' +
+          '--run-source \'{"url":"https://www.douyin.com/hot/…","title":"…","metric":"…","hotlist":true}\'.',
       );
       process.exit(2);
     }

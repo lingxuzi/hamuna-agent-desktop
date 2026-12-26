@@ -82,7 +82,7 @@ import { isDebugMode } from '@/utils/debug';
 import { getChannelTypeLabel } from '@/utils/taskCenterUtils';
 import { appendCronPromptToDraft } from '@/utils/cronComposerRecovery';
 import { launchSupportDiagnostics } from '@/utils/supportDiagnostics';
-import { CODEX_SUBSCRIPTION_PROVIDER_ID, NXGD_PROVIDER_ID, type PermissionMode, type McpServerDefinition, type Provider, getEffectiveModelAliases } from '@/config/types';
+import { CODEX_SUBSCRIPTION_PROVIDER_ID, type PermissionMode, type McpServerDefinition, type Provider, getEffectiveModelAliases } from '@/config/types';
 import { syncMcpServerNames } from '@/components/tools/toolBadgeConfig';
 import { useMiniAppClaimAdoption } from '@/hooks/useMiniAppClaimAdoption';
 import {
@@ -161,8 +161,6 @@ import {
   shouldSessionSnapshotUseProviderPicker,
 } from '@/utils/sessionSnapshotProviderProjection';
 import { coerceRuntimeBirthPermissionMode } from '../../shared/runtimeBirthFields';
-import NxgdRechargeModal from '@/components/NxgdRechargeModal';
-import { useNxgdBalanceGuard } from '@/hooks/useNxgdBalanceGuard';
 // CronTaskConfig type is used via useCronTask hook
 
 import { getRichDocKind, isPreviewable, type RichDocKind } from '../../shared/fileTypes';
@@ -765,7 +763,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     selectedProviderAvailable,
     fallbackProvider,
   });
-  const nxgdGuard = useNxgdBalanceGuard(currentProvider?.id === NXGD_PROVIDER_ID);
   const currentProviderForHistory = sessionSnapshotOwnsConfig
     ? selectedProviderExact
     : currentProvider;
@@ -3863,7 +3860,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
     // v12: Anthropic-protocol providers (官方 + 第三方) 共享同一 SDK transcript 形态；
     // canResumeAcrossProviderBoundary 把它们判成不同 identity (anthropic / third-party 两个桶)，
-    // 但 UI 层要"切到 nxgd 不开新 tab"是用户明确诉求 —— Anthropic 官方 ↔ nxgd 等
+    // 但 UI 层要"同协议切换不开新 tab"是用户明确诉求 —— Anthropic 官方 ↔ 第三方等
     // 同协议 (anthropic protocol) 切换允许复用当前 session。OpenAI-protocol 切到 anthropic-protocol
     // 仍走 fork（不可移植）。不动 providerHistory.ts 契约 = 不破其它 unit test。
     const isBothAnthropicProtocol =
@@ -4168,11 +4165,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     }
     // TTFT start anchor — paired with `chat_first_token` in TabProvider message-chunk handler.
     perfMark('chat_send');
-
-    // 广电：余额 < 5 元时弹充值 modal，不发送（pit-of-success: 阻止 silent failure）。
-    if (currentProviderRef.current?.id === NXGD_PROVIDER_ID && await nxgdGuard.check()) {
-      return false;
-    }
 
     // Cross-runtime guard: session was created by external runtime (Codex/CC) but
     // current runtime is builtin. Show confirm dialog instead of sending directly.
@@ -5447,12 +5439,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
   return (
     <div className="relative flex h-full flex-row overflow-hidden overscroll-none bg-[var(--paper-elevated)] text-[var(--ink)]">
-      <NxgdRechargeModal
-        open={nxgdGuard.showModal}
-        balance={nxgdGuard.balance ?? 0}
-        onClose={nxgdGuard.hide}
-        onPaid={nxgdGuard.hide}
-      />
       {/* Left side: chat area (+ side workspace when wide) */}
       <div
         className={`relative flex min-w-0 flex-row overflow-hidden ${!isDraggingSplit ? 'transition-[width] duration-300 ease-in-out' : ''}`}

@@ -369,6 +369,12 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 
 `--style` 标这条爆款的视频风格：`talking-head` / `alien-science` / `ancient-absurd` / `brainhole` / `other`。
 
+爆款结构化拆解（写进爆款详情卡片；只传 `https://` 图链，**不**把原图/原片下载存进工作区）：
+
+- 公共：`--content-type image_text|video`、`--cover-url <https>`、`--image <https>`（可重复，内页图链）
+- 图文四块：`--cover-design`（封面图设计）、`--page-design`（内容页设计）、`--text-content`（文字内容）、`--why-it-works`（为何抓住用户）；都有对应 `--xxx-file`（如 `--cover-design-file`）
+- 视频：`--shot '<JSON>'`（可重复，一镜一个对象：`{"no":1,"start":"00:00:00.0","end":"00:00:02.5","duration":2.5,"shotSize":"近景","cameraMove":"固定","visual":"…","voice":"…"}`，来自 `video-storyboard` 的 `storyboard.csv`）与 `--voiceover` / `--voiceover-file`（完整口播稿）
+
 `--origin benchmark` 必须同时给 `--benchmark-id`（store 会拒），否则一条线索看不出该回谁。
 `--source-url` 填那条**作品**的链接；获客线索按采集时间只留 3 天，`qualified` 之后不清。
 

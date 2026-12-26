@@ -28,7 +28,6 @@ import {
   synthesizeModalitiesFromDiscovered,
   type DiscoveredModel,
 } from '@/config/services/modelDiscoveryService';
-import type { NxgdDiscoveryResult } from '@/config/services/nxgdSubscriptionService';
 import { atomicModifyConfig, rebuildAndPersistAvailableProviders } from '@/config/configService';
 import OverlayBackdrop from '@/components/OverlayBackdrop';
 import { ModalityBadges } from '@/components/ModalityBadges';
@@ -43,7 +42,7 @@ interface ModelManagementPanelProps {
   onUpdateCustomProvider?: (provider: Provider) => Promise<void>;
   onSetPrimaryModel: (providerId: string, modelId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
-  discoveryAction?: () => Promise<DiscoveredModel[] | NxgdDiscoveryResult>;
+  discoveryAction?: () => Promise<DiscoveredModel[]>;
   discoveryUnavailableMessage?: string;
 }
 
@@ -133,9 +132,7 @@ export default function ModelManagementPanel({
         ? await discoveryAction()
         : await fetchProviderModels(provider, apiKey);
       if (!isMountedRef.current || thisId !== fetchIdRef.current) return;
-      // Compatible with legacy caller shape (DiscoveredModel[]) and new shape
-      // (NxgdDiscoveryResult — used by nxgd so the wizard can render a stale-cache banner).
-      setDiscoveredModels(Array.isArray(result) ? result : result.models);
+      setDiscoveredModels(result);
     } catch (e) {
       if (!isMountedRef.current || thisId !== fetchIdRef.current) return;
       const structuredMessage = e && typeof e === 'object' && 'message' in e

@@ -40,7 +40,8 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 没落的先落再删。
 
 **`ops/templates/video/` 不在清理范围。** 那里是对标拆解沉淀的可复刻模板（纯文字、无版权
-素材），是后续选题与制作的耐久方向；它不随拆解包的 7 天 TTL 删除。
+素材），是后续选题与制作的耐久方向；它不随拆解包的 7 天 TTL 删除。同样不清理的还有
+`ops/templates/content/`（图文 / 文章模板）与 `ops/library/`（素材库零件）。
 
 ## 每一轮是一张 run
 
@@ -51,8 +52,10 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 **只有会出选题的轮次才开 run。** 扫热点出选题（P4）、对标拆解出选题、冷启动定方向出选题（P5）
 是开一轮；把已排期的发出去、把做好的素材排上（P0–P3）是接着干已有的活，不新开。给每段操作
 都套一张 run，台账里会堆满一条选题都没有的轮次，面板第一屏全被它们占掉。
-**新建 run 必须带 `--goal` 和 `--sampledAt`**（store 会拒空）：没有目标就不知道这一轮要看
-什么，没有采样时刻就分不清输入过期没有。
+**新建 run 必须带 `--goal`、`--sampledAt` 和至少 1 条 `"hotlist": true` 的 `--run-source`**
+（store 会拒空 / 拒 Agent 新建的无热榜轮次，G173）：没有目标就不知道这一轮要看什么，
+没有采样时刻就分不清输入过期没有，没有热榜条目就说明这一轮根本没扫全网热点
+（`run-41ef0e50` 看过 5 条全是链接抓取，面板「看了什么」里一条热点都没有）。
 
 **开新轮之前先看上一条收没收尾。** `hamuna ops list run --json` 取 `createdAt` 最新的一条：
 `conclusion` 与 `blockedOn` 都空 = 它既没写结论也没交代停在哪，这一轮烂尾了。
@@ -87,10 +90,14 @@ hamuna ops update run --id run-xxxxxxxx \
 **开一轮的顺序：**
 
 1. **定目标。** 一句话写清这一轮要拿到什么（「给干菌子找一条能做的角度」），不写成清单。
-2. **扫输入。** `ops-signal` 跑完，手上有榜的条目和链接，`sources` 才有东西可存。
-   **落库只记综合分最高的 5 条**（`--run-source` 最多 5 个，store 和 CLI 都会拒第 6 个）。
+2. **扫输入。先跑 `ops-signal` 扫全网热榜（G173，每轮必跑，不是可选）。** 没跑过
+   `ops-signal`、手上没有本轮简报就没有资格开 run —— `--run-source` 里**至少 1 条必须来自
+   本轮热点简报并标 `"hotlist": true`**，store 和 CLI 都会拒 Agent 新建的无热榜轮次。
+   交互式扫榜用 browser（Chat 分屏就是）；无人值守轮次（心跳 / IM / 定时任务）用 `curl`
+   打聚合接口，见 `ops-signal` 的 `hotlist-sources.md`。**落库只记综合分最高的 5 条**
+   （`--run-source` 最多 5 个，store 和 CLI 都会拒第 6 个；其中至少 1 条是热榜条目）。
    扫榜仍是全量喂给模型 —— 少喂一条就漏一条机会，别因为这里有个 5 就把预筛加回扫榜。
-3. **开 run**，把目标、采样时刻、输入快照一次写进去：
+3. **开 run**，把目标、采样时刻、输入快照一次写进去（热榜条目带 `"hotlist": true`）：
 
 ```bash
 hamuna ops add run \
@@ -98,7 +105,7 @@ hamuna ops add run \
   --platform douyin \
   --goal-file goal.md \
   --sampledAt "2026-12-02T21:43:18+08:00" \
-  --run-source '{"url":"https://www.douyin.com/hot/2775989","title":"为这口中国味道打call","metric":"newsnow 无热度值"}' \
+  --run-source '{"url":"https://www.douyin.com/hot/2775989","title":"为这口中国味道打call","metric":"newsnow 无热度值","hotlist":true}' \
   --json
 ```
 
@@ -165,8 +172,8 @@ hamuna ops list topic --json    # 只看选题
 > **P2 的状态是 `planned`**，不是 `approved/doing` —— 选题状态只有
 > `idea / planned / produced / dropped` 四个值。
 >
-> **P4 两条腿都在这**：`ops-topic` 明令「没有热点简报不要自己扫热榜」，
-> 所以「热点没更新过」的口子必须由 P4 引到 `ops-signal`，否则这条路径是死路。
+> **P4 每条路都先过 `ops-signal`**：`ops-topic` 每轮开工必先跑 `ops-signal` 扫全网热榜
+> （G173），不自己另写扫榜流程；「热点有更新但没出简报」也由 P4 直接引到 `ops-signal`。
 
 优先级是默认路由，不是死锁。用户明确指定“先做 X”时，按用户指定走，但要把跳过的前置风险说清楚。
 
@@ -196,7 +203,7 @@ hamuna ops list topic --json    # 只看选题
 - **进**：方向明确，有素材/规则/热点/对标输入。
 - **做**：判断值不值得做，给出选题记录。
 - **出**：台账里的 topic，带判断依据。
-- **门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。**Agent 新建选题必须过自检门**：写 `ops/topics/<slug>.check.json`（五道硬门 + 可行性门写清手里真能给什么 + 同质取证 + 自我批判四问）、`selfcheck.mjs --stage topic` 退出码 0、落库带 `--selfcheck-file`；缺文件 / 不过 store 直接拒（`ops-topic/SKILL.md`「自检门」）。
+- **门槛**：不写正文、不画封面、不改已有选题状态。有人交互时用户点头后才进入制作；`autoRun` 开着（自动档）由主控按 `ops-topic` 选一条落 `topic` 直接交 `ops-produce`，中间不停下来问。**Agent 新建选题必须过自检门**：写 `ops/topics/<slug>.check.json`（五道硬门 + 需求门写清「这个选题解决了我什么问题」并自检题够不够小 + 可行性门写清手里真能给什么 + 同质取证 + 自我批判四问）、`selfcheck.mjs --stage topic` 退出码 0、落库带 `--selfcheck-file`；缺文件 / 不过 store 直接拒（`ops-topic/SKILL.md`「自检门」）。
 - **Skill**：`ops-topic`
 
 ### 4. Produce — 制作

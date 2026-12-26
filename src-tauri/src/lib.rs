@@ -601,6 +601,7 @@ pub fn run() {
             browser::cmd_browser_go_back,
             browser::cmd_browser_go_forward,
             browser::cmd_browser_reload,
+            browser::cmd_browser_set_muted,
             browser::cmd_browser_resize,
             browser::cmd_browser_show,
             browser::cmd_browser_hide,
@@ -1633,7 +1634,7 @@ mod nav_guard_tests {
             "run\");globalThis.pwned=true;//",
         );
         assert!(script.contains("if (themeSelectionExplicit) themeId = storedThemeId"));
-        assert!(script.contains("let themeId = 'default-black'"));
+        assert!(script.contains("let themeId = 'grok'"));
         assert!(script.contains("appearanceMode: \"dark\""));
         assert!(!script.contains(THEME_BOOTSTRAP_APPEARANCE_MARKER));
         assert!(!script.contains(THEME_BOOTSTRAP_RUN_ID_MARKER));

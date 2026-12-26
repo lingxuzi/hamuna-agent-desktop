@@ -201,6 +201,7 @@ describe('OpsPanel', () => {
             title: '出租屋灯光改造',
             metric: '5633 赞',
             benchmarkId: null,
+            hotlist: false,
           },
         ],
         conclusion: '夜间场景在小红书跑得动，先做一期',
@@ -269,16 +270,76 @@ describe('OpsPanel', () => {
     // Review domain is the only one with a chart + advice card.
     screen.getByRole('tab', { name: '复盘' }).click();
     await waitFor(() => expect(screen.getByText('每日发布表现')).toBeInTheDocument());
-    expect(screen.getByRole('img')).toBeInTheDocument();
-    expect(screen.getByText('标题里写清数字')).toBeInTheDocument();
+    // 只有小红书复盘：折线说的是「观看」，不是「播放」。
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'aria-label',
+      '近 15 天按发布日聚合的观看折线图，峰值 12,847',
+    );
+    expect(screen.getByText('封面写清数字的笔记点击率是 1.8 倍。')).toBeInTheDocument();
     expect(screen.getAllByText(/12,847/).length).toBeGreaterThan(0);
+  });
+
+  it('复盘分平台数据板：点平台卡筛选折线图与排行，看全部平台恢复，并能从行进入编辑', async () => {
+    const user = userEvent.setup();
+    const filled = stateWithData();
+    filled.assets.push({
+      ...filled.assets[0],
+      id: 'a2',
+      title: '早八人的早餐',
+      platform: 'douyin',
+    });
+    filled.reviews.push({
+      ...filled.reviews[0],
+      id: 'r2',
+      assetId: 'a2',
+      platform: 'douyin',
+      metrics: { ...filled.reviews[0].metrics, views: 5000 },
+    });
+    mocks.invoke.mockResolvedValue(filled);
+    renderPanel();
+
+    await openDomain('复盘');
+    expect(await screen.findByRole('heading', { name: /^分平台表现/ })).toBeInTheDocument();
+
+    // 平台卡按各自平台的叫法显示：小红书是「观看」，抖音是「播放」。
+    expect(screen.getByTitle('只看 小红书 的明细')).toHaveTextContent('12,847');
+    expect(screen.getByTitle('只看 小红书 的明细')).toHaveTextContent('观看');
+    expect(screen.getByTitle('只看 抖音 的明细')).toHaveTextContent('5,000');
+    expect(screen.getByTitle('只看 抖音 的明细')).toHaveTextContent('播放');
+
+    await user.click(screen.getByTitle('只看 小红书 的明细'));
+    expect(screen.getByTitle('取消只看 小红书 的明细')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('仅看该平台 · 近 15 天按发布日聚合观看')).toBeInTheDocument();
+    expect(screen.getAllByText('复盘 1 条').length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: '看全部平台' }));
+    expect(screen.queryByText('仅看该平台 · 近 15 天按发布日聚合观看')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '编辑复盘「出租屋灯光改造 · 第二期」' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    // 复盘表单按素材平台取标签：小红书录的是曝光数 / 观看数。
+    expect(screen.getByText('曝光数')).toBeInTheDocument();
+    expect(screen.getByText('观看数')).toBeInTheDocument();
+  });
+
+  it('没有复盘数据时平台板显示空态与「录入数据」入口', async () => {
+    const user = userEvent.setup();
+    mocks.invoke.mockResolvedValue(emptyOpsState());
+    renderPanel();
+
+    await openDomain('复盘');
+    expect(await screen.findByText('还没有复盘数据')).toBeInTheDocument();
+    // 工作条与空数据板各有一个入口，点第一个。
+    await user.click(screen.getAllByRole('button', { name: '录入数据' })[0]);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('saves a new topic through cmd_ops_upsert and shows the success toast', async () => {
     const user = userEvent.setup();
     mocks.invoke
       .mockResolvedValueOnce(emptyOpsState()) // initial read
-      .mockResolvedValueOnce({ state: emptyOpsState(), id: 'topic-new' }); // upsert
+      .mockResolvedValueOnce({ state: emptyOpsState(), id: 'run-new' }) // 先开一轮新 run
+      .mockResolvedValueOnce({ state: emptyOpsState(), id: 'topic-new' }); // 再写选题
     renderPanel();
     await openDomain('选题');
 
@@ -290,15 +351,19 @@ describe('OpsPanel', () => {
     await user.type(screen.getByLabelText('切入角度'), '先拆预算再说效果');
     await user.click(screen.getByRole('button', { name: '保存' }));
 
-    // The upsert must be a patch with the typed fields, no fabricated ids.
+    // 空台账直接开新轮：第一条 upsert 是 run（goal 取选题标题），第二条 topic 挂到它下面。
     await waitFor(() => {
-      const upsert = mocks.invoke.mock.calls.find(([cmd]) => cmd === 'cmd_ops_upsert');
-      expect(upsert).toBeDefined();
-      const [, args] = upsert as unknown as [string, { workspace: string; item: Record<string, unknown> }];
-      expect(args.workspace).toBe(WORKSPACE);
-      expect(args.item.kind).toBe('topic');
-      expect(args.item.title).toBe('出租屋灯光改造 · 第三期');
-      expect(args.item.id).toBeUndefined();
+      const upserts = mocks.invoke.mock.calls.filter(([cmd]) => cmd === 'cmd_ops_upsert');
+      expect(upserts).toHaveLength(2);
+      const runArgs = (upserts[0] as unknown as [string, { workspace: string; item: Record<string, unknown> }])[1];
+      expect(runArgs.workspace).toBe(WORKSPACE);
+      expect(runArgs.item).toMatchObject({ kind: 'run', goal: '出租屋灯光改造 · 第三期', platform: 'xiaohongshu' });
+      expect(typeof runArgs.item.sampledAt).toBe('string');
+      const topicArgs = (upserts[1] as unknown as [string, { item: Record<string, unknown> }])[1];
+      expect(topicArgs.item.kind).toBe('topic');
+      expect(topicArgs.item.title).toBe('出租屋灯光改造 · 第三期');
+      expect(topicArgs.item.runId).toBe('run-new');
+      expect(topicArgs.item.id).toBeUndefined();
     });
     expect(await screen.findByText('已加入选题池')).toBeInTheDocument();
     // Success closes the form.
@@ -309,7 +374,9 @@ describe('OpsPanel', () => {
     const user = userEvent.setup();
     mocks.invoke
       .mockResolvedValueOnce(emptyOpsState()) // initial read
-      .mockRejectedValueOnce(new Error('file lock busy')); // failing upsert
+      .mockResolvedValueOnce({ state: emptyOpsState(), id: 'run-new' }) // 新 run 已开
+      .mockRejectedValueOnce(new Error('file lock busy')) // 选题写失败
+      .mockResolvedValue(emptyOpsState()); // 回滚刚开的空轮次
     renderPanel();
     await openDomain('选题');
 
@@ -341,7 +408,7 @@ describe('OpsPanel', () => {
     await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
-    await screen.findByText('标题里写清数字');
+    await screen.findByText('封面写清数字的笔记点击率是 1.8 倍。');
 
     await user.click(screen.getByRole('button', { name: '写进规则' }));
     await waitFor(() => {
@@ -358,7 +425,7 @@ describe('OpsPanel', () => {
     await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
-    await screen.findByText('标题里写清数字');
+    await screen.findByText('封面写清数字的笔记点击率是 1.8 倍。');
 
     // 强度（0.8）在数字上，性质得看得见：「核实过的 0.5」和「推出来的 0.9」
     // 不是一回事，只给强度的话人分不出哪条更该当依据。
@@ -372,12 +439,11 @@ describe('OpsPanel', () => {
     await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
-    await screen.findByText('标题里写清数字');
+    await screen.findByText('封面写清数字的笔记点击率是 1.8 倍。');
 
     // 0.8 本身说不出这条结论看了多少东西 —— 分母得看得见。
     expect(screen.getByText('样本 12')).toBeInTheDocument();
     // 缺口是「我没看到什么」的落盘位置：下一轮才知道还欠什么。
-    expect(screen.getByText('还缺')).toBeInTheDocument();
     expect(screen.getByText('评论只读到前 20 条，共 87 条')).toBeInTheDocument();
   });
 
@@ -387,18 +453,18 @@ describe('OpsPanel', () => {
     mocks.invoke.mockResolvedValue({
       ...stateWithData(),
       rules: [
-        { ...base, id: 'rule-old', name: '两个月前的结论', status: 'proposed', sampledAt: staleAt },
-        { ...base, id: 'rule-new', name: '这周的结论', sampledAt: new Date().toISOString() },
+        { ...base, id: 'rule-old', name: '两个月前的结论', rule: '两月前的旧结论原文', status: 'proposed', sampledAt: staleAt },
+        { ...base, id: 'rule-new', name: '这周的结论', rule: '这周的结论原文', sampledAt: new Date().toISOString() },
       ],
     });
     renderPanel();
     await openDomain('复盘');
 
     screen.getByRole('tab', { name: '复盘' }).click();
-    await screen.findByText('这周的结论');
+    await screen.findByText('这周的结论原文');
 
     // 过期的不静默消失 —— 人得看见是哪一条旧了，才能去复盘重新验证。
-    expect(screen.getByText('两个月前的结论')).toBeInTheDocument();
+    expect(screen.getByText('两月前的旧结论原文')).toBeInTheDocument();
     expect(screen.getByText('依据过期')).toBeInTheDocument();
     // 但它的徽标不能还是「已核实」：那等于把过期结论说成新的。
     expect(screen.queryByText('已核实')).toBeInTheDocument(); // 新鲜那条仍是已核实
@@ -416,7 +482,7 @@ describe('OpsPanel', () => {
     screen.getByRole('tab', { name: '复盘' }).click();
 
     // 光有「120 条评论」这个数字，谁也没法复核「有多少人问价」——得有原话。
-    expect(await screen.findByText('「这个折叠桌多少钱？」')).toBeInTheDocument();
+    expect(await screen.findByText('这个折叠桌多少钱？')).toBeInTheDocument();
   });
 
   it('offers the full lead text only while it is actually clipped', async () => {

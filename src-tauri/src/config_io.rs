@@ -56,9 +56,9 @@ fn normalize_theme_fields(config: &mut serde_json::Value) {
             .unwrap_or(theme_id != "hamuna-default")
     });
     let theme_id = if theme_selection_explicit {
-        stored_theme_id.unwrap_or_else(|| "default-black".to_owned())
+        stored_theme_id.unwrap_or_else(|| "grok".to_owned())
     } else {
-        "default-black".to_owned()
+        "grok".to_owned()
     };
 
     object.insert(
@@ -310,7 +310,7 @@ mod theme_tests {
         assert_eq!(
             config,
             json!({
-                "themeId": "default-black",
+                "themeId": "grok",
                 "themeSelectionExplicit": false,
                 "appearanceMode": "dark",
                 "other": 42
@@ -334,7 +334,7 @@ mod theme_tests {
         let mut invalid = json!({ "theme": "sepia", "themeId": "" });
         normalize_theme_fields(&mut invalid);
         assert_eq!(invalid["appearanceMode"], "system");
-        assert_eq!(invalid["themeId"], "default-black");
+        assert_eq!(invalid["themeId"], "grok");
         assert_eq!(invalid["themeSelectionExplicit"], false);
 
         let mut explicit_canonical = json!({

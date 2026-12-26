@@ -253,6 +253,15 @@ describe('运营面板 bento 位置表', () => {
       await user.click(await screen.findByRole('tab', { name: tab }));
       const body = document.querySelector('.ops-body') as HTMLElement;
       const domain = body.dataset.opsDomain as string;
+      if (domain === 'review') {
+        // 复盘域改回整页流式布局（.ops-rv flex 列），不再走 12 列 bento 位置表。
+        expect(body.classList.contains('ops-rv'), '复盘域应是 .ops-rv 流式布局').toBe(true);
+        expect(
+          body.querySelectorAll('.ops-hero, .ops-next, .ops-c-board, .ops-c-top, .ops-c-bars, .ops-c-chart, .ops-c-adv').length,
+          '复盘域不该再渲染旧的 grid-area 卡',
+        ).toBe(0);
+        continue;
+      }
       const rows = tables.get(domain);
       expect(rows, `域 ${domain} 缺位置表`).toBeTruthy();
       if (!rows) continue;
@@ -271,7 +280,7 @@ describe('运营面板 bento 位置表', () => {
       }
 
       // 位置表 ⊇ 实际渲染的卡：多一张卡会被自动排位，少一张卡会留空洞。
-      const rendered = [...body.querySelectorAll('.ops-hero, .ops-next, .ops-c-top, .ops-c-bars, .ops-c-chart, .ops-c-adv, .ops-c-bench, .ops-c-note')]
+      const rendered = [...body.querySelectorAll('.ops-hero, .ops-next, .ops-c-board, .ops-c-top, .ops-c-bars, .ops-c-chart, .ops-c-adv, .ops-c-bench, .ops-c-note')]
         .map((el) => classToArea.get([...el.classList].find((c) => classToArea.has(c)) ?? ''))
         .filter((area): area is string => Boolean(area));
       expect(new Set(rendered).size, `${domain} 有两张卡落在同一个区域`).toBe(rendered.length);
@@ -374,12 +383,14 @@ async function expectEveryCardHasContent(state: OpsState, label: string) {
   for (const tab of ['方向', '选题', '素材', '排期', '复盘']) {
     await user.click(await screen.findByRole('tab', { name: tab }));
     const body = document.querySelector('.ops-body') as HTMLElement;
-    const cards = [...body.querySelectorAll('.ops-card, .ops-hero, .ops-next')];
+    const cards = [
+      ...body.querySelectorAll('.ops-card, .ops-hero, .ops-next, .ops-rv .plat-board, .ops-rv .sheet'),
+    ];
     expect(cards.length, `${label} 的 ${tab} 域没有渲染任何卡`).toBeGreaterThan(0);
 
     for (const card of cards) {
       const clone = card.cloneNode(true) as HTMLElement;
-      clone.querySelector('.ops-card-head')?.remove();
+      clone.querySelector('.ops-card-head, .sheet-hd')?.remove();
       const text = (clone.textContent ?? '').trim();
       const name = card.querySelector('h2')?.textContent?.trim() || card.className;
       expect(text.length, `${label} 的 ${tab} 域：「${name}」只剩标题和留白`).toBeGreaterThan(0);

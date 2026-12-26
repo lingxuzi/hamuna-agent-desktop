@@ -124,7 +124,7 @@ describe('preprocessMarkdownContent', () => {
     });
   });
 
-  describe('bare media paths / URLs in plain text (multimedia-creator output)', () => {
+  describe('bare media paths / URLs in plain text (media tool output)', () => {
     test('converts the user-observed plain-text output lines to markdown images', () => {
       const input = '本地：/home/hmcz/.hamuna/projects/mino/outputs/images/agnes-media-1788486645-e0740721.png 远程：https://cos-platform-outputs.agnes-ai.cn/images/x.png';
       expect(preprocessMarkdownContent(input)).toBe(

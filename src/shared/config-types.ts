@@ -183,23 +183,15 @@ export const CODEX_SUBSCRIPTION_PROVIDER_ID = 'codex-sub';
 export const XAI_SUBSCRIPTION_PROVIDER_ID = 'xai-sub';
 export const XAI_SUBSCRIPTION_API_BASE_URL = 'https://api.x.ai/v1';
 
-/** 中国广电 Token 平台（宁夏广电）：机器码自动注册 + 余额计费的 LLM provider。
- *  LLM 走 Anthropic 原生协议，账务（注册/查余额/充值）走独立 REST 接口。 */
-export const NXGD_PROVIDER_ID = 'nxgd';
-export const NXGD_LLM_BASE_URL = 'https://ai-models.cloudwasu.cn';
-export const NXGD_BILLING_BASE_URL = 'https://nxgd.ai-models.cloudwasu.cn';
-
 export type BuiltinSubscriptionProviderId =
   | typeof SUBSCRIPTION_PROVIDER_ID
-  | typeof XAI_SUBSCRIPTION_PROVIDER_ID
-  | typeof NXGD_PROVIDER_ID;
+  | typeof XAI_SUBSCRIPTION_PROVIDER_ID;
 
 export function isBuiltinSubscriptionProviderId(
   providerId: string | null | undefined,
 ): providerId is BuiltinSubscriptionProviderId {
   return providerId === SUBSCRIPTION_PROVIDER_ID
-    || providerId === XAI_SUBSCRIPTION_PROVIDER_ID
-    || providerId === NXGD_PROVIDER_ID;
+    || providerId === XAI_SUBSCRIPTION_PROVIDER_ID;
 }
 
 type ProviderOrderable = {
@@ -379,8 +371,7 @@ export type ProviderExecution =
 export type SubscriptionAuthPolicy =
   | { kind: 'sdk-native' }
   | { kind: 'host-managed-oauth' }
-  | { kind: 'runtime-managed' }
-  | { kind: 'host-managed-auto-register' };
+  | { kind: 'runtime-managed' };
 
 /** Non-secret reference carried by builtin ProviderEnv for host-owned OAuth. */
 export type ManagedProviderCredential = {
@@ -517,6 +508,8 @@ export interface Project {
    * and the Agent, they shouldn't keep the App's one-shot onboarding flag.
    */
   sinoOnboardedAt?: string;
+  /** ISO timestamp: one-shot `kb` MCP preset migration has run for this Sino workspace. */
+  sinoKbMcpInitializedAt?: string;
 }
 
 export type ProjectPatch = Partial<Omit<Project, 'id'>>;
@@ -1363,46 +1356,6 @@ export function withManagedCodexProviderCatalog(
 }
 
 /**
- * Overlay auto-discovered nxgd (中国广电 Token 平台) models onto the
- * built-in provider. The preset ships with `models: []` so the Chat UI's
- * model selector stays empty until either (a) the user opens Settings →
- * Manage Models and runs a discovery manually, or (b) ConfigProvider has
- * mounted and successfully fetched the upstream model list from
- * `/api/nxgd/models`.
- *
- * - Empty / undefined runtime models → leave provider unchanged
- *   (preserves the user-customized empty list)
- * - Discovered models → replace provider.models (dedup by `model` id),
- *   also pin primaryModel to the first entry when the preset primary
- *   (`deepseek-v4-flash-0731`) isn't in the discovered list — keeps the
- *   selector pointing at a real, selectable id.
- *
- * Called BEFORE `mergePresetCustomModels` so user-added models override
- *   the auto-discovered defaults cleanly via the standard preset/custom
- *   merge path.
- */
-export function withNxgdDiscoveredModels(
-  providers: readonly Provider[],
-  discovered: readonly ModelEntity[] | undefined,
-): Provider[] {
-  if (!discovered || discovered.length === 0) return providers as Provider[];
-  return providers.map(provider => {
-    if (provider.id !== NXGD_PROVIDER_ID) return provider;
-    const seen = new Set<string>();
-    const merged: ModelEntity[] = [];
-    for (const m of [...provider.models, ...discovered]) {
-      if (seen.has(m.model)) continue;
-      seen.add(m.model);
-      merged.push(m);
-    }
-    const primaryModel = merged.some(m => m.model === provider.primaryModel)
-      ? provider.primaryModel
-      : (merged[0]?.model ?? provider.primaryModel);
-    return { ...provider, models: merged, primaryModel };
-  });
-}
-
-/**
  * Apply user additions/removals to bundled provider model catalogs.
  * Kept in shared because provider selection and Admin/CLI validation must
  * consume the same effective model set.
@@ -1451,36 +1404,6 @@ export function applyManagedCodexProviderReadiness(
 }
 
 export const PRESET_PROVIDERS: Provider[] = [
-  {
-    id: NXGD_PROVIDER_ID,
-    name: '广电 (云广智能)',
-    subtitle: '机器码自动注册 · 余额计费',
-    vendor: '宁夏广电',
-    cloudProvider: '广电云',
-    type: 'subscription',
-    subscriptionAuth: { kind: 'host-managed-auto-register' },
-    // primaryModel pin 上游真实 model id；models 留空由 Model Management Panel
-    // discovery 首次填充（不再用 ANTHROPIC_MODELS 占位误导用户）。
-    primaryModel: 'deepseek-v4-flash-0731',
-    isBuiltin: true,
-    enabled: true,
-    modelListUrl: `${NXGD_LLM_BASE_URL}/v1/models`,
-    config: {
-      baseUrl: NXGD_LLM_BASE_URL,
-      timeout: 60_000,
-    },
-    // nxgd 上游是广电自有 LLM (目前仅 deepseek-v4-flash-0731)，不接受 Claude id。
-    // 全 4 个 alias 折叠到单 model → `resolveSessionModelAliases` 检测到 collapsed table
-    // 会自动 redirect 到 Chat 里 user 实际选的 model，SDK subagent (Task/Explore/...)
-    // 跟着 user 选择走，而不是固定走 claude-fable-5。
-    modelAliases: {
-      fable: 'deepseek-v4-flash-0731',
-      opus: 'deepseek-v4-flash-0731',
-      sonnet: 'deepseek-v4-flash-0731',
-      haiku: 'deepseek-v4-flash-0731',
-    },
-    models: [],
-  },
   {
     id: 'anthropic-sub',
     name: 'Anthropic (订阅)',
@@ -2025,6 +1948,16 @@ export interface McpEnableError {
  */
 export const PRESET_MCP_SERVERS: McpServerDefinition[] = [
   {
+    id: 'kb',
+    name: '知识库',
+    description: '查询当前工作区挂载的资料库（知识库）',
+    type: 'stdio',
+    command: '__builtin__',
+    args: [],
+    isBuiltin: true,
+    isFree: true,
+  },
+  {
     id: 'playwright',
     name: 'Playwright 浏览器',
     description: '浏览器自动化能力，支持网页浏览、截图、表单填写等',
@@ -2187,11 +2120,6 @@ export const DEFAULT_CONFIG: AppConfig = {
     enabled: true,
     accelerator: 'CmdOrCtrl+Shift+M',
   },
-  // 新装默认仅启用 nxgd（云广智能）；其余 18 个预设供应商通过 Settings → 启用和排序对话框手动启用。
-  // 派生自 PRESET_PROVIDERS 而非硬编码 18 个 id，加新预设时自动包含，避免 drift。
-  disabledProviderIds: PRESET_PROVIDERS
-    .map(provider => provider.id)
-    .filter(id => id !== NXGD_PROVIDER_ID),
 };
 
 /** Default accelerator string for the global summon shortcut (PRD 0.2.16).

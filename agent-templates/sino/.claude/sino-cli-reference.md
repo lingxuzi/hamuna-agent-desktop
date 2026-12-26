@@ -40,23 +40,23 @@ hamuna ops remove <kind> --id <id>
 | `account` | `--platform` | 只有 `--display-name`。`loginState` 不在白名单——登录态的真值在浏览器 cookie 里，我说了不算 |
 | `clue` | `--platform`、`--comment-id` | `--origin`（`own` 缺省 / `benchmark`）、`--benchmark-id`（`origin=benchmark` 时必填）、`--source-url`、`--asset-id`、`--parent-comment-id`、`--author-uid`、`--author-name`、`--content` / `--content-file`、`--intent`、`--status`、`--note` |
 | `benchmark` | `--platform`、`--profile-url` | `--name`、`--why` / `--why-file`、`--evidence` / `--evidence-file`、`--source user\|agent`、`--tier role\|partner\|reference` |
-| `hit` | `--platform`、`--work-url`、`--benchmark-id` | `--title`、`--published-at`、`--likes`、`--saves`、`--comments`、`--deconstruction` / `--deconstruction-file`、`--copy-analysis` / `--copy-analysis-file`、`--style`、`--sampled-at`。天然键 `(platform, workUrl)`，重复扫同一条会合并刷新 |
+| `hit` | `--platform`、`--work-url`、`--benchmark-id` | `--title`、`--published-at`、`--likes`、`--saves`、`--comments`、`--deconstruction` / `--deconstruction-file`、`--copy-analysis` / `--copy-analysis-file`、`--style`、`--sampled-at`、`--content-type`（`image_text` / `video`）、`--cover-url`、`--image`（可重复，内页图链，只传 https URL 不落原图文件）、图文四块 `--cover-design` / `--page-design` / `--text-content` / `--why-it-works`（均支持对应 `-file`）、视频 `--shot`（可重复 JSON：`no/start/end/duration/shotSize/cameraMove/visual/voice`，取自 `video-storyboard` 的 `storyboard.csv`）与 `--voiceover` / `--voiceover-file`。天然键 `(platform, workUrl)`，重复扫同一条会合并刷新；`update hit` 不带 `--id` 时按 `(platform, workUrl)` 定位 |
 | `material` | `--path` | `--note` / `--note-file`、`--brief` / `--brief-file`。文件名从 `path` 末段推，`noteSource` 由写入门定，都不给传 |
 | `sku` | `--name` | `--image`（重复）、`--text`（重复）、`--text-files`（重复）。一个 SKU 挂多张图片和多段文本；图片路径全局只能属于一个 SKU |
-| `run` | `--goal` / `--goal-file`、`--sampled-at` | `--platform`、`--run-source`（JSON，每轮最多 5 条，缺 `url` 当场拒）、`--conclusion` / `--conclusion-file`、`--blocked-on` / `--blocked-on-file` |
+| `run` | `--goal` / `--goal-file`、`--sampled-at`、新建时 `--run-source` 至少 1 条 `"hotlist": true`（G173，Agent 新建必带；面板人操作不受约束） | `--platform`、`--run-source`（JSON，最多 5 条，缺 `url` 当场拒；热榜条目带 `"hotlist": true`）、`--conclusion` / `--conclusion-file`、`--blocked-on` / `--blocked-on-file` |
 
 **`ops add topic` 的 `--run-id` 实际是必填的。** 上表 `topic` 行把它列在「其余可写」里，
 那是 CLI 的字段表；store 和 CLI 的写入门都要求它指向一个真的存在的 run。没有可挂的轮次时
 先 `hamuna ops add run` 开一轮，别为了过门去编一个 id —— 指向不存在轮次的选题会被直接拒。
 
-**`ops add topic --selfcheck-file` 由我建题时必填**（人在面板建不需要）：五道硬门（可行性门 evidence 要写清「手里真能给什么」及来源）+ 差异化门的反常识四项（`counterintuitive`：`commonBelief` / `claim` / `evidence` / `boundary`）+ 同质取证 +
+**`ops add topic --selfcheck-file` 由我建题时必填**（人在面板建不需要）：五道硬门（需求门 evidence 要写清「谁 + 什么场景 + 卡在哪」与「这个选题解决了他什么问题」；可行性门 evidence 要写清「手里真能给什么」及来源）+ 差异化门的反常识四项（`counterintuitive`：`commonBelief` / `claim` / `evidence` / `boundary`）+ 同质取证 +
 自我批判四问落进 `ops/topics/<slug>.check.json`，先跑
 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic --file <path>` 过了再建；
 store 会再验一遍。见 `05-OPS.md`「自检门（G137）」。**置素材 `ready` 前**先写
 `ops/assets/<assetId>.plan.json` 的 `selfCheck.plan` / `selfCheck.ready` 并用 `selfcheck.mjs --stage plan|ready` 校验，
 store 在 Agent 首次置 `ready` 时会读 plan.json 验证。`selfCheck` 的分数、`checkedAt`、
-`platformSpec.checks` 只能来自当前这版稿子刚真跑完的一遍（去 AI 味门必须用 `Skill` 工具调
-`shuorenhua`，失败就停 `draft` 写 `fail`，不许手工改稿冒充）；上下文被压缩后不许凭记忆
+`platformSpec.checks` 只能来自当前这版稿子刚真跑完的一遍（去 AI 味门按 `ops-produce/references/liveness.md`
+重写并真自评五维分数，总分 ≥45 且活人感 ≥8，3 轮不过停 `draft` 写 `fail`）；上下文被压缩后不许凭记忆
 「补建」plan.json 或自检字段，先核对磁盘再在当前稿上重跑、写当前真实时间。
 
 长文本一律走文件版 flag（`--body-file` / `--content-file` / `--note-file` …）：中文多行塞进

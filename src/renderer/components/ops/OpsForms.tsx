@@ -27,7 +27,8 @@ import { useCloseLayer } from '@/hooks/useCloseLayer';
 import OverlayBackdrop from '@/components/OverlayBackdrop';
 import CustomSelect from '@/components/CustomSelect';
 import { toLocalDateTimeString } from '@/components/task-center/editors/controls';
-import { opsErrorMessage, opsUpsert } from './opsWrite';
+import { impressionsWord } from './opsFormat';
+import { opsDelete, opsErrorMessage, opsUpsert } from './opsWrite';
 
 interface DialogProps {
   workspace: string;
@@ -167,6 +168,7 @@ export function TopicForm({
   workspace,
   initial,
   runId,
+  freshRun,
   skus,
   onClose,
   onDone,
@@ -179,6 +181,11 @@ export function TopicForm({
    * 编辑态忽略它：一条选题属于哪一轮是当初那轮的判断，改标题不该顺手搬家。
    */
   runId?: string;
+  /**
+   * 新建前先开一轮新 run（台账入口「手动加选题」在确认上一轮已收尾 / 已删除后进来）。
+   * 轮次 `goal` 用选题标题，`sampledAt` 取提交时刻，新选题挂到这一轮下面。
+   */
+  freshRun?: boolean;
   skus: OpsSku[];
   onDone: (message: string) => void;
 }) {
@@ -199,7 +206,19 @@ export function TopicForm({
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmit({ phase: 'submitting' });
+    let createdRunId: string | null = null;
     try {
+      let targetRunId = runId;
+      if (!initial && freshRun) {
+        const created = await opsUpsert(workspace, {
+          kind: 'run',
+          goal: title.trim(),
+          sampledAt: new Date().toISOString(),
+          platform,
+        });
+        createdRunId = created.id;
+        targetRunId = created.id;
+      }
       await opsUpsert(workspace, {
         kind: 'topic',
         ...(initial ? { id: initial.id } : {}),
@@ -210,10 +229,18 @@ export function TopicForm({
         skuId: skuId || null,
         // 新建走默认值（idea / manual），编辑也不动这两个 —— 状态切换在
         // 列表行上做，来源由打这条选题的入口（热点 / 对标 / 手动）负责。
-        ...(!initial && runId ? { runId } : {}),
+        ...(!initial && targetRunId ? { runId: targetRunId } : {}),
       });
       onDone(initial ? t('ops.toast.topicSaved') : t('ops.toast.topicAdded'));
     } catch (err) {
+      // 选题没写进去就别把空轮次留在台账里；清理失败不盖掉原始报错。
+      if (createdRunId) {
+        try {
+          await opsDelete(workspace, 'run', createdRunId);
+        } catch {
+          // 空轮次可人工删除，原始写失败才是要展示给用户的原因。
+        }
+      }
       setSubmit({ phase: 'error', message: opsErrorMessage(err) });
     }
   };
@@ -426,6 +453,7 @@ export function AssetForm({
   initial,
   topics,
   defaultTopicId,
+  freshRun,
   onClose,
   onDone,
 }: DialogProps & {
@@ -438,6 +466,8 @@ export function AssetForm({
    * 编辑态忽略它，否则「改素材」会被悄悄搬到另一条选题名下。
    */
   defaultTopicId?: string;
+  /** 同 `TopicForm.freshRun`：新建前先开一轮新 run。 */
+  freshRun?: boolean;
   onDone: (message: string) => void;
 }) {
   const { t } = useTranslation('chat');
@@ -456,7 +486,17 @@ export function AssetForm({
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmit({ phase: 'submitting' });
+    let createdRunId: string | null = null;
     try {
+      if (!initial && freshRun) {
+        const created = await opsUpsert(workspace, {
+          kind: 'run',
+          goal: title.trim(),
+          sampledAt: new Date().toISOString(),
+          platform,
+        });
+        createdRunId = created.id;
+      }
       await opsUpsert(workspace, {
         kind: 'asset',
         ...(initial ? { id: initial.id } : {}),
@@ -471,6 +511,13 @@ export function AssetForm({
       });
       onDone(initial ? t('ops.toast.assetSaved') : t('ops.toast.assetAdded'));
     } catch (err) {
+      if (createdRunId) {
+        try {
+          await opsDelete(workspace, 'run', createdRunId);
+        } catch {
+          // 空轮次可人工删除，原始写失败才是要展示给用户的原因。
+        }
+      }
       setSubmit({ phase: 'error', message: opsErrorMessage(err) });
     }
   };
@@ -566,6 +613,7 @@ export function ReviewForm({
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' });
 
   const canSubmit = assetId !== '' && submit.phase !== 'submitting';
+  const selectedPlatform = assets.find((a) => a.id === assetId)?.platform;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -611,7 +659,7 @@ export function ReviewForm({
         )}
       </Field>
       <div className="ops-form-grid">
-        <Field label={t('ops.form.review.impressions')}>
+        <Field label={impressionsWord(t, selectedPlatform)}>
           <input
             className="ops-input"
             inputMode="numeric"
@@ -620,7 +668,13 @@ export function ReviewForm({
             placeholder={t('ops.form.review.impressionsPh')}
           />
         </Field>
-        <Field label={t('ops.form.review.views')}>
+        <Field
+          label={
+            selectedPlatform === 'xiaohongshu'
+              ? t('ops.form.review.viewsXhs')
+              : t('ops.form.review.views')
+          }
+        >
           <input className="ops-input" inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value)} />
         </Field>
         <Field label={t('ops.form.review.likes')}>

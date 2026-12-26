@@ -299,7 +299,7 @@ function pythonVersionOfDirName(name: string): number {
  * under `%APPDATA%\Roaming\Python`, never under the installer's own
  * `%LOCALAPPDATA%\Programs\Python`. Ranking the interpreter's own Scripts
  * dir first would prefer a *non*-`--user` uv (unpinned, possibly 0.12.x,
- * whose `uvx --from` parsing silently breaks the multimedia-creator MCP)
+ * whose `uvx --from` parsing breaks `uv tool run --from <pkg>` MCP spawns)
  * over the pin the installer deliberately applied.
  *
  * Within a single root the newest version wins. Enumerating at all
@@ -343,8 +343,7 @@ function enumeratePythonScriptsDirs(roots: string[]): string[] {
  *
  * Serves both binary names: pip's `uv` distribution installs `uv.exe`
  * and `uvx.exe` side by side, and MCP entries use either spelling
- * (`uv tool run --from ...` for the bundled multimedia-creator server,
- * `uvx <pkg>` for ad-hoc ones). `uvx.exe` is used as the presence probe
+ * (`uv tool run --from ...` or `uvx <pkg>`). `uvx.exe` is used as the presence probe
  * for the whole install, which is sound because the two always ship
  * together from the same wheel.
  *
@@ -387,10 +386,10 @@ export function findPipInstalledUvxScriptsDir(): string | null {
 }
 
 /**
- * Default arch for resolving bundled darwin runtime dirs. We default to the
+ * Default arch for resolving bundled darwin runtime dirs. Defaults to the
  * current process arch so callers don't have to plumb it everywhere; the
  * Sidecar's MCP spawn path also probes the other arch for rosetta / universal
- * binary launches (see `getBundledAgnesMcpBinDirs` below).
+ * binary launches.
  */
 export function defaultBundledArch(): 'arm64' | 'x64' {
   return process.arch === 'arm64' ? 'arm64' : 'x64';
@@ -410,37 +409,6 @@ export function defaultBundledArch(): 'arm64' | 'x64' {
 export function getBundledPythonBinDir(arch: 'arm64' | 'x64' = defaultBundledArch()): string | null {
   if (process.platform !== 'darwin') return null;
   return getBundledResourcePath(`python-${arch}/bin`);
-}
-
-/**
- * Get the absolute path to the bundled agnes-video-25-mcp wheel's bin dir
- * (where pip's console_scripts entry point `agnes-video-25-mcp` lives) for
- * a given darwin arch. Prepending this to PATH lets the MCP server spawn
- * `command: "agnes-video-25-mcp"` (bare) without writing a wrapper script
- * (user 拍板: ship pip install --target 产物, 不写 wrapper).
- *
- * Returns null on non-macOS or when the staging dir is missing.
- */
-export function getBundledAgnesMcpBinDir(arch: 'arm64' | 'x64' = defaultBundledArch()): string | null {
-  if (process.platform !== 'darwin') return null;
-  return getBundledResourcePath(`hosted-mcps/agnes-video-25-mcp-${arch}/bin`);
-}
-
-/**
- * Return both arm64 and x64 bundled darwin bin dirs (whichever are present
- * on disk) so the MCP spawn path can prepend both — covers rosetta launches
- * and matches build_macos.sh 双 arch ship 策略 (两个 arch 都 ship).
- *
- * Returns an empty array on non-macOS or when nothing is bundled.
- */
-export function getBundledAgnesMcpBinDirs(): string[] {
-  if (process.platform !== 'darwin') return [];
-  const out: string[] = [];
-  for (const arch of ['arm64', 'x64'] as const) {
-    const dir = getBundledAgnesMcpBinDir(arch);
-    if (dir) out.push(dir);
-  }
-  return out;
 }
 
 /**

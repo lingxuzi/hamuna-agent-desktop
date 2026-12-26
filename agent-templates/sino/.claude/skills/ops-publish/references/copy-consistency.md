@@ -1,8 +1,7 @@
 # 文案基稿：一个来源，两处取字
 
-> **方法论来源**：本项目自定，没有搬 Easel 等上游全文。规则来自 shuorenhua v2.8.0
-> （github.com/MrGeDiao/shuorenhua，随包在 `bundled-skills/shuorenhua/`，
-> 同 `ops-produce/references/ai-flavor-gate.md` 第一层）。
+> **方法论来源**：本项目自定，没有搬 Easel 等上游全文。文风规则见
+> `ops-produce/references/liveness.md` 与 `ops-produce/references/ai-flavor-gate.md`（自 G163 起不调用外部改稿 skill）。
 > 字节口径取自抖音创作者中心发布页实测（`0/20` 角标、`0 / 1000` 角标）。
 
 > **要解决的问题**：上传到平台的标题 / 正文和我说「发出去的」不是同一段字。
@@ -11,7 +10,7 @@
 
 ## 唯一来源
 
-`ops/assets/<assetId>.copy.md`（标题逐字取 `ops-topic` 定稿并过完 `shuorenhua` 的 `topic.title`，不另拟、不改；正文 / 话题 / 口播由 `ops-produce` 出内容前定下来并过完 `shuorenhua` 写下；发布时只逐字取，不再送 `shuorenhua`、不改字）。结构固定：
+`ops/assets/<assetId>.copy.md`（标题逐字取 `ops-topic` 按 `liveness.md` 定稿的 `topic.title`，不另拟、不改；正文 / 话题 / 口播由 `ops-produce` 出内容前按 `liveness.md` 定下来并过五维自评写下；发布时只逐字取，不再改写、不改字）。结构固定：
 
 ```markdown
 # 文案基稿 · asset-1a2b3c4d
@@ -53,8 +52,8 @@
   `copy.md` 里写的「一句话标题」按字数算没问题，进了框就是截断。
 - 描述框 `0 / 1000` 同口径。话题实体也算字数。
 - 所以：**在 `copy.md` 里先把标题压到按角标算安全的长度**（抖音 ~6 个汉字以内，带数字 / 标点
-  更短），填框时读角标 `0/20` 复核。必须改标题时回 `ops-topic` 改 `topic.title`（重过 `shuorenhua`）
-  并同步 `copy.md`；正文 / 话题超了回 `ops-produce` 改 `copy.md` 并重过 `shuorenhua`。
+  更短），填框时读角标 `0/20` 复核。必须改标题时回 `ops-topic` 改 `topic.title`（重过活人感规则）
+  并同步 `copy.md`；正文 / 话题超了回 `ops-produce` 改 `copy.md` 并按 `liveness.md` 重过活人感与自评。
   不要在这里现场改 —— 现场改的字 `copy.md` 没有，下一轮复核不了。
 
 ## 谁写给谁读
@@ -67,7 +66,5 @@
 | 平台描述框 | `## 正文` + `## 话题` | 不能改字 |
 | 平台扩展信息区（BGM / 热点 / 位置） | `## 发布设置` | 风格 / 搜索词 / 地点不能改；曲目在同风格的曲库里挑，热词按当天热榜现搜 |
 
-**口播是唯一允许「同一内容的另一种写法」的地方**：写出来自然、念出来拗口的句子
-（长定语、「的」字连串、书面缩略），要改成口语版本。口播稿单独放在 `copy.md` 的
-`## 口播` 节，**也要过 `shuorenhua`**（指令写明「这是要念出来的口播稿，按短句改写」）。
+**口播稿单独放在 `copy.md` 的 `## 口播` 节，按 `ops-produce/references/liveness.md` §三与「清单 A. 口播」写成能直接念的短句**（去长定语、「的」字连串、书面连接词，允许省略主语与自然语气词），同样过五维自评（活人感 ≥8）。
 写出来和念出来的差异是内容创作，不是不一致；复盘的「说完播」靠的是口播稿。

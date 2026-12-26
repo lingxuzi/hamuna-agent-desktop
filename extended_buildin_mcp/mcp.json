@@ -17,7 +17,7 @@
       "name": "手机运营控制",
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@mobilenext/mobile-mcp@latest"],
+      "args": ["-y", "@mobilenext/mobile-mcp@1.0.23"],
       "description": "手机运营控制, 控制你的手机完成自动化任务",
       "hidesDefaultArgs": true,
       "enabled": true

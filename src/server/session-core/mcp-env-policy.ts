@@ -112,9 +112,9 @@ export function buildMcpSubprocessEnv(
   }
 
   // Seed PATH from the parent Sidecar's environment. MCP stdio subprocesses
-  // need PATH to resolve bare `command` strings (e.g. `agnes-video-25-mcp`
-  // shipped under `src-tauri/resources/hosted-mcps/agnes-video-25-mcp-<arch>/bin`,
-  // or any system tool a server entry assumes is on PATH).
+  // need PATH to resolve bare `command` strings (e.g. bundled Python or
+  // `uvx`/`node` shipped under `src-tauri/resources/`), or any system tool a
+  // server entry assumes is on PATH).
   //
   // Without this, every MCP subprocess would get `env.PATH = undefined` —
   // previously the policy only forwarded proxy + NO_PROXY (intentional:

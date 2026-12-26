@@ -4,8 +4,7 @@
  * Widgets render in a sandboxed iframe whose CSP is `img-src data: https:
  * hamuna:` and `media-src data: https: hamuna:` (widgetSandboxHtml.ts). An
  * AI-generated widget that embeds a LOCAL file path (e.g.
- * `/home/…/outputs/videos/xxx.mp4` or `…/images/agnes-media-*.png`, which
- * multimedia-creator / agnes-image / agnes-video return as `local_paths`)
+ * `/home/…/outputs/videos/xxx.mp4`, returned by media tools as `local_paths`)
  * renders broken otherwise: the sandbox has an opaque origin and can't read
  * local files.
  *

@@ -153,12 +153,12 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 
 | 动作 | 必须交什么 | 服务端校验 |
 |---|---|---|
-| Agent `hamuna ops add topic` 新建选题 | `--selfcheck-file ops/topics/<slug>.check.json`：五道硬门 verdict + evidence（可行性门 evidence 要写清「手里真能给什么」及来源）、差异化门反常识四项 `counterintuitive`（`commonBelief` / `claim` / `evidence` / `boundary` 非空，无依据的反转拦）、同质取证 `similarity`（`queries` 非空、`platforms` 含目标平台 + `"web"`、`samples` 每个列出的平台至少一条 http(s) 结果链接，每条带对应的 `title` / `copy` / `commentFeedback`、`verdict` `unique\|adaptable\|block`、`searchedAt`）、自我批判四问 `selfCritique`（`failure` / `whyOthers` / `downside` / `angleDurability` 非空）；`stage: "topic"`、`verdict: "pass"`、`checkedAt` 带时区且不超前 5 分钟、`rounds` 可选 1–3 | 文件存在 + 与 `selfcheck.mjs --stage topic` 同一套规则全过才建 |
+| Agent `hamuna ops add topic` 新建选题 | `--selfcheck-file ops/topics/<slug>.check.json`：五道硬门 verdict + evidence（需求门 evidence 要写清「谁 + 什么场景 + 卡在哪」与「这个选题解决了他什么问题」；可行性门 evidence 要写清「手里真能给什么」及来源）、差异化门反常识四项 `counterintuitive`（`commonBelief` / `claim` / `evidence` / `boundary` 非空，无依据的反转拦）、同质取证 `similarity`（`queries` 非空、`platforms` 含目标平台 + `"web"`、`samples` 每个列出的平台至少一条 http(s) 结果链接，每条带对应的 `title` / `copy` / `commentFeedback`、`verdict` `unique\|adaptable\|block`、`searchedAt`）、自我批判四问 `selfCritique`（`failure` / `whyOthers` / `downside` / `angleDurability` 非空）；`stage: "topic"`、`verdict: "pass"`、`checkedAt` 带时区且不超前 5 分钟、`rounds` 可选 1–3 | 文件存在 + 与 `selfcheck.mjs --stage topic` 同一套规则全过才建 |
 | Agent 首次把素材置 `ready`（`draft → ready`） | `ops/assets/<assetId>.plan.json` envelope 齐全（`version: 1` / `assetId` / `topicId` / `steps` 对象）+ `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含平台规格二值项 `platformSpec`）全 `pass`；`plan.checkedAt ≤ confirmedAt`、`ready.checkedAt ≥ plan.checkedAt`、`ready.checkedAt` 距今 ≤24h、所有 `checkedAt` 带时区且不超前 5 分钟 | store 读 plan.json 校验，不过直接拒 |
 
 - 提前自检跑 `node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic|plan|ready --file <json>`
   （0 放行 / 7 拦 / 2 用法错；stdout 只有 JSON，`problems` 逐条改）。
-- **去 AI 味门只能用 `Skill` 工具真跑 `shuorenhua`**（`{"skill": "shuorenhua"}`；它是 skill 目录，没有 CLI，不要用 Bash / python 找可执行文件）。`Skill` 工具失败 / 不可用就停在 `draft` 写 `verdict: "fail"` 报原始错误，**不许手工改稿冒充 shuorenhua 定稿**、不许把分数写成过线。五维里的「活人感」（`scores[3]`）单项 ≥8，判据与八条红线见 `ops-produce/references/ai-flavor-gate.md`「活人感层（G151）」。
+- **去 AI 味门按 `ops-produce/references/liveness.md` 的活人感规则直接重写草稿，并给当前这版稿真自评五维分数**（自 G163 起不调 `Skill` 工具改稿）。`selfCheck` 里只能写刚自评这一版的真实分数，没过线不许把分数写成过线。五维总分 ≥45 且「活人感」（`scores[3]`）单项 ≥8，判据与八条红线见 `ops-produce/references/ai-flavor-gate.md`「活人感层」；3 轮还不过停在 `draft` 写 `verdict: "fail"`。
 - **时间不许编**：`checkedAt` 写真实检查时刻（带时区），拿计划时间顶替或改时间糊过去都会被时间规则抓到（超前 5 分钟 / 顺序倒置 / 超过 24 小时）。
 - **上下文压缩 / 换会话接手后，磁盘是唯一事实源**：先看 `ops/assets/` 下的 `copy.md` / `plan.json` 在不在。文件不在 = 从没写过，不许凭记忆「补建」plan.json 或凭记忆把上一轮的 `selfCheck` 字段（分数 / `checkedAt` / `platformSpec`）填回来；上一轮声称跑过的自检要在当前稿上真重跑。脚本只验形状 / 阈值 / 时间顺序，验不了「真的跑过」——没出图就不能在 ready 的 `platformSpec` 里填图片数。
 - **过了之后改字段不重验**（选题状态流转、已 ready 后编辑），但改文案 / 成品要自己重跑对应阶段并重写结论，否则旧结论不再代表这一版。
@@ -209,8 +209,8 @@ hamuna ops add clue --platform xiaohongshu --comment-id "c-abc123" \
 
 - `--intent` 只能是 `price`（问价格）/ `where`（问在哪买）/ `howto`（问怎么用）/
   `topic`（想看这个题材）/ `other`。判不出就 `other` —— 猜一个具体的会把后面的统计带歪。
-  **`topic` 只作复盘记录，不是选题输入** —— 评论不进选题（自己作品的评论用于复盘沉淀，
-  对标号作品的评论只用于找获客线索）。
+  **`topic` 可作需求证据 / `comment_demand_insight` 候选**（对标 / 公开作品的公开评论，以及自己作品评论区反复出现的具体问题，须具体摘录 +
+  评论链接或 id + 取数时刻 + 至少两条不同评论者 + 意图类型）；评论不拿做爆款归因、不进 `rules`；自己作品评论默认只用于复盘沉淀。
 - `--status` 只能是 `new` / `qualified` / `archived`。**线索离开 `new` 这一步归人**：
   `qualified`（值得跟进）和 `archived`（处理完了）都是对人的注意力下的判断，我不替人标 ——
   连这条线索是不是需求我都还不知道。store 会拒 Agent 写这两个值；我采到线索就停在 `new`，
@@ -288,13 +288,15 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
   **唯一例外是自己账号刚发布的那一条作品**：发布后要走完整消费 + 点赞 + 收藏 + 留一条
   评论钩子（见下面「自己刚发布的作品」与 `ops-publish` 第 9 步）。对标号的作品、自己更早的
   作品都不在这条例外里。
-- **对标号作品下的公开评论可以读，只有一种用途：找意向客户。**
-  说「多少钱 / 在哪买」的人是真有意向的客户，进获客清单（`origin: benchmark`，只留 3 天，
-  判据见 `ops-review`「自动抓评论」）。说「想看 X / 怎么做的」的留言也不进选题。
+- **对标 / 公开作品的公开评论可以读，用途两种**：
+  1. 找意向客户：说「多少钱 / 在哪买」的人进获客清单（`origin: benchmark`，只留 3 天，判据见 `ops-review`「自动抓评论」）。
+  2. 需求证据 / `comment_demand_insight` 候选：说「想看 X / 怎么做的」等留言须有具体评论摘录 +
+     评论链接或 id + 取数时刻 + 至少两条不同评论者 + 意图类型，才能进选题需求证据或候选
+     （自己作品评论区反复出现的具体问题同样可摘录）；不拿留言反推「什么内容会爆」。
   别的用途（看热闹、抄别人的评论区管理、跟人对上话、拿留言反推「什么内容会爆」）都不算。
+  评论正文不做内容拆解、不进 `rules`；自己作品下的评论和互动数据默认只用于复盘沉淀。
   **读哪几条作品的评论区**：该号最近 windowDays 天（面板设置，不写死天数）按点赞相对倍数（点赞 ÷ 点赞中位数）排前 `benchmarkWorks` 条，
-  不是发布倒序最新的那几条。**评论文字进 `clues`，不进 `rules` / `topics`** —— 问价的人和点赞的人
-  是两拨人，拿线索反推「什么内容会爆」会把结论带歪。自己作品下的评论和互动数据只用于复盘沉淀。
+  不是发布倒序最新的那几条。
 - **平台范围按登录态定。** 只对 `loginState === 'success'` 的平台采集；抖音 / 小红书能
   走完整三步，其余平台读不到就如实报「没采到」，不许用空名单冒充「没人问价」。
 - **永远不发一个字。** 看到有人问价也一样，把线索记下来交给人。
@@ -373,6 +375,12 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 删除 SKU 只删分组。同一条图片路径全局只能属于一个 SKU。选题用 `skuId` 指向要宣传的
 SKU；SKU 删除时台账会清空所有指向它的 `skuId`。
 
+**商品卡的固定字段**就写在 SKU 的 `texts` 里，每条以固定前缀开头：`价格：` / `卖点：` /
+`适合人群：` / `规格：` / `不能说的话：`。`images` 只放 `ops/materials/` 里的真实照片，
+不知道的字段留空不编。店铺卡（探店用）不是 SKU，落 `ops/library/shop-cards/<slug>.md`；
+拆解碎片与生成记录收藏落 `ops/library/fragments/` 与 `ops/library/collected/`——格式见
+`ops-intake/references/library-parts.md`。
+
 ### 物料描述 `note`
 
 台账里每个物料文件一条记录，天然键是 `path`，核心是 `note`（这个文件是什么）。
@@ -399,7 +407,8 @@ SKU；SKU 删除时台账会清空所有指向它的 `skuId`。
 |---|---|
 | `hotness` | 参考内容的**播放量**。没有可比参考就**不传**，别填 0——0 会被当成"播放量为零"。**热榜上的热度值（平台算法分）不是播放量，也不许填。** |
 | `progress` | 0–100 的整数。每次改素材更新一次，不跳着涨。 |
-| `impressions` | 曝光量：平台把这条推出去多少次。平台不给就**不传** —— 拿播放量顶替会算出 100% 点击率。 |
+| `impressions` | 曝光量：平台把这条推出去多少次（小红书叫「曝光数」= `imp_count`）。平台不给就**不传** —— 拿播放量/观看数顶替会算出 100% 点击率。 |
+| `views` | 小红书叫「观看数」= `read_count`（不是播放量）；抖音等叫「播放量」。平台字段以 `ops-review/references/platform-metrics.md` 为准，数值只从接口 JSON 取。 |
 | `completionRate` | 0–1 的小数（41% 写 `0.41`，不是 `41`）。平台不给就**不传**。 |
 | `confidence` | 0–1。凭一条样本写的规则给 0.3 以下，别硬写 0.9。 |
 | `sampledCount` | 这条结论基于**多少个样本**（整数）。`confidence` 的分母——不写就等于没有分母。 |

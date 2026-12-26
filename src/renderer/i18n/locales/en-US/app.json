@@ -210,6 +210,9 @@
     "reload": "Reload",
     "editSource": "Edit source",
     "openExternal": "Open in browser",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "muteFailed": "Could not change mute: {{message}}",
     "close": "Close browser",
     "newTab": "New tab",
     "closeTab": "Close tab",
@@ -962,65 +965,6 @@
     "deleteTitle": "Delete conversation",
     "deleteMessage": "Delete \"{{title}}\"? This cannot be undone."
   },
-  "wizard": {
-    "pill": "China Radio/TV (Cloud Broad Intelligence) is ready",
-    "pillCta": "Pick your first model",
-    "laterCta": "Maybe later",
-    "step1": {
-      "title": "Your AI assistant is ready",
-      "body": "Your machine code has registered a China Radio/TV account automatically — no password needed. Walk through these 5 steps and start chatting.",
-      "cta": "Get started"
-    },
-    "step2": {
-      "title": "Pick your first model",
-      "body": "We'll start with this model — Chinese-friendly and fast, great for most daily tasks.",
-      "modelBadge": "Chinese-friendly · speed-first",
-      "loading": "Loading available models…",
-      "cta": "Use this model",
-      "errorRetry": "Retry",
-      "errorRateLimited": {
-        "title": "Upstream rate-limited",
-        "body": "Please retry in {{seconds}} seconds"
-      },
-      "errorNetwork": {
-        "title": "Failed to fetch latest model list",
-        "body": "{{message}}"
-      },
-      "warningStale": {
-        "title": "Data may be stale",
-        "body": "Last updated {{age}} seconds ago, still usable"
-      }
-    },
-    "step3": {
-      "title": "Check your balance",
-      "body": "You pay per token. We'll pop up a reminder when your balance drops below ¥5.",
-      "registered": "Account ready",
-      "loading": "Setting up account…",
-      "cta": "Continue"
-    },
-    "step4": {
-      "title": "Top up now?",
-      "body": "Skip if you want to start chatting — we'll remind you when balance drops below ¥5.",
-      "options": {
-        "30": "¥30",
-        "100": "¥100",
-        "none": "Skip",
-        "custom": "Custom"
-      },
-      "customHint": "Amount",
-      "customPlaceholder": "0.1 - 5000",
-      "cta": "Pay now",
-      "ctaLoading": "Redirecting…",
-      "ctaSkip": "Skip",
-      "errorFallback": "Couldn't open the payment site. Please try again."
-    },
-    "step5": {
-      "title": "Ready to chat",
-      "body": "Model and balance are set. New chats will use the model you just picked.",
-      "cta": "Open Chat",
-      "meta": "You can adjust the model and balance later in Settings → China Radio/TV."
-    }
-  },
   "marketplace": {
     "title": "MiniApp Marketplace",
     "subtitle": "Discover and install MiniApps.",
@@ -1076,6 +1020,9 @@
   "collectorBoard": {
     "title": "Collectors",
     "collapse": "Collapse",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "muted": "Muted",
     "emptyList": "No background collection running yet. One appears here when a scheduled task needs to read a ranking.",
     "emptyStage": "Pick a session on the left to see its page",
     "unnamed": "Untitled",

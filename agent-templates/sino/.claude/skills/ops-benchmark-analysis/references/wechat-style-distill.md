@@ -132,7 +132,7 @@ node .claude/skills/ops-produce/references/wechat_html.mjs ops/assets/<id>.copy.
   --preview ops/assets/<id>/wechat-preview.html
 ```
 
-`--theme` 仍可指定底版（`preset` / `blue` / `warm`），`--style` 的 token 覆盖叠在底版之上。生成后照常跑 `wechat_layout_audit.cjs` 体检（`wechat-mp-article.md` §4.1）。排版档案只是参数；正文仍逐字来自过完 `shuorenhua` 的 `copy.md`。
+`--theme` 仍可指定底版（`preset` / `blue` / `warm`），`--style` 的 token 覆盖叠在底版之上。生成后照常跑 `wechat_layout_audit.cjs` 体检（`wechat-mp-article.md` §4.1）。排版档案只是参数；正文仍逐字来自按 `liveness.md` 过完活人感与去 AI 味门的 `copy.md`。
 
 6. 升格（只有用户明确说「以后就用这个主题」时才做）：
 

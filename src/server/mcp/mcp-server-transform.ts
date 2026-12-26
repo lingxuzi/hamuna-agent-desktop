@@ -8,8 +8,8 @@
  *  - `npx` → system npx → bundled Node.js npx → bun x (via `resolveNpxMcpInvocation`)
  *  - env assembly (proxy + NO_PROXY enforcement via `buildMcpSubprocessEnv`)
  *  - `uvx` PATH injection on Windows (last-resort probe for pip-installed uvx)
- *  - macOS bundled Python + agnes-video-25-mcp PATH injection (DMG has no install-time hook;
- *    build-time staging under `src-tauri/resources/{python,hosted-mcps/agnes-video-25-mcp}-<arch>/`)
+ *  - macOS bundled Python PATH injection (DMG has no install-time hook;
+ *    build-time staging under `src-tauri/resources/python-<arch>/`)
  *  - Playwright `--isolated` arg → `--storage-state=<userdir>/browser-storage-state.json`
  *
  * `__builtin__` (in-process) is intentionally NOT routed through this helper —
@@ -46,7 +46,6 @@ import { getHamunaAgentUserDir } from '../utils/project-user-config-sync';
 import { getShellPath } from '../utils/shell';
 import {
   findPipInstalledUvxScriptsDir,
-  getBundledAgnesMcpBinDirs,
   getBundledCusePath,
   getBundledPythonBinDir,
 } from '../utils/runtime';
@@ -168,12 +167,9 @@ export async function transformMcpServerForSpawn(
   // spawned* processes — so a Sidecar started before the registry write
   // still has a PATH without the Scripts dir.
   //
-  // Both spellings must be probed. `uvx` is the documented way to run a
-  // Python-hosted MCP, but the bundled `multimedia-creator` MCP (see
-  // extended_buildin_mcp/mcp.json) declares `"command": "uv"` with
-  // `tool run --from ...` — gating on `uvx` alone left that server with a
-  // bare `uv` that no PATH entry resolves, and it failed the enable-time
-  // handshake with spawn ENOENT ("命令 uv 未找到").
+  // Both spellings must be probed: MCP entries may declare either `uvx` or
+  // `uv` with `tool run --from ...`; gating on `uvx` alone leaves a bare
+  // `uv` unresolved (spawn ENOENT).
   //
   // macOS/Linux rely on Homebrew / system uv being on PATH.
   if (command === 'uv' || command === 'uvx') {
@@ -184,14 +180,10 @@ export async function transformMcpServerForSpawn(
     }
   }
 
-  // macOS: prepend bundled Python + agnes-video-25-mcp bin dirs to PATH.
+  // macOS: prepend bundled Python bin dirs to PATH.
   // DMG 没有 install-time hook, build-time staging 把 python-build-standalone
   // + uv (pip install --target) 产物打进 Contents/Resources/. MCP subprocess
-  // 通过 PATH 查找 `agnes-video-25-mcp` (用户拍板 mcp.json 维持 bare `command`).
-  //
-  // 注入两条路径:
-  //   - python-<arch>/bin            → `python` / `python3`, `pip` (transitively uv via `python -m uv`)
-  //   - hosted-mcps/agnes-video-25-mcp-<arch>/bin → `agnes-video-25-mcp` console script
+  // 通过 PATH 查找 `python` / `python3` / `pip` (transitively uv via `python -m uv`).
   //
   // arch 注入两个 (arm64 + x64) 而非 process.arch 一个, 覆盖 rosetta / universal
   // 二进制启动场景; 与 build_macos.sh 双 arch ship 策略对齐. 不存在的路径
@@ -209,7 +201,6 @@ export async function transformMcpServerForSpawn(
       const pyDir = getBundledPythonBinDir(arch);
       if (pyDir) prepend.push(pyDir);
     }
-    prepend.push(...getBundledAgnesMcpBinDirs());
     if (prepend.length > 0) {
       env[pathKey] = `${prepend.join(delimiter)}${delimiter}${env[pathKey]}`;
     }

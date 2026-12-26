@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
-# Sign Python runtime + uv + agnes-video-25-mcp wheel Mach-O binaries with
-# our Apple Developer ID + hardened runtime + entitlements. mirrors
-# build_macos.sh 的签名循环 (line 412-449, sharp + vendor + node + claude),
-# 但覆盖 python-build-standalone + uv site-packages + hosted-mcps wheel 三组.
+# Sign Python runtime + uv Mach-O binaries with our Apple Developer ID +
+# hardened runtime + entitlements. mirrors build_macos.sh 的签名循环
+# (line 412-449, sharp + vendor + node + claude), 但覆盖
+# python-build-standalone + uv site-packages 两组.
 #
 # Why every Mach-O needs signing:
 #   - Apple notarization 要求 bundle 内每个 native binary 都 hardened runtime
 #     签名, 否则 notarytool 报 "The binary is not signed with a valid
 #     Developer ID" 拒收.
-#   - mach-o zipimport 形式 (agnes CLI bin) 也算 native binary.
 #   - lib-dynload/*.so 是动态加载的, 也走公证.
 #
-# Why entitlements on python3 + agnes bin (not on uv / .so):
-#   - python3 + agnes bin 是 entry point, 需要 JIT / dynamic linker
-#     与主 app TCC 权限一致 (Screen Recording / Accessibility / AppleEvents).
-#     sub-process 继承主 app 签名 → TCC 权限共享.
+# Why entitlements on python3 (not on uv / .so):
+#   - python3 是 entry point, 需要 JIT / dynamic linker 与主 app TCC 权限
+#     一致 (Screen Recording / Accessibility / AppleEvents). sub-process 继承
+#     主 app 签名 → TCC 权限共享.
 #   - uv 是 maturin-Rust 静态 binary, 不需要 JIT entitlement.
 #   - lib-dynload/*.so 由 entry point 加载时继承其 entitlement, 不单独签.
 #
@@ -51,12 +50,9 @@ if [ ! -f "$ENTITLEMENTS" ]; then
 fi
 
 PYTHON_DIR="${PROJECT_DIR}/src-tauri/resources/python-${ARCH}"
-AGNES_DIR="${PROJECT_DIR}/src-tauri/resources/hosted-mcps/agnes-video-25-mcp-${ARCH}"
 
 PY_ENTRY="${PYTHON_DIR}/bin/python3"
 PY_DYNLOAD_DIR="${PYTHON_DIR}/lib/python3.12/lib-dynload"
-AGNES_CLI="${AGNES_DIR}/bin/agnes-video-25-mcp"
-AGNES_SO_DIR="${AGNES_DIR}/lib/python3.12/site-packages"
 
 sign_with_entitlements() {
     local BINARY="$1"
@@ -126,24 +122,6 @@ if [ -d "$UV_BIN_DIR" ]; then
     else
         echo "    ${SIGNED} uv binary signed"
     fi
-fi
-
-# ---- agnes CLI entry (needs entitlements, same reason as python3) ----
-echo ">>> agnes CLI entry"
-sign_with_entitlements "$AGNES_CLI"
-
-# ---- agnes wheel .so (no entitlements, loaded by CLI bin) ----
-if [ -d "$AGNES_SO_DIR" ]; then
-    echo ">>> agnes wheel .so"
-    SIGNED=0
-    while IFS= read -r so_file; do
-        if sign_no_entitlements "$so_file"; then
-            SIGNED=$((SIGNED + 1))
-        fi
-    done < <(find "$AGNES_SO_DIR" -type f -name "*.so" 2>/dev/null)
-    echo "    ${SIGNED} .so signed"
-else
-    echo "    warning: ${AGNES_SO_DIR} not found, skip"
 fi
 
 echo ">>> [sign_python_runtime] done"

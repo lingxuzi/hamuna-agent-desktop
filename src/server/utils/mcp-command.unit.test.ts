@@ -119,6 +119,30 @@ describe('resolveNpxMcpInvocation', () => {
     expect(invocation.args).toEqual(['-y', 'package-name']);
   });
 
+  it('pins legacy @latest builtin preset specs when pinPresetPackages is true', () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin');
+    vi.mocked(findExistingPath).mockReturnValue('/usr/local/bin/npx');
+
+    const invocation = resolveNpxMcpInvocation(
+      ['-y', '@mobilenext/mobile-mcp@latest'],
+      { pinPresetPackages: true },
+    );
+
+    expect(invocation.args).toEqual(['-y', '@mobilenext/mobile-mcp@1.0.23']);
+  });
+
+  it('leaves non-preset specs untouched even with pinPresetPackages', () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin');
+    vi.mocked(findExistingPath).mockReturnValue('/usr/local/bin/npx');
+
+    const invocation = resolveNpxMcpInvocation(
+      ['-y', 'user-package@latest'],
+      { pinPresetPackages: true },
+    );
+
+    expect(invocation.args).toEqual(['-y', 'user-package@latest']);
+  });
+
   it('does not double-add -y when caller passed --yes (long form)', () => {
     // npm <7 / explicit long form should be treated equivalently to -y so we
     // don't produce `npx -y --yes <pkg>` argv noise.

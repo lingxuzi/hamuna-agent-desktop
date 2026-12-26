@@ -628,6 +628,12 @@ pub struct BrowserSession {
     last_y: f64,
     last_width: f64,
     last_height: f64,
+    /// Whether the webview's audio output is muted at the engine level.
+    ///
+    /// Owned here rather than in the renderer because two surfaces read it
+    /// (the Chat browser panel and the collector board) and both need the
+    /// answer even when the other one is the one that flipped it.
+    muted: bool,
 }
 
 impl BrowserSession {
@@ -649,6 +655,11 @@ impl BrowserSession {
     /// Whether this tab is a hidden collector rather than a panel tab.
     pub fn is_headless(&self) -> bool {
         self.headless
+    }
+
+    /// Whether this tab's audio output is muted.
+    pub fn is_muted(&self) -> bool {
+        self.muted
     }
 
     /// Whether the collector board is currently showing this tab.
@@ -827,6 +838,26 @@ impl BrowserManager {
             .is_some_and(|session| session.headless)
     }
 
+    /// Record a tab's mute flag. Returns the webview label to apply it to,
+    /// or `None` when the flag was already what was asked (no native call
+    /// needed). An unknown tab is an error so a stale renderer row cannot
+    /// silently believe it muted something.
+    pub async fn set_muted(
+        &self,
+        browser_tab_id: &str,
+        muted: bool,
+    ) -> Result<Option<String>, String> {
+        let mut sessions = self.sessions.lock().await;
+        let session = sessions
+            .get_mut(browser_tab_id)
+            .ok_or_else(|| format!("No browser tab {browser_tab_id}"))?;
+        if session.muted == muted {
+            return Ok(None);
+        }
+        session.muted = muted;
+        Ok(Some(session.webview_label.clone()))
+    }
+
     /// Whether a human is looking at this tab's page right now.
     ///
     /// This — not [`is_headless`] — is what a *gated* verb (publish) must ask:
@@ -922,7 +953,7 @@ impl BrowserManager {
             )
         };
         if let Some(webview) = app.get_webview(&label) {
-            let _ = webview.close();
+            close_webview_now(&webview);
         }
         // A closed collector may be one the board is listing (or showing). Its
         // row has to disappear even though no panel exists to notify.
@@ -1064,7 +1095,7 @@ impl BrowserManager {
         let count = closed.len();
         for (id, label) in closed {
             if let Some(webview) = app.get_webview(&label) {
-                let _ = webview.close();
+                close_webview_now(&webview);
             }
             self.forget_url(&id);
         }
@@ -2024,8 +2055,20 @@ pub async fn create_browser_webview(
                 last_y: y,
                 last_width: width,
                 last_height: height,
+                // A collector runs with no panel in front of it: if its page
+                // starts playing audio nobody asked for it, and the surprise
+                // arrives while the user is looking at something else. Panel
+                // tabs stay audible because the user opened them on purpose.
+                muted: headless,
             },
         );
+    }
+    if headless {
+        if let Some(webview) = app.get_webview(&label) {
+            if let Err(e) = apply_webview_mute(&webview, true) {
+                ulog_warn!("[browser] could not mute collector {}: {}", label, e);
+            }
+        }
     }
     // Stamp it as used right now: the reaper must never see a collector with
     // no stamp, because "unknown age" would have to mean either "close it now"
@@ -2603,6 +2646,27 @@ pub async fn cmd_browser_go_forward(
         .map_err(|e| format!("Go forward failed: {e}"))
 }
 
+/// Mute or unmute one browser tab's audio output.
+///
+/// Addressed by browser tab id (not owner) because both the Chat panel (which
+/// owns one tab per tab strip entry) and the collector board (which shows one
+/// hidden collector at a time) can flip it.
+#[tauri::command]
+pub async fn cmd_browser_set_muted(
+    app: AppHandle,
+    state: tauri::State<'_, Arc<BrowserManager>>,
+    tab_id: String,
+    muted: bool,
+) -> Result<(), String> {
+    let Some(label) = state.set_muted(&tab_id, muted).await? else {
+        return Ok(());
+    };
+    let webview = app
+        .get_webview(&label)
+        .ok_or_else(|| "The browser is no longer alive.".to_string())?;
+    apply_webview_mute(&webview, muted)
+}
+
 /// Reload the current page (owner's frontmost tab).
 #[tauri::command]
 pub async fn cmd_browser_reload(
@@ -2789,7 +2853,7 @@ pub async fn cmd_browser_close_owner(
     };
     for (id, label) in closed {
         if let Some(webview) = app.get_webview(&label) {
-            let _ = webview.close();
+            close_webview_now(&webview);
         }
         state.forget_url(&id);
     }
@@ -2975,6 +3039,101 @@ pub async fn eval_in_webview(
 // Lifecycle
 // ──────────────────────────────────────────────────────────
 
+/// Mute or unmute a browser webview at the engine level.
+///
+/// Engine-level (not a DOM script) on purpose: a page can unmute its own
+/// `<video>`, a cross-origin iframe's player is unreachable from the main
+/// frame, and WebAudio bypasses `muted` entirely. Each platform has one native
+/// switch that covers all three:
+///
+/// - Linux: WebKitGTK `set_is_muted` (public API).
+/// - Windows: WebView2 `ICoreWebView2_8::SetIsMuted` (public, SDK 1.0.1343+).
+/// - macOS: WKWebView `_setPageMuted:` (private WebKit SPI, long-standing;
+///   guarded by `respondsToSelector` so a future WebKit that drops it leaves
+///   audio on instead of throwing).
+///
+/// The call is dispatched to the webview thread (fire-and-forget), so failures
+/// inside the platform closure are logged, not returned.
+fn apply_webview_mute(webview: &tauri::Webview, muted: bool) -> Result<(), String> {
+    webview
+        .with_webview(move |platform| {
+            #[cfg(target_os = "linux")]
+            {
+                use webkit2gtk::WebViewExt;
+                let wv: webkit2gtk::WebView = platform.inner();
+                wv.set_is_muted(muted);
+            }
+            #[cfg(windows)]
+            {
+                use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
+                use windows_core::Interface;
+                let controller = platform.controller();
+                let result = (|| -> windows_core::Result<()> {
+                    let core = unsafe { controller.CoreWebView2() }?;
+                    let core8: ICoreWebView2_8 = core.cast()?;
+                    unsafe { core8.SetIsMuted(muted) }
+                })();
+                if let Err(e) = result {
+                    ulog_warn!("[browser] WebView2 SetIsMuted failed: {}", e);
+                }
+            }
+            #[cfg(target_os = "macos")]
+            {
+                use objc2::runtime::{AnyObject, Bool};
+                use objc2::{msg_send, sel};
+                let raw = platform.inner() as *mut AnyObject;
+                if raw.is_null() {
+                    ulog_warn!("[browser] mute skipped: null WKWebView");
+                    return;
+                }
+                let responds: Bool = unsafe {
+                    msg_send![&*raw, respondsToSelector: sel!(_setPageMuted:)]
+                };
+                if !responds.as_bool() {
+                    ulog_warn!("[browser] WKWebView lacks _setPageMuted:; mute not applied");
+                    return;
+                }
+                // `_WKMediaMutedState` is an NS_OPTIONS bitmask:
+                // 0 = none, 1 << 0 = audio muted.
+                let state: usize = usize::from(muted);
+                let _: () = unsafe { msg_send![&*raw, _setPageMuted: state] };
+            }
+            #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+            {
+                let _ = (platform, muted);
+            }
+        })
+        .map_err(|e| format!("Failed to dispatch mute: {e}"))
+}
+
+/// Close a browser webview and release its child process.
+///
+/// MUST go through this, not bare `webview.close()`: on Linux `close()` only
+/// drops the GTK window's reference. A pending `webkit_web_view_run_javascript`
+/// (e.g. the page's main thread wedged in a busy loop, so the eval timed out
+/// on our side) keeps a GTask holding a reference to the WebKitWebView, so the
+/// widget never finalizes and its WebKitWebProcess — plus any process-swapped
+/// predecessor — stays alive after the tab is gone: hundreds of MB pinned and
+/// still burning CPU (seen in prod: two WebProcesses alive 2.5h after close,
+/// 230MB+, one spinning on WebAudio threads).
+///
+/// `terminate_web_process()` kills the child outright, which completes every
+/// pending JS callback with an error and lets the WebView finalize. Safe
+/// because the tab is being destroyed anyway. Tauri dispatches both
+/// `with_webview` and `close` as user messages on the same event loop, so
+/// terminate runs strictly before close.
+fn close_webview_now(webview: &tauri::Webview) {
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::WebViewExt;
+        let _ = webview.with_webview(|platform| {
+            let wv: webkit2gtk::WebView = platform.inner();
+            wv.terminate_web_process();
+        });
+    }
+    let _ = webview.close();
+}
+
 /// How often the collector reaper wakes up.
 ///
 /// The idle limit is ten minutes; a one-minute tick keeps the worst-case
@@ -3021,7 +3180,7 @@ pub async fn close_all_browsers(state: &Arc<BrowserManager>, app: &AppHandle) {
     let count = sessions.len();
     for (_tab_id, session) in sessions.drain() {
         if let Some(webview) = app.get_webview(&session.webview_label) {
-            let _ = webview.close();
+            close_webview_now(&webview);
         }
     }
     if count > 0 {
@@ -3292,6 +3451,7 @@ mod tests {
             last_y: 0.0,
             last_width: 100.0,
             last_height: 100.0,
+            muted: false,
         }
     }
 
@@ -3308,7 +3468,32 @@ mod tests {
         );
         session.headless = true;
         session.panel_visible = false;
+        // Collectors are created muted (see create_browser_webview).
+        session.muted = true;
         session
+    }
+
+    /// Mute is idempotent per tab: the first flip returns the label so the
+    /// command applies it natively, a repeat returns `None` (no native call),
+    /// and an unknown tab is an error rather than a silent no-op.
+    #[tokio::test]
+    async fn set_muted_flips_once_and_rejects_unknown_tabs() {
+        let manager = manager_with(vec![test_session("chat-1", "s1", 10, true)]).await;
+        assert!(manager.set_muted("bt-99", true).await.is_err());
+        assert_eq!(
+            manager.set_muted("bt-1", true).await.unwrap().as_deref(),
+            Some("browser-10")
+        );
+        assert_eq!(manager.set_muted("bt-1", true).await.unwrap(), None);
+        {
+            let sessions = manager.sessions.lock().await;
+            assert!(sessions.get("bt-1").unwrap().is_muted());
+        }
+        assert_eq!(
+            manager.set_muted("bt-1", false).await.unwrap().as_deref(),
+            Some("browser-10")
+        );
+        assert!(!manager.sessions.lock().await.get("bt-1").unwrap().is_muted());
     }
 
     /// Collectors and panel tabs must never be confused for one another.
@@ -3941,6 +4126,34 @@ mod tests {
         assert!(
             manager.dialogs_of("bt-1").is_empty(),
             "a closed tab must not leave its dialogs behind"
+        );
+    }
+
+    /// Report: "内置 webview 访问次数越多越来越卡".
+    ///
+    /// Closing via bare `webview.close()` leaks the WebKit child process
+    /// whenever a `run_javascript` is still pending on a wedged page: its
+    /// GTask holds a ref to the WebKitWebView so destroy never finalizes it.
+    /// Every close path must go through `close_webview_now`, which on Linux
+    /// terminates the WebProcess first.
+    #[test]
+    fn every_browser_close_terminates_the_web_process_first() {
+        let production = production_source();
+        let close_calls = production
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .filter(|line| line.contains(".close()"))
+            .count();
+        assert_eq!(
+            close_calls,
+            1,
+            "only `close_webview_now` may call `webview.close()` — any other \
+             close site skips `terminate_web_process` and leaks the WebKit \
+             child process when a JS eval is still pending"
+        );
+        assert!(
+            production.contains("wv.terminate_web_process();"),
+            "close_webview_now must terminate the Linux WebProcess before close"
         );
     }
 

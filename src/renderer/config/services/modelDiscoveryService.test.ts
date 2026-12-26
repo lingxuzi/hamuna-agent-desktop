@@ -3,18 +3,18 @@
  * Locks in support for 3 upstream response shapes so the parser can never
  * silently regress to `[]` for a payload shape we already use.
  *
- * Most recent regression: 2026-09-16 — `discoverNxgdModels()` passes the
- * unwrapped `resp.models` array (after server strips its `{ models, checkedAt }`
- * envelope), and the parser didn't recognize top-level arrays → the
- * Model Management panel's "Discover" section rendered empty even though the
- * upstream `/v1/models` returned a valid model list.
+ * Most recent regression: 2026-09-16 — an endpoint returned a top-level array
+ * (`resp.models` after unwrapping `{ models, checkedAt }` envelope), and the
+ * parser didn't recognize top-level arrays → the Model Management panel's
+ * "Discover" section rendered empty even though the upstream `/v1/models`
+ * returned a valid model list.
  */
 import { describe, expect, it } from 'vitest';
 
 import { parseModelsResponse } from './modelDiscoveryService';
 
 describe('parseModelsResponse', () => {
-  it('顶层数组（nxgd unwrap 后的 resp.models）→ 解析', () => {
+  it('顶层数组 → 解析', () => {
     const arr = [
       { id: 'deepseek-v4-flash-0731', object: 'model', created: 1789542605, owned_by: 'api-gateway' },
     ];

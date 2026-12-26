@@ -970,6 +970,23 @@ describe('mcp oauth', () => {
     expect(discoveryCalls).toBeGreaterThan(0);
   });
 
+  test('reports unreachable host as a network error, not missing OAuth metadata', async () => {
+    // 2026-12-26 实战：drama.ai.hamuna.club TLS 握手被重置，两次 10s 超时被吞成 null，
+    // 界面弹出「OAuth metadata not found. Please provide client credentials manually.」——
+    // 既错又不可行动（video-canvas 根本没有手动填凭据的入口）。
+    let discoveryCalls = 0;
+    globalThis.fetch = (async (url) => {
+      if (String(url).includes('.well-known')) discoveryCalls += 1;
+      throw new TypeError('fetch failed');
+    }) as typeof fetch;
+
+    await expect(authorizeServer('notion', 'https://unreachable.example.com')).rejects.toThrow(
+      '无法连接 https://unreachable.example.com',
+    );
+    // PRM 网络失败后不再对同一 origin 的 AS metadata 白等第二个 10s
+    expect(discoveryCalls).toBe(1);
+  });
+
   test('revoke linearizes after an in-flight authorization flow and remains the final credential state', async () => {
     const discovery = {
       authServerUrl: 'https://auth.example.com',

@@ -37,7 +37,6 @@
 | Bundled skills | `../bundled-skills/` | `<bundle>/Resources/bundled-skills/` | system + utility skill 打包源（sync 时机见 §3） |
 | Bundled agents | `../bundled-agents/` | `<bundle>/Resources/bundled-agents/` | helper 等内置 agent |
 | Extended MCP | `../extended_buildin_mcp/` | `<bundle>/Resources/extended_buildin_mcp/` | META/INSTANCE 两层懒加载 |
-| Hosted MCP (agnes) | `../hosted_mcps/agnes-video-25/` | `<bundle>/Resources/hosted_mcps/agnes-video-25/` | multimodal-creator server |
 | CLI | `src-tauri/resources/cli/` | `<bundle>/Resources/cli/` | `hamuna` CLI 入口 |
 | `cuse` binary | `binaries/cuse` (externalBin) | `<bundle>/Resources/binaries/cuse` (macOS/Linux) / 同 install-dir (Win) | Linux cgroup namespace escape |
 | `cuse-latest.json` | `src-tauri/resources/cuse-latest.json` | `<bundle>/Resources/cuse-latest.json` | cuse 版本元数据 |
@@ -129,13 +128,7 @@
 
 ## 5. MCP 自控输出路径（**不在** `~/.hamuna/`）
 
-| 路径 | 写入方 | 来源 |
-|---|---|---|
-| `$HOME/HamunaAgent/agnes-output/videos/<id>.mp4` | agnes-video-25 MCP video_generate | `hosted_mcps/agnes-video-25/src/agnes_video_25/server.py:93-97` |
-| `$HOME/HamunaAgent/agnes-output/images/<id>.png` | agnes-video-25 MCP image_generate / image_edit | 同上 `_img_output_dir()` (line 740) |
-| **环境变量** | `AGNES_OUTPUT_DIR=~/HamunaAgent/agnes-output` | `extended_buildin_mcp/mcp.json:37` |
-
-**关键**：MCP 用 `Path.expanduser()` 解析 `~`，依赖 sidecar `buildMcpSubprocessEnv` 注入 `HOME` (macOS/Linux) / `USERPROFILE` (Windows)。**AI 通过 `cmd_workspace_copy_paths` 复制到 `<workspace>/`** 才算交付（CLAUDE.md 红线）。
+MCP 子进程若自带输出目录，依赖 sidecar `buildMcpSubprocessEnv` 注入 `HOME` (macOS/Linux) / `USERPROFILE` (Windows) 解析 `~`。**AI 通过 `cmd_workspace_copy_paths` 复制到 `<workspace>/`** 才算交付（CLAUDE.md 红线）。
 
 ---
 
@@ -172,7 +165,7 @@
 
 3. **Tauri `resource_dir` 三平台不同** —— macOS 走 `<bundle>/Contents/Resources/`，Win/Linux 走 `<install-dir>/`。**任何把 `resource_dir()` 路径"出 Rust 边界"前** MUST 走 `crate::sidecar::normalize_external_path(p)` 剥 Windows `\\?\` 长路径前缀（CLAUDE.md 红线）。
 
-4. **AGNES_OUTPUT_DIR 在 `$HOME/HamunaAgent/`**（**不**在 `~/.hamuna/`）—— MCP 自控路径，依赖 sidecar `buildMcpSubprocessEnv` 注入 HOME/USERPROFILE 让 `Path.expanduser` 解析。
+4. **MCP 自控输出路径不在 `~/.hamuna/`** —— MCP 子进程依赖 sidecar `buildMcpSubprocessEnv` 注入 HOME/USERPROFILE 解析 `~`。
 
 5. **外部凭据 `~/.claude/` `~/.codex/` `~/.gemini/` 是供应商默认 home** —— HamunaAgent **不**复制 / **不**写入，helper 黑名单。
 

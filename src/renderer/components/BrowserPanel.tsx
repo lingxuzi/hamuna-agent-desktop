@@ -18,7 +18,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { listenWithCleanup } from '@/utils/tauriListen';
-import { ChevronLeft, ChevronRight, Code2, RotateCw, ExternalLink, Loader2, Globe, X, Plus, AlertTriangle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Code2, RotateCw, ExternalLink, Loader2, Globe, X, Plus, AlertTriangle, Volume2, VolumeX } from 'lucide-react';
 import { openExternal } from '@/utils/openExternal';
 import {
   BROWSER_BLANK_URL,
@@ -48,6 +48,8 @@ interface BrowserTab {
   loading: boolean;
   /** Whether the tab ever left its seed page (the blank-state latch). */
   hasNavigated: boolean;
+  /** Whether this tab's native webview is muted at the engine level. */
+  muted: boolean;
 }
 
 /** How long a tab creation waits for the container to be laid out. */
@@ -299,7 +301,7 @@ export default function BrowserPanel({
             if (!isMountedRef.current) { resolve(null); return; }
             setTabs((prev) => (prev.some((tab) => tab.id === id) ? prev : [
               ...prev,
-              { id, seedUrl, url: seedUrl, loading: false, hasNavigated: false },
+              { id, seedUrl, url: seedUrl, loading: false, hasNavigated: false, muted: false },
             ]));
             setActiveTabId(id);
             onBrowserCreatedRef.current?.();
@@ -687,6 +689,21 @@ export default function BrowserPanel({
     }
   }, [urlDraft, currentUrl, tabId]);
 
+  const handleToggleMute = useCallback(() => {
+    const tab = tabsRef.current.find((item) => item.id === activeTabIdRef.current);
+    if (!tab) return;
+    const next = !tab.muted;
+    invoke('cmd_browser_set_muted', { tabId: tab.id, muted: next })
+      .then(() => {
+        setTabs((prev) => prev.map((item) => (item.id === tab.id ? { ...item, muted: next } : item)));
+      })
+      .catch((err) => {
+        toastRef.current.error(t('browserPanel.muteFailed', {
+          message: typeof err === 'string' ? err : String(err),
+        }));
+      });
+  }, [setTabs, t]);
+
   const handleUrlKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -833,6 +850,19 @@ export default function BrowserPanel({
             </button>
           </Tip>
         )}
+
+        <Tip label={activeTab?.muted ? t('browserPanel.unmute') : t('browserPanel.mute')} position="bottom" align="end">
+          <button
+            type="button"
+            className={`${navBtn} ${activeTab?.muted ? 'bg-[var(--paper-inset)] text-[var(--ink)]' : ''} disabled:cursor-not-allowed disabled:opacity-40`}
+            onClick={handleToggleMute}
+            disabled={!activeTab}
+            aria-label={activeTab?.muted ? t('browserPanel.unmute') : t('browserPanel.mute')}
+            aria-pressed={activeTab?.muted ?? false}
+          >
+            {activeTab?.muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+          </button>
+        </Tip>
 
         <Tip label={t('browserPanel.openExternal')} position="bottom" align="end">
           <button

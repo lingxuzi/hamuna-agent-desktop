@@ -351,8 +351,8 @@ vi.mock('../utils/admin-config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/admin-config')>();
   return {
     // The real allowlist: hand-stubbing it here would let the mock drift from
-    // production, which is exactly how 广电 got rejected by the builtin gate in
-    // the first place.
+    // production, which is how a subscription provider once got rejected by
+    // the builtin gate.
     BUILTIN_MATERIALIZABLE_AUTH_KINDS: actual.BUILTIN_MATERIALIZABLE_AUTH_KINDS,
     getEffectiveOfficialToolIdsForSession: mocks.getEffectiveOfficialToolIdsForSession,
     loadConfig: mocks.loadConfig,

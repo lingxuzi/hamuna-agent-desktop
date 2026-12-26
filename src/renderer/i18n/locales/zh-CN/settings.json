@@ -104,7 +104,7 @@
     "forceWakeDescription": "开启后即使 AI 没有在运行，电脑也不会自动睡眠。注意：合上盖子仍会睡眠，且会更快消耗电池。",
     "forceWakeEnabled": "已开启常开阻睡",
     "forceWakeDisabled": "已关闭常开阻睡",
-    "systemPromptPresetTitle": "启用 Claude Code 系统预设",
+    "systemPromptPresetTitle": "启用系统预设",
     "systemPromptPresetDescription": "开启后 Agent 系统提示词会包含 Claude Code 预设；关闭可减少上下文占用，仅保留 HamunaAgent 指令。新会话或重启后生效。",
     "systemPromptPresetEnabled": "已启用系统预设（新会话生效）",
     "systemPromptPresetDisabled": "已关闭系统预设（新会话生效）",
@@ -314,39 +314,6 @@
         "rate_limited": "Grok 暂时限流，账户仍保持登录",
         "network_error": "暂时无法连接 Grok，账户仍保持登录",
         "verification_error": "Grok 模型或协议验证失败，请重试"
-      }
-    },
-    "nxgd": {
-      "description": "机器码自动注册 · 余额计费 · 余额 < 5 元时弹窗提醒",
-      "status": {
-        "idle": "未连接",
-        "registering": "正在自动注册…",
-        "registered": "已连接",
-        "lowBalance": "余额不足",
-        "error": "连接失败"
-      },
-      "balance": {
-        "refresh": "刷新余额"
-      },
-      "recharge": {
-        "title": "充值",
-        "subtitle": "选择金额并完成支付",
-        "confirm": "确认充值",
-        "userId": "用户ID：{{id}}",
-        "custom": "自定义",
-        "customPlaceholder": "0.1 ~ 5000 元",
-        "failed": "创建订单失败，请稍后再试",
-        "openedHint": "支付页面已在新窗口打开，请在浏览器中完成付款。付款后回到此窗口点击「稍后」关闭。",
-        "reopen": "重新打开支付页面",
-        "summary": {
-          "orderNo": "订单号",
-          "amount": "金额",
-          "expiresAt": "过期时间"
-        },
-        "modal": {
-          "later": "稍后",
-          "goPay": "去支付"
-        }
       }
     },
     "managedCodex": {

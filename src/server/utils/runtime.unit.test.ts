@@ -107,7 +107,7 @@ describe('findPipInstalledUvxScriptsDir', () => {
     // matter which interpreter invoked it. A uv in the installer's own
     // LOCALAPPDATA Scripts dir came from a plain `pip install uv` — no
     // pin, so 0.12.x is possible there, and 0.12.x silently breaks
-    // `uvx --from` for the multimedia-creator MCP. It must not win.
+    // `uvx --from` for MCP spawns. It must not win.
     const pinned = addPython(roamingPythonRoot, '312', true);
     addPython(localPythonRoot, '313', true);
 

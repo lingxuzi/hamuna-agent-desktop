@@ -1,6 +1,7 @@
-// Knowledge base (资料库) query tool — in-process MCP server.
+// Knowledge base (资料库) tools — in-process MCP server.
 //
-// The model queries the workspace's mounted knowledge bases via `kb_query`.
+// `kb_query` reads the workspace's mounted knowledge bases; `kb_save` writes a
+// text document (idempotent on `sourceKey`) into the workspace's mounted KB.
 // Query execution lives in the TypeGraph store (SQLite + FTS5) in the same
 // sidecar process, lazy-loaded on first call — never imported from
 // agent-session.ts, which is a forbidden dependency for tools.
@@ -92,6 +93,48 @@ function formatKbResult(result: Record<string, unknown>): string {
   return lines.join('\n');
 }
 
+/** Save a text document into the workspace's mounted KB. */
+export async function kbSaveHandler(args: {
+  title: string;
+  text: string;
+  sourceKey?: string;
+}): Promise<CallToolResult> {
+  const title = (args.title ?? '').trim();
+  const text = (args.text ?? '').trim();
+  if (!title) {
+    return { content: [{ type: 'text', text: '文档标题不能为空。' }], isError: true };
+  }
+  if (!text) {
+    return { content: [{ type: 'text', text: '写入内容不能为空。' }], isError: true };
+  }
+
+  const workspace = kbConfig.workspace;
+  if (!workspace) {
+    return {
+      content: [{ type: 'text', text: '当前会话没有绑定工作区，无法写入知识库。' }],
+      isError: true,
+    };
+  }
+
+  const { mountsForWorkspace, addText } = await import('../kb/kb-store');
+  const kbIds = await mountsForWorkspace(workspace);
+  if (kbIds.length === 0) {
+    return {
+      content: [{ type: 'text', text: '当前工作区未挂载任何知识库。请先在设置中挂载知识库。' }],
+      isError: true,
+    };
+  }
+
+  const sourceKey = args.sourceKey?.trim() || undefined;
+  const summary = await addText(kbIds[0], title, text, sourceKey);
+  return {
+    content: [{
+      type: 'text',
+      text: `已写入知识库「${title}」${sourceKey ? `（sourceKey: ${sourceKey}，同 key 旧文已替换）` : ''}：实体 ${summary.entityCount}，关系 ${summary.relationCount}。`,
+    }],
+  };
+}
+
 export async function createKbServer() {
   const { createSdkMcpServer, tool } = await import('@anthropic-ai/claude-agent-sdk');
   const { z } = await import('zod/v4');
@@ -115,6 +158,22 @@ knowledge base, this returns a message saying so — do not retry.`,
           query: z.string().describe('The question or search terms to query against the mounted knowledge bases.'),
         },
         kbQueryHandler
+      ),
+      tool(
+        'kb_save',
+        `Save a text document into the knowledge base (资料库) mounted to the current workspace.
+
+Use this to persist reusable knowledge — benchmark breakdowns, video templates,
+retrospective notes — so future topic selection can find it via kb_query.
+Pass a stable sourceKey for documents that should be replaced on re-save
+(e.g. benchmark:<accountId>:<workUrl>) instead of accumulating duplicates.
+If the workspace has no mounted knowledge base, this returns an error — do not retry.`,
+        {
+          title: z.string().describe('Document title shown in the knowledge base.'),
+          text: z.string().describe('Full document text to index.'),
+          sourceKey: z.string().optional().describe('Stable key; saving again with the same key replaces the old document.'),
+        },
+        kbSaveHandler
       ),
     ],
   });

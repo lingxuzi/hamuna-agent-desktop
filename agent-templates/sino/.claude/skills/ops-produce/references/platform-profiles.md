@@ -105,7 +105,7 @@
 - **封面 / 配图**：封面 2.35:1（900×383）+ 1:1 上下双构图母图（封面规格以 CLI `limits` 为准，见 `wechat-mp-article.md` §1 / §5）；正文配图按「证明正文哪句 / 提供新增信息」挑，不为填空机械配图（见 §5）。
 - **CTA**：在看 / 分享 / 留言选一个，结尾给一句具体提问或明确判断。
 - **禁忌**：诱导分享、洗稿、标题与正文不符。
-- **排版**：正文过完 `shuorenhua` 写进 `copy.md` 后，用 `wechat_html.mjs` 生成内联样式 HTML（`ops/assets/<id>/wechat.html` + `wechat-preview.html`，默认 `preset` 赭金版式，可选 `blue` / `warm`），不手写第二套 HTML；有 Playwright 时用 `wechat_layout_audit.cjs` 跑 375/390px 体检。
+- **排版**：正文按 `liveness.md` 过完活人感与去 AI 味门写进 `copy.md` 后，用 `wechat_html.mjs` 生成内联样式 HTML（`ops/assets/<id>/wechat.html` + `wechat-preview.html`，默认 `preset` 赭金版式，可选 `blue` / `warm`），不手写第二套 HTML；有 Playwright 时用 `wechat_layout_audit.cjs` 跑 375/390px 体检。
 
 ## 跨平台：同一热点，不同平台是不同内容
 

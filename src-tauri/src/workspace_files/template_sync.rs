@@ -135,7 +135,7 @@ pub struct TemplateManifest {
 
 /// A retirement the template declares.
 ///
-/// Two forms, one rule: **we only remove what we can prove we shipped.**
+/// Three forms, one rule: **we only remove what we can prove we shipped.**
 ///
 /// - A whole file (`sha256`): the workspace copy still holds the exact bytes
 ///   the template used to ship. A copy the user edited no longer matches and
@@ -144,6 +144,15 @@ pub struct TemplateManifest {
 ///   the template shipped. This is the only way a *user-owned* file can be
 ///   touched — a line the user reworded does not match and stays, and
 ///   everything else in the file is preserved byte for byte.
+/// - A whole directory (`trees`): one digest per revision the template shipped
+///   of the directory's file listing. A workspace copy whose digest matches is
+///   byte-for-byte a directory we shipped and is removed whole; any added,
+///   edited or missing file changes the digest and the directory stays.
+///
+/// New retirements normally need no manifest entry at all: the per-workspace
+/// state records every file we wrote, so a path the template stops shipping is
+/// retired automatically (see `remove_unshipped_state_files`). The manifest is
+/// for workspaces that predate the state file and for line retirements.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TemplateRemoval {
@@ -156,6 +165,9 @@ pub struct TemplateRemoval {
     /// The exact line the template shipped.
     #[serde(default)]
     pub line: Option<String>,
+    /// Directory retirement: digests of the shipped revisions of `path`.
+    #[serde(default)]
+    pub trees: Option<Vec<String>>,
 }
 
 impl TemplateManifest {
@@ -442,15 +454,14 @@ fn apply_removals(
         };
         let rel_path = rel.to_string_lossy().replace('\\', "/");
 
-        match (&removal.sha256, &removal.line) {
-            (Some(_), Some(_)) | (None, None) => {
-                ulog_warn!(
-                    "[template-sync] removal entry {} needs exactly one of sha256 / line — skipped",
-                    rel_path
-                );
-                continue;
-            }
-            (Some(sha256), None) => {
+        // Already decided by the state-backed pass (or an earlier entry): do
+        // not report the same path twice.
+        if report.removed.contains(&rel_path) || report.user_modified.contains(&rel_path) {
+            continue;
+        }
+
+        match (&removal.sha256, &removal.line, &removal.trees) {
+            (Some(sha256), None, None) => {
                 // The template still ships this file → the entry is stale. The
                 // template wins: a file the template has is a file the
                 // workspace gets.
@@ -472,7 +483,7 @@ fn apply_removals(
                     workspace, previous, state_root, &rel, &rel_path, sha256, report,
                 );
             }
-            (None, Some(line)) => {
+            (None, Some(line), None) => {
                 // Same check, one level down: the template still shipping this
                 // line means the entry is stale.
                 if template_line_survives(template_dir, &rel, line) {
@@ -483,6 +494,39 @@ fn apply_removals(
                     continue;
                 }
                 retire_line_in_file(workspace, state_root, &rel, &rel_path, line, report);
+            }
+            (None, None, Some(trees)) => {
+                if trees.is_empty() {
+                    ulog_warn!(
+                        "[template-sync] removal entry {} has an empty trees list — skipped",
+                        rel_path
+                    );
+                    continue;
+                }
+                // The template shipping anything under this directory means
+                // the entry is stale.
+                let prefix = format!("{rel_path}/");
+                if shipped
+                    .iter()
+                    .any(|p| p == &rel_path || p.starts_with(&prefix))
+                {
+                    ulog_warn!(
+                        "[template-sync] removal entry {} is still shipped by the template — skipped",
+                        rel_path
+                    );
+                    continue;
+                }
+                if manifest.is_user_owned(&rel_path) {
+                    report.user_owned.push(rel_path);
+                    continue;
+                }
+                remove_retired_tree(workspace, state_root, &rel, &rel_path, trees, report);
+            }
+            _ => {
+                ulog_warn!(
+                    "[template-sync] removal entry {} needs exactly one of sha256 / line / trees — skipped",
+                    rel_path
+                );
             }
         }
     }
@@ -557,6 +601,170 @@ fn remove_retired_file(
             ulog_info!("[template-sync] removed retired file {}", rel_path);
         }
         Err(e) => ulog_warn!("[template-sync] cannot remove {}: {e}", target.display()),
+    }
+}
+
+/// Deterministic digest of a directory's file listing: sorted
+/// `<relative-path>\0<file-sha256>\n` lines hashed with sha256.
+///
+/// A symlink inside the directory makes the digest fail — a link can point
+/// anywhere, so a tree containing one is not "the exact bytes we shipped".
+fn tree_digest(root: &Path) -> Result<String, String> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, String)>) -> Result<(), String> {
+        let entries = fs::read_dir(dir)
+            .map_err(|e| format!("Cannot read {}: {e}", dir.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("Cannot read {}: {e}", dir.display()))?;
+            let path = entry.path();
+            // symlink_metadata: do NOT follow links.
+            let meta = fs::symlink_metadata(&path)
+                .map_err(|e| format!("Cannot stat {}: {e}", path.display()))?;
+            if meta.file_type().is_symlink() {
+                return Err(format!("{} is a symlink — not provable", path.display()));
+            }
+            if meta.is_dir() {
+                walk(root, &path, out)?;
+            } else if meta.is_file() {
+                let rel = path
+                    .strip_prefix(root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push((rel, hash_file(&path)?));
+            }
+        }
+        Ok(())
+    }
+
+    let mut entries = Vec::new();
+    walk(root, root, &mut entries)?;
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut payload = String::new();
+    for (rel, hash) in entries {
+        payload.push_str(&rel);
+        payload.push('\0');
+        payload.push_str(&hash);
+        payload.push('\n');
+    }
+    Ok(hex_encode(&Sha256::digest(payload.as_bytes())))
+}
+
+/// Delete a retired directory — only when it is byte-for-byte a revision the
+/// template shipped (its tree digest matches one of the manifest's `trees`).
+fn remove_retired_tree(
+    workspace: &Path,
+    state_root: &Path,
+    rel: &Path,
+    rel_path: &str,
+    trees: &[String],
+    report: &mut TemplateSyncReport,
+) {
+    let target = workspace.join(rel);
+    let Ok(meta) = fs::symlink_metadata(&target) else {
+        return; // nothing there — nothing to retire
+    };
+    if !meta.is_dir() || meta.is_symlink() {
+        report.user_modified.push(rel_path.to_string());
+        return;
+    }
+    let Ok(digest) = tree_digest(&target) else {
+        report.user_modified.push(rel_path.to_string());
+        return;
+    };
+    if !trees.iter().any(|shipped_tree| shipped_tree == &digest) {
+        report.user_modified.push(rel_path.to_string());
+        return;
+    }
+
+    // Capture every file before the directory goes, same as a file retirement.
+    for file in list_template_files_rel(&target).unwrap_or_default() {
+        let nested = format!("{rel_path}/{}", file.to_string_lossy().replace('\\', "/"));
+        backup_existing(state_root, workspace, &nested);
+    }
+    match fs::remove_dir_all(&target) {
+        Ok(()) => {
+            report.removed.push(rel_path.to_string());
+            ulog_info!("[template-sync] removed retired directory {}", rel_path);
+        }
+        Err(e) => ulog_warn!("[template-sync] cannot remove {}: {e}", target.display()),
+    }
+}
+
+/// Retire files the template used to ship and no longer does, using the
+/// per-workspace state as the proof of ownership.
+///
+/// The manifest's `removed` list is manual and per-file; the state records
+/// every file we wrote with its hash, so a template deletion (a whole skill
+/// directory included) converges without anyone hand-listing hashes. Same
+/// witness rule as `remove_retired_file`: only the copy whose bytes still
+/// match what we last wrote is removed; a user edit stays.
+fn remove_unshipped_state_files(
+    workspace: &Path,
+    manifest: &TemplateManifest,
+    previous: &TemplateSyncState,
+    state_root: &Path,
+    shipped: &BTreeSet<String>,
+    report: &mut TemplateSyncReport,
+) {
+    for (rel_path, state) in &previous.files {
+        if shipped.contains(rel_path) || manifest.is_user_owned(rel_path) {
+            continue;
+        }
+        // No hash means the last converge recorded a directory/symlink
+        // conflict — the path is the user's, not a file we wrote.
+        if state.user_modified || state.hash.is_empty() {
+            continue;
+        }
+        let Ok(rel) = validate_relative_template_path(rel_path) else {
+            ulog_warn!(
+                "[template-sync] ignoring unshipped state path {}: invalid path",
+                rel_path
+            );
+            continue;
+        };
+        remove_retired_file(
+            workspace,
+            previous,
+            state_root,
+            &rel,
+            rel_path,
+            &state.hash,
+            report,
+        );
+    }
+}
+
+/// Remove directories left empty by a retirement (a removed skill directory
+/// whose files were all ours). Stops at the first non-empty directory and
+/// never removes the workspace itself.
+fn prune_empty_parents(workspace: &Path, rel_path: &str) {
+    let mut current = match Path::new(rel_path).parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
+        _ => return,
+    };
+    while !current.as_os_str().is_empty() {
+        let dir = workspace.join(&current);
+        let Ok(meta) = fs::symlink_metadata(&dir) else {
+            break;
+        };
+        if !meta.is_dir() || meta.is_symlink() {
+            break;
+        }
+        match fs::read_dir(&dir) {
+            Ok(mut entries) => {
+                if entries.next().is_some() {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+        if fs::remove_dir(&dir).is_err() {
+            break;
+        }
+        match current.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => current = parent.to_path_buf(),
+            _ => break,
+        }
     }
 }
 
@@ -731,7 +939,13 @@ fn sync_template_files_with_state_root(
     }
 
     // Retire what the template no longer ships. Runs after the add/update
-    // loop so the removals land on the workspace as it is now.
+    // loop so the removals land on the workspace as it is now. The state pass
+    // is automatic (covers any dropped file or skill directory); the manifest
+    // pass covers workspaces with no state yet, line retirements in user-owned
+    // files, and directories backfilled as tree digests.
+    remove_unshipped_state_files(
+        workspace, &manifest, &previous, state_root, &shipped, &mut report,
+    );
     apply_removals(
         workspace,
         template_dir,
@@ -741,6 +955,9 @@ fn sync_template_files_with_state_root(
         &shipped,
         &mut report,
     );
+    for rel_path in &report.removed {
+        prune_empty_parents(workspace, rel_path);
+    }
 
     write_state(
         state_root,
@@ -1459,5 +1676,177 @@ mod tests {
                 );
             }
         }
+
+        // A retired directory must not still have shipped files under it, and
+        // a tree-digest entry without digests would silently do nothing.
+        let shipped: Vec<String> = list_template_files_rel(&repo)
+            .unwrap()
+            .iter()
+            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+            .collect();
+        for entry in &manifest.removed {
+            if let Some(trees) = &entry.trees {
+                assert!(!trees.is_empty(), "empty trees retirement in {}", entry.path);
+                let prefix = format!("{}/", entry.path);
+                assert!(
+                    !shipped
+                        .iter()
+                        .any(|rel| rel == &entry.path || rel.starts_with(&prefix)),
+                    "stale tree retirement in {}",
+                    entry.path
+                );
+            }
+        }
+    }
+
+    /// A skill directory the template drops converges away on the next sync
+    /// without anyone listing its files in the manifest: the per-workspace
+    /// state remembers every file we wrote.
+    #[test]
+    fn retires_a_deleted_skill_directory_from_state() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        template(&template_dir, r#"{"templateId":"sino"}"#);
+        write(&template_dir.join(".claude/skills/old/SKILL.md"), "old skill");
+        write(&template_dir.join(".claude/skills/old/refs/a.md"), "ref a");
+        write(&template_dir.join(".claude/skills/keep/SKILL.md"), "keep");
+        fs::create_dir_all(&workspace).unwrap();
+
+        sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        // The template drops the whole skill.
+        fs::remove_dir_all(template_dir.join(".claude/skills/old")).unwrap();
+
+        let report =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+
+        assert!(report
+            .removed
+            .contains(&".claude/skills/old/SKILL.md".to_string()));
+        assert!(report
+            .removed
+            .contains(&".claude/skills/old/refs/a.md".to_string()));
+        assert!(!workspace.join(".claude/skills/old").exists());
+        assert!(workspace.join(".claude/skills/keep/SKILL.md").exists());
+
+        let third =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert!(!third.changed());
+    }
+
+    /// Same rule as any retirement: the copy the user edited is theirs.
+    #[test]
+    fn keeps_a_retired_skill_file_the_user_edited() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        template(&template_dir, r#"{"templateId":"sino"}"#);
+        write(&template_dir.join(".claude/skills/old/SKILL.md"), "old skill");
+        fs::create_dir_all(&workspace).unwrap();
+
+        sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        write(&workspace.join(".claude/skills/old/SKILL.md"), "my notes");
+        fs::remove_dir_all(template_dir.join(".claude/skills/old")).unwrap();
+
+        let report =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+
+        assert!(report.removed.is_empty());
+        assert!(report
+            .user_modified
+            .contains(&".claude/skills/old/SKILL.md".to_string()));
+        assert_eq!(
+            fs::read_to_string(workspace.join(".claude/skills/old/SKILL.md")).unwrap(),
+            "my notes"
+        );
+    }
+
+    /// A workspace with no state (created before the state file existed, or
+    /// already synced past the deletion) proves ownership through the
+    /// manifest's tree digest: exact bytes → removed.
+    #[test]
+    fn removes_a_retired_tree_whose_digest_matches() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        write(
+            &workspace.join(".claude/skills/old/SKILL.md"),
+            "old skill v1",
+        );
+        write(
+            &workspace.join(".claude/skills/old/refs/a.md"),
+            "ref a",
+        );
+        write(&workspace.join(".claude/skills/keep/SKILL.md"), "keep");
+        let digest = tree_digest(&workspace.join(".claude/skills/old")).unwrap();
+        template(
+            &template_dir,
+            &format!(
+                r#"{{"templateId":"sino","removed":[{{"path":".claude/skills/old","trees":["{}"]}}]}}"#,
+                digest
+            ),
+        );
+
+        let report =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+
+        assert_eq!(report.removed, vec![".claude/skills/old"]);
+        assert!(!workspace.join(".claude/skills/old").exists());
+        assert!(workspace.join(".claude/skills/keep/SKILL.md").exists());
+    }
+
+    /// A directory the user changed (here: one extra file) no longer matches
+    /// the shipped digest and stays.
+    #[test]
+    fn keeps_a_retired_tree_the_user_modified() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        write(
+            &workspace.join(".claude/skills/old/SKILL.md"),
+            "old skill v1",
+        );
+        let digest = tree_digest(&workspace.join(".claude/skills/old")).unwrap();
+        write(&workspace.join(".claude/skills/old/mine.md"), "my note");
+        template(
+            &template_dir,
+            &format!(
+                r#"{{"templateId":"sino","removed":[{{"path":".claude/skills/old","trees":["{}"]}}]}}"#,
+                digest
+            ),
+        );
+
+        let report =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+
+        assert!(report.removed.is_empty());
+        assert_eq!(report.user_modified, vec![".claude/skills/old"]);
+        assert!(workspace.join(".claude/skills/old/mine.md").exists());
+    }
+
+    /// A stale tree entry — the template still ships files under that
+    /// directory — is skipped: the template wins.
+    #[test]
+    fn skips_a_stale_tree_removal_the_template_still_ships() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        write(&template_dir.join(".claude/skills/old/SKILL.md"), "old skill");
+        template(
+            &template_dir,
+            r#"{"templateId":"sino","removed":[{"path":".claude/skills/old","trees":["whatever"]}]}"#,
+        );
+        fs::create_dir_all(&workspace).unwrap();
+
+        let report =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+
+        assert!(report.removed.is_empty());
+        assert!(workspace.join(".claude/skills/old/SKILL.md").exists());
     }
 }

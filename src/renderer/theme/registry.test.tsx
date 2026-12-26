@@ -48,9 +48,10 @@ describe('ThemeRegistry', () => {
     'proof',
     'codex',
     'raycast',
+    'grok',
   ];
 
-  it('ships eight complete production Themes in product order', () => {
+  it('ships nine complete production Themes in product order', () => {
     expect(themeRegistry.getProductionIds()).toEqual(productionThemeIds);
     expect(themeRegistry.getAcceptedDefinitions().map(definition => definition.displayName)).toEqual([
       'HamunaAgent Default',
@@ -61,12 +62,13 @@ describe('ThemeRegistry', () => {
       'Proof',
       'Codex',
       'Raycast',
+      'Grok',
     ]);
     expect(themeRegistry.getProductionIds()).not.toContain(SYNTHETIC_THEME_ID);
   });
 
   it('resolves an omitted preference to the current product default', () => {
-    expect(themeRegistry.resolve(undefined, 'light', false).themeId).toBe('default-black');
+    expect(themeRegistry.resolve(undefined, 'light', false).themeId).toBe('grok');
   });
 
   it('derives selector swatches from each Theme package primary action tokens', () => {

@@ -200,12 +200,12 @@ hamuna browser upload --selector "<file input 的选择器>" --file <工作区�
 
 ### 上传的文字只能取自文案基稿，不在这里再改
 
-`ops/assets/<assetId>.copy.md`（标题逐字取 `ops-topic` 已过 `shuorenhua` 定稿的 `topic.title`；具体文案由 `ops-produce` 出内容前定下来、真跑过 `shuorenhua` 写下）是唯一来源：**作品标题、描述里的正文、要放进描述的话题，逐字从这里取**。
-**发布这一步不再送 `shuorenhua`，也不允许现场改字** —— 发布只做「取出来填」。
+`ops/assets/<assetId>.copy.md`（标题逐字取 `ops-topic` 已过活人感规则定稿的 `topic.title`；具体文案由 `ops-produce` 出内容前按 `liveness.md` 写好并过五维自评）是唯一来源：**作品标题、描述里的正文、要放进描述的话题，逐字从这里取**。
+**发布这一步不润色、不改写，也不允许现场改字** —— 发布只做「取出来填」。
 
 - **稿进了框就不再改**。标题框 20 字节 / 描述 1000 字节，`copy.md` 里量过的长度
   和中文字符实际占位不是一回事 —— 到了框里被截断，`copy.md` 就和平台上的字对不上。
-  填框时读角标复核；超长、被截断、合规要改字 → 正文 / 话题**退回 `ops-produce` 改 `copy.md` 并重过 `shuorenhua`**；标题**退回 `ops-topic` 改 `topic.title`（重过 `shuorenhua`）并同步 `copy.md`**，再回来发布，不在页面上现改。口径见 `references/copy-consistency.md`。
+  填框时读角标复核；超长、被截断、合规要改字 → 正文 / 话题**退回 `ops-produce` 改 `copy.md` 并按 `liveness.md` 重过活人感与去 AI 味自评**；标题**退回 `ops-topic` 改 `topic.title`（重过活人感规则）并同步 `copy.md`**，再回来发布，不在页面上现改。口径见 `references/copy-consistency.md`。
 - 跑完把最终写进框的文字**按 `copy-consistency.md` 的时机追加到 `copy.md` 末尾的「最终发布稿」节**：
   **回读核实之后才追加**（附时间与平台）；填框后、发布按钮没点动、发布失败都不追加 ——
   「没写=没发过」。下一轮复盘读的是平台上的数，读不到当时框里的字；`copy.md` 是唯一的本地记录。
