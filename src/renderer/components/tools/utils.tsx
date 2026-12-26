@@ -109,6 +109,9 @@ function useResolvedFileAction(path?: string | null) {
   return {
     displayPath,
     pathInfo,
+    openTarget: () => {
+      fileAction.openFileTarget(actionTarget, pathInfo.type, { displayPath });
+    },
     openMenu: (x: number, y: number) => {
       fileAction.openFileMenu(x, y, actionTarget.path, pathInfo.type, displayPath, {
         scope: actionTarget.scope,
@@ -149,8 +152,7 @@ export function FilePath({ path }: { path?: string | null }) {
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        const rect = e.currentTarget.getBoundingClientRect();
-        resolvedAction.openMenu(rect.left, rect.bottom + 4);
+        resolvedAction.openTarget();
       }}
       onContextMenu={(e) => {
         e.preventDefault();

@@ -5,6 +5,7 @@
  * so that only plausible candidates are sent to the backend for existence checks.
  */
 import { AUDIO_EXTENSIONS } from '@/utils/audioPlayer';
+import { VIDEO_EXTENSIONS } from '../../shared/fileTypes';
 
 /**
  * Common file extensions that strongly indicate a file path.
@@ -28,6 +29,8 @@ const PATH_EXTENSIONS = new Set([
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'bmp',
   // Audio (imported from audioPlayer to avoid duplication)
   ...AUDIO_EXTENSIONS,
+  // Video (bare `final.mp4` in AI text should be clickable too)
+  ...VIDEO_EXTENSIONS,
 ]);
 
 /** Well-known dotfiles that are valid paths but lack a "normal" extension */

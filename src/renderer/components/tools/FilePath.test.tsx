@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   readPreview: vi.fn(),
   readLocalPreview: vi.fn(),
   onInsertReference: vi.fn(),
+  onFilePreviewExternal: vi.fn(),
 }));
 
 vi.mock('@/context/ImagePreviewContext', () => ({
@@ -55,7 +56,11 @@ const MISSING_PATH = `${WORKSPACE}/${REL_MISSING}`;
 
 function renderFilePath(path: string) {
   render(
-    <FileActionProvider workspacePath={WORKSPACE} onInsertReference={mocks.onInsertReference}>
+    <FileActionProvider
+      workspacePath={WORKSPACE}
+      onInsertReference={mocks.onInsertReference}
+      onFilePreviewExternal={mocks.onFilePreviewExternal}
+    >
       <FilePath path={path} />
     </FileActionProvider>,
   );
@@ -70,6 +75,7 @@ describe('FilePath tool chip — clickable file paths', () => {
     mocks.openPathWithDefault.mockResolvedValue(undefined);
     mocks.openPathExternal.mockResolvedValue(undefined);
     mocks.openInFinder.mockResolvedValue(undefined);
+    mocks.readPreview.mockResolvedValue({ name: 'utils.tsx', content: 'export {};', size: 10 });
   });
 
   // A file tool can arrive with NO path — a partial/streaming tool input
@@ -95,7 +101,7 @@ describe('FilePath tool chip — clickable file paths', () => {
     }
   });
 
-  it('renders a real file as an interactive chip and opens the action menu on click', async () => {
+  it('renders a real file as an interactive chip, opens it on click, and shows the action menu on right-click', async () => {
     mocks.checkPaths.mockResolvedValue({ results: { [REL_FILE]: { exists: true, type: 'file' } } });
     renderFilePath(FILE_PATH);
 
@@ -110,9 +116,18 @@ describe('FilePath tool chip — clickable file paths', () => {
     // …but the backend existence check ran against the workspace-relative form.
     expect(mocks.checkPaths).toHaveBeenCalledWith({ paths: [REL_FILE] });
 
+    // Left-click opens the file directly (built-in preview), no menu step.
     fireEvent.click(chip);
+    await waitFor(() => {
+      expect(mocks.onFilePreviewExternal).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'utils.tsx',
+        path: REL_FILE,
+      }));
+    });
+    expect(screen.queryByText('引用')).not.toBeInTheDocument();
 
-    // File menu surfaces the same actions as inline paths in AI text.
+    // Right-click surfaces the action menu, same as inline paths in AI text.
+    fireEvent.contextMenu(chip);
     expect(screen.getByText('预览')).toBeInTheDocument();
     expect(screen.getByText('引用')).toBeInTheDocument();
     expect(screen.getByText('打开')).toBeInTheDocument();
@@ -240,7 +255,13 @@ describe('FilePath tool chip — clickable file paths', () => {
     });
     expect(chip.getAttribute('title')).toBe(`文件夹: ${DIR_PATH}`);
 
+    // Left-click on a folder opens it in the file manager when no tree is wired.
     fireEvent.click(chip);
+    expect(mocks.openInFinder).toHaveBeenCalledWith({ path: REL_DIR });
+    expect(screen.queryByText('预览')).not.toBeInTheDocument();
+
+    // Right-click keeps the menu (no preview row for folders).
+    fireEvent.contextMenu(chip);
     expect(screen.queryByText('预览')).not.toBeInTheDocument();
     expect(screen.getByText('引用')).toBeInTheDocument();
     expect(screen.getByText('打开所在文件夹')).toBeInTheDocument();

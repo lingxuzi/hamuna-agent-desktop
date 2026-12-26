@@ -11,7 +11,10 @@ const mocks = vi.hoisted(() => ({
   openInFinder: vi.fn(),
   readPreview: vi.fn(),
   readLocalPreview: vi.fn(),
+  readFileAsBlobUrl: vi.fn(),
+  readLocalFileAsBlobUrl: vi.fn(),
   onInsertReference: vi.fn(),
+  onFilePreviewExternal: vi.fn(),
   onOpenHamunaAgentPreview: vi.fn(),
   writeText: vi.fn(),
 }));
@@ -31,8 +34,8 @@ vi.mock('@/hooks/useWorkspaceFileService', () => ({
     openInFinder: mocks.openInFinder,
     readPreview: mocks.readPreview,
     readLocalPreview: mocks.readLocalPreview,
-    readFileAsBlobUrl: vi.fn(),
-    readLocalFileAsBlobUrl: vi.fn(),
+    readFileAsBlobUrl: mocks.readFileAsBlobUrl,
+    readLocalFileAsBlobUrl: mocks.readLocalFileAsBlobUrl,
   }),
 }));
 
@@ -46,7 +49,11 @@ const ABS = `${WORKSPACE}/${REL}`;
 
 function renderMarkdown(markdown: string) {
   render(
-    <FileActionProvider workspacePath={WORKSPACE} onInsertReference={mocks.onInsertReference}>
+    <FileActionProvider
+      workspacePath={WORKSPACE}
+      onInsertReference={mocks.onInsertReference}
+      onFilePreviewExternal={mocks.onFilePreviewExternal}
+    >
       <Markdown>{markdown}</Markdown>
     </FileActionProvider>,
   );
@@ -71,13 +78,15 @@ describe('Markdown inline-code file paths', () => {
     mocks.writeText.mockResolvedValue(undefined);
     mocks.checkPaths.mockResolvedValue({ results: {} });
     mocks.checkLocalPaths.mockResolvedValue({ results: {} });
+    mocks.readPreview.mockResolvedValue({ name: '04-MEMORY.md', content: '# memory', size: 8 });
+    mocks.readLocalPreview.mockResolvedValue({ name: '04-MEMORY.md', content: '# memory', size: 8 });
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: mocks.writeText },
       configurable: true,
     });
   });
 
-  it('makes a workspace-relative path in backticks an interactive chip', async () => {
+  it('makes a workspace-relative path in backticks an interactive chip and opens it on click', async () => {
     mocks.checkPaths.mockResolvedValue({ results: { [REL]: { exists: true, type: 'file' } } });
     renderMarkdown(`v4 已存到 \`${REL}\` 。`);
 
@@ -88,7 +97,61 @@ describe('Markdown inline-code file paths', () => {
     });
     expect(mocks.checkPaths).toHaveBeenCalledWith({ paths: [REL] });
     fireEvent.click(chip);
+    await waitFor(() => {
+      expect(mocks.onFilePreviewExternal).toHaveBeenCalledWith(expect.objectContaining({
+        name: '04-MEMORY.md',
+        path: REL,
+        content: '# memory',
+      }));
+    });
+  });
+
+  it('opens the action menu on right-click instead of left-click', async () => {
+    mocks.checkPaths.mockResolvedValue({ results: { [REL]: { exists: true, type: 'file' } } });
+    renderMarkdown(`v4 已存到 \`${REL}\` 。`);
+
+    const chip = await waitFor(() => {
+      const el = screen.getByText(REL);
+      expect(el).toHaveClass('cursor-pointer');
+      return el;
+    });
+    expect(screen.queryByText('预览')).not.toBeInTheDocument();
+    fireEvent.contextMenu(chip);
     expect(screen.getByText('预览')).toBeInTheDocument();
+  });
+
+  it('left-clicking a video path plays it in the in-app video overlay', async () => {
+    const VIDEO = 'ops/assets/a/final.mp4';
+    mocks.checkPaths.mockResolvedValue({ results: { [VIDEO]: { exists: true, type: 'file' } } });
+    const revoke = vi.fn();
+    mocks.readFileAsBlobUrl.mockResolvedValue({ blobUrl: 'blob:video-1', revoke });
+    renderMarkdown(`成片在 \`${VIDEO}\` 。`);
+
+    const chip = await waitFor(() => {
+      const el = screen.getByText(VIDEO);
+      expect(el).toHaveClass('cursor-pointer');
+      return el;
+    });
+    fireEvent.click(chip);
+    await waitFor(() => {
+      expect(document.querySelector('video')?.getAttribute('src')).toBe('blob:video-1');
+    });
+    expect(mocks.openWithDefault).not.toHaveBeenCalled();
+  });
+
+  it('detects a bare video filename in backticks as clickable', async () => {
+    const VIDEO = 'final.mp4';
+    mocks.checkPaths.mockResolvedValue({ results: { [VIDEO]: { exists: true, type: 'file' } } });
+    mocks.readFileAsBlobUrl.mockResolvedValue({ blobUrl: 'blob:video-2', revoke: vi.fn() });
+    renderMarkdown(`成片：\`${VIDEO}\``);
+
+    const chip = await waitFor(() => {
+      const el = screen.getByText(VIDEO);
+      expect(el).toHaveClass('cursor-pointer');
+      return el;
+    });
+    fireEvent.click(chip);
+    await waitFor(() => expect(mocks.readFileAsBlobUrl).toHaveBeenCalledWith({ path: VIDEO }));
   });
 
   // Regression: an ABSOLUTE in-workspace path written in backticks used to stay
@@ -112,7 +175,7 @@ describe('Markdown inline-code file paths', () => {
 
     // 复制 copies the VERBATIM shown text (absolute here) — not the relative
     // action form the menu uses internally for backend calls.
-    fireEvent.click(chip);
+    fireEvent.contextMenu(chip);
     fireEvent.click(screen.getByText('复制'));
     expect(mocks.writeText).toHaveBeenCalledWith(ABS);
   });
@@ -137,7 +200,7 @@ describe('Markdown inline-code file paths', () => {
       expect(el).toHaveClass('cursor-pointer');
       return el;
     });
-    fireEvent.click(chip);
+    fireEvent.contextMenu(chip);
 
     // 复制 sits directly after 预览 in the menu.
     const labels = screen.getAllByRole('button').map((b) => b.textContent);
@@ -157,12 +220,19 @@ describe('Markdown inline-code file paths', () => {
       expect(el).toHaveClass('cursor-pointer');
       return el;
     });
-    fireEvent.click(chip);
+    fireEvent.contextMenu(chip);
 
     const labels = screen.getAllByRole('button').map((b) => b.textContent);
     expect(labels).toEqual(['复制', '引用', '打开所在文件夹', '打开 HamunaAgent 预览']);
 
     fireEvent.click(screen.getByText('打开 HamunaAgent 预览'));
     expect(mocks.onOpenHamunaAgentPreview).toHaveBeenCalledWith(REL, { displayPath: REL });
+
+    // Left-click opens directly through the companion preview bridge.
+    fireEvent.click(chip);
+    expect(mocks.onOpenHamunaAgentPreview).toHaveBeenCalledWith(REL, {
+      displayPath: REL,
+      initialLineNumber: undefined,
+    });
   });
 });

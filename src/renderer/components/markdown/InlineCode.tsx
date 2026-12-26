@@ -2,7 +2,9 @@
  * InlineCode - Styled inline code snippets
  *
  * When rendered inside a Chat (FileActionContext available), automatically
- * detects file/folder paths and makes them interactive (dashed underline + click menu).
+ * detects file/folder paths and makes them interactive (dashed underline).
+ * Left-click opens the file directly (inline preview or the OS default app);
+ * right-click opens the action menu.
  * Audio file paths get an inline play/stop button.
  */
 import { useFileAction } from '@/context/FileActionContext';
@@ -83,14 +85,12 @@ export default function InlineCode({ children }: InlineCodeProps) {
     // Check audio after existence confirmed (avoid wasted computation on non-existent paths)
     const isAudio = isAudioPath(text);
 
-    // Path exists — render interactive
+    // Path exists — render interactive. Left-click opens directly; the
+    // menu (copy / reference / open in folder / ...) is on right-click.
     const handleClick = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        const rect = (e.target as HTMLElement).getBoundingClientRect();
-        fileAction.openFileMenu(rect.left, rect.bottom + 4, actionTarget.path, pathInfo.type, text, {
-            scope: actionTarget.scope,
-        });
+        fileAction.openFileTarget(actionTarget, pathInfo.type, { displayPath: text });
     };
 
     const handleContextMenu = (e: React.MouseEvent) => {

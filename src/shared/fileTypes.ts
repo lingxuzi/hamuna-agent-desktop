@@ -48,6 +48,23 @@ export function getFileExtension(filename: string): string {
   return filename.split('.').pop()?.toLowerCase() ?? '';
 }
 
+/** Video formats a browser <video> element can play inline. */
+export const VIDEO_EXTENSIONS = new Set([
+  'mp4',
+  'webm',
+  'mov',
+  'm4v',
+  'ogv',
+  'ogg',
+]);
+
+/**
+ * Check if a filename represents a video file playable in-app.
+ */
+export function isVideoFile(filename: string): boolean {
+  return VIDEO_EXTENSIONS.has(getFileExtension(filename));
+}
+
 /**
  * Supported image MIME types for clipboard/attachment handling
  */

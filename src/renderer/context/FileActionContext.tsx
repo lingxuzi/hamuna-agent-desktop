@@ -24,9 +24,10 @@ import { useTranslation } from 'react-i18next';
 import ContextMenu from '@/components/ContextMenu';
 import type { ContextMenuItem } from '@/components/ContextMenu';
 import { useToastOptional } from '@/components/Toast';
+import VideoPreview from '@/components/VideoPreview';
 import { useImagePreview } from '@/context/ImagePreviewContext';
 import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
-import { getRichDocKind, isImageFile, isPreviewable, type RichDocKind } from '../../shared/fileTypes';
+import { getRichDocKind, isImageFile, isPreviewable, isVideoFile, type RichDocKind } from '../../shared/fileTypes';
 import type { FilePreviewFocusTarget } from '@/types/filePreview';
 import {
   resolveFileLinkTarget,
@@ -72,6 +73,15 @@ export interface FileActionContextValue {
     pathType: 'file' | 'dir',
     displayPath?: string,
     options?: { scope?: FileActionScope; initialLineNumber?: number },
+  ) => void;
+  /** Left-click action for a resolved path: files open directly (built-in
+   *  preview for text / image / video / rich docs, system default app for
+   *  everything else); folders reveal in the tree when wired, else open in the
+   *  file manager. The context menu stays on right-click. */
+  openFileTarget: (
+    target: FileActionTarget,
+    pathType: 'file' | 'dir',
+    options?: { displayPath?: string; initialLineNumber?: number },
   ) => void;
   /** Workspace root, for resolving workspace-relative paths to absolute (e.g. the
    *  inline audio play button, whose player needs an absolute path). May be null
@@ -367,6 +377,18 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
 
   const previewFocusRequestIdRef = useRef(0);
 
+  // Fullscreen video preview. The blob URL is owned by this state — revoked
+  // when the overlay closes or the provider unmounts (large files: we keep a
+  // blob URL instead of converting to a data URL like the image overlay does).
+  const [videoPreview, setVideoPreview] = useState<{
+    blobUrl: string;
+    name: string;
+    revoke: () => void;
+  } | null>(null);
+  const videoPreviewRef = useRef(videoPreview);
+  videoPreviewRef.current = videoPreview;
+  useEffect(() => () => { videoPreviewRef.current?.revoke(); }, []);
+
   const createFocusTarget = useCallback((lineNumber?: number) => {
     if (!lineNumber) return undefined;
     return {
@@ -433,6 +455,35 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
           console.error('[FileAction] Failed to load image:', err);
         } finally {
           if (handle) handle.revoke();
+        }
+      })();
+      return true;
+    }
+
+    if (isVideoFile(fileName)) {
+      void (async () => {
+        let handle: { blobUrl: string; revoke: () => void } | null = null;
+        try {
+          handle = scope === 'local'
+            ? await svc.readLocalFileAsBlobUrl({ fullPath: path, workspace: workspaceForLocal })
+            : await svc.readFileAsBlobUrl({ path });
+          if (!isMountedRef.current) {
+            handle.revoke();
+            return;
+          }
+          setVideoPreview((prev) => {
+            prev?.revoke();
+            return { blobUrl: handle!.blobUrl, name: fileName, revoke: handle!.revoke };
+          });
+        } catch (err) {
+          console.error('[FileAction] Failed to load video preview:', err);
+          if (handle) handle.revoke();
+          // Can't play inline → hand it to the system default player.
+          if (scope === 'local') {
+            void svc.openPathWithDefault({ fullPath: path, workspace: workspaceForLocal }).catch(() => {});
+          } else {
+            void svc.openWithDefault({ path }).catch(() => {});
+          }
         }
       })();
       return true;
@@ -524,20 +575,59 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
     }
   }, [workspacePath]);
 
-  const openTargetWithDefault = useCallback((target: FileActionTarget) => {
-    if (target.scope === 'local') {
-      void fileServiceRef.current.openPathWithDefault({
-        fullPath: target.path,
-        workspace: workspacePath,
-      }).catch((err) => {
-        console.error('[FileAction] Failed to open local target with default app:', err);
+  const handleOpenWithDefault = useCallback((path: string, scope: FileActionScope) => {
+    const logError = (err: unknown) => console.error('[FileAction] Failed to open with default app:', err);
+    if (scope === 'local') {
+      void fileServiceRef.current.openPathWithDefault({ fullPath: path, workspace: workspacePath }).catch(logError);
+      return;
+    }
+    void fileServiceRef.current.openWithDefault({ path }).catch(logError);
+  }, [workspacePath]);
+
+  const handleOpenInFinder = useCallback((path: string, scope: FileActionScope) => {
+    if (scope === 'local') {
+      void fileServiceRef.current.openPathExternal({ fullPath: path, workspace: workspacePath }).catch(() => {});
+      return;
+    }
+    void fileServiceRef.current.openInFinder({ path }).catch(() => {});
+  }, [workspacePath]);
+
+  // Left-click action for any clickable file/folder path (inline code in AI
+  // text, file-tool chips, markdown links): open directly instead of popping
+  // the menu — preview inline when possible, otherwise hand off to the OS.
+  const openFileTarget = useCallback((
+    target: FileActionTarget,
+    pathType: 'file' | 'dir',
+    options?: { displayPath?: string; initialLineNumber?: number },
+  ): void => {
+    if (pathType === 'dir') {
+      if (target.scope === 'workspace' && onRevealInTreeRef.current) {
+        onRevealInTreeRef.current(target.path);
+      } else {
+        handleOpenInFinder(target.path, target.scope);
+      }
+      return;
+    }
+
+    const fileName = targetFileName(target.path);
+    if (
+      menuProfile === 'floatingBall' &&
+      target.scope === 'workspace' &&
+      onOpenHamunaAgentPreviewRef.current &&
+      (isPreviewable(fileName) || !!getRichDocKind(fileName))
+    ) {
+      onOpenHamunaAgentPreviewRef.current(target.path, {
+        displayPath: options?.displayPath,
+        initialLineNumber: options?.initialLineNumber,
       });
       return;
     }
-    void fileServiceRef.current.openWithDefault({ path: target.path }).catch((err) => {
-      console.error('[FileAction] Failed to open workspace target with default app:', err);
-    });
-  }, [workspacePath]);
+
+    if (handlePreview(target.path, { scope: target.scope, initialLineNumber: options?.initialLineNumber })) {
+      return;
+    }
+    handleOpenWithDefault(target.path, target.scope);
+  }, [handleOpenInFinder, handleOpenWithDefault, handlePreview, menuProfile]);
 
   const openFileLink = useCallback((href: string): boolean => {
     const target = resolveFileLinkTarget(href, workspacePath);
@@ -546,32 +636,14 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
     void (async () => {
       const pathInfo = await getTargetPathInfo(target);
       if (!pathInfo?.exists) return;
-
-      if (menuProfile === 'floatingBall' && target.scope === 'workspace' && onOpenHamunaAgentPreviewRef.current) {
-        const fileName = targetFileName(target.path);
-        if (pathInfo.type === 'file' && (isPreviewable(fileName) || !!getRichDocKind(fileName))) {
-          onOpenHamunaAgentPreviewRef.current(target.path, {
-            displayPath: href,
-            initialLineNumber: target.initialLineNumber,
-          });
-          return;
-        }
-      }
-
-      if (
-        pathInfo.type === 'file' &&
-        handlePreview(target.path, {
-          initialLineNumber: target.initialLineNumber,
-          scope: target.scope,
-        })
-      ) {
-        return;
-      }
-      openTargetWithDefault(target);
+      openFileTarget(target, pathInfo.type, {
+        displayPath: href,
+        initialLineNumber: target.initialLineNumber,
+      });
     })();
 
     return true;
-  }, [getTargetPathInfo, handlePreview, menuProfile, openTargetWithDefault, workspacePath]);
+  }, [getTargetPathInfo, openFileTarget, workspacePath]);
 
   const openFileLinkMenu = useCallback((x: number, y: number, href: string): boolean => {
     const target = resolveFileLinkTarget(href, workspacePath);
@@ -603,22 +675,6 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
       () => toastRef.current?.error(t('fileActions.copyFailed')),
     );
   }, [t]);
-
-  const handleOpenWithDefault = useCallback((path: string, scope: FileActionScope) => {
-    if (scope === 'local') {
-      void fileServiceRef.current.openPathWithDefault({ fullPath: path, workspace: workspacePath }).catch(() => {});
-      return;
-    }
-    void fileServiceRef.current.openWithDefault({ path }).catch(() => {});
-  }, [workspacePath]);
-
-  const handleOpenInFinder = useCallback((path: string, scope: FileActionScope) => {
-    if (scope === 'local') {
-      void fileServiceRef.current.openPathExternal({ fullPath: path, workspace: workspacePath }).catch(() => {});
-      return;
-    }
-    void fileServiceRef.current.openInFinder({ path }).catch(() => {});
-  }, [workspacePath]);
 
   const handleRevealInTree = useCallback((path: string) => {
     onRevealInTreeRef.current?.(path);
@@ -670,7 +726,7 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
     }
 
     if (pathType === 'file') {
-      const canPreview = isPreviewable(fileName) || isImageFile(fileName) || !!getRichDocKind(fileName);
+      const canPreview = isPreviewable(fileName) || isImageFile(fileName) || isVideoFile(fileName) || !!getRichDocKind(fileName);
       items.push({
         label: t('fileActions.preview'),
         icon: <Eye className="h-4 w-4" />,
@@ -722,8 +778,9 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
     checkFileTarget,
     cacheVersion,
     openFileMenu,
+    openFileTarget,
     workspacePath,
-  }), [checkPath, checkFileTarget, cacheVersion, openFileMenu, workspacePath]);
+  }), [checkPath, checkFileTarget, cacheVersion, openFileMenu, openFileTarget, workspacePath]);
 
   const linkActionValue = useMemo<FileLinkActionContextValue>(() => ({
     openFileLink,
@@ -786,6 +843,18 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
               onQuoteSelection={onQuoteSelection}
             />
           </Suspense>
+        )}
+
+        {/* Video preview overlay */}
+        {videoPreview && (
+          <VideoPreview
+            src={videoPreview.blobUrl}
+            name={videoPreview.name}
+            onClose={() => {
+              videoPreview.revoke();
+              setVideoPreview(null);
+            }}
+          />
         )}
       </FileLinkActionContext.Provider>
     </FileActionContext.Provider>
