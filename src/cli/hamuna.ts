@@ -17,6 +17,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve as resolvePath } from 'node:path';
 import { runBrowserScript } from './browser-script';
@@ -7300,8 +7301,16 @@ function resolveFillValue(flags: Record<string, unknown>): string {
     process.exit(2);
   }
   if (file === undefined) return inline ?? '';
+  // `--workspace` names the profile; when it is given, that workspace is also
+  // the root a `--value-file` path is resolved/checked against. Otherwise a
+  // script invoked from outside the workspace (cwd ≠ --workspace) is rejected
+  // even though the file lives inside the workspace the browser belongs to.
+  const rawWorkspace = typeof flags.workspace === 'string' ? flags.workspace.trim() : '';
+  const workspaceRoot = rawWorkspace
+    ? rawWorkspace.replace(/^~(?=$|[\\/])/, homedir())
+    : undefined;
   try {
-    return readWorkspaceTextFile(file);
+    return readWorkspaceTextFile(file, workspaceRoot);
   } catch (err) {
     console.error(`Error: failed to read --value-file "${file}": ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);

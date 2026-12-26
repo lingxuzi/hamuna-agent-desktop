@@ -1527,7 +1527,7 @@ pub fn paste_script(selector: &str, text_value: &str, html: Option<&str>) -> Str
     let plain = js_string(text_value);
     let rich = html.map(js_string).unwrap_or_else(|| "null".to_string());
     format!(
-        r#"(() => {{
+        r#"{INSTALL_HELPERS} && (() => {{
   const el = window.__hamunaLocate({sel}, '');
   if (!(el.tagName || '')) el.focus();
   const tag = String(el.tagName || '').toLowerCase();
@@ -1578,7 +1578,7 @@ pub fn pointer_scroll_script(
     let sel = js_string(selector);
     let txt = js_string(text);
     format!(
-        r#"(() => {{
+        r#"{INSTALL_HELPERS} && (() => {{
   const x = {x};
   const y = {y};
   const dx = {dx};
@@ -3461,6 +3461,17 @@ mod tests {
         // (navigation) has no helpers until a script installs them.
         let script = human_click_script("#a", "");
         assert!(script.starts_with(&INSTALL_HELPERS[..80.min(INSTALL_HELPERS.len())]));
+    }
+
+    #[test]
+    fn paste_and_pointer_scroll_scripts_install_the_locate_helpers() {
+        // Same failure mode as human_click: these call `window.__hamunaLocate`
+        // and are often the first script to run on a freshly navigated page
+        // (qwen-draft opens chat.qwen.ai then pastes straight away), so a
+        // missing prefix fails with "window.__hamunaLocate is not a function".
+        let prefix = &INSTALL_HELPERS[..80.min(INSTALL_HELPERS.len())];
+        assert!(paste_script("#a", "x", None).starts_with(prefix));
+        assert!(pointer_scroll_script(1.0, 1.0, "wheelTo", 0, 100, "#a", "").starts_with(prefix));
     }
 
     #[test]
