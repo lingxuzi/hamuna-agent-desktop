@@ -13,6 +13,7 @@
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { i18n } from '@/i18n';
+import { isChunkLoadError, recoverFromChunkLoadError } from '@/utils/chunkLoadRecovery';
 
 interface Props {
     children: ReactNode;
@@ -21,21 +22,29 @@ interface Props {
 interface State {
     hasError: boolean;
     error: Error | null;
+    reloading: boolean;
 }
 
 export default class AppErrorBoundary extends Component<Props, State> {
     constructor(props: Props) {
         super(props);
-        this.state = { hasError: false, error: null };
+        this.state = { hasError: false, error: null, reloading: false };
     }
 
     static getDerivedStateFromError(error: Error): State {
-        return { hasError: true, error };
+        return { hasError: true, error, reloading: false };
     }
 
     componentDidCatch(error: Error, info: ErrorInfo) {
         // frontendLogger captures console.error → unified log
         console.error('[AppErrorBoundary] Unhandled React error:', error, info.componentStack);
+        // A rejected dynamic import (lazy route / chunk) is a transient module
+        // load failure (dev: Vite mid-rebuild; packaged: stale chunk after update).
+        // Reloading fetches the current module graph instead of stranding the
+        // user on the error page. Guarded so a truly broken bundle doesn't loop.
+        if (isChunkLoadError(error) && recoverFromChunkLoadError()) {
+            this.setState({ reloading: true });
+        }
     }
 
     handleReload = () => {
@@ -48,6 +57,16 @@ export default class AppErrorBoundary extends Component<Props, State> {
         }
 
         const t = i18n.getFixedT(null, 'app');
+        if (this.state.reloading) {
+            return (
+                <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh',
+                    backgroundColor: 'var(--paper, #fafafa)', color: 'var(--ink-muted, #666)', fontSize: 14,
+                }}>
+                    {t('errorBoundary.reloading')}
+                </div>
+            );
+        }
         // Hardcoded fallback colors ensure visibility even without CSS variables
         return (
             <div style={{

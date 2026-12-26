@@ -245,7 +245,8 @@
   "errorBoundary": {
     "title": "界面渲染出错",
     "unknown": "发生了未知错误",
-    "reload": "重新加载"
+    "reload": "重新加载",
+    "reloading": "正在重新加载…"
   },
   "dropZone": {
     "defaultMessage": "松手将文件加入工作区"

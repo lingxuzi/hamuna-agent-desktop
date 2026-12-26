@@ -16,6 +16,7 @@ import {
   primeThemeRuntimeFromBootstrap,
 } from './theme';
 import { initFrontendLogger, setLogServerUrl, setRendererLogLabel } from './utils/frontendLogger';
+import { recoverFromChunkLoadError } from './utils/chunkLoadRecovery';
 import { installMacFunctionKeyGuard } from './utils/macFunctionKeyGuard';
 import { installOverlayScrollbarActivity, isWindowsRendererPlatform } from './utils/overlayScrollbarActivity';
 import { installTextCorrectionPolicy } from './utils/textCorrectionPolicy';
@@ -36,6 +37,14 @@ initFrontendLogger();
 // document-level capture handler is attached when the first input fires.
 installMacFunctionKeyGuard();
 installTextCorrectionPolicy();
+
+// Vite's build-time preload helper emits this when a hashed chunk fails to load
+// (typical after an in-place update replaced dist/ while the old page is open).
+// Reload once to pick up the new chunk graph; the guard prevents reload loops.
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  recoverFromChunkLoadError();
+});
 
 function installPlatformClass(): void {
   const platform = navigator.platform || '';
