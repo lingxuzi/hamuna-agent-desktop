@@ -6234,7 +6234,8 @@ describe('G174 剧本 / 逐字口播稿默认先走千问网页版，整合规�
 
   it('CLAUDE.md 自动加载层写死 G174 默认前置（直接委托 / 非 ops 流水线也必须走千问）', () => {
     expect(claude).toContain('写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置，千问不可访问才回退）');
-    expect(claude).toContain('不管是不是走 `ops-produce` 流水线、是不是直接委托');
+    expect(claude).toContain('按 G176 默认先调 `ops-produce` skill');
+    expect(claude).toContain('不管是不是用户直接开口要、是不是走 `ops-produce` 流水线、是不是 `.scratch/` 等任意目录');
     expect(claude).toContain('qwen-writing-spec.md');
     expect(claude).toContain('qwen-draft.mjs --brief-file');
     expect(claude).toContain('不许跳过千问直接委派');
@@ -6295,6 +6296,33 @@ describe('G174 剧本 / 逐字口播稿默认先走千问网页版，整合规�
     expect(script).toContain('等千问开始生成超时');
     expect(script).toContain('G174 起为默认前置');
     expect(script).toContain('qwen-brief-script.md');
+  });
+});
+
+describe('G176 写剧本 / 写口播稿 / 写文案默认调用 ops-produce skill（2026-12-26）', () => {
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+  const claude = readFileSync(join(SKILLS_ROOT, '../../CLAUDE.md'), 'utf8');
+  const copywriter = readFileSync(join(SKILLS_ROOT, '../agents/sino-copywriter.md'), 'utf8');
+  const scriptwriter = readFileSync(join(SKILLS_ROOT, '../agents/sino-scriptwriter.md'), 'utf8');
+
+  it('CLAUDE.md 总纲写死：写剧本 / 口播稿 / 文案默认先调 ops-produce skill', () => {
+    expect(claude).toContain('**写剧本、写逐字口播稿、写文案（任何形态）默认先调用 `ops-produce` skill（G176）。**');
+    expect(claude).toContain('不跳过 `ops-produce` 直接在主上下文写，也不跳过它直接委派 `sino-copywriter` / `sino-scriptwriter`');
+    expect(claude.indexOf('G176')).toBeLessThan(claude.indexOf('（G167）。'));
+  });
+
+  it('ops-produce description 与顶部写明默认入口，覆盖用户直接开口让写', () => {
+    const front = produce.split('---')[1];
+    expect(front).toContain('「写剧本」「写口播稿」「写文案」');
+    expect(front).toContain('写剧本、写逐字口播稿、写文案默认一律先调用本 skill（G176）');
+    expect(produce).toContain('## 默认入口（G176）');
+    expect(produce).toContain('不管用户是直接开口让写、还是从面板开工、还是 `.scratch/` 等任意目录的临时稿');
+    expect(produce).toContain('不跳过本 skill 直接在主上下文写，也不跳过它直接委派 subagent');
+  });
+
+  it('两个 subagent description 同步：主 Agent 默认先调 ops-produce skill', () => {
+    expect(copywriter.split('---')[1]).toContain('ops-produce` skill（G176）');
+    expect(scriptwriter.split('---')[1]).toContain('ops-produce` skill（G176）');
   });
 });
 

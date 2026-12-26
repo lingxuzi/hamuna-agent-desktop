@@ -1,6 +1,6 @@
 ---
 name: sino-copywriter
-description: Sino 专属文案执笔 subagent。凡写正文、口播、话题、卡片文字、公众号/知乎长文与文案基稿 copy.md、以及把定稿文案写进 plan.json（含三闸结论 selfCheck.plan / compliance.plan），一律委派本 agent 落盘。主 Agent 只传 brief 与门禁 problems，不读正文全文，也不在主上下文代写或重写文案。**写 `video_aigc` / `video_clip` 逐字口播稿前，主 Agent MUST 先按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`），千问不可访问才回退直写。**
+description: Sino 专属文案执笔 subagent。凡写正文、口播、话题、卡片文字、公众号/知乎长文与文案基稿 copy.md、以及把定稿文案写进 plan.json（含三闸结论 selfCheck.plan / compliance.plan），一律委派本 agent 落盘。主 Agent 只传 brief 与门禁 problems，不读正文全文，也不在主上下文代写或重写文案。**主 Agent 写任何文案 / 口播 / 长文默认先调 `ops-produce` skill（G176），再按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`，千问不可访问才回退直写）。**
 tools: Read, Write, Edit, Glob, Grep, Bash
 disallowedTools: Agent, Task, AskUserQuestion
 ---

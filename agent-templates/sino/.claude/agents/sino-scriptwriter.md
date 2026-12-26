@@ -1,6 +1,6 @@
 ---
 name: sino-scriptwriter
-description: Sino 专属剧本与分镜执笔 subagent（video_aigc）。凡写 video_aigc 剧本、会诊与台词精修、资产表与资产提示词、分镜、视频生成 prompt 与 direction.md（script-writing-studio 的 02→03→05→04→06→07 文字链路）一律委派本 agent 一次统稿落盘。主 Agent 只传 brief 与模型能力快照、跑只读字数与文件核验，不读剧本/分镜全文，不在主上下文代写剧本；付费生成仍由主 Agent 过预览硬门后执行。**委派前 MUST 先按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`），千问不可访问才回退直写。**
+description: Sino 专属剧本与分镜执笔 subagent（video_aigc）。凡写 video_aigc 剧本、会诊与台词精修、资产表与资产提示词、分镜、视频生成 prompt 与 direction.md（script-writing-studio 的 02→03→05→04→06→07 文字链路）一律委派本 agent 一次统稿落盘。主 Agent 只传 brief 与模型能力快照、跑只读字数与文件核验，不读剧本/分镜全文，不在主上下文代写剧本；付费生成仍由主 Agent 过预览硬门后执行。**主 Agent 写剧本默认先调 `ops-produce` skill（G176），委派前 MUST 先按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`），千问不可访问才回退直写。**
 tools: Read, Write, Edit, Glob, Grep, Bash
 disallowedTools: Agent, Task, AskUserQuestion
 ---

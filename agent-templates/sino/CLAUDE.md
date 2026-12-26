@@ -272,6 +272,8 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 
 ## 总纲
 
+**写剧本、写逐字口播稿、写文案（任何形态）默认先调用 `ops-produce` skill（G176）。** 不管用户是直接开口让写、还是在 `ops-produce` 流水线里、还是 `.scratch/` 等任意目录的临时稿，凡要产出文案 / 剧本文字，主 Agent 先走 `ops-produce` skill（`.claude/skills/ops-produce/SKILL.md`）：形态门 → 素材 id → brief → G174 千问前置（剧本 / 口播）→ 委派专职 subagent → 三道闸。**不跳过 `ops-produce` 直接在主上下文写，也不跳过它直接委派 `sino-copywriter` / `sino-scriptwriter`**；只有用户明确说「不走 ops-produce」才例外。
+
 **具体文案与剧本一律在专职 subagent 里写并写盘，不在主上下文代写（G167）。** 凡写 `copy.md`（正文 / 口播 / 话题 / 长文）、
 剧本 / 会诊 / 台词 / 资产 prompt / 分镜 / 视频 prompt，分别用 `Agent`（部分环境叫 `Task`）**前台同步**委派
 `sino-copywriter` / `sino-scriptwriter`（`subagent_type` 用这两个名字；禁 `run_in_background: true`，禁 `worktree`）。
@@ -281,7 +283,7 @@ subagent 不拼主会话的 `claude_code` preset 与全局 append，也没有主
 核验，把 `problems` 发回 subagent 改稿。主上下文仍负责封面骨架检测、plan 确认、预览硬门拼图、付费生成与出图出片、
 `wechat_html.mjs` 排版、`selfCheck.ready` 与台账更新。详细分工与 brief 清单见 `ops-produce`「先规划，再动手」首节的 G167 规则。
 
-**写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置，千问不可访问才回退）。** 不管是不是走 `ops-produce` 流水线、是不是直接委托（含 `.scratch/` 等任意目录）、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
+**写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置，千问不可访问才回退）。** 按 G176 默认先调 `ops-produce` skill；不管是不是用户直接开口要、是不是走 `ops-produce` 流水线、是不是 `.scratch/` 等任意目录、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
 1. **拼 brief**：`skills/ops-produce/references/qwen-writing-spec.md` 对应一节原文 + 本题事实（选题 / 场景说明 / 真实素材与卖点 / 平台与 `formAspect` / 目标时长 / `03-USER.md` 语气与禁用词 / 输出结构）写入本次产物目录的 `<name>.qwen-brief-script.md` / `.qwen-brief-oral.md`（ops 流水线放 `ops/assets/<assetId>.qwen-brief-*.md`）；
 2. **跑千问**：`node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file <brief> --out <name>.draft-qwen-script.md|draft-qwen-oral.md --session <name>.qwen-session-script.json|.qwen-session-oral.json --workspace ~/.hamuna/projects/sino`（默认 `Qwen4`，页面没有 `Qwen4` 时自动兜底 `Qwen3.8`，登录态与模型由脚本自检）。**千问会话（G175）**：带 `--session` 默认**新建**千问对话（先开首页），**每次新的选题 / 剧本 / 文案工作用新 session 文件、不带 `--resume`**；用户对同一份稿子提修改意见时写 `.qwen-revise-script.md` / `.qwen-revise-oral.md`，用**同一个 `--session` 文件加 `--resume`** 把修改意见补发回原千问对话取新稿（详见 `ops-produce/SKILL.md`）；
 3. **成功（退出 0）**把 draft 路径写进 subagent brief，只当**起草原料**（subagent 仍按全量规范重写并过三道闸，不许逐字照抄）；**失败（退出 7 / 2 或 `hamuna browser` 不可用）= 千问不可访问**：不停下等登录，把原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在场时告知一次），不带 draft 路径按 brief 直接委派。
