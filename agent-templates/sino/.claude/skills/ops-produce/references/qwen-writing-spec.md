@@ -5,6 +5,7 @@
 > **用途**：写 `ops/assets/<assetId>.qwen-brief-script.md` / `.qwen-brief-oral.md` 时，把对应一节**原文**贴在 brief 最前面，后面再接本题事实（选题 `title` / `angle` / 读者问题、真实素材与 FAB、平台与画幅、目标时长、模板槽位、`03-USER.md` 语气与禁用词、输出结构）。
 > **为什么不是全量规范**：`liveness.md` + `ai-flavor-gate.md` + `script-writing-studio/**` 超过 5 万字符，网页版输入框放不下；这里只留「写剧本 / 写逐字口播稿」的硬约束。定稿仍归 `sino-scriptwriter` / `sino-copywriter` 按全量规范重写并过三道闸。
 > **千问只产起草原料**：网页版是聊天框，读不到工作区、跑不了工具、过不了机器闸；下面的规则是写给千问的，不是放宽下游验收。
+> **同一份稿子的会话（G175）**：新选题 / 新剧本 / 新文案工作开新千问 session（新 session 文件、不带 `--resume`）；用户对同一份稿子提修改意见时在原 session 里补发（同 session 文件 + `--resume`），不必重贴全量规范，只贴修改意见与要改的原文段落，让千问接着上文改。
 
 ## 一、剧本规范（`video_aigc` 剧本起草）
 

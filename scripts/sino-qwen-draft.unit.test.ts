@@ -28,10 +28,19 @@ const expr = exprIdx >= 0 ? args[exprIdx + 1] : '';
 const log = process.env.SINO_FAKE_LOG;
 if (log) appendFileSync(log, JSON.stringify(args) + '\\n');
 if (action === 'open') {
+  if (process.env.SINO_FAKE_URL_FILE) writeFileSync(process.env.SINO_FAKE_URL_FILE, args[2] || '');
   console.log('✓ opened ' + (args[2] || ''));
   process.exit(0);
 }
-if (action === 'paste' || action === 'press') {
+if (action === 'press') {
+  // 真实千问页发完消息后 URL 从首页变成 /c/<id>
+  if (process.env.SINO_FAKE_URL_FILE && process.env.SINO_FAKE_REPLY_URL) {
+    writeFileSync(process.env.SINO_FAKE_URL_FILE, process.env.SINO_FAKE_REPLY_URL);
+  }
+  console.log('');
+  process.exit(0);
+}
+if (action === 'paste') {
   console.log('');
   process.exit(0);
 }
@@ -42,10 +51,16 @@ if (action === 'eval') {
   }
   if (expr.includes('登录')) {
     const login = process.env.SINO_FAKE_LOGIN === '1';
+    let current = process.env.SINO_FAKE_URL || 'https://chat.qwen.ai/';
+    try { if (process.env.SINO_FAKE_URL_FILE) current = readFileSync(process.env.SINO_FAKE_URL_FILE, 'utf8') || current; } catch {}
     console.log(JSON.stringify({
-      url: login ? 'https://chat.qwen.ai/login?redirect=chat' : (process.env.SINO_FAKE_URL || 'https://chat.qwen.ai/'),
+      url: login ? 'https://chat.qwen.ai/login?redirect=chat' : current,
       login,
     }));
+    process.exit(0);
+  }
+  if (expr.includes('sino-qwen-new-chat')) {
+    console.log('none');
     process.exit(0);
   }
   if (expr.includes('data-sino-fake-model-opt')) {
@@ -62,8 +77,10 @@ if (action === 'eval') {
   try { i = Number(readFileSync(counter, 'utf8')) || 0; } catch {}
   const pick = replies[Math.min(i, replies.length - 1)];
   if (counter) writeFileSync(counter, String(i + 1));
+  let current = process.env.SINO_FAKE_URL || 'https://chat.qwen.ai/';
+  try { if (process.env.SINO_FAKE_URL_FILE) current = readFileSync(process.env.SINO_FAKE_URL_FILE, 'utf8') || current; } catch {}
   console.log(JSON.stringify({
-    url: process.env.SINO_FAKE_URL || 'https://chat.qwen.ai/',
+    url: current,
     text: pick?.text ?? '',
   }));
   process.exit(0);
@@ -250,6 +267,83 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     );
     expect(res.status).toBe(0);
     expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
+  });
+
+  it('--session 新工作：打开首页建新对话，成功后记下会话地址与轮次', () => {
+    const s = setup();
+    const sessionFile = join(s.dir, 'work.qwen-session.json');
+    const urlFile = join(s.dir, 'url.txt');
+    const replies = JSON.stringify([{ text: '' }, { text: LONG }, { text: LONG }, { text: LONG }, { text: LONG }]);
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--session', sessionFile],
+      {
+        SINO_FAKE_REPLIES: replies,
+        SINO_FAKE_URL_FILE: urlFile,
+        SINO_FAKE_REPLY_URL: 'https://chat.qwen.ai/c/new-1',
+      },
+    );
+    expect(res.status).toBe(0);
+    const json = JSON.parse(res.stdout);
+    expect(json.resumed).toBe(false);
+    expect(json.turns).toBe(1);
+    expect(json.session).toBe(sessionFile);
+    const state = JSON.parse(readFileSync(sessionFile, 'utf8'));
+    expect(state.url).toBe('https://chat.qwen.ai/c/new-1');
+    expect(state.turns).toBe(1);
+    const calls = readFileSync(s.logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as string[]);
+    expect(calls[0][1]).toBe('open');
+    expect(calls[0][2]).toBe('https://chat.qwen.ai/');
+  });
+
+  it('--session + --resume：回原千问对话补发修改意见，轮次累加', () => {
+    const s = setup();
+    const sessionFile = join(s.dir, 'work.qwen-session.json');
+    const urlFile = join(s.dir, 'url.txt');
+    writeFileSync(sessionFile, JSON.stringify({ version: 1, url: 'https://chat.qwen.ai/c/old-9', model: 'Qwen4', turns: 2 }));
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--session', sessionFile, '--resume'],
+      {
+        SINO_FAKE_REPLIES: JSON.stringify([
+          { text: '上一版草稿，够长够长够长够长够长够长够长够长够长够长够长够长够长够长够长够长' },
+          { text: LONG },
+          { text: LONG },
+          { text: LONG },
+          { text: LONG },
+        ]),
+        SINO_FAKE_URL_FILE: urlFile,
+        SINO_FAKE_REPLY_URL: 'https://chat.qwen.ai/c/old-9',
+      },
+    );
+    expect(res.status).toBe(0);
+    const json = JSON.parse(res.stdout);
+    expect(json.resumed).toBe(true);
+    expect(json.turns).toBe(3);
+    expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
+    const calls = readFileSync(s.logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as string[]);
+    expect(calls[0][2]).toBe('https://chat.qwen.ai/c/old-9');
+    expect(JSON.parse(readFileSync(sessionFile, 'utf8')).turns).toBe(3);
+  });
+
+  it('--resume 没有 session 文件 / session 无效 → 拦下退出 7', () => {
+    const s = setup();
+    const sessionFile = join(s.dir, 'missing.qwen-session.json');
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--session', sessionFile, '--resume'],
+      { SINO_FAKE_REPLIES: JSON.stringify([{ text: LONG }]) },
+    );
+    expect(res.status).toBe(7);
+    expect(JSON.parse(res.stdout).problems.join('\n')).toContain('读不到千问 session');
+    expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('--resume 没给 --session → 用法错误退出 2', () => {
+    const s = setup();
+    const res = run(s, ['--brief-file', s.briefFile, '--out', s.outFile, '--resume']);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('--resume 需要配合 --session');
   });
 
   it('用法错误（缺 brief）→ 退出 2', () => {

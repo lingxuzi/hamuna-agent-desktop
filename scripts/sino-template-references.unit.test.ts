@@ -6297,6 +6297,49 @@ describe('G174 剧本 / 逐字口播稿默认先走千问网页版，整合规�
   });
 });
 
+describe('G175 千问起草保留会话：新工作新建千问 session，修改意见 --resume 回原对话补发（2026-12-26）', () => {
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+  const script = readFileSync(
+    join(SKILLS_ROOT, 'ops-produce/references/qwen-draft.mjs'),
+    'utf8',
+  );
+  const spec = readFileSync(
+    join(SKILLS_ROOT, 'ops-produce/references/qwen-writing-spec.md'),
+    'utf8',
+  );
+  const claude = readFileSync(join(SKILLS_ROOT, '../../CLAUDE.md'), 'utf8');
+
+  it('ops-produce 写明 session 文件命名、新工作新建 session、修改意见 --resume 补发', () => {
+    expect(produce).toContain('--session ops/assets/<assetId>.qwen-session-script.json');
+    expect(produce).toContain('.qwen-session-oral.json');
+    expect(produce).toContain('**每次新的选题 / 剧本 / 文案工作用一个新 session 文件、不带 `--resume`**');
+    expect(produce).toContain('同一个 `--session` 文件加 `--resume`');
+    expect(produce).toContain('qwen-revise-script.md');
+  });
+
+  it('CLAUDE.md 自动加载层同步 session 规则（新工作新 session / 修改同 session --resume）', () => {
+    expect(claude).toContain('--session <name>.qwen-session-script.json');
+    expect(claude).toContain('每次新的选题 / 剧本 / 文案工作用新 session 文件、不带 `--resume`');
+    expect(claude).toContain('同一个 `--session` 文件加 `--resume`');
+  });
+
+  it('qwen-draft.mjs 实现 --session / --resume、新建对话校验与 session 状态落盘', () => {
+    expect(script).toContain("'--session'");
+    expect(script).toContain("'--resume'");
+    expect(script).toContain('isConversationUrl');
+    expect(script).toContain('newChatExpr');
+    expect(script).toContain('resumed: Boolean(priorSession)');
+    expect(script).toContain('turns');
+    expect(script).toContain('--resume 需要配合 --session');
+    expect(script).toContain('读不到千问 session');
+  });
+
+  it('qwen-writing-spec.md 说明同一份稿子的会话规则', () => {
+    expect(spec).toContain('同一份稿子的会话（G175）');
+    expect(spec).toContain('--resume');
+  });
+});
+
 describe('G173 每轮选题必先跑全网热点，run 至少 1 条 hotlist 快照（2026-12-26）', () => {
   const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
   const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');

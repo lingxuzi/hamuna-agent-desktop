@@ -21,19 +21,30 @@
 // webview 里已登录的千问账号。退出 7 / 2 或命令不可用 = 千问不可访问：主 Agent 记原因后
 // 回退原 subagent 链路（无人值守轮次同样先尝试，失败记 memory 后回退，不中断本轮）。
 //
+// 会话（G175）：千问网页版是对话——同一份稿子的初稿和后续修改必须留在同一个千问 session 里。
+//   --session <文件> 默认**新建**一个千问对话（先打开首页，不沿用旧对话），成功后把对话地址写进
+//   session 文件；`--resume` 则打开 session 文件里记录的对话地址，把 brief 当作修改意见补发进去，
+//   延续上下文等新回复。**每次新的选题 / 剧本 / 文案工作用一个新 session 文件、不带 --resume**；
+//   只有用户对同一份稿子提修改意见时才带同一个 session 文件 + --resume。
+//
 // 用法（剧本用 -script，逐字口播稿用 -oral）：
 //   node .claude/skills/ops-produce/references/qwen-draft.mjs \
 //     --brief-file ops/assets/<assetId>.qwen-brief-script.md \
 //     --out ops/assets/<assetId>.draft-qwen-script.md \
+//     --session ops/assets/<assetId>.qwen-session-script.json \
 //     --workspace ~/.hamuna/projects/sino
+//   修改意见（同一份稿子回原千问对话补发）：
+//   node ... --brief-file ops/assets/<assetId>.qwen-revise-script.md \
+//     --out ops/assets/<assetId>.draft-qwen-script.md --session <同一 session 文件> --resume
 //
 // 可选：--url（默认 https://chat.qwen.ai/）--model（默认 Qwen4）--model-selector
+//      --session <session 状态文件> --resume（续用 --session 记录的原千问对话）
 //      --input-selector --reply-selector
 //      --timeout <秒，默认 180> --poll <毫秒，默认 2000> --stable <连续相同次数，默认 3> --min-chars <默认 40>
 // 页面改版导致自动探测选不到输入框 / 回复时，用 `hamuna browser snapshot` 看现场，把
 // `--input-selector` / `--reply-selector` 传进来（脚本不猜死选择器，取不到就退出 7）。
 //
-// stdout 只有 JSON：成功 { ok:true, out, chars, url, model }；拦下 { ok:false, problems:[…] }。
+// stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；拦下 { ok:false, problems:[…] }。
 // 退出码与 keyword-check.mjs / direction-check.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 没选中模型（不许当草稿用）；2 = 用法错。
 
 import { spawnSync } from 'node:child_process';
@@ -66,6 +77,8 @@ export function parseArgs(argv) {
     workspace: DEFAULT_WORKSPACE,
     url: DEFAULT_URL,
     model: DEFAULT_MODEL,
+    sessionFile: null,
+    resume: false,
     modelSelector: null,
     inputSelector: null,
     replySelector: null,
@@ -99,6 +112,11 @@ export function parseArgs(argv) {
     } else if (t === '--model-selector') {
       opts.modelSelector = take(i + 1, t);
       i += 1;
+    } else if (t === '--session') {
+      opts.sessionFile = take(i + 1, t);
+      i += 1;
+    } else if (t === '--resume') {
+      opts.resume = true;
     } else if (t === '--input-selector') {
       opts.inputSelector = take(i + 1, t);
       i += 1;
@@ -129,6 +147,8 @@ export function parseArgs(argv) {
   if (!Number.isFinite(opts.minChars) || opts.minChars < 1) die('--min-chars 必须是正数');
   if (!opts.model.trim()) die('--model 不能为空');
   if (resolve(opts.briefFile) === resolve(opts.out)) die('--out 不能和 --brief-file 是同一个文件');
+  if (opts.resume && !opts.sessionFile) die('--resume 需要配合 --session <session 状态文件>');
+  if (opts.sessionFile && resolve(opts.sessionFile) === resolve(opts.out)) die('--session 不能和 --out 是同一个文件');
   return opts;
 }
 
@@ -194,6 +214,45 @@ export function replyProbeExpr(replySelector) {
 })()`;
 }
 
+/** 聊天页的对话地址（`/c/<id>` 等非根路径）—— 只有在这种页面上 `--resume` 才能续上下文。 */
+export function isConversationUrl(url) {
+  try {
+    const u = new URL(url);
+    if (u.pathname === '' || u.pathname === '/') return false;
+    return !/\/login\b|passport|signin/i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/** 点「新建对话 / New chat」（或回首页的链接）。首页打开后若还停在旧对话，用它开新 session。 */
+export function newChatExpr() {
+  return `(() => {
+  // sino-qwen-new-chat
+  const visible = (el) => el && el.offsetParent !== null;
+  const textOf = (el) => ((el.innerText || el.textContent || '') + '').trim();
+  const btn = [...document.querySelectorAll('a, button, [role="button"]')]
+    .filter(visible)
+    .find((el) => /新建|新对话|新聊天|开启新对话|New chat/i.test(textOf(el)) || (el.tagName === 'A' && el.getAttribute('href') === '/'));
+  if (!btn) return 'none';
+  btn.click();
+  return 'clicked';
+})()`;
+}
+
+export function readSessionFile(path) {
+  const raw = JSON.parse(readFileSync(path, 'utf8'));
+  if (!raw || typeof raw.url !== 'string' || !isConversationUrl(raw.url)) {
+    throw new Error(`千问 session 文件无效（缺对话地址）：${path}`);
+  }
+  return raw;
+}
+
+export function writeSessionFile(path, state) {
+  mkdirSync(dirname(resolve(path)), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+}
+
 function defaultBrowser(workspace) {
   return (args) => {
     const res = spawnSync('hamuna', ['browser', ...args, '--workspace', workspace], {
@@ -242,6 +301,7 @@ function assertLoggedIn(browser, stage) {
   if (state.login || looksLikeLogin(state.url)) {
     throw new Error(`${LOGIN_HINT}（${stage}：${state.url || 'login'}）`);
   }
+  return state;
 }
 
 function selectModel(browser, opts) {
@@ -281,10 +341,35 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
   }
   if (!brief.trim()) throw new Error(`brief 文件是空的：${opts.briefFile}`);
 
-  browser(['open', opts.url]);
+  let priorSession = null;
+  if (opts.resume) {
+    try {
+      priorSession = readSessionFile(opts.sessionFile);
+    } catch (error) {
+      throw new Error(`读不到千问 session（--resume 需要先成功跑过新 session）：${error.message}`);
+    }
+  }
+
+  // 新工作默认新建千问会话：打开首页而不是沿用浏览器里旧对话；--resume 回到原对话续上下文。
+  browser(['open', priorSession ? priorSession.url : opts.url]);
 
   // 未登录直接提示（不等待、不自带登录）；登录后重跑
-  assertLoggedIn(browser, '打开后');
+  const opened = assertLoggedIn(browser, '打开后');
+  if (priorSession) {
+    if (!isConversationUrl(opened.url)) {
+      throw new Error(
+        `千问 session 已失效（${priorSession.url} 打开后停在 ${opened.url || '未知页面'}）：确认登录后重试，或去掉 --resume 开新 session`,
+      );
+    }
+  } else if (isConversationUrl(opened.url)) {
+    // 首页还停在旧对话 —— 点新建对话，确认是新会话再发 brief（每次新工作不能写进旧对话）。
+    browser(['eval', '--expr', newChatExpr()]);
+    await sleep(800);
+    const afterNew = assertLoggedIn(browser, '新建对话后');
+    if (isConversationUrl(afterNew.url)) {
+      throw new Error(`千问没能新开对话（仍停在 ${afterNew.url}）：手工新建对话后重跑，或先关掉浏览器会话`);
+    }
+  }
 
   // 默认 Qwen4：没选中就停，不默默用别家模型出稿
   const modelLabel = selectModel(browser, opts);
@@ -336,9 +421,32 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     if (text === last) {
       stable += 1;
       if (stable >= opts.stableSamples) {
+        if (opts.sessionFile && !isConversationUrl(url)) {
+          throw new Error(`千问回复已取回，但页面地址不是会话地址（${url || '空'}）—— 无法保存 session 供修改续用；用 --reply-selector 校准回复节点`);
+        }
         mkdirSync(dirname(resolve(opts.out)), { recursive: true });
         writeFileSync(opts.out, `${text}\n`, 'utf8');
-        return { out: opts.out, chars: [...text].length, url, model: modelLabel };
+        let turns = 1;
+        if (opts.sessionFile) {
+          turns = (priorSession?.turns || 0) + 1;
+          writeSessionFile(opts.sessionFile, {
+            version: 1,
+            url,
+            model: modelLabel,
+            resumed: Boolean(priorSession),
+            turns,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+        return {
+          out: opts.out,
+          chars: [...text].length,
+          url,
+          model: modelLabel,
+          session: opts.sessionFile || null,
+          resumed: Boolean(priorSession),
+          turns,
+        };
       }
     } else {
       last = text;

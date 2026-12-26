@@ -283,7 +283,7 @@ subagent 不拼主会话的 `claude_code` preset 与全局 append，也没有主
 
 **写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置，千问不可访问才回退）。** 不管是不是走 `ops-produce` 流水线、是不是直接委托（含 `.scratch/` 等任意目录）、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
 1. **拼 brief**：`skills/ops-produce/references/qwen-writing-spec.md` 对应一节原文 + 本题事实（选题 / 场景说明 / 真实素材与卖点 / 平台与 `formAspect` / 目标时长 / `03-USER.md` 语气与禁用词 / 输出结构）写入本次产物目录的 `<name>.qwen-brief-script.md` / `.qwen-brief-oral.md`（ops 流水线放 `ops/assets/<assetId>.qwen-brief-*.md`）；
-2. **跑千问**：`node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file <brief> --out <name>.draft-qwen-script.md|draft-qwen-oral.md --workspace ~/.hamuna/projects/sino`（默认 `Qwen4`，登录态与模型由脚本自检）；
+2. **跑千问**：`node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file <brief> --out <name>.draft-qwen-script.md|draft-qwen-oral.md --session <name>.qwen-session-script.json|.qwen-session-oral.json --workspace ~/.hamuna/projects/sino`（默认 `Qwen4`，登录态与模型由脚本自检）。**千问会话（G175）**：带 `--session` 默认**新建**千问对话（先开首页），**每次新的选题 / 剧本 / 文案工作用新 session 文件、不带 `--resume`**；用户对同一份稿子提修改意见时写 `.qwen-revise-script.md` / `.qwen-revise-oral.md`，用**同一个 `--session` 文件加 `--resume`** 把修改意见补发回原千问对话取新稿（详见 `ops-produce/SKILL.md`）；
 3. **成功（退出 0）**把 draft 路径写进 subagent brief，只当**起草原料**（subagent 仍按全量规范重写并过三道闸，不许逐字照抄）；**失败（退出 7 / 2 或 `hamuna browser` 不可用）= 千问不可访问**：不停下等登录，把原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在场时告知一次），不带 draft 路径按 brief 直接委派。
 **不许跳过千问直接委派**。`image_text` / `text_only` 长文不在默认范围，仍只在用户点名时可选走千问。
 
