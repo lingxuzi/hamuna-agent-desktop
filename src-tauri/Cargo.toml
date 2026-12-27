@@ -1,6 +1,6 @@
 [package]
 name = "hamuna"
-version = "1.0.116"
+version = "1.0.117"
 description = "HamunaAgent - Desktop Claude Code for everyone"
 authors = ["HamunaAgent Team <hamuna.io@gmail.com>"]
 license = "Apache-2.0"
@@ -192,6 +192,12 @@ junction = "1.0"
 # the callback ourselves while still sharing the version locked in the dep
 # graph (notify-rust pulls 0.7.x transitively).
 tauri-winrt-notification = "0.7"
+# Browser webview UA-CH alignment: requires CoreWebView2's CDP bridge
+# (`CallDevToolsProtocolMethod`) to override the "Microsoft Edge WebView2"
+# brand that WebView2 reports by default. Both crates are already locked in
+# the graph (tauri / wry); promoting them to direct deps adds no new ones.
+webview2-com = "0.38"
+windows = "0.61"
 
 [build]
 jobs = 8
