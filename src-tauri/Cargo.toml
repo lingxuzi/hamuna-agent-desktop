@@ -1,6 +1,6 @@
 [package]
 name = "hamuna"
-version = "1.0.135"
+version = "1.0.136"
 description = "HamunaAgent - Desktop Claude Code for everyone"
 authors = ["HamunaAgent Team <hamuna.io@gmail.com>"]
 license = "Apache-2.0"
