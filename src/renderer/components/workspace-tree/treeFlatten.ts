@@ -10,20 +10,14 @@ import type {
 import { parentDirOfPath, stickyParentPathOf } from "./treeTypes";
 
 /**
- * Dotfile predicate: a name starts with `.`. Distinct from the Rust-side
- * hard ignore list (`.git`, `Thumbs.db`, ...) — those are stripped at the
- * command boundary and never reach the renderer.
- *
- * Only dot-FILES are hidden by default. Dot-directories (`.scratch`,
- * `.claude`, ...) are Agent workspace outputs and MUST stay visible — the
- * file tree is how the user sees what the Agent wrote.
+ * Hidden node predicate: a node is "hidden" iff its filename starts with `.`
+ * (dotfile convention, parallel to Git / Finder / VS Code). Distinct from
+ * the Rust-side hard ignore list (`.git`, `Thumbs.db`, ...) — those are
+ * stripped at the command boundary and never reach the renderer. This
+ * filter is the toggleable UX layer over the dotfile family.
  */
 export function isHiddenNodeName(name: string): boolean {
   return name.startsWith(".");
-}
-
-function isHiddenNode(node: { name: string; type: "file" | "dir" }): boolean {
-  return node.type !== "dir" && isHiddenNodeName(node.name);
 }
 
 export function buildWorkspaceNodeMetaByPath(
@@ -34,7 +28,7 @@ export function buildWorkspaceNodeMetaByPath(
   map = new Map<string, WorkspaceTreeNodeMeta>(),
 ): Map<string, WorkspaceTreeNodeMeta> {
   for (const node of nodes) {
-    if (!showHidden && isHiddenNode(node)) {
+    if (!showHidden && isHiddenNodeName(node.name)) {
       continue;
     }
     map.set(node.path, { data: node, depth, parentPath });
@@ -62,7 +56,7 @@ export function buildVisibleTreeRows(
   rows: VisibleTreeRow[] = [],
 ): VisibleTreeRow[] {
   for (const node of nodes) {
-    if (!showHidden && isHiddenNode(node)) {
+    if (!showHidden && isHiddenNodeName(node.name)) {
       continue;
     }
     const isDir = node.type === "dir";

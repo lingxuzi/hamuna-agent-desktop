@@ -344,9 +344,9 @@ describe("buildVisibleTreeRows with showHidden=false", () => {
     };
   }
 
-  it("hides dotfiles at the root but keeps dot-directories", () => {
+  it("drops dotfile siblings at the root", () => {
     const rows = buildVisibleTreeRows(
-      [dotFile(".env"), dotFile("README.md"), dotDir(".scratch")],
+      [dotFile(".env"), dotFile("README.md"), dotDir(".vscode")],
       openPaths,
       loadingPaths,
       selectedPaths,
@@ -354,29 +354,23 @@ describe("buildVisibleTreeRows with showHidden=false", () => {
       null,
       false,
     );
-    expect(rows.map((r) => r.path)).toEqual(["README.md", ".scratch"]);
+    expect(rows.map((r) => r.path)).toEqual(["README.md"]);
   });
 
-  it("keeps descendants of dot-directories when the directory is opened", () => {
-    const scratch = dotDir(".scratch");
-    scratch.children = [
-      dotFile(".hidden-note"),
-      { id: ".scratch/draft.md", name: "draft.md", path: ".scratch/draft.md", type: "file" },
-    ];
+  it("drops dotfile descendants when a dotfile dir is NOT opened (and so not present)", () => {
+    // .vscode is filtered out at the parent level — its children must not leak.
+    const vscode = dotDir(".vscode");
+    vscode.children = [dotFile("settings.json")];
     const rows = buildVisibleTreeRows(
-      [dotFile("README.md"), scratch],
-      new Set([".scratch"]),
+      [dotFile("README.md"), vscode],
+      openPaths,
       loadingPaths,
       selectedPaths,
       0,
       null,
       false,
     );
-    expect(rows.map((r) => r.path)).toEqual([
-      "README.md",
-      ".scratch",
-      ".scratch/draft.md",
-    ]);
+    expect(rows.map((r) => r.path)).toEqual(["README.md"]);
   });
 
   it("keeps descendants of non-dotfile dirs even if some are dotfiles", () => {
@@ -414,18 +408,17 @@ describe("buildVisibleTreeRows with showHidden=false", () => {
 });
 
 describe("buildWorkspaceNodeMetaByPath with showHidden=false", () => {
-  it("omits dotfile paths but keeps dot-directories in the meta map", () => {
+  it("omits dotfile paths from the meta map", () => {
     const map = buildWorkspaceNodeMetaByPath(
       [
         { id: ".env", name: ".env", path: ".env", type: "file" },
         { id: "README.md", name: "README.md", path: "README.md", type: "file" },
-        { id: ".scratch", name: ".scratch", path: ".scratch", type: "dir", children: [] },
       ],
       0,
       null,
       false,
     );
-    expect([...map.keys()]).toEqual(["README.md", ".scratch"]);
+    expect([...map.keys()]).toEqual(["README.md"]);
   });
 
   it("with showHidden=true (default) keeps every path", () => {
