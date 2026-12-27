@@ -76,9 +76,18 @@ if (action === 'eval') {
     let i = 0;
     try { i = Number(readFileSync(cf, 'utf8')) || 0; } catch {}
     if (cf) writeFileSync(cf, String(i + 1));
-    const state = seq[Math.min(i, seq.length - 1)];
+    const raw = seq[Math.min(i, seq.length - 1)];
+    const extra = raw && typeof raw === 'object' ? raw : {};
+    const state = typeof raw === 'string' ? raw : (raw && raw.sessionState) || '';
     const m = current.match(/\\/c\\/([^/?#]+)/);
-    console.log(JSON.stringify({ available: true, url: current, sessionState: state, chatId: m ? m[1] : '', generation: 1 }));
+    console.log(JSON.stringify({
+      available: true,
+      url: current,
+      sessionState: state,
+      chatId: m ? m[1] : '',
+      generation: typeof extra.generation === 'number' ? extra.generation : 1,
+      ...(extra.lastAssistant ? { lastAssistant: extra.lastAssistant } : {}),
+    }));
     process.exit(0);
   }
   if (expr.includes('sino-qwen-captcha')) {
@@ -188,7 +197,7 @@ function run(
 ): { status: number | null; stdout: string; stderr: string } {
   const res = spawnSync(
     process.execPath,
-    [SCRIPT, '--workspace', s.dir, '--poll', '5', '--timeout', '1', '--model-wait', '0.05', ...args],
+    [SCRIPT, '--workspace', s.dir, '--poll', '5', '--timeout', '1', '--model-wait', '0.05', '--gen-timeout', '5', ...args],
     {
       encoding: 'utf8',
       env: {
@@ -285,7 +294,7 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
   });
 
-  it('一直等不到新回复 → 拦下退出 7', () => {
+  it('一直等不到新回复 → 拦下退出 7（kind=unavailable 才可 fallback 豆包）', () => {
     const s = setup();
     const old = '旧回复，也够长够长够长够长够长够长够长够长够长够长够长够长够长够长够长够长';
     const res = run(
@@ -296,7 +305,71 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     expect(res.status).toBe(7);
     const json = JSON.parse(res.stdout);
     expect(json.ok).toBe(false);
-    expect(json.problems.join('\n')).toContain('等千问开始生成超时');
+    expect(json.kind).toBe('unavailable');
+    expect(json.problems.join('\n')).toContain('没取到新回复正文');
+    expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('网页状态显示千问还在思考：--timeout 到点也不判失败，等页面进入终态再取回复', () => {
+    const s = setup();
+    const thinking = {
+      sessionState: 'streaming',
+      lastAssistant: { done: false, hasAnswer: false, hasThinking: true, thinkingActive: true, error: false },
+    };
+    const finished = {
+      sessionState: 'ready',
+      lastAssistant: { done: true, hasAnswer: true, hasThinking: true, thinkingActive: false, error: false },
+    };
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--timeout', '0.05'],
+      {
+        SINO_FAKE_SEND_STATES: JSON.stringify([thinking, thinking, thinking, finished]),
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: '' }, { text: LONG, done: true }]),
+      },
+    );
+    expect(res.status).toBe(0);
+    expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
+  });
+
+  it('网页状态仍在思考 / 生成直到 --gen-timeout 上限 → kind=generation-timeout（不许 fallback 豆包）', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--gen-timeout', '0.05'],
+      {
+        SINO_FAKE_SEND_STATES: JSON.stringify([
+          {
+            sessionState: 'streaming',
+            lastAssistant: { done: false, hasAnswer: false, hasThinking: true, thinkingActive: true, error: false },
+          },
+        ]),
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: '' }]),
+      },
+    );
+    expect(res.status).toBe(7);
+    const json = JSON.parse(res.stdout);
+    expect(json.ok).toBe(false);
+    expect(json.kind).toBe('generation-timeout');
+    expect(json.problems.join('\n')).toContain('不要 fallback 豆包');
+    expect(json.problems.join('\n')).toContain('lastPageState=working');
+    expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('网页状态为 error（千问报错）→ 立即退出 7，kind=unavailable（可 fallback 豆包）', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      {
+        SINO_FAKE_SEND_STATES: JSON.stringify(['error']),
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: '' }]),
+      },
+    );
+    expect(res.status).toBe(7);
+    const json = JSON.parse(res.stdout);
+    expect(json.kind).toBe('unavailable');
+    expect(json.problems.join('\n')).toContain('千问页面状态为 error');
     expect(existsSync(s.outFile)).toBe(false);
   });
 
@@ -592,6 +665,74 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     ) as { text: string; source: string };
     expect(dom.source).toBe('dom');
     expect(dom.text).toBe('DOM 文本');
+  });
+
+  it('classifyPageState / sendStateExpr：按网页状态判断思考中 / 完成 / 报错，不靠时间猜', async () => {
+    const mod = (await import(pathToFileURL(SCRIPT).href)) as {
+      classifyPageState: (st: unknown) => string;
+      sendStateExpr: () => string;
+    };
+    expect(mod.classifyPageState({ available: true, sessionState: 'streaming' })).toBe('working');
+    expect(
+      mod.classifyPageState({
+        available: true,
+        sessionState: 'ready',
+        lastAssistant: { done: false, hasAnswer: false, hasThinking: true, thinkingActive: true, error: false },
+      }),
+    ).toBe('working');
+    expect(
+      mod.classifyPageState({
+        available: true,
+        sessionState: 'ready',
+        lastAssistant: { done: true, hasAnswer: true, hasThinking: false, thinkingActive: false, error: false },
+      }),
+    ).toBe('finished');
+    expect(mod.classifyPageState({ available: true, sessionState: 'error' })).toBe('error');
+    expect(
+      mod.classifyPageState({ available: true, sessionState: 'ready', lastAssistant: { error: true } }),
+    ).toBe('error');
+    expect(mod.classifyPageState({ available: true, sessionState: 'ready' })).toBe('finished');
+    expect(mod.classifyPageState({ available: false })).toBe('idle');
+
+    // sendStateExpr 从会话 store 读最后一条助手消息：thinking 段未 finished、尚无 answer → thinkingActive
+    const sExpr = mod.sendStateExpr();
+    expect(sExpr).toContain('sino-qwen-state');
+    const thinkingMsg = {
+      role: 'assistant',
+      content: '',
+      done: false,
+      timestamp: 3,
+      content_list: [
+        { phase: 'thinking_summary', content: '正在拆题', status: 'in_progress' },
+        { phase: 'answer', content: '', status: 'loading' },
+      ],
+    };
+    const parsed = new Function('location', 'window', 'return ' + sExpr)(
+      { href: 'https://chat.qwen.ai/c/new-2' },
+      {
+        __sinoQwenCtl: {
+          controller: {
+            pool: {
+              currentSession: {
+                sessionState: 'streaming',
+                chatId: 'new-2',
+                _submitGeneration: 2,
+                stateManager: {
+                  localState: { history: { currentId: 'a1', messages: { a1: thinkingMsg } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    ) as { lastAssistant: Record<string, unknown> };
+    expect(parsed.lastAssistant).toEqual({
+      done: false,
+      hasAnswer: false,
+      hasThinking: true,
+      thinkingActive: true,
+      error: false,
+    });
   });
 
   it('用法错误（缺 brief）→ 退出 2', () => {

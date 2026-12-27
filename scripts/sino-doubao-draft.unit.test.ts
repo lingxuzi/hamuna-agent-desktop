@@ -144,7 +144,7 @@ function run(
 ): { status: number | null; stdout: string; stderr: string } {
   const res = spawnSync(
     process.execPath,
-    [SCRIPT, '--workspace', s.dir, '--poll', '5', '--timeout', '1', '--stable', '2', ...args],
+    [SCRIPT, '--workspace', s.dir, '--poll', '5', '--timeout', '1', '--gen-timeout', '5', '--stable', '2', ...args],
     {
       encoding: 'utf8',
       env: {
@@ -243,7 +243,24 @@ describe('doubao-draft.mjs（G178 豆包网页版起草原料：千问不可访�
     expect(res.status).toBe(7);
     const json = JSON.parse(res.stdout);
     expect(json.ok).toBe(false);
+    expect(json.kind).toBe('unavailable');
     expect(json.problems.join('\n')).toContain('等豆包开始生成超时');
+    expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('豆包一直在生成直到 --gen-timeout 上限 → kind=generation-timeout（不是不可访问，不 fallback）', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--gen-timeout', '0.05'],
+      {
+        SINO_FAKE_STATES: JSON.stringify([{ generating: true, count: 1, text: '思考中' }]),
+      },
+    );
+    expect(res.status).toBe(7);
+    const json = JSON.parse(res.stdout);
+    expect(json.kind).toBe('generation-timeout');
+    expect(json.problems.join('\n')).toContain('等豆包回复稳定超时');
     expect(existsSync(s.outFile)).toBe(false);
   });
 

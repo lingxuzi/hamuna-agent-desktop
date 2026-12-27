@@ -8,6 +8,26 @@ import { dirname, resolve } from 'node:path';
 export const EXIT_BLOCK = 7;
 export const EXIT_USAGE = 2;
 
+// 失败分类（写进 stdout JSON 的 kind 字段）：只有 unavailable 才算「站点不可访问」可以走下一站
+// fallback；generation-timeout 是「模型已经收到 brief 并开始思考 / 生成，只是等到上限还没出完」，
+// 站点明明是通的 —— fallback 会丢掉正在进行的结果并换一个模型重跑。
+export const KIND_UNAVAILABLE = 'unavailable';
+export const KIND_GENERATION_TIMEOUT = 'generation-timeout';
+
+export class BlockError extends Error {
+  constructor(message, kind = KIND_UNAVAILABLE) {
+    super(message);
+    this.name = 'BlockError';
+    this.kind = kind;
+  }
+}
+
+export function failurePayload(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  const kind = error instanceof BlockError ? error.kind : KIND_UNAVAILABLE;
+  return { ok: false, kind, problems: [message] };
+}
+
 export function die(msg) {
   console.error(msg);
   process.exit(EXIT_USAGE);

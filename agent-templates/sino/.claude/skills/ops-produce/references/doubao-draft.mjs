@@ -32,11 +32,16 @@
 // 可选：--url（默认 https://www.doubao.com/chat/）--session <session 状态文件>
 //      --resume（续用 --session 记录的原豆包对话）--input-selector --reply-selector
 //      --input-wait <秒，默认 20，等 SPA 把输入框渲染出来>
-//      --timeout <秒，默认 180> --poll <毫秒，默认 2000> --stable <连续相同次数，默认 3> --min-chars <默认 40>
+//      --timeout <秒，默认 180，打开 / 等开始生成阶段预算>
+//      --gen-timeout <秒，默认 900，豆包已开始思考 / 生成后的等待预算>
+//      --poll <毫秒，默认 2000> --stable <连续相同次数，默认 3> --min-chars <默认 40>
 // 页面改版导致自动探测选不到输入框 / 回复时，用 `hamuna browser snapshot` 看现场，把
 // `--input-selector` / `--reply-selector` 传进来（脚本不猜死选择器，取不到就退出 7）。
 //
-// stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；拦下 { ok:false, problems:[…] }。
+// stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；
+// 拦下 { ok:false, kind, problems:[…] } —— kind="generation-timeout" 表示豆包已收到 brief 并在
+// 思考 / 生成、只是等到 --gen-timeout 还没出完（不是不可访问）；kind="unavailable" 是未登录 /
+// 验证码 / 打不开 / 没输入框 / 没开始生成。
 // 退出码与 qwen-draft.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 验证码（不许当草稿用）；2 = 用法错。
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -44,11 +49,14 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  BlockError,
   EXIT_BLOCK,
+  KIND_GENERATION_TIMEOUT,
   assertLoggedIn,
   defaultBrowser,
   die,
   evalJson,
+  failurePayload,
   looksLikeLogin,
   readSessionFile as readDraftSessionFile,
   sleep,
@@ -73,6 +81,7 @@ export function parseArgs(argv) {
     replySelector: null,
     inputWaitSec: 20,
     timeoutSec: 180,
+    genTimeoutSec: 900,
     pollMs: 2000,
     stableSamples: 3,
     minChars: 40,
@@ -113,6 +122,9 @@ export function parseArgs(argv) {
     } else if (t === '--timeout') {
       opts.timeoutSec = Number(take(i + 1, t));
       i += 1;
+    } else if (t === '--gen-timeout') {
+      opts.genTimeoutSec = Number(take(i + 1, t));
+      i += 1;
     } else if (t === '--poll') {
       opts.pollMs = Number(take(i + 1, t));
       i += 1;
@@ -130,6 +142,7 @@ export function parseArgs(argv) {
   if (!opts.out) die('缺 --out <取回的草稿写到哪>');
   if (!Number.isFinite(opts.inputWaitSec) || opts.inputWaitSec < 0) die('--input-wait 必须是非负数（秒）');
   if (!Number.isFinite(opts.timeoutSec) || opts.timeoutSec <= 0) die('--timeout 必须是正数（秒）');
+  if (!Number.isFinite(opts.genTimeoutSec) || opts.genTimeoutSec <= 0) die('--gen-timeout 必须是正数（秒）');
   if (!Number.isFinite(opts.pollMs) || opts.pollMs <= 0) die('--poll 必须是正数（毫秒）');
   if (!Number.isInteger(opts.stableSamples) || opts.stableSamples < 1) die('--stable 必须是正整数');
   if (!Number.isFinite(opts.minChars) || opts.minChars < 1) die('--min-chars 必须是正数');
@@ -346,7 +359,8 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
 
   browser(['press', '--selector', inputSel, '--key', 'Enter']);
 
-  const deadline = Date.now() + opts.timeoutSec * 1000;
+  let deadline = Date.now() + opts.timeoutSec * 1000;
+  let genDeadlineSet = false;
   // 豆包 DOM 实时更新：等「出现新回复（条数变多或正文变了）→ 不再生成中 → 连续 stable 次采样一致」
   let sawActivity = false;
   let last = '';
@@ -360,6 +374,10 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     }
     if (st.generating) {
       sawActivity = true;
+      if (!genDeadlineSet) {
+        genDeadlineSet = true;
+        deadline = Date.now() + opts.genTimeoutSec * 1000;
+      }
       last = '';
       stable = 0;
       continue;
@@ -381,11 +399,12 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     }
   }
   if (!settled) {
-    throw new Error(
-      sawActivity
-        ? `等豆包回复稳定超时（${opts.timeoutSec}s）：用 --reply-selector 校准回复节点，或加大 --timeout`
-        : `等豆包开始生成超时（${opts.timeoutSec}s）：没检测到新回复（可能 Enter 未发送 / 未登录 / 回复选择器不对）`,
-    );
+    throw sawActivity
+      ? new BlockError(
+          `等豆包回复稳定超时（豆包已开始思考 / 生成，等到 --gen-timeout ${opts.genTimeoutSec}s 上限还没出完）：这不是豆包不可访问；用更大的 --gen-timeout 重跑，或用 --reply-selector 校准回复节点`,
+          KIND_GENERATION_TIMEOUT,
+        )
+      : new Error(`等豆包开始生成超时（${opts.timeoutSec}s）：没检测到新回复（可能 Enter 未发送 / 未登录 / 回复选择器不对）`);
   }
 
   // 豆包新建对话先跳 /chat/local_<临时 id> 再换正式 /chat/<id>：等地址落定再写 session 供 --resume 续用。
@@ -435,8 +454,7 @@ export async function main() {
     const summary = await run(opts);
     console.log(JSON.stringify({ ok: true, ...summary }, null, 2));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.log(JSON.stringify({ ok: false, problems: [message] }, null, 2));
+    console.log(JSON.stringify(failurePayload(error), null, 2));
     process.exit(EXIT_BLOCK);
   }
 }

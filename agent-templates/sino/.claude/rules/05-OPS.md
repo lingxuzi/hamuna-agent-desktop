@@ -33,7 +33,7 @@
 
 **Agent 写台账的两道自检闸在 store 里，不是 prompt 自觉。** 人在面板操作不受约束；存量不回溯。新建选题必带 `--selfcheck-file`（五道硬门 + 反常识四项 + 同质取证 + 自我批判）；首次置素材 `ready` 必带 `plan.json` 的 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含 `platformSpec`）。细节见手册。
 
-- **选题敲定默认先走千问网页版（G177）**：扫完源后把全部已收集数据拼 `memory/topics/<runId>.qwen-brief.md` 交 `qwen-draft.mjs`，候选与 Top 结果以千问返回为准（`memory/topics/<runId>.qwen-draft.md`），主 Agent 跑 `direction-check.mjs` + `selfcheck.mjs` 校验并原样落台账；千问不可访问先 fallback 豆包网页版（G178，`doubao-draft.mjs`，`memory/topics/<runId>.doubao-draft.md` / `.doubao-session.json`），豆包也不可访问才回退原六步。
+- **选题敲定默认先走千问网页版（G177）**：扫完源后把全部已收集数据拼 `memory/topics/<runId>.qwen-brief.md` 交 `qwen-draft.mjs`，候选与 Top 结果以千问返回为准（`memory/topics/<runId>.qwen-draft.md`），主 Agent 跑 `direction-check.mjs` + `selfcheck.mjs` 校验并原样落台账；千问不可访问先 fallback 豆包网页版（G178，`doubao-draft.mjs`，`memory/topics/<runId>.doubao-draft.md` / `.doubao-session.json`），豆包也不可访问才回退原六步。退出 7 看 stdout JSON 的 `kind`：只有 `unavailable` 才算不可访问、才 fallback 豆包；`generation-timeout` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，用更大的 `--gen-timeout` 重跑。
 
 - 提前自检：`node .claude/skills/ops-produce/references/selfcheck.mjs --stage topic|plan|ready --file <json>`（0 放行 / 7 拦 / 2 用法错）。
 - **文案 / 剧本由 subagent 写盘（G167）**：`copy.md` 与 `plan.json` 文案字段及 `compliance.plan` / `selfCheck.plan` 由 `sino-copywriter` 写，剧本/分镜/prompt 由 `sino-scriptwriter` 写（前台同步调用，禁后台与 worktree）；主 Agent 只跑 `verify-copy-sync.mjs` + `selfcheck.mjs` / `compliance-check.mjs` / `content-guard.mjs` 复核，`problems` 发回 subagent 改，不在主上下文代写或手填分数。`selfCheck.ready` 仍在成品出来后按真实测量写。

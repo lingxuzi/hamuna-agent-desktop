@@ -18,8 +18,10 @@
 // 登录后重跑即可（脚本不等待、不自带登录）。
 //
 // 依赖 App 内置 webview 的 `hamuna browser`（需要 App 运行时注入的 HAMUNA_PORT）与用户在
-// webview 里已登录的千问账号。退出 7 / 2 或命令不可用 = 千问不可访问：主 Agent 记原因后
-// 回退原 subagent 链路（无人值守轮次同样先尝试，失败记 memory 后回退，不中断本轮）。
+// webview 里已登录的千问账号。千问是否还在思考 / 生成看网页自己的状态（会话状态机 + 最后一条
+// 助手消息的 done / thinking / 报错标记），不靠超时猜：网页仍在思考就一直等（--gen-timeout 兜底），
+// 到上限仍是 generation-timeout（kind 字段），**不算不可访问，不许 fallback 豆包**；
+// 只有 kind=unavailable（未登录 / 验证码 / 打不开 / 没输入框 / 没开始生成 / 页面报错）才可 fallback。
 //
 // 会话（G175）：千问网页版是对话——同一份稿子的初稿和后续修改必须留在同一个千问 session 里。
 //   --session <文件> 默认**新建**一个千问对话（先打开首页，不沿用旧对话），成功后把对话地址写进
@@ -40,11 +42,16 @@
 // 可选：--url（默认 https://chat.qwen.ai/）--model（默认 Qwen4，选不到兜底 Qwen3.8）--model-selector
 //      --session <session 状态文件> --resume（续用 --session 记录的原千问对话）
 //      --input-selector --reply-selector --model-wait <秒，默认 15，等 SPA 把模型按钮渲染出来>
-//      --timeout <秒，默认 180> --poll <毫秒，默认 2000> --stable <连续相同次数，默认 3> --min-chars <默认 40>
+//      --timeout <秒，默认 180，打开 / 等开始生成阶段预算>
+//      --gen-timeout <秒，默认 900，千问已开始思考 / 生成后的等待预算>
+//      --poll <毫秒，默认 2000> --stable <连续相同次数，默认 3> --min-chars <默认 40>
 // 页面改版导致自动探测选不到输入框 / 回复时，用 `hamuna browser snapshot` 看现场，把
 // `--input-selector` / `--reply-selector` 传进来（脚本不猜死选择器，取不到就退出 7）。
 //
-// stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；拦下 { ok:false, problems:[…] }。
+// stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；
+// 拦下 { ok:false, kind, problems:[…] } —— kind="generation-timeout" 表示千问已收到 brief 并在
+// 思考 / 生成、只是等到 --gen-timeout 还没出完（不是不可访问，不许 fallback 豆包，重跑加大预算）；
+// kind="unavailable" 才是真的不可访问（未登录 / 验证码 / 打不开 / 没输入框 / 没开始生成）。
 // 退出码与 keyword-check.mjs / direction-check.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 没选中模型（不许当草稿用）；2 = 用法错。
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -52,11 +59,14 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  BlockError,
   EXIT_BLOCK,
+  KIND_GENERATION_TIMEOUT,
   assertLoggedIn as assertLoggedInCommon,
   defaultBrowser,
   die,
   evalJson,
+  failurePayload,
   looksLikeLogin,
   readSessionFile as readDraftSessionFile,
   sleep,
@@ -87,6 +97,7 @@ export function parseArgs(argv) {
     replySelector: null,
     modelWaitSec: 15,
     timeoutSec: 180,
+    genTimeoutSec: 900,
     pollMs: 2000,
     stableSamples: 3,
     minChars: 40,
@@ -133,6 +144,9 @@ export function parseArgs(argv) {
     } else if (t === '--timeout') {
       opts.timeoutSec = Number(take(i + 1, t));
       i += 1;
+    } else if (t === '--gen-timeout') {
+      opts.genTimeoutSec = Number(take(i + 1, t));
+      i += 1;
     } else if (t === '--poll') {
       opts.pollMs = Number(take(i + 1, t));
       i += 1;
@@ -149,6 +163,7 @@ export function parseArgs(argv) {
   if (!opts.briefFile) die('缺 --brief-file <发给千问的 brief 文件>');
   if (!opts.out) die('缺 --out <取回的草稿写到哪>');
   if (!Number.isFinite(opts.timeoutSec) || opts.timeoutSec <= 0) die('--timeout 必须是正数（秒）');
+  if (!Number.isFinite(opts.genTimeoutSec) || opts.genTimeoutSec <= 0) die('--gen-timeout 必须是正数（秒）');
   if (!Number.isFinite(opts.modelWaitSec) || opts.modelWaitSec < 0) die('--model-wait 必须是非负数（秒）');
   if (!Number.isFinite(opts.pollMs) || opts.pollMs <= 0) die('--poll 必须是正数（毫秒）');
   if (!Number.isInteger(opts.stableSamples) || opts.stableSamples < 1) die('--stable 必须是正整数');
@@ -410,21 +425,78 @@ export function chatIdFromUrl(url) {
   return m ? m[1] : '';
 }
 
-/** 发送/生成状态探针：会话状态机（idle/sending/streaming/ready/finished…）+ 提交代数。 */
+/**
+ * 发送/生成状态探针：会话状态机（idle/sending/streaming/ready/finished…）+ 提交代数 +
+ * 最后一条助手消息的页面状态（done / 是否有 answer 或 thinking 段 / 正在思考 / 报错）——
+ * 判断「千问还在思考」还是「千问真出错了」看网页自己的状态，不靠超时猜。
+ */
 export function sendStateExpr() {
   return `(() => {
   // sino-qwen-state
   const c = window.__sinoQwenCtl && window.__sinoQwenCtl.controller;
   const s = c && c.pool ? c.pool.currentSession : null;
   if (!s) return { available: false, url: location.href };
+  const st = (s.stateManager && s.stateManager.localState) || {};
+  const hist = st.history || {};
+  const msgs = hist.messages || {};
+  let last = null;
+  if (hist.currentId && msgs[hist.currentId] && msgs[hist.currentId].role === 'assistant') last = msgs[hist.currentId];
+  if (!last) {
+    for (const m of Object.values(msgs)) {
+      if (!m || m.role !== 'assistant') continue;
+      if (!last || (m.timestamp || 0) >= (last.timestamp || 0)) last = m;
+    }
+  }
+  let lastAssistant = null;
+  if (last) {
+    const parts = Array.isArray(last.content_list) ? last.content_list : [];
+    const statusOf = (p) => String((p && p.status) || '').toLowerCase();
+    const phaseOf = (p) => String((p && p.phase) || '').toLowerCase();
+    const hasAnswer = parts.some((p) => p && phaseOf(p) === 'answer' && typeof p.content === 'string' && p.content.trim().length > 0)
+      || (typeof last.content === 'string' && last.content.trim().length > 0);
+    const thinkParts = parts.filter((p) => p && /think/.test(phaseOf(p)));
+    const hasThinking = thinkParts.some((p) => String((p && p.content) || '').trim().length > 0) || thinkParts.length > 0;
+    const thinkingActive = thinkParts.some((p) => !['finished', 'completed', 'done'].includes(statusOf(p)));
+    const error = last.is_error === true || ['error', 'failed'].includes(String(last.status || '').toLowerCase())
+      || Boolean(last.error) || Boolean(last.error_message)
+      || parts.some((p) => p && /error|failed/.test(phaseOf(p)));
+    lastAssistant = { done: last.done === true, hasAnswer, hasThinking, thinkingActive, error };
+  }
   return {
     available: true,
     url: location.href,
     sessionState: s.sessionState || s._sessionState || '',
     chatId: s.chatId || '',
     generation: typeof s._submitGeneration === 'number' ? s._submitGeneration : null,
+    lastAssistant,
   };
 })()`;
+}
+
+const ACTIVE_PAGE_STATES = /^(sending|streaming|stopping|recovering|loading)$/i;
+const TERMINAL_PAGE_STATES = /^(ready|finished|waiting_user|error)$/i;
+
+/**
+ * 把 sendStateExpr() 的原始探针结果归纳成页面状态（纯函数，单测直接覆盖）：
+ * - 'error'    千问页面明确报错（sessionState=error 或最后一条助手消息带错误标记）
+ * - 'working'  千问正在思考 / 生成（状态机活跃，或助手消息 thinking 段未完 / done=false）
+ * - 'finished' 本轮生成已经结束（状态机回到终态，或助手消息 done=true）
+ * - 'idle'     没有进行中的任务（刚发出去还没动静 / 页面不可用）
+ */
+export function classifyPageState(st) {
+  if (!st || st.available === false) return 'idle';
+  const state = String(st.sessionState || '').trim();
+  const la = st.lastAssistant && typeof st.lastAssistant === 'object' ? st.lastAssistant : null;
+  if (/^error$/i.test(state) || (la && la.error === true)) return 'error';
+  if (ACTIVE_PAGE_STATES.test(state)) return 'working';
+  if (la) {
+    if (la.thinkingActive === true || la.done === false || (la.hasThinking === true && la.hasAnswer !== true)) {
+      return 'working';
+    }
+    if (la.done === true) return 'finished';
+  }
+  if (TERMINAL_PAGE_STATES.test(state)) return 'finished';
+  return 'idle';
 }
 
 export function readSessionFile(path) {
@@ -640,42 +712,77 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
 
   browser(['press', '--selector', inputSel, '--key', 'Enter']);
 
-  const deadline = Date.now() + opts.timeoutSec * 1000;
-  // 等会话状态机走完：隐藏 webview 里流式渲染被 rAF 节流，DOM 停在开头几个字，
-  // 「DOM 文本稳定」不能当完成信号；状态机回到终态才算生成结束，再重载会话页取完整回复。
+  // 判定「千问在哪一步」以网页自己的状态为准（classifyPageState），时间只做兜底上限：
+  // - --timeout 只约束「发送后还没开始生成」这段；一旦网页显示在思考 / 生成（working）就切到
+  //   --gen-timeout（默认 900s），长推理（选题全量 brief 实测 ~8 分钟）不会按 180s 判死；
+  // - 网页显示 error 才立即判失败（真报错，可 fallback 豆包）；
+  // - 到上限时再读一次网页状态：仍在思考 / 生成 → kind=generation-timeout（不许 fallback 豆包），
+  //   还没开始生成 → kind=unavailable（可 fallback）。
+  let hardDeadline = Date.now() + opts.timeoutSec * 1000;
+  let genDeadline = null;
   let sawActivity = false;
+  let lastPageState = 'idle';
   let terminalState = null;
-  while (Date.now() < deadline) {
+  let pageError = null;
+  for (;;) {
+    const now = Date.now();
+    if (!sawActivity && now >= hardDeadline) break;
+    if (genDeadline !== null && now >= genDeadline) break;
     await sleep(opts.pollMs);
     const st = evalJson(browser, sendStateExpr());
     if (!st || st.available === false) continue;
     if (looksLikeLogin(st.url)) {
       throw new Error(`${LOGIN_HINT}（采样时跳到 ${st.url}）`);
     }
-    const state = String(st.sessionState || '');
     const advanced = beforeGeneration !== null && typeof st.generation === 'number'
       && st.generation > beforeGeneration;
-    if (advanced || /^(sending|streaming|stopping|recovering|loading)$/i.test(state)) sawActivity = true;
-    if (sawActivity && /^(ready|finished|waiting_user|error)$/i.test(state)) {
+    const page = classifyPageState(st);
+    lastPageState = page;
+    if (advanced || page === 'working') {
+      if (!sawActivity) {
+        sawActivity = true;
+        genDeadline = Date.now() + opts.genTimeoutSec * 1000;
+      }
+    }
+    if (page === 'error' && (sawActivity || advanced)) {
+      pageError = st;
+      break;
+    }
+    if (sawActivity && page === 'finished') {
       terminalState = st;
       break;
     }
   }
   if (!terminalState) {
-    throw new Error(
-      sawActivity
-        ? `等千问回复稳定超时（${opts.timeoutSec}s）：用 --reply-selector 校准回复节点，或加大 --timeout`
-        : `等千问开始生成超时（${opts.timeoutSec}s）：没检测到新回复（可能 Enter 未发送 / 未登录 / 回复选择器不对）`,
-    );
+    // 到点不凭时间判死：再读一次网页状态，区分「还在思考 / 生成」和「真没开始 / 报错」。
+    let finalState = null;
+    try {
+      finalState = evalJson(browser, sendStateExpr());
+    } catch {
+      // 读不到就按循环里最后一次观察到的页面状态判
+    }
+    const finalPage = finalState && finalState.available !== false ? classifyPageState(finalState) : lastPageState;
+    if (pageError || finalPage === 'error') {
+      const bad = pageError || finalState || {};
+      throw new Error(`千问页面状态为 error（生成失败，sessionState=${String(bad.sessionState || 'error')}）：不是超时，是千问没把回复生成出来`);
+    }
+    if (sawActivity || finalPage === 'working') {
+      throw new BlockError(
+        `等千问回复稳定超时（千问网页仍在思考 / 生成，lastPageState=${finalPage}，等到 --gen-timeout ${opts.genTimeoutSec}s 上限还没出完）：这不是千问不可访问，不要 fallback 豆包；写 memory 汇报后用更大的 --gen-timeout 重跑，或用 --reply-selector 校准回复节点`,
+        KIND_GENERATION_TIMEOUT,
+      );
+    }
+    throw new Error(`等千问开始生成超时（${opts.timeoutSec}s，页面状态 ${finalPage}）：没检测到新回复（可能 Enter 未发送 / 未登录 / 回复选择器不对）`);
   }
 
   // 回复文本从会话状态 store 读（不依赖渲染），不需要重载页面。
-  // 终态到了回复就定型了：store 的 done 为真直接收（长生成把 timeout 耗到只剩一点也收得到），
+  // 终态到了回复就定型了：store 的 done 为真直接收（长生成把预算耗到只剩一点也收得到），
   // DOM 兜底模式没有 done 才等连续稳定。
+  const replyDeadline = Date.now() + (sawActivity ? opts.genTimeoutSec : opts.timeoutSec) * 1000;
   let last = '';
   let stable = 0;
   let sawProgress = false;
-  while (Date.now() < deadline) {
+  while (Date.now() < replyDeadline) {
     await sleep(opts.pollMs);
     const { url, text, done } = probeReply(browser, opts);
     if (looksLikeLogin(url)) {
@@ -691,41 +798,40 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
       stable = 0;
     }
     if (done || stable >= opts.stableSamples) {
-      {
-        if (opts.sessionFile && !isConversationUrl(url)) {
-          throw new Error(`千问回复已取回，但页面地址不是会话地址（${url || '空'}）—— 无法保存 session 供修改续用；用 --reply-selector 校准回复节点`);
-        }
-        mkdirSync(dirname(resolve(opts.out)), { recursive: true });
-        writeFileSync(opts.out, `${text}\n`, 'utf8');
-        let turns = 1;
-        if (opts.sessionFile) {
-          turns = (priorSession?.turns || 0) + 1;
-          writeSessionFile(opts.sessionFile, {
-            version: 1,
-            url,
-            model: modelLabel,
-            resumed: Boolean(priorSession),
-            turns,
-            updatedAt: new Date().toISOString(),
-          });
-        }
-        return {
-          out: opts.out,
-          chars: [...text].length,
+      if (opts.sessionFile && !isConversationUrl(url)) {
+        throw new Error(`千问回复已取回，但页面地址不是会话地址（${url || '空'}）—— 无法保存 session 供修改续用；用 --reply-selector 校准回复节点`);
+      }
+      mkdirSync(dirname(resolve(opts.out)), { recursive: true });
+      writeFileSync(opts.out, `${text}\n`, 'utf8');
+      let turns = 1;
+      if (opts.sessionFile) {
+        turns = (priorSession?.turns || 0) + 1;
+        writeSessionFile(opts.sessionFile, {
+          version: 1,
           url,
           model: modelLabel,
-          session: opts.sessionFile || null,
           resumed: Boolean(priorSession),
           turns,
-        };
+          updatedAt: new Date().toISOString(),
+        });
       }
+      return {
+        out: opts.out,
+        chars: [...text].length,
+        url,
+        model: modelLabel,
+        session: opts.sessionFile || null,
+        resumed: Boolean(priorSession),
+        turns,
+      };
     }
   }
-  throw new Error(
-    sawProgress
-      ? `等千问回复稳定超时（${opts.timeoutSec}s）：用 --reply-selector 校准回复节点，或加大 --timeout`
-      : `等千问开始生成超时（${opts.timeoutSec}s）：没检测到新回复（可能 Enter 未发送 / 未登录 / 回复选择器不对）`,
-  );
+  throw sawProgress
+    ? new BlockError(
+        `等千问回复稳定超时（千问已开始思考 / 生成，等到 --gen-timeout ${opts.genTimeoutSec}s 上限还没出完）：这不是千问不可访问，不要 fallback 豆包；写 memory 汇报后用更大的 --gen-timeout 重跑，或用 --reply-selector 校准回复节点`,
+        KIND_GENERATION_TIMEOUT,
+      )
+    : new Error(`千问已结束生成但没取到新回复正文（${opts.timeoutSec}s 内没出现新回复）：可能回复为空 / 页面改版 / 回复选择器不对`);
 }
 
 export async function main() {
@@ -734,8 +840,7 @@ export async function main() {
     const summary = await run(opts);
     console.log(JSON.stringify({ ok: true, ...summary }, null, 2));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.log(JSON.stringify({ ok: false, problems: [message] }, null, 2));
+    console.log(JSON.stringify(failurePayload(error), null, 2));
     process.exit(EXIT_BLOCK);
   }
 }

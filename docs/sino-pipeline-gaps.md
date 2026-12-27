@@ -6241,3 +6241,14 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-doubao-draft.unit.test.ts`（17/17）、`npx vitest run --project unit scripts/sino-qwen-draft.unit.test.ts`、`npx vitest run --project unit scripts/sino-template-references.unit.test.ts -t "G17"`。
 
 **真机端到端复测（2026-12-27，真实 `www.doubao.com`，隐藏采集器 webview）**：① 新对话 brief「请只回复四个字：收到。」→ `ok:true, chars:3, url:https://www.doubao.com/chat/38462262260865282, model:快速, turns:1`，session 落盘 `site:doubao`；② 同 session 加 `--resume` 补发「再回复两个字：好的。」→ `resumed:true, turns:2`，同 URL；③ 67KB 真实 brief 生成完成（回复 13287 字）。实测探针结论（已写进脚本注释）：paste 无效须 `fill --value-file`；新对话按钮 DIV 点不动须 open 首页；新建 URL 先 `/chat/local_…` 后换正式数字 id；隐藏 webview 下 DOM 正常渲染，直接读 `receive_message` 的 `message_content`。
+
+### G178 补充 · 千问思考中被误判不可访问 → 改按网页状态判断（2026-12-27）✅ 已闭合（单测 39/39 + 契约断言绿，真机未复测）
+
+**缺口**：`qwen-draft.mjs` 只有单一 `--timeout` 180s，到点退出 7；主 Agent 见退出 7 就按「千问不可访问」fallback 豆包。实测千问长推理（选题全量 brief ~8 分钟）还在思考，脚本 180s 就判死，把正在生成的千问结果丢掉换豆包。
+**用户原话**：「发给千问后，千问在思考过程中，Agent默认失败又fallback到豆包了」「需要判断网页千问的状态，而不仅仅是根据过期时间判断timeout」。
+**做法**：
+- `qwen-draft.mjs` 新增 `classifyPageState()`：读 `sendStateExpr()` 的会话状态机（`sending/streaming/...` 活跃，`ready/finished/waiting_user/error` 终态）+ 最后一条助手消息的 `done` / `hasThinking` / `thinkingActive` / `error` 标记，判 `working` / `finished` / `error` / `idle`。网页显示在思考 / 生成就一直等（不再按 180s 判死）；页面 `error` 立即失败（`kind=unavailable`，可 fallback）；到 `--gen-timeout`（默认 900s）上限时再读一次网页状态，仍在思考 → `kind=generation-timeout`（**不是不可访问，不许 fallback 豆包**）。
+- `draft-common.mjs` 新增 `BlockError` / `KIND_UNAVAILABLE` / `KIND_GENERATION_TIMEOUT` / `failurePayload()`；两个起草脚本退出 7 的 stdout JSON 带 `kind` 字段。`doubao-draft.mjs` 同步 `--gen-timeout`（生成中 `generating` 后切换预算）与 `kind`。
+- 文档口径补「退出 7 先看 kind：只有 unavailable 才 fallback 豆包；generation-timeout 用更大的 --gen-timeout 重跑（不要加 --resume）」：CLAUDE.md 两处、05-OPS、ops-produce/SKILL、ops-topic/SKILL、两份 spec。
+**落点**：`draft-common.mjs`、`qwen-draft.mjs`、`doubao-draft.mjs`、`scripts/sino-qwen-draft.unit.test.ts`、`scripts/sino-doubao-draft.unit.test.ts`、上述文档。
+**测试**：`npx vitest run --project unit scripts/sino-qwen-draft.unit.test.ts scripts/sino-doubao-draft.unit.test.ts`（39/39）。

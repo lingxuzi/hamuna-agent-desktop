@@ -137,6 +137,8 @@ node .claude/skills/ops-produce/references/qwen-draft.mjs \
 
 `qwen-draft.mjs` 退出 7（未登录 / 未选中模型 / 登录墙 / 真人验证 / 超时 / 打开失败等）/ 退出 2 / `hamuna browser` 不可用，就是千问不可访问：**不停下等登录**，把 `problems` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在当前会话告知一次），然后**先用同一份 `memory/topics/<runId>.qwen-brief.md` 跑豆包网页版 fallback**：
 
+**先看 stdout JSON 的 `kind`（脚本按千问网页状态判断，不靠过期时间猜）**：`kind: "unavailable"`（未登录 / 未选中模型 / 登录墙 / 真人验证 / 找不到输入框 / 没开始生成 / 页面明确报错）才是千问不可访问，才跑豆包 fallback；`kind: "generation-timeout"` 是千问网页仍在思考 / 生成（会话状态机 / 最后一条助手消息显示 thinking 未完成）、只是到 `--gen-timeout`（默认 900s）上限还没出完——**不算不可访问、不许 fallback 豆包**，把 `problems` 写进当天 memory 与轮次汇报后用更大的 `--gen-timeout` 重跑（不要加 `--resume`，那会把 brief 当修改意见再发一遍）。
+
 ```bash
 node .claude/skills/ops-produce/references/doubao-draft.mjs \
   --brief-file memory/topics/<runId>.qwen-brief.md \
@@ -673,7 +675,7 @@ hamuna ops add topic \
 
 ## 不要做
 
-- **不要跳过千问直接自己定选题。** 默认把全部已收集数据发给千问网页版让千问给结果（G177）；千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）先 fallback 豆包网页版（G178，`doubao-draft.mjs`，同一份 brief），豆包也不可访问才回退原六步，并把两次原因都写进当天 memory 与轮次汇报。也不许自己先选好再让千问复述。
+- **不要跳过千问直接自己定选题。** 默认把全部已收集数据发给千问网页版让千问给结果（G177）；千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）先 fallback 豆包网页版（G178，`doubao-draft.mjs`，同一份 brief），豆包也不可访问才回退原六步，并把两次原因都写进当天 memory 与轮次汇报。`kind: "generation-timeout"`（千问网页仍在思考 / 生成、到 `--gen-timeout` 上限还没出完）不算不可访问，不许 fallback 豆包，写 memory 汇报后用更大的 `--gen-timeout` 重跑。也不许自己先选好再让千问复述。
 - **不要自己另写扫榜流程。** 热榜采集、阶段判断、关联度打分 / 风险初判属于 `ops-signal`；但**每轮开工必须跑一次 `ops-signal`**（G173）—— 那是拉输入，不是「本 skill 扫榜」。
 - **不要拿常识题凑数。** 写不出「观众真信的常识 + 有依据的反转 + 边界」就换角度或换方向；无证据的反转、稻草人、个例当规律都不算反常识。
 - **不要拿空讲道理的题凑数。** 手里拿不出实测 / 数据 / 步骤 / 踩坑 / 一手资料这类具体交付物，就别硬推；补材料、换角度或换方向。
