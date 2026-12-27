@@ -65,6 +65,24 @@ if (action === 'eval') {
     console.log(JSON.stringify({ captcha: process.env.SINO_FAKE_CAPTCHA === '1' }));
     process.exit(0);
   }
+  if (expr.includes('sino-doubao-write-mode')) {
+    if (process.env.SINO_FAKE_INIT_WRITE_MODE === '0') {
+      const wf = process.env.SINO_FAKE_WRITE_MODE_FILE;
+      console.log(JSON.stringify({ writeMode: Boolean(wf && existsSync(wf)) }));
+    } else {
+      console.log(JSON.stringify({ writeMode: true }));
+    }
+    process.exit(0);
+  }
+  if (expr.includes('sino-doubao-write-entry')) {
+    if (process.env.SINO_FAKE_NO_WRITE_ENTRY === '1') {
+      console.log(JSON.stringify({ clicked: false }));
+    } else {
+      if (process.env.SINO_FAKE_WRITE_MODE_FILE) writeFileSync(process.env.SINO_FAKE_WRITE_MODE_FILE, '1');
+      console.log(JSON.stringify({ clicked: true }));
+    }
+    process.exit(0);
+  }
   if (expr.includes('sino-doubao-input')) {
     console.log(process.env.SINO_FAKE_NO_INPUT === '1' ? '' : '[data-sino-doubao-input="1"]');
     process.exit(0);
@@ -154,6 +172,7 @@ function run(
         SINO_FAKE_LOG: s.logFile,
         SINO_FAKE_PRESSED_FILE: join(s.dir, 'pressed'),
         SINO_FAKE_STATE_COUNTER: join(s.dir, 'state-counter'),
+        SINO_FAKE_WRITE_MODE_FILE: join(s.dir, 'write-mode'),
         ...extraEnv,
       },
     },
@@ -204,6 +223,45 @@ describe('doubao-draft.mjs（G178 豆包网页版起草原料：千问不可访�
     expect(calls.some((c) => c[1] === 'paste')).toBe(false);
     expect(calls.some((c) => c[1] === 'press')).toBe(true);
     expect(calls.every((c) => c.includes('--workspace'))).toBe(true);
+  });
+
+  it('普通模式先点「帮我写作」进入写作模式，再填 brief 发送', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      {
+        SINO_FAKE_INIT_WRITE_MODE: '0',
+        SINO_FAKE_STATES: JSON.stringify([
+          { generating: true, count: 1, text: '' },
+          { generating: false, count: 1, text: LONG },
+          { generating: false, count: 1, text: LONG },
+          { generating: false, count: 1, text: LONG },
+        ]),
+      },
+    );
+    expect(res.status).toBe(0);
+    expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
+    const calls = callsOf(s);
+    const exprs = calls.filter((c) => c[1] === 'eval').map((c) => c[c.indexOf('--expr') + 1] || '');
+    const entryIdx = calls.findIndex((c) => c[1] === 'eval' && (c[c.indexOf('--expr') + 1] || '').includes('sino-doubao-write-entry'));
+    const fillIdx = calls.findIndex((c) => c[1] === 'fill');
+    expect(exprs.some((e) => e.includes('sino-doubao-write-entry'))).toBe(true);
+    expect(entryIdx).toBeGreaterThanOrEqual(0);
+    expect(entryIdx).toBeLessThan(fillIdx);
+  });
+
+  it('找不到「帮我写作」入口 → 拦下退出 7', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      { SINO_FAKE_INIT_WRITE_MODE: '0', SINO_FAKE_NO_WRITE_ENTRY: '1' },
+    );
+    expect(res.status).toBe(7);
+    expect(JSON.parse(res.stdout).problems.join('\n')).toContain('没找到豆包「帮我写作」入口');
+    expect(existsSync(s.outFile)).toBe(false);
+    expect(readFileSync(s.logFile, 'utf8')).not.toContain('"fill"');
   });
 
   it('生成中不提前收：文本先变 A 再到 B，只收最终的 B', () => {
@@ -501,5 +559,45 @@ describe('doubao-draft.mjs（G178 豆包网页版起草原料：千问不可访�
     expect(done.count).toBe(2);
     expect(done.text).toBe('最后一条回复');
     expect(done.url).toBe('https://www.doubao.com/chat/123');
+  });
+
+  it('inputProbeExpr 在写作模式回退到 ProseMirror；writeEntryExpr 按文字找「帮我写作」并点击', async () => {
+    const mod = (await import(pathToFileURL(SCRIPT).href)) as {
+      inputProbeExpr: () => string;
+      writeModeProbeExpr: () => string;
+      writeEntryExpr: () => string;
+    };
+    const pm = {
+      offsetParent: {},
+      attrs: {} as Record<string, string>,
+      setAttribute(k: string, v: string) {
+        this.attrs[k] = v;
+      },
+    };
+    const docPm = {
+      querySelectorAll: (sel: string) => (sel.includes('ProseMirror') ? [pm] : []),
+    };
+    const found = new Function('document', 'return ' + mod.inputProbeExpr())(docPm) as string;
+    expect(found).toBe('[data-sino-doubao-input="1"]');
+    expect(pm.attrs['data-sino-doubao-input']).toBe('1');
+
+    const writeMode = new Function('document', 'return ' + mod.writeModeProbeExpr())(docPm);
+    expect(writeMode).toEqual({ writeMode: true });
+
+    let clicked = 0;
+    const btn = {
+      offsetParent: {},
+      innerText: '帮我写作',
+      click: () => {
+        clicked += 1;
+      },
+    };
+    const docBtn = { querySelectorAll: () => [btn] };
+    const entry = new Function('document', 'return ' + mod.writeEntryExpr())(docBtn);
+    expect(entry).toEqual({ clicked: true });
+    expect(clicked).toBe(1);
+
+    const noBtn = { querySelectorAll: () => [] };
+    expect(new Function('document', 'return ' + mod.writeEntryExpr())(noBtn)).toEqual({ clicked: false });
   });
 });

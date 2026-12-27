@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 通用设置新增「Claude Code 系统预设」开关（默认开启）；`hamuna browser` 沉淀并复用网页操作规则，失效后自动重新探索覆盖；`hamuna vc` 提交生成前按模型参数表校验 `--param`（未知参数不再静默丢弃）；`hamuna media --help` 补齐。
 
 ### Fixed
+- 豆包网页版起草（G178 fallback）先点页面「帮我写作」进入写作模式（输入框切成 ProseMirror contenteditable）再发 brief：`doubao-draft.mjs` 新增 `writeModeProbeExpr` / `writeEntryExpr` / `ensureWriteMode`，写作模式输入框回退探测 ProseMirror；原对话 resume 时点击不新开会话，找不到入口或切换超时退出 7 提示看现场。
 - 千问网页版仍在思考 / 生成时被 180s `--timeout` 判死、主 Agent 当「千问不可访问」fallback 豆包：`qwen-draft.mjs` 改按网页状态判断（会话状态机 + 最后一条助手消息的 `done` / `thinkingActive` / `error` 标记），网页显示在思考就继续等（`--gen-timeout` 默认 900s 兜底），页面 `error` 才立即失败；退出 7 的 stdout JSON 带 `kind` —— 只有 `unavailable` 才可 fallback 豆包，`generation-timeout`（到上限仍在思考 / 生成）不算不可访问、不许 fallback，用更大 `--gen-timeout` 重跑；`doubao-draft.mjs` 同步 `--gen-timeout` 与 `kind`，文档回退口径同步。
 - `qwen-draft.mjs` 真实千问网页版端到端复测（口播稿 / 剧本 / 67KB 全量选题 brief + `--resume` 改稿）暴露并修掉隐藏采集器 webview 下的 5 个坑：首页 rAF 被挂起不自动建会话（动态 import main.js 取 controller 后 `createChat()` / `--resume` 手动 `loadChat(chatId)`）；会话页没有模型选择器时沿用 session 记录的模型；DOM 不渲染改从会话 store 的 `content_list` answer 段读回复；`#splash-screen` / `.chat-detail-skeleton` 遮罩挡住输入框导致 paste 报 covered；长生成把 `--timeout` 耗尽后 store `done` 直接收回复；首屏渲染中间态闪出登录按钮不再误判「千问未登录」。
 - 进入对话页报「界面渲染出错 / Importing a module script failed.」：`lazy` 路由 / chunk 加载失败时自动重载一次取新模块图（30s 冷却防循环），并监听 `vite:preloadError`；`AppErrorBoundary` 在重载中显示「正在重新加载…」而不是错误页。

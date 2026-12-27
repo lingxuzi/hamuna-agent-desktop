@@ -6252,3 +6252,15 @@ video-canvas 的四处静默失败点不许被写松、
 - 文档口径补「退出 7 先看 kind：只有 unavailable 才 fallback 豆包；generation-timeout 用更大的 --gen-timeout 重跑（不要加 --resume）」：CLAUDE.md 两处、05-OPS、ops-produce/SKILL、ops-topic/SKILL、两份 spec。
 **落点**：`draft-common.mjs`、`qwen-draft.mjs`、`doubao-draft.mjs`、`scripts/sino-qwen-draft.unit.test.ts`、`scripts/sino-doubao-draft.unit.test.ts`、上述文档。
 **测试**：`npx vitest run --project unit scripts/sino-qwen-draft.unit.test.ts scripts/sino-doubao-draft.unit.test.ts`（39/39）。
+
+### G178 补充 2 · 豆包起草先点「帮我写作」进入写作模式再发 brief（2026-12-27）✅ 已闭合（单测 21/21 + 契约断言绿，真机端到端通过）
+
+**缺口**：`doubao-draft.mjs` 打开豆包首页直接往普通对话 textarea 填 brief 发送；用户要求豆包 fallback 时先打开豆包页面上的「帮我写作」功能再写。
+**用户原话**：「修改使用豆包时打开帮我写作功能再写」。
+**做法**：
+- `doubao-draft.mjs` 新增 `writeModeProbeExpr()`（写作模式判定：可见 textarea 数为 0 且可见 `.ProseMirror[contenteditable="true"]` 存在）与 `writeEntryExpr()`（按可见 button 文本「帮我写作」查找并点击）。`ensureWriteMode()` 在新建对话确认之后、等输入框之前调用：已是写作模式跳过（已 resume 的写作会话也跳过），否则点「帮我写作」并轮询等输入框切成 ProseMirror（`--input-wait` 上限）；找不到入口 / 切换超时退出 7 并提示用 `hamuna browser snapshot` 看现场。
+- `inputProbeExpr()` 写作模式回退找可见 `.ProseMirror[contenteditable="true"]` 打标记（`--input-selector` 显式指定仍优先）；此后 `fill --value-file` 与 `press Enter` 均对 ProseMirror 有效（真机实测）。普通对话（含 `--resume` 原对话）点击「帮我写作」不新开会话。
+- 文档与测试：`ops-produce/SKILL.md`、`agent-templates/sino/CLAUDE.md` 各补一句；`scripts/sino-doubao-draft.unit.test.ts` fake 增加 `sino-doubao-write-mode` / `sino-doubao-write-entry` 分支与 3 条用例（先点帮我写作再填、入口缺失退 7、探针 DOM 单测）。
+**落点**：`agent-templates/sino/.claude/skills/ops-produce/references/doubao-draft.mjs`、`scripts/sino-doubao-draft.unit.test.ts`、`agent-templates/sino/.claude/skills/ops-produce/SKILL.md`、`agent-templates/sino/CLAUDE.md`。
+**测试**：`npx vitest run --project unit scripts/sino-doubao-draft.unit.test.ts`（21/21）。
+**真机端到端复测（2026-12-27，真实 `www.doubao.com`，隐藏采集器 webview）**：① 新工作：脚本自动点「帮我写作」→ ProseMirror 输入 brief「写一段 100 字左右的露营装备避坑口播稿。」→ `ok:true, chars:236, turns:1`；② 同 session `--resume` 补发修改意见 → `resumed:true, turns:2`，URL 不变。

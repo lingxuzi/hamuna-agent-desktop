@@ -9,8 +9,11 @@
 // - 豆包是 React 应用：隐藏采集器 webview 下 DOM 正常渲染、流式文本实时更新 → 直接读 DOM
 //   （千问是 Vue，rAF 挂起要读内部 store + 等状态机终态）；
 // - 豆包没有模型选择（默认「快速」），不提供 --model / --model-selector / --model-wait；
-// - 豆包输入框是 React 受控 textarea：`hamuna browser paste` 打不进去（0 → 0 chars），
-//   必须 `hamuna browser fill --value-file`；
+// - 起草前先点页面上的「帮我写作」入口切到写作模式：输入框从 textarea 换成
+//   ProseMirror contenteditable（textarea 数为 0），页面进入写作技能；点在原对话上不会
+//   新开会话（--resume 也能用）。写作模式输入框同样用 `hamuna browser fill --value-file`
+//   （React 受控 textarea / ProseMirror 用 paste 都打不进去），Enter 可直接发送；
+// - 没点「帮我写作」的普通模式输入框仍是 React 受控 textarea；
 // - 「新对话」按钮是 DIV 点不动（browser click 报页面没变）→ 新工作直接 open 首页
 //   https://www.doubao.com/chat/（空状态，发送即新开对话）；首页若仍停在旧对话才尝试点它。
 //
@@ -175,15 +178,41 @@ export function captchaProbeExpr() {
 })()`;
 }
 
-/** 找可见输入框（豆包是单个受控 textarea），给它打标记，返回它的 CSS 选择器。 */
+/** 找可见输入框（普通模式是受控 textarea，写作模式是 ProseMirror contenteditable），打标记后返回选择器。 */
 export function inputProbeExpr() {
   return `(() => {
   // sino-doubao-input
-  const els = [...document.querySelectorAll('textarea')].filter((el) => el.offsetParent !== null);
-  if (!els.length) return '';
-  const el = els[els.length - 1];
+  const visible = (el) => el && el.offsetParent !== null;
+  const areas = [...document.querySelectorAll('textarea')].filter(visible);
+  const editors = [...document.querySelectorAll('.ProseMirror[contenteditable="true"]')].filter(visible);
+  const el = areas.length ? areas[areas.length - 1] : (editors.length ? editors[editors.length - 1] : null);
+  if (!el) return '';
   el.setAttribute('data-sino-doubao-input', '1');
   return '[data-sino-doubao-input="1"]';
+})()`;
+}
+
+/** 当前是否已是「帮我写作」模式：写作模式没有可见 textarea、只有可见 ProseMirror 输入框。 */
+export function writeModeProbeExpr() {
+  return `(() => {
+  // sino-doubao-write-mode
+  const visible = (el) => el && el.offsetParent !== null;
+  const areas = [...document.querySelectorAll('textarea')].filter(visible);
+  const editors = [...document.querySelectorAll('.ProseMirror[contenteditable="true"]')].filter(visible);
+  return { writeMode: areas.length === 0 && editors.length > 0 };
+})()`;
+}
+
+/** 点页面上的「帮我写作」入口（切到写作模式；不新开会话）。 */
+export function writeEntryExpr() {
+  return `(() => {
+  // sino-doubao-write-entry
+  const visible = (el) => el && el.offsetParent !== null;
+  const node = [...document.querySelectorAll('button, [role="button"]')].filter(visible)
+    .find((el) => /^\\s*帮我写作\\s*$/.test((el.innerText || el.textContent || '').trim()));
+  if (!node) return { clicked: false };
+  node.click();
+  return { clicked: true };
 })()`;
 }
 
@@ -281,6 +310,23 @@ function probeModel(browser) {
   return raw || '豆包';
 }
 
+async function ensureWriteMode(browser, opts) {
+  const isWriteMode = () => evalJson(browser, writeModeProbeExpr())?.writeMode === true;
+  if (isWriteMode()) return;
+  const entry = evalJson(browser, writeEntryExpr());
+  if (entry?.clicked !== true) {
+    throw new Error('没找到豆包「帮我写作」入口（可能未登录 / 页面改版）：用 `hamuna browser snapshot` 看现场');
+  }
+  const deadline = Date.now() + opts.inputWaitSec * 1000;
+  while (Date.now() < deadline) {
+    await sleep(500);
+    if (isWriteMode()) return;
+  }
+  throw new Error(
+    `点了豆包「帮我写作」但输入框没切换成写作模式（${opts.inputWaitSec}s 内没出现写作输入框）：用 \`hamuna browser snapshot\` 看现场`,
+  );
+}
+
 /**
  * 跑完整流程。browser(args) 是 `hamuna browser <args>` 的注入封装（测试可替换）。
  * 成功返回 { out, chars, url, model, session, resumed, turns }；失败抛 Error（CLI 捕获后退出 7）。
@@ -323,6 +369,9 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
       throw new Error(`豆包没能新开对话（仍停在 ${afterNew.url}）：手工新建对话后重跑，或先关掉浏览器会话`);
     }
   }
+
+  // 进入豆包「帮我写作」模式再写（输入框切成 ProseMirror contenteditable）
+  await ensureWriteMode(browser, opts);
 
   // 等输入框出现（React 首屏）
   let inputSel = opts.inputSelector;
