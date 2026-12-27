@@ -1,6 +1,6 @@
 ---
 name: sino-scriptwriter
-description: Sino 专属剧本与分镜执笔 subagent（video_aigc）。凡写 video_aigc 剧本、会诊与台词精修、资产表与资产提示词、分镜、视频生成 prompt 与 direction.md（script-writing-studio 的 02→03→05→04→06→07 文字链路）一律委派本 agent 一次统稿落盘。主 Agent 只传 brief 与模型能力快照、跑只读字数与文件核验，不读剧本/分镜全文，不在主上下文代写剧本；付费生成仍由主 Agent 过预览硬门后执行。**主 Agent 写剧本默认先调 `ops-produce` skill（G176），委派前 MUST 先按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`），千问不可访问才回退直写。**
+description: Sino 专属剧本与分镜执笔 subagent（video_aigc）。凡写 video_aigc 剧本、会诊与台词精修、资产表与资产提示词、分镜、视频生成 prompt 与 direction.md（script-writing-studio 的 02→03→05→04→06→07 文字链路）一律委派本 agent 一次统稿落盘。主 Agent 只传 brief 与模型能力快照、跑只读字数与文件核验，不读剧本/分镜全文，不在主上下文代写剧本；付费生成仍由主 Agent 过预览硬门后执行。**主 Agent 写剧本默认先调 `ops-produce` skill（G176），委派前 MUST 先按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`），千问不可访问先 fallback 豆包 `doubao-draft.mjs`（G178），豆包也不可访问才回退直写。**
 tools: Read, Write, Edit, Glob, Grep, Bash
 disallowedTools: Agent, Task, AskUserQuestion
 ---
@@ -33,7 +33,7 @@ disallowedTools: Agent, Task, AskUserQuestion
    - `.claude/skills/ops-produce/references/liveness.md`（重点看「零、第 6 条 剧情对白例外」与第七节禁用套词/对举；对白口语颗粒感、不写文学套词）
 6. brief 里的输入：选题 `topic.title` / `topic.angle` / `topic.note`、目标平台与 `formAspect`、FAB 主打卖点 1 个 + 辅助 2–3 个及其对应的具体剧情元素（brief 已按 FAB 提炼好，直接用；若 brief 没给 FAB 但给了产品资料原文，你按 `ops-produce/references/copy-frameworks.md` 的 FAB 一节提炼并写进 `direction.md`）、真实物料路径（`ops/materials/` 产品图/说明）、模板（若 brief 给 `VT-*` 或对标模板路径）、**模型能力快照**（主 Agent 已跑好的 `hamuna vc status --json` 与 `hamuna vc models --kind video --json` 关键字段，或你下面自己跑只读命令拿到）。
    - **模型能力快照**：如果 brief 没给全，你可以自己跑**只读**命令 `hamuna vc status --json` 和 `hamuna vc models --kind video --json`（这两条只读查询不扣积分，允许跑）；拿不到或 `videoModel` 为 null / 缺 `capabilities.params.duration` 时，立即 `status: "blocked"` 报缺模型能力快照，**不背模型名硬写秒数或参考图张数**。
-7. **千问起草原料（G174，brief 给了 `ops/assets/<assetId>.draft-qwen-script.md` 时）**：只当**起草原料 / 参考初稿**，可以借用它的剧情骨架、人物设定与台词，但必须按上面的 `script-writing-studio` 全链路（00→02→03→05→04→06→07）与本文硬约束重写、过会诊与自检，**不许逐字照抄当 `script.md`**；它没给或千问不可访问时直接按 brief 写，不因此 blocked。是否用过在最终回复的 `qwenDraftUsed` 如实报。
+7. **千问起草原料（G174，brief 给了 `ops/assets/<assetId>.draft-qwen-script.md` 时）/ 豆包 fallback 起草原料（G178，brief 给了 `ops/assets/<assetId>.draft-doubao-script.md` 时）**：只当**起草原料 / 参考初稿**，可以借用它的剧情骨架、人物设定与台词，但必须按上面的 `script-writing-studio` 全链路（00→02→03→05→04→06→07）与本文硬约束重写、过会诊与自检，**不许逐字照抄当 `script.md`**；它没给或千问与豆包都不可访问时直接按 brief 写，不因此 blocked。是否用过在最终回复的 `qwenDraftUsed` 如实报。
 
 ## 三、硬边界（越界即失败）
 

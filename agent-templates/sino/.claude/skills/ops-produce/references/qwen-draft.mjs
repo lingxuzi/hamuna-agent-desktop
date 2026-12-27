@@ -47,29 +47,30 @@
 // stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；拦下 { ok:false, problems:[…] }。
 // 退出码与 keyword-check.mjs / direction-check.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 没选中模型（不许当草稿用）；2 = 用法错。
 
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import {
+  EXIT_BLOCK,
+  assertLoggedIn as assertLoggedInCommon,
+  defaultBrowser,
+  die,
+  evalJson,
+  looksLikeLogin,
+  readSessionFile as readDraftSessionFile,
+  sleep,
+  writeSessionFile,
+} from './draft-common.mjs';
 
-const EXIT_BLOCK = 7;
-const EXIT_USAGE = 2;
+export { writeSessionFile };
+
 const DEFAULT_URL = 'https://chat.qwen.ai/';
 const DEFAULT_MODEL = 'Qwen4';
 const FALLBACK_MODEL = 'Qwen3.8';
 const DEFAULT_WORKSPACE = join(homedir(), '.hamuna', 'projects', 'sino');
 const LOGIN_HINT = `千问未登录：请先在内置 webview 打开 ${DEFAULT_URL} 登录，登录后重跑本脚本`;
 const CAPTCHA_HINT = `千问页面出现真人验证（#nocaptcha / 访问验证）：请在 App 内置 webview 里手动拖动滑块完成验证后重跑本脚本；脚本不代解验证码`;
-
-function die(msg) {
-  console.error(msg);
-  process.exit(EXIT_USAGE);
-}
-
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
 
 export function parseArgs(argv) {
   const args = argv.slice(2);
@@ -427,42 +428,7 @@ export function sendStateExpr() {
 }
 
 export function readSessionFile(path) {
-  const raw = JSON.parse(readFileSync(path, 'utf8'));
-  if (!raw || typeof raw.url !== 'string' || !isConversationUrl(raw.url)) {
-    throw new Error(`千问 session 文件无效（缺对话地址）：${path}`);
-  }
-  return raw;
-}
-
-export function writeSessionFile(path, state) {
-  mkdirSync(dirname(resolve(path)), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-}
-
-function defaultBrowser(workspace) {
-  return (args) => {
-    const res = spawnSync('hamuna', ['browser', ...args, '--workspace', workspace], {
-      encoding: 'utf8',
-      timeout: 60_000,
-    });
-    if (res.error) {
-      throw new Error(`hamuna browser 不可用（需要 App 运行时注入的 HAMUNA_PORT）：${res.error.message}`);
-    }
-    if (res.status !== 0) {
-      const err = (res.stderr || res.stdout || '').trim().slice(0, 300);
-      throw new Error(`hamuna browser ${args[0]} 失败（exit ${res.status}）：${err}`);
-    }
-    return (res.stdout || '').trim();
-  };
-}
-
-function evalJson(browser, expr) {
-  const raw = browser(['eval', '--expr', expr]);
-  try {
-    return JSON.parse(raw);
-  } catch {
-    throw new Error(`browser eval 返回不是 JSON：${raw.slice(0, 120)}`);
-  }
+  return readDraftSessionFile(path, { label: '千问', isConversationUrl });
 }
 
 function probeLogin(browser) {
@@ -479,31 +445,13 @@ function probeReply(browser, opts) {
   };
 }
 
-function looksLikeLogin(url) {
-  return /\/login\b|passport|signin/i.test(url);
-}
-
 function assertNoCaptcha(browser, stage) {
   const value = evalJson(browser, captchaProbeExpr());
   if (value?.captcha === true) throw new Error(`${CAPTCHA_HINT}（${stage}）`);
 }
 
-async function assertLoggedIn(browser, stage) {
-  // 刚 open 完的会话页可能还在渲染中途（侧栏/头部未就绪时会闪出登录按钮），
-  // 登录判定要复探一次确认，避免把渲染中间态当未登录。
-  const state = probeLogin(browser);
-  if (looksLikeLogin(state.url)) {
-    throw new Error(`${LOGIN_HINT}（${stage}：${state.url || 'login'}）`);
-  }
-  if (state.login) {
-    await sleep(800);
-    const again = probeLogin(browser);
-    if (again.login || looksLikeLogin(again.url)) {
-      throw new Error(`${LOGIN_HINT}（${stage}：${again.url || 'login'}）`);
-    }
-    return again;
-  }
-  return state;
+function assertLoggedIn(browser, stage) {
+  return assertLoggedInCommon(() => probeLogin(browser), LOGIN_HINT, stage);
 }
 
 function trySelectModel(browser, model) {

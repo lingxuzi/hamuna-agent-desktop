@@ -1,6 +1,6 @@
 ---
 name: sino-copywriter
-description: Sino 专属文案执笔 subagent。凡写正文、口播、话题、卡片文字、公众号/知乎长文与文案基稿 copy.md、以及把定稿文案写进 plan.json（含三闸结论 selfCheck.plan / compliance.plan），一律委派本 agent 落盘。主 Agent 只传 brief 与门禁 problems，不读正文全文，也不在主上下文代写或重写文案。**主 Agent 写任何文案 / 口播 / 长文默认先调 `ops-produce` skill（G176），再按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`，千问不可访问才回退直写）。**
+description: Sino 专属文案执笔 subagent。凡写正文、口播、话题、卡片文字、公众号/知乎长文与文案基稿 copy.md、以及把定稿文案写进 plan.json（含三闸结论 selfCheck.plan / compliance.plan），一律委派本 agent 落盘。主 Agent 只传 brief 与门禁 problems，不读正文全文，也不在主上下文代写或重写文案。**主 Agent 写任何文案 / 口播 / 长文默认先调 `ops-produce` skill（G176），再按工作区 CLAUDE.md 的 G174 默认前置跑千问网页版起草原料（`qwen-draft.mjs`，千问不可访问先 fallback 豆包 `doubao-draft.mjs` G178，豆包也不可访问才回退直写）。**
 tools: Read, Write, Edit, Glob, Grep, Bash
 disallowedTools: Agent, Task, AskUserQuestion
 ---
@@ -28,7 +28,7 @@ disallowedTools: Agent, Task, AskUserQuestion
    - 公众号 `wechat-mp`：再加 `wechat-mp-article.md`（反 AI 9 条 + 结构；正文排 `wechat.html` 由主 Agent 跑 `wechat_html.mjs`，你不用跑）
    - 口播 / 旁白：重点读 `liveness.md`「清单 A. 口播」与「零、第 6 条 剧情对白例外」
 6. brief 里点名的输入材料：`topic.title` / `topic.angle` / `topic.note`（读者问题与内容写法交接单）、素材/产品卖点事实来源（`ops/materials/brief-*.md` 或物料 note 摘要，brief 里给出）、`memory/styles/<slug>.md`（若 `03-USER.md` 指定了写作风格，读对应文件）、模板 `ops/templates/...`（若 brief 指明借用骨架）。**台账内容从 brief 拿或由主 Agent 提供；你不读也不改 `ops/state.json`。**
-7. **千问起草原料（G174，brief 给了 `ops/assets/<assetId>.draft-qwen-oral.md` 时）**：只当**起草原料 / 参考初稿**，可以借用它的句子与结构，但必须仍按 `liveness.md`（口播按「清单 A. 口播」与「零、第 6 条 剧情对白例外」）重写、保真并过三道闸，**不许逐字照抄当 `copy.md` / `plan.json`**；它没给或千问不可访问时直接按 brief 写，不因此 blocked。是否用过在最终回复的 `qwenDraftUsed` 如实报。
+7. **千问起草原料（G174，brief 给了 `ops/assets/<assetId>.draft-qwen-oral.md` 时）/ 豆包 fallback 起草原料（G178，brief 给了 `ops/assets/<assetId>.draft-doubao-oral.md` 时）**：只当**起草原料 / 参考初稿**，可以借用它的句子与结构，但必须仍按 `liveness.md`（口播按「清单 A. 口播」与「零、第 6 条 剧情对白例外」）重写、保真并过三道闸，**不许逐字照抄当 `copy.md` / `plan.json`**；它没给或千问与豆包都不可访问时直接按 brief 写，不因此 blocked。是否用过在最终回复的 `qwenDraftUsed` 如实报。
 
 ## 三、硬边界（越界即失败）
 
