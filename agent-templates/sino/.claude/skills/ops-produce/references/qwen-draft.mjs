@@ -172,7 +172,8 @@ export function loginProbeExpr() {
 }
 
 /**
- * 在页面里选模型：先看当前模型按钮是不是目标（已是就不动），否则点开模型选择器找目标选项点它。
+ * 在页面里选模型：菜单已打开就直接点目标选项；触发按钮当前模型已是目标就不动；
+ * 否则点开模型选择器，下一次轮询再点选项（菜单是异步渲染的，同 tick 点不到）。
  * 字符串里带 `sino-qwen-model` 作为探针标记（单测的 fake hamuna 靠它辨别）。
  */
 export function modelSelectExpr(model) {
@@ -183,14 +184,47 @@ export function modelSelectExpr(model) {
   const re = new RegExp(pat, 'i');
   const visible = (el) => el && el.offsetParent !== null;
   const textOf = (el) => (((el.getAttribute && el.getAttribute('aria-label')) || '') + ' ' + (el.innerText || el.textContent || '')).trim();
-  const clickables = () => [...document.querySelectorAll('button, [role="button"], [role="option"], [role="menuitem"], li, [class*="model"], [class*="Model"]')].filter(visible);
-  const already = clickables().find((el) => re.test(textOf(el)) && el.matches('button, [role="button"]'));
-  if (already) return { status: 'already', label: textOf(already).slice(0, 40) };
-  const trigger = clickables().find((el) => el.matches('button, [role="button"], [aria-haspopup]') && /qwen|模型|model/i.test(textOf(el)));
-  if (trigger) trigger.click();
-  const option = clickables().find((el) => re.test(textOf(el)) && el !== trigger);
-  if (option) { option.click(); return { status: 'selected', label: textOf(option).slice(0, 40) }; }
-  return { status: trigger ? 'no-option' : 'no-trigger' };
+  const labelOf = (el) => ((el.innerText || el.textContent || '').trim().split('\\n')[0] || '').slice(0, 40);
+  const options = () => [...document.querySelectorAll('[role="option"]')].filter(visible);
+  const trigger = [...document.querySelectorAll('[aria-haspopup="listbox"], .wms-trigger, button, [role="button"]')]
+    .filter(visible)
+    .find((el) => el.matches('[aria-haspopup="listbox"], .wms-trigger')
+      || (/select\\s*model|选择模型|模型/i.test((el.getAttribute('aria-label') || '') + ' ' + (el.innerText || '')) && /qwen/i.test(textOf(el))));
+  if (trigger && re.test(labelOf(trigger))) return { status: 'already', label: labelOf(trigger) };
+  let opts = options();
+  if (!opts.length) {
+    if (!trigger) return { status: 'no-trigger' };
+    trigger.click();
+    opts = options();
+  }
+  const option = opts.find((el) => re.test(textOf(el)));
+  if (option) { option.click(); return { status: 'selected', label: labelOf(option) }; }
+  return { status: 'no-option' };
+})()`;
+}
+
+/** 藏掉盖在输入框上的两层遮罩：开启页 #splash-screen 和会话页 loading 骨架 .chat-detail-skeleton。
+ * 隐藏 webview 里 rAF 被挂起，两层都不会自己撤，会挡住输入框让 paste 报「covered by another element」。 */
+export function dismissSplashExpr() {
+  return `(() => {
+  // sino-qwen-dismiss-splash
+  const ids = ['#splash-screen', '.chat-detail-skeleton'];
+  let n = 0;
+  for (const sel of ids) {
+    for (const el of document.querySelectorAll(sel)) {
+      if (el.style.display !== 'none') { el.style.display = 'none'; n++; }
+    }
+  }
+  return n ? 'hidden' : 'absent';
+})()`;
+}
+
+/** 页面上有没有模型选择器（首页有；已有对话的会话页没有，模型随会话沿用）。 */
+export function modelSelectorPresentExpr() {
+  return `(() => {
+  // sino-qwen-model-present
+  const visible = (el) => el && el.offsetParent !== null;
+  return [...document.querySelectorAll('[aria-haspopup="listbox"], .wms-trigger')].some(visible);
 })()`;
 }
 
@@ -217,17 +251,53 @@ export function inputProbeExpr() {
 }
 
 /**
- * 取页面 URL + 最后一条回复的文本。默认按常见聊天页结构探测；传了 selector 就用它。
- * 返回对象（browser eval 会按 JSON 打印）。
+ * 取页面 URL + 最后一条助手回复的文本。
+ * 默认从会话状态 store 读（`stateManager.localState.history`）——隐藏采集器 webview 里
+ * rAF 被挂起、Vue 渲染不出来，DOM 文本不可靠，store 是数据源且与是否可见无关。
+ * 传了 --reply-selector 才走 DOM 选择器（页面改版时的逃生口）。
  */
 export function replyProbeExpr(replySelector) {
   const sel = replySelector ? JSON.stringify(replySelector) : 'null';
   return `(() => {
   const explicit = ${sel};
-  const sels = explicit || '[data-message-role="assistant"],[data-role="assistant"],[class*="markdown"],[class*="Markdown"],article';
-  const els = [...document.querySelectorAll(sels)].filter((el) => el.offsetParent !== null);
+  if (explicit) {
+    const visible = (el) => el && el.offsetParent !== null;
+    const els = [...document.querySelectorAll(explicit)].filter(visible);
+    const text = els.length ? (els[els.length - 1].innerText || '') : '';
+    return { url: location.href, text, source: 'dom' };
+  }
+  const ctl = window.__sinoQwenCtl && window.__sinoQwenCtl.controller;
+  const sess = ctl && ctl.pool ? ctl.pool.currentSession : null;
+  const st = (sess && sess.stateManager && sess.stateManager.localState) || {};
+  const hist = st.history || {};
+  const msgs = hist.messages || {};
+  const answerText = (m) => {
+    if (!m) return '';
+    const fromList = (m.content_list || [])
+      .filter((part) => part && part.phase === 'answer' && typeof part.content === 'string')
+      .map((part) => part.content)
+      .join('');
+    if (fromList.trim()) return fromList;
+    return typeof m.content === 'string' ? m.content : '';
+  };
+  let last = null;
+  if (hist.currentId && msgs[hist.currentId]) last = msgs[hist.currentId];
+  if (!last || last.role !== 'assistant') {
+    let best = null;
+    for (const m of Object.values(msgs)) {
+      if (!m || m.role !== 'assistant') continue;
+      if (!best || (m.timestamp || 0) >= (best.timestamp || 0)) best = m;
+    }
+    last = best;
+  }
+  if (last) {
+    return { url: location.href, text: answerText(last), source: 'store', done: last.done === true };
+  }
+  // store 不可用时的兜底：DOM 选择器
+  const visible = (el) => el && el.offsetParent !== null;
+  const els = [...document.querySelectorAll('.qwen-chat-message-assistant,[data-message-role="assistant"],[data-role="assistant"]')].filter(visible);
   const text = els.length ? (els[els.length - 1].innerText || '') : '';
-  return { url: location.href, text };
+  return { url: location.href, text, source: 'dom' };
 })()`;
 }
 
@@ -254,6 +324,105 @@ export function newChatExpr() {
   if (!btn) return 'none';
   btn.click();
   return 'clicked';
+})()`;
+}
+
+/**
+ * 千问页面是隐藏采集器 webview：rAF 被挂起，首页初始化里的双 rAF 永远不触发，
+ * 首页不会自己建会话（pool.currentSession 为空时发送回调首行就静默 return）。
+ * 所以要通过动态 import main.js 拿到 chat controller，在首页显式 createChat()。
+ * 这三段 eval 用 window.__sinoQwenCtl 在两个 eval 调用之间共享 controller 引用。
+ */
+export function controllerStartExpr() {
+  return `(() => {
+  // sino-qwen-ctl-start
+  const prev = window.__sinoQwenCtl;
+  if (prev && prev.status === 'ready') return 'ready';
+  if (prev && prev.status === 'loading') return 'pending';
+  const src = [...document.querySelectorAll('script')].map((s) => s.src).find((s) => /\\/main\\.js(\\?|$)/.test(s || ''))
+    || (performance.getEntriesByType('resource').map((e) => e.name).find((n) => /qwen-chat-fe.*\\/main\\.js/.test(n)) || '');
+  if (!src) { window.__sinoQwenCtl = { status: 'no-script' }; return 'no-script'; }
+  window.__sinoQwenCtl = { status: 'loading' };
+  import(src).then((m) => {
+    const c = Object.values(m).find((v) => v && typeof v === 'object' && v.pool && typeof v.captureSendIntent === 'function');
+    window.__sinoQwenCtl = c ? { status: 'ready', controller: c } : { status: 'no-controller' };
+  }).catch((e) => { window.__sinoQwenCtl = { status: 'import-error', message: String(e).slice(0, 120) }; });
+  return 'started';
+})()`;
+}
+
+export function controllerReadExpr() {
+  return `(() => {
+  // sino-qwen-ctl-read
+  const c = window.__sinoQwenCtl;
+  if (!c) return { status: 'none' };
+  if (c.status === 'ready') return { status: 'ready' };
+  return { status: c.status || 'unknown', message: c.message || '' };
+})()`;
+}
+
+/**
+ * 确保 pool 里有「对的」会话：
+ * - chatId 传入（--resume 会话页）：pool 里的会话必须就是这个对话，否则手动 loadChat
+ *   （隐藏 webview 下路由可能没跑 loadChat，页面 DOM 也是空的）；
+ * - chatId 为空（新工作首页）：pool 当前会话得是没发过消息的空会话，已有对话就 createChat 新建。
+ */
+export function ensureSessionExpr(allowCreate, chatId) {
+  return `(() => {
+  // sino-qwen-ensure
+  const c = window.__sinoQwenCtl && window.__sinoQwenCtl.controller;
+  if (!c || !c.pool) return { ok: false, status: 'no-controller' };
+  const wantChatId = ${JSON.stringify(chatId || '')};
+  const countMsgs = (s) => {
+    const st = s && s.stateManager && s.stateManager.localState;
+    return Object.keys((st && st.history && st.history.messages) || {}).length;
+  };
+  const cur = c.pool.currentSession;
+  if (wantChatId) {
+    if (cur && cur.chatId === wantChatId && countMsgs(cur) > 0) {
+      return { ok: true, status: 'existing', sessionId: cur.id || '', chatId: cur.chatId || '', msgs: countMsgs(cur) };
+    }
+    if (!window.__sinoQwenLoadChatTried) {
+      window.__sinoQwenLoadChatTried = true;
+      if (typeof c.loadChat === 'function') {
+        try {
+          const p = c.loadChat(wantChatId);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (e) {}
+      }
+    }
+    const now = c.pool.currentSession;
+    return { ok: false, status: 'loading-chat', chatId: (now && now.chatId) || '', msgs: countMsgs(now) };
+  }
+  const newWork = ${allowCreate ? 'true' : 'false'};
+  if (cur && (!newWork || !cur.chatId)) return { ok: true, status: 'existing', sessionId: cur.id || '', chatId: cur.chatId || '' };
+  if (newWork && typeof c.createChat === 'function') c.createChat();
+  const now = c.pool.currentSession;
+  if (now && (!newWork || !now.chatId)) return { ok: true, status: 'created', sessionId: now.id || '', chatId: now.chatId || '' };
+  return { ok: false, status: newWork ? 'create-failed' : 'no-session' };
+})()`;
+}
+
+/** 从会话 URL 里取 chatId（/c/<id>）。 */
+export function chatIdFromUrl(url) {
+  const m = /\/c\/([^/?#]+)/.exec(url || '');
+  return m ? m[1] : '';
+}
+
+/** 发送/生成状态探针：会话状态机（idle/sending/streaming/ready/finished…）+ 提交代数。 */
+export function sendStateExpr() {
+  return `(() => {
+  // sino-qwen-state
+  const c = window.__sinoQwenCtl && window.__sinoQwenCtl.controller;
+  const s = c && c.pool ? c.pool.currentSession : null;
+  if (!s) return { available: false, url: location.href };
+  return {
+    available: true,
+    url: location.href,
+    sessionState: s.sessionState || s._sessionState || '',
+    chatId: s.chatId || '',
+    generation: typeof s._submitGeneration === 'number' ? s._submitGeneration : null,
+  };
 })()`;
 }
 
@@ -306,6 +475,7 @@ function probeReply(browser, opts) {
   return {
     url: typeof value?.url === 'string' ? value.url : '',
     text: typeof value?.text === 'string' ? value.text.trim() : '',
+    done: value?.done === true,
   };
 }
 
@@ -318,10 +488,20 @@ function assertNoCaptcha(browser, stage) {
   if (value?.captcha === true) throw new Error(`${CAPTCHA_HINT}（${stage}）`);
 }
 
-function assertLoggedIn(browser, stage) {
+async function assertLoggedIn(browser, stage) {
+  // 刚 open 完的会话页可能还在渲染中途（侧栏/头部未就绪时会闪出登录按钮），
+  // 登录判定要复探一次确认，避免把渲染中间态当未登录。
   const state = probeLogin(browser);
-  if (state.login || looksLikeLogin(state.url)) {
+  if (looksLikeLogin(state.url)) {
     throw new Error(`${LOGIN_HINT}（${stage}：${state.url || 'login'}）`);
+  }
+  if (state.login) {
+    await sleep(800);
+    const again = probeLogin(browser);
+    if (again.login || looksLikeLogin(again.url)) {
+      throw new Error(`${LOGIN_HINT}（${stage}：${again.url || 'login'}）`);
+    }
+    return again;
   }
   return state;
 }
@@ -369,6 +549,50 @@ async function selectModel(browser, opts) {
   );
 }
 
+async function ensureController(browser) {
+  const deadline = Date.now() + 15_000;
+  let last = '';
+  for (;;) {
+    const raw = browser(['eval', '--expr', controllerStartExpr()]);
+    if (raw === 'ready') return;
+    last = raw;
+    const probe = evalJson(browser, controllerReadExpr());
+    if (probe?.status === 'ready') return;
+    if (probe?.status === 'no-controller' || probe?.status === 'import-error') {
+      throw new Error(
+        `千问页面运行时不完整（${probe.status}${probe.message ? `：${probe.message}` : ''}）：页面可能改版，用 \`hamuna browser snapshot\` 看现场`,
+      );
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`没找到千问页面运行时（${probe?.status || last || 'unknown'}）：页面可能还在加载或改版，稍后重跑`);
+    }
+    await sleep(300);
+  }
+}
+
+async function ensureSession(browser, { allowCreate, chatId }) {
+  const deadline = Date.now() + 20_000;
+  let last = null;
+  for (;;) {
+    last = evalJson(browser, ensureSessionExpr(allowCreate, chatId || ''));
+    if (last?.ok === true) return last;
+    if (last?.status === 'no-controller') break;
+    if (Date.now() >= deadline) break;
+    await sleep(500);
+  }
+  if (last?.status === 'no-controller') {
+    throw new Error('千问页面没找到会话控制器（页面可能还在加载或改版）：稍后重跑');
+  }
+  if (allowCreate) {
+    throw new Error(
+      `千问首页没建成新会话（${last?.status || 'unknown'}）：页面可能改版，用 \`hamuna browser snapshot\` 看现场`,
+    );
+  }
+  throw new Error(
+    `千问会话页没加载出对话（${last?.status || 'unknown'}，chatId=${chatId || '空'}）：稍后重跑，或不用 --resume 开新 session`,
+  );
+}
+
 /**
  * 跑完整流程。browser(args) 是 `hamuna browser <args>` 的注入封装（测试可替换）。
  * 成功返回 { out, chars, url, model }；失败抛 Error（CLI 捕获后退出 7）。
@@ -395,7 +619,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
   browser(['open', priorSession ? priorSession.url : opts.url]);
 
   // 未登录直接提示（不等待、不自带登录）；登录后重跑
-  const opened = assertLoggedIn(browser, '打开后');
+  const opened = await assertLoggedIn(browser, '打开后');
   if (priorSession) {
     if (!isConversationUrl(opened.url)) {
       throw new Error(
@@ -406,15 +630,33 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     // 首页还停在旧对话 —— 点新建对话，确认是新会话再发 brief（每次新工作不能写进旧对话）。
     browser(['eval', '--expr', newChatExpr()]);
     await sleep(800);
-    const afterNew = assertLoggedIn(browser, '新建对话后');
+    const afterNew = await assertLoggedIn(browser, '新建对话后');
     if (isConversationUrl(afterNew.url)) {
       throw new Error(`千问没能新开对话（仍停在 ${afterNew.url}）：手工新建对话后重跑，或先关掉浏览器会话`);
     }
   }
 
-  // 默认 Qwen4，选不到兜底 Qwen3.8：都没选中就停，不默默用别家模型出稿
+  // 隐藏采集器 webview 里 rAF 被挂起，首页初始化卡在双 rAF 上不会自己建会话；
+  // 发送回调在 pool.currentSession 为空时会静默 return。所以显式拿 controller 并确保有会话。
+  await ensureController(browser);
+  await ensureSession(browser, {
+    allowCreate: !priorSession,
+    chatId: priorSession ? chatIdFromUrl(priorSession.url) : '',
+  });
+
+  // 默认 Qwen4，选不到兜底 Qwen3.8：都没选中就停，不默默用别家模型出稿。
+  // --resume 的会话页没有模型选择器（模型是会话级的），页面可选才重选，否则沿用 session 记录的模型。
   assertNoCaptcha(browser, '选模型前');
-  const modelLabel = await selectModel(browser, opts);
+  let modelLabel;
+  if (priorSession) {
+    const hasSelector = browser(['eval', '--expr', modelSelectorPresentExpr()]) === 'true';
+    modelLabel = hasSelector ? await selectModel(browser, opts) : priorSession.model || opts.model;
+  } else {
+    modelLabel = await selectModel(browser, opts);
+  }
+
+  // 会话页的 splash / loading 骨架在隐藏 webview 里不会自己撤，先藏掉，否则输入框被盖住 paste 失败
+  browser(['eval', '--expr', dismissSplashExpr()]);
 
   // 等输入框出现（SPA 首屏）
   let inputSel = opts.inputSelector;
@@ -445,16 +687,49 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     throw new Error(`${LOGIN_HINT}（${before.url}）`);
   }
   const baseline = before.text;
+  const preState = evalJson(browser, sendStateExpr());
+  const beforeGeneration = typeof preState?.generation === 'number' ? preState.generation : null;
 
   browser(['press', '--selector', inputSel, '--key', 'Enter']);
 
   const deadline = Date.now() + opts.timeoutSec * 1000;
+  // 等会话状态机走完：隐藏 webview 里流式渲染被 rAF 节流，DOM 停在开头几个字，
+  // 「DOM 文本稳定」不能当完成信号；状态机回到终态才算生成结束，再重载会话页取完整回复。
+  let sawActivity = false;
+  let terminalState = null;
+  while (Date.now() < deadline) {
+    await sleep(opts.pollMs);
+    const st = evalJson(browser, sendStateExpr());
+    if (!st || st.available === false) continue;
+    if (looksLikeLogin(st.url)) {
+      throw new Error(`${LOGIN_HINT}（采样时跳到 ${st.url}）`);
+    }
+    const state = String(st.sessionState || '');
+    const advanced = beforeGeneration !== null && typeof st.generation === 'number'
+      && st.generation > beforeGeneration;
+    if (advanced || /^(sending|streaming|stopping|recovering|loading)$/i.test(state)) sawActivity = true;
+    if (sawActivity && /^(ready|finished|waiting_user|error)$/i.test(state)) {
+      terminalState = st;
+      break;
+    }
+  }
+  if (!terminalState) {
+    throw new Error(
+      sawActivity
+        ? `等千问回复稳定超时（${opts.timeoutSec}s）：用 --reply-selector 校准回复节点，或加大 --timeout`
+        : `等千问开始生成超时（${opts.timeoutSec}s）：没检测到新回复（可能 Enter 未发送 / 未登录 / 回复选择器不对）`,
+    );
+  }
+
+  // 回复文本从会话状态 store 读（不依赖渲染），不需要重载页面。
+  // 终态到了回复就定型了：store 的 done 为真直接收（长生成把 timeout 耗到只剩一点也收得到），
+  // DOM 兜底模式没有 done 才等连续稳定。
   let last = '';
   let stable = 0;
   let sawProgress = false;
   while (Date.now() < deadline) {
     await sleep(opts.pollMs);
-    const { url, text } = probeReply(browser, opts);
+    const { url, text, done } = probeReply(browser, opts);
     if (looksLikeLogin(url)) {
       throw new Error(`${LOGIN_HINT}（采样时跳到 ${url}）`);
     }
@@ -463,7 +738,12 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     sawProgress = true;
     if (text === last) {
       stable += 1;
-      if (stable >= opts.stableSamples) {
+    } else {
+      last = text;
+      stable = 0;
+    }
+    if (done || stable >= opts.stableSamples) {
+      {
         if (opts.sessionFile && !isConversationUrl(url)) {
           throw new Error(`千问回复已取回，但页面地址不是会话地址（${url || '空'}）—— 无法保存 session 供修改续用；用 --reply-selector 校准回复节点`);
         }
@@ -491,9 +771,6 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
           turns,
         };
       }
-    } else {
-      last = text;
-      stable = 0;
     }
   }
   throw new Error(

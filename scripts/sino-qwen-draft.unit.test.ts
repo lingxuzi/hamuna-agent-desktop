@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // 千问网页版起草原料（G172）护栏。
@@ -20,7 +21,7 @@ afterEach(() => {
 });
 
 const FAKE_HAMUNA = `#!/usr/bin/env node
-const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 const action = args[1];
 const exprIdx = args.indexOf('--expr');
@@ -37,6 +38,7 @@ if (action === 'press') {
   if (process.env.SINO_FAKE_URL_FILE && process.env.SINO_FAKE_REPLY_URL) {
     writeFileSync(process.env.SINO_FAKE_URL_FILE, process.env.SINO_FAKE_REPLY_URL);
   }
+  if (process.env.SINO_FAKE_PRESSED_FILE) writeFileSync(process.env.SINO_FAKE_PRESSED_FILE, '1');
   console.log('');
   process.exit(0);
 }
@@ -45,8 +47,46 @@ if (action === 'paste') {
   process.exit(0);
 }
 if (action === 'eval') {
+  if (expr.includes('sino-qwen-dismiss-splash')) {
+    console.log('hidden');
+    process.exit(0);
+  }
+  if (expr.includes('sino-qwen-ctl-start')) {
+    console.log(process.env.SINO_FAKE_CTL_STATUS === 'no-script' ? 'no-script' : 'started');
+    process.exit(0);
+  }
+  if (expr.includes('sino-qwen-ctl-read')) {
+    console.log(JSON.stringify({ status: process.env.SINO_FAKE_CTL_STATUS || 'ready' }));
+    process.exit(0);
+  }
+  if (expr.includes('sino-qwen-ensure')) {
+    console.log(JSON.stringify({ ok: process.env.SINO_FAKE_ENSURE_STATUS !== 'fail', status: 'created', sessionId: 'sess-fake', chatId: '' }));
+    process.exit(0);
+  }
+  if (expr.includes('sino-qwen-state')) {
+    let current = process.env.SINO_FAKE_URL || 'https://chat.qwen.ai/';
+    try { if (process.env.SINO_FAKE_URL_FILE) current = readFileSync(process.env.SINO_FAKE_URL_FILE, 'utf8') || current; } catch {}
+    const pressed = process.env.SINO_FAKE_PRESSED_FILE && existsSync(process.env.SINO_FAKE_PRESSED_FILE);
+    if (!pressed) {
+      console.log(JSON.stringify({ available: true, url: current, sessionState: 'ready', chatId: '', generation: 0 }));
+      process.exit(0);
+    }
+    const seq = JSON.parse(process.env.SINO_FAKE_SEND_STATES || '["ready"]');
+    const cf = process.env.SINO_FAKE_STATE_COUNTER;
+    let i = 0;
+    try { i = Number(readFileSync(cf, 'utf8')) || 0; } catch {}
+    if (cf) writeFileSync(cf, String(i + 1));
+    const state = seq[Math.min(i, seq.length - 1)];
+    const m = current.match(/\\/c\\/([^/?#]+)/);
+    console.log(JSON.stringify({ available: true, url: current, sessionState: state, chatId: m ? m[1] : '', generation: 1 }));
+    process.exit(0);
+  }
   if (expr.includes('sino-qwen-captcha')) {
     console.log(JSON.stringify({ captcha: process.env.SINO_FAKE_CAPTCHA === '1' }));
+    process.exit(0);
+  }
+  if (expr.includes('sino-qwen-model-present')) {
+    console.log(process.env.SINO_FAKE_MODEL_PRESENT === '0' ? 'false' : 'true');
     process.exit(0);
   }
   if (expr.includes('sino-qwen-model')) {
@@ -104,6 +144,7 @@ if (action === 'eval') {
   console.log(JSON.stringify({
     url: current,
     text: pick?.text ?? '',
+    done: pick?.done === true,
   }));
   process.exit(0);
 }
@@ -156,6 +197,8 @@ function run(
         HAMUNA_PORT: '1',
         SINO_FAKE_LOG: s.logFile,
         SINO_FAKE_COUNTER: s.counterFile,
+        SINO_FAKE_PRESSED_FILE: join(s.dir, 'pressed'),
+        SINO_FAKE_STATE_COUNTER: join(s.dir, 'state-counter'),
         ...extraEnv,
       },
     },
@@ -202,6 +245,12 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
         (c) => c[1] === 'eval' && c.some((a) => typeof a === 'string' && a.includes('sino-qwen-model') && a.includes('Qwen4')),
       ),
     ).toBe(true);
+    // 隐藏 webview 首页不会自己建会话：必须先拿 controller、确保有会话再发
+    const evalExprs = calls.filter((c) => c[1] === 'eval').map((c) => c[c.indexOf('--expr') + 1] || '');
+    expect(evalExprs.some((e) => e.includes('sino-qwen-ctl-start'))).toBe(true);
+    expect(evalExprs.some((e) => e.includes('sino-qwen-ensure'))).toBe(true);
+    expect(evalExprs.some((e) => e.includes('sino-qwen-state'))).toBe(true);
+    expect(evalExprs.some((e) => e.includes('sino-qwen-dismiss-splash'))).toBe(true);
     // 每次 browser 调用都带 --workspace
     expect(calls.every((c) => c.includes('--workspace'))).toBe(true);
   });
@@ -220,6 +269,17 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
           { text: LONG },
         ]),
       },
+    );
+    expect(res.status).toBe(0);
+    expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
+  });
+
+  it('store 的 done 为真 → 不等稳定采样直接收（长生成把 timeout 耗尽也收得到）', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--stable', '1000'],
+      { SINO_FAKE_REPLIES: JSON.stringify([{ text: '' }, { text: LONG, done: true }]) },
     );
     expect(res.status).toBe(0);
     expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
@@ -413,6 +473,125 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
     const res = run(s, ['--brief-file', s.briefFile, '--out', s.outFile, '--resume']);
     expect(res.status).toBe(2);
     expect(res.stderr).toContain('--resume 需要配合 --session');
+  });
+
+  it('隐藏 collector 场景：按状态机等到终态再取回复，全程不重载页面（DOM 不渲染也不怕）', () => {
+    const s = setup();
+    const sessionFile = join(s.dir, 'work.qwen-session.json');
+    const urlFile = join(s.dir, 'url.txt');
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile, '--session', sessionFile],
+      {
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: '' }, { text: LONG }, { text: LONG }, { text: LONG }]),
+        SINO_FAKE_URL_FILE: urlFile,
+        SINO_FAKE_REPLY_URL: 'https://chat.qwen.ai/c/new-2',
+        SINO_FAKE_SEND_STATES: JSON.stringify(['streaming', 'streaming', 'ready']),
+      },
+    );
+    expect(res.status).toBe(0);
+    expect(readFileSync(s.outFile, 'utf8').trim()).toBe(LONG);
+    const calls = readFileSync(s.logFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as string[]);
+    const pressIdx = calls.findIndex((c) => c[1] === 'press');
+    expect(pressIdx).toBeGreaterThan(-1);
+    // 发送后只有状态机探针 + 回复探针，没有额外的 open（重载）
+    const afterPress = calls.slice(pressIdx + 1);
+    expect(afterPress.some((c) => c[1] === 'open')).toBe(false);
+    const stateProbes = afterPress.filter(
+      (c) => c[1] === 'eval' && (c[c.indexOf('--expr') + 1] || '').includes('sino-qwen-state'),
+    );
+    expect(stateProbes.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('modelSelectExpr / replyProbeExpr 适配真实千问 DOM：菜单已开直接点选项、回复取整条助手消息', async () => {
+    const mod = (await import(pathToFileURL(SCRIPT).href)) as {
+      modelSelectExpr: (m: string) => string;
+      replyProbeExpr: (sel?: string | null) => string;
+    };
+    const makeEl = (text: string, sels: string[], clicks: string[], name: string, aria = '') => ({
+      offsetParent: {},
+      innerText: text,
+      textContent: text,
+      getAttribute: (k: string) => (k === 'aria-label' ? aria : null),
+      matches: (sel: string) => sel.split(',').map((x) => x.trim()).some((x) => sels.includes(x)),
+      click: () => clicks.push(name),
+    });
+    const runModel = (opts: { options: ReturnType<typeof makeEl>[]; trigger: ReturnType<typeof makeEl> }) =>
+      new Function('document', 'return ' + mod.modelSelectExpr('Qwen4'))({
+        querySelectorAll: (sel: string) => (sel.includes('role="option"') ? opts.options : [opts.trigger]),
+      }) as { status: string; label?: string };
+
+    // 菜单已打开：直接点 Qwen4-Max，不再点 trigger（同 tick 点 trigger 会把菜单关掉）
+    const clicks1: string[] = [];
+    const trigger1 = makeEl('Qwen3.7-Plus', ['[aria-haspopup="listbox"]', '.wms-trigger'], clicks1, 'trigger', 'Select Model');
+    const opt4 = makeEl('Qwen4-Max\nQwen4 旗舰模型', ['[role="option"]'], clicks1, 'opt4');
+    const r1 = runModel({ options: [opt4], trigger: trigger1 });
+    expect(r1.status).toBe('selected');
+    expect(r1.label).toBe('Qwen4-Max');
+    expect(clicks1).toEqual(['opt4']);
+
+    // 菜单未打开：第一次只点开 trigger（菜单异步渲染）→ no-option，第二次再点选项
+    const clicks2: string[] = [];
+    const trigger2 = makeEl('Qwen3.7-Plus', ['[aria-haspopup="listbox"]', '.wms-trigger'], clicks2, 'trigger', 'Select Model');
+    const opt4b = makeEl('Qwen4-Max', ['[role="option"]'], clicks2, 'opt4');
+    const r2 = runModel({ options: [], trigger: trigger2 });
+    expect(r2.status).toBe('no-option');
+    expect(clicks2).toEqual(['trigger']);
+    const r3 = runModel({ options: [opt4b], trigger: trigger2 });
+    expect(r3.status).toBe('selected');
+    expect(clicks2).toEqual(['trigger', 'opt4']);
+
+    // 已选中 Qwen4-Max：直接 already，不点击
+    const clicks3: string[] = [];
+    const trigger3 = makeEl('Qwen4-Max', ['[aria-haspopup="listbox"]', '.wms-trigger'], clicks3, 'trigger', 'Select Model');
+    const r4 = runModel({ options: [], trigger: trigger3 });
+    expect(r4.status).toBe('already');
+    expect(clicks3).toEqual([]);
+
+    // 回复探针：默认从会话状态 store 取最后一条助手消息（content_list 的 answer 段），
+    // 不依赖 DOM 渲染；DOM 只是回退
+    const msg = {
+      role: 'assistant',
+      content: '',
+      done: true,
+      timestamp: 2,
+      content_list: [
+        { phase: 'thinking_summary', content: '', status: 'finished' },
+        { phase: 'answer', content: LONG, status: 'finished' },
+      ],
+    };
+    const reply = new Function('document', 'location', 'window', 'return ' + mod.replyProbeExpr(null))(
+      {
+        querySelectorAll: () => [],
+      },
+      { href: 'https://chat.qwen.ai/c/new-2' },
+      {
+        __sinoQwenCtl: {
+          controller: {
+            pool: {
+              currentSession: {
+                stateManager: {
+                  localState: { history: { currentId: 'a1', messages: { a1: msg } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    ) as { url: string; text: string; source: string; done: boolean };
+    expect(reply.text).toBe(LONG);
+    expect(reply.source).toBe('store');
+    expect(reply.done).toBe(true);
+    // 传了 --reply-selector 才走 DOM 选择器（逃生口）
+    const dom = new Function('document', 'location', 'window', 'return ' + mod.replyProbeExpr('.custom'))(
+      {
+        querySelectorAll: () => [{ offsetParent: {}, innerText: 'DOM 文本' }],
+      },
+      { href: 'https://chat.qwen.ai/c/new-2' },
+      {},
+    ) as { text: string; source: string };
+    expect(dom.source).toBe('dom');
+    expect(dom.text).toBe('DOM 文本');
   });
 
   it('用法错误（缺 brief）→ 退出 2', () => {

@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 通用设置新增「Claude Code 系统预设」开关（默认开启）；`hamuna browser` 沉淀并复用网页操作规则，失效后自动重新探索覆盖；`hamuna vc` 提交生成前按模型参数表校验 `--param`（未知参数不再静默丢弃）；`hamuna media --help` 补齐。
 
 ### Fixed
+- `qwen-draft.mjs` 真实千问网页版端到端复测（口播稿 / 剧本 / 67KB 全量选题 brief + `--resume` 改稿）暴露并修掉隐藏采集器 webview 下的 5 个坑：首页 rAF 被挂起不自动建会话（动态 import main.js 取 controller 后 `createChat()` / `--resume` 手动 `loadChat(chatId)`）；会话页没有模型选择器时沿用 session 记录的模型；DOM 不渲染改从会话 store 的 `content_list` answer 段读回复；`#splash-screen` / `.chat-detail-skeleton` 遮罩挡住输入框导致 paste 报 covered；长生成把 `--timeout` 耗尽后 store `done` 直接收回复；首屏渲染中间态闪出登录按钮不再误判「千问未登录」。
 - 进入对话页报「界面渲染出错 / Importing a module script failed.」：`lazy` 路由 / chunk 加载失败时自动重载一次取新模块图（30s 冷却防循环），并监听 `vite:preloadError`；`AppErrorBoundary` 在重载中显示「正在重新加载…」而不是错误页。
 - `hamuna browser paste` / 滚轮脚本在刚导航完的页面上报 `window.__hamunaLocate is not a function`：脚本前缀补齐 `INSTALL_HELPERS`。
 - `hamuna browser paste --value-file` 从工作区外调用时即使传了 `--workspace` 也按 cwd 校验被拒：以 `--workspace` 为根解析文件路径。
