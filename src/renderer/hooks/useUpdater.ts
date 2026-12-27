@@ -125,6 +125,12 @@ export function useUpdater(): UseUpdaterResult {
   if (UPDATER_DISABLED) {
    return 'disabled';
   }
+  // Dev builds never check for updates: their package version is older than
+  // the release channel, so the check would download v1.0.x and arm the
+  // force-update modal that quits the dev instance.
+  if (isDebugMode()) {
+   return 'disabled';
+  }
   // Use refs for guards — immune to stale closure on rapid clicks
   if (updateReadyRef.current) return 'downloading';  // Already downloaded, pending restart
   if (checkingRef.current || downloadingRef.current) return 'downloading';  // In progress
@@ -354,6 +360,7 @@ export function useUpdater(): UseUpdaterResult {
  useEffect(() => {
   if (!isTauriEnvironment() || !isWindows) return;
   if (UPDATER_DISABLED) return;
+  if (isDebugMode()) return;
 
   const checkPending = async () => {
    try {
@@ -391,6 +398,7 @@ export function useUpdater(): UseUpdaterResult {
  useEffect(() => {
   if (!isTauriEnvironment()) return;
   if (UPDATER_DISABLED) return;
+  if (isDebugMode()) return;
   const timer = setTimeout(() => {
    if (startupCheckFiredRef.current) return;
    startupCheckFiredRef.current = true;
@@ -407,6 +415,7 @@ export function useUpdater(): UseUpdaterResult {
  useEffect(() => {
   if (!isTauriEnvironment()) return;
   if (UPDATER_DISABLED) return;
+  if (isDebugMode()) return;
 
   const doCheck = async () => {
    // The Rust backend tracks the downloaded version and only re-downloads

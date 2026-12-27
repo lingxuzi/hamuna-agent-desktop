@@ -26,12 +26,15 @@ afterEach(() => {
   delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
 });
 
-function mockTauriApis() {
+function mockTauriApis(debugMode = false) {
   const invoke = vi.fn().mockResolvedValue('version: 9.9.9\n'); // remote > local → trigger download path
   vi.doMock('@tauri-apps/api/core', () => ({ invoke }));
   vi.doMock('@tauri-apps/api/app', () => ({ getVersion: () => Promise.resolve('0.0.0') }));
   vi.doMock('@tauri-apps/plugin-process', () => ({ relaunch: () => Promise.resolve() }));
   vi.doMock('@/utils/tauriListen', () => ({ listenWithCleanup: () => Promise.resolve(() => {}) }));
+  // vitest sets import.meta.env.DEV = true, so without this mock every test
+  // would be running in "debug mode" and the startup check would opt out.
+  vi.doMock('@/utils/debug', () => ({ isDebugMode: () => debugMode, DEBUG: debugMode }));
   return invoke;
 }
 
@@ -67,6 +70,7 @@ describe('useUpdater startup check', () => {
     vi.doMock('@tauri-apps/api/app', () => ({ getVersion: () => Promise.resolve('0.0.0') }));
     vi.doMock('@tauri-apps/plugin-process', () => ({ relaunch: () => Promise.resolve() }));
     vi.doMock('@/utils/tauriListen', () => ({ listenWithCleanup: () => Promise.resolve(() => {}) }));
+    vi.doMock('@/utils/debug', () => ({ isDebugMode: () => false, DEBUG: false }));
 
     const { useUpdater } = await import('./useUpdater');
     function Probe() {
@@ -108,5 +112,26 @@ describe('useUpdater startup check', () => {
 
     const calls = invoke.mock.calls.filter(([cmd]) => cmd === 'test_update_connectivity');
     expect(calls.length).toBe(1);
+  });
+
+  it('never checks for updates in debug/dev mode', async () => {
+    vi.useFakeTimers();
+    const invoke = mockTauriApis(true);
+    const { useUpdater } = await import('./useUpdater');
+
+    function Probe() {
+      useUpdater();
+      return null;
+    }
+
+    render(<Probe />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+
+    // Startup check, periodic interval, and the Windows pending-update probe
+    // must all stay silent in dev — otherwise the dev build downloads the
+    // release channel and the force-update modal quits it.
+    expect(invoke).not.toHaveBeenCalled();
   });
 });
