@@ -2534,7 +2534,7 @@ dependencies = [
 
 [[package]]
 name = "hamuna"
-version = "1.0.134"
+version = "1.0.135"
 dependencies = [
  "active-win-pos-rs 0.11.0",
  "arboard",
@@ -2600,6 +2600,7 @@ dependencies = [
  "webkit2gtk",
  "webview2-com",
  "which 8.0.2",
+ "windows 0.61.3",
  "windows-core 0.61.2",
  "windows-sys 0.59.0",
  "wry",

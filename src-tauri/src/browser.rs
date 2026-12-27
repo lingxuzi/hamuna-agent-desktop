@@ -42,6 +42,25 @@ pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64
 #[cfg(target_os = "linux")]
 pub(crate) const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
 
+/// User-Agent override for the embedded browser's own webview.
+///
+/// Windows returns `None` on purpose: wry can only set
+/// `CoreWebView2Settings2::UserAgent`, which overrides the UA string but NOT
+/// the User-Agent Client Hints (`Sec-CH-UA`, `navigator.userAgentData`).
+/// Spoofing `Chrome/147` on a WebView2 159 runtime makes every page see
+/// UA=Chrome/147 while brands say Edge 159 / Chromium 159 — Aliyun's slider
+/// captcha (Qwen login) rejects that mismatch with "验证失败". Leaving the
+/// runtime default keeps both on the real Edge identity, same as system Edge.
+#[cfg(target_os = "windows")]
+pub(crate) fn webview_user_agent() -> Option<&'static str> {
+    None
+}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn webview_user_agent() -> Option<&'static str> {
+    Some(BROWSER_USER_AGENT)
+}
+
 /// Document-start init script injected into every page in the embedded
 /// browser. Responsibilities:
 ///
@@ -70,6 +89,86 @@ const BROWSER_INIT_SCRIPT: &str = r#"
 (function() {
   if (window.__hamunaBrowserShimInstalled) return;
   window.__hamunaBrowserShimInstalled = true;
+
+  // Hide the WebView2 host bridge (`window.chrome.webview`).
+  //
+  // WHY: system Edge's `window.chrome` has only loadTimes / csi / app; WebView2
+  // adds a `webview` member. Aliyun's slider captcha (Qwen login) rejects an
+  // embedded host even after UA and UA-CH are aligned — this extra member is
+  // the remaining readable "not system Edge" signal. Nothing in the browser
+  // webview uses it: the webview holds zero Tauri permissions and never IPC's
+  // through chrome.webview (hamuna-internal navigation is the only channel).
+  try {
+    if (window.chrome && window.chrome.webview) {
+      delete window.chrome.webview;
+    }
+  } catch (e) {}
+
+  // Align window geometry / privacy flags with system Edge.
+  //
+  // WHY: a WebView2 child has outerWidth === innerWidth (or 0) while system
+  // Edge's outer box includes chrome (23 px horizontal, 91 px vertical here),
+  // and Edge reports doNotTrack "1" where WebView2 reports null. Risk engines
+  // treat outer===inner / missing DNT as headless or embedded automation —
+  // Aliyun's slider (Qwen login) kept returning VerifyCode F001 even after
+  // UA, UA-CH, platform and chrome.webview were aligned. Spoof only the
+  // top-level window's outer box; innerWidth/innerHeight (layout) stay real.
+  try {
+    if (window.self === window.top) {
+      Object.defineProperty(window, 'outerWidth', {
+        configurable: true,
+        get: function() { return window.innerWidth + 23; }
+      });
+      Object.defineProperty(window, 'outerHeight', {
+        configurable: true,
+        get: function() { return window.innerHeight + 91; }
+      });
+      var edgeScreenX = window.screenX;
+      var edgeScreenY = window.screenY;
+      var availW = window.screen ? window.screen.availWidth : 0;
+      var availH = window.screen ? window.screen.availHeight : 0;
+      Object.defineProperty(window, 'screenX', {
+        configurable: true,
+        get: function() {
+          return (edgeScreenX >= 0 && edgeScreenX <= Math.max(0, availW - 100)) ? edgeScreenX : 100;
+        }
+      });
+      Object.defineProperty(window, 'screenY', {
+        configurable: true,
+        get: function() {
+          return (edgeScreenY >= 0 && edgeScreenY <= Math.max(0, availH - 100)) ? edgeScreenY : 100;
+        }
+      });
+    }
+  } catch (e) {}
+  try {
+    Object.defineProperty(Navigator.prototype, 'doNotTrack', {
+      configurable: true,
+      get: function() { return '1'; }
+    });
+  } catch (e) {}
+
+  // WebView2 reports Notification.permission === "denied" (like headless
+  // Chrome), while system Edge's untouched profile reports "default". Wrap the
+  // constructor in a Proxy so the static getter reads "default" while every
+  // other static stays bound to the real Notification (toString stays native).
+  try {
+    var RealNotification = window.Notification;
+    if (RealNotification && RealNotification.permission === 'denied') {
+      var patchedNotification = new Proxy(RealNotification, {
+        get: function(target, prop) {
+          if (prop === 'permission') return 'default';
+          var value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+      });
+      Object.defineProperty(window, 'Notification', {
+        configurable: true,
+        writable: true,
+        value: patchedNotification
+      });
+    }
+  } catch (e) {}
 
   // 1. Route window.open() to current page (no multi-tab support).
   var origOpen = window.open;
@@ -1667,6 +1766,127 @@ pub async fn cmd_browser_create(
     .await
 }
 
+/// Windows: re-brand UA Client Hints as system Edge instead of WebView2.
+///
+/// WebView2's default low-entropy brands are
+/// `[Microsoft Edge WebView2, Chromium, Not/A)Brand, Microsoft Edge]` — the
+/// "Microsoft Edge WebView2" entry is a dead giveaway of an embedded host and
+/// Aliyun's slider captcha (Qwen login) rejects it even though the page loads.
+/// wry's `user_agent()` only rewrites the UA string and leaves UA-CH on the
+/// runtime identity (which is why the old Chrome/147 spoof failed too). The
+/// only complete fix is CDP `Emulation.setUserAgentOverride` with explicit
+/// `userAgentMetadata`, built from the live runtime version so a WebView2
+/// auto-update cannot desync the version numbers again.
+///
+/// Note: `navigator.userAgentData` is unavailable on the initial
+/// about:blank/data: document (UA-CH needs a secure context), so the version
+/// comes from `Browser.getVersion`, which works before any page commits.
+///
+/// Best-effort: failure is logged and the webview still works with its
+/// default identity — never block browser creation on a fingerprint tweak.
+#[cfg(target_os = "windows")]
+fn align_webview2_ua_ch(webview: &tauri::webview::Webview) -> Result<(), String> {
+    use std::sync::mpsc;
+    use std::time::Duration;
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use windows::core::HSTRING;
+
+    let (tx, rx) = mpsc::channel::<Result<(), String>>();
+    let tx_outer = tx.clone();
+    webview
+        .with_webview(move |platform| {
+            let controller = platform.controller();
+            let core = match unsafe { controller.CoreWebView2() } {
+                Ok(core) => core,
+                Err(e) => {
+                    let _ = tx_outer.send(Err(format!("CoreWebView2: {e}")));
+                    return;
+                }
+            };
+            let core_for_override = core.clone();
+            let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                move |res, version_json| {
+                    let outcome = (|| -> Result<(), String> {
+                        res.map_err(|e| format!("Browser.getVersion: {e}"))?;
+                        let v: serde_json::Value = serde_json::from_str(&version_json)
+                            .map_err(|e| format!("Browser.getVersion JSON: {e}"))?;
+                        let product = v
+                            .get("product")
+                            .and_then(|p| p.as_str())
+                            .unwrap_or_default();
+                        let full_version = product
+                            .split_once('/')
+                            .map(|(_, ver)| ver)
+                            .unwrap_or(product);
+                        let major = full_version.split('.').next().unwrap_or_default();
+                        let ua = v
+                            .get("userAgent")
+                            .and_then(|u| u.as_str())
+                            .ok_or_else(|| "Browser.getVersion had no userAgent".to_string())?;
+                        if full_version.is_empty() || major.is_empty() {
+                            return Err(format!("unexpected WebView2 product: {product:?}"));
+                        }
+                        let params = serde_json::json!({
+                            "userAgent": ua,
+                            // navigator.platform must be "Win32" like system
+                            // Edge; "Windows" is WebView2's own value and the
+                            // UA-CH platform stays "Windows" below.
+                            "platform": "Win32",
+                            "userAgentMetadata": {
+                                "brands": [
+                                    { "brand": "Microsoft Edge", "version": major },
+                                    { "brand": "Not/A)Brand", "version": "8" },
+                                    { "brand": "Chromium", "version": major }
+                                ],
+                                "fullVersionList": [
+                                    { "brand": "Microsoft Edge", "version": full_version },
+                                    { "brand": "Not/A)Brand", "version": "8.0.0.0" },
+                                    { "brand": "Chromium", "version": full_version }
+                                ],
+                                "fullVersion": full_version,
+                                "platform": "Windows",
+                                "platformVersion": "10.0.0",
+                                "architecture": "x86",
+                                "model": "",
+                                "mobile": false,
+                                "bitness": "64",
+                                "wow64": false
+                            }
+                        });
+                        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                            |_, _| Ok(()),
+                        ));
+                        unsafe {
+                            core_for_override.CallDevToolsProtocolMethod(
+                                &HSTRING::from("Emulation.setUserAgentOverride"),
+                                &HSTRING::from(params.to_string()),
+                                &done,
+                            )
+                        }
+                        .map_err(|e| format!("Emulation.setUserAgentOverride: {e}"))
+                    })();
+                    let _ = tx.send(outcome);
+                    Ok(())
+                },
+            ));
+            if let Err(e) = unsafe {
+                core.CallDevToolsProtocolMethod(
+                    &HSTRING::from("Browser.getVersion"),
+                    &HSTRING::from("{}"),
+                    &handler,
+                )
+            } {
+                let _ = tx_outer.send(Err(format!("Browser.getVersion call: {e}")));
+            }
+        })
+        .map_err(|e| format!("with_webview: {e}"))?;
+
+    match rx.recv_timeout(Duration::from_secs(3)) {
+        Ok(result) => result,
+        Err(_) => Err("UA-CH alignment timed out".to_string()),
+    }
+}
+
 /// Body of `cmd_browser_create`, also callable from Rust for the headless
 /// collector path (which has no renderer round trip to go through).
 pub async fn create_browser_webview(
@@ -1801,7 +2021,6 @@ pub async fn create_browser_webview(
         // ignores this flag (Tauri does not implement it there); the blank-page
         // data URL carries its own background so that state is covered there too.
         .background_color(Color(250, 246, 238, 255))
-        .user_agent(BROWSER_USER_AGENT)
         .initialization_script(BROWSER_INIT_SCRIPT)
         // The dialog guard goes into EVERY frame, not just the main one: any
         // frame can call alert(), and a cross-origin iframe's modal blocks
@@ -1963,6 +2182,12 @@ pub async fn create_browser_webview(
             tauri::webview::NewWindowResponse::Deny
         });
 
+    // Windows 不覆盖 UA（见 `webview_user_agent`：覆盖只改 UA 字符串，
+    // UA-CH 仍报真实 Edge 版本 → 风控判定指纹矛盾）。
+    if let Some(ua) = webview_user_agent() {
+        builder = builder.user_agent(ua);
+    }
+
     // 平台各走各的隔离机制（见 browser_profile.rs）：
     // macOS 14+ 用命名的 WKWebView data store（`data_directory` 在 WKWebView
     // 上不存在），Windows / Linux 用独立的 data 目录（`data_store_identifier`
@@ -2009,10 +2234,19 @@ pub async fn create_browser_webview(
     }
     #[cfg(not(target_os = "linux"))]
     {
-        window.add_child(builder, position, size).map_err(|e| {
+        let webview = window.add_child(builder, position, size).map_err(|e| {
             ulog_info!("[browser] add_child FAILED: {}", e);
             format!("Failed to create browser webview: {e}")
         })?;
+        // Windows: strip the "Microsoft Edge WebView2" UA-CH brand so the
+        // page sees the same identity as system Edge. See
+        // `align_webview2_ua_ch` for why this can't simply be a UA string.
+        #[cfg(target_os = "windows")]
+        if let Err(e) = align_webview2_ua_ch(&webview) {
+            ulog_warn!("[browser] UA-CH alignment failed (continuing): {}", e);
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = webview;
     }
 
     ulog_info!("[browser] add_child SUCCESS for label='{}'", label);
@@ -3336,6 +3570,24 @@ mod tests {
     use super::watched;
     #[cfg(target_os = "windows")]
     use super::wide_null_terminated;
+
+    /// Windows 上内置浏览器 webview 必须保留 WebView2 默认 UA：只覆盖 UA
+    /// 字符串会让 UA=Chrome/147 与 UA-CH 的 Edge/159 自相矛盾，阿里滑块
+    /// （Qwen 登录）据此判环境异常、验证永远失败。别把它改回常量覆盖。
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn browser_webview_keeps_runtime_user_agent_on_windows() {
+        assert_eq!(super::webview_user_agent(), None);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn browser_webview_overrides_user_agent_off_windows() {
+        assert_eq!(
+            super::webview_user_agent(),
+            Some(super::BROWSER_USER_AGENT)
+        );
+    }
 
     /// This file's own source, with line endings normalized to LF.
     ///

@@ -1,6 +1,6 @@
 [package]
 name = "hamuna"
-version = "1.0.134"
+version = "1.0.135"
 description = "HamunaAgent - Desktop Claude Code for everyone"
 authors = ["HamunaAgent Team <hamuna.io@gmail.com>"]
 license = "Apache-2.0"
@@ -199,6 +199,11 @@ tauri-winrt-notification = "0.7"
 # Both crates are already in Cargo.lock via tauri/wry — no new compile units.
 webview2-com = "0.38"
 windows-core = "0.61"
+# Browser webview UA-CH alignment: requires CoreWebView2's CDP bridge
+# (`CallDevToolsProtocolMethod`) to override the "Microsoft Edge WebView2"
+# brand that WebView2 reports by default. Both crates are already locked in
+# the graph (tauri / wry); promoting them to direct deps adds no new ones.
+windows = "0.61"
 
 [build]
 jobs = 8

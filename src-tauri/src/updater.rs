@@ -465,6 +465,14 @@ pub async fn check_update_on_startup(app: AppHandle) {
         );
         return;
     }
+    // Dev / debug builds never check for updates: the live dev app runs an
+    // older package version, so the release channel (v1.0.x) is "newer" and
+    // the silent download would immediately arm the force-update modal and
+    // quit the dev instance.
+    if cfg!(debug_assertions) {
+        logger::info(&app, "[Updater] Dev build; skipping update check");
+        return;
+    }
     // Wait 60 seconds before checking — startup is heavy enough without an
     // updater HTTPS round-trip racing the user's first action. Periodic
     // checks (every 30 min) catch up after this initial window.
@@ -816,6 +824,10 @@ fn emit_update_ready(app: &AppHandle, version: &str) {
 /// Returns true if an update was downloaded and is ready
 #[tauri::command]
 pub async fn check_and_download_update(app: AppHandle) -> Result<bool, String> {
+    if cfg!(debug_assertions) {
+        logger::info(&app, "[Updater] Dev build; ignoring update check");
+        return Ok(false);
+    }
     logger::info(&app, "[Updater] Manual update check requested");
 
     match check_and_download_silently(&app).await {
@@ -848,6 +860,9 @@ pub fn restart_app(app: AppHandle) {
 /// Returns the version string if a pending update is ready AND newer than current, None otherwise
 #[tauri::command]
 pub fn check_pending_update(app: AppHandle) -> Option<String> {
+    if cfg!(debug_assertions) {
+        return None;
+    }
     #[cfg(not(target_os = "windows"))]
     {
         let _ = app;
@@ -923,6 +938,9 @@ pub async fn install_pending_update(
     terminal_state: State<'_, std::sync::Arc<crate::terminal::TerminalManager>>,
     browser_state: State<'_, std::sync::Arc<crate::browser::BrowserManager>>,
 ) -> Result<(), String> {
+    if cfg!(debug_assertions) {
+        return Err("Updates are disabled in dev builds".to_string());
+    }
     #[cfg(not(target_os = "windows"))]
     {
         let _ = app;
@@ -1181,6 +1199,9 @@ fn get_update_target() -> &'static str {
 /// This bypasses tauri-plugin-updater to test raw HTTP connectivity
 #[tauri::command]
 pub async fn test_update_connectivity(app: AppHandle) -> Result<String, String> {
+    if cfg!(debug_assertions) {
+        return Err("Updates are disabled in dev builds".to_string());
+    }
     // Detect architecture
     let target = get_update_target();
 
