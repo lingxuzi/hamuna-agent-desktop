@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sino 千问网页版不可访问（退出 7 / 2 / `hamuna browser` 不可用）时先 fallback 豆包网页版（G178）：新增 `doubao-draft.mjs`（与 `qwen-draft.mjs` 同一套 CLI 合同、同一份 brief，`--session` / `--resume` 会话规则一致），共享管道件抽到 `draft-common.mjs`；豆包受控输入框走 `fill --value-file`、新工作直接开首页、新建对话 `/chat/local_` 临时地址等正式 `/chat/<id>` 再写 session、登录墙 / 真人验证退出 7 不代解；剧本 / 口播 / 选题的默认回退链改为「千问 → 豆包 → 原口径」，豆包也不可访问才回退直写或主 Agent 六步推演。
 - Sino 选题敲定默认先走千问网页版（G177）：扫完全部源后把本轮已收集数据（方向 / SKU / 对标 / 规则 / 热点简报 / 知识库 / 选题库 / 模板 / 关键词与痛点取证）+ `qwen-topic-spec.md` 原文拼 `memory/topics/<runId>.qwen-brief.md` 发给千问，候选池 / 方向归并 / 五道硬门 / 七维打分 / 自我批判 / Top 3 以千问返回为准；主 Agent 只跑 `direction-check.mjs` + `selfcheck.mjs` 机器闸门并原样落台账，每 runId 新 session、修改意见 `--resume` 补发；千问不可访问（退出 7 / 2 / 真人验证 / 登录墙）才回退原六步。
 - `qwen-draft.mjs` 新增 `--model-wait`（默认 15s）与 `aria-label` 匹配，修复 SPA 首屏模型按钮尚未渲染就判「没选中模型」的竞态；页面出现阿里云真人滑块验证（`#nocaptcha`）时明确退出 7 提示人工完成验证，不再含糊超时。
 - 对话页常驻 Agent Dock：展示主 Agent 状态与子 Agent 头像/动态昵称标签，点击子 Agent 展开只读活动详情（当前工具、最近步骤、耗时、工具数、token）；子 Agent 仍不可对话，可跳回对话中的工具卡片。
