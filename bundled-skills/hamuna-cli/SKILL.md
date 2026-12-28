@@ -333,6 +333,7 @@ hamuna ops update direction --platform douyin --reject-proposal                 
 # 账号清单：每个平台一条，也按 platform 定位（不用 --id）
 hamuna ops list account                             # 本工作区的号 + 登录态
 hamuna ops update account --platform douyin --display-name "露营装备小王"
+hamuna ops update account --platform douyin --default-form video_oral --default-aspect 16:9 --default-duration-sec 45
 
 # 对标账号：按 (platform, profileUrl) 定位（不用 --id）
 hamuna ops list benchmark                           # 当前的对标账号
@@ -471,7 +472,7 @@ platform 派生 id（方向 `dir-<platform>`、账号 `acc-<platform>`），所�
 
 **账号是工作区级的。** 账号清单和它的登录态都落在**当前工作区**的台账里——每个工作区有自己的一套浏览器 profile（cookie 不互通），所以换个工作区就是另一批号、另一份登录态。`hamuna ops list account` 只列当前工作区的号；要操作别的工作区就带 `--workspace <path>`。
 
-**你能写的只有账号名（`--display-name`）。** 登录态（`loginState`）**不开放给 CLI**：它的权威是浏览器 cookie，Agent 自己说「已登录」不算数——那会让界面显示「已登录」而实际没登录，然后照着这个假状态去自动发布。登录在 App 的运营台里由人完成。
+**你能写的是账号名（`--display-name`）和开工预填默认（`--default-form` / `--default-aspect` / `--default-duration-sec` / `--default-max-images` / `--default-word-count`）。** 开工预填默认只在面板开工表单里预填、人仍可改，**不是授权凭据 `form`**（`--default-form` 收 `image_text` / `video_aigc` / `video_clip` / `video_oral` / `text_only`，须是本平台收的形态）。 登录态（`loginState`）**不开放给 CLI**：它的权威是浏览器 cookie，Agent 自己说「已登录」不算数——那会让界面显示「已登录」而实际没登录，然后照着这个假状态去自动发布。登录在 App 的运营台里由人完成。
 
 **线索和对标账号也按天然键定位、不需要 `--id`。** 线索的天然键是 `(platform, commentId)`，
 对标账号是 `(platform, profileUrl)`。**少一半都定位不到唯一一条** —— 重复采集同一条评论会变成两条，

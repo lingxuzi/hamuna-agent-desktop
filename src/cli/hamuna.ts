@@ -5098,6 +5098,13 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // 登录态的权威是浏览器 cookie，Agent 自己说「已登录」不算数——那会让
     // 界面显示「已登录」而实际没登录，然后照着这个假状态去自动发布。
     { field: 'displayName', flag: 'displayName', type: 'text' },
+    // 开工预填默认（G184）：不是授权凭据，Agent 可以读后按需帮人补默认；
+    // 但登录态仍然不在白名单里。
+    { field: 'defaultForm', flag: 'defaultForm', type: 'text' },
+    { field: 'defaultAspect', flag: 'defaultAspect', type: 'text' },
+    { field: 'defaultDurationSec', flag: 'defaultDurationSec', type: 'number' },
+    { field: 'defaultMaxImages', flag: 'defaultMaxImages', type: 'number' },
+    { field: 'defaultWordCount', flag: 'defaultWordCount', type: 'number' },
   ],
   clue: [
     { field: 'platform', flag: 'platform', type: 'text', required: true },

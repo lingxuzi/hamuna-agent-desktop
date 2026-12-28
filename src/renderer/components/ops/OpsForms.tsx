@@ -15,6 +15,7 @@ import { Loader2 } from 'lucide-react';
 import { SOCIAL_PLATFORMS, getSocialPlatformSpec } from '../../../shared/socialPlatforms';
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
 import type {
+  OpsAccount,
   OpsAspect,
   OpsAsset,
   OpsContentForm,
@@ -355,22 +356,35 @@ export function TopicStartForm({
   workspace,
   topic,
   assets,
+  accounts,
   onClose,
   onStart,
 }: DialogProps & {
   topic: OpsTopic;
   /** 已经挂在这条选题下面的素材。重试时复用它，不重复建。 */
   assets: OpsAsset[];
+  /** 账号台账：登录完的平台在这里存了开工预填默认（G184）。 */
+  accounts?: OpsAccount[];
   /** 台账写成功后调用：派工生成。写失败不会走到这里。 */
   onStart: (form: OpsContentForm, aspect: OpsAspect | null, assetId: string) => void;
 }) {
   const { t } = useTranslation('chat');
   const spec = getSocialPlatformSpec(topic.platform);
   const allowed = allowedFormsForPlatform(spec);
+  // 预填默认（G184）：账号上存的那一档**在这个平台收得了**才带出来——
+  // 平台改了可发形态之后，旧默认不把开工单选顶成发不出去的档。只是预填，
+  // 人仍然可以改；画幅硬门不变。
+  const account = accounts?.find((a) => a.platform === topic.platform);
+  const defaultForm =
+    account?.defaultForm && allowed.includes(account.defaultForm)
+      ? account.defaultForm
+      : null;
   const [form, setForm] = useState<OpsContentForm>(
-    () => FORM_OPTIONS.find((opt) => allowed.includes(opt)) ?? 'image_text',
+    () => defaultForm ?? FORM_OPTIONS.find((opt) => allowed.includes(opt)) ?? 'image_text',
   );
-  const [aspect, setAspect] = useState<OpsAspect | null>(null);
+  const [aspect, setAspect] = useState<OpsAspect | null>(() =>
+    defaultForm !== null ? account?.defaultAspect ?? null : null,
+  );
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' });
 
   const needsAspect = FORM_NEEDS_ASPECT.includes(form);
@@ -741,4 +755,4 @@ export function ReviewForm({
   );
 }
 
-export { Field, PlatformSelect, FormShell, SubmitRow };
+export { Field, Group, PlatformSelect, FormShell, SubmitRow };

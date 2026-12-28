@@ -320,4 +320,98 @@ describe('OpsPanel 账号视图', () => {
     // 不相干的平台不该被牵连。
     expect(upsertCallsFor('xiaohongshu')).toHaveLength(0);
   });
+
+  it('只有登录完的平台有「设置」，且按所选形态显隐设置项并写回台账', async () => {
+    mocks.invoke.mockImplementation(async (command: string) => {
+      if (command === 'cmd_ops_upsert') return { state: stateWithAccounts(), id: 'acc-xiaohongshu' };
+      return stateWithAccounts();
+    });
+    const user = await openAccounts();
+
+    // 小红书登录成功 → 有设置；抖音 expired 与未登录平台都没有。
+    const settingsButtons = await screen.findAllByRole('button', { name: '设置' });
+    expect(settingsButtons).toHaveLength(1);
+
+    await user.click(settingsButtons[0] as HTMLElement);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('小红书');
+
+    // 小红书只做图文：视频 / 纯文字不可选；先切一个不预设验证显隐，再切回图文。
+    await user.click(screen.getByRole('radio', { name: /不预设/ }));
+    expect(screen.queryByText(/默认配图张数/)).toBeNull();
+    expect(screen.queryByText('默认画幅')).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: /^图文/ }));
+    expect(screen.getByText(/默认配图张数/)).toBeInTheDocument();
+    expect(screen.queryByText(/默认时长/)).toBeNull();
+    expect(screen.queryByText(/默认正文字数/)).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: '1:1' }));
+
+    // 填配图张数并 blur 提交草稿。
+    const input = screen.getByPlaceholderText('—');
+    await user.type(input, '6');
+    await user.tab();
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() =>
+      expect(upsertCallsFor('xiaohongshu').some((item) => item.defaultMaxImages === 6)).toBe(true),
+    );
+    const saved = upsertCallsFor('xiaohongshu').at(-1) as Record<string, unknown>;
+    expect(saved.defaultForm).toBe('image_text');
+    expect(saved.defaultAspect).toBe('1:1');
+    expect(saved.defaultDurationSec).toBeNull();
+    expect(saved.defaultWordCount).toBeNull();
+    expect(dialog).not.toBeInTheDocument();
+  });
+
+  it('切换视频 / 纯文字时显隐时长与字数，保存时不相关的默认项传 null 清掉', async () => {
+    const base = stateWithAccounts();
+    const withDouyinSuccess: OpsState = {
+      ...base,
+      accounts: [
+        ...base.accounts.map((a) =>
+          a.platform === 'douyin' ? { ...a, loginState: 'success' as const } : a,
+        ),
+        {
+          id: 'acc-zhihu',
+          platform: 'zhihu',
+          displayName: '知乎号',
+          loginState: 'success',
+          lastCheckedAt: null,
+          createdAt: '2026-11-10T08:00:00.000Z',
+          updatedAt: '2026-11-10T08:00:00.000Z',
+        },
+      ],
+    };
+    mocks.invoke.mockImplementation(async (command: string) => {
+      if (command === 'cmd_ops_upsert') return { state: withDouyinSuccess, id: 'acc-douyin' };
+      return withDouyinSuccess;
+    });
+    const user = await openAccounts();
+    const settings = await screen.findAllByRole('button', { name: '设置' });
+    expect(settings).toHaveLength(3);
+
+    // 第二张设置是抖音。
+    await user.click(settings[1] as HTMLElement);
+    await screen.findByRole('dialog');
+    await user.click(screen.getByRole('radio', { name: /视频 · 口播讲解/ }));
+    expect(screen.getByText('默认时长（秒）')).toBeInTheDocument();
+    expect(screen.getByText('默认画幅')).toBeInTheDocument();
+    expect(screen.queryByText(/默认配图张数/)).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: '16:9' }));
+    await user.type(screen.getByPlaceholderText('—'), '45');
+    await user.tab();
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() =>
+      expect(upsertCallsFor('douyin').some((item) => item.defaultDurationSec === 45)).toBe(true),
+    );
+    const saved = upsertCallsFor('douyin').at(-1) as Record<string, unknown>;
+    expect(saved.defaultForm).toBe('video_oral');
+    expect(saved.defaultAspect).toBe('16:9');
+    expect(saved.defaultMaxImages).toBeNull();
+    expect(saved.defaultWordCount).toBeNull();
+  });
 });

@@ -866,6 +866,24 @@ export interface OpsAccount {
   lastCheckedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * 这个平台的开工预填默认（仅预填，不是硬约束，也不是授权凭据）。
+   *
+   * 与选题上的 `form` / `formAspect` 分开：那两个是**这一轮花不花钱**的授权
+   * 凭据，缺省只有人能写；这里只是「登录完的人给这个平台先定一档」，开工
+   * 表单带出来，人仍然可以改。画幅硬门不变——不从默认值默默推断成交付值。
+   *
+   * `defaultForm` 为空时其余四个默认都不生效（没有「默认画幅」却不选形态
+   * 的形状）。`null` = 清空这一项。
+   */
+  defaultForm?: OpsContentForm | null;
+  defaultAspect?: OpsAspect | null;
+  /** 视频类开工的目标时长（秒），拼进 produce brief 的预填。 */
+  defaultDurationSec?: number | null;
+  /** 图文开工的配图张数预填，不超过平台 `limits.maxImages`。 */
+  defaultMaxImages?: number | null;
+  /** 纯文字开工的正文字数预填，不超过平台 `limits.maxBodyLength`。 */
+  defaultWordCount?: number | null;
 }
 
 /**

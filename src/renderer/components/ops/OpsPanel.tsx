@@ -47,6 +47,7 @@ import { OpsDistCard, OpsPoolCard } from './OpsCards';
 import { OpsFinalizeCard } from './OpsFinalizeCard';
 import { OpsDirectionCard } from './OpsDirectionCard';
 import { DirectionBriefForm, DirectionGenreForm } from './DirectionBriefForm';
+import { AccountDefaultsForm } from './AccountDefaultsForm';
 import { OpsAccountLogin, OpsAccounts } from './OpsAccounts';
 import { OpsBenchmarks, BenchmarkForm } from './OpsBenchmarks';
 import { OpsClues } from './OpsClues';
@@ -672,6 +673,7 @@ export default function OpsPanel({
               workspace={workspace}
               accounts={state.accounts}
               onLogin={startLogin}
+              onSettings={(platform) => setForm({ kind: 'account:defaults', platform })}
             />
           </div>
         </div>
@@ -993,7 +995,8 @@ type FormRequest =
   | { kind: 'benchmark:new' }
   | { kind: 'benchmark:edit'; benchmark: OpsBenchmark }
   | { kind: 'direction:brief'; platform: SocialPlatformId; brief: string }
-  | { kind: 'direction:genres'; platform: SocialPlatformId; initial: OpsContentType[] };
+  | { kind: 'direction:genres'; platform: SocialPlatformId; initial: OpsContentType[] }
+  | { kind: 'account:defaults'; platform: SocialPlatformId };
 
 /** 「新建选题 / 新建素材」这两种允许由表单顺带开一轮新 run 的请求。 */
 type NewRequest = Extract<FormRequest, { kind: 'topic:new' | 'asset:new' }>;
@@ -1075,6 +1078,7 @@ function FormHost({
           workspace={workspace}
           topic={request.topic}
           assets={state.assets}
+          accounts={state.accounts}
           onClose={onClose}
           onStart={(form, aspect, assetId) => onStartTopic(request.topic, form, aspect, assetId)}
         />
@@ -1132,6 +1136,16 @@ function FormHost({
           workspace={workspace}
           platform={request.platform}
           initial={request.initial}
+          onClose={onClose}
+          onDone={onDone}
+        />
+      );
+    case 'account:defaults':
+      return (
+        <AccountDefaultsForm
+          workspace={workspace}
+          platform={request.platform}
+          account={state.accounts.find((a) => a.platform === request.platform)}
           onClose={onClose}
           onDone={onDone}
         />

@@ -780,7 +780,26 @@ pub struct OpsAccount {
     pub created_at: String,
     #[serde(default)]
     pub updated_at: String,
+    /// 这个平台的开工预填默认。**不是**选题的 `form` / `formAspect`：那两个是
+    /// 花钱授权凭据，缺省只有人能写；这里只是登录完的人给平台先定一档，
+    /// 开工表单带出来、人仍可改。画幅硬门不变。`default_form` 为空时其余
+    /// 默认不生效（没有「默认画幅」却不选形态的形状）。`None` = 清空。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_form: Option<OpsContentForm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_aspect: Option<OpsAspect>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_duration_sec: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_max_images: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_word_count: Option<u32>,
 }
+
+/// 账号开工默认的取值范围。上限压着平台能力（`maxImages` / `maxBodyLength`）
+/// 在 `upsert_account` 里逐平台查；这里的档位只拦明显离谱的数（0 张图 / 0 秒
+/// 片子 / 百万字），让「填错了」在保存那一刻就报出来，而不是等下一轮开工。
+const ACCOUNT_DEFAULT_LIMITS: (u32, u32, u32) = (600, 120, 20_000);
 
 /// 登录态的缓存值。默认 `unknown` —— 最保守的那一档：没确认过就当没登录。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -3734,11 +3753,69 @@ fn upsert_account(
         // id 从平台派生：同平台重复 upsert 落在同一条上，不靠调用方记 id。
         account.id = format!("acc-{}", account.platform);
     }
+    validate_account_defaults(&account)?;
 
     account.created_at =
         resolve_created_at(existing.map(|old| old.created_at.as_str()), &account.created_at);
     account.updated_at = now_iso();
     upsert_by_id(&mut state.accounts, account, |a| a.id.as_str())
+}
+
+/// 开工默认对**合并后的整条记录**校验（新增字段在老台账里全为 `None`，
+/// 老记录零误伤；改动某一默认项时顺手清掉不相关的残留也一并被检查）：
+/// 预填值一旦落库就会被每次开工带出来，留着不合法的组合只会悄悄害人。
+///
+/// 形态表与 `OpsForms.tsx::FORM_OPTIONS` / `shared/ops.ts::OPS_PLATFORM_FORMS`
+/// 保持一致：`image_only` 不在开工单选里，平台不做的形态也不给预填。
+/// 这里只管「能不能选这档形态」，数值上限（时长 600s / 图片 120 张 /
+/// 字数 20000）取各平台 limits 与兜底的共同外边界；平台更严的上限由前端
+/// 输入框 clamp，不做硬约束。
+fn validate_account_defaults(account: &OpsAccount) -> Result<(), String> {
+    if let Some(form) = account.default_form {
+        let allowed: &[OpsContentForm] = match account.platform.as_str() {
+            "douyin" | "kuaishou" | "weixin-channels" | "bilibili" => &[
+                OpsContentForm::VideoClip,
+                OpsContentForm::VideoAigc,
+                OpsContentForm::VideoOral,
+            ],
+            "xiaohongshu" | "wechat-mp" => &[OpsContentForm::ImageText],
+            "zhihu" => &[OpsContentForm::TextOnly, OpsContentForm::ImageText],
+            // 平台合法性由 check_platform / 状态校验统一报错，这里不重复拦。
+            _ => &[],
+        };
+        if !allowed.contains(&form) {
+            return Err(format!(
+                "[ops-store] account.defaultForm {} is not offered for platform {} — \
+                 account defaults prefill the start form, so it must be one of that \
+                 platform's form options (and never image_only)",
+                form.as_str(),
+                account.platform
+            ));
+        }
+    }
+    let (max_duration, max_images_cap, max_words) = ACCOUNT_DEFAULT_LIMITS;
+    if let Some(sec) = account.default_duration_sec {
+        if sec == 0 || sec > max_duration {
+            return Err(format!(
+                "[ops-store] account.defaultDurationSec must be 1-{max_duration} seconds"
+            ));
+        }
+    }
+    if let Some(n) = account.default_max_images {
+        if n == 0 || n > max_images_cap {
+            return Err(format!(
+                "[ops-store] account.defaultMaxImages must be 1-{max_images_cap}"
+            ));
+        }
+    }
+    if let Some(n) = account.default_word_count {
+        if n == 0 || n > max_words {
+            return Err(format!(
+                "[ops-store] account.defaultWordCount must be 1-{max_words}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// 写线索。除了 id，也认 `(platform, comment_id)` 作为天然键：同一段评论被
@@ -5432,6 +5509,93 @@ mod tests {
         )
         .expect_err("must reject");
         assert!(err.contains("platform"), "错误要说清缺平台: {}", err);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn account_defaults_roundtrip_and_clear() {
+        let ws = make_test_workspace("ops-account-defaults");
+        upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Account,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "displayName": "露营小王",
+                    "loginState": "success",
+                    "defaultForm": "video_aigc",
+                    "defaultAspect": "9:16",
+                    "defaultDurationSec": 45,
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+        )
+        .expect("seed");
+
+        let (state, _) = upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Account,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "defaultForm": null,
+                    "defaultAspect": null,
+                    "defaultDurationSec": null,
+                })
+                .as_object()
+                .cloned()
+                .expect("object"),
+            },
+        )
+        .expect("clear");
+
+        let account = &state.accounts[0];
+        assert!(account.default_form.is_none());
+        assert!(account.default_aspect.is_none());
+        assert!(account.default_duration_sec.is_none());
+        // 没动过的字段照旧：补丁语义不是整条重建。
+        assert_eq!(account.display_name, "露营小王");
+        assert_eq!(account.login_state, OpsLoginState::Success);
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn account_defaults_reject_out_of_range_and_image_only() {
+        let ws = make_test_workspace("ops-account-defaults-bad");
+        for (fields, needle) in [
+            (
+                serde_json::json!({ "platform": "douyin", "defaultForm": "image_only" }),
+                "image_only",
+            ),
+            (
+                serde_json::json!({ "platform": "douyin", "defaultDurationSec": 0 }),
+                "defaultDurationSec",
+            ),
+            (
+                serde_json::json!({ "platform": "douyin", "defaultMaxImages": 999 }),
+                "defaultMaxImages",
+            ),
+            (
+                serde_json::json!({ "platform": "douyin", "defaultWordCount": 999_999 }),
+                "defaultWordCount",
+            ),
+        ] {
+            let err = upsert_item(
+                &ws,
+                OpsUpsert {
+                    kind: OpsItemKind::Account,
+                    fields: fields.as_object().cloned().expect("object"),
+                },
+            )
+            .expect_err("must reject");
+            assert!(
+                err.contains(needle),
+                "错误要点名违规字段 {needle}: {}",
+                err
+            );
+        }
         let _ = fs::remove_dir_all(&ws);
     }
 

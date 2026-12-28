@@ -6822,3 +6822,55 @@ describe('G183 冷启动定每个平台内容体裁偏好 direction.contentTypes
     expect(opsRules).toContain('方向定稿与选题体裁（G183）');
   });
 });
+
+describe('G184 运营面板账号页登录完可进入开工默认设置（2026-12-28）', () => {
+  const opsShared = readFileSync(join(process.cwd(), 'src/shared/ops.ts'), 'utf8');
+  const opsStore = readFileSync(join(process.cwd(), 'src-tauri/src/ops_store.rs'), 'utf8');
+  const cli = readFileSync(join(process.cwd(), 'src/cli/hamuna.ts'), 'utf8');
+  const cliRef = readFileSync(
+    join(process.cwd(), 'agent-templates/sino/.claude/sino-cli-reference.md'),
+    'utf8',
+  );
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+  const cliSkill = readFileSync(join(process.cwd(), 'bundled-skills/hamuna-cli/SKILL.md'), 'utf8');
+  const accountsTsx = readFileSync(
+    join(process.cwd(), 'src/renderer/components/ops/OpsAccounts.tsx'),
+    'utf8',
+  );
+
+  it('账号台账五字段在 TS / Rust / CLI / 文档同源，且 CLI flag 用 camelCase 查 key', () => {
+    for (const key of [
+      'defaultForm',
+      'defaultAspect',
+      'defaultDurationSec',
+      'defaultMaxImages',
+      'defaultWordCount',
+    ]) {
+      expect(opsShared).toContain(`${key}?:`);
+      expect(cli).toContain(`field: '${key}', flag: '${key}'`);
+    }
+    for (const field of [
+      'default_form',
+      'default_aspect',
+      'default_duration_sec',
+      'default_max_images',
+      'default_word_count',
+    ]) {
+      expect(opsStore).toContain(`pub ${field}:`);
+    }
+    expect(opsStore).toContain('fn validate_account_defaults(');
+    expect(opsStore).toContain('OpsContentForm::ImageOnly');
+  });
+
+  it('只有 loginState === success 给设置入口；CLI 速查与 produce skill 写明仅预填非授权', () => {
+    expect(accountsTsx).toContain("state === 'success'");
+    expect(cliRef).toContain('--default-form');
+    expect(cliRef).toContain('--default-duration-sec');
+    expect(cliRef).toContain('--default-max-images');
+    expect(cliRef).toContain('--default-word-count');
+    expect(produce).toContain('账号开工默认只是预填（G184）');
+    expect(produce).toContain('defaultDurationSec');
+    expect(cliSkill).toContain('--default-duration-sec');
+    expect(cliSkill).toContain('不是授权凭据 `form`');
+  });
+});

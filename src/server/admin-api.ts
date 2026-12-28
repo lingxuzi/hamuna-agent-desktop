@@ -2719,6 +2719,12 @@ Account fields (one per platform; addressed by --platform, no --id):
   --platform <id>              Required on create
   --display-name <text>        The account name. Login state is NOT writable
                                from here: the browser cookie is the authority.
+  --default-form <form>        Prefill default form for the start dialog (image_text /
+                               video_aigc / video_clip / video_oral / text_only), NOT form authorization
+  --default-aspect <9:16|1:1|16:9>  Prefill default aspect
+  --default-duration-sec <n>   Prefill duration (1-600s, video forms)
+  --default-max-images <n>     Prefill max image count (1-120, image_text)
+  --default-word-count <n>     Prefill word count (1-20000, text_only)
 
 Benchmark fields (a reference account; natural key is platform + profileUrl):
   --platform <id>              Required on create

@@ -44,6 +44,9 @@ export interface OpsAccountsProps {
   accounts: OpsAccount[];
   /** 点「去登录」：父组件切到登录接管视图。 */
   onLogin: (platform: SocialPlatformId) => void;
+  /** 点「设置」：父组件开这个平台的开工默认表单。只有登录完的卡给这个入口；
+   *  冷启动登录向导只管登录，不传就没有设置按钮。 */
+  onSettings?: (platform: SocialPlatformId) => void;
 }
 
 /**
@@ -56,7 +59,7 @@ export interface OpsAccountsProps {
  * 一套 profile，见 `src-tauri/src/browser_profile.rs`）。所以这里写的是
  * 「上次确认已登录」，不是一个保证。
  */
-export function OpsAccounts({ workspace, accounts, onLogin }: OpsAccountsProps) {
+export function OpsAccounts({ workspace, accounts, onLogin, onSettings }: OpsAccountsProps) {
   const { t, i18n } = useTranslation('chat');
   const toast = useToastOptional();
 
@@ -135,14 +138,25 @@ export function OpsAccounts({ workspace, accounts, onLogin }: OpsAccountsProps) 
                         })
                       : ''}
                   </span>
-                  <button
-                    type="button"
-                    className="ops-acc-act"
-                    data-tone={state === 'unknown' ? 'solid' : undefined}
-                    onClick={() => onLogin(platform.id)}
-                  >
-                    {state === 'unknown' ? t('ops.account.login') : t('ops.account.relogin')}
-                  </button>
+                  <span className="ops-acc-acts">
+                    {state === 'success' && onSettings && (
+                      <button
+                        type="button"
+                        className="ops-acc-act"
+                        onClick={() => onSettings(platform.id)}
+                      >
+                        {t('ops.account.settings')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="ops-acc-act"
+                      data-tone={state === 'unknown' ? 'solid' : undefined}
+                      onClick={() => onLogin(platform.id)}
+                    >
+                      {state === 'unknown' ? t('ops.account.login') : t('ops.account.relogin')}
+                    </button>
+                  </span>
                 </div>
               </div>
             </article>

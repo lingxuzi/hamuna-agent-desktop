@@ -152,6 +152,7 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 - `form` 不在这个平台「只做的形态」里（见 `references/platform-profiles.md`「平台 × 形态」：抖音 / 快手 / 视频号 / B站只做视频，小红书 / 公众号只做图文，知乎纯文本或图文）或和平台 `mediaKinds` 对不上 → 直接停，报 blocker，不要做完才发现发不出去。**这时不许自己改 `form` 去凑平台** —— 那是替人做取舍。
 - `form` 是 `image_text / video_aigc / video_clip / video_oral` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这（有授权时同样自己定，同上）。
 - **`formAspect` 没有平台默认值。** 画幅缺省由人在面板上按这条内容定（开了「允许 Agent 自动定形态」/「自动运营」就由我按题材定，见 `05-OPS.md`），agent 不推断、不回退。
+- **账号开工默认只是预填（G184），不是硬约束。** `hamuna ops list account --json` 里该平台的 `defaultForm` / `defaultAspect` / `defaultDurationSec` / `defaultMaxImages` / `defaultWordCount` 是登录完的人在账号页定的**预填**：开工表单会带出来、人仍可改；`form` / `formAspect` 的授权与硬门照旧（默认不是授权凭据，不从默认值默默推断成交付值）。做稿时**选题上人定的 `form` / `formAspect` 优先**；账号默认里与本次形态对应的那一项（视频→`defaultDurationSec` 拼进目标时长建议、图文→`defaultMaxImages` 作张数起点、纯文字→`defaultWordCount` 作字数起点）当**起点**用，与该形态的既定口径（起号期 15–30 秒上限、小红书 4–5 张等）冲突时以口径为准，不要拿默认顶掉口径。
 
 ## 先规划，再动手
 

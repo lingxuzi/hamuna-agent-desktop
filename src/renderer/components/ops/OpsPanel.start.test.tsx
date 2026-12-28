@@ -275,4 +275,84 @@ describe('选题开工', () => {
     expect(onSendToAgent).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
+
+  it('账号开工默认预填形态与画幅（人仍可改）；平台不收的默认不预选', async () => {
+    const user = userEvent.setup();
+    const base = stateWithIdeaTopic('douyin');
+    const withAccount: OpsState = {
+      ...base,
+      accounts: [
+        {
+          id: 'acc-douyin',
+          platform: 'douyin',
+          displayName: '露营小王',
+          loginState: 'success',
+          lastCheckedAt: null,
+          defaultForm: 'video_oral',
+          defaultAspect: '16:9',
+          createdAt: '2026-11-10T08:00:00.000Z',
+          updatedAt: '2026-11-10T08:00:00.000Z',
+        },
+      ],
+    };
+    mocks.invoke.mockImplementation((cmd: string) =>
+      cmd === 'cmd_ops_upsert'
+        ? Promise.resolve({ state: withAccount, id: 'asset-1a2b3c4d' })
+        : Promise.resolve(withAccount),
+    );
+    renderPanel();
+    await openTopicDomain();
+
+    await user.click(await screen.findByRole('button', { name: '开工' }));
+    await screen.findByRole('dialog');
+    expect(screen.getByRole('radio', { name: /视频 · 口播讲解/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: '16:9' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: '开始生成' })).toBeEnabled();
+
+    // 人改掉画幅：预填不是硬约束。
+    await user.click(screen.getByRole('radio', { name: '9:16' }));
+    await user.click(screen.getByRole('button', { name: '开始生成' }));
+    await waitFor(() => expect(upsertCalls().length).toBeGreaterThanOrEqual(1));
+    expect(upsertCalls()[0].item.form).toBe('video_oral');
+    expect(upsertCalls()[0].item.formAspect).toBe('9:16');
+
+  });
+
+  it('平台不收的账号默认形态不预选、画幅也不带出', async () => {
+    const user = userEvent.setup();
+    const dirty: OpsState = {
+      ...stateWithIdeaTopic('douyin'),
+      accounts: [
+        {
+          id: 'acc-douyin',
+          platform: 'douyin',
+          displayName: '露营小王',
+          loginState: 'success',
+          lastCheckedAt: null,
+          defaultForm: 'image_text',
+          defaultAspect: '16:9',
+          createdAt: '2026-11-10T08:00:00.000Z',
+          updatedAt: '2026-11-10T08:00:00.000Z',
+        },
+      ],
+    };
+    mocks.invoke.mockImplementation((cmd: string) =>
+      cmd === 'cmd_ops_upsert'
+        ? Promise.resolve({ state: dirty, id: 'asset-1a2b3c4d' })
+        : Promise.resolve(dirty),
+    );
+    renderPanel();
+    await openTopicDomain();
+    await user.click(await screen.findByRole('button', { name: '开工' }));
+    await screen.findByRole('dialog');
+    expect(screen.getByRole('radio', { name: /图文/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('radio', { name: /视频 · 按产品生成/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: '16:9' })).toHaveAttribute('aria-checked', 'false');
+  });
 });

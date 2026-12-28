@@ -3004,6 +3004,13 @@
   color: var(--ink-muted);
   white-space: nowrap;
 }
+/* 设置 + 登录两颗胶囊并排：同一高度（.ops-acc-act 自身 28px），不溢出卡。 */
+.ops-acc-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
 
 /* 28px 胶囊底按钮，与线索页的删除按钮同档。 */
 .ops-acc-act {
