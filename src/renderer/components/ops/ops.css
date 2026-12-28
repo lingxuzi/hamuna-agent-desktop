@@ -2550,6 +2550,20 @@
   transition: border-color var(--ops-dur) var(--ops-ease),
     background var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
 }
+/* 形态缩略示意图：颜色全走 currentColor，选中深底时随文字一起反白。 */
+.ops-form-preview {
+  width: 100%;
+  height: auto;
+  max-height: 72px;
+  margin-bottom: 3px;
+  color: var(--ink-subtle);
+}
+.ops-choice-item[data-active] .ops-form-preview {
+  color: var(--ops-dark-text);
+}
+.ops-choice-item[data-unsupported] .ops-form-preview {
+  color: var(--ink-muted);
+}
 .ops-choice-item strong {
   font-size: 14px;
   font-weight: 600;

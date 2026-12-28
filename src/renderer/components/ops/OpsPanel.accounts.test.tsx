@@ -334,6 +334,8 @@ describe('OpsPanel 账号视图', () => {
 
     await user.click(settingsButtons[0] as HTMLElement);
     const dialog = await screen.findByRole('dialog');
+    // 五档 form 各带一张版式示意图。
+    expect(document.querySelectorAll('.ops-form [data-form-preview]')).toHaveLength(5);
     expect(dialog).toHaveTextContent('小红书');
 
     // 小红书只做图文：视频 / 纯文字不可选；先切一个不预设验证显隐，再切回图文。

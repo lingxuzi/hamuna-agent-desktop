@@ -22,6 +22,7 @@ import {
 import { getSocialPlatformSpec } from '../../../shared/socialPlatforms';
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
 import { FormShell, Group, SubmitRow } from './OpsForms';
+import { FormOptionPreview } from './FormOptionPreview';
 import { platformLabel } from './opsFormat';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 
@@ -206,6 +207,7 @@ export function AccountDefaultsForm({
                   if (!unsupported) setForm(opt);
                 }}
               >
+                <FormOptionPreview form={opt} />
                 <strong>{t(`ops.form.pick.${opt}.title`)}</strong>
                 <small>
                   {unsupported

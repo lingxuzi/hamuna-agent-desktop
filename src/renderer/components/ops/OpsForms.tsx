@@ -32,6 +32,7 @@ import { toLocalDateTimeString } from '@/components/task-center/editors/controls
 import { impressionsWord } from './opsFormat';
 import { opsDelete, opsErrorMessage, opsUpsert } from './opsWrite';
 import { contentTypeLabel } from './opsFormat';
+import { FormOptionPreview } from './FormOptionPreview';
 
 interface DialogProps {
   workspace: string;
@@ -452,6 +453,7 @@ export function TopicStartForm({
                 data-unsupported={unsupported ? '' : undefined}
                 onClick={() => setForm(opt)}
               >
+                <FormOptionPreview form={opt} />
                 <strong>{t(`ops.form.pick.${opt}.title`)}</strong>
                 <small>
                   {unsupported

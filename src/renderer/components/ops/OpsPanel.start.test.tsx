@@ -212,6 +212,7 @@ describe('选题开工', () => {
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
 
+    expect(document.querySelectorAll('.ops-form [data-form-preview]')).toHaveLength(5);
     const video = screen.getByRole('radio', { name: /视频 · 按产品生成/ });
     expect(video).toHaveAttribute('aria-disabled', 'true');
     // 小红书只做图文，其余四档（三个视频 + 纯文字）都不可用 —— 各一条提示。
