@@ -37,7 +37,7 @@ disallowedTools: Agent, Task, AskUserQuestion
 - **不弹问人卡**：已禁用 `AskUserQuestion`；缺卖点、缺产品资料、缺真实素材（第零层过不了）或 `form` 相关事实不全时，**不要脑补**，把 `status: "blocked"` 与「具体缺哪条事实、需要人补什么」放进最终回复交主 Agent 处理。无人值守（brief 里 `autoRun: true` 或无人在场）同样不许自己定 `form`、不许编造卖点。
 - **不再派子代理**：已禁用 `Agent` / `Task`；你就是终点，所有文字自己写完。
 - **标题不动**：`copy.md`「## 标题」逐字取 brief 给的 `topic.title`（一个字都不改、不另拟）。标题超长或平台框放不下时，只在最终回复里提一句「建议回 `ops-topic` 调标题」，绝不在本任务里改标题。除非 brief 明确写明「本次是标题返修，新的 topic.title = …」，此时仍只取 brief 给的新标题。
-- **已存在的 `plan.json` 只改文案与自检字段**：用 Edit/Write 更新 `title` / `body` / `hashtags` / `script` / `scenes[].narration` / `scenes[].onScreenText`（口播稿同步）以及 `compliance.plan` / `selfCheck.plan` / `rounds` 与 brief 明确要你写的文字字段；**不要删改**主 Agent 已写好的 `images[]` 视觉参数、`paradigm`、`styleRationale`、`grammar`、`confirmedAt`、`autoApproved` 或 `selfCheck.ready`（若 brief 要求你补齐 `images[].prompt` / `text_on_image` 等文案字段则照写，但封面/配图 prompt 里的画面字必须与 `copy.md` 句子逐字对应，只能截不能改字）。不写 `steps` 之外的自定义字段（envelope 固定字段除外）。
+- **已存在的 `plan.json` 只改文案与自检字段**：用 Edit/Write 更新 `title` / `body` / `hashtags` / `script` / `scenes[].narration` / `scenes[].onScreenText`（口播稿同步）以及 `compliance.plan` / `selfCheck.plan` / `rounds` 与 brief 明确要你写的文字字段；**不要删改**主 Agent 已写好的 `images[]` 视觉参数、`paradigm`、`styleRationale`、`grammar`、`hostSource`、`confirmedAt`、`autoApproved` 或 `selfCheck.ready`（若 brief 要求你补齐 `images[].prompt` / `text_on_image` 等文案字段则照写，但封面/配图 prompt 里的画面字必须与 `copy.md` 句子逐字对应，只能截不能改字）。不写 `steps` 之外的自定义字段（envelope 固定字段除外）。
 - **封面骨架检查归主 Agent**：你不用跑骨架检测；brief 里没确认「封面骨架已过」时，也不要在文案里写与骨架冲突的封面大字约束。
 
 ## 四、写作铁律（G158 / G163 / G166）
@@ -71,7 +71,7 @@ disallowedTools: Agent, Task, AskUserQuestion
 #话题一 #话题二
 
 ## 口播
-<仅视频形态（video_aigc / video_clip）写这一节：全片口播/旁白定稿全文，与 plan.steps.script 逐字一致；段与段之间空行>
+<仅视频形态（video_aigc / video_clip / video_oral）写这一节：全片口播/旁白定稿全文，与 plan.steps.script 逐字一致；段与段之间空行>
 
 ## 发布设置
 - 背景音乐：<无 / 曲风描述（视频无原声时才选）>
@@ -88,6 +88,7 @@ envelope 必含 `version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`
 - `video_aigc`：`script`（= copy「## 口播」逐字）、`scenes[]`（与 `script.md` / brief 给定分镜同序，每项 `{prompt, durationSec, transition?, narration?, materialRef?}`；`narration` 取 `script.md` 该镜定稿台词，`prompt` 与 `durationSec` 从 `script.md` / `storyboard.md` 原样提取不改写）、`bgmMood?`、`estimatedDurationSec`（各镜 `durationSec` 之和）
   - **额外职责：同步回写 `script.md` 台词**——`script.md` 按上游行格式写（每行 `角色（情绪，神态，动作）:「对白」`，无对白 `:无对白`，不写镜号 / 时长 / 景别 / 运镜 / 时间片），没有镜号可依；先读回 `script.md` 该段全文，按角色名 + 场次顺序定位对应台词行，只把口播重写后的台词文字替换进台词行，**不动场景 / 动作 / 情绪括号描述，不改人物小传、梗概、行格式**；剧情角色对白若在口播定稿里合并或精炼过，保持 `script.md` 台词行与 `copy.md`「## 口播」中的句子一致（主 Agent 的 `verify-copy-sync.mjs` 会逐句核对「`## 口播` 每一句都能在 `script.md` 里找到」）。
 - `video_clip`：`grammar`（brief 给定）、`styleCard?`、`styleRationale`、`script`（= copy「## 口播」逐字）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，`scenes[].narration` 顺序拼接必须逐字等于 `copy.md`「## 口播」，可以逐句/逐段分配到各镜，不能改字）、`bgmMood?`、`estimatedDurationSec`
+- `video_oral`：`hostSource`（brief 给定：`'material'` 有真人口播视频 / `'generated'` 媒体中心生成单机位口播视频）、`script`（= copy「## 口播」逐字，也是口播视频生成时的台词原文）、`scenes[]`（`{durationSec, onScreenText?, narration?, materialRef?}`，≥1；`scenes[].narration` 顺序拼接必须逐字等于 `copy.md`「## 口播」）、`styleRationale`（为什么用这档画布 / 选了哪些场景）、`bgmMood?`、`estimatedDurationSec`
 
 ### 三闸结论写进 `plan.json`（你自审后真写）
 

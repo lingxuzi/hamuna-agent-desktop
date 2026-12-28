@@ -151,7 +151,8 @@ export type OpsContentForm =
   | 'text_only'
   | 'image_only'
   | 'video_clip'
-  | 'video_aigc';
+  | 'video_aigc'
+  | 'video_oral';
 
 export const OPS_CONTENT_FORMS: readonly OpsContentForm[] = [
   'image_text',
@@ -159,6 +160,7 @@ export const OPS_CONTENT_FORMS: readonly OpsContentForm[] = [
   'image_only',
   'video_clip',
   'video_aigc',
+  'video_oral',
 ];
 
 /**
@@ -186,7 +188,7 @@ export const OPS_ASPECTS: readonly OpsAspect[] = ['9:16', '1:1', '16:9'];
  *
  * 有损的地方（故意有损）：
  * - `image_only` → `image-text`：图文本来就允许不写字，平台没有单独的纯图通道。
- * - 两个视频形态都 → `video`：剪辑和 AIGC 只差画面从哪来，平台侧是同一种媒体。
+ * - 三个视频形态都 → `video`：剪辑 / AIGC / 口播讲解只差画面从哪来，平台侧是同一种媒体。
  * - `image_text` **不**走 `article`：带封面配图的图文在只收文章的平台上是另一种
  *   产物，不能为了「都能发」把它放宽。
  */
@@ -199,6 +201,7 @@ export function mediaKindsForForm(form: OpsContentForm): readonly SocialMediaKin
       return ['image-text', 'article'];
     case 'video_clip':
     case 'video_aigc':
+    case 'video_oral':
       return ['video'];
   }
 }
@@ -216,16 +219,17 @@ export function canPublishFormTo(spec: SocialPlatformSpec, form: OpsContentForm)
  * Sino 每个平台只做的形态（内容口径），比平台能力更窄。
  *
  * 2026-12-19 用户拍板：抖音 / 快手 / 视频号 / B站只做视频；小红书 / 公众号只做图文；
- * 知乎做纯文本或图文。视频两档的选法看商业性（见 platform-profiles.md / ops-produce）。
+ * 知乎做纯文本或图文。视频三档（2026-12-28 起加 `video_oral` 口播讲解）的选法见
+ * platform-profiles.md / ops-produce。
  * 平台能力仍在 `SOCIAL_PLATFORM_SPECS.mediaKinds`；这里只在「开工」时挡掉不做的形态，
  * 免得生成完才发现这个号根本不做这个平台的那一档。
  */
 export const OPS_PLATFORM_FORMS: Record<SocialPlatformId, readonly OpsContentForm[]> = {
-  douyin: ['video_clip', 'video_aigc'],
+  douyin: ['video_clip', 'video_aigc', 'video_oral'],
   xiaohongshu: ['image_text'],
-  kuaishou: ['video_clip', 'video_aigc'],
-  'weixin-channels': ['video_clip', 'video_aigc'],
-  bilibili: ['video_clip', 'video_aigc'],
+  kuaishou: ['video_clip', 'video_aigc', 'video_oral'],
+  'weixin-channels': ['video_clip', 'video_aigc', 'video_oral'],
+  bilibili: ['video_clip', 'video_aigc', 'video_oral'],
   zhihu: ['text_only', 'image_text'],
   'wechat-mp': ['image_text'],
 };

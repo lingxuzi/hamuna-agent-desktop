@@ -11,7 +11,7 @@
 
 | 体裁 | Sino 形态 | 模板骨架 |
 |---|---|---|
-| 口播讲解 | `video_aigc` / `video_clip` | 镜头骨架 + 口播槽位（见 `video-template.md`） |
+| 口播讲解 | `video_aigc` / `video_clip` / `video_oral` | 镜头骨架 + 口播槽位（见 `video-template.md`） |
 | AI 动画讲解 | `video_aigc` | 分镜骨架 + 旁白槽位（见 `video-template.md`） |
 | AI 混剪讲解 | `video_clip` | 画面槽位 + 旁白槽位（见 `video-template.md`） |
 | 图文笔记 | `image_text` | 版式骨架（几张、每张作用、字图比例、文案分段） |

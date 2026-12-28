@@ -10,8 +10,8 @@
 // - 公共：plan.steps.title 逐字等于 copy.md「## 标题」；传了 --topic-title 时还要等于它。
 // - image_text：steps.body（空白归一化后）= copy「## 正文」；hashtags（数组或字符串）规范化后 = copy「## 话题」。
 // - text_only：steps.body = copy「## 正文」；steps.outline 非空数组。
-// - video_aigc / video_clip：copy 必须有非空「## 口播」，steps.script = copy「## 口播」。
-//   · video_clip：scenes 非空 narration 顺序拼接 = copy「## 口播」。
+// - video_aigc / video_clip / video_oral：copy 必须有非空「## 口播」，steps.script = copy「## 口播」。
+//   · video_clip / video_oral：scenes 非空 narration 顺序拼接 = copy「## 口播」。
 //   · video_aigc：每个非空 scenes[].narration 的文本片段都在 copy「## 口播」里；
 //     同目录 <assetId>/script.md 必须存在，且 copy「## 口播」每个文本片段都能在 script.md 中找到
 //     （去标点/空白/说话人前缀后比对，证明口播定稿已回写剧本台词，没回写就拦）。
@@ -136,7 +136,7 @@ export function verifyCopySync({ plan, copyMd, scriptMd = null, topicTitle = nul
       }
       wordCounts.estimatedWordCount = body.length;
     }
-  } else if (form === 'video_aigc' || form === 'video_clip') {
+  } else if (form === 'video_aigc' || form === 'video_clip' || form === 'video_oral') {
     const voice = normalizeWs(sections['口播']);
     wordCounts.voiceover = voice.length;
     if (sections['正文']) wordCounts.body = normalizeWs(sections['正文']).length;
@@ -151,7 +151,7 @@ export function verifyCopySync({ plan, copyMd, scriptMd = null, topicTitle = nul
     if (scenes.length === 0) {
       problems.push('plan.steps.scenes 必须是非空数组');
     }
-    if (form === 'video_clip') {
+    if (form === 'video_clip' || form === 'video_oral') {
       if (voice && nonEmptyNarration.join(' ') !== voice) {
         pushFieldMismatch(
           problems,

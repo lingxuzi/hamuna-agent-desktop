@@ -199,7 +199,7 @@ mkdir -p ops/refs/<platform>-<workId>/video/shots ops/templates/video
 |---|---|---|
 | `ai_video` / `avatar` / `cg_3d` / `anim_2d` / `stop_motion` | `video_aigc` | 画面要重新生成，走媒体中心 |
 | `code_render` / `screen_capture` / `still_motion` / `static_hold` | `video_clip` | huashu-art-motion 代码渲染，不花积分 |
-| `live_action` / `film_footage` | 缺省**停下问人**；有授权时我定 | 可以重拍，也可以生成 —— 缺省由人定；有形态授权（「允许 Agent 自动定形态」/「自动运营」）时我按题材 / 商业性选 `video_aigc` 或 `video_clip` 并记理由；无人值守不停下，照通则定不了就停在 `draft` + 写 memory |
+| `live_action` / `film_footage` | 缺省**停下问人**；有授权时我定 | 可以重拍，也可以生成 —— 缺省由人定；有形态授权（「允许 Agent 自动定形态」/「自动运营」）时我按题材 / 商业性选 `video_aigc` 或 `video_clip`（有出镜讲解人的非商业口播讲解选 `video_oral`：有真人口播视频直接用，没有按 `oral-explainer.md` 用媒体中心生成单机位口播视频）并记理由；无人值守不停下，照通则定不了就停在 `draft` + 写 memory |
 
 **一条视频里不同镜头可以是不同通道**，拆解包按通道分批（见第五节「复刻概要」）。
 `form` 的授权纪律见 `05-OPS.md`：缺省只有人能写，批量复刻也要一次授权一次确认。
@@ -281,6 +281,9 @@ flags: low_confidence
 <form 是 video_clip 时改写成：>
 onScreenText: <这一镜屏幕上要出现的字>
 narration: <这一镜要配的旁白>
+<form 是 video_oral 时改写成：>
+onScreenText: <这一镜画布上要出现的字 / 证据画面>
+narration: <这一镜出镜讲解人要说的口播>
 ```
 
 **这一页的唯一目的：下一轮复刻时不用再看原片。** 读的人（或 Agent）拿着它就能生成画面。

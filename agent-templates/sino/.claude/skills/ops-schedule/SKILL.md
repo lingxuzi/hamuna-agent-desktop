@@ -27,9 +27,9 @@ hamuna ops list topic --json         # 找到 asset.topicId 对应的 form
 hamuna platforms <id> --json         # 这个平台收哪些形态
 ```
 
-平台 × 形态只认 `../ops-produce/references/platform-profiles.md` 的「平台 × 形态」表：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` 按商业性分），小红书 / 公众号只做 `image_text`，知乎做 `text_only` 或 `image_text`。表里的 `mediaKinds` 以 `hamuna platforms <id> --json` 为准，命令返回和表对不上时命令赢。
+平台 × 形态只认 `../ops-produce/references/platform-profiles.md` 的「平台 × 形态」表：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` / `video_oral` 按通道判据选），小红书 / 公众号只做 `image_text`，知乎做 `text_only` 或 `image_text`。表里的 `mediaKinds` 以 `hamuna platforms <id> --json` 为准，命令返回和表对不上时命令赢。
 
-用户对各平台的**内容形式倾向**（视频平台 `video_aigc` / `video_clip` 各占多少、知乎选 `text_only` 还是 `image_text`）来自冷启动时 `ops-direction` 的逐平台 grilling，写在该平台方向的 `--cadence` 和 `03-USER.md`「各平台内容形式倾向」。倾向只在平台允许的形态里生效；平台固定形态仍为准。
+用户对各平台的**内容形式倾向**（视频平台 `video_aigc` / `video_clip` / `video_oral` 各占多少、知乎选 `text_only` 还是 `image_text`）来自冷启动时 `ops-direction` 的逐平台 grilling，写在该平台方向的 `--cadence` 和 `03-USER.md`「各平台内容形式倾向」。倾向只在平台允许的形态里生效；平台固定形态仍为准。
 
 **对不上就停，别排。** 一条 `image_text` 的素材排到抖音（或 `video_clip` 排到知乎），
 到点发布时平台根本没有那个表单，这一轮白做。停下来告诉用户「这条是图文，抖音收不了，

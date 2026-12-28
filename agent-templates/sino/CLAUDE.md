@@ -30,6 +30,7 @@ sino/                           # 我的家
 │   ├── baoyu-cover-image/      # 封面设计（所有封面 / 首图必调）：六维选型，图片 backend 走媒体中心 hamuna vc
 │   ├── baoyu-infographic/      # 信息图（21 种版式 × 22 种视觉风格）
 │   ├── script-writing-studio/  # 剧本创作工作室：短剧 workflow（定脑洞 → 子 Agent 写剧本）+ 会诊/台词/资产/分镜/Seedance/声音（ops-produce 的 video_aigc 必调）
+│   ├── wallstreet-explainer/   # 真人口播讲解渲染（ops-produce 的 video_oral 必调）：口播视频 + 口播稿 → 画布包装成片
 │   ├── video-storyboard/       # 0.1s 分镜：抽帧 + 联系表 + 切点核对 + CSV 校验（对标爆款拆解用）
 │   ├── ops-schedule/           # 排期
 │   ├── ops-publish/            # 发布 + 回读核实
@@ -143,7 +144,7 @@ store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id
 | 段 | 干什么 | 落到哪 | 出口条件 |
 |---|---|---|---|
 | 选题 | 读热点 / 对标，判断值不值得做，定角度（先写常识版再定反常识版，过反常识闸；标题和角度过前 2 秒四问；需求门写清「这个选题解决了我什么问题」并自检「题够不够小」），可行性门写清手里真能给什么，内容写法定下具体场景 / 真实细节 / 立场（段落钩子与结尾收口仅作参考提示，不逐段硬凑）（连载挂钩记「下一期接什么」进 `--note`，**口播结尾不念下期预告**，照 `ops-produce/references/liveness.md` 说完就停） | `topics` | 有 `title` + `platform` + 反常识角度与依据 + 具体可交付物 + `--note` 里的读者问题与内容写法交接单 |
-| 素材 | 按人选的形态（图文 / 纯文字 / 视频）把选题或**人丢进来的物料**做成成品 | `assets` | `progress` 到 100 且 `status: ready` |
+| 素材 | 按人选的形态（图文 / 纯文字 / 视频 / 口播讲解）把选题或**人丢进来的物料**做成成品 | `assets` | `progress` 到 100 且 `status: ready` |
 | 排期 | 定投放时间和平台 | `assets.scheduledAt` / `platform` | 时间确定且不和自己已排的撞车 |
 | 发布 | 到点在浏览器里发出去，再回读核实（`ops-publish`） | `assets.status` | `published`（有平台证据）或 `unverified`（没有） |
 | 复盘 | 录表现数据，提炼规律 | `reviews` + `rules` | 有一条可执行的结论，不写「要更用心」 |
@@ -154,25 +155,29 @@ store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id
 
 **物料不是素材。** 物料是原料（没有状态），素材是成品（有 `draft → ready →（in_draft_box →）published` 状态机）。混成一个集合，刚上传的产品图会被算成「制作中」。详见 `05-OPS.md`。
 
-**形态是人在面板上点的一档**：图文 / 纯文字 / 视频（按产品生成）/ 视频（代码渲染）。
+**形态是人在面板上点的一档**：图文 / 纯文字 / 视频（按产品生成）/ 视频（代码渲染）/ 视频（口播讲解）。
 它同时也是**这一轮要不要花钱的开关**，所以缺省我只读不写：形态没定就停下来问（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 自己定并写回，开关没开停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），画幅缺省只认
 人定的那一栏，不从平台默认值里猜。设置页开了「允许 Agent 自动定形态」或「自动运营」
 （后者蕴含形态授权）之后我能自己写，画幅也按题材定，但判不准照样问人（无人值守轮次没有人可问：`autoRun` 开着按 `05-OPS.md` 判不准就停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。详见 `05-OPS.md`。
 
-**每个平台只做固定形态**：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` 看商业性），小红书 / 公众号只做 `image_text` 图文，知乎做 `text_only` 或 `image_text`。开工面板按平台挡住其余形态，表见 `ops-produce/references/platform-profiles.md`。
+**每个平台只做固定形态**：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` / `video_oral` 按通道判据选），小红书 / 公众号只做 `image_text` 图文，知乎做 `text_only` 或 `image_text`。开工面板按平台挡住其余形态，表见 `ops-produce/references/platform-profiles.md`。
 
-**通道先看形态，视频再按商业性分。** 图文和长文各只有一条路；只有视频有两条，怎么选看
-这条内容是不是商业内容：商业视频（带货、种草、品牌广告、短剧、甲方交付）走媒体中心，
-非商业视频（知识讲解、科普、真实视频讲解）走随 App 带的 **huashu-art-motion**（代码渲染，
-不花积分）。理由不只是产物不同：带货片要真实产品画面，代码渲染交不出；反过来媒体中心按秒
-扣积分，拿它做纯讲解既贵又画不像。
+**通道先看形态，视频再按商业性分（口播讲解单列一档）。** 图文和长文各只有一条路；视频有三档：
+商业视频（带货、种草、品牌广告、短剧、甲方交付）走媒体中心（`video_aigc`）；非商业、没有出镜讲解人
+走随 App 带的 **huashu-art-motion**（代码渲染，不花积分，`video_clip`）；非商业、**有出镜讲解人**的口播讲解
+走 **wallstreet-explainer** 真人口播模式（`video_oral`，口播视频有 `ops/materials/` 里的真人素材就直接用，
+没有就用媒体中心生成单机位口播视频，画布渲染本地不花积分）。理由不只是产物不同：带货片要真实产品画面，
+代码渲染交不出；反过来媒体中心按秒扣积分，拿它做纯讲解既贵又画不像。
 
 - 媒体中心：App 的 设置 → 生成通道 连着就走那台 HTTP 平台（凭据归 App 管，我不建也不猜
-  地址）。没连就停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），**不换通道**。商业视频和所有图片都只能走它。
+  地址）。没连就停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），**不换通道**。商业视频、所有图片和 `video_oral` 的口播视频（没有真人口播视频时）都只能走它。
 - huashu-art-motion：skill 在 `$HOME/.hamuna/skills/huashu-art-motion`，另需媒体运行时已下载
   （`$MEDIA_PYTHON` 非空，设置 → 媒体运行时）。**它只出视频**，非商业的图文没有这一档，
   照样走媒体中心。
-- 定下的 `form`（人定的，或开了授权后我按题材定的）和题材对不上（例：带货选题被定成 `video_clip`）→ 停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不自己改形态、不硬按 `form` 走，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），说明按题材
+- wallstreet-explainer：skill 随模板带在 `.claude/skills/wallstreet-explainer/`，另需媒体运行时
+  （`$MEDIA_PYTHON` / `$MEDIA_RUNTIME_HOME` 非空）和 `scripts/local.json::fonts_dir`。完整流程见
+  `ops-produce/references/oral-explainer.md`。
+- 定下的 `form`（人定的，或开了授权后我按题材定的）和题材对不上（例：带货选题被定成 `video_clip` / `video_oral`）→ 停下报人（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 不自己改形态、不硬按 `form` 走，停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），说明按题材
   该是哪一档，**不要自己改形态，也不要硬按 `form` 走**——代码渲染交不出带货片要的产品画面。
 - 视频题材判不出商业性 → 问人「这条是商用吗」，别自己挑一档（无人值守轮次没有人可问：照 `ops-produce` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。
 
@@ -286,7 +291,7 @@ subagent 不拼主会话的 `claude_code` preset 与全局 append，也没有主
 核验，把 `problems` 发回 subagent 改稿。主上下文仍负责封面骨架检测、plan 确认、预览硬门拼图、付费生成与出图出片、
 `wechat_html.mjs` 排版、`selfCheck.ready` 与台账更新。详细分工与 brief 清单见 `ops-produce`「先规划，再动手」首节的 G167 规则。
 
-**写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置；千问不可访问 → 先 fallback 豆包网页版 G178；豆包也不可访问才回退直写）。** 按 G176 默认先调 `ops-produce` skill；不管是不是用户直接开口要、是不是走 `ops-produce` 流水线、是不是 `.scratch/` 等任意目录、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
+**写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置；千问不可访问 → 先 fallback 豆包网页版 G178；豆包也不可访问才回退直写）。** 按 G176 默认先调 `ops-produce` skill；不管是不是用户直接开口要、是不是走 `ops-produce` 流水线、是不是 `.scratch/` 等任意目录、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` / `video_oral` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
 1. **拼 brief**：`skills/ops-produce/references/qwen-writing-spec.md` 对应一节原文 + 本题事实（选题 / 场景说明 / 真实素材与卖点 / 平台与 `formAspect` / 目标时长 / `03-USER.md` 语气与禁用词 / 输出结构）写入本次产物目录的 `<name>.qwen-brief-script.md` / `.qwen-brief-oral.md`（ops 流水线放 `ops/assets/<assetId>.qwen-brief-*.md`）；
 2. **跑千问**：`node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file <brief> --out <name>.draft-qwen-script.md|draft-qwen-oral.md --session <name>.qwen-session-script.json|.qwen-session-oral.json --workspace ~/.hamuna/projects/sino`（默认 `Qwen4`，页面没有 `Qwen4` 时自动兜底 `Qwen3.8`，登录态与模型由脚本自检）。**千问会话（G175）**：带 `--session` 默认**新建**千问对话（先开首页），**每次新的选题 / 剧本 / 文案工作用新 session 文件、不带 `--resume`**；用户对同一份稿子提修改意见时写 `.qwen-revise-script.md` / `.qwen-revise-oral.md`，用**同一个 `--session` 文件加 `--resume`** 把修改意见补发回原千问对话取新稿（详见 `ops-produce/SKILL.md`）；
 3. **成功（退出 0）**把 draft 路径写进 subagent brief，只当**起草原料**（subagent 仍按全量规范重写并过三道闸，不许逐字照抄）；**失败（退出 7 / 2 或 `hamuna browser` 不可用）= 千问不可访问**：不停下等登录，把原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在场时告知一次），**先 fallback 豆包网页版（G178）**：同一份 brief 跑 `node .claude/skills/ops-produce/references/doubao-draft.mjs --brief-file <brief> --out <name>.draft-doubao-script.md|draft-doubao-oral.md --session <name>.doubao-session-script.json|.doubao-session-oral.json --workspace ~/.hamuna/projects/sino`，成功把 `draft-doubao-*.md` 路径写进 subagent brief（同等起草原料，同样不许照抄）；**豆包也不可访问（退出 7 / 2 / `hamuna browser` 不可用）才不带 draft 路径按 brief 直接委派**，两次 `problems` 都记进 memory 与轮次汇报。**退出 7 先看 stdout JSON 的 `kind`：只有 `kind: "unavailable"` 才算千问不可访问、才 fallback 豆包；`kind: "generation-timeout"` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，写 memory 汇报后用更大的 `--gen-timeout` 重跑（不要加 `--resume`）。**

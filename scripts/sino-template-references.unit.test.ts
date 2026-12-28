@@ -49,6 +49,10 @@ const readOpsRules = () =>
 // `baoyu-cover-image` / `baoyu-xhs-images`（上游 `/home/hmcz/Projects/referer/baoyu-skills`，MIT；
 // 2026-12-21 起整包引入，保留原 LICENSE / VERSION；图片 backend 固定为媒体中心 `hamuna vc`，
 // 封面走 cover-image、图文走 xhs-images，推翻 G132「不搬 baoyu 红线」的裁决）。
+// `wallstreet-explainer`（上游 GitHub https://github.com/HeyChengC/wallstreet-explainer，MIT；
+// 2026-12-28 起整包引入 `agent-templates/sino/.claude/skills/wallstreet-explainer/`，保留原
+// LICENSE / VERSION `2.7.2-hamuna.1`；`video_oral` 口播讲解的渲染链路，方法论文档在
+// `ops-produce/references/oral-explainer.md`）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -107,11 +111,11 @@ describe('sino 方法论文件的出处', () => {
     expect(missing).toEqual([]);
   });
 
-  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / script-writing-studio / video-storyboard / baoyu-cover-image / baoyu-xhs-images / SuperC）—— 搬的是哪本经，得写在脸上', () => {
+  it('出处指向已登记的上游（Easel / Beav / MatrixMedia / rea-video / blogger-distiller / 用户沉淀 / marketing-ad-skill / script-writing-studio / video-storyboard / baoyu-cover-image / baoyu-xhs-images / wallstreet-explainer / SuperC）—— 搬的是哪本经，得写在脸上', () => {
     for (const file of referenceFiles()) {
       const line = provenanceLine(file);
       expect(line, file).not.toBeNull();
-      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|script-writing-studio|video-storyboard|baoyu-cover-image|baoyu-xhs-images|SuperC/);
+      expect(line, file).toMatch(/Easel|Beav|MatrixMedia|rea-video|blogger-distiller|用户沉淀|marketing-ad-skill|script-writing-studio|video-storyboard|baoyu-cover-image|baoyu-xhs-images|wallstreet-explainer|SuperC/);
     }
   });
 
@@ -133,6 +137,7 @@ describe('sino 方法论文件的出处', () => {
       'ops-signal/references/hotlist-sources.md',
       'ops-topic/references/candidate-batch.md',
       'ops-produce/references/visual-director.md',
+      'ops-produce/references/oral-explainer.md',
       'ops-review/references/platform-metrics.md',
       'ops-review/references/scoring-and-benchmarks.md',
       'ops-produce/references/model-capability-gate.md',
@@ -1175,6 +1180,43 @@ describe('sino 方法论文件的出处', () => {
     // 视频档要问画幅 —— render.py 的 --width/--height 就是从这里映射的。
     const aspectForms = forms.match(/const FORM_NEEDS_ASPECT[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
     expect(aspectForms).toContain('video_clip');
+  });
+
+  it('video_oral 有真通道 —— wallstreet-explainer 真人口播模式，无真人口播视频用媒体中心生成', () => {
+    const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/`video_oral` 走 wallstreet-explainer/);
+    expect(skill).toMatch(/\| `video_oral` \| 非商业口播讲解/);
+    expect(skill).toMatch(/\*\*`video_oral`\*\*：`hostSource`/);
+    expect(skill).toContain('oral-explainer.md');
+    expect(skill).toContain('host_timeline.py');
+    expect(skill).toContain('不换回 `video_aigc` / `video_clip`');
+
+    const channels = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+      'utf8',
+    );
+    expect(channels).toContain('### 0.4 video_oral → wallstreet-explainer 真人口播模式');
+    expect(channels).toMatch(/`video_oral` \| \*\*wallstreet-explainer 真人口播模式/);
+    expect(channels).toContain('## 一、通道只有三条，没有第四条');
+
+    const oral = readFileSync(
+      join(SKILLS_ROOT, 'ops-produce/references/oral-explainer.md'),
+      'utf8',
+    );
+    expect(oral).toContain('wallstreet-explainer');
+    expect(oral).toContain('hostSource');
+    expect(oral).toContain('hamuna media concat');
+    expect(oral).toContain('host_timeline.py');
+    expect(oral).toContain('mix.py');
+
+    const forms = readFileSync(
+      join(process.cwd(), 'src/renderer/components/ops/OpsForms.tsx'),
+      'utf8',
+    );
+    const options = forms.match(/const FORM_OPTIONS[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
+    expect(options).toContain('video_oral');
+    const aspectForms = forms.match(/const FORM_NEEDS_ASPECT[^=]*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
+    expect(aspectForms).toContain('video_oral');
   });
 
   it('通道路由表按商业性分流，画幅只从 formAspect 映射', () => {
@@ -2734,10 +2776,16 @@ describe('剧本创作工作室（script-writing-studio）', () => {
     expect(aigc).toContain('ai-flavor-gate.md');
     expect(aigc).toContain('`## 口播`');
     expect(aigc).toContain('不过不许往下走');
-    const clip = skill.slice(clipStart, skill.indexOf('## 产物放哪'));
+    const oralStart = skill.indexOf('### `video_oral`', clipStart);
+    const clip = skill.slice(clipStart, oralStart);
     expect(clip).toContain('过质量闸');
     expect(clip).toContain('ai-flavor-gate.md');
     expect(clip).toContain('不过不许出片');
+    const oral = skill.slice(oralStart, skill.indexOf('## 产物放哪', oralStart));
+    expect(oral).toContain('过质量闸');
+    expect(oral).toContain('ai-flavor-gate.md');
+    expect(oral).toContain('不过不许出片');
+    expect(oral).toContain('`## 口播`');
     expect(skill).toContain('视频形态一样');
     expect(skill).toContain('发布前自检');
     expect(skill).toMatch(/去 AI 味门真跑过/);
@@ -2809,9 +2857,9 @@ describe('剧本创作工作室（script-writing-studio）', () => {
 
   it('视频画幅同样必填：门禁、schema、05-OPS 三处口径一致（G57 A5）', () => {
     const produce = readSkill('ops-produce/SKILL.md');
-    expect(produce).toContain('`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空');
+    expect(produce).toContain('`image_text` / `video_aigc` / `video_clip` / `video_oral` 必填，仅 `text_only` 可空');
     expect(produce).not.toContain('视频可空');
-    expect(produce).toMatch(/`form` 是 `image_text \/ video_aigc \/ video_clip` 且 `topic\.formAspect` 为空/);
+    expect(produce).toMatch(/`form` 是 `image_text \/ video_aigc \/ video_clip \/ video_oral` 且 `topic\.formAspect` 为空/);
     const ops = readOpsRules();
     expect(ops).toContain('只有 `text_only` 没有画幅');
     expect(ops).toContain('不推断、不回退平台默认值');
@@ -3556,8 +3604,8 @@ describe('brief 文件名统一 / 平台形态表列举档名 / 配比指针改�
   it('platform-profiles 形态表「做不了的」列举档名，不再写「其它四档」', () => {
     const s = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'), 'utf8');
     expect(s).not.toContain('其它四档');
-    expect(s).toContain('| xiaohongshu | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |');
-    expect(s).toContain('| wechat-mp | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |');
+    expect(s).toContain('| xiaohongshu | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` / `video_oral` |');
+    expect(s).toContain('| wechat-mp | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` / `video_oral` |');
   });
   it('ops-direction 配比指针指向 pillar-and-cadence 并按赛道自判，不再指向 03-USER.md 的创作者类型', () => {
     const d = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
@@ -4299,7 +4347,8 @@ describe('G108 三条裁决（2026-12-20）', () => {
     const aigcStart = skill.indexOf('### `video_aigc`');
     const clipStart = skill.indexOf('### `video_clip`', aigcStart);
     const aigc = skill.slice(aigcStart, clipStart);
-    const clip = skill.slice(clipStart, skill.indexOf('## 产物放哪'));
+    const oralStart = skill.indexOf('### `video_oral`', clipStart);
+    const clip = skill.slice(clipStart, oralStart);
     expect(aigc).toContain('4. **过三道闸并写 plan**');
     expect(aigc).toContain('按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→');
     expect(aigc).not.toContain('+ `quality-gate.md` + 合规关（文字部分先审）');
@@ -4307,6 +4356,11 @@ describe('G108 三条裁决（2026-12-20）', () => {
     expect(clip).toContain('按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→');
     expect(clip).not.toContain('5. **过合规关**');
     expect(clip).toContain('5. **出片**');
+    const oral = skill.slice(oralStart, skill.indexOf('## 产物放哪', oralStart));
+    expect(oral).toContain('4. **过三道闸并写 plan**');
+    expect(oral).toContain('按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→');
+    expect(oral).not.toContain('5. **过合规关**');
+    expect(oral).toContain('5. **出片**');
   });
   it('image_text 与 text_only 分支都补上合规关（文字部分先审）', () => {
     const skill = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
@@ -5373,7 +5427,7 @@ describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初�
     expect(cold).toContain('阶段 1：画像');
     expect(cold).toContain('阶段 2：方向');
     expect(cold).toContain('阶段 3：账号封面骨架');
-    expect(cold).toContain('`video_aigc` 与 `video_clip` 各占多少');
+    expect(cold).toContain('`video_aigc` / `video_clip` / `video_oral` 各占多少');
     expect(cold).toContain('baoyu-cover-image` + 媒体中心 `hamuna vc');
   });
   it('CLAUDE.md / ops-direction / ops-pipeline / 03-USER 都指向它，不另抄一份清单', () => {
@@ -6264,7 +6318,7 @@ describe('G174 剧本 / 逐字口播稿默认先走千问网页版，整合规�
 
   it('qwen-writing-spec.md 整合剧本与逐字口播稿规范（两节 + 关键硬约束）', () => {
     expect(spec).toContain('## 一、剧本规范（`video_aigc` 剧本起草）');
-    expect(spec).toContain('## 二、逐字口播稿规范（`video_aigc` / `video_clip` 口播起草）');
+    expect(spec).toContain('## 二、逐字口播稿规范（`video_aigc` / `video_clip` / `video_oral` 口播起草）');
     for (const s of [
       '目标时长秒数 × 6 字/秒',
       '至少 **3 个爽点或反转**',

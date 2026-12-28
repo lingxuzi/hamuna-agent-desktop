@@ -95,7 +95,9 @@
 
 **这个数字只决定视频平台内部的档位分配**：抖音 / 快手 / 视频号 / B站只做视频，视频里
 商业内容走 `video_aigc`（媒体中心生成，按秒扣积分），非商业内容走 `video_clip`
-（huashu-art-motion 代码渲染，不花积分），见 `ops-produce/references/generation-channels.md` §〇。
+（huashu-art-motion 代码渲染，不花积分）或 `video_oral`（有出镜讲解人的口播讲解，
+wallstreet-explainer 真人口播模式，见 `ops-produce/references/oral-explainer.md`），
+见 `ops-produce/references/generation-channels.md` §〇。
 小红书 / 公众号只做 `image_text`，知乎做 `text_only` 或 `image_text` —— 这些平台的形态
 不随这一格变（平台 × 形态见 `ops-produce/references/platform-profiles.md`）。
 

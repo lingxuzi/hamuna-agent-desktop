@@ -6,7 +6,7 @@
 
 ## 平台口径
 
-- 形态：只做视频（`video_aigc` 商业 / `video_clip` 非商业），见 `../../ops-produce/references/platform-profiles.md`。
+- 形态：只做视频（`video_aigc` 商业 / `video_clip` 非商业 · 无出镜讲解人 / `video_oral` 非商业 · 有出镜讲解人），见 `../../ops-produce/references/platform-profiles.md`。
 - 规格：`hamuna platforms douyin --json`（`limits` / `publishVerdict` / `loginProbe`；**缺字段 = 未核实，现场看**）。
 - 登录态：`loginProbe` 是 `text`（扫码前后 URL 一样）。`browser state` 的 cookie `sessionid` 或 `browser read` 命中 `loginWallMarkers` 任一即未登录。
 - 域：`creator.douyin.com`。

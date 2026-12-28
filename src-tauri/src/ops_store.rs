@@ -236,6 +236,8 @@ pub enum OpsContentForm {
     VideoClip,
     /// 视频：按产品 AIGC 生成画面 + 配音。
     VideoAigc,
+    /// 视频：口播讲解（财经 / 科技解读，wallstreet-explainer 画布渲染 + 配音）。
+    VideoOral,
 }
 
 impl OpsContentForm {
@@ -246,6 +248,7 @@ impl OpsContentForm {
             OpsContentForm::ImageOnly => "image_only",
             OpsContentForm::VideoClip => "video_clip",
             OpsContentForm::VideoAigc => "video_aigc",
+            OpsContentForm::VideoOral => "video_oral",
         }
     }
 }
@@ -283,6 +286,7 @@ pub const OPS_CONTENT_FORMS: &[OpsContentForm] = &[
     OpsContentForm::ImageOnly,
     OpsContentForm::VideoClip,
     OpsContentForm::VideoAigc,
+    OpsContentForm::VideoOral,
 ];
 
 pub const OPS_ASPECTS: &[OpsAspect] = &[

@@ -26,16 +26,17 @@ hamuna ops update review --id review-1a2b3c4d --views 12000     # 其余五个�
 | `text_only` | 纯文字：只有正文 |
 | `video_aigc` | 视频：按产品 AIGC 生成画面（音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道 —— 见 ops-produce 第 8 步） |
 | `video_clip` | 视频：非商业内容，走 huashu-art-motion。有真实档案影像 / 老照片 / 文档就满幅用素材，没有就纯代码渲染（科普 / 原理 / 数据） |
+| `video_oral` | 视频：非商业口播讲解，走 wallstreet-explainer 真人口播模式。有出镜讲解人：`ops/materials/` 有真人口播视频就直接用，没有就用媒体中心生成单机位口播视频 + 口播稿包装成片（画布渲染本地不花积分；生成口播视频按秒扣积分，见 `ops-produce/references/oral-explainer.md`） |
 
-**每个平台只做固定形态**（2026-12-19 人拍板）：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` 按商业性分）；小红书 / 公众号只做 `image_text` 图文；知乎做 `text_only` 或 `image_text`。开工面板只列这个平台能选的形态，完整表见 `ops-produce/references/platform-profiles.md`。
+**每个平台只做固定形态**（2026-12-19 人拍板）：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` / `video_oral` 按通道判据选）；小红书 / 公众号只做 `image_text` 图文；知乎做 `text_only` 或 `image_text`。开工面板只列这个平台能选的形态，完整表见 `ops-produce/references/platform-profiles.md`。
 
-`video_clip` 和 `video_aigc` 不是同一类活：前者是 huashu-art-motion 代码渲染（素材可选），后者是生成画面。
+`video_clip` / `video_oral` 和 `video_aigc` 不是同一类活：`video_clip` 是 huashu-art-motion 代码渲染（素材可选），`video_oral` 是 wallstreet-explainer 用口播视频做画布包装，`video_aigc` 是生成画面。
 **用哪一档缺省由人定（有授权时我按题材定），不由素材够不够决定** —— 选题是带货就得走 `video_aigc`，手里有没有实拍
 都不改变这一点；反过来讲原理的选题没有档案素材也不该被改成 `video_aigc`（那是商业通道，
 按秒扣积分，而且画出来是配图集不是讲解）。判不准就停下报人。
 
 `formAspect` 是画幅（`9:16` / `1:1` / `16:9`），只有 `text_only` 没有画幅。
-视频类（含 `video_clip`）的画幅同样只认这一栏，不推断、不回退平台默认值。
+视频类（含 `video_clip` / `video_oral`）的画幅同样只认这一栏，不推断、不回退平台默认值。
 
 **这两栏缺省只有人能写。** 面板上「开工」那扇门记人；我这扇门（CLI / Agent）写会被
 store 挡回来 —— 这是故意的，不是我不会写。运营面板的设置胶囊里开了
@@ -56,7 +57,7 @@ store 挡回来 —— 这是故意的，不是我不会写。运营面板的设
 - **画幅只认 `formAspect`。** 不许从平台、账号 Profile、工具默认值推断 —— 猜错一次
   就是废掉一轮素材、废掉一笔钱。
 - **形态决定这一轮要不要调付费生成、走哪条通道。** 只有 `text_only` 不生成；`video_aigc`
-  按秒计费，封面和配图照样计费（图片和视频都从同一个积分池扣），`video_clip` 走 huashu-art-motion 不花积分。
+  按秒计费，封面和配图照样计费（图片和视频都从同一个积分池扣），`video_clip` 走 huashu-art-motion 不花积分，`video_oral` 画布渲染本地不花积分（没有真人口播视频时生成口播视频按秒计费）。
   plan 确认前先看余额（`hamuna vc credits`），plan 确认就是这笔钱的确认。
 
 素材上还有三栏：

@@ -5013,7 +5013,7 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'tags', flag: 'tag', type: 'list' },
     { field: 'sourceRefs', flag: 'ref', type: 'list' },
     // 形态与画幅：**人**在面板上确认开工时写下，Agent 只读不改。
-    // 可选值 image_text / text_only / image_only / video_clip / video_aigc；
+    // 可选值 image_text / text_only / image_only / video_clip / video_aigc / video_oral；
     // 画幅 9:16 / 1:1 / 16:9。写错会被 Rust 拒（枚举反序列化）。
     { field: 'form', flag: 'form', type: 'text' },
     { field: 'formAspect', flag: 'formAspect', type: 'text' },

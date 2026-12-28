@@ -12,9 +12,10 @@
 
 ## 〇、先判形态，视频再判商业性
 
-通道由**产物形状**决定；只有视频这一种形状有两条通道，图片和长文各只有一条。
-视频走哪条，看**这条内容是不是商业内容** —— 这不是偏好问题：带货片要的是真实产品画面，
+通道由**产物形状**决定；只有视频有分档（`video_aigc` / `video_clip` / `video_oral`），图片和长文各只有一条。
+`video_aigc` 与 `video_clip` 走哪条看**这条内容是不是商业内容** —— 这不是偏好问题：带货片要的是真实产品画面，
 代码渲染交不出；反过来媒体中心按秒扣积分，拿它做纯讲解既贵又画不像。
+`video_oral` 是独立一档：**有出镜讲解人**的讲解片，走 wallstreet-explainer（§0.4）。
 
 | `form` | 通道 | 产物 |
 |---|---|---|
@@ -22,13 +23,15 @@
 | `text_only` | 不调生成，直接写 | 长文 |
 | `video_aigc` | **媒体中心视频（§三）** | 逐镜生成 → `hamuna media concat` 拼接 |
 | `video_clip` | **huashu-art-motion（§0.1）** | 一次出成片。**有真实素材就满幅用素材，没有就纯代码渲染** |
+| `video_oral` | **wallstreet-explainer 真人口播模式（§0.4）** | 口播视频（`ops/materials/` 真人素材，没有就用媒体中心生成）+ 口播稿 → 画布渲染成片 |
 
 视频的商业性判据落在**题材**上，不落在「哪条通道顺手」上：
 
 | 题材 | 例 | 通道 |
 |---|---|---|
 | **商业** | 带货、种草、品牌广告、短剧、甲方交付 | `video_aigc` → 媒体中心 |
-| **非商业** | 知识讲解、科普、真实视频讲解、数据可视化、档案剪辑 | `video_clip` → huashu-art-motion |
+| **非商业 · 无出镜讲解人** | 知识讲解、科普、数据可视化、档案剪辑 | `video_clip` → huashu-art-motion |
+| **非商业 · 有出镜讲解人** | 财经 / 科技解读、讲一笔账、讲一个机制的口播讲解 | `video_oral` → wallstreet-explainer |
 
 判据来自 `topic.note` / `direction.brief` 里写的内容；判不出来就问人「这条是商用吗」，
 别自己挑一档。
@@ -79,6 +82,21 @@ ls "$S/SKILL.md"                          # 不在就停下报人，不要 git c
   `video_clip` 硬塞回媒体中心。
 - 镜与镜拼接用 `ffmpeg -f concat`，随包的 ffmpeg 已在 PATH 上。报找不到 ffmpeg 是 PATH 问题，
   **不要退化成媒体中心**（画风完全不同，用户会以为拿到的是同一支片）。
+
+### 0.4 video_oral → wallstreet-explainer 真人口播模式
+
+完整流程（口播视频从哪来、怎么生成、命令、闸门、边界）在 **`oral-explainer.md`**，这里只记路由：
+
+- **有用户给的真人口播视频**（`ops/materials/`，单机位、人出镜说话）→ 直接用（`hostSource: 'material'`）。
+- **没有** → 按 `copy.md ## 口播` 分段（5–12 秒）用**媒体中心视频**生成同一主播单机位口播视频，
+  每段必须有音轨（agnes 自带；seedance 显式 `generate_audio=true`），`hamuna media concat`
+  拼成 `host.mp4`（`hostSource: 'generated'`）。这一步花积分、走 §三/§3.6/§3.7；**只生成口播视频，不生成画布画面**。
+- 口播视频 + 口播稿（`script.json` lines 逐字取自 `copy.md ## 口播`）交给 `.claude/skills/wallstreet-explainer`
+  的真人口播模式：`host_timeline.py --asr`（先 `host_asr_sensevoice.py`，对齐 <80% 停下）→ `film.js` →
+  `render.mjs --check / --sheet / --video --h 720` → `sfx_synth.py` → `mix.py --check` → 1080p 只渲一次。
+- 画布渲染本地零积分，依赖媒体运行时（`$MEDIA_PYTHON` + `$MEDIA_RUNTIME_HOME` 里的 playwright-core /
+  Chromium / SenseVoice）与 `scripts/local.json::fonts_dir`；缺任一就停下报人，**不换回 `video_aigc` / `video_clip`**。
+- 题材是带货 / 种草 / 品牌广告 → 属于 `video_aigc`；`form` 写成 `video_oral` 时停下报人。
 
 ### 0.2 许可证与素材边界
 
@@ -167,12 +185,13 @@ huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角�
 自动运营里没人能挑，所以只从既有清单里选。清单里确实没有贴题的 → 停下报人，说明题材
 卡在哪、看过哪些语法和卡，别自己造一个方向硬上。
 
-## 一、通道只有两条，没有第三条
+## 一、通道只有三条，没有第四条
 
 | 通道 | 怎么算开着 | 谁用 |
 |---|---|---|
-| 媒体中心（video-canvas） | App 的 设置 → 生成通道 已连接 | 商业内容的全部图片与视频（含 `image_text` / `video_aigc`） |
+| 媒体中心（video-canvas） | App 的 设置 → 生成通道 已连接 | 商业内容的全部图片与视频（含 `image_text` / `video_aigc`）；`video_oral` 的口播视频（有真人口播视频时不用） |
 | huashu-art-motion（随 App 带的 skill） | `$HOME/.hamuna/skills/huashu-art-motion/SKILL.md` 存在，且 `$MEDIA_PYTHON` 非空 | 非商业内容的 `video_clip` |
+| wallstreet-explainer（随模板带的 skill） | `.claude/skills/wallstreet-explainer/SKILL.md` 存在，`$MEDIA_PYTHON` / `$MEDIA_RUNTIME_HOME` 非空，`scripts/local.json::fonts_dir` 有字体 | 非商业的口播讲解 `video_oral`（渲染本地零积分） |
 
 **媒体中心没连就停，不要换通道。** 报人「video-canvas 未连接，去 设置 → 生成通道 连接」，
 然后停在这一步（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。会话里装了什么 `mcp__*` 生成工具都不作数 —— 这条流水线的生成一律走
@@ -561,6 +580,8 @@ skill 默认画布是 3:4；ops 画幅只有三档，**以 `formAspect` 为准**
 |---|---|
 | 媒体中心没连 | 报人「去 设置 → 生成通道 连一下」，停在这一步。**不要换通道，不要降级成自己拼** |
 | `video_clip` 但 `$MEDIA_PYTHON` 为空 / skill 不在 | 报人「去 设置 → 媒体运行时 下载媒体运行时」，停。**不要换成媒体中心**，也不要退回系统 python（风格和产物都不同） |
+| `video_oral` 但 `$MEDIA_PYTHON` / `$MEDIA_RUNTIME_HOME` 为空、缺字体或 `local.json::fonts_dir`、缺 SenseVoice 模型 | 报人「去 设置 → 媒体运行时 下载媒体运行时」+「配 `scripts/local.json::fonts_dir`」，停。**不换回 `video_aigc` / `video_clip`**、不 pip install / npm i、不私自下字体 |
+| `video_oral` 没有真人口播视频、但媒体中心没连 / 积分不够 | 报人「去 设置 → 生成通道 连一下」/「看积分余额」，停。**不拿静音段或 `video_clip` 顶替口播视频** |
 | `baoyu-cover-image` / `baoyu-xhs-images` skill 不在工作区 | 报人「同步 sino 模板」，停。**不拿 huashu-design / 手写 HTML 顶替封面和图文** —— 选型与规则都在这两个 skill 里 |
 | 调用报错（余额不足 / 参数不合法 / 超时） | 重试**最多一次**；还失败就报人，带原始错误。余额不足可以说「去媒体中心看积分」，但不要替用户充值 |
 | 生成出来主体变形 / 产品认不出 | 加死锚点重跑，**有人在交互的会话重跑前问一句**（每张都是时间和钱）；无人值守自己判断重跑并写进轮次汇报。见 `visual-director.md` 第七节 |
@@ -579,6 +600,8 @@ skill 默认画布是 3:4；ops 画幅只有三档，**以 `formAspect` 为准**
    存 `ops/assets/<assetId>/prompts/`（`cover.md` 或 `NN-{type}-{slug}.md`），和 PNG 同目录留着 ——
    定稿 prompt 与成品一一对应，下一轮复盘不用猜当时写了什么。
 2. 台账里图片走 `--image`，成片走 `--video` —— **两者不同列**，别把视频塞进 `--image`。
+   `video_oral` 的成片是 `ops/assets/<assetId>/final.mp4`；口播源 `host.mp4`、
+   wallstreet-explainer 的片子目录 `film/` 与中间帧都在同一个 `ops/assets/<assetId>/` 下（见 `oral-explainer.md`）。
 3. 源物料的路径记进 `--source-ref`，下一轮才知道这条成品用了哪批原图。
 
 ```bash

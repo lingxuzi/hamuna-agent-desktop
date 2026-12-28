@@ -195,10 +195,12 @@ describe('形态能不能投这个平台', () => {
     expect(canPublishFormTo(spec('zhihu'), 'image_text')).toBe(true);
   });
 
-  it('视频两档只看平台收不收 video，与画面从哪来无关', () => {
+  it('视频三档只看平台收不收 video，与画面从哪来无关', () => {
     expect(canPublishFormTo(spec('douyin'), 'video_clip')).toBe(true);
     expect(canPublishFormTo(spec('douyin'), 'video_aigc')).toBe(true);
+    expect(canPublishFormTo(spec('douyin'), 'video_oral')).toBe(true);
     expect(canPublishFormTo(spec('zhihu'), 'video_clip')).toBe(false);
+    expect(canPublishFormTo(spec('zhihu'), 'video_oral')).toBe(false);
   });
 
   it('纯图片走图文的通道 —— 平台没有单独的纯图类型', () => {
@@ -210,9 +212,9 @@ describe('每个平台只做的形态（OPS_PLATFORM_FORMS）', () => {
   const allowed = (id: Parameters<typeof getSocialPlatformSpec>[0]) =>
     allowedFormsForPlatform(getSocialPlatformSpec(id));
 
-  it('抖音 / 快手 / 视频号 / B站只做视频两档', () => {
+  it('抖音 / 快手 / 视频号 / B站只做视频三档', () => {
     for (const id of ['douyin', 'kuaishou', 'weixin-channels', 'bilibili'] as const) {
-      expect(allowed(id).sort()).toEqual(['video_aigc', 'video_clip']);
+      expect(allowed(id).sort()).toEqual(['video_aigc', 'video_clip', 'video_oral']);
     }
   });
 

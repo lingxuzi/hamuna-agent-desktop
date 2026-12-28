@@ -84,7 +84,7 @@
 
 - 8 项决策：给谁看（人群画像：年龄 / 痛点 / 兴趣 / 目标）/ 提供什么价值 / 差异化标签 / 内容支柱 / 目标与阶段 / 变现与产品 / 节奏与产能约束 / 平台与形式倾向（前 3 项按固定句式拼成 `--positioning`，给谁看写 `--audience`）；
 - **逐平台内容形式倾向 grilling**（一次只问一个平台）：
-  - 抖音 / 快手 / 视频号 / B 站：只做视频，问 `video_aigc` 与 `video_clip` 各占多少、为什么；
+  - 抖音 / 快手 / 视频号 / B 站：只做视频，问 `video_aigc` / `video_clip` / `video_oral` 各占多少、为什么；
   - 小红书 / 公众号：只做 `image_text`，确认默认、问有没有必须改形态的真实约束；
   - 知乎：`text_only` 还是 `image_text`，各自多少。
 - frontier 为空时一次写齐五字段（`--positioning` / `--audience` / `--pillar` / `--goal` / `--cadence`）+ `--status active`，并把内容形式倾向写回 `03-USER.md` 的「各平台内容形式倾向」。

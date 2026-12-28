@@ -17,22 +17,23 @@
 
 | 平台 | `mediaKinds` | 只做的 `form` | 做不了的 |
 |---|---|---|---|
-| xiaohongshu | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |
-| douyin | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
-| kuaishou | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
-| weixin-channels | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
-| bilibili | image-text / video | `video_clip` / `video_aigc` | 图文等非视频 |
+| xiaohongshu | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` / `video_oral` |
+| douyin | image-text / video | `video_clip` / `video_aigc` / `video_oral` | 图文等非视频 |
+| kuaishou | image-text / video | `video_clip` / `video_aigc` / `video_oral` | 图文等非视频 |
+| weixin-channels | image-text / video | `video_clip` / `video_aigc` / `video_oral` | 图文等非视频 |
+| bilibili | image-text / video | `video_clip` / `video_aigc` / `video_oral` | 图文等非视频 |
 | zhihu | article / image-text | `text_only` / `image_text` | 视频 |
-| wechat-mp | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` |
+| wechat-mp | image-text | `image_text` | `text_only` / `video_aigc` / `video_clip` / `video_oral` |
 
 **这张表的「只做的 form」来自 `OPS_PLATFORM_FORMS`（Sino 内容口径，2026-12-19 人拍板），`mediaKinds` 是平台能力（`SOCIAL_PLATFORM_SPECS`）。** 命令返回和表对不上时，命令赢；`form` 不在「只做的 form」里就**停**（无人值守轮次照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报），不要做完再发现发不出去或不归这个平台做。
 
-### 视频两档怎么选：看商业性
+### 视频三档怎么选：先判商业性，再看有没有出镜讲解人
 
-快手 / 视频号 / B站 / 抖音的视频都按同一条规则分档（两档都能选，不按平台分）：
+快手 / 视频号 / B站 / 抖音的视频都按同一条规则分档（三档都能选，不按平台分）：
 
 - **商业内容**（带货、种草、品牌广告、短剧、甲方交付）→ `video_aigc`（媒体中心生成，按秒扣积分）。
-- **非商业内容**（科普、原理、数据、方法论、真实视频讲解）→ `video_clip`（huashu-art-motion 代码渲染，不花积分）。
+- **非商业内容 · 没有出镜讲解人**（科普、原理、数据、方法论、真实视频讲解）→ `video_clip`（huashu-art-motion 代码渲染，不花积分）。
+- **非商业内容 · 有出镜讲解人**（财经 / 科技解读、讲一笔账、讲一个机制的口播讲解）→ `video_oral`（wallstreet-explainer 真人口播模式，画布渲染本地不花积分；口播视频有 `ops/materials/` 里的真人素材就直接用，没有就用媒体中心生成单机位口播视频，见 `generation-channels.md` §0.4 与 `oral-explainer.md`）。
 - **判不准商业性** → 停下问人「这条是商用吗」，不自己挑一档。无人值守轮次照 `generation-channels.md` §〇 的通则处理：没有人可问，停在 `draft` 并把卡点写进当天 memory 与轮次汇报。
 
 ## 小红书（xiaohongshu）
@@ -47,7 +48,7 @@
 
 ## 抖音（douyin）
 
-- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）；不做图文。发布页是两个框：作品标题写在独立标题框（20 字节，约 6 个汉字，见 `../../ops-publish/references/copy-consistency.md`），正文 + 话题写描述框（1000 字节）。
+- **形态**：只做视频（`video_aigc` / `video_clip` / `video_oral` 按上面「视频三档怎么选」）；不做图文。发布页是两个框：作品标题写在独立标题框（20 字节，约 6 个汉字，见 `../../ops-publish/references/copy-consistency.md`），正文 + 话题写描述框（1000 字节）。
 - **标题**：一句话说清「这条讲什么 / 为什么值得看」，别铺垫。
 - **正文 / 脚本**：前 3 秒给钩子，3–10 秒交代背景，后面每 3–5 秒一个节奏变化，字幕必备。
 - **话题**：3–5 个，写在文案里；1–2 个热点 / 挑战话题 + 垂直话题。
@@ -57,7 +58,7 @@
 
 ## 快手（kuaishou）
 
-- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）；不做图文。
+- **形态**：只做视频（`video_aigc` / `video_clip` / `video_oral` 按上面「视频三档怎么选」）；不做图文。
 - **标题**：直白、接地气，像跟老铁聊天；不要端着。
 - **正文**：真实场景、具体细节，少用精致形容词。
 - **话题**：3–5 个，贴内容和人群，不堆无关大词。
@@ -67,7 +68,7 @@
 
 ## 视频号（weixin-channels）
 
-- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）。发布页路径来自参考实现、本机未实测，发布前现场核对。
+- **形态**：只做视频（`video_aigc` / `video_clip` / `video_oral` 按上面「视频三档怎么选」）。发布页路径来自参考实现、本机未实测，发布前现场核对。
 - **标题**：短、正向、说清价值；微信生态里熟人转发是主要扩散路径。
 - **正文**：结构清楚、价值观正向；少用强刺激钩子。
 - **话题**：少而准，跟内容强相关。
@@ -77,7 +78,7 @@
 
 ## B站（bilibili）
 
-- **形态**：只做视频（`video_aigc` / `video_clip` 按上面「视频两档怎么选」）。发布页路径来自参考实现、本机未实测，发布前现场核对。
+- **形态**：只做视频（`video_aigc` / `video_clip` / `video_oral` 按上面「视频三档怎么选」）。发布页路径来自参考实现、本机未实测，发布前现场核对。
 - **标题**：具体、有信息量；B站用户对标题党敏感。
 - **正文**：长图文分章节，每节有小标题；中段埋前向钩子，结尾总结。
 - **话题 / 标签**：绑定准确的分区和内容标签；活动标签只在真相关时用。

@@ -6,7 +6,7 @@
 
 ## 平台口径
 
-- 形态：只做视频（`video_aigc` 商业 / `video_clip` 非商业），见 `../../ops-produce/references/platform-profiles.md`。
+- 形态：只做视频（`video_aigc` 商业 / `video_clip` 非商业 · 无出镜讲解人 / `video_oral` 非商业 · 有出镜讲解人），见 `../../ops-produce/references/platform-profiles.md`。
 - 规格：`hamuna platforms kuaishou --json`。规格只核实了后台首页，**发布页待实测** —— 从 `creatorHomeUrl` 现场找入口，不猜 URL。
 - 登录态：`loginProbe` 是 `url`（`cp.kuaishou.com` 且不含 `passport` / `login`）。未登录实际停在 `passport.kuaishou.com` 登录页。
 - 域：`cp.kuaishou.com`。

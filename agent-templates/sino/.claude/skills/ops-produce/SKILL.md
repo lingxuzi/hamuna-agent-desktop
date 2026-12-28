@@ -3,7 +3,8 @@ name: ops-produce
 description: >-
   素材制作。把一条选题变成可以直接投放的成品：按人选的形态出正文 / 脚本、封面、配图、
   视频（真实产品实拍走媒体中心 AIGC 生成；知识讲解 / 数据 / 风格化概念片走 huashu-art-motion
-  代码渲染；用真实档案影像剪一支也走它），边做边更新台账里的 progress，完成时置 ready。
+  代码渲染；用真实档案影像剪一支也走它；口播讲解 `video_oral` 走 wallstreet-explainer 真人口播模式，
+  没有真人口播视频时用媒体中心生成单机位口播视频），边做边更新台账里的 progress，完成时置 ready。
   当用户说「把这条做出来」「写个稿子」「写剧本」「写口播稿」「写文案」「配张封面」「继续做那条」时用这个 skill。
   **写剧本、写逐字口播稿、写文案默认一律先调用本 skill（G176）** —— 用户直接开口让写也一样，不跳过本 skill 直接写或直接委派 subagent。
 ---
@@ -12,7 +13,7 @@ description: >-
 
 ## 默认入口（G176）
 
-**写剧本、写逐字口播稿、写文案（任何形态：`image_text` / `text_only` / `video_aigc` / `video_clip`）默认都先调用本 skill，不管用户是直接开口让写、还是从面板开工、还是 `.scratch/` 等任意目录的临时稿。** 顺序固定：先看形态 / 长度 → 准备 brief → 剧本 / 口播先走 G174 千问前置（千问不可访问 → G178 豆包网页版 fallback）→ 委派 `sino-scriptwriter` / `sino-copywriter` → 三道闸。不跳过本 skill 直接在主上下文写，也不跳过它直接委派 subagent；只有用户明确说「不走 ops-produce」才例外。
+**写剧本、写逐字口播稿、写文案（任何形态：`image_text` / `text_only` / `video_aigc` / `video_clip` / `video_oral`）默认都先调用本 skill，不管用户是直接开口让写、还是从面板开工、还是 `.scratch/` 等任意目录的临时稿。** 顺序固定：先看形态 / 长度 → 准备 brief → 剧本 / 口播先走 G174 千问前置（千问不可访问 → G178 豆包网页版 fallback）→ 委派 `sino-scriptwriter` / `sino-copywriter` → 三道闸。不跳过本 skill 直接在主上下文写，也不跳过它直接委派 subagent；只有用户明确说「不走 ops-produce」才例外。
 
 ## 素材 id 从哪来
 
@@ -50,6 +51,7 @@ hamuna ops list material --json
 |---|---|
 | 小红书图文（`image_text` 卡片） | 4–5 张（封面 + 2–3 张正文 + 末张），每张只讲一件事 |
 | 视频平台（`video_aigc` / `video_clip`） | 15–30 秒 |
+| 视频平台 · 口播讲解（`video_oral`） | 30–90 秒（讲清一笔账 / 一个机制的常规长度；更长写进 plan 理由并先问人，见 `references/oral-explainer.md`） |
 | 公众号长文（`image_text`） | 不按张数卡；照 `references/wechat-mp-article.md`，正文 1000–3000 字推荐 |
 | 知乎长文（`text_only` / `image_text`） | 不按张数卡；照 `references/content-formats.md`「长文骨架」，起号期同样一个核心观点 |
 | 前三秒（视频） | 必须有钩子（结果前置 / 提问 / 数字 / 冲突） |
@@ -109,6 +111,7 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 | `text_only` | 纯文字 / 文章 | 长文 |
 | `video_aigc` | 按产品 AIGC 生成画面 | 生成画面 → 视频文件（音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道，见第 8 步） |
 | `video_clip` | 非商业视频：有素材就满幅用素材，没有就纯代码渲染 | huashu-art-motion 一次出成片 |
+| `video_oral` | 非商业口播讲解：有出镜讲解人（真人口播视频或用媒体中心生成的单机位口播视频）+ 口播稿 | wallstreet-explainer 真人口播模式渲染成片（画布包装，本地零积分） |
 
 ### `video_clip` 走 huashu-art-motion
 
@@ -140,7 +143,7 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 **门禁：**
 - `topic.form` 为空、且「允许 Agent 自动定形态」与「自动运营」都没开 → 这条先别做。报给人"先在面板上选形态"，停在这。开了任一授权就自己按题材定，写进 `--form` / `--form-aspect`。
 - `form` 不在这个平台「只做的形态」里（见 `references/platform-profiles.md`「平台 × 形态」：抖音 / 快手 / 视频号 / B站只做视频，小红书 / 公众号只做图文，知乎纯文本或图文）或和平台 `mediaKinds` 对不上 → 直接停，报 blocker，不要做完才发现发不出去。**这时不许自己改 `form` 去凑平台** —— 那是替人做取舍。
-- `form` 是 `image_text / video_aigc / video_clip` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这（有授权时同样自己定，同上）。
+- `form` 是 `image_text / video_aigc / video_clip / video_oral` 且 `topic.formAspect` 为空 → 报给人"先在面板上选画幅"，停在这（有授权时同样自己定，同上）。
 - **`formAspect` 没有平台默认值。** 画幅缺省由人在面板上按这条内容定（开了「允许 Agent 自动定形态」/「自动运营」就由我按题材定，见 `05-OPS.md`），agent 不推断、不回退。
 
 ## 先规划，再动手
@@ -161,6 +164,7 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
   `workspaceRoot`（工作区绝对路径）、`assetId`、`topicId`、`form`、`formAspect`（缺省仍按形态门禁停，不许 subagent 猜）、`topic.title`（逐字）、`topic.angle`、`topic.note` 里的「具体读者问题 / 内容写法 / 可借骨架 / 模板路径」、`autoRun` 是否为 `true`、以及对应形态的事实材料：
   - 图文 / 长文：产品或主题的真实参数与事实来源（`ops/materials/` 文件路径、brief 文件内容要点、台账里与事实相关的 note 摘录，由你读好后贴进 brief，**不让 subagent 去读 `state.json`**）、封面骨架已检测通过的结论、参考选题规则里的可借点、卡片视觉方向（`image_text` 时你给 `baoyu-xhs-images` 选好的张数/每张主题/`paradigm`/`styleRationale`，或让 subagent 先出文案你后排图再补 `images[]`——二选一在 brief 写清谁填 `images[]`）。
   - `video_clip`：语法 `grammar`（及选定的 `styleCard`/`styleRationale`）、总时长目标、`materialRef` 清单（`ops/materials/` 真实路径）、`scenes[]` 时长与画面规划（subagent 写旁白与 `onScreenText`）。
+  - `video_oral`：口播视频来源（`hostSource`：`material` 有真人口播视频 / `generated` 媒体中心生成）、`ops/materials/` 里的真人口播视频路径（如有）、题材与要讲清的那笔账 / 机制、目标时长（30–90 秒）、画幅 `formAspect`、`scenes[]` 镜头规划要点（subagent 写定稿 `## 口播` 与 `narration` / `onScreenText`，做法见 `references/oral-explainer.md`）。
   - `video_aigc`：第 2 步提炼好的产品资料路径与核实卖点（FAB 主打 1 + 辅助 2–3，只用来写最后 3 秒口播、不再要求长进前文剧情）、带货且无现成故事时主 Agent 联网搜到的非政治热点 / 产品真事取材材料（brief 缺取材材料 `sino-scriptwriter` 返回 blocked）、目标时长建议、`VT-*` 模板路径（如有）、模型能力快照（`hamuna vc status --json` 的 `videoModel` 与 `hamuna vc models --kind video --json` 的 `capabilities` 摘要，或指示 scriptwriter 自跑这两条只读查询）。
   - **千问 / 豆包起草原料（G174 + G178）**：`sino-scriptwriter` brief 带 `ops/assets/<assetId>.draft-qwen-script.md`（千问成功时）或 `ops/assets/<assetId>.draft-doubao-script.md`（千问不可访问、豆包 fallback 成功时）；`sino-copywriter` 口播 brief 带 `ops/assets/<assetId>.draft-qwen-oral.md` 或 `ops/assets/<assetId>.draft-doubao-oral.md`。千问与豆包都不可访问（两条都退出 7 / 2 / 命令不可用）才不传，subagent 直接按 brief 写。
   - 返工时额外带：`problems`（机器脚本 JSON 里的 `problems` 数组原文，或人的修改意见原话）、`roundsSoFar`（已用轮数，续记不超过 3）。**不要把整篇正文贴回 brief 里改**（只在修单句事实时给原句片段）。
@@ -179,7 +183,7 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 - **上下文压缩 / 换会话接手**：仍以磁盘为准（`copy.md`、`plan.json`、`script.md` 在不在，机器脚本重跑一遍）。文件不在 = 没写过，重新派 subagent，不许在主上下文凭记忆补写文案或补填 `selfCheck`。
 
 `form` 明确、且对应的画幅门禁已过之后，按原 SOP **先出内容脚本草稿**（还不写进 plan）——G167 起草稿 → 按 `liveness.md` 重写 → 三道闸 → 定稿全部在 subagent 内完成，主上下文只接收 brief 回执、跑脚本核验 `copy.md` 与 `plan.json`（`plan` 的文案字段仍逐字取自 `copy.md`，不先于 `copy.md`），脚本定稿前不许
-生成任何图片 / 视频 / 音频。`video_aigc` / `video_clip` 的 `script` 是可直接配音的全文字；
+生成任何图片 / 视频 / 音频。`video_aigc` / `video_clip` / `video_oral` 的 `script` 是可直接配音的全文字；
 `image_text` 的 `body` 与每张图的 `prompt` / `text_on_image`；
 `text_only` 的 `outline` + 正文。**不许写「这里讲三个点」这种占位** —— 脚本要能原样拿去念、
 拿去排版。
@@ -189,7 +193,7 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 `references/ai-flavor-gate.md` 第零层（真实素材）与第一层（**直接按 `liveness.md` 重写草稿**：允许拆句并句、重排段落、砍空转过渡、把书面句改成嘴上能念的短句，不调外部改稿 skill）
 → 产出即为 **文案基稿**，写进 `ops/assets/<assetId>.copy.md`（定稿前核保真层不丢数字 / 条件 / 情态，并按五维自评：`total ≥ 45` 且 `scores[3]` 活人感 ≥8；命中禁用套词 / 对举 / 固定四段模板或分数不过就继续按 `liveness.md` 改稿重评，3 轮不过停在 `draft`）。**顺序固定：草稿 → 按 `liveness.md` 重写活人感并过三道闸 → `copy.md` 定稿 → 从 `copy.md` 逐字回填 plan（`title` / `body` / `script` / `narration` / `scenes[]`）→ 排图 / 分镜 / 生成**，不能让 plan 先于 `copy.md`。
 **选题标题已在 `ops-topic` 按活人感规则定稿，这里不改** —— `copy.md` 的标题逐字取 `topic.title`。**具体文案（正文 / 话题 / 口播）在这一步（出内容前）按 `liveness.md` 定下来并过五维自评**；发布时上传的标题和正文**逐字**取自这份基稿，发布步骤不再改写、不再改字（见 `ops-publish` 第 5 步）。要改标题回 `ops-topic` 改 `topic.title`，别在 produce 改。
-**视频形态一样**：旁白 / 字幕定稿写进 `copy.md` 的 `## 口播` 节（视频旁白若经 `liveness.md` 改过，**只把 `script.md` 里对应台词行（按角色 / 场次定位的行格式台词）同步成定稿文字**，不动行格式与画面 prompt；`video_clip` 以 `copy.md` 为准回填 `scenes[].narration`），
+**视频形态一样**：旁白 / 字幕定稿写进 `copy.md` 的 `## 口播` 节（视频旁白若经 `liveness.md` 改过，**只把 `script.md` 里对应台词行（按角色 / 场次定位的行格式台词）同步成定稿文字**，不动行格式与画面 prompt；`video_clip` / `video_oral` 以 `copy.md` 为准回填 `scenes[].narration`），
 plan 的 `script` / `narration` 逐字取它，保证 `copy.md` / `script.md` / plan 三处口播一致，不许只在 `script.md` 里过门。
 
 - 读 `topic.note` / `topic.angle`，在 `03-USER.md` 里确认受众和口吻（用户没写就用中性口吻，不自作主张加人设）。
@@ -201,12 +205,12 @@ plan 的 `script` / `narration` 逐字取它，保证 `copy.md` / `script.md` / 
 - `topic.note` 里有对标拆解的「可借」时，plan 必须写明借了哪条骨架、换掉了什么；没有可借就明说
   「从零起」。借的是骨架，字节不借 —— 判据见
   `../ops-benchmark-analysis/references/work-deconstruction.md` 第四节（视频）与第七节（图文）。
-  若 `topic.note` 指向 `ops/templates/video/VT-*.md`，做视频（`video_aigc` / `video_clip`）前先读该模板：
+  若 `topic.note` 指向 `ops/templates/video/VT-*.md`，做视频（`video_aigc` / `video_clip` / `video_oral`）前先读该模板：
   按槽位顺序、镜数区间、节奏与不变量规划，把变量槽换成这条选题的主题 / 产品 / 卖点 / 台词；
   在 `ops/assets/<assetId>/direction.md` 写明借了哪条模板、换了哪些变量、保留了哪些不变量。
   模板只借结构，不复制原片像素 / 音轨 / 字体 / 台词；格式与边界见
   `../ops-benchmark-analysis/references/video-template.md`。
-  **做同款**：按模板的 `同款配方`（画面段 / 画面来源 / 台词功能 / 对应镜号 / 实测节奏）准备 A 段（出镜口播）与 B 段（画外画面）。Sino 没有数字人出镜通道 —— 没有 `ops/materials/` 里人给的真实口播素材就把 A 段退成画外旁白，不生成数字人、不伪造真人出镜；B 段按画面来源走既有通道。先过预览硬门（见下文）再付费生成，流程见 `video-template.md` 第六节。
+  **做同款**：按模板的 `同款配方`（画面段 / 画面来源 / 台词功能 / 对应镜号 / 实测节奏）准备 A 段（出镜口播）与 B 段（画外画面）。`video_aigc` 没有数字人出镜通道 —— 没有 `ops/materials/` 里人给的真实口播素材就把 A 段退成画外旁白，不伪造真人实拍；`video_oral` 要出镜讲解人时：有真人口播视频直接用，没有就按 `references/oral-explainer.md` 用媒体中心生成单机位口播视频并写明 `hostSource: 'generated'`，不把它说成真人实拍。B 段按画面来源走既有通道。先过预览硬门（见下文）再付费生成，流程见 `video-template.md` 第六节。
   `状态：草稿` 的模板不直接开做，先拿给用户确认（无人值守不选草稿）；三栏表单、确认与「只改这一次 vs 存进模板」见 `../ops-benchmark-analysis/references/content-template.md`。
   若 `topic.note` 指向 `ops/templates/content/CT-*.md`（图文笔记 / 文章模板），先读模板按 `会照着做` 规划、按 `表单` 收集字段（缺必填且只能用户给的字段就按 `AskUserQuestion` 问，无人值守停 `draft`）；确认规则同上。
 - **做封面 / 首图前先检测账号封面骨架（硬闸）**：`hamuna ops list rule --json` 找 `name=自有封面骨架`、`source=manual`、`status=active`（账号级永久资产，**不看 `freshness`**），再确认 `ops/cover-system/spec.md` 与选题所需画幅的 `ops/cover-system/skeleton-<画幅>.png`（`wechat-mp` 还要 `skeleton-2.35x1.png` + `skeleton-1x1.png`）都存在。**任一缺失 = 没有默认封面骨架**：有人的会话立刻按 `../ops-direction/references/cover-skeleton.md` 的重新设计流程先请用户确认并存档，再回来做封面；无人值守轮次不能自己确认骨架 → 停在 `draft`，把「缺封面骨架」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，继续本轮其它活。检测通过后**所有封面设计都依照 `ops/cover-system/spec.md`**（唯一账号级视觉权威；`topic.formAspect` 与平台硬指标永远最高），在 `styleRationale` 写明遵循骨架的哪几项、本条只换了什么。
@@ -221,7 +225,7 @@ plan 的 `script` / `narration` 逐字取它，保证 `copy.md` / `script.md` / 
   真对比 / 事实纠正句写 `ops/deai-allow.txt` 豁免；soft 只是候选提醒（不毙稿、也不进 selfcheck 拦截），命中第一层套词才整句重写，不许为清零磨平口语（见 `references/ai-flavor-gate.md`「机械扫描（G165）」）。
   三闸结论都要落盘（`compliance.plan` + `selfCheck.plan`）
   并用 `selfcheck.mjs --stage plan` 校验通过（plan/ready 阶段会自动扫同目录 `copy.md`，hard 命中同样拦），才算「文字阶段自检过了」，plan 才可确认。
-- **付费形态在 plan 确认前先看余额**：`image_text` / `video_aigc` 先跑 `hamuna vc credits`；plan 确认就是这笔钱的确认（`05-OPS.md`），估算费用写进 `direction.md` 与 plan 摘要，不另设「生成前报人」确认闸。
+- **付费形态在 plan 确认前先看余额**：`image_text` / `video_aigc`（以及 `video_oral` 的 `hostSource: 'generated'`：口播视频按秒扣积分）先跑 `hamuna vc credits`；plan 确认就是这笔钱的确认（`05-OPS.md`），估算费用写进 `direction.md` 与 plan 摘要，不另设「生成前报人」确认闸。
 - **有人在的会话**：把 plan 摘要报给人，等确认后再开做（付费生成前仍过预览硬门，等人点头）。
 - **无人值守（仅 `settings.autoRun` 开着时）**：没有人回答确认。先按 `ops-pipeline` 的授权档位确认 `settings.autoRun` 为 `true` —— 只有这一档允许进制作；`autoRun` 没开时定时任务 / IM / 心跳属保守档，只能做低风险巡检和提醒（唯一例外是有人看着页面时发布到点素材），不要进制作、不要调付费生成。`autoRun` 开着时，脚本自审三道闸都
   过了就把 plan 视为已确认（`plan.json` 标 `"autoApproved": true`，依据哪几条写进 `autoApprovedBasis`，`confirmedAt` 留空），拼图 / 素材覆盖自检照做，
@@ -235,9 +239,9 @@ plan 的 `script` / `narration` 逐字取它，保证 `copy.md` / `script.md` / 
 
 ### 默认：千问网页版起草剧本 / 逐字口播稿（G174；不可访问才回退）
 
-**默认路径**：`video_aigc` 写剧本（交 `sino-scriptwriter` 前）和 `video_aigc` / `video_clip` 写逐字口播稿（交 `sino-copywriter` 前）都先走千问网页版；**千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）→ 先 fallback 豆包网页版（G178，同一份 brief 跑 `doubao-draft.mjs`，同 CLI 合同）**；豆包也不可访问才回退原 G167 链路直接写。它只产**起草原料**，不替代 G167：文案 / 剧本仍由两个专职 subagent 重写、写盘并过三道闸。`image_text` / `text_only` 默认不走千问（用户点名时仍可按 G172 可选方式写 brief 调用）。项目另内置千问 API provider，想走 API 直接配 provider，不走本脚本。默认模型 **`Qwen4`**，页面里没有 `Qwen4` 时自动兜底 **`Qwen3.8`**（显式 `--model` 不兜底）：打开页面后自动点选，两个都没选中退出 7（`--model-selector` 校准）。
+**默认路径**：`video_aigc` 写剧本（交 `sino-scriptwriter` 前）和 `video_aigc` / `video_clip` / `video_oral` 写逐字口播稿（交 `sino-copywriter` 前）都先走千问网页版；**千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）→ 先 fallback 豆包网页版（G178，同一份 brief 跑 `doubao-draft.mjs`，同 CLI 合同）**；豆包也不可访问才回退原 G167 链路直接写。它只产**起草原料**，不替代 G167：文案 / 剧本仍由两个专职 subagent 重写、写盘并过三道闸。`image_text` / `text_only` 默认不走千问（用户点名时仍可按 G172 可选方式写 brief 调用）。项目另内置千问 API provider，想走 API 直接配 provider，不走本脚本。默认模型 **`Qwen4`**，页面里没有 `Qwen4` 时自动兜底 **`Qwen3.8`**（显式 `--model` 不兜底）：打开页面后自动点选，两个都没选中退出 7（`--model-selector` 校准）。
 
-1. **主 Agent 写 brief（整合规范 + 本题事实）**：`ops/assets/<assetId>.qwen-brief-script.md`（剧本）/ `ops/assets/<assetId>.qwen-brief-oral.md`（逐字口播稿）。最前面贴 `references/qwen-writing-spec.md` 对应一节**原文**（G174 整合规范），后面接本题事实：选题 `title` / `angle` / 读者问题与 `topic.note` + 真实素材与事实要点 + FAB 主打卖点 1 + 辅助 2–3 + 平台与 `formAspect` + 目标时长 + 模板 `VT-*` 槽位（如有）+ `03-USER.md` 的语气 / 禁用词 / 格式硬要求；口播稿 brief 另贴对应 `script.md` 台词段或 `video_clip` 场景规划原文。用 Bash `cat` / node 拼文件，不把剧本 / 口播全文读回主上下文。**不贴全量规范**（`liveness.md` + `ai-flavor-gate.md` + studio 规范约 5 万字符，网页版输入框放不下）。
+1. **主 Agent 写 brief（整合规范 + 本题事实）**：`ops/assets/<assetId>.qwen-brief-script.md`（剧本）/ `ops/assets/<assetId>.qwen-brief-oral.md`（逐字口播稿）。最前面贴 `references/qwen-writing-spec.md` 对应一节**原文**（G174 整合规范），后面接本题事实：选题 `title` / `angle` / 读者问题与 `topic.note` + 真实素材与事实要点 + FAB 主打卖点 1 + 辅助 2–3 + 平台与 `formAspect` + 目标时长 + 模板 `VT-*` 槽位（如有）+ `03-USER.md` 的语气 / 禁用词 / 格式硬要求；口播稿 brief 另贴对应 `script.md` 台词段或 `video_clip` / `video_oral` 场景规划原文。用 Bash `cat` / node 拼文件，不把剧本 / 口播全文读回主上下文。**不贴全量规范**（`liveness.md` + `ai-flavor-gate.md` + studio 规范约 5 万字符，网页版输入框放不下）。
 2. **跑脚本**（需 App 运行 + 用户已在内置 webview 登录千问）：
    `node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file ops/assets/<assetId>.qwen-brief-script.md --out ops/assets/<assetId>.draft-qwen-script.md --session ops/assets/<assetId>.qwen-session-script.json --workspace ~/.hamuna/projects/sino`
    口播把文件名换成 `.qwen-brief-oral.md` / `.draft-qwen-oral.md` / `.qwen-session-oral.json`。
@@ -372,7 +376,7 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 
 ### Plan schema（v1）
 
-所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`image_text` / `video_aigc` / `video_clip` 必填，仅 `text_only` 可空）、`confirmedAt`（人确认时写入，未确认为空）、`autoApproved?`（无人值守自审通过时写 `true`；有人确认就不写）、`autoApprovedBasis?`（自审通过依据的条目名，`string[]`；仅 `autoApproved: true` 时填）、`compliance?`（合规关结论：`{ plan?: {verdict, checkedAt, rounds?}, publish?: {verdict, checkedAt, rounds?} }`；plan 确认前写 `plan`，发布前由 `ops-publish` 第 6 步写 `publish`，见 `references/compliance-gate.md`「结论落盘与校验（机器闸门）」）、`selfCheck?`（去 AI 味门 + 综合质量闸结论：`{ plan?: SelfCheckRecord, ready?: SelfCheckRecord }`，见上节「制作自检：三闸落盘」）、`steps`。
+所有 plan 共用 envelope：`version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`image_text` / `video_aigc` / `video_clip` / `video_oral` 必填，仅 `text_only` 可空）、`confirmedAt`（人确认时写入，未确认为空）、`autoApproved?`（无人值守自审通过时写 `true`；有人确认就不写）、`autoApprovedBasis?`（自审通过依据的条目名，`string[]`；仅 `autoApproved: true` 时填）、`compliance?`（合规关结论：`{ plan?: {verdict, checkedAt, rounds?}, publish?: {verdict, checkedAt, rounds?} }`；plan 确认前写 `plan`，发布前由 `ops-publish` 第 6 步写 `publish`，见 `references/compliance-gate.md`「结论落盘与校验（机器闸门）」）、`selfCheck?`（去 AI 味门 + 综合质量闸结论：`{ plan?: SelfCheckRecord, ready?: SelfCheckRecord }`，见上节「制作自检：三闸落盘」）、`steps`。
 
 各 `form` 的 `steps` 形状固定，内容自由发挥：
 
@@ -380,6 +384,7 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 - **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`body`（正文，逐字取自 `copy.md`）、`estimatedWordCount`、`cta`
 - **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?, materialRef?}`，≥1；`materialRef` 指向 `ops/materials/` 的产品 / 参考图原件，有产品实拍时必填）、`bgmMood?`、`estimatedDurationSec`
 - **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`styleRationale`（为什么选这个语法；用了卡再写为什么选它；启用研究配方必须写明实做卡为何都不行）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`estimatedDurationSec`
+- **`video_oral`**：`hostSource`（`'material'` 有真人口播视频 / `'generated'` 媒体中心生成单机位口播视频）、`script`（口播全文，逐字取自 `copy.md ## 口播`）、`scenes[]`（`{durationSec, onScreenText?, narration?, materialRef?}`，≥1；`narration` 顺序拼接与 `## 口播` 逐字一致）、`styleRationale`（为什么用这档画布 / 选了哪些场景）、`bgmMood?`、`estimatedDurationSec`
 
 `steps` 之外的字段不要加——下游渲染和检查只认这个 schema（envelope 与 `compliance` / `selfCheck` 是固定字段，不在 `steps` 里）。
 
@@ -473,6 +478,17 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
    映射；研究配方（38–55）不是实做档，做正式片优先选实做卡。
 6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。huashu-art-motion 不花积分；
    报找不到 ffmpeg 是 PATH 问题，**不要退化成媒体中心**。
+
+### `video_oral`
+
+**`video_oral` 是非商业的口播讲解：一个出镜讲解人 + 画布包装。** 完整做法（口播视频从哪来、怎么生成、命令、闸门、边界）见 `references/oral-explainer.md`；画布与渲染规则在随模板带的 `.claude/skills/wallstreet-explainer/`。
+
+1. **先判口播视频从哪来**：读 `ops/materials/`（按 `note` 判）找真人口播视频（单机位、不切、人出镜说话）。找得到 → `hostSource: 'material'`，直接用（不移动原件）。找不到 → `hostSource: 'generated'`，按 `copy.md ## 口播` 分段（每段 5–12 秒）用**媒体中心视频**生成同一主播单机位口播视频：同一段人物 / 服装 / 场景 / 机位描述逐字复用、台词原文写进 prompt、每段 `ffprobe` 确认有音轨（agnes 自带；seedance 显式 `generate_audio=true`）、`hamuna media concat` 拼 `ops/assets/<assetId>/host.mp4`、`host_asr_sensevoice.py` 核对台词（漏句 / 念错数字重生成那段再拼）。这一步花积分、走 `generation-channels.md` §三/§3.6/§3.7，生成前确认媒体中心已连 + `hamuna vc credits` 余额 + plan 已确认。生成前必须口播稿定稿。题材是带货 / 种草 / 品牌广告 / 短剧 → `form` 写成 `video_oral` 时**停下报人**（按题材是 `video_aigc`，不自己改形态）。
+2. **前置检查**：媒体运行时已下载（`$MEDIA_RUNTIME_HOME` / `$MEDIA_PYTHON` 非空）且 `.claude/skills/wallstreet-explainer/scripts/local.json::fonts_dir` 已配好；缺一个就停下报人，不 pip install / npm i / 私自下载字体，**不换回 `video_aigc` / `video_clip`**。
+3. **起草口播稿与镜头表（委派 `sino-copywriter` 写文字与分镜口播）**：主 Agent 备好 brief（第 1 步定的 `hostSource` 与真人口播视频路径、题材与要讲清的那笔账 / 机制、目标总时长 30–90 秒、画幅只认 envelope 的 `formAspect`——16:9 横屏 / 9:16 竖屏 `--vertical`、`VT-*` 模板路径及槽位要求（有模板时先读，按槽位骨架规划并在 `styleRationale` 写明借了哪条模板、换了哪些变量槽、保留了哪些不变量））。**委派前先按上文「默认：千问网页版起草」跑逐字口播稿起草原料**（brief 贴「逐字口播稿规范」原文 + 本题事实 + 场景规划；成功把 `ops/assets/<assetId>.draft-qwen-oral.md` 路径写进 brief；千问不可访问 → 先跑 `doubao-draft.mjs` fallback（G178），成功把 `ops/assets/<assetId>.draft-doubao-oral.md` 写进 brief；豆包也不可访问才按回退路径不传）。然后用 `Agent` 前台同步委派 `sino-copywriter`：按 `scenes[]` 每项 `durationSec` + `onScreenText` / `narration` 写口播并落盘（经 `copy.md` 定稿后写入 `plan.json` 的 `steps`：`hostSource` / `styleRationale` / `scenes` / `script` / `estimatedDurationSec`）。**口播稿定稿先于口播视频生成**。
+4. **过三道闸并写 plan**（`sino-copywriter` 子代理内闭环 + 主 Agent 脚本复核）：`sino-copywriter` 内部把 `scenes[]` 的口播写入 `copy.md` 的 `## 口播`，按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（`references/ai-flavor-gate.md` 第零层 → 陌生人视角 → 按 `liveness.md`「清单 A. 口播」重写口播 → 人话保真 → 自评五维与自审简报）→ 过质量闸（`quality-gate.md`），并跑 `deai-check.mjs`，保证 `scenes[].narration` 顺序拼接与 `## 口播` 逐字一致、`plan.script` 与 `## 口播` 逐字一致，落 `compliance.plan` / `selfCheck.plan`。**不过不许出片**，改到过为止（3 轮预算）。主 Agent 跑 `verify-copy-sync.mjs`、`content-guard.mjs`、`compliance-check.mjs --stage plan`、`selfcheck.mjs --stage plan` 核验，不过把 `problems` 发回 `sino-copywriter` 改，不在主上下文代写口播。
+5. **出片**：口播视频 + 口播稿交 wallstreet-explainer 真人口播模式（`references/oral-explainer.md` 第三节）：`new_film.mjs` → 按原片 fps 抽帧并登记 `counts.json` → `script.json`（`lines` 逐字取自 `## 口播`）→ `host_asr_sensevoice.py` + `host_timeline.py --asr`（对上 <80% 停下）→ 写 `film.js` → `render.mjs --check / --sheet / --video --h 720` → `sfx_synth.py` + `sfx.json` + `mix.py --check` → 1080p 只渲一次 `render.mjs --video --h 1080` + `mix.py` + ffmpeg mux。**`--check` 有错误不交付**；正式片不留 `kit/assets/ph/` 占位图；画幅从 `formAspect` 映射，时长 30–90 秒。
+6. **产物落 `ops/assets/<assetId>/final.mp4`**，`ffprobe` 核分辨率与 `formAspect`、时长与 `timeline.json` 一致；台账 `--video` 指向它。审阅副本拷到 `ops/assets/<assetId>/review/` 并中文命名（旧版加 `旧_`）。画布渲染本地零积分；生成口播视频（`hostSource: 'generated'`）花积分。报缺媒体运行时 / 字体 / Playwright / ASR 模型是环境问题，**不要退化成 `video_aigc` / `video_clip`**。
 
 ## 产物放哪
 
@@ -581,6 +597,7 @@ hamuna ops update topic --id <topicId> --status produced
   陌生人视角、`liveness.md` 活人感规则、人话保真都过；自审简报已给（无人值守写进轮次汇报）。分数结论写进 `selfCheck.ready.gates.aiFlavor`（必须当前这版刚评的）。
 - `node .claude/skills/ops-produce/references/selfcheck.mjs --stage ready --file ops/assets/<id>.plan.json` 退出码 0。
 - 画幅符合 `topic.formAspect`；时长 / 文件格式符合平台要求（拿不准就现场看发布页）。
+- `video_oral`：`final.mp4` 分辨率与 `formAspect` 一致、时长与 `timeline.json` 的 `duration` 一致；`render.mjs --check` 无错误、`--sheet` 自己看过、`host_timeline.py --asr` 对上 ≥80%、`host_asr_sensevoice.py` 核对口播逐句对得上；无 `kit/assets/ph/` 占位图；`hostSource: 'generated'` 时 plan / `direction.md` 写明 generated，不把生成口播说成真人实拍。
 - `prediction` 已写：一句话说明这条会怎样、凭什么，不是空话或事后才知道的结论。
 
 ## 不要做
@@ -589,7 +606,8 @@ hamuna ops update topic --id <topicId> --status produced
 - 不要漏写 `topic --status produced`。留在 `planned` 等于告诉主控「这条还没做」，下一轮会被重新派工。
 - 不要跳过 `form` / `formAspect` 门禁；也不要自己脑补默认画幅。
 - 不要跳过封面骨架检测：没骨架不自己定（有人请用户确认、无人值守停 `draft`），有骨架不偏离 `ops/cover-system/spec.md`。
-- 不要跳过 `ai-flavor-gate.md` 与 `liveness.md`（含视频两条分支）：没按活人感规则写并落 `copy.md`、没在当前稿上真自评五维分数的稿不许置 `ready`。
+- 不要跳过 `ai-flavor-gate.md` 与 `liveness.md`（含 `video_aigc` / `video_clip` / `video_oral` 三条视频分支）：没按活人感规则写并落 `copy.md`、没在当前稿上真自评五维分数的稿不许置 `ready`。
+- 不要把媒体中心生成的口播视频说成真人实拍，也不要用静音段 / `video_clip` 顶替 `video_oral` 的口播视频。
 - 不要在没确认 plan 的情况下开始产出成品（确认 = 有人点头，或 `autoRun` 下自审三道闸通过并标 `autoApproved`）。
 - 不要直接改 `ops/state.json`。所有字段变更走 `hamuna ops update asset`。
 - 不要为了"显得完整"虚构数据、截图、评论、播放量。

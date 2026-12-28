@@ -285,15 +285,18 @@ export function TopicForm({
 /**
  * 形态选项。顺序按「做出来的东西从重到轻」排：带画面的在前，纯文字在最后。
  *
- * 两个视频档的区别在**内容是不是商业内容**，不在素材：
+ * 三个视频档的区别在**画面从哪来**：
  * `video_aigc` 走媒体中心生成画面（带货 / 种草 / 广告 / 短剧，按秒计积分），
  * `video_clip` 走随 App 带的 huashu-art-motion 代码渲染（科普 / 原理 / 数据 / 档案剪辑，
- * 不花积分；有素材就满幅用素材，没有就纯渲染）。人按选题性质选，Agent 不替他换档。
+ * 不花积分；有素材就满幅用素材，没有就纯渲染），
+ * `video_oral` 走随模板带的 wallstreet-explainer 画布渲染（财经 / 科技口播讲解，
+ * 1–3 分钟，不花积分）。人按选题性质选，Agent 不替他换档。
  */
 const FORM_OPTIONS: readonly OpsContentForm[] = [
   'image_text',
   'video_aigc',
   'video_clip',
+  'video_oral',
   'text_only',
 ];
 
@@ -301,12 +304,13 @@ const FORM_OPTIONS: readonly OpsContentForm[] = [
  * 哪些形态要问画幅。
  *
  * 纯文字没有画面，问画幅就是废动作——多一个必答项就多一次无意义的选择。
- * 视频类两档都问：render.py 的 `--width/--height` 就是从这里映射的，猜错一次整支片子重出。
+ * 视频类三档都问：render.py / render.mjs 的宽高就是从这里映射的，猜错一次整支片子重出。
  */
 const FORM_NEEDS_ASPECT: readonly OpsContentForm[] = [
   'image_text',
   'video_aigc',
   'video_clip',
+  'video_oral',
 ];
 
 /**

@@ -42,7 +42,7 @@ ops/templates/video/<platform>-<workId>.md
 - 来源作品：<作品链接>
 - 采样时刻：<ISO> · 拆解包：ops/refs/<platform>-<workId>/VIDEO.md
 - 原片：<N>s · <M> 镜 · 平均 <X>s/镜 · 密度 <D> 镜/分钟
-- 推荐通道：<video_aigc | video_clip | 需人定（仅未授权时）>（按 production method 映射；授权前提见 05-OPS.md）
+- 推荐通道：<video_aigc | video_clip | video_oral | 需人定（仅未授权时）>（按 production method 映射；授权前提见 05-OPS.md）
 - 适用题材：<一句话，标「推断」如果来自结构而非 desc>
 - 不适用：<一句话，防止硬套>
 
@@ -90,6 +90,7 @@ ops/templates/video/<platform>-<workId>.md
 ## 复刻提示词骨架
 <video_aigc：逐槽位给可填空的 prompt 骨架，含主体 / 构图 / 光线 / 运动，不写原片具体品牌、人物、台词。>
 <或 video_clip：给出 onScreenText / narration 的槽位骨架与素材占位。>
+<或 video_oral：给出出镜讲解人画面段（`hostSource`：`material` 或 `generated`）+ 画布包装槽位（onScreenText / narration / 证据画面占位），做法见 `../../ops-produce/references/oral-explainer.md`。>
 
 ## 换皮边界与置信度
 - 只借：镜数、切点节奏、槽位功能顺序、构图关系、运镜模式、字幕版式描述。
@@ -114,14 +115,14 @@ Beav 的「做同款」是数字人出镜 A 段 + 画外画面 B 段，先给完
 Sino 按现有通道裁剪，不新开通道：
 
 1. **先读模板里的同款配方**，把变量槽换成这条选题的主题 / 产品 / 卖点 / 台词；配方缺「画面来源 / 实测节奏」就先回第五步补齐，不凭印象做。
-2. **A 段（出镜口播）**：Sino **没有数字人出镜通道**。只有 `ops/materials/` 里人给的真实口播素材才做真人口播段；没有就把 A 段退成画外旁白配 B 段画面 —— **不生成数字人、不伪造真人出镜、不拿生成画面冒充实拍**（第零层真实素材闸门）。走 `video_aigc` 还是 `video_clip` 按选题 `form` 与 `03-USER.md` 各平台内容形式倾向定（`05-OPS.md` 形态门）。
-3. **B 段（画外画面）**：按画面来源走既有通道 —— `video_aigc` 走 `script-writing-studio`，`video_clip` 走 `huashu-art-motion`；实拍 / 录屏 / 空镜只从 `ops/materials/` 取，缺了停下报人（无人值守停 `draft` 并写 memory 与轮次汇报）。不新开通道。
+2. **A 段（出镜口播）**：Sino **没有数字人出镜通道**（`video_aigc` / `video_clip`）。只有 `ops/materials/` 里人给的真实口播素材才做真人口播段；没有就把 A 段退成画外旁白配 B 段画面 —— **不生成数字人、不伪造真人出镜、不拿生成画面冒充实拍**（第零层真实素材闸门）。`video_oral` 例外：有真人口播视频直接用（`hostSource: 'material'`），没有就按 `oral-explainer.md` 用媒体中心生成单机位口播视频（`hostSource: 'generated'`，必须写明 generated，不称真人实拍）。走 `video_aigc` / `video_clip` / `video_oral` 按选题 `form` 与 `03-USER.md` 各平台内容形式倾向定（`05-OPS.md` 形态门）。
+3. **B 段（画外画面）**：按画面来源走既有通道 —— `video_aigc` 走 `script-writing-studio`，`video_clip` 走 `huashu-art-motion`，`video_oral` 走 `wallstreet-explainer`；实拍 / 录屏 / 空镜只从 `ops/materials/` 取，缺了停下报人（无人值守停 `draft` 并写 memory 与轮次汇报）。不新开通道。
 4. **预览确认（低清粗剪的等价物）**：Sino 没有视频剪辑器；用 `ops-produce` 的预览硬门 —— 先拼**分镜拼图**（有真实物料时加素材覆盖拼图），确认构图、节奏、主体一致性、A/B 段切点；人没点头不调付费生成（`autoRun` 下由自审三道闸代点头）。
 5. **成片**：放行后走 `ops-produce` 全流程（三道闸、plan、生成、QA），产物落 `ops/assets/<assetId>/`；不绕过 `ops-produce` 另做一套。
 
 ## 七、下游怎么消费
 
 - **`ops-topic`**：读 `ops/templates/video/*.md` 当选题输入；借某条骨架时，在选题 `--note` 写 `模板：VT-<platform>-<workId>（借用：<槽位 1–N / 节奏 / 钩子类型>）`。
-- **`ops-produce`**：`video_aigc` / `video_clip` 规划前读模板；在 `direction.md` 或 plan 的 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；按模板的 `同款配方` 准备 A/B 段，先过预览硬门（语义同第六节）。`状态：草稿` 的模板要先请用户确认（无人值守不选草稿）；`状态`、表单与「只改这一次 vs 存进模板」见 `content-template.md`。plan schema 不新增字段。
+- **`ops-produce`**：`video_aigc` / `video_clip` / `video_oral` 规划前读模板；在 `direction.md` 或 plan 的 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；按模板的 `同款配方` 准备 A/B 段，先过预览硬门（语义同第六节）。`状态：草稿` 的模板要先请用户确认（无人值守不选草稿）；`状态`、表单与「只改这一次 vs 存进模板」见 `content-template.md`。plan schema 不新增字段。
 - **不修改台账 schema**：模板不是新 kind，不写 `ops/state.json`，不建新集合。
 - **模板过期不用删**：它描述的是结构，不会像热度规律那样 30 天过期；但引用它时若平台 / 受众已变，要重新判断适用性。

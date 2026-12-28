@@ -125,7 +125,7 @@ hamuna ops update asset --id asset-1a2b3c4d \
 
 | 平台 id | 发布规范 | 形态 |
 |---|---|---|
-| `douyin` | `references/publish-douyin.md` | 只做视频（`video_aigc` / `video_clip`） |
+| `douyin` | `references/publish-douyin.md` | 只做视频（`video_aigc` / `video_clip` / `video_oral`） |
 | `xiaohongshu` | `references/publish-xiaohongshu.md` | 只做 `image_text` |
 | `kuaishou` | `references/publish-kuaishou.md` | 只做视频 |
 | `weixin-channels` | `references/publish-weixin-channels.md` | 只做视频 |
