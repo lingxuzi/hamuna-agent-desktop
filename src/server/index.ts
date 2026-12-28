@@ -10234,7 +10234,7 @@ description: >
       // Build the media runtime venv in the background. It is a one-time
       // 20–30s job; awaiting it here would push the ready signal that far out
       // on first launch, and the SDK only needs the env vars (which are
-      // resolved per session) when a film / dubbing is actually requested.
+      // resolved per session) when a film is actually requested.
       void ensureMediaRuntime().then((s) => {
         if (s.ok) {
           console.log(`[media] 运行时就绪（${s.reused ? '复用' : '新建'}）：${s.root}`);

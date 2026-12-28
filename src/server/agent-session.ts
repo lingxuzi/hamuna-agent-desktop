@@ -6057,7 +6057,7 @@ export function buildClaudeSessionEnv(
   // Future: may replace self-built sessionState tracking for more accurate turn boundary detection.
   env.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1';
 
-  // 媒体运行时定位（按需下载：Playwright + headless Chrome + Kokoro，
+  // 媒体运行时定位（按需下载：Playwright + headless Chrome + 语音识别，
   // 见 src/server/media/runtime.ts）。载荷**不含 Python**，venv 用 App 自带的建。
   //
   // 无条件设路径，不判存在：载荷由 sidecar 启动时的后台任务准备

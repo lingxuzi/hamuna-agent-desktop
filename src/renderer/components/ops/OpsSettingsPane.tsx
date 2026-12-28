@@ -68,19 +68,18 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
       return next;
     });
 
-  // 音色清单来自媒体运行时的 venv（`tts.py --list-voices` 的缓存），运行时没
-  // 下载时是空的 —— 这时把选择器压成禁用态并说明去哪儿装，而不是让用户对着
-  // 一个空下拉框猜。`apiPost` 是 TabProvider 里 memo 过的稳定引用，可作依赖。
+  // 音色清单来自 Edge TTS（在线拉取），拉取失败（如断网）时把选择器压成
+  // 禁用态并提示重试，而不是让用户对着一个空下拉框猜。`apiPost` 是 TabProvider
+  // 里 memo 过的稳定引用，可作依赖。
   //
   // **必须用 POST。** `/api/admin/*` 在 sidecar 里只挂 POST 分支（唯一例外是
   // `kb/*` 那组只读路由）；用 `apiGet` 打过来会 404，而 `.catch` 会把 404 当成
-  // 「运行时没装」—— 面板于是永远显示「内置语音还没就绪」，哪怕 venv 和音色清单
-  // 都在（2026-12-12 实测：POST 返回 54 个音色，GET 返回 Not Found）。
+  // 「音色列表获取失败」。
   //
   // **切回这个 Tab 时必须重查。** 设置页是另一个 Tab，而 Tab 切换只是把旧 Tab
-  // 藏起来（不卸载）；用户在这里看到「还没就绪」→ 去设置页下载媒体运行时 →
-  // 切回来，组件全程带着旧的 `voicesUnavailable=true`。只有把 `isActive` 纳入
-  // 依赖并在失活时跳过，回来才会重新拉一次并恢复正常态。
+  // 藏起来（不卸载）；用户在这里看到失败 → 网络恢复后切去别的 Tab 再切回来，
+  // 组件全程带着旧的 `voicesUnavailable=true`。只有把 `isActive` 纳入依赖并在
+  // 失活时跳过，回来才会重新拉一次并恢复正常态。
   const [voices, setVoices] = useState<TtsVoice[]>([]);
   const [voicesUnavailable, setVoicesUnavailable] = useState(false);
   const apiPost = tabApi?.apiPost;

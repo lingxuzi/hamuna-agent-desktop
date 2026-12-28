@@ -23,10 +23,10 @@ const SCRIPT = resolve(process.cwd(), 'scripts/package_media_runtime.mjs');
 /** 一个能过 `assertPayload()` 的最小载荷。真载荷 500MB，这里只关心判定。 */
 async function makePayload(root: string): Promise<string> {
   const payload = join(root, 'src-tauri', 'resources', 'media');
-  for (const dir of ['wheels', 'node_modules', 'kokoro', 'asr', 'chromium_headless_shell-1234']) {
+  for (const dir of ['wheels', 'node_modules', 'asr', 'chromium_headless_shell-1234']) {
     await mkdir(join(payload, dir), { recursive: true });
   }
-  for (const file of ['tts.py', 'asr.py', 'asr/model.int8.onnx', 'asr/tokens.txt', 'manifest.json']) {
+  for (const file of ['asr.py', 'asr/model.int8.onnx', 'asr/tokens.txt', 'manifest.json']) {
     await writeFile(join(payload, file), `fixture:${file}\n`);
   }
   return payload;

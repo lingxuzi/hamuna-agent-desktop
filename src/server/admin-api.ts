@@ -1087,7 +1087,7 @@ export async function handleVisionReadme(): Promise<AdminResponse> {
  *
  * 为什么需要这个端点：下载/解包由 Rust 完成，而 venv 构建在 Node。用户点完
  * 「下载」时 sidecar 早就在跑了，启动时那次 `ensureMediaRuntime()` 已经错过 ——
- * 不给触发口就只能让用户重启 App 才能出片 / 配音。
+ * 不给触发口就只能让用户重启 App 才能出片 / 语音识别。
  */
 export async function handleMediaRuntimeEnsure(): Promise<AdminResponse> {
   const { ensureMediaRuntime } = await import('./media/runtime');

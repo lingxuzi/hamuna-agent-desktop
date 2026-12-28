@@ -1,6 +1,6 @@
 //! 媒体运行时的按需下载 / 校验 / 解包。
 //!
-//! 载荷（wheels / chromium / playwright-core / Kokoro 模型）不随安装包分发 ——
+//! 载荷（wheels / chromium / playwright-core / SenseVoice 模型）不随安装包分发 ——
 //! 塞进 `bundle.resources` 会让 Windows 安装器超过 2GB（`makensis` 是 32 位进程，
 //! mmap 输出文件时直接 `internal compiler error #12345`）。首次使用时从 R2 下载到
 //! `~/.hamuna/runtimes/media/<version>/`。

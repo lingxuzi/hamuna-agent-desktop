@@ -1,15 +1,14 @@
 /**
  * 媒体运行时的使用侧（Node）。
  *
- * 载荷（wheels / chromium / playwright-core / Kokoro 模型）不随安装包分发
+ * 载荷（wheels / chromium / playwright-core / SenseVoice 模型）不随安装包分发
  * —— 会撞 Windows NSIS 的 2GB 墙。由 Rust（`media_runtime.rs`）下载并原子发布到
- * `~/.hamuna/runtimes/media/<version>/`，这里只做三件事：
+ * `~/.hamuna/runtimes/media/<version>/`，这里只做两件事：
  *
  * 1. 解析载荷根：本地开发时 `Resources/media/` 存在就直接用
  *    （`npm run media:prepare` 产出的那份），否则取下载目录下的当前版本。
  * 2. 用 **App 自带的 Python**（不是载荷里的）在载荷内建 venv（`<payload>/.venv`），
  *    离线装 wheel。
- * 3. 建完 venv 后导出音色清单 `voices.json`（前端 / CLI 都读它）。
  *
  * **没有拷贝、没有 symlink**：载荷本来就落在用户可写目录，直接原地使用。
  *
@@ -59,8 +58,7 @@ export function getBundledMediaDir(): string | null {
   // **目录存在 ≠ 载荷在**。开发态的 `src-tauri/resources/media` 里只有
   // `.gitkeep`（打包前 prepare 才写 manifest），`getBundledResourcePath` 却会
   // 因为它存在而返回它 —— 于是 `getMediaRuntimeRoot()` 拿到一个空目录，
-  // `~/.hamuna/runtimes/media/<version>` 里已下载的载荷被完全忽略，
-  // 运营面板的音色下拉永远空着（2026-12-11 实测）。
+  // `~/.hamuna/runtimes/media/<version>` 里已下载的载荷被完全忽略（2026-12-11 实测）。
   // 只认带 manifest.json 的目录，否则回落到下载目录。
   return dir && existsSync(join(dir, 'manifest.json')) ? dir : null;
 }
@@ -81,7 +79,6 @@ export type MediaRuntimeStatus =
     python: string;
     venvPython: string;
     chrome: string;
-    ttsScript: string;
     reused: boolean;
   }
   | { ok: false; stage: string; error: string };
@@ -220,7 +217,7 @@ export function bundledChromeExe(root: string): string | null {
 }
 
 /**
- * 校验载荷 → （必要时）在载荷内建 venv → 导出音色清单。
+ * 校验载荷 → （必要时）在载荷内建 venv。
  *
  * 幂等：venv 解释器在 + stamp 与载荷 manifest 的 requirements 一致即直接返回。
  * 失败时返回具体阶段名，调用方据此告诉用户「哪一步没成」。
@@ -238,12 +235,8 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
   }
 
   const chromeExe = bundledChromeExe(root);
-  const ttsScript = join(root, 'tts.py');
   if (!chromeExe) {
     return { ok: false, stage: 'chromium', error: '运行时 headless Chrome 缺失' };
-  }
-  if (!existsSync(ttsScript)) {
-    return { ok: false, stage: 'payload', error: '运行时缺少 tts.py' };
   }
   if (!existsSync(join(root, ASR_SCRIPT)) || !existsSync(join(root, ASR_DIR, ASR_MODEL))) {
     return { ok: false, stage: 'payload', error: '运行时缺少语音识别载荷（asr.py / 模型）' };
@@ -252,7 +245,6 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
   const venvDir = join(root, '.venv');
   const venvPython = venvPythonExe(venvDir);
   const stampPath = join(root, '.venv.json');
-  const voicesPath = join(root, 'voices.json');
 
   // 判据只含真正决定 venv 内容的两个量：载荷版本 + 配方。
   // **不比对解释器路径**：venv 自带解释器副本，App 升级换了个 3.12.x 不影响已建好的 venv。
@@ -265,7 +257,7 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
   };
 
   const upToDate = (): boolean => {
-    if (!existsSync(venvPython) || !existsSync(voicesPath)) return false;
+    if (!existsSync(venvPython)) return false;
     const stamp = readStamp();
     return stamp?.version === manifest.version
       && JSON.stringify(stamp?.requirements) === JSON.stringify(manifest.requirements);
@@ -277,7 +269,6 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
     python: readStamp()?.basePythonCommand ?? venvPython,
     venvPython,
     chrome: chromeExe,
-    ttsScript,
     reused,
   });
 
@@ -303,7 +294,7 @@ export async function ensureMediaRuntime(): Promise<MediaRuntimeStatus> {
         if (upToDate()) return ready(true);
         const base = await resolveBasePython();
         if ('error' in base) return { ok: false, stage: 'python', error: base.error };
-        return buildVenv(root, manifest, base, chromeExe, ttsScript, venvDir, stampPath, voicesPath);
+        return buildVenv(root, manifest, base, chromeExe, venvDir, stampPath);
       },
     );
   } catch (err) {
@@ -373,15 +364,12 @@ async function buildVenv(
   manifest: MediaManifest,
   base: BasePython,
   chromeExe: string,
-  ttsScript: string,
   venvDir: string,
   stampPath: string,
-  voicesPath: string,
 ): Promise<MediaRuntimeStatus> {
   try {
     rmSync(venvDir, { recursive: true, force: true });
     rmSync(stampPath, { force: true });
-    rmSync(voicesPath, { force: true });
   } catch (err) {
     return { ok: false, stage: 'venv', error: err instanceof Error ? err.message : String(err) };
   }
@@ -403,18 +391,6 @@ async function buildVenv(
     return { ok: false, stage: 'pip', error: `安装 Python 依赖失败：${pip.stderr.slice(-800) || `退出码 ${pip.code}`}` };
   }
 
-  // 音色清单必须由装了依赖的解释器导出：`import kokoro_onnx` 在这一步之前必然失败。
-  const voices = await runCaptured(venvPython, [ttsScript, '--list-voices']);
-  if (voices.code !== 0) {
-    return { ok: false, stage: 'voices', error: `导出音色清单失败：${voices.stderr.slice(-800) || `退出码 ${voices.code}`}` };
-  }
-  try {
-    JSON.parse(voices.stdout);
-    writeFileSync(voicesPath, voices.stdout + '\n');
-  } catch {
-    return { ok: false, stage: 'voices', error: `音色清单不是合法 JSON：${voices.stdout.slice(0, 200)}` };
-  }
-
   try {
     writeFileSync(
       stampPath,
@@ -434,38 +410,15 @@ async function buildVenv(
     python: [base.command, ...base.prefixArgs].join(' '),
     venvPython,
     chrome: chromeExe,
-    ttsScript,
     reused: false,
-  };
-}
-
-/**
- * 已就绪的运行时路径（不建 venv，只读）。TTS / 渲染调用方用它拿解释器。
- * 未安装或 venv 还没建好时返回 null —— 调用方转成「去设置页下载」。
- */
-export function getReadyMediaRuntime(): {
-  root: string; venvPython: string; ttsScript: string; voicesPath: string; chrome: string | null;
-} | null {
-  const root = getMediaRuntimeRoot();
-  if (!root) return null;
-  const venvPython = venvPythonExe(join(root, '.venv'));
-  const ttsScript = join(root, 'tts.py');
-  if (!existsSync(venvPython) || !existsSync(ttsScript)) return null;
-  return {
-    root,
-    venvPython,
-    ttsScript,
-    voicesPath: join(root, 'voices.json'),
-    chrome: bundledChromeExe(root),
   };
 }
 
 /**
  * 已就绪的语音识别路径（不建 venv，只读）。
  *
- * 与 TTS 分开判断：TTS 可用不代表 ASR 载荷在 —— 老版本载荷里根本没有
- * `asr.py` / 模型，拿同一个 `getReadyMediaRuntime()` 会把「没装 ASR」说成
- * 「没装运行时」。
+ * 单独按 ASR 文件存在性判断而不是只看 venv：老版本载荷里根本不含
+ * `asr.py` / 模型，venv 建好了也不代表 ASR 可用。
  */
 export function getReadyAsrRuntime(): {
   root: string; venvPython: string; asrScript: string; modelDir: string;
@@ -479,46 +432,4 @@ export function getReadyAsrRuntime(): {
     return null;
   }
   return { root, venvPython, asrScript, modelDir };
-}
-
-/** 音色清单（`tts.py --list-voices` 的产物）。没装运行时返回空数组。 */
-export function listMediaVoices(): { id: string; label: string; lang: string }[] {
-  const paths = getReadyMediaRuntime();
-  if (!paths) return [];
-  try {
-    return JSON.parse(readFileSync(paths.voicesPath, 'utf8')) as { id: string; label: string; lang: string }[];
-  } catch {
-    return [];
-  }
-}
-
-/**
- * 本地配音（Kokoro）。子进程跑 `tts.py`，产出 wav。
- *
- * 超时按「每 100 字 60s」估：CPU 上 1x 实时量级，短句通常几秒；给够余量，
- * 但卡死必须能失败（同 `cancellableFetch` 的纪律）。
- */
-export async function synthesizeKokoro(input: {
-  text: string;
-  voice: string;
-  output: string;
-}): Promise<{ output: string; durationSeconds: number | null }> {
-  const paths = getReadyMediaRuntime();
-  if (!paths) throw new Error('媒体运行时尚未就绪，请到 设置 → 媒体运行时 下载');
-  const timeoutMs = 60_000 + Math.ceil(input.text.length / 100) * 60_000;
-  const run = await runCaptured(
-    paths.venvPython,
-    [paths.ttsScript, '--text', input.text, '--voice', input.voice, '--out', input.output],
-    { timeoutMs },
-  );
-  if (run.code !== 0) {
-    throw new Error(`配音失败：${run.stderr.slice(-800) || `退出码 ${run.code}`}`);
-  }
-  let durationSeconds: number | null = null;
-  try {
-    durationSeconds = (JSON.parse(run.stdout) as { durationSeconds?: number }).durationSeconds ?? null;
-  } catch {
-    // tts.py 正常会回一行 JSON；解析不出来不影响产物已经写盘。
-  }
-  return { output: input.output, durationSeconds };
 }
