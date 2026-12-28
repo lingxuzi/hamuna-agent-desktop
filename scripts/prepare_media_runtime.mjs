@@ -194,7 +194,8 @@ const tmpRoot = path.join(mediaDir, '.build-tmp');
 rmSync(tmpRoot, { recursive: true, force: true });
 mkdirSync(tmpRoot, { recursive: true });
 // 目标目录整体重建 —— 半截的 payload 比没有更危险（运行时 manifest 会误判）。
-for (const d of ['wheels', 'chromium', 'node_modules', 'asr']) {
+// kokoro 是已下线配音的旧版载荷目录，保留在清理列表里防止残留被打进新包。
+for (const d of ['wheels', 'chromium', 'node_modules', 'kokoro', 'asr']) {
   rmSync(path.join(mediaDir, d), { recursive: true, force: true });
 }
 // 浏览器目录带 revision，名字不固定；连同旧的剥层布局 `chromium/` 一起清掉。
