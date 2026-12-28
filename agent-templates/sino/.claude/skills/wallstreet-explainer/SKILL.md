@@ -220,7 +220,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
   `$MEDIA_PYTHON scripts/host_timeline.py <口播视频> <片子目录>/script.json <片子目录>/timeline.json --asr <片子目录>/asr.json`
   （`--asr` 文件格式与该脚本输出一致；`host_timeline.py` 打印「对上 N%」低于 80% 就说明 `script.json` 与口播不一致，停下核对，不许硬渲）。
 - **字体**：`new_film.mjs` 需要 `scripts/local.json::fonts_dir` 指向本机字体目录（Bebas Neue / 阿里妈妈数黑体 / MiSans / Montserrat）。没有该配置或缺字体时排出来是系统字体、画风不对 → 停下报人；不要把字体塞进工作区或私自下载。
-- **`matte.py` / `cut_img.py`**（逐帧抠像 / 抠图）需要 onnxruntime 与模型，媒体运行时默认没有 → 缺依赖就停下报人，或把镜头表排成不需要抠像的样子（`host` 的 `swap` / `items` 不是抠像；抠像只用于「把当事人或道具抠出来挂在背景上」）。
+- **`matte.py` / `cut_img.py`**（逐帧抠像 / 抠图）需要 `onnxruntime` 与模型文件 `~/.rembg/models/<名>/<名>.onnx`，默认环境没有 → 没配好前**不要排 `host` 的 `swap` 与 `items`**（`host.js` 里 `swap` 要 `box.json`、`items` 会把照片叠在原片上而需要抠像层把头发压回前面）；不需要抠像的是 `scene:'host'` 全屏（含 `zoom`）与 `host:'pip'` / `host:'window'`。
 - **`gen_prop.sh`** 消耗本机 codex 生图额度、**`footage.py get`** 下载外部素材：先得到用户许可，无人值守轮次停 `draft` 报人。
 - **上游 `examples/` 的 `*.gif` 与 `kit/gallery/` 未随模板分发**（体积原因）；`kit/README.md` / `kit/VERTICAL.md` 里指向它们的图片链接会失效，看 `examples/*/film*.js` 与 `kit/demo*/` 的写法即可。
 - **Sino 对接**：`video_oral` 的完整流程、闸门与产物落点看 `../ops-produce/references/oral-explainer.md`（本 skill 只管画布与渲染，不管台账、plan、合规关）。

@@ -1208,6 +1208,14 @@ describe('sino 方法论文件的出处', () => {
     expect(oral).toContain('hamuna media concat');
     expect(oral).toContain('host_timeline.py');
     expect(oral).toContain('mix.py');
+    // 口播必须建在合适场景里，不能是模型默认的白底影棚；头肩两侧留空给画布挂东西
+    expect(oral).toContain('场景锚点');
+    expect(oral).toContain('纯白背景');
+    expect(oral).toContain('头肩两侧');
+    expect(oral).toContain('首帧');
+    expect(skill).toContain('场景锚点');
+    expect(skill).toContain('首帧');
+    expect(channels).toContain('场景锚点');
 
     const forms = readFileSync(
       join(process.cwd(), 'src/renderer/components/ops/OpsForms.tsx'),
