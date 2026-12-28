@@ -68,7 +68,7 @@ describe('冷启动向导', () => {
     renderWizard();
 
     await waitFor(() =>
-      expect(document.querySelectorAll('.ops-acc-card')).toHaveLength(7),
+      expect(document.querySelectorAll('.ops-acc-row')).toHaveLength(7),
     );
     expect(document.querySelector('.ops-wiz textarea')).toBeNull();
     expect(screen.queryByRole('button', { name: '下一步' })).toBeNull();

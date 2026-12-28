@@ -482,6 +482,11 @@
   grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
 }
+/* 账号页是全高工作台：左栏花名册、右栏详情卡各自滚动。 */
+.ops-body[data-ops-pane='accounts'] {
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+}
 /* 向导例外：它是三步表单，需要整块画布（步骤条贴底、按钮区贴底）。 */
 .ops-body[data-ops-pane='wizard'] {
   grid-template-columns: minmax(0, 1fr);
@@ -2668,63 +2673,21 @@
    方向」这条流水线，账号是这台机器在这个工作区上的另一件东西。顶栏一个
    「账号」按钮切过去，胶囊行让位给「返回」。 */
 
-/* 一个平台一张卡。宽面板铺多列，窄面板自动退回单列 —— 卡片自己撑着高度，
-   不用给行高定死。 */
-.ops-acc-grid {
-  display: grid;
-  /* `min(320px, 100%)`：窄到装不下 320px 时轨道跟着容器缩，不会把卡片顶出
-     面板。 */
-  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
-  gap: var(--ops-page-gap);
-}
-
-/* 账号页不是「一张卡里排若干行」，而是「若干张卡平铺在页面上」——
-   外层的卡壳去掉（border 也要去掉，否则尾部皮肤规则会把它画成框中框），
-   标题直接落在页面背景上，卡片各自浮起。 */
+/* 账号页 = 左栏花名册 + 右栏账号详情台。外层卡壳去掉（border 也要去掉，
+   否则尾部皮肤规则会把它画成框中框），两块各自起卡。 */
 .ops-body[data-ops-pane='accounts'] .ops-c-acc {
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
+  flex: 1;
+  min-height: 0;
 }
 
 .ops-body[data-ops-pane='accounts'] .ops-c-acc > .ops-card-head {
   border-bottom: 0;
   padding-bottom: 0;
   margin-bottom: var(--ops-head-gap);
-}
-
-.ops-acc-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: var(--ops-card-pad-y) var(--ops-card-pad-x);
-  border: 1px solid var(--line);
-  border-radius: var(--theme-radius-md);
-  background: var(--paper-elevated);
-  box-shadow: none;
-}
-
-/* 平台色块 32px（`.ops-lg` 默认尺寸）：卡片头那一行除了它还有名字 + 状态，
-   32px 是能同时装下「小红书」三个字的最小档。 */
-.ops-acc-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.ops-acc-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 20px;
-}
-.ops-acc-head b {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ops-acc-scope {
@@ -2739,291 +2702,595 @@
   color: var(--ink-muted);
 }
 
-/* ── 设置视图 ───────────────────────────────────────
-   按功能组分块（自动化 / 数据来源 / 产出），组内是开关行 + 子块刻度。
-   分组的原因不是好看：新功能只往对应的组里加一块，不和已有控件挤成一条
-   清单。组与组之间用发丝线分隔，读起来还是一张设置页，不是一堆卡片。 */
-.ops-settings-group + .ops-settings-group {
-  /* 收起后只剩一行标题：上下留白收一半，否则一份全是收起的清单会散成
-     五段各自孤零零的标题。 */
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+.ops-acc-b {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 14px;
 }
-.ops-settings-group[data-open='false'] + .ops-settings-group {
-  margin-top: 8px;
-  padding-top: 8px;
+
+/* ── 左栏花名册 ───────────────────────────────────────────── */
+.ops-acc-list {
+  width: 292px;
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-lg);
+  box-shadow: var(--ops-shadow);
+  overflow: hidden;
 }
-/* 组标题是折叠把手：整行可点，右侧一个箭头。箭头在开时朝上、收时朝下，
-   所以收起/展开不用换图标，只转 180°。 */
-.ops-settings-group-head {
+.ops-acc-seg {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  margin: 10px 12px 8px;
+  padding: 4px;
+  border-radius: var(--theme-radius-md);
+  background: var(--paper-inset);
+}
+.ops-acc-seg-btn {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--theme-radius-full);
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background var(--ops-dur) var(--ops-ease), color var(--ops-dur) var(--ops-ease);
+}
+.ops-acc-seg-btn:hover {
+  color: var(--ink);
+}
+.ops-acc-seg-btn[data-on] {
+  background: var(--paper-elevated);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+.ops-acc-seg-btn:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+.ops-acc-items {
+  flex: 1;
+  min-height: 0;
+  padding: 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+}
+.ops-acc-row {
+  flex: none;
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 0;
+  gap: 10px;
+  height: 58px;
+  padding: 0 10px;
   border: 0;
-  background: none;
+  border-radius: var(--theme-radius-md);
+  background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
-}
-.ops-settings-group-head h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--ink);
-}
-.ops-settings-group-head:hover h3 {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-}
-.ops-settings-group-head:focus-visible {
-  outline: 2px solid var(--focus-border);
-  outline-offset: 2px;
-  border-radius: var(--theme-radius-sm);
-}
-/* 同一组标题与箭头一起转，箭头本身不单独过渡，避免两段动画错位。 */
-.ops-settings-chevron {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: var(--ink-muted);
-  transform: rotate(-90deg);
-  transition: transform var(--ops-dur) var(--ops-ease);
-}
-.ops-settings-group[data-open='true'] .ops-settings-chevron {
-  transform: rotate(0deg);
-}
-.ops-settings-group-hint {
-  margin: 2px 0 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-.ops-settings-group-body {
-  margin-top: 8px;
-}
-/* 整组不生效（运行时没就绪）时压暗：仍要能读，才能知道去哪儿修。 */
-.ops-settings-group-body[data-enabled='false'] {
-  opacity: 0.45;
-}
-.ops-settings-group-foot {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-/* 组内子块：比组标题低一级，再低一级是字段标签。 */
-.ops-settings-sub {
-  margin-top: 12px;
-}
-.ops-settings-sub[data-enabled='false'] {
-  opacity: 0.45;
-}
-.ops-settings-sub h4 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--ink-muted);
-}
-.ops-settings-sub small {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-.ops-settings-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 0;
-  /* 设计稿 `.set-row`（mt.css:455）的分隔线挂在行底、最后一行没有。
-     原来用 `+ .ops-settings-row { border-top }` 加 `gap:2px`：四条行多出 3 条
-     border（首行也有一条）+ 6px 间隙，整卡高 7px，下面的刻度块整体下移。 */
-  border-bottom: 1px solid var(--line);
-}
-/* 最后一行**保留**底线：设计稿 `.set-row:last-child` 的目标是「整个表单的
-   最后一行」，而我们的清单后面还跟着「评论采集范围」块，它同样需要一条分隔。
-   照抄 `:last-child` 会少一条线，整卡矮 1px。 */
-.ops-settings-row .t {
-  min-width: 0;
-  flex: 1;
-}
-.ops-settings-row .t strong {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--ink);
-}
-.ops-settings-row .t small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--ink-muted);
-}
-
-/* 「这一份还是全局默认」：一条浅底提示，夹在说明与清单之间。
-   与 `.ops-form-hint` 分开是因为它要占满一行并且有底色 —— 它是一个状态，
-   不是一句注解。 */
-.ops-settings-inherited {
-  margin: 0 0 10px;
-  padding: 8px 12px;
-  border-radius: var(--theme-radius-md);
-  background: var(--ops-inset);
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-/* 开关：40×22 的胶囊，开着用 good，关着用 line-strong。
-   开着为什么是绿不是 accent：开关的「开」是一个通过/放行语义，绿在整页里
-   只有一个含义；accent 在这页还兼着主按钮与激活态，混用会让「这是当前选中项」
-   和「这个开关是开的」看起来是同一种状态。 */
-.ops-switch {
-  position: relative;
-  flex: none;
-  /* 38×22 + 18px 拇指：设计稿 `.switch`（mt.css:459）的 iOS 比例。
-     40×22 配 16px 拇指时，开态右边只剩 5px 空档，看起来像没滑到底。 */
-  width: 38px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--theme-radius-full);
-  background: var(--line-strong);
-  cursor: pointer;
   transition: background var(--ops-dur) var(--ops-ease);
 }
-.ops-switch.is-on {
-  background: var(--ops-good);
+.ops-acc-row:hover {
+  background: var(--ops-inset);
 }
-.ops-switch:focus-visible {
-  outline: 2px solid var(--focus-border);
-  outline-offset: 2px;
+.ops-acc-row[data-on] {
+  background: var(--accent-bg);
 }
-.ops-switch .thumb {
+.ops-acc-row[data-on]::before {
+  content: '';
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--toggle-thumb);
-  /* 浅绿轨道上的白圆点没有边缘就会糊成一片，靠一道细影把它「抬」起来。 */
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  transition: transform var(--ops-dur) var(--ops-ease);
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
 }
-.ops-switch.is-on .thumb {
-  transform: translateX(16px);
+.ops-acc-row:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+.ops-acc-row-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ops-acc-row-name,
+.ops-acc-row-sub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-acc-row-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.ops-acc-row-sub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.ops-acc-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.ops-acc-dot.good {
+  background: var(--success);
+}
+.ops-acc-dot.bad {
+  background: var(--error);
+}
+.ops-acc-dot.mut {
+  background: var(--ink-subtle);
+  opacity: 0.55;
+}
+.ops-acc-wx {
+  flex: none;
+  margin: 6px 10px 10px;
+  padding: 10px 12px;
+  border-radius: var(--theme-radius-md);
+  background: var(--paper-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ops-acc-wx-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+/* 小号平台色块：两字徽标，26px 才装得下且不溢出。 */
+.ops-acc-wx-lg {
+  --ops-lg-size: 26px;
+  padding: 0;
+  font-size: 12px;
+}
+.ops-acc-wx-tag {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-cool);
+  white-space: nowrap;
+}
+.ops-acc-wx p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
 
-/* 三个刻度一排：三者是同一次采集的三个参数，竖着排会让人以为要分三次设。
-   加「窗口天数」后四个，窄屏两列（见文件末尾 520 断点）。 */
-.ops-settings-scan-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* ── 右栏详情台 ───────────────────────────────────────────── */
+.ops-acc-detail {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
-/* 音色下拉 + 试听按钮一行：下拉吃掉剩余宽度，按钮定宽。
-   `.ops-act.sm` 是 28px 高的一组控件，与下拉同高才不显得错位。 */
-.ops-settings-voice-row {
+.ops-acc-hero {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  min-width: 0;
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-lg);
+  box-shadow: var(--ops-shadow);
+}
+.ops-acc-hero-txt {
+  flex: 1;
+  min-width: 0;
+}
+.ops-acc-hero-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ops-acc-hero-name h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 备注名：就地可改。有边框的输入框才认得出能写。 */
+.ops-acc-alias {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: 28px;
+  margin-top: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  transition: border-color var(--ops-dur) var(--ops-ease);
+}
+.ops-acc-alias::placeholder {
+  color: var(--ink-muted);
+}
+.ops-acc-alias:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+}
+.ops-acc-hero-meta {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-align: right;
+}
+.ops-acc-hero-acts {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.ops-settings-voice-row > :first-child {
+
+/* 开工默认面板 / 登录卡：同一个卡壳，吃满右栏余高、内容多了自己滚。 */
+.ops-acc-panel,
+.ops-acc-login {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-lg);
+  box-shadow: var(--ops-shadow);
+  overflow: hidden;
+}
+.ops-acc-login {
+  overflow: auto;
+}
+.ops-acc-panel-head {
+  flex: none;
+  height: 52px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+.ops-acc-panel-head b {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ops-acc-tag {
+  padding: 2px 8px;
+  border-radius: var(--theme-radius-full);
+  background: var(--accent-cool-bg);
+  color: var(--accent-cool);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.ops-acc-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ops-acc-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ops-acc-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+/* 六张形态卡一排：每个字都短，84px 起就排得下。复用 `.ops-choice-item`
+   的选中深底 / 圆角 / 焦点环，只换内部排列和高度。 */
+.ops-acc-forms {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}
+.ops-acc-form {
+  height: 96px;
+  padding: 4px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  gap: 2px;
+}
+.ops-acc-form .ops-form-preview {
+  width: 100%;
+  height: 52px;
+  max-height: 52px;
+  margin-bottom: 0;
+}
+.ops-acc-form strong {
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-acc-form[data-active] strong {
+  color: var(--ops-dark-text);
+  font-weight: 600;
+}
+/* 平台不做的形态：虚线框 + 压淡线稿，仍是可读文字，不靠整卡透明度。 */
+.ops-acc-form[data-unsupported] {
+  opacity: 1;
+  border-style: dashed;
+  background: transparent;
+  cursor: not-allowed;
+}
+.ops-acc-form[data-unsupported]:hover {
+  border-color: var(--line);
+}
+.ops-acc-form[data-unsupported] .ops-form-preview {
+  opacity: 0.3;
+  color: var(--ink-muted);
+}
+.ops-acc-form[data-unsupported] strong {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.ops-acc-fields {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+}
+.ops-acc-num .ops-input {
+  width: 132px;
+  height: 34px;
+  padding: 0 12px;
+  border-color: var(--line-strong);
+  border-radius: var(--theme-radius-md);
+  background: var(--paper-elevated);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ops-acc-hint {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.ops-acc-preview {
+  margin-top: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--theme-radius-md);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ops-acc-preview-h {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.ops-acc-preview-h span {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.ops-acc-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ops-acc-step {
+  min-width: 0;
+  min-height: 54px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--theme-radius-sm);
+  background: var(--paper-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ops-acc-step small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.ops-acc-step b {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ops-acc-step b.auto {
+  color: var(--accent-cool);
+}
+.ops-acc-step b.manual {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.ops-acc-savebar {
+  flex: none;
+  min-height: 58px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line-subtle);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ops-acc-savebar p {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+/* 保存条里的两颗按钮同高 36px（并排控件必须等高）。 */
+.ops-acc-savebar .ops-acc-act {
+  height: 36px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.ops-acc-savebar .ops-acc-act:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 未登录态：登录主卡。 */
+.ops-acc-banner {
+  flex: none;
+  margin: 16px 16px 0;
+  padding: 12px 16px;
+  border-radius: var(--theme-radius-md);
+  background: var(--error-bg);
+  color: var(--error);
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ops-acc-login-hero {
+  flex: none;
+  padding: 22px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  border-bottom: 1px solid var(--line-subtle);
+  background: linear-gradient(120deg, var(--accent-bg), transparent 70%);
+}
+.ops-acc-login-txt {
   flex: 1;
   min-width: 0;
 }
-.ops-settings-voice-row .ops-act.sm {
-  flex: none;
-  white-space: nowrap;
-}
-/* 线索说法是 textarea：不跟单行刻度一起压到 36px 高。 */
-.ops-settings-scan-grid textarea.ops-input {
-  height: auto;
-  padding: 8px 12px;
-  resize: vertical;
-}
-/* 线索说法是多行文本：占满一行，不然 140px 里只能看到三个字。 */
-.ops-settings-scan-wide {
-  grid-column: 1 / -1;
-}
-/* 刻度是单行数字框：36px 高 + 左右 12px 内边距（设计稿 `.inp`）。
-   `.ops-input` 的 8px/10px 是给多行文本框用的，单行框按它排会高 2px、
-   字贴着边框。 */
-.ops-settings-scan-grid .ops-input {
-  height: 36px;
-  padding: 0 12px;
-  /* 设计稿 `.inp` 没写行高，继承 1.5 → 14px 字落 21px；`.ops-input` 的 1.4
-     是给多行文本框的。描边同理用 `--line2` 对应的 `--line-strong`。 */
+.ops-acc-login-txt h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
   line-height: 1.5;
-  border-color: var(--line-strong);
-  background: var(--paper-elevated);
-}
-
-
-/* 账号名：就地可改。有边框的输入框而不是「看起来像文字」的无边框——
-   这一格里唯一的可写内容就是账号名，给它一个框才认得出能改。 */
-.ops-acc-input {
-  display: block;
-  width: 100%;
-  height: 28px;
-  margin-top: 8px;
-  padding: 0 10px;
-  /* 设计稿 `.inp` 用 `--line2`（.16），App 主题里对应 `--line-strong`（.18）。
-     写 `--line`（.10）会让输入框在卡片上淡到看不出边界。 */
-  border: 1px solid var(--line-strong);
-  /* 设计稿 `.inp` 用中号圆角（10px），小号只降高度不降圆角 ——
-     6px 的账号名框比同页的卡片圆角小一整档，像另一个系统的控件。 */
-  border-radius: var(--theme-radius-md);
-  background: var(--paper-elevated);
   color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 12px;
-  /* 设计稿 `.inp` / `.inp.sm` 只改字号，行高继承 1.5。写 1 会让输入框里的
-     字贴着中线，比同排的账号名（21px 行盒）低半格。 */
-  line-height: 1.5;
-  transition: border-color var(--ops-dur) var(--ops-ease);
+  overflow-wrap: anywhere;
 }
-.ops-acc-input::placeholder {
+.ops-acc-login-txt p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--ink-muted);
 }
-.ops-acc-input:hover {
-  border-color: var(--line-strong);
+.ops-acc-login-hero > .ops-acc-act[data-size='lg'] {
+  height: 40px;
+  padding: 0 22px;
+  font-size: 14px;
 }
-.ops-acc-input:focus-visible {
-  outline: none;
-  border-color: var(--accent);
+.ops-acc-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px;
 }
-
-.ops-acc-foot {
+.ops-acc-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.ops-acc-tip-ic {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--theme-radius-sm);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.ops-acc-locked {
+  margin-top: auto;
+  padding: 14px 22px;
+  border-top: 1px dashed var(--line-strong);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-}
-.ops-acc-time {
-  font-size: 12px;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--ink-muted);
-  white-space: nowrap;
 }
-/* 设置 + 登录两颗胶囊并排：同一高度（.ops-acc-act 自身 28px），不溢出卡。 */
-.ops-acc-acts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
+
+@media (max-width: 720px) {
+  .ops-acc-b {
+    flex-direction: column;
+  }
+  .ops-acc-list {
+    width: auto;
+    max-height: 280px;
+  }
+  .ops-acc-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* 28px 胶囊底按钮，与线索页的删除按钮同档。 */

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,15 +95,24 @@ async function openAccounts() {
   return user;
 }
 
+/** 左栏花名册点一行，右栏详情台切到这个平台。 */
+async function selectPlatform(user: ReturnType<typeof userEvent.setup>, id: string) {
+  const row = document.querySelector(`.ops-acc-row[data-p="${id}"]`);
+  expect(row).toBeTruthy();
+  await user.click(row as HTMLElement);
+}
+
 /**
  * 点「重新登录」，走过确认框，等接管视图挂上。
  *
  * 重新登录必须确认 —— 那一步会真的把人登出，且视频号 / 公众号共用的
  * cookie 会让兄弟平台一起掉线。
  */
-async function relogin(user: ReturnType<typeof userEvent.setup>, index = 0) {
-  await user.click((await screen.findAllByRole('button', { name: '重新登录' }))[index] as HTMLElement);
-  await user.click(await screen.findByRole('button', { name: '退出并重新登录' }));
+async function relogin(user: ReturnType<typeof userEvent.setup>) {
+  // 详情台顶部那颗「重新登录」是选中平台唯一的入口。
+  await user.click(await screen.findByRole('button', { name: '重新登录' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: '退出并重新登录' }));
   await waitFor(() => expect(mocks.browserProps).toBeTruthy());
   // 接管视图要等原生 webview 建起来才开始清 cookie —— 真实面板在这一刻回调。
   // 清完还会重开登录页，那之后探针才允许判登录。
@@ -130,20 +139,22 @@ describe('OpsPanel 账号视图', () => {
     expect((await screen.findAllByText('账号')).length).toBeGreaterThan(1);
     // 七个平台永远都在 —— 没账号不等于没这个平台。
     // 角标与平台名都是平台名（「抖音」的角标就是「抖音」），按卡里的平台名取。
-    const names = Array.from(document.querySelectorAll('.ops-acc-head b')).map(
+    const names = Array.from(document.querySelectorAll('.ops-acc-row-name')).map(
       (el) => el.textContent,
     );
     expect(names).toEqual(['小红书', '抖音', '快手', '微信视频号', 'B站', '知乎', '微信公众号']);
     // 登录态按台账里的记录显示，不是一律「未登录」：小红书已登录、
     // 抖音已失效、其余五个还没记录过。
     //
-    // 状态胶囊复用通用 `.ops-chip`，色相由修饰类给出（good/crit/mut）。
-    // 断言修饰类而不是写死颜色：颜色归 DESIGN.md 管，这里只钉语义。
-    const cards = Array.from(document.querySelectorAll('.ops-acc-card'));
-    expect(cards).toHaveLength(7);
-    expect(cards[0]?.querySelector('.ops-chip')?.className).toContain('good');
-    expect(cards[1]?.querySelector('.ops-chip')?.className).toContain('crit');
-    expect(cards[2]?.querySelector('.ops-chip')?.className).toContain('mut');
+    // 花名册行尾是状态圆点，色相由修饰类给出（good/bad/mut）；
+    // 选中平台的详情台头部复用通用 `.ops-chip`。断言修饰类而不是写死颜色：
+    // 颜色归 DESIGN.md 管，这里只钉语义。
+    const rows = Array.from(document.querySelectorAll('.ops-acc-row'));
+    expect(rows).toHaveLength(7);
+    expect(rows[0]?.querySelector('.ops-acc-dot')?.className).toContain('good');
+    expect(rows[1]?.querySelector('.ops-acc-dot')?.className).toContain('bad');
+    expect(rows[2]?.querySelector('.ops-acc-dot')?.className).toContain('mut');
+    expect(document.querySelector('.ops-acc-hero .ops-chip')?.className).toContain('good');
     expect(screen.getByText('已登录')).toBeInTheDocument();
     expect(screen.getByText('已失效')).toBeInTheDocument();
     expect(screen.getAllByText('未登录')).toHaveLength(5);
@@ -155,7 +166,7 @@ describe('OpsPanel 账号视图', () => {
     // 字牌曾经是账号卡私有的 `.ops-thumb`：同一个平台在轮次卡里是彩色方块、
     // 在账号卡里是灰方块，读的人认不出是同一个平台。现在统一复用 `.ops-lg`
     // （样式由 `data-p` 给品牌色），这条断言钉住的是「不许再长出私有字牌」。
-    const thumbs = Array.from(document.querySelectorAll('.ops-acc-card .ops-lg'));
+    const thumbs = Array.from(document.querySelectorAll('.ops-acc-row .ops-lg'));
     expect(thumbs).toHaveLength(7);
     expect(thumbs.map((el) => el.getAttribute('data-p'))).toEqual([
       'xiaohongshu',
@@ -181,11 +192,15 @@ describe('OpsPanel 账号视图', () => {
   it('改账号名写回这个工作区的台账', async () => {
     const user = await openAccounts();
 
-    const inputs = screen.getAllByPlaceholderText('＋ 账号名');
-    // 第一张卡是台账里已有名字的小红书，第二张是还没起名字的抖音。
-    expect((inputs[0] as HTMLInputElement).value).toBe('露营装备小王');
-    await user.clear(inputs[1] as HTMLElement);
-    await user.type(inputs[1] as HTMLElement, '露营装备小李');
+    // 详情台只渲染选中平台一个备注名输入框：默认停在第一个已登录的小红书。
+    const input = screen.getByPlaceholderText('添加备注名（如：门店主号）');
+    expect((input as HTMLInputElement).value).toBe('露营装备小王');
+
+    // 切到还没起名字的抖音再改。
+    await selectPlatform(user, 'douyin');
+    const douyinInput = screen.getByPlaceholderText('添加备注名（如：门店主号）');
+    expect((douyinInput as HTMLInputElement).value).toBe('');
+    await user.type(douyinInput, '露营装备小李');
     await user.tab();
 
     await waitFor(() => {
@@ -235,7 +250,7 @@ describe('OpsPanel 账号视图', () => {
   it('重新登录先确认，不点确认就不清 cookie', async () => {
     const user = await openAccounts();
 
-    await user.click((await screen.findAllByRole('button', { name: '重新登录' }))[0] as HTMLElement);
+    await user.click(await screen.findByRole('button', { name: '重新登录' }));
     // 风险要说在前头：两个平台共用 cookie 时还要点名受牵连的那个。
     expect(await screen.findByText(/已保存的登录状态/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '取消' }));
@@ -310,8 +325,9 @@ describe('OpsPanel 账号视图', () => {
     });
 
     const user = await openAccounts();
-    // 第 4 张卡是视频号。
-    await relogin(user, 3);
+    // 花名册里选到视频号，再在详情台重新登录。
+    await selectPlatform(user, 'weixin-channels');
+    await relogin(user);
 
     await waitFor(() => {
       expect(upsertCallsFor('wechat-mp').some((item) => item.loginState === 'expired')).toBe(true);
@@ -321,29 +337,26 @@ describe('OpsPanel 账号视图', () => {
     expect(upsertCallsFor('xiaohongshu')).toHaveLength(0);
   });
 
-  it('只有登录完的平台有「设置」，且按所选形态显隐设置项并写回台账', async () => {
+  it('只有登录完的平台内联展开开工默认，且按所选形态显隐设置项并写回台账', async () => {
     mocks.invoke.mockImplementation(async (command: string) => {
       if (command === 'cmd_ops_upsert') return { state: stateWithAccounts(), id: 'acc-xiaohongshu' };
       return stateWithAccounts();
     });
     const user = await openAccounts();
 
-    // 小红书登录成功 → 有设置；抖音 expired 与未登录平台都没有。
-    const settingsButtons = await screen.findAllByRole('button', { name: '设置' });
-    expect(settingsButtons).toHaveLength(1);
-
-    await user.click(settingsButtons[0] as HTMLElement);
-    const dialog = await screen.findByRole('dialog');
-    // 五档 form 各带一张版式示意图。
-    expect(document.querySelectorAll('.ops-form [data-form-preview]')).toHaveLength(5);
-    expect(dialog).toHaveTextContent('小红书');
+    // 默认选中登录成功的小红书 → 右栏直接内联展开开工默认（不弹对话框）。
+    expect(await screen.findByText('开工默认')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // 五档 form 各带一张版式示意图（「不预设」只有线稿，不带 data-form-preview）。
+    expect(document.querySelectorAll('.ops-acc-panel [data-form-preview]')).toHaveLength(5);
+    expect(document.querySelector('.ops-acc-detail')).toHaveTextContent('小红书');
 
     // 小红书只做图文：视频 / 纯文字不可选；先切一个不预设验证显隐，再切回图文。
-    await user.click(screen.getByRole('radio', { name: /不预设/ }));
+    await user.click(screen.getByRole('radio', { name: '不预设' }));
     expect(screen.queryByText(/默认配图张数/)).toBeNull();
     expect(screen.queryByText('默认画幅')).toBeNull();
 
-    await user.click(screen.getByRole('radio', { name: /^图文/ }));
+    await user.click(screen.getByRole('radio', { name: '图文' }));
     expect(screen.getByText(/默认配图张数/)).toBeInTheDocument();
     expect(screen.queryByText(/默认时长/)).toBeNull();
     expect(screen.queryByText(/默认正文字数/)).toBeNull();
@@ -355,7 +368,7 @@ describe('OpsPanel 账号视图', () => {
     await user.type(input, '6');
     await user.tab();
 
-    await user.click(screen.getByRole('button', { name: '保存' }));
+    await user.click(screen.getByRole('button', { name: '保存默认' }));
     await waitFor(() =>
       expect(upsertCallsFor('xiaohongshu').some((item) => item.defaultMaxImages === 6)).toBe(true),
     );
@@ -364,7 +377,13 @@ describe('OpsPanel 账号视图', () => {
     expect(saved.defaultAspect).toBe('1:1');
     expect(saved.defaultDurationSec).toBeNull();
     expect(saved.defaultWordCount).toBeNull();
-    expect(dialog).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // 没登录的平台不出现开工默认，只给登录指引。
+    await selectPlatform(user, 'douyin');
+    expect(screen.queryByRole('button', { name: '保存默认' })).toBeNull();
+    expect(screen.getByText('登录已失效，继续发布会在最后一步撞登录墙。')).toBeInTheDocument();
+    expect(screen.getByText('登录完成后可设置')).toBeInTheDocument();
   });
 
   it('切换视频 / 纯文字时显隐时长与字数，保存时不相关的默认项传 null 清掉', async () => {
@@ -391,13 +410,10 @@ describe('OpsPanel 账号视图', () => {
       return withDouyinSuccess;
     });
     const user = await openAccounts();
-    const settings = await screen.findAllByRole('button', { name: '设置' });
-    expect(settings).toHaveLength(3);
 
-    // 第二张设置是抖音。
-    await user.click(settings[1] as HTMLElement);
-    await screen.findByRole('dialog');
-    await user.click(screen.getByRole('radio', { name: /视频 · 口播讲解/ }));
+    // 花名册选到抖音：登录成功的平台在详情台内联展开默认编辑器。
+    await selectPlatform(user, 'douyin');
+    await user.click(await screen.findByRole('radio', { name: '口播讲解' }));
     expect(screen.getByText('默认时长（秒）')).toBeInTheDocument();
     expect(screen.getByText('默认画幅')).toBeInTheDocument();
     expect(screen.queryByText(/默认配图张数/)).toBeNull();
@@ -406,7 +422,7 @@ describe('OpsPanel 账号视图', () => {
     await user.type(screen.getByPlaceholderText('—'), '45');
     await user.tab();
 
-    await user.click(screen.getByRole('button', { name: '保存' }));
+    await user.click(screen.getByRole('button', { name: '保存默认' }));
     await waitFor(() =>
       expect(upsertCallsFor('douyin').some((item) => item.defaultDurationSec === 45)).toBe(true),
     );

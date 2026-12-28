@@ -4,12 +4,15 @@ import { invoke } from '@tauri-apps/api/core';
 
 import {
   SOCIAL_PLATFORMS,
+  getSocialPlatform,
+  loginCookieGroup,
   needsSelectorProbe,
   resolveLoginState,
   type SocialPlatformDefinition,
   type SocialPlatformId,
 } from '../../../shared/socialPlatforms';
 import type { OpsAccount, OpsLoginState } from '../../../shared/ops';
+import { AccountDefaultsPanel } from './AccountDefaultsForm';
 import { fullDate, platformLabel } from './opsFormat';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
 import { useToastOptional } from '@/components/Toast';
@@ -37,31 +40,89 @@ const LOGIN_TONE: Record<OpsLoginState, string> = {
 
 /* ── 账号清单 ─────────────────────────────────────────── */
 
+/** 共用微信登录的两个平台：左栏底部提示用。 */
+const WX_PAIR: readonly SocialPlatformId[] = ['weixin-channels', 'wechat-mp'];
+
+const DOT_TONE: Record<OpsLoginState, string> = {
+  success: 'good',
+  expired: 'bad',
+  unknown: 'mut',
+};
+
+type AccFilter = 'all' | 'ready' | 'todo';
+
+/** 登录卡里的提示图标（盾牌 / 链接 / 时钟 / 警示），全走 currentColor。 */
+function AccIcon({ name }: { name: 'shield' | 'link' | 'clock' | 'alert' }) {
+  const common = {
+    width: 14,
+    height: 14,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.8,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  };
+  if (name === 'shield') {
+    return (
+      <svg {...common}>
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </svg>
+    );
+  }
+  if (name === 'link') {
+    return (
+      <svg {...common}>
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+    );
+  }
+  if (name === 'clock') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common} width={16} height={16}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v4M12 16h.01" />
+    </svg>
+  );
+}
+
 export interface OpsAccountsProps {
   /** 工作区路径。账号台账就落在这个工作区里。 */
   workspace: string;
   /** 台账里的账号记录（可能一个都没有 —— 还没起过名、没登录过）。 */
   accounts: OpsAccount[];
-  /** 点「去登录」：父组件切到登录接管视图。 */
+  /** 点「去登录 / 重新登录」：父组件切到登录接管视图（或先弹确认）。 */
   onLogin: (platform: SocialPlatformId) => void;
-  /** 点「设置」：父组件开这个平台的开工默认表单。只有登录完的卡给这个入口；
-   *  冷启动登录向导只管登录，不传就没有设置按钮。 */
-  onSettings?: (platform: SocialPlatformId) => void;
+  /** 已登录的平台在详情台里内联展开「开工默认」编辑器。冷启动登录向导
+   *  只管登录，不传就只有登录面板。 */
+  showDefaults?: boolean;
 }
 
 /**
- * 工作区账号清单。
+ * 工作区账号页：左栏花名册 + 右栏账号详情台。
  *
- * **一个平台一张卡**，七个平台永远都在 —— 没账号不等于没这个平台，卡本身就是
- * 「这个工作区要不要管这个平台」的入口。
+ * 七个平台永远都在 —— 没账号不等于没这个平台，花名册本身就是「这个工作区
+ * 要不要管这个平台」的入口。选中一个平台，右边看它的登录态、备注名和开工
+ * 默认（登录完的平台），没登录就只看登录指引。
  *
  * 登录态是**缓存的确认**，不是实时状态：真正的权威是浏览器 cookie（每个工作区
  * 一套 profile，见 `src-tauri/src/browser_profile.rs`）。所以这里写的是
  * 「上次确认已登录」，不是一个保证。
  */
-export function OpsAccounts({ workspace, accounts, onLogin, onSettings }: OpsAccountsProps) {
+export function OpsAccounts({ workspace, accounts, onLogin, showDefaults = false }: OpsAccountsProps) {
   const { t, i18n } = useTranslation('chat');
   const toast = useToastOptional();
+  const [filter, setFilter] = useState<AccFilter>('all');
+  const [selectedId, setSelectedId] = useState<SocialPlatformId | null>(null);
 
   const byPlatform = useMemo(() => {
     const map = new Map<SocialPlatformId, OpsAccount>();
@@ -74,6 +135,23 @@ export function OpsAccounts({ workspace, accounts, onLogin, onSettings }: OpsAcc
     [accounts],
   );
 
+  const stateOf = (id: SocialPlatformId): OpsLoginState =>
+    byPlatform.get(id)?.loginState ?? 'unknown';
+
+  // 默认停在第一个已登录平台（右侧直接是有内容的详情台），全都没登录就停第一个。
+  const selected =
+    SOCIAL_PLATFORMS.find((p) => p.id === selectedId) ??
+    SOCIAL_PLATFORMS.find((p) => stateOf(p.id) === 'success') ??
+    SOCIAL_PLATFORMS[0];
+  const selectedAccount = byPlatform.get(selected.id);
+  const state: OpsLoginState = selectedAccount?.loginState ?? 'unknown';
+
+  const visible = SOCIAL_PLATFORMS.filter((platform) => {
+    if (filter === 'all') return true;
+    const ok = stateOf(platform.id) === 'success';
+    return filter === 'ready' ? ok : !ok;
+  });
+
   const writeDisplayName = useCallback(
     async (platform: SocialPlatformId, displayName: string) => {
       try {
@@ -85,6 +163,21 @@ export function OpsAccounts({ workspace, accounts, onLogin, onSettings }: OpsAcc
     [workspace, toast, t],
   );
 
+  const segCount = (key: AccFilter) =>
+    key === 'all'
+      ? SOCIAL_PLATFORMS.length
+      : key === 'ready'
+        ? signedIn
+        : SOCIAL_PLATFORMS.length - signedIn;
+  const segLabel: Record<AccFilter, string> = {
+    all: t('ops.account.segAll', { n: segCount('all') }),
+    ready: t('ops.account.segReady', { n: segCount('ready') }),
+    todo: t('ops.account.segTodo', { n: segCount('todo') }),
+  };
+
+  const selectedName = platformLabel(t, selected.id);
+  const sharedLogin = loginCookieGroup(getSocialPlatform(selected.id)).siblings.length > 0;
+
   return (
     <section className="ops-card ops-c-acc">
       <div className="ops-card-head">
@@ -94,74 +187,210 @@ export function OpsAccounts({ workspace, accounts, onLogin, onSettings }: OpsAcc
           {t('ops.account.summary', { logged: signedIn, total: SOCIAL_PLATFORMS.length })}
         </span>
       </div>
-      <p className="ops-acc-scope">{t('ops.account.scopeHint')}</p>
 
-      <div className="ops-acc-grid">
-        {SOCIAL_PLATFORMS.map((platform) => {
-          const account = byPlatform.get(platform.id);
-          const state: OpsLoginState = account?.loginState ?? 'unknown';
-          return (
-            <article className="ops-acc-card" key={platform.id}>
-              {/* 平台色块在左、内容在右：与卡片列表里的 `.ops-lg` 同一枚组件，
-                  同一个平台在面板任何位置都是同一个颜色方块。 */}
-              <span className="ops-lg" data-p={platform.id} data-size="lg" aria-hidden="true">
-                {platform.badge}
+      <div className="ops-acc-b">
+        <aside className="ops-acc-list">
+          <div className="ops-acc-seg" role="group" aria-label={t('ops.account.title')}>
+            {(['all', 'ready', 'todo'] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className="ops-acc-seg-btn"
+                data-on={filter === key ? '' : undefined}
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
+                {segLabel[key]}
+              </button>
+            ))}
+          </div>
+
+          <div className="ops-acc-items">
+            {visible.map((platform) => {
+              const account = byPlatform.get(platform.id);
+              const rowState: OpsLoginState = account?.loginState ?? 'unknown';
+              const name = platformLabel(t, platform.id);
+              const sub = account?.displayName?.trim() || t(`ops.account.status.${rowState}`);
+              return (
+                <button
+                  key={platform.id}
+                  type="button"
+                  className="ops-acc-row"
+                  data-p={platform.id}
+                  data-on={selected.id === platform.id ? '' : undefined}
+                  aria-current={selected.id === platform.id ? 'true' : undefined}
+                  onClick={() => setSelectedId(platform.id)}
+                >
+                  {/* 平台色块：与卡片列表里的 `.ops-lg` 同一枚组件，同一平台在
+                      面板任何位置都是同一个颜色方块。 */}
+                  <span className="ops-lg" data-p={platform.id} aria-hidden="true">
+                    {platform.badge}
+                  </span>
+                  <span className="ops-acc-row-txt">
+                    <span className="ops-acc-row-name">{name}</span>
+                    <span className="ops-acc-row-sub">{sub}</span>
+                  </span>
+                  <span className={`ops-acc-dot ${DOT_TONE[rowState]}`} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="ops-acc-wx">
+            <div className="ops-acc-wx-top">
+              {WX_PAIR.map((id) => {
+                const p = getSocialPlatform(id);
+                return (
+                  <span
+                    key={id}
+                    className="ops-lg ops-acc-wx-lg"
+                    data-p={id}
+                    aria-hidden="true"
+                  >
+                    {p.badge}
+                  </span>
+                );
+              })}
+              <span className="ops-acc-wx-tag">
+                <AccIcon name="link" />
+                {t('ops.account.wxShared')}
               </span>
+            </div>
+            <p>{t('ops.account.wxNote')}</p>
+          </div>
+        </aside>
 
-              <div className="ops-acc-body">
-                <div className="ops-acc-head">
-                  <b>{platformLabel(t, platform.id)}</b>
-                  <span className={`ops-chip ${LOGIN_TONE[state]}`}>
-                    {t(`ops.account.status.${state}`)}
-                  </span>
-                </div>
-
-                <input
-                  className="ops-acc-input"
-                  placeholder={t('ops.account.namePlaceholder')}
-                  defaultValue={account?.displayName ?? ''}
-                  aria-label={t('ops.account.nameLabel', {
-                    platform: platformLabel(t, platform.id),
-                  })}
-                  onBlur={(e) => {
-                    const next = e.target.value.trim();
-                    if (next === (account?.displayName ?? '')) return;
-                    void writeDisplayName(platform.id, next);
-                  }}
-                />
-
-                <div className="ops-acc-foot">
-                  <span className="ops-acc-time">
-                    {account?.lastCheckedAt
-                      ? t('ops.account.lastChecked', {
-                          date: fullDate(account.lastCheckedAt, i18n.language),
-                        })
-                      : ''}
-                  </span>
-                  <span className="ops-acc-acts">
-                    {state === 'success' && onSettings && (
-                      <button
-                        type="button"
-                        className="ops-acc-act"
-                        onClick={() => onSettings(platform.id)}
-                      >
-                        {t('ops.account.settings')}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="ops-acc-act"
-                      data-tone={state === 'unknown' ? 'solid' : undefined}
-                      onClick={() => onLogin(platform.id)}
-                    >
-                      {state === 'unknown' ? t('ops.account.login') : t('ops.account.relogin')}
-                    </button>
-                  </span>
-                </div>
+        <section className="ops-acc-detail">
+          <header className="ops-acc-hero">
+            <span
+              className="ops-lg"
+              data-p={selected.id}
+              data-size="lg"
+              aria-hidden="true"
+            >
+              {selected.badge}
+            </span>
+            <div className="ops-acc-hero-txt">
+              <div className="ops-acc-hero-name">
+                <h2>{selectedName}</h2>
+                <span className={`ops-chip ${LOGIN_TONE[state]}`}>
+                  {t(`ops.account.status.${state}`)}
+                </span>
               </div>
-            </article>
-          );
-        })}
+              <input
+                key={selected.id}
+                className="ops-acc-alias"
+                placeholder={t('ops.account.aliasPlaceholder')}
+                defaultValue={selectedAccount?.displayName ?? ''}
+                aria-label={t('ops.account.nameLabel', { platform: selectedName })}
+                onBlur={(e) => {
+                  const next = e.target.value.trim();
+                  if (next === (selectedAccount?.displayName ?? '')) return;
+                  void writeDisplayName(selected.id, next);
+                }}
+              />
+            </div>
+            <div className="ops-acc-hero-meta">
+              <span>
+                {selectedAccount?.lastCheckedAt
+                  ? t('ops.account.lastChecked', {
+                      date: fullDate(selectedAccount.lastCheckedAt, i18n.language),
+                    })
+                  : t('ops.account.neverChecked')}
+              </span>
+              <span>{t('ops.account.scopeHint')}</span>
+            </div>
+            {state !== 'unknown' && (
+              <div className="ops-acc-hero-acts">
+                <button
+                  type="button"
+                  className="ops-acc-act"
+                  onClick={() => onLogin(selected.id)}
+                >
+                  {t('ops.account.relogin')}
+                </button>
+              </div>
+            )}
+          </header>
+
+          {state === 'success' ? (
+            showDefaults && (
+              <AccountDefaultsPanel
+                key={selected.id}
+                workspace={workspace}
+                platform={selected.id}
+                account={selectedAccount}
+              />
+            )
+          ) : (
+            <div className="ops-acc-login">
+              {state === 'expired' && (
+                <div className="ops-acc-banner" role="status">
+                  <AccIcon name="alert" />
+                  <span>{t('ops.account.expiredBanner')}</span>
+                </div>
+              )}
+              <div className="ops-acc-login-hero">
+                <span
+                  className="ops-lg"
+                  data-p={selected.id}
+                  data-size="lg"
+                  aria-hidden="true"
+                >
+                  {selected.badge}
+                </span>
+                <div className="ops-acc-login-txt">
+                  <h3>
+                    {state === 'expired'
+                      ? t('ops.account.reloginHeroTitle', { platform: selectedName })
+                      : t('ops.account.loginHeroTitle', { platform: selectedName })}
+                  </h3>
+                  <p>{t('ops.account.loginHeroHint')}</p>
+                </div>
+                <button
+                  type="button"
+                  className="ops-acc-act"
+                  data-tone="solid"
+                  data-size="lg"
+                  onClick={() => onLogin(selected.id)}
+                >
+                  {state === 'expired'
+                    ? t('ops.account.reloginConfirm')
+                    : t('ops.account.login')}
+                </button>
+              </div>
+              <div className="ops-acc-tips">
+                <div className="ops-acc-tip">
+                  <span className="ops-acc-tip-ic">
+                    <AccIcon name="shield" />
+                  </span>
+                  <span>{t('ops.account.tipIsolated')}</span>
+                </div>
+                {sharedLogin ? (
+                  <div className="ops-acc-tip">
+                    <span className="ops-acc-tip-ic">
+                      <AccIcon name="link" />
+                    </span>
+                    <span>{t('ops.account.tipWxShared')}</span>
+                  </div>
+                ) : (
+                  <div className="ops-acc-tip">
+                    <span className="ops-acc-tip-ic">
+                      <AccIcon name="clock" />
+                    </span>
+                    <span>{t('ops.account.tipDefaults')}</span>
+                  </div>
+                )}
+              </div>
+              {showDefaults && (
+                <div className="ops-acc-locked">
+                  <span>{t('ops.account.lockedTitle')}</span>
+                  <span>{t('ops.account.lockedHint')}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );

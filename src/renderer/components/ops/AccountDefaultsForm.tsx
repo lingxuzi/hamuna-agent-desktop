@@ -1,4 +1,4 @@
-// 一个平台「开工预填默认」的对话框（G184）。
+// 一个平台「开工预填默认」的内联面板（G184）。
 //
 // 用户原话：「运营panel账号页登录完的平台可以进入设置，包括比例，默认类型，
 // 时长（如果是视频），最大图片数量（如果是图文），字数（如果是纯文字）」。
@@ -8,6 +8,7 @@
 //
 // 只在登录完（`loginState === 'success'`）才给入口：没登录的号谈不上
 // 「这个号习惯发什么」。表单按所选形态显隐对应项，不相关的项不占地方。
+// 放在账号详情台里内联渲染，不再弹对话框：改默认和看账号是同一件事。
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,10 +22,10 @@ import {
 } from '../../../shared/ops';
 import { getSocialPlatformSpec } from '../../../shared/socialPlatforms';
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
-import { FormShell, Group, SubmitRow } from './OpsForms';
 import { FormOptionPreview } from './FormOptionPreview';
 import { platformLabel } from './opsFormat';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
+import { useToastOptional } from '@/components/Toast';
 
 /** 开工单选里的形态（与 `OpsForms.tsx::FORM_OPTIONS` 同一份语义，不含 `image_only`）。 */
 const FORM_OPTIONS: readonly OpsContentForm[] = [
@@ -88,7 +89,7 @@ function NullableNumberField({
   };
 
   return (
-    <label className="ops-field">
+    <label className="ops-field ops-acc-num">
       <span>{label}</span>
       <input
         className="ops-input"
@@ -108,24 +109,47 @@ function NullableNumberField({
   );
 }
 
+/** 「不预设」卡片的示意图：与 `FormOptionPreview` 同一套线稿语言。 */
+function NonePreview() {
+  return (
+    <svg
+      className="ops-form-preview"
+      viewBox="0 0 120 72"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="60" cy="36" r="20" stroke="currentColor" strokeWidth="2" />
+      <line
+        x1="46"
+        y1="50"
+        x2="74"
+        y2="22"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /**
- * 账号开工默认。补丁语义：清空的字段显式传 `null`（merge_patch 里 `null`
- * 会覆盖清空），没动的字段不出现在载荷里。
+ * 账号开工默认（内联面板）。补丁语义：清空的字段显式传 `null`（merge_patch 里
+ * `null` 会覆盖清空），没动的字段不出现在载荷里。
+ *
+ * 父组件按平台 `key` 重挂载，切换平台时草稿自动回到该账号已保存的值。
  */
-export function AccountDefaultsForm({
+export function AccountDefaultsPanel({
   workspace,
   platform,
   account,
-  onClose,
-  onDone,
 }: {
   workspace: string;
   platform: SocialPlatformId;
   account: OpsAccount | undefined;
-  onClose: () => void;
-  onDone: (message: string) => void;
 }) {
   const { t } = useTranslation('chat');
+  const toast = useToastOptional();
   const spec = getSocialPlatformSpec(platform);
   const limits = spec.limits;
   const allowed = allowedFormsForPlatform(spec);
@@ -150,7 +174,16 @@ export function AccountDefaultsForm({
   const maxImagesCap = limits?.maxImages ?? 18;
   const wordCountCap = limits?.maxBodyLength ?? 20_000;
 
-  const handleSubmit = async () => {
+  const reset = () => {
+    setForm(account?.defaultForm ?? null);
+    setAspect(account?.defaultAspect ?? null);
+    setDuration(account?.defaultDurationSec ?? null);
+    setMaxImages(account?.defaultMaxImages ?? null);
+    setWordCount(account?.defaultWordCount ?? null);
+    setError(null);
+  };
+
+  const handleSave = async () => {
     if (saving) return;
     setSaving(true);
     setError(null);
@@ -164,121 +197,203 @@ export function AccountDefaultsForm({
         defaultMaxImages: isImageText ? maxImages : null,
         defaultWordCount: isTextOnly ? wordCount : null,
       });
-      onDone(t('ops.account.defaultsSaved'));
+      toast?.success(t('ops.account.defaultsSaved'));
     } catch (err) {
       setError(opsErrorMessage(err));
+    } finally {
       setSaving(false);
     }
   };
 
+  // 开工预填链路预览：一眼看出哪些已自动带出、哪些还要当场定。
+  const formStep = form === null
+    ? { text: t('ops.account.previewPick'), auto: false }
+    : { text: t(`ops.account.formShort.${form}`), auto: true };
+  const aspectStep = form === null
+    ? { text: t('ops.account.previewUnset'), auto: false }
+    : isTextOnly
+      ? { text: t('ops.account.formShort.text_only'), auto: true }
+      : aspect
+        ? { text: aspect, auto: true }
+        : { text: t('ops.account.previewPick'), auto: false };
+  const extraLabel = isVideo
+    ? t('ops.account.previewDuration')
+    : isTextOnly
+      ? t('ops.account.previewWords')
+      : t('ops.account.previewImages');
+  const extraStep = isVideo
+    ? duration !== null
+      ? { text: t('ops.account.previewSec', { n: duration }), auto: true }
+      : { text: t('ops.account.previewPick'), auto: false }
+    : isImageText
+      ? maxImages !== null
+        ? { text: t('ops.account.previewImg', { n: maxImages }), auto: true }
+        : { text: t('ops.account.previewPick'), auto: false }
+      : isTextOnly
+        ? wordCount !== null
+          ? { text: t('ops.account.previewWordsVal', { n: wordCount }), auto: true }
+          : { text: t('ops.account.previewPick'), auto: false }
+        : { text: t('ops.account.previewUnset'), auto: false };
+  const steps = [
+    { label: t('ops.account.previewPlatform'), text: platformLabel(t, platform), auto: true },
+    { label: t('ops.account.previewForm'), ...formStep },
+    { label: t('ops.account.previewAspect'), ...aspectStep },
+    { label: extraLabel, ...extraStep },
+  ];
+
   return (
-    <FormShell
-      title={t('ops.account.defaultsTitle', { platform: platformLabel(t, platform) })}
-      onClose={onClose}
-    >
-      <p className="ops-form-hint">{t('ops.account.defaultsHint')}</p>
-      <Group label={t('ops.account.defaultForm')}>
-        <div className="ops-choice" role="radiogroup" aria-label={t('ops.account.defaultForm')}>
-          {/* 「不预设」排第一：清掉默认是真实动作，不该被藏在列表外。 */}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={form === null}
-            className="ops-choice-item"
-            data-active={form === null ? '' : undefined}
-            onClick={() => setForm(null)}
-          >
-            <strong>{t('ops.account.defaultNone')}</strong>
-            <small>{t('ops.account.defaultNoneDesc')}</small>
-          </button>
-          {FORM_OPTIONS.map((opt) => {
-            const unsupported = !allowed.includes(opt);
-            return (
-              <button
-                key={opt}
-                type="button"
-                role="radio"
-                aria-checked={form === opt}
-                aria-disabled={unsupported}
-                className="ops-choice-item"
-                data-active={form === opt ? '' : undefined}
-                data-unsupported={unsupported ? '' : undefined}
-                onClick={() => {
-                  if (!unsupported) setForm(opt);
-                }}
-              >
-                <FormOptionPreview form={opt} />
-                <strong>{t(`ops.form.pick.${opt}.title`)}</strong>
-                <small>
-                  {unsupported
-                    ? t('ops.form.start.unsupported', {
-                        platform: t(`settings:accounts.platform.${platform}`),
-                      })
-                    : t(`ops.form.pick.${opt}.desc`)}
-                </small>
-              </button>
-            );
-          })}
-        </div>
-      </Group>
-      {needsAspect && (
-        <Group label={t('ops.account.defaultAspect')}>
+    <section className="ops-acc-panel">
+      <header className="ops-acc-panel-head">
+        <b>{t('ops.account.defaultsHead')}</b>
+        <span className="ops-acc-tag">{t('ops.account.defaultsTag')}</span>
+      </header>
+
+      <div className="ops-acc-panel-body">
+        <div className="ops-acc-block">
+          <span className="ops-acc-label">{t('ops.account.defaultForm')}</span>
           <div
-            className="ops-choice-inline"
+            className="ops-choice ops-acc-forms"
             role="radiogroup"
-            aria-label={t('ops.account.defaultAspect')}
+            aria-label={t('ops.account.defaultForm')}
           >
-            {OPS_ASPECTS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                role="radio"
-                aria-checked={aspect === a}
-                className="ops-choice-pill"
-                data-active={aspect === a ? '' : undefined}
-                onClick={() => setAspect(a)}
-              >
-                {a}
-              </button>
+            {/* 「不预设」排第一：清掉默认是真实动作，不该被藏在列表外。 */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={form === null}
+              className="ops-choice-item ops-acc-form"
+              data-active={form === null ? '' : undefined}
+              title={t('ops.account.defaultNoneDesc')}
+              onClick={() => setForm(null)}
+            >
+              <NonePreview />
+              <strong>{t('ops.account.defaultNone')}</strong>
+            </button>
+            {FORM_OPTIONS.map((opt) => {
+              const unsupported = !allowed.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  role="radio"
+                  aria-checked={form === opt}
+                  aria-disabled={unsupported}
+                  className="ops-choice-item ops-acc-form"
+                  data-active={form === opt ? '' : undefined}
+                  data-unsupported={unsupported ? '' : undefined}
+                  title={
+                    unsupported
+                      ? t('ops.form.start.unsupported', {
+                          platform: t(`settings:accounts.platform.${platform}`),
+                        })
+                      : t(`ops.form.pick.${opt}.desc`)
+                  }
+                  onClick={() => {
+                    if (!unsupported) setForm(opt);
+                  }}
+                >
+                  <FormOptionPreview form={opt} />
+                  <strong>{t(`ops.account.formShort.${opt}`)}</strong>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {form === null ? (
+          <p className="ops-acc-hint">{t('ops.account.noFormHint')}</p>
+        ) : (
+          <div className="ops-acc-fields">
+            {needsAspect && (
+              <div className="ops-acc-block">
+                <span className="ops-acc-label">{t('ops.account.defaultAspect')}</span>
+                <div
+                  className="ops-choice-inline"
+                  role="radiogroup"
+                  aria-label={t('ops.account.defaultAspect')}
+                >
+                  {OPS_ASPECTS.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      role="radio"
+                      aria-checked={aspect === a}
+                      className="ops-choice-pill"
+                      data-active={aspect === a ? '' : undefined}
+                      onClick={() => setAspect(a)}
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {isVideo && (
+              <NullableNumberField
+                label={t('ops.account.defaultDuration')}
+                value={duration}
+                min={1}
+                max={600}
+                onCommit={setDuration}
+              />
+            )}
+            {isImageText && (
+              <NullableNumberField
+                label={t('ops.account.defaultMaxImages', { max: maxImagesCap })}
+                value={maxImages}
+                min={1}
+                max={maxImagesCap}
+                onCommit={setMaxImages}
+              />
+            )}
+            {isTextOnly && (
+              <NullableNumberField
+                label={t('ops.account.defaultWordCount', { max: wordCountCap })}
+                value={wordCount}
+                min={1}
+                max={wordCountCap}
+                onCommit={setWordCount}
+              />
+            )}
+          </div>
+        )}
+
+        <div className="ops-acc-preview">
+          <div className="ops-acc-preview-h">
+            {t('ops.account.previewTitle')}
+            <span>{t('ops.account.previewSub')}</span>
+          </div>
+          <div className="ops-acc-steps">
+            {steps.map((step) => (
+              <div className="ops-acc-step" key={step.label}>
+                <small>{step.label}</small>
+                <b className={step.auto ? 'auto' : 'manual'}>{step.text}</b>
+              </div>
             ))}
           </div>
-        </Group>
-      )}
-      {isVideo && (
-        <NullableNumberField
-          label={t('ops.account.defaultDuration')}
-          value={duration}
-          min={1}
-          max={600}
-          onCommit={setDuration}
-        />
-      )}
-      {isImageText && (
-        <NullableNumberField
-          label={t('ops.account.defaultMaxImages', { max: maxImagesCap })}
-          value={maxImages}
-          min={1}
-          max={maxImagesCap}
-          onCommit={setMaxImages}
-        />
-      )}
-      {isTextOnly && (
-        <NullableNumberField
-          label={t('ops.account.defaultWordCount', { max: wordCountCap })}
-          value={wordCount}
-          min={1}
-          max={wordCountCap}
-          onCommit={setWordCount}
-        />
-      )}
-      <p className="ops-form-hint">{t('ops.account.defaultsPrefillHint')}</p>
-      <SubmitRow
-        label={t('ops.form.save')}
-        saving={saving}
-        onCancel={onClose}
-        onSubmit={handleSubmit}
-        error={error}
-      />
-    </FormShell>
+        </div>
+      </div>
+
+      <footer className="ops-acc-savebar">
+        <p>{t('ops.account.savebarHint')}</p>
+        {error && (
+          <span className="ops-form-error" role="alert">
+            {error}
+          </span>
+        )}
+        <button type="button" className="ops-acc-act" onClick={reset} disabled={saving}>
+          {t('ops.account.reset')}
+        </button>
+        <button
+          type="button"
+          className="ops-acc-act"
+          data-tone="solid"
+          disabled={saving}
+          onClick={() => void handleSave()}
+        >
+          {t('ops.account.saveDefaults')}
+        </button>
+      </footer>
+    </section>
   );
 }
