@@ -65,6 +65,14 @@ pub fn is_protected(cmd_norm: &str) -> bool {
         .any(|p| cmd_norm.contains(&normalize(p)))
 }
 
+/// Whether `respect_protected` scope should skip this process. Update shutdown
+/// passes `false`: the installer replaces the whole install dir (including
+/// the bundled node.exe 9router runs on), so honoring protection there only
+/// made the verifier wait on a process the kill pass refused to kill.
+fn protected_in_scope(cmd_norm: &str, respect_protected: bool) -> bool {
+    respect_protected && is_protected(cmd_norm)
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct CleanupReport {
     /// Processes whose own command line matched a pattern.
@@ -235,6 +243,31 @@ pub fn kill_stale_processes_full(
     protected_roots: &[PathBuf],
     seed_pids: &[u32],
 ) -> CleanupReport {
+    kill_stale_processes_inner(patterns, protected_roots, seed_pids, true)
+}
+
+/// Update-shutdown kill pass: same matching as
+/// [`kill_stale_processes_with_roots`], but ignores [`PROTECTED_PATTERNS`].
+///
+/// NSIS overwrites the entire install directory (including the bundled
+/// `node.exe`), so a protected service running on that runtime cannot survive
+/// an update anyway — `nsis/hooks.nsh::_HAMUNA_KILL_PROCESSES` already kills
+/// every executable under `$INSTDIR`. Protecting it here while the verifier
+/// still counted it as "still running" produced the 20s timeout /
+/// `UPDATE_PROCESSES_STILL_RUNNING` failure on Windows updates.
+pub fn kill_stale_processes_for_update_with_roots(
+    patterns: &[ProcessPattern],
+    protected_roots: &[PathBuf],
+) -> CleanupReport {
+    kill_stale_processes_inner(patterns, protected_roots, &[], false)
+}
+
+fn kill_stale_processes_inner(
+    patterns: &[ProcessPattern],
+    protected_roots: &[PathBuf],
+    seed_pids: &[u32],
+    respect_protected: bool,
+) -> CleanupReport {
     let started = Instant::now();
     let mut system = System::new();
     // Refresh with CMD info so Process::cmd() is populated.
@@ -286,13 +319,13 @@ pub fn kill_stale_processes_full(
         if process_match_reason(&cmd_norm, exe_norm.as_deref(), &norm_patterns, &norm_roots)
             .is_some()
         {
-            if !is_protected(&cmd_norm) {
-                roots.insert(*pid);
-            } else {
+            if protected_in_scope(&cmd_norm, respect_protected) {
                 ulog_warn!(
                     "[cleanup] matched a kill pattern but is protected; leaving pid {} alive",
                     pid.as_u32()
                 );
+            } else {
+                roots.insert(*pid);
             }
         }
     }
@@ -317,15 +350,17 @@ pub fn kill_stale_processes_full(
                 }
                 // A protected process is a hard stop for the walk, not just a
                 // skipped root: its own subtree belongs to it, not to us.
-                if let Some(kp) = system.process(*kid) {
-                    let kcmd = kp
-                        .cmd()
-                        .iter()
-                        .map(|os| os.to_string_lossy().into_owned())
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    if is_protected(&normalize(&kcmd)) {
-                        continue;
+                if respect_protected {
+                    if let Some(kp) = system.process(*kid) {
+                        let kcmd = kp
+                            .cmd()
+                            .iter()
+                            .map(|os| os.to_string_lossy().into_owned())
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                        if is_protected(&normalize(&kcmd)) {
+                            continue;
+                        }
                     }
                 }
                 if to_kill.insert(*kid) {
@@ -413,6 +448,25 @@ pub fn find_matching_processes_with_roots(
     patterns: &[ProcessPattern],
     protected_roots: &[PathBuf],
 ) -> Vec<ProcessMatch> {
+    find_matching_processes_inner(patterns, protected_roots, true)
+}
+
+/// Update-shutdown verifier: matches the exact set
+/// [`kill_stale_processes_for_update_with_roots`] terminates (protected
+/// processes included). Both sides MUST share this scope — a verifier that
+/// still counts 9router while the kill pass skips it loops until timeout.
+pub fn find_matching_processes_for_update_with_roots(
+    patterns: &[ProcessPattern],
+    protected_roots: &[PathBuf],
+) -> Vec<ProcessMatch> {
+    find_matching_processes_inner(patterns, protected_roots, false)
+}
+
+fn find_matching_processes_inner(
+    patterns: &[ProcessPattern],
+    protected_roots: &[PathBuf],
+    respect_protected: bool,
+) -> Vec<ProcessMatch> {
     let mut system = System::new();
     system.refresh_processes_specifics(
         ProcessesToUpdate::All,
@@ -439,6 +493,9 @@ pub fn find_matching_processes_with_roots(
         let exe = proc.exe().map(|p| p.to_string_lossy().into_owned());
         let exe_norm = exe.as_deref().map(normalize_path_boundary);
         if cmd_raw.is_empty() && exe_norm.is_none() {
+            continue;
+        }
+        if protected_in_scope(&cmd_norm, respect_protected) {
             continue;
         }
         if let Some(reason) =
@@ -642,6 +699,15 @@ mod tests {
             is_protected(&cmd),
             "9router runs on the bundled node and must survive the widened pattern"
         );
+    }
+
+    #[test]
+    fn update_scope_does_not_skip_protected_router() {
+        // Update shutdown replaces node.exe, so 9router must be killable in
+        // that scope while remaining protected for startup / app-exit sweeps.
+        let cmd = normalize(&real_orphan_cmdline());
+        assert!(protected_in_scope(&cmd, true));
+        assert!(!protected_in_scope(&cmd, false));
     }
 
     #[test]

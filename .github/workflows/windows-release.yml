@@ -483,10 +483,12 @@ jobs:
           if (Test-Path $manifestDir) { Remove-Item -Recurse -Force $manifestDir }
           New-Item -ItemType Directory -Path $manifestDir -Force | Out-Null
           $pubDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          # 更新说明（唯一来源：scripts/release-notes.mjs）
+          $notes = (& node scripts/release-notes.mjs $version) -join "`n"
 
           $manifest = [ordered]@{
             version   = $version
-            notes     = "HamunaAgent v$version"
+            notes     = $notes
             pub_date  = $pubDate
             signature = $signature
             url       = "$baseUrl/releases/v$version/$updateUploadName"
@@ -503,7 +505,7 @@ jobs:
           $latestWin = [ordered]@{
             version       = $version
             pub_date      = $pubDate
-            release_notes = "HamunaAgent v$version"
+            release_notes = $notes
             downloads     = @{
               win_x64 = @{
                 name = "Windows x64"

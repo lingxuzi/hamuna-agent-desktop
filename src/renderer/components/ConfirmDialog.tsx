@@ -9,6 +9,8 @@ import OverlayBackdrop from '@/components/OverlayBackdrop';
 interface ConfirmDialogProps {
     title: string;
     message: string;
+    /** Optional scrollable detail block (e.g. release notes). */
+    notes?: string | null;
     confirmText?: string;
     cancelText?: string;
     confirmLabel?: string; // Deprecated, use confirmText
@@ -31,6 +33,7 @@ interface ConfirmDialogProps {
 export default function ConfirmDialog({
     title,
     message,
+    notes,
     confirmText,
     cancelText,
     confirmLabel,
@@ -88,6 +91,11 @@ export default function ConfirmDialog({
                         (e.g. Runtime-switch dialog's three-line explanation). Single-line
                         callers render identically. */}
                     <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--ink-muted)]">{message}</p>
+                    {notes && (
+                        <div className="mt-3 max-h-40 overflow-y-auto rounded-md bg-[var(--bg-tertiary)] p-2.5 text-xs leading-relaxed text-[var(--ink-muted)] whitespace-pre-wrap">
+                            {notes}
+                        </div>
+                    )}
                 </div>
                 <div className="flex justify-end gap-2 border-t border-[var(--line)] px-5 py-3">
                     <button

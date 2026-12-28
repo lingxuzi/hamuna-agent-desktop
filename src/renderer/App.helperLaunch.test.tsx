@@ -181,6 +181,7 @@ vi.mock('@/hooks/useUpdater', () => ({
   useUpdater: () => ({
     updateReady: false,
     updateVersion: null,
+    updateNotes: null,
     updateChecking: false,
     updateDownloading: false,
     updateInstalling: false,

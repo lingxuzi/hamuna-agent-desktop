@@ -244,6 +244,8 @@ $script:ManifestDir = $ManifestDir
 New-Item -ItemType Directory -Path $ManifestDir -Force | Out-Null
 
 $PubDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+# 更新说明（唯一来源：scripts/release-notes.mjs，与 GitHub workflow 一致）
+$Notes = (& node (Join-Path $PSScriptRoot "scripts/release-notes.mjs") $Version) -join "`n"
 
 # 读取签名
 $Signature = ""
@@ -260,7 +262,7 @@ if ($UpdateZip) {
 
     $manifest = @{
         version   = $Version
-        notes     = "HamunaAgent v$Version"
+        notes     = $Notes
         pub_date  = $PubDate
         signature = $Signature
         url       = "$DownloadBaseUrl/releases/v$Version/$UpdateUploadName"
@@ -305,7 +307,7 @@ if ($NsisExe) {
     $latestWinManifest = @{
         version       = $Version
         pub_date      = $PubDate
-        release_notes = "HamunaAgent v$Version"
+        release_notes = $Notes
         downloads     = $latestWinDownloads
     }
 

@@ -555,15 +555,17 @@ jobs:
           SIGNATURE=$(cat "$SIG")
           MANIFEST_DIR=$(mktemp -d)
           DMG_BASENAME=$(basename "$DMG")
+          # 更新说明（唯一来源：scripts/release-notes.mjs）
+          NOTES_JSON=$(node scripts/release-notes.mjs "$VERSION" --json)
 
           # darwin-aarch64.json — Tauri updater 读取这个
-          printf '{"version":"%s","notes":"HamunaAgent v%s","pub_date":"%s","signature":"%s","url":"%s/releases/v%s/HamunaAgent_%s_aarch64.app.tar.gz"}\n' \
-            "$VERSION" "$VERSION" "$PUB_DATE" "$SIGNATURE" "$DOWNLOAD_BASE_URL" "$VERSION" "$VERSION" \
+          printf '{"version":"%s","notes":%s,"pub_date":"%s","signature":"%s","url":"%s/releases/v%s/HamunaAgent_%s_aarch64.app.tar.gz"}\n' \
+            "$VERSION" "$NOTES_JSON" "$PUB_DATE" "$SIGNATURE" "$DOWNLOAD_BASE_URL" "$VERSION" "$VERSION" \
             > "$MANIFEST_DIR/darwin-aarch64.json"
 
           # latest.json — website 下载页读这个
-          printf '{"version":"%s","pub_date":"%s","release_notes":"HamunaAgent v%s","downloads":{"mac_arm64":{"name":"Apple Silicon","url":"%s/releases/v%s/%s"}}}\n' \
-            "$VERSION" "$PUB_DATE" "$VERSION" "$DOWNLOAD_BASE_URL" "$VERSION" "$DMG_BASENAME" \
+          printf '{"version":"%s","pub_date":"%s","release_notes":%s,"downloads":{"mac_arm64":{"name":"Apple Silicon","url":"%s/releases/v%s/%s"}}}\n' \
+            "$VERSION" "$PUB_DATE" "$NOTES_JSON" "$DOWNLOAD_BASE_URL" "$VERSION" "$DMG_BASENAME" \
             > "$MANIFEST_DIR/latest.json"
 
           $RCLONE copy "$MANIFEST_DIR/" "r2:${R2_BUCKET}/update/" --s3-no-check-bucket

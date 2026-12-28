@@ -237,7 +237,7 @@ fn shutdown_for_update_inner(
         // while it's in use, so we need confirmation that every
         // HamunaAgent-related process is gone. Uses STARTUP patterns (superset
         // that includes the sidecar marker).
-        let matches = crate::process_cleanup::find_matching_processes_with_roots(
+        let matches = crate::process_cleanup::find_matching_processes_for_update_with_roots(
             STARTUP_CLEANUP_PATTERNS,
             protected_roots,
         );
@@ -253,7 +253,7 @@ fn shutdown_for_update_inner(
 
         if start.elapsed() > max_wait {
             ulog_warn!("[sidecar] Update shutdown timeout, force killing remaining...");
-            let report = crate::process_cleanup::kill_stale_processes_with_roots(
+            let report = crate::process_cleanup::kill_stale_processes_for_update_with_roots(
                 STARTUP_CLEANUP_PATTERNS,
                 protected_roots,
             );
@@ -268,7 +268,7 @@ fn shutdown_for_update_inner(
                 residual_pids.sort_unstable();
                 residual_pids.dedup();
             }
-            let remaining = crate::process_cleanup::find_matching_processes_with_roots(
+            let remaining = crate::process_cleanup::find_matching_processes_for_update_with_roots(
                 STARTUP_CLEANUP_PATTERNS,
                 protected_roots,
             );
@@ -292,7 +292,7 @@ fn shutdown_for_update_inner(
             blocking.len(),
             describe_process_matches(&blocking)
         );
-        let report = crate::process_cleanup::kill_stale_processes_with_roots(
+        let report = crate::process_cleanup::kill_stale_processes_for_update_with_roots(
             STARTUP_CLEANUP_PATTERNS,
             protected_roots,
         );

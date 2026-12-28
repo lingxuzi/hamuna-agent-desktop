@@ -17,6 +17,8 @@ set -e
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION=$(grep '"version"' "${PROJECT_DIR}/src-tauri/tauri.conf.json" | head -1 | sed 's/.*"version": "\([^"]*\)".*/\1/')
+# 更新说明（唯一来源：scripts/release-notes.mjs，与 GitHub workflow 一致）
+NOTES_JSON=$(node "${PROJECT_DIR}/scripts/release-notes.mjs" "$VERSION" --json)
 BUNDLE_DIR="${PROJECT_DIR}/src-tauri/target"
 ENV_FILE="${PROJECT_DIR}/.env"
 
@@ -427,7 +429,7 @@ for TARGET in "${FOUND_TARGETS[@]}"; do
         cat > "${MANIFEST_DIR}/${MANIFEST_NAME}.json" << EOF
 {
   "version": "${VERSION}",
-  "notes": "HamunaAgent v${VERSION}",
+  "notes": ${NOTES_JSON},
   "pub_date": "${PUB_DATE}",
   "signature": "${SIGNATURE}",
   "url": "${DOWNLOAD_BASE_URL}/releases/v${VERSION}/${TAR_UPLOAD_NAME}"
@@ -443,24 +445,36 @@ EOF
 done
 
 # 生成 latest.json（只包含存在的平台）
-LATEST_JSON="{\n  \"version\": \"${VERSION}\",\n  \"pub_date\": \"${PUB_DATE}\",\n  \"release_notes\": \"HamunaAgent v${VERSION}\",\n  \"downloads\": {"
-
-DOWNLOADS_ADDED=0
+# 不用 echo -e 拼 JSON：notes 本来就是 JSON 字符串字面量，里面的 \n 会被 echo -e 解成真换行。
+DOWNLOADS_BODY=""
 if [ -n "$DMG_ARM64" ]; then
-    LATEST_JSON="${LATEST_JSON}\n    \"mac_arm64\": {\n      \"name\": \"Apple Silicon\",\n      \"url\": \"${DOWNLOAD_BASE_URL}/releases/v${VERSION}/${DMG_ARM64}\"\n    }"
-    DOWNLOADS_ADDED=1
+    DOWNLOADS_BODY="
+    \"mac_arm64\": {
+      \"name\": \"Apple Silicon\",
+      \"url\": \"${DOWNLOAD_BASE_URL}/releases/v${VERSION}/${DMG_ARM64}\"
+    }"
 fi
 
 if [ -n "$DMG_X64" ]; then
-    if [ $DOWNLOADS_ADDED -eq 1 ]; then
-        LATEST_JSON="${LATEST_JSON},"
+    if [ -n "$DOWNLOADS_BODY" ]; then
+        DOWNLOADS_BODY="${DOWNLOADS_BODY},"
     fi
-    LATEST_JSON="${LATEST_JSON}\n    \"mac_intel\": {\n      \"name\": \"Intel Mac\",\n      \"url\": \"${DOWNLOAD_BASE_URL}/releases/v${VERSION}/${DMG_X64}\"\n    }"
+    DOWNLOADS_BODY="${DOWNLOADS_BODY}
+    \"mac_intel\": {
+      \"name\": \"Intel Mac\",
+      \"url\": \"${DOWNLOAD_BASE_URL}/releases/v${VERSION}/${DMG_X64}\"
+    }"
 fi
 
-LATEST_JSON="${LATEST_JSON}\n  }\n}"
-
-echo -e "$LATEST_JSON" > "${MANIFEST_DIR}/latest.json"
+cat > "${MANIFEST_DIR}/latest.json" << EOF
+{
+  "version": "${VERSION}",
+  "pub_date": "${PUB_DATE}",
+  "release_notes": ${NOTES_JSON},
+  "downloads": {${DOWNLOADS_BODY}
+  }
+}
+EOF
 echo -e "  ${GREEN}✓${NC} latest.json 已生成"
 
 echo ""

@@ -114,6 +114,40 @@ describe('useUpdater startup check', () => {
     expect(calls.length).toBe(1);
   });
 
+  it('exposes release notes from the ready-to-restart event', async () => {
+    const handlers: Record<string, (event: { payload: unknown }) => void> = {};
+    const invoke = vi.fn().mockResolvedValue('version: 9.9.9\n');
+    vi.doMock('@tauri-apps/api/core', () => ({ invoke }));
+    vi.doMock('@tauri-apps/api/app', () => ({ getVersion: () => Promise.resolve('0.0.0') }));
+    vi.doMock('@tauri-apps/plugin-process', () => ({ relaunch: () => Promise.resolve() }));
+    vi.doMock('@/utils/tauriListen', () => ({
+      listenWithCleanup: (event: string, cb: (e: { payload: unknown }) => void) => {
+        handlers[event] = cb;
+        return Promise.resolve(() => {});
+      },
+    }));
+    vi.doMock('@/utils/debug', () => ({ isDebugMode: () => false, DEBUG: false }));
+
+    const { useUpdater } = await import('./useUpdater');
+    function Probe() {
+      const u = useUpdater();
+      return (
+        <div data-testid="state">
+          {[String(u.updateReady), u.updateVersion ?? '', u.updateNotes ?? ''].join('|')}
+        </div>
+      );
+    }
+    const { getByTestId } = render(<Probe />);
+
+    await act(async () => {
+      handlers['updater:ready-to-restart']?.({
+        payload: { version: '1.2.3', notes: '- 修复某问题\n- 新增某功能' },
+      });
+    });
+
+    expect(getByTestId('state').textContent).toBe('true|1.2.3|- 修复某问题\n- 新增某功能');
+  });
+
   it('never checks for updates in debug/dev mode', async () => {
     vi.useFakeTimers();
     const invoke = mockTauriApis(true);

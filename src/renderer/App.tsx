@@ -437,7 +437,7 @@ export const MemoizedTabContent = memo(function TabContent({
 export default function App() {
  const { t } = useTranslation('app');
  // Auto-update state (silent background updates)
- const { updateReady, updateVersion, restartAndUpdate, checking: updateChecking, downloading: updateDownloading, installing: updateInstalling, preparing: updatePreparing, checkForUpdate, pendingUpdateOnStartup, dismissPendingUpdate, forceUpdateActive } = useUpdater();
+ const { updateReady, updateVersion, updateNotes, restartAndUpdate, checking: updateChecking, downloading: updateDownloading, installing: updateInstalling, preparing: updatePreparing, checkForUpdate, pendingUpdateOnStartup, dismissPendingUpdate, forceUpdateActive } = useUpdater();
 
  // Stable callback for Settings prop — ref pattern ensures memo comparator correctness
  const restartAndUpdateRef = useRef(restartAndUpdate);
@@ -4189,6 +4189,7 @@ export default function App() {
      <ConfirmDialog
       title={t('appChrome.newVersionTitle')}
       message={t('appChrome.newVersionMessage', { version: pendingUpdateOnStartup })}
+      notes={updateNotes}
       confirmText={t('appChrome.install')}
       cancelText={t('appChrome.later')}
       confirmVariant="primary"
@@ -4214,6 +4215,7 @@ export default function App() {
     {forceUpdateActive && !updaterPopupBlocked && (
      <ForceUpdateModal
       updateVersion={updateVersion}
+      updateNotes={updateNotes}
       updating={updateInstalling}
       onUpdate={() => void handleRestartAndUpdate()}
       onQuit={() => void tauriEmit('tray:confirm-exit')}

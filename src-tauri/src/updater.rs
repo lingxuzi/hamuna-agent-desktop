@@ -93,6 +93,19 @@ fn cached_update_for(wanted: &str) -> Option<Update> {
 #[derive(Serialize, serde::Deserialize)]
 struct PendingUpdateMeta {
     version: String,
+    /// Release notes from the manifest at download time. Optional +
+    /// `#[serde(default)]` so pending_update.json written by older builds
+    /// (no field) still parses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    notes: Option<String>,
+}
+
+/// Payload returned by `check_pending_update` for the Windows startup dialog.
+#[derive(Clone, Serialize)]
+pub struct PendingUpdateInfo {
+    pub version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
 }
 
 /// Get the ~/.hamuna/ directory path
@@ -105,7 +118,11 @@ fn get_hamuna_dir() -> Result<std::path::PathBuf, String> {
 /// Atomically save pending update bytes + metadata to disk
 /// Writes to .tmp first, then renames to avoid partial files
 #[cfg(target_os = "windows")]
-fn save_pending_update_to_disk(version: &str, bytes: &[u8]) -> Result<(), String> {
+fn save_pending_update_to_disk(
+    version: &str,
+    notes: Option<&str>,
+    bytes: &[u8],
+) -> Result<(), String> {
     let dir = get_hamuna_dir()?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create dir: {}", e))?;
 
@@ -121,6 +138,7 @@ fn save_pending_update_to_disk(version: &str, bytes: &[u8]) -> Result<(), String
     // Write metadata
     let meta = PendingUpdateMeta {
         version: version.to_string(),
+        notes: notes.map(str::to_string),
     };
     let json =
         serde_json::to_string(&meta).map_err(|e| format!("Failed to serialize metadata: {}", e))?;
@@ -150,9 +168,9 @@ fn clear_pending_update_from_disk() {
     }
 }
 
-/// Read the version of the pending update from disk metadata (None if not present or corrupt)
+/// Read pending-update metadata from disk (None if not present or corrupt)
 #[cfg(target_os = "windows")]
-fn read_pending_update_version() -> Option<String> {
+fn read_pending_update_meta() -> Option<PendingUpdateMeta> {
     let dir = get_hamuna_dir().ok()?;
     let meta_path = dir.join("pending_update.json");
     let bin_path = dir.join("pending_update.bin");
@@ -160,9 +178,9 @@ fn read_pending_update_version() -> Option<String> {
         return None;
     }
     let json = std::fs::read_to_string(&meta_path).ok()?;
-    let meta: PendingUpdateMeta = serde_json::from_str(&json).ok()?;
-    Some(meta.version)
+    serde_json::from_str(&json).ok()
 }
+
 
 /// Compare semver-like version strings: returns true if `remote` > `current`
 fn is_version_greater(remote: &str, current: &str) -> bool {
@@ -411,6 +429,9 @@ impl Drop for UpdateGuard {
 #[derive(Clone, Serialize)]
 pub struct UpdateReadyInfo {
     pub version: String,
+    /// Release notes from the manifest (`notes`), shown in the update UI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
 }
 
 /// Download progress sent to the frontend during download
@@ -570,6 +591,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
     // disk and Update.version are aligned (each early-return branch + after
     // save_pending_update_to_disk succeeds).
     let version = update.version.clone();
+    let notes = update.body.clone();
 
     // Defensive guard: reject downgrades even if server/CDN returns a stale version.
     // Tauri's check() should handle this, but CDN caching or proxy issues can slip through.
@@ -693,8 +715,8 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
     #[cfg(target_os = "windows")]
     {
         // Skip download if we already have this version cached on disk
-        if let Some(cached_version) = read_pending_update_version() {
-            if cached_version == version {
+        if let Some(cached) = read_pending_update_meta() {
+            if cached.version == version {
                 logger::info(
                     app,
                     format!(
@@ -704,7 +726,8 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
                 );
                 // Disk == version; safe to align cache.
                 cache_update(update.clone());
-                emit_update_ready(app, &version);
+                let cached_notes = notes.clone().or(cached.notes);
+                emit_update_ready(app, &version, cached_notes.as_deref());
                 return Ok(Some(version));
             }
         }
@@ -720,6 +743,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
             "updater:download-started",
             UpdateReadyInfo {
                 version: version.clone(),
+                notes: notes.clone(),
             },
         );
 
@@ -730,6 +754,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
                     "updater:download-failed",
                     UpdateReadyInfo {
                         version: version.clone(),
+                        notes: notes.clone(),
                     },
                 );
                 return Err(format!("Silent download failed: {}", e));
@@ -746,7 +771,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
         );
 
         // Save to disk — install_pending_update will read from here
-        if let Err(e) = save_pending_update_to_disk(&version, &bytes) {
+        if let Err(e) = save_pending_update_to_disk(&version, notes.as_deref(), &bytes) {
             logger::error(
                 app,
                 format!("[Updater] Failed to save update to disk: {}", e),
@@ -755,6 +780,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
                 "updater:download-failed",
                 UpdateReadyInfo {
                     version: version.clone(),
+                    notes: notes.clone(),
                 },
             );
             return Err(format!("Failed to persist update: {}", e));
@@ -762,7 +788,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
 
         // CRITICAL: align cache only AFTER disk write commits. The atomic
         // tmp+rename inside save_pending_update_to_disk means
-        // read_pending_update_version() now sees `version`, so cached
+        // read_pending_update_meta() now sees `version`, so cached
         // `Update` for the same `version` is safe. Doing this BEFORE
         // save_pending_update_to_disk (or before the download) is the bug
         // we're avoiding: it widens the cache=NEW/disk=OLD window so a
@@ -779,6 +805,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
             "updater:download-started",
             UpdateReadyInfo {
                 version: version.clone(),
+                notes: notes.clone(),
             },
         );
 
@@ -787,6 +814,7 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
                 "updater:download-failed",
                 UpdateReadyInfo {
                     version: version.clone(),
+                    notes: notes.clone(),
                 },
             );
             return Err(format!("Silent download failed: {}", e));
@@ -800,12 +828,12 @@ async fn check_and_download_silently(app: &AppHandle) -> Result<Option<String>, 
     // This matters for callers such as the pending-update cache warmup, which
     // intentionally ignore the return value and previously left the renderer
     // stuck in `preparing` after a successful replacement download.
-    emit_update_ready(app, &version);
+    emit_update_ready(app, &version, notes.as_deref());
 
     Ok(Some(version))
 }
 
-fn emit_update_ready(app: &AppHandle, version: &str) {
+fn emit_update_ready(app: &AppHandle, version: &str, notes: Option<&str>) {
     logger::info(
         app,
         format!("[Updater] Update v{} is ready; notifying frontend", version),
@@ -814,6 +842,7 @@ fn emit_update_ready(app: &AppHandle, version: &str) {
         "updater:ready-to-restart",
         UpdateReadyInfo {
             version: version.to_string(),
+            notes: notes.map(str::to_string),
         },
     ) {
         logger::error(app, format!("[Updater] Failed to emit ready event: {}", e));
@@ -859,7 +888,7 @@ pub fn restart_app(app: AppHandle) {
 /// Command: Check if a pending update exists on disk (for Windows startup prompt)
 /// Returns the version string if a pending update is ready AND newer than current, None otherwise
 #[tauri::command]
-pub fn check_pending_update(app: AppHandle) -> Option<String> {
+pub fn check_pending_update(app: AppHandle) -> Option<PendingUpdateInfo> {
     if cfg!(debug_assertions) {
         return None;
     }
@@ -871,8 +900,9 @@ pub fn check_pending_update(app: AppHandle) -> Option<String> {
 
     #[cfg(target_os = "windows")]
     {
-        match read_pending_update_version() {
-            Some(version) => {
+        match read_pending_update_meta() {
+            Some(meta) => {
+                let version = meta.version;
                 // Reject stale pending updates (e.g., user manually upgraded past the cached version)
                 let current = app.package_info().version.to_string();
                 if !is_version_greater(&version, &current) {
@@ -902,7 +932,10 @@ pub fn check_pending_update(app: AppHandle) -> Option<String> {
                     );
                     let _ = check_and_download_silently(&app_for_warmup).await;
                 });
-                Some(version)
+                Some(PendingUpdateInfo {
+                    version,
+                    notes: meta.notes,
+                })
             }
             None => {
                 // If metadata is corrupt/missing but bin exists, clean up

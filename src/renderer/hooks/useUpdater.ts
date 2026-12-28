@@ -22,6 +22,13 @@ import { compareVersions } from '../../shared/utils';
 
 export interface UpdateReadyInfo {
  version: string;
+ notes?: string | null;
+}
+
+/** Shape returned by the Rust `check_pending_update` command. */
+interface PendingUpdateInfo {
+ version: string;
+ notes?: string | null;
 }
 
 /** Result of a manual update check, used by caller for user-facing feedback (toast) */
@@ -37,6 +44,8 @@ interface UseUpdaterResult {
  updateReady: boolean;
  /** The version that's ready to install */
  updateVersion: string | null;
+ /** Release notes from the update manifest, if available */
+ updateNotes: string | null;
  /** Restart the app to apply the update. Returns the outcome so the caller
   *  can surface a toast for failure modes. */
  restartAndUpdate: () => Promise<RestartUpdateResult>;
@@ -94,6 +103,7 @@ export function useUpdater(): UseUpdaterResult {
  const toast = useToastOptional();
  const [updateReady, setUpdateReady] = useState(false);
  const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+ const [updateNotes, setUpdateNotes] = useState<string | null>(null);
  const [checking, setChecking] = useState(false);
  const [downloading, setDownloading] = useState(false);
  const [installing, setInstalling] = useState(false);
@@ -241,6 +251,7 @@ export function useUpdater(): UseUpdaterResult {
      console.warn('[useUpdater] Pending update version mismatch, will re-download');
      setUpdateReady(false);
      setUpdateVersion(null);
+     setUpdateNotes(null);
      setPendingUpdateOnStartup(null);
      // Trigger a fresh download (silent — toast tells user what's up)
      void invoke('check_and_download_update');
@@ -320,6 +331,7 @@ export function useUpdater(): UseUpdaterResult {
     console.log('[useUpdater] Event received: updater:ready-to-restart', event.payload);
    }
    setUpdateVersion(event.payload.version);
+   setUpdateNotes(event.payload.notes ?? null);
    setUpdateReady(true);
    setDownloading(false);
    setPreparing(false);
@@ -364,13 +376,14 @@ export function useUpdater(): UseUpdaterResult {
 
   const checkPending = async () => {
    try {
-    const version = await invoke('check_pending_update') as string | null;
-    if (version) {
+    const pending = await invoke('check_pending_update') as PendingUpdateInfo | null;
+    if (pending) {
      if (isDebugMode()) {
-      console.log(`[useUpdater] Found pending update v${version} on disk`);
+      console.log(`[useUpdater] Found pending update v${pending.version} on disk`);
      }
-     setPendingUpdateOnStartup(version);
-     setUpdateVersion(version);
+     setPendingUpdateOnStartup(pending.version);
+     setUpdateVersion(pending.version);
+     setUpdateNotes(pending.notes ?? null);
      setUpdateReady(true);
     }
    } catch (err) {
@@ -446,6 +459,7 @@ export function useUpdater(): UseUpdaterResult {
  return {
   updateReady,
   updateVersion,
+  updateNotes,
   restartAndUpdate,
   checking,
   downloading,

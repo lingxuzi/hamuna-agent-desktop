@@ -427,17 +427,19 @@ jobs:
           PUB_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           SIGNATURE=$(cat "$SIG")
           MANIFEST_DIR=$(mktemp -d)
+          # 更新说明（唯一来源：scripts/release-notes.mjs）
+          NOTES_JSON=$(node scripts/release-notes.mjs "$VERSION" --json)
 
           # linux-x86_64.json — Tauri Updater 读取这个
-          printf '{"version":"%s","notes":"HamunaAgent v%s","pub_date":"%s","signature":"%s","url":"%s/releases/v%s/%s"}\n' \
-            "$VERSION" "$VERSION" "$PUB_DATE" "$SIGNATURE" "$DOWNLOAD_BASE_URL" "$VERSION" "$UPDATE_NAME" \
+          printf '{"version":"%s","notes":%s,"pub_date":"%s","signature":"%s","url":"%s/releases/v%s/%s"}\n' \
+            "$VERSION" "$NOTES_JSON" "$PUB_DATE" "$SIGNATURE" "$DOWNLOAD_BASE_URL" "$VERSION" "$UPDATE_NAME" \
             > "$MANIFEST_DIR/linux-x86_64.json"
 
           # latest_linux.json — 网站下载页读这个。
           # 写 latest_linux.json 而不是 latest.json：mac-release.yml 占用后者，
           # 两个平台各写各的清单文件，避免互相覆盖。
-          printf '{"version":"%s","pub_date":"%s","release_notes":"HamunaAgent v%s","downloads":{"linux_x64":{"name":"Linux x64","url":"%s/releases/v%s/%s"}}}\n' \
-            "$VERSION" "$PUB_DATE" "$VERSION" "$DOWNLOAD_BASE_URL" "$VERSION" "$(basename "$APPIMAGE")" \
+          printf '{"version":"%s","pub_date":"%s","release_notes":%s,"downloads":{"linux_x64":{"name":"Linux x64","url":"%s/releases/v%s/%s"}}}\n' \
+            "$VERSION" "$PUB_DATE" "$NOTES_JSON" "$DOWNLOAD_BASE_URL" "$VERSION" "$(basename "$APPIMAGE")" \
             > "$MANIFEST_DIR/latest_linux.json"
 
           $RCLONE copy "$MANIFEST_DIR/" "r2:${R2_BUCKET}/update/" --s3-no-check-bucket
