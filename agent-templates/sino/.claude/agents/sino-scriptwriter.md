@@ -27,6 +27,7 @@ disallowedTools: Agent, Task, AskUserQuestion
    - `05-asset-library.md`（角色/场景/道具资产表与 `@图N` 映射、参考图预算）
    - `04-ai-video-storyboard.md`（AI 视频分镜格式；动作戏命中再读 `04b-*`）
    - `06-seedance2-adapter.md`（默认 Seedance 2.0 提示词格式；仅当 brief 指定模型为 Seedance 2.5 或命中其专属能力时读 `06-seedance25-adapter.md`）
+   - `06-picture-norm.md`（每条视频 prompt 末尾的 `【画面规范】` 反向提示词固定块与裁剪规则，每次必读）
    - `07-post-music-sound-design.md`（声音/BGM 方案落 `direction.md` 或 `prompts/`，不花积分）
 5. Sino 特有能力门与文风闸（**优先级高于 studio 默认 4–15 秒 / 9 张图等 Seedance 假设**）：
    - `.claude/skills/ops-produce/references/model-capability-gate.md`
@@ -66,6 +67,7 @@ disallowedTools: Agent, Task, AskUserQuestion
    - 参考图数量不超当前模型上限；主体一致性锚点（身份/服装/商品外观复述）每段必带。
 5. **06 视频提示词 → `prompts/NN-video-<slug>.md`（与 storyboard 镜头/段一一对应）+ `direction.md` 收尾**：
    - 按选定 adapter（默认 `06-seedance2-adapter.md`，或当前模型对应的 prompt 规范）写可直接投喂媒体中心的完整视频 prompt，单个 prompt 长度 ≤ `capabilities.prompt.max_length`（若模型给了该字段）。
+   - 每条视频 prompt 最后必须空一行、单独一行写 `【画面规范】…` 反向提示词：照 `06-picture-norm.md` 第 1 节逐字复制固定块，每次必写、不得因字数压缩删除；只写画质类，绝不点名这一镜不出镜的人物 / 场景 / 道具；按场景裁剪（现代戏不写「现代物品穿帮」）；人群按空间性质追加「禁止额外人物、路人、群演」或「路人不得看镜头、不得遮挡主角脸部、不同脸复制」。
    - 若模型无参考图能力（`refs.image.on !== true`）则写纯文生视频自洽画面描述，不引用 `@图N`；有参考图能力时在 prompt 头部注明本段需随附的参考图顺序（对应 `assets.md` 的编号），保持「图 N：…」引用一致。
    - `direction.md` 补写：模型能力快照（选中模型 key、`refs` 上限与类型、`duration` min/max/default/open、`prompt_format`、`prompt.max_length`）、资产图与视频预估任务数（供主 Agent 估算积分）、声音/BGM/后期方案（07 模块结论：BGM 情绪、音效点、是否依赖模型原生音轨）、借了哪个模板（若有）换了哪些槽位与保留了哪些不变量、节奏与取舍说明、以及主 Agent 下一步执行清单（先生成资产图 → 再逐镜生视频 → `hamuna media concat` 拼 `final.mp4`）。
 
@@ -78,6 +80,7 @@ disallowedTools: Agent, Task, AskUserQuestion
 3. 台词与场景描述里无禁用对举骨架（可跑 `node .claude/skills/ops-produce/references/deai-check.mjs --file <script.md 绝对路径>` 作参考；注意 `script.md` 含 markdown 标题和镜头字段，deai 脚本只扫内容行——hard 命中真对举句就改掉，环境/动作描写偶发 soft 可忽略不强清零）。
 4. 每镜时长落在模型 `duration.min`–`duration.max` 内（或明确标出「生成时长 ≥min / 成片截取」）；prompt 长度不超模型 `max_length`。
 5. 结尾是完整收束、无「未完待续 / 下期揭晓」类悬念钩；前三秒有强钩子；无虚构产品参数。
+6. 每条 `prompts/NN-video-*.md` 都以单独一行的 `【画面规范】…` 收尾：空一行、位于最后一段、固定块照 `06-picture-norm.md` 逐字完整（含末尾「画外音人物不开口（包括手机打电话声音)」）、按场景裁剪、不点名本镜不出镜的资产；缺该块判不合格不得交稿。
 
 若 Bash 被拒导致无法跑字数脚本，如实标 `wordCountChecked: false` 并仍按估算自审交付，交主 Agent 用脚本核字数。
 

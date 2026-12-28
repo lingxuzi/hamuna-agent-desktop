@@ -145,6 +145,7 @@ describe('sino 方法论文件的出处', () => {
       'script-writing-studio/references/04-ai-video-storyboard.md',
       'script-writing-studio/references/06-seedance2-adapter.md',
       'script-writing-studio/references/06-seedance25-adapter.md',
+      'script-writing-studio/references/06-picture-norm.md',
       'script-writing-studio/references/07-post-music-sound-design.md',
       'ops-produce/references/wechat-mp-article.md',
       'ops-publish/references/wechat-mp-publish.md',
@@ -6595,5 +6596,59 @@ describe('G178 千问不可访问 fallback 豆包网页版：同一份 brief 跑
     expect(writingSpec).toContain('本文的规范要求对豆包同样适用');
     expect(topicSpec).toContain('千问不可访问时的 fallback（G178）');
     expect(topicSpec).toContain('本文的规范要求对豆包同样适用');
+  });
+});
+
+describe('G180 分镜/视频提示词末尾加入 video_canvas 画布 Agent 规定的反向提示词（【画面规范】，2026-12-28）', () => {
+  const refs = join(SKILLS_ROOT, 'script-writing-studio/references');
+  const norm = readFileSync(join(refs, '06-picture-norm.md'), 'utf8');
+  const adapter2 = readFileSync(join(refs, '06-seedance2-adapter.md'), 'utf8');
+  const adapter25 = readFileSync(join(refs, '06-seedance25-adapter.md'), 'utf8');
+  const core = readFileSync(join(refs, '06-core-format.md'), 'utf8');
+  const diagnostics = readFileSync(join(refs, '06-diagnostics.md'), 'utf8');
+  const storyboard = readFileSync(join(refs, '04-ai-video-storyboard.md'), 'utf8');
+  const scriptwriter = readFileSync(join(SKILLS_ROOT, '../agents/sino-scriptwriter.md'), 'utf8');
+
+  it('06-picture-norm.md 是唯一权威：固定块逐字对齐上游 canvas-adapter 第 3 节', () => {
+    expect(norm).toContain(
+      '【画面规范】五官稳定，面部自然，脸部清晰，人物身份一致，表情真实，皮肤纹理自然，正常双手，正常手指，左右肢体比例协调，头颈连接自然，身体结构准确，服装稳定，背景稳定，光线连续，画面流畅，无闪烁，无抖动，无突变，无畸形，无多余肢体，无缺失肢体，无扭曲，无崩坏，无恐怖感，同一人物不复制，画外音人物不开口（包括手机打电话声音)。',
+    );
+    expect(norm).toContain('每次都要写，不是可选');
+    expect(norm).toContain('绝不点名这一镜不出镜的人物 / 场景 / 道具');
+    expect(norm).toContain('现代戏不要写「现代物品穿帮」');
+    expect(norm).toContain('禁止额外人物、路人、群演');
+    expect(norm).toContain('路人不得看镜头、不得遮挡主角脸部、不同脸复制');
+    expect(norm).toContain('最后一段');
+    expect(norm).toContain('空一行');
+  });
+
+  it('06 两套 adapter / core / 诊断 / 04 分镜都引用该块并钉死必写与裁剪规则', () => {
+    for (const [name, text] of [
+      ['06-seedance2-adapter.md', adapter2],
+      ['06-seedance25-adapter.md', adapter25],
+      ['06-core-format.md', core],
+      ['06-diagnostics.md', diagnostics],
+      ['04-ai-video-storyboard.md', storyboard],
+    ] as const) {
+      expect(text, name).toContain('06-picture-norm.md');
+      expect(text, name).toContain('【画面规范】');
+    }
+    // 2.0 C/A 模板与规则
+    expect(adapter2).toContain('每条纯净提示词最后必须空一行、单独一行写 `【画面规范】…`');
+    expect(adapter2).toContain('缺该块判不合格不得交付');
+    // 2.5 四段式模板与自检
+    expect(adapter25).toContain('每条 prompt 最后必须空一行、单独一行写 `【画面规范】…`');
+    expect(adapter25).toContain('缺该块判不合格不得交付');
+    // 诊断红线
+    expect(diagnostics).toContain('不省略每条纯净提示词末尾的 `【画面规范】…` 反向提示词');
+    // 04 只交接不重复抄写
+    expect(storyboard).toContain('由 06 统一追加');
+  });
+
+  it('sino-scriptwriter 必读 + 步骤 5 + 交稿自检都要求每条视频 prompt 以【画面规范】收尾', () => {
+    expect(scriptwriter).toContain('`06-picture-norm.md`（每条视频 prompt 末尾的 `【画面规范】` 反向提示词固定块与裁剪规则，每次必读）');
+    expect(scriptwriter).toContain('每条视频 prompt 最后必须空一行、单独一行写 `【画面规范】…` 反向提示词');
+    expect(scriptwriter).toContain('每条 `prompts/NN-video-*.md` 都以单独一行的 `【画面规范】…` 收尾');
+    expect(scriptwriter).toContain('缺该块判不合格不得交稿');
   });
 });
