@@ -37,6 +37,7 @@ import {
   materializeCurrentSessionMetadataForPublishedReset,
   materializePendingDesktopSession as materializeBuiltinPendingDesktopSession,
   resetSession,
+  clearSessionContext as clearBuiltinSessionContext,
   rewindSession,
   setAgents,
   setBackgroundAgentPermissionMode,
@@ -705,6 +706,15 @@ export function createBuiltinSessionEngine(): SessionEngine {
       return success
         ? { success: true, sessionId }
         : { success: false, error: 'Session not found.', status: 404 };
+    },
+
+    async clearSessionContext(sessionId) {
+      try {
+        await clearBuiltinSessionContext(sessionId);
+        return { success: true };
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : String(error) };
+      }
     },
 
     async resetForNewDesktopSession() {

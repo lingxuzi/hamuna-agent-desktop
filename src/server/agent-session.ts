@@ -407,6 +407,7 @@ import {
 import {
   PLAYWRIGHT_RESULT_SENTINEL,
   applyTranscriptRetractionToPersistence,
+  clearPersistedTranscript,
   loadTranscriptFromSessionMessages,
   messageWireToSessionMessage,
   resetTranscriptPersistenceForSession,
@@ -7865,6 +7866,85 @@ export async function resetSession(): Promise<void> {
 
   // Pre-warm with fresh session so next message is fast
   schedulePreWarm();
+  } finally {
+    endReset();
+  }
+}
+
+/**
+ * Clear a session's model context in place — same app Session id, empty transcript.
+ *
+ * Used by scheduled single-session reuse (`clearContextBeforeRun`): the task keeps
+ * one Session (stable id for the task center / renderer tab / SessionStore row)
+ * but each dispatch starts from a blank context, like `/clear` in a chat.
+ *
+ * Unlike resetSession() this must NOT swap sessionId and must NOT persist the old
+ * in-memory transcript: both would leave the old context behind. Disk JSONL is
+ * rewritten empty (saveSessionMessages allowShrink), and the SDK resume bindings
+ * (sdkSessionId / unifiedSession) are dropped so a later Sidecar restart cannot
+ * probe and resume the old SDK transcript. A fresh SDK transcript id is staged via
+ * `pendingFreshSdkTranscriptId` so the next system_init rebinds to a new one.
+ */
+export async function clearSessionContext(targetSessionId: string): Promise<void> {
+  if (targetSessionId !== sessionId) {
+    throw new Error(`clearSessionContext: target ${targetSessionId} is not the active session ${sessionId}`);
+  }
+  console.log(`[agent] clearSessionContext: clearing context in place for ${targetSessionId}`);
+
+  const endReset = beginReset();
+  try {
+    if (lifecycleState.query || lifecycleState.termination) {
+      abortPersistentSession();
+      drainQueueWithCancellation();
+      await awaitSessionTermination(10_000, 'clearSessionContext');
+      setQuerySession(null);
+    }
+
+    void import('./utils/large-value-store').then(({ clearSessionRefs }) =>
+      clearSessionRefs(targetSessionId)
+    ).catch(() => { /* swallow — best-effort cleanup */ });
+
+    clearMessageState();
+    clearImBridgeToolsContext();
+
+    // Drop resume bindings on disk before anything can probe them back.
+    await clearPersistedTranscript(targetSessionId);
+    await updateSessionMetadata(targetSessionId, {
+      sdkSessionId: undefined,
+      unifiedSession: undefined,
+      runtimeSessionId: undefined,
+      runtimeUsageTotals: undefined,
+      lastContextUsage: undefined,
+      lastMessagePreview: undefined,
+    });
+
+    // Keep app Session identity; rotate only the SDK side transcript.
+    sessionRegistered = false;
+    pendingResumeSessionAt = undefined;
+    pendingFreshSdkTranscriptId = randomUUID();
+    setPendingReloadAnchor(undefined);
+    clearGeneratorResolver();
+    setSystemInitInfo(null);
+    setSdkControlReady(false);
+    _sdkReadyResolve = null;
+    _sdkReadyPromise = null;
+
+    setPreWarmInProgress(false);
+    resetPreWarmFailCount();
+    if (lifecycleState.preWarmTimer) { clearTimeout(lifecycleState.preWarmTimer); setPreWarmTimer(null); }
+
+    resetAbortFlag();
+    setSessionProcessing(false);
+    setSessionState('idle');
+    clearSessionPermissions();
+
+    hasInitialPrompt = getSessionMetadata(targetSessionId) !== null;
+    resetSessionMaterializationState({ allowLazySessionMaterialization: false });
+
+    broadcast('chat:init', { agentDir, sessionState: 'idle', hasInitialPrompt });
+    console.log(`[agent] clearSessionContext: complete for ${targetSessionId}`);
+
+    schedulePreWarm();
   } finally {
     endReset();
   }

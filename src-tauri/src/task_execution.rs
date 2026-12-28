@@ -151,6 +151,9 @@ pub async fn execute_task(
             TaskRunMode::SingleSession => "single_session".to_string(),
             TaskRunMode::NewSession => "new_session".to_string(),
         }),
+        clear_context_before_run: (effective_run_mode == TaskRunMode::SingleSession
+            && task.clear_context_before_run == Some(true))
+        .then_some(true),
         interval_minutes: task.interval_minutes,
         execution_number: Some(task.execution_count.saturating_add(1)),
         schedule_kind: schedule_kind(task),

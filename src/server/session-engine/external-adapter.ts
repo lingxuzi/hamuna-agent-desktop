@@ -44,6 +44,7 @@ import {
   respondExternalAskUserQuestion,
   respondExternalPermission,
   restoreExternalSessionState,
+  clearExternalSessionContext,
   sendExternalMessage,
   setExternalModel,
   setExternalPermissionMode,
@@ -770,6 +771,15 @@ export function createExternalSessionEngine(): SessionEngine {
       }
       restoreExternalSessionState(sessionId, workspacePath, { type: 'desktop' });
       return { success: true, sessionId };
+    },
+
+    async clearSessionContext(sessionId) {
+      try {
+        await clearExternalSessionContext(sessionId, getRuntimeWorkspacePath(), { type: 'desktop' });
+        return { success: true };
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : String(error) };
+      }
     },
 
     async resetForNewDesktopSession(workspacePath) {

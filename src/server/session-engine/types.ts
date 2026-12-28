@@ -373,6 +373,8 @@ export interface SessionEngine {
     getSessionMetadata: (sessionId: string) => { runtime?: RuntimeType; runtimeSource?: RuntimeSource } | null | undefined,
   ): Promise<{ success: boolean; sessionId?: string; error?: string; status?: number }>;
   resetForNewDesktopSession(workspacePath: string): Promise<{ success: boolean; sessionId?: string; error?: string }>;
+  /** Clear the session's model context in place, keeping the app Session id. */
+  clearSessionContext(sessionId: string): Promise<{ success: boolean; error?: string }>;
   resetForNewImSession(
     workspacePath: string,
     options?: { metadataBirthPending?: boolean; metadataIndexed?: boolean },

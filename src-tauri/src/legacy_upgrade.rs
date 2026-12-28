@@ -214,6 +214,7 @@ fn migration_input(
             task_md_content: cron.prompt.clone(),
             execution_mode,
             run_mode: Some(run_mode),
+            clear_context_before_run: None,
             end_conditions: Some(end_conditions_from_cron(&cron.end_conditions)),
             interval_minutes,
             cron_expression,

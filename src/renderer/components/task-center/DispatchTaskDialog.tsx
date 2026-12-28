@@ -126,7 +126,8 @@ export function DispatchTaskDialog({
     defaultProject?.path ?? '',
   );
   const [executionMode, setExecutionMode] = useState<TaskExecutionMode>('once');
-  const [runMode, setRunMode] = useState<TaskRunMode>('new-session');
+  const [runMode, setRunMode] = useState<TaskRunMode>('single-session');
+  const [clearContextBeforeRun, setClearContextBeforeRun] = useState(true);
   const [taskMd, setTaskMd] = useState(thought?.content ?? '');
   const [verifyMd, setVerifyMd] = useState('');
   const [verifyExpanded, setVerifyExpanded] = useState(false);
@@ -164,8 +165,13 @@ export function DispatchTaskDialog({
 
   // Keep runMode aligned with PRD §9.2 defaults when the user flips modes.
   useEffect(() => {
-    if (executionMode === 'loop') setRunMode('single-session');
-    else if (executionMode === 'recurring') setRunMode('new-session');
+    if (executionMode === 'loop') {
+      setRunMode('single-session');
+      setClearContextBeforeRun(false);
+    } else if (executionMode === 'recurring') {
+      setRunMode('single-session');
+      setClearContextBeforeRun(true);
+    }
   }, [executionMode]);
 
   const workspace = useMemo(
@@ -268,6 +274,7 @@ export function DispatchTaskDialog({
         taskMdContent: taskMd,
         executionMode,
         runMode: isOnce ? undefined : runMode,
+        clearContextBeforeRun: isOnce ? undefined : clearContextBeforeRun,
         endConditions: ec,
         dispatchAt,
         intervalMinutes: isRecurring && !advancedCron ? intervalMinutes : undefined,
@@ -340,6 +347,7 @@ export function DispatchTaskDialog({
     executionMode,
     isOnce,
     runMode,
+    clearContextBeforeRun,
     thought?.id,
     notification,
     providers,
@@ -501,6 +509,8 @@ export function DispatchTaskDialog({
               setExecutionMode={setExecutionMode}
               runMode={runMode}
               setRunMode={setRunMode}
+              clearContextBeforeRun={clearContextBeforeRun}
+              setClearContextBeforeRun={setClearContextBeforeRun}
               atDateTime={atDateTime}
               setAtDateTime={setAtDateTime}
               intervalMinutes={intervalMinutes}

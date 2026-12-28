@@ -403,6 +403,7 @@ fn task_input_from_cron_config(
         task_md_content: config.prompt,
         execution_mode,
         run_mode: Some(run_mode),
+        clear_context_before_run: None,
         end_conditions: Some(config.end_conditions.into()),
         interval_minutes: interval,
         cron_expression: expression,

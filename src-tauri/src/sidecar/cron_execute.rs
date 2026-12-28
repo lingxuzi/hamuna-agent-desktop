@@ -40,9 +40,13 @@ pub struct CronExecutePayload {
     /// delivering the prompt so the SDK's tool list matches the override.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mcp_enabled_servers: Option<Vec<String>>,
-    /// Run mode: "single_session" (keep context) or "new_session" (fresh each time)
+    /// Run mode: "single_session" or "new_session" (fresh each time)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run_mode: Option<String>,
+    /// Single-session only: clear the Session's model context before the
+    /// turn while keeping the same app Session id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clear_context_before_run: Option<bool>,
     /// Task execution interval in minutes (for System Prompt context)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interval_minutes: Option<u32>,
@@ -436,6 +440,7 @@ mod tests {
                 .then(|| serde_json::json!({ "source": "system-cli" })),
             mcp_enabled_servers: initialize_session.then(|| vec!["mcp-1".to_string()]),
             run_mode: Some("new_session".to_string()),
+            clear_context_before_run: None,
             interval_minutes: Some(60),
             execution_number: Some(1),
             schedule_kind: Some("every".to_string()),

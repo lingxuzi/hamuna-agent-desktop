@@ -226,7 +226,13 @@ export function SummaryCard({ task, stats }: Props) {
           {task.runMode && (
             <MetaRow
               k={t('summary.runMode')}
-              v={task.runMode === 'single-session' ? t('summary.runModeSingle') : t('summary.runModeNew')}
+              v={
+                task.runMode === 'single-session'
+                  ? task.clearContextBeforeRun
+                    ? t('summary.runModeSingleClear')
+                    : t('summary.runModeSingle')
+                  : t('summary.runModeNew')
+              }
             />
           )}
           {task.model && <MetaRow k={t('summary.modelOverride')} v={task.model} mono />}

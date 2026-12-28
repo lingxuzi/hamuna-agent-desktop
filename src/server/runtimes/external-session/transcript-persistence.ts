@@ -12,6 +12,10 @@ let allSessionMessages: SessionMessage[] = [];
 let lastPersistedRuntimeUsageTotals: MessageUsage | null = null;
 let transcriptSessionId = '';
 
+export async function clearExternalPersistedTranscript(sessionId: string): Promise<void> {
+  await saveSessionMessages(sessionId, [], { allowShrink: true });
+}
+
 export function resetExternalTranscriptState(): void {
   allSessionMessages = [];
   lastPersistedRuntimeUsageTotals = null;

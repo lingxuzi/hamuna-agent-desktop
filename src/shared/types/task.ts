@@ -140,6 +140,8 @@ export interface Task {
   /** Product-owned managed task marker; ordinary user tasks leave this unset. */
   managedKind?: ManagedTaskKind;
   runMode?: TaskRunMode;
+  /** single-session only: clear model context before each run (same Session id). */
+  clearContextBeforeRun?: boolean;
   endConditions?: EndConditions;
   /** Recurring-mode fixed interval (minutes). Simple mode; mutually exclusive with `cronExpression`. */
   intervalMinutes?: number;
@@ -248,6 +250,8 @@ export interface TaskCreateDirectInput {
   taskMdContent: string;
   executionMode: TaskExecutionMode;
   runMode?: TaskRunMode;
+  /** single-session only: clear model context before each run (same Session id). */
+  clearContextBeforeRun?: boolean;
   endConditions?: EndConditions;
   /** Recurring-mode fixed interval (minutes). Mutually exclusive with `cronExpression`. */
   intervalMinutes?: number;
@@ -293,6 +297,8 @@ export interface TaskCreateFromAlignmentInput {
   alignmentSessionId: string;
   executionMode: TaskExecutionMode;
   runMode?: TaskRunMode;
+  /** single-session only: clear model context before each run (same Session id). */
+  clearContextBeforeRun?: boolean;
   endConditions?: EndConditions;
   /** Per-task model override. Omit to inherit the Agent workspace default. */
   model?: string;
@@ -335,6 +341,8 @@ export interface TaskUpdateInput {
   description?: string;
   executionMode?: TaskExecutionMode;
   runMode?: TaskRunMode;
+  /** single-session only: clear model context before each run (same Session id). */
+  clearContextBeforeRun?: boolean;
   endConditions?: EndConditions;
   /** Recurring-mode fixed interval (minutes). */
   intervalMinutes?: number;

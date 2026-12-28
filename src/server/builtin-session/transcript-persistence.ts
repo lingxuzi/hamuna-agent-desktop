@@ -203,6 +203,10 @@ export async function persistTranscriptNow(options: {
   }
 }
 
+export async function clearPersistedTranscript(sessionId: string): Promise<void> {
+  await saveSessionMessages(sessionId, [], { allowShrink: true });
+}
+
 export async function saveForkTranscript(sessionId: string, messages: SessionMessage[]): Promise<void> {
   assertSaveSessionMessagesOk(
     await saveSessionMessages(sessionId, messages),

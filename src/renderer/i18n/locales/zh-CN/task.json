@@ -187,9 +187,11 @@
     "sessionStrategy": "会话策略",
     "loopSessionStrategy": "连续对话（保持上下文）— 目标模式固定使用此模式",
     "newSession": "新开对话",
-    "singleSession": "连续对话",
+    "singleSession": "复用 · 保留上下文",
     "newSessionDescription": "每次执行创建新会话，无历史记忆，上下文干净",
-    "singleSessionDescription": "所有轮次复用同一会话，AI 能记住之前内容"
+    "singleSessionDescription": "所有轮次复用同一会话，AI 能记住之前内容",
+    "singleSessionClear": "复用 · 清空上下文",
+    "singleSessionClearDescription": "所有轮次复用同一会话，每次执行前清空上下文（类似 /clear）"
   },
   "endConditions": {
     "forever": "永久运行",
@@ -488,7 +490,15 @@
       "weekly": "每周",
       "monthly": "每月"
     },
-    "weekdays": ["一", "二", "三", "四", "五", "六", "日"],
+    "weekdays": [
+      "一",
+      "二",
+      "三",
+      "四",
+      "五",
+      "六",
+      "日"
+    ],
     "monthDay": "{{day}} 号",
     "every": "每",
     "intervalSuffix": "分钟触发一次(最少 {{min}} 分钟)",
@@ -600,7 +610,8 @@
     "modelOverride": "模型覆盖",
     "permissionOverride": "权限覆盖",
     "scheduler": "调度器",
-    "sessionCount": "关联会话"
+    "sessionCount": "关联会话",
+    "runModeSingleClear": "连续对话（每次清空上下文）"
   },
   "docBlock": {
     "openDocsDir": "打开文件夹",

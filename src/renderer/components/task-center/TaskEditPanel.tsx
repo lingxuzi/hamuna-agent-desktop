@@ -87,6 +87,7 @@ interface Draft {
   verifyMd: string;
   executionMode: TaskExecutionMode;
   runMode: TaskRunMode;
+  clearContextBeforeRun: boolean;
   atDateTime: string;
   intervalMinutes: number;
   cronExpression: string;
@@ -126,6 +127,7 @@ function taskToDraft(task: Task, taskMd: string, verifyMd: string): Draft {
     verifyMd,
     executionMode: task.executionMode,
     runMode: task.runMode ?? 'new-session',
+    clearContextBeforeRun: task.clearContextBeforeRun ?? false,
     atDateTime,
     intervalMinutes: task.intervalMinutes ?? 30,
     cronExpression: task.cronExpression ?? '',
@@ -296,11 +298,13 @@ export function TaskEditPanel({
   // Keep runMode aligned with PRD §9.2 defaults when user flips mode.
   const setExecutionMode = useCallback((next: TaskExecutionMode) => {
     setDraft((d) => {
-      const nextRunMode: TaskRunMode =
-        next === 'loop' ? 'single-session'
-          : next === 'recurring' ? 'new-session'
-            : d.runMode;
-      return { ...d, executionMode: next, runMode: nextRunMode };
+      if (next === 'loop') {
+        return { ...d, executionMode: next, runMode: 'single-session', clearContextBeforeRun: false };
+      }
+      if (next === 'recurring') {
+        return { ...d, executionMode: next, runMode: 'single-session', clearContextBeforeRun: true };
+      }
+      return { ...d, executionMode: next };
     });
   }, []);
 
@@ -416,7 +420,12 @@ export function TaskEditPanel({
 
     if (draft.executionMode !== 'once') {
       const nextRunMode: TaskRunMode = isLoop ? 'single-session' : draft.runMode;
-      if (modeChanged || nextRunMode !== task.runMode) payload.runMode = nextRunMode;
+      const nextClear = nextRunMode === 'single-session' && !isLoop ? draft.clearContextBeforeRun : false;
+      const initialClear = task.clearContextBeforeRun === true;
+      if (modeChanged || nextRunMode !== task.runMode || nextClear !== initialClear) {
+        payload.runMode = nextRunMode;
+        payload.clearContextBeforeRun = nextClear;
+      }
 
       const ec = buildEndConditions();
       const initialEc = JSON.stringify(task.endConditions ?? null);
@@ -764,6 +773,8 @@ export function TaskEditPanel({
             setExecutionMode={setExecutionMode}
             runMode={draft.runMode}
             setRunMode={(v) => setDraft((d) => ({ ...d, runMode: v }))}
+            clearContextBeforeRun={draft.clearContextBeforeRun}
+            setClearContextBeforeRun={(v) => setDraft((d) => ({ ...d, clearContextBeforeRun: v }))}
             atDateTime={draft.atDateTime}
             setAtDateTime={(v) => setDraft((d) => ({ ...d, atDateTime: v }))}
             intervalMinutes={draft.intervalMinutes}

@@ -26,6 +26,7 @@ import { INPUT_CLS, PillButton, toLocalDateTimeString } from './controls';
 export interface ExecutionModeState {
   executionMode: TaskExecutionMode;
   runMode: TaskRunMode;
+  clearContextBeforeRun: boolean;
   atDateTime: string;
   intervalMinutes: number;
   /** Empty string → simple (interval) mode; non-empty → cron expression. */
@@ -36,6 +37,7 @@ export interface ExecutionModeState {
 export interface ExecutionModeEditorProps extends ExecutionModeState {
   setExecutionMode: (m: TaskExecutionMode) => void;
   setRunMode: (m: TaskRunMode) => void;
+  setClearContextBeforeRun: (v: boolean) => void;
   setAtDateTime: (s: string) => void;
   setIntervalMinutes: (n: number) => void;
   setCronExpression: (s: string) => void;
@@ -72,12 +74,14 @@ const EXECUTION_TABS: Array<{
 export function ExecutionModeEditor({
   executionMode,
   runMode,
+  clearContextBeforeRun,
   atDateTime,
   intervalMinutes,
   cronExpression,
   cronTimezone,
   setExecutionMode,
   setRunMode,
+  setClearContextBeforeRun,
   setAtDateTime,
   setIntervalMinutes,
   setCronExpression,
@@ -201,7 +205,7 @@ export function ExecutionModeEditor({
             </p>
           ) : (
             <>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <PillButton
                   selected={runMode === 'new-session'}
                   onClick={() => setRunMode('new-session')}
@@ -210,8 +214,21 @@ export function ExecutionModeEditor({
                   {t('execution.newSession')}
                 </PillButton>
                 <PillButton
-                  selected={runMode === 'single-session'}
-                  onClick={() => setRunMode('single-session')}
+                  selected={runMode === 'single-session' && clearContextBeforeRun}
+                  onClick={() => {
+                    setRunMode('single-session');
+                    setClearContextBeforeRun(true);
+                  }}
+                  disabled={disabled}
+                >
+                  {t('execution.singleSessionClear')}
+                </PillButton>
+                <PillButton
+                  selected={runMode === 'single-session' && !clearContextBeforeRun}
+                  onClick={() => {
+                    setRunMode('single-session');
+                    setClearContextBeforeRun(false);
+                  }}
                   disabled={disabled}
                 >
                   {t('execution.singleSession')}
@@ -220,7 +237,9 @@ export function ExecutionModeEditor({
               <p className="mt-2 text-sm text-[var(--ink-muted)]">
                 {runMode === 'new-session'
                   ? t('execution.newSessionDescription')
-                  : t('execution.singleSessionDescription')}
+                  : clearContextBeforeRun
+                    ? t('execution.singleSessionClearDescription')
+                    : t('execution.singleSessionDescription')}
               </p>
             </>
           )}

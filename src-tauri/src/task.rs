@@ -319,6 +319,16 @@ pub struct TaskExternalSource {
     pub delivery_id: Option<String>,
 }
 
+/// Normalizes the per-task clear-context flag: it only has meaning for
+/// `single-session` tasks, and `Some(false)` collapses to `None` so persisted
+/// legacy-shaped JSON stays clean.
+pub(crate) fn normalize_clear_context_before_run(
+    run_mode: Option<TaskRunMode>,
+    clear: Option<bool>,
+) -> Option<bool> {
+    (clear == Some(true) && run_mode == Some(TaskRunMode::SingleSession)).then_some(true)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
@@ -336,6 +346,13 @@ pub struct Task {
     pub execution_mode: TaskExecutionMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_mode: Option<TaskRunMode>,
+    /// Only meaningful with `run_mode == SingleSession`: clear the Session's
+    /// model context (transcript + SDK/unified/runtime session bindings)
+    /// before each scheduled dispatch while keeping the same app Session id.
+    /// `Some(true)` = clear; `None` = keep context (legacy default, also what
+    /// Goal / Loop and chat "current conversation" tasks rely on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clear_context_before_run: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_conditions: Option<TaskEndConditions>,
     /// Recurring-mode fixed interval (minutes). Set when
@@ -587,6 +604,8 @@ pub struct TaskCreateDirectInput {
     #[serde(default)]
     pub run_mode: Option<TaskRunMode>,
     #[serde(default)]
+    pub clear_context_before_run: Option<bool>,
+    #[serde(default)]
     pub end_conditions: Option<TaskEndConditions>,
     // ── Scheduling detail fields (v0.1.69 unified model) ────────────────
     #[serde(default)]
@@ -651,6 +670,8 @@ pub struct TaskCreateFromAlignmentInput {
     pub execution_mode: TaskExecutionMode,
     #[serde(default)]
     pub run_mode: Option<TaskRunMode>,
+    #[serde(default)]
+    pub clear_context_before_run: Option<bool>,
     #[serde(default)]
     pub end_conditions: Option<TaskEndConditions>,
     // ── Execution overrides (must stay in lockstep with TaskCreateDirectInput) ──
@@ -742,6 +763,8 @@ pub struct TaskUpdateInput {
     pub execution_mode: Option<TaskExecutionMode>,
     #[serde(default)]
     pub run_mode: Option<TaskRunMode>,
+    #[serde(default)]
+    pub clear_context_before_run: Option<bool>,
     #[serde(default)]
     pub end_conditions: Option<TaskEndConditions>,
     // ── Scheduling detail fields ────────────────────────────────────────
@@ -1299,6 +1322,10 @@ impl TaskStore {
             workspace_path: workspace_path.clone(),
             execution_mode: input.execution_mode,
             run_mode: input.run_mode,
+            clear_context_before_run: normalize_clear_context_before_run(
+                input.run_mode,
+                input.clear_context_before_run,
+            ),
             end_conditions: input.end_conditions,
             interval_minutes: input.interval_minutes,
             cron_expression: input.cron_expression,
@@ -1457,6 +1484,10 @@ impl TaskStore {
             workspace_path: workspace_path.clone(),
             execution_mode: input.execution_mode,
             run_mode: input.run_mode,
+            clear_context_before_run: normalize_clear_context_before_run(
+                input.run_mode,
+                input.clear_context_before_run,
+            ),
             end_conditions: input.end_conditions,
             interval_minutes: input.interval_minutes,
             cron_expression: input.cron_expression,
@@ -1668,6 +1699,10 @@ impl TaskStore {
             workspace_path: workspace_path.clone(),
             execution_mode: input.execution_mode,
             run_mode: input.run_mode,
+            clear_context_before_run: normalize_clear_context_before_run(
+                input.run_mode,
+                input.clear_context_before_run,
+            ),
             end_conditions: input.end_conditions,
             interval_minutes: None,
             cron_expression: None,
@@ -1825,6 +1860,7 @@ impl TaskStore {
             workspace_path: workspace_path.clone(),
             execution_mode: TaskExecutionMode::Once,
             run_mode: None,
+            clear_context_before_run: None,
             end_conditions: None,
             interval_minutes: None,
             cron_expression: None,
@@ -2174,6 +2210,10 @@ impl TaskStore {
         if let Some(v) = input.preselected_session_id {
             updated.preselected_session_id = if v.trim().is_empty() { None } else { Some(v) };
         }
+        if input.clear_context_before_run.is_some() {
+            updated.clear_context_before_run =
+                normalize_clear_context_before_run(updated.run_mode, input.clear_context_before_run);
+        }
         if let Some(v) = input.runtime {
             updated.runtime = Some(v);
         }
@@ -2220,6 +2260,7 @@ impl TaskStore {
         match updated.execution_mode {
             TaskExecutionMode::Once => {
                 updated.run_mode = None;
+                updated.clear_context_before_run = None;
                 updated.end_conditions = None;
                 updated.interval_minutes = None;
                 updated.cron_expression = None;
@@ -2256,6 +2297,11 @@ impl TaskStore {
                 updated.recurring_window = None;
             }
         }
+
+        // A run_mode flip away from single-session drops the clear-context
+        // flag; the flag is only meaningful for single-session tasks.
+        updated.clear_context_before_run =
+            normalize_clear_context_before_run(updated.run_mode, updated.clear_context_before_run);
 
         // Validate cron_expression at the boundary so malformed input can't
         // reach the scheduler (it would silently die at first fire, leaving
@@ -3759,6 +3805,7 @@ mod tests {
             task_md_content: "跑通 v2.4".to_string(),
             execution_mode: TaskExecutionMode::Once,
             run_mode: None,
+            clear_context_before_run: None,
             end_conditions: None,
             interval_minutes: None,
             cron_expression: None,
@@ -3803,6 +3850,7 @@ mod tests {
             description: None,
             execution_mode: None,
             run_mode: None,
+            clear_context_before_run: None,
             end_conditions: None,
             interval_minutes: None,
             cron_expression: None,
@@ -4706,6 +4754,7 @@ mod tests {
                 description: None,
                 execution_mode: None,
                 run_mode: None,
+                clear_context_before_run: None,
                 end_conditions: None,
                 interval_minutes: None,
                 cron_expression: None,
@@ -4845,6 +4894,7 @@ mod tests {
                 description: None,
                 execution_mode: None,
                 run_mode: None,
+                clear_context_before_run: None,
                 end_conditions: None,
                 interval_minutes: None,
                 cron_expression: None,
@@ -5066,6 +5116,30 @@ mod tests {
         );
         let r = TaskRunMode::SingleSession;
         assert_eq!(serde_json::to_string(&r).unwrap(), "\"single-session\"");
+    }
+
+    #[test]
+    fn clear_context_before_run_requires_single_session() {
+        assert_eq!(
+            normalize_clear_context_before_run(Some(TaskRunMode::SingleSession), Some(true)),
+            Some(true)
+        );
+        assert_eq!(
+            normalize_clear_context_before_run(Some(TaskRunMode::NewSession), Some(true)),
+            None
+        );
+        assert_eq!(
+            normalize_clear_context_before_run(Some(TaskRunMode::SingleSession), Some(false)),
+            None
+        );
+        assert_eq!(normalize_clear_context_before_run(None, Some(true)), None);
+
+        // Wire shape: camelCase, omitted when None.
+        let clear: TaskUpdateInput = serde_json::from_value(
+            serde_json::json!({"id": "t1", "runMode": "single-session", "clearContextBeforeRun": true}),
+        )
+        .unwrap();
+        assert_eq!(clear.clear_context_before_run, Some(true));
     }
 
     #[test]

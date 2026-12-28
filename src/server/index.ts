@@ -1140,8 +1140,10 @@ type CronExecutePayload = {
    * Sidecar applies via `setMcpServers()` before `enqueueUserMessage`.
    */
   mcpEnabledServers?: string[];
-  /** Run mode: "single_session" (keep context) or "new_session" (fresh each time) */
+  /** Run mode: "single_session" (reuse one session) or "new_session" (fresh each time) */
   runMode?: 'single_session' | 'new_session';
+  /** single_session only: clear the Session's model context before this turn (keeps the same Session id). */
+  clearContextBeforeRun?: boolean;
   /** Task execution interval in minutes (for System Prompt context) */
   intervalMinutes?: number;
   /** Current execution number, 1-based (for System Prompt context) */
@@ -3447,6 +3449,19 @@ async function main() {
             ...(existing?.origin ? {} : { origin: cronTurnOrigin }),
             cronTaskId: taskId,
           });
+          if (payload.clearContextBeforeRun === true && effectiveRunMode === 'single_session') {
+            const engine = getSessionEngine();
+            const cleared = await engine.clearSessionContext(sessionId);
+            if (!cleared.success) {
+              console.error(`[cron] execute-sync taskId=${taskId} failed to clear session context: ${cleared.error}`);
+              clearCronTaskContext(effectiveSessionId);
+              return jsonResponse({
+                success: false,
+                error: cleared.error ?? `Failed to clear context for Task session ${sessionId}`,
+              }, 500);
+            }
+            console.log(`[cron] execute-sync taskId=${taskId} cleared session context before run (session=${sessionId})`);
+          }
         } else {
           console.log(`[cron] execute-sync taskId=${taskId} no sessionId provided, using current session`);
         }

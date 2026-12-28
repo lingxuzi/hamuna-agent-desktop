@@ -301,6 +301,7 @@ import {
   getExternalSessionMessagesSnapshot,
   getExternalTranscriptSessionId,
   getLastPersistedRuntimeUsageTotals,
+  clearExternalPersistedTranscript,
   persistExternalUserMessageAppend,
   pushExternalSessionMessage,
   resetExternalTranscriptState,
@@ -1629,6 +1630,34 @@ export function restoreExternalSessionState(
     sessionId,
   });
   console.log(`[external-session] Restored state for session ${sessionId}, runtimeSessionId=${getExternalRuntimeSessionId()} (${getExternalSessionMessageCount()} messages), permissionMode=${getExternalRuntimeDesiredPermissionMode() || '(default)'}, model=${getExternalRuntimeDesiredModel() || '(default)'}, effort=${getExternalRuntimeDesiredReasoningEffort() || '(default)'}`);
+}
+
+/**
+ * Clear an external-runtime session's model context in place, keeping the app
+ * Session id (scheduled single-session reuse with `clearContextBeforeRun`).
+ *
+ * Mirrors builtin `clearSessionContext`: stop the runtime process (its resume
+ * thread would otherwise carry the old context back), wipe disk transcript and
+ * resume bindings, then re-restore the module state for the same session so it
+ * starts fresh with the same id + persisted model/permission config.
+ */
+export async function clearExternalSessionContext(
+  sessionId: string,
+  workspacePath: string,
+  scenario: InteractionScenario,
+): Promise<void> {
+  if (hasExternalRuntimeProcess()) {
+    await stopExternalSession({ reason: 'user', preserveQueue: false });
+  }
+  resetModuleState();
+  await clearExternalPersistedTranscript(sessionId);
+  await updateSessionMetadata(sessionId, {
+    runtimeSessionId: undefined,
+    runtimeUsageTotals: undefined,
+    lastContextUsage: undefined,
+    lastMessagePreview: undefined,
+  });
+  restoreExternalSessionState(sessionId, workspacePath, scenario);
 }
 
 // Pattern B — `setExternalImStreamCallback` removed. The /api/im/chat handler

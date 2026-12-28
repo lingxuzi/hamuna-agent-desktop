@@ -187,9 +187,11 @@
     "sessionStrategy": "Session strategy",
     "loopSessionStrategy": "Continuous conversation (keeps context) - Goal Mode always uses this mode",
     "newSession": "New conversation",
-    "singleSession": "Continuous conversation",
+    "singleSession": "Reuse · keep context",
     "newSessionDescription": "Each run creates a fresh session with no history, keeping context clean",
-    "singleSessionDescription": "All runs reuse one session, so AI remembers previous context"
+    "singleSessionDescription": "All runs reuse one session, so AI remembers previous context",
+    "singleSessionClear": "Reuse · clear context",
+    "singleSessionClearDescription": "All runs reuse one session; context is cleared before each run (like /clear)"
   },
   "endConditions": {
     "forever": "Run indefinitely",
@@ -488,7 +490,15 @@
       "weekly": "Weekly",
       "monthly": "Monthly"
     },
-    "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    "weekdays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
     "monthDay": "Day {{day}}",
     "every": "Every",
     "intervalSuffix": "minutes (minimum {{min}} minutes)",
@@ -600,7 +610,8 @@
     "modelOverride": "Model override",
     "permissionOverride": "Permission override",
     "scheduler": "Scheduler",
-    "sessionCount": "Linked sessions"
+    "sessionCount": "Linked sessions",
+    "runModeSingleClear": "Continuous conversation (clears context each run)"
   },
   "docBlock": {
     "openDocsDir": "Open folder",
