@@ -56,6 +56,20 @@ jobs:
         with:
           fetch-depth: 0
 
+      # secret 值可能带前导控制字符（2026-12-28 v1.0.155 实测 DOWNLOAD_BASE_URL
+      # 带 \t\n 前缀）。下面 printf 直接把 $DOWNLOAD_BASE_URL 拼进 JSON，原始 tab/换行
+      # 会让清单变成非法 JSON，Linux 端 updater 解析失败。消费前统一去除所有空白，
+      # 并校验协议，坏值在 20 分钟构建前就失败。
+      - name: Normalize DOWNLOAD_BASE_URL
+        run: |
+          set -euo pipefail
+          BASE_URL="$(printf '%s' "$DOWNLOAD_BASE_URL" | tr -d '[:space:]')"
+          case "$BASE_URL" in
+            https://*) ;;
+            *) echo "::error::DOWNLOAD_BASE_URL 不是合法 https URL: $(printf '%q' "$BASE_URL")"; exit 1 ;;
+          esac
+          echo "DOWNLOAD_BASE_URL=$BASE_URL" >> "$GITHUB_ENV"
+
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:

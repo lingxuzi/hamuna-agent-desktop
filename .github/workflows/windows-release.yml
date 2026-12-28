@@ -52,6 +52,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      # secret 值可能带前导控制字符（2026-12-28 v1.0.155 实测 DOWNLOAD_BASE_URL
+      # 带 \t\n 前缀）。下面拼清单时原始空白会进 URL 字段，updater 下载地址开头带
+      # 换行/tab。消费前统一去除所有空白，并校验协议，坏值在构建前就失败。
+      - name: Normalize DOWNLOAD_BASE_URL
+        shell: pwsh
+        run: |
+          $baseUrl = ($env:DOWNLOAD_BASE_URL -replace '\s', '')
+          if ($baseUrl -notmatch '^https://') {
+            throw "DOWNLOAD_BASE_URL 不是合法 https URL: [$baseUrl]"
+          }
+          "DOWNLOAD_BASE_URL=$baseUrl" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
