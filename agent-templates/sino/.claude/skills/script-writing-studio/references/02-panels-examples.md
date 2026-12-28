@@ -1,4 +1,4 @@
-﻿# 02 Panels Examples：自动召集、角色池与典型会诊范例
+# 02 Panels Examples：自动召集、角色池与典型会诊范例
 > **方法论来源**：script-writing-studio（用户本地提供，整包迁移进 sino 模板；2026-12-18）
 
 > 本文件由 02-script-doctor.md 第六批瘦身拆分而来，保留原规则文本。按主路由命中时读取。

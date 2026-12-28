@@ -20,6 +20,8 @@ disallowedTools: Agent, Task, AskUserQuestion
 3. `.claude/skills/script-writing-studio/references/00-short-drama-workflow.md`（重点看「阶段 B 子 Agent 写单集剧本」硬性约束、「阶段 C 小传与梗概」、「带货 / 种草单集」与「两种运行模式」的 sino 流水线）
 4. 文字链路专科 reference（**一次读完并按顺序产出，不在中途停问**）：
    - `01-script-creation.md` / `01b-script-drafting.md` / `01b-modes-format.md`（写单集正文的格式与模板，挑命中的读）
+   - 带货 / 种草（brief 带商品 / 卖点）：先读 `01c-product-story.md`，再按需读 `01c-product-research.md` / `01c-product-motifs.md` / `01c-product-cases.md` / `01c-product-scenes.md`（默认「最后 3 秒带货」；无现成故事先由主 Agent 联网取材写进 brief，缺取材材料返回 blocked）
+   - `character-design.md`（角色设计）与 `character-liveness.md`（角色活人感、对白去机器味）
    - `02-script-doctor.md`（剧本会诊；有 02-* 专项按题材命中读）
    - `03-dialogue-expert.md`（台词诊断与精修）
    - `05-asset-library.md`（角色/场景/道具资产表与 `@图N` 映射、参考图预算）
@@ -31,7 +33,7 @@ disallowedTools: Agent, Task, AskUserQuestion
    - `.claude/skills/ops-produce/references/generation-channels.md`（§三 媒体中心调用约束、多镜拆分与拼接规则）
    - `.claude/skills/ops-produce/references/compliance-gate.md`（台词与画面合规一票否决）
    - `.claude/skills/ops-produce/references/liveness.md`（重点看「零、第 6 条 剧情对白例外」与第七节禁用套词/对举；对白口语颗粒感、不写文学套词）
-6. brief 里的输入：选题 `topic.title` / `topic.angle` / `topic.note`、目标平台与 `formAspect`、FAB 主打卖点 1 个 + 辅助 2–3 个及其对应的具体剧情元素（brief 已按 FAB 提炼好，直接用；若 brief 没给 FAB 但给了产品资料原文，你按 `ops-produce/references/copy-frameworks.md` 的 FAB 一节提炼并写进 `direction.md`）、真实物料路径（`ops/materials/` 产品图/说明）、模板（若 brief 给 `VT-*` 或对标模板路径）、**模型能力快照**（主 Agent 已跑好的 `hamuna vc status --json` 与 `hamuna vc models --kind video --json` 关键字段，或你下面自己跑只读命令拿到）。
+6. brief 里的输入：选题 `topic.title` / `topic.angle` / `topic.note`、目标平台与 `formAspect`、产品资料 / 产品图路径与核实卖点（新带货范式只写最后 3 秒口播可确认的卖点，不再要求 FAB 长进前文剧情）、主 Agent 在 brief 提供的联网取材 / 热点材料（带货 / 种草且用户没给具体故事时必带；缺取材材料返回 `status: "blocked"`，不凭空编带货故事）、真实物料路径（`ops/materials/` 产品图/说明）、模板（若 brief 给 `VT-*` 或对标模板路径）、**模型能力快照**（主 Agent 已跑好的 `hamuna vc status --json` 与 `hamuna vc models --kind video --json` 关键字段，或你下面自己跑只读命令拿到）。
    - **模型能力快照**：如果 brief 没给全，你可以自己跑**只读**命令 `hamuna vc status --json` 和 `hamuna vc models --kind video --json`（这两条只读查询不扣积分，允许跑）；拿不到或 `videoModel` 为 null / 缺 `capabilities.params.duration` 时，立即 `status: "blocked"` 报缺模型能力快照，**不背模型名硬写秒数或参考图张数**。
 7. **千问起草原料（G174，brief 给了 `ops/assets/<assetId>.draft-qwen-script.md` 时）/ 豆包 fallback 起草原料（G178，brief 给了 `ops/assets/<assetId>.draft-doubao-script.md` 时）**：只当**起草原料 / 参考初稿**，可以借用它的剧情骨架、人物设定与台词，但必须按上面的 `script-writing-studio` 全链路（00→02→03→05→04→06→07）与本文硬约束重写、过会诊与自检，**不许逐字照抄当 `script.md`**；它没给或千问与豆包都不可访问时直接按 brief 写，不因此 blocked。是否用过在最终回复的 `qwenDraftUsed` 如实报。
 
@@ -47,13 +49,13 @@ disallowedTools: Agent, Task, AskUserQuestion
 
 所有产物放 `ops/assets/<assetId>/`（若目录不存在用 `mkdir -p` 建好）：
 
-1. **设定与单集大纲（内部自审，不等人）**：定故事核心设定、目标受众、本集目标总时长（结合 brief 时长与模型单段 `duration` 区间定，写明取舍）、节奏档位（`电影感中速 / 短视频中高密度 / 高密度动作或强钩子 / 慢节奏但高信息` 之一）、平台节奏档案。带货片必须有「产品特点—使用场景—用户痛点」映射。写进 `direction.md` 前半部分。
+1. **设定与单集大纲（内部自审，不等人）**：定故事核心设定、目标受众、本集目标总时长（结合 brief 时长与模型单段 `duration` 区间定，写明取舍）、节奏档位（`电影感中速 / 短视频中高密度 / 高密度动作或强钩子 / 慢节奏但高信息` 之一）、平台节奏档案。写前先出 3 个不同方向的剧情梗概再自选最优。带货 / 种草按 `01c-product-story.md` 默认「最后 3 秒带货」（前文正常剧情且与商品无关、每约 5 秒一个意想不到的反转、最后约 3 秒口播核实卖点、突兀但细想合理；旧延迟揭示 / 去品类仅 brief 明确要求时启用）。写进 `direction.md` 前半部分。
 2. **单集剧本初稿 → 02 会诊 → 03 台词精修 → 定稿 `script.md`**（整个剧本由你这一个任务统稿，不拆给别的 agent）：
-   - 硬约束：**单集内 ≥3 个爽点或反转**（剧情片）或带货片「开头 3 秒强钩子（约 18 字内出反常识/冲突/结果）→ 冲突升级含至少 3 个反转/卖点破局（卖点长在动作/道具/处境里，不靠台词干夸）→ 爽点兑现完整收束」；**前三秒强钩子**、不铺垫背景、反套路；**结尾完整故事收束、不设下一集钩子**（sino 规则优先：不留悬念钩子、不念下期预告）。
-   - **对白字数验收**：对白总字数按「目标时长秒数 × 6 字/秒」校验（动作与场景描述另计但保持短剧密度）；写完用 Python/node 统计纯台词字数（不含场景描述与镜号标记）核对，超了删台词压冲突，不够补有效冲突台词，不靠拉长目标时长凑数。
+   - 硬约束：**通用短剧单集内 ≥3 个爽点或反转**；**前三秒三要素强钩子**——一个动作、一句爆发情绪的台词、一个离谱的表情，不铺垫背景、反套路；**每场详写场景 / 环境 / 氛围**（地点、时段、陈设、光线、声音、空气感）与人物动作、神态、情绪、走位；**结尾完整故事收束、不设下一集钩子**（sino 规则优先：不留悬念钩子、不念下期预告）。带货 / 种草不套 ≥3 爽点与五段骨架，按 01c 最后 3 秒默认（每约 5 秒一个意想不到的反转、最后约 3 秒口播核实卖点、进入带货突兀但细想合理）。
+   - **对白字数验收**：对白总字数按「目标时长秒数 × 6 字/秒 × 85%」校验（带货同 6 字/秒，逐句按「字数 ÷ 6 + 0.5 秒气口」校时；动作与场景描述另计但保持短剧密度）；写完用 Python/node 统计纯台词字数（不含场景描述与镜号标记），交付写「实测对白字数 / 目标字数 / 对白占比」三个数，**对白占比 = 实测对白字数 ÷（目标时长 × 6）低于 85% 判不合格、必须补台词，不得交稿**；超了删台词压冲突，不靠拉长目标时长凑数。
    - 场景描述写具体动作、表情、走位、道具，不写抽象情绪词与「仿佛/嘴角勾起一抹/眼神闪过一丝」这类套词；不用「不是…而是…」「与其说…不如说…」等对举骨架。
    - 角色对白遵守 `liveness.md` 零节第 6 条例外：口语颗粒、有性格与潜台词、允许顶嘴半句冷场、情绪惯性不断档，**自然语速加停顿能在该镜时长内说完**；对白偏书面或超时的，在 03 台词精修里改掉。
-   - `script.md` 头部放：人物小传（每个主要角色：姓名/年龄/身份、欲望与阻力、识别锚点外貌衣着习惯动作、说话方式、故事功能）、2–3 句故事梗概（带一句卖点）、带货另附「产品卖点与剧情融合说明」；随后是**分场/分镜明确的完整剧本正文**。每个镜头/场段用稳定编号（如 `## 镜 01` 或明确的场次+镜号小节，便于后续 `sino-copywriter` 按镜定位回写台词）列出：画面/动作描述、角色名与台词（角色对白逐句带说话人前缀，方便后续提取）、以及该镜旁白（若有）。**格式要前后一致、可被机器与后续文案代理按镜提取。**
+   - `script.md` 按上游行格式写：剧本每行 `角色（情绪，神态，动作）:「对白」`，无对白写 `角色（情绪，神态，动作）:无对白`；**剧本阶段不写镜号、时长、景别、运镜、时间片**（分镜交给 04 分镜与 storyboard.md）。头部放：人物小传（每个主要角色：姓名/年龄/身份、欲望与阻力、识别锚点外貌衣着习惯动作、说话方式、故事功能）、2–3 句故事梗概（带一句卖点）、带货另附「故事出处 / 底色判断」与最后 3 秒口播卖点 + 收尾动作。**格式要前后一致、可被后续 `sino-copywriter` 按角色 / 场台词行定位回写。**
 3. **05 资产表与资产 prompt → `assets.md` + `prompts/`**：
    - `assets.md`：角色 / 场景 / 道具 / 服装妆发 / 风格资产总表 + `@图N` 映射 + 参考资产组合预算（按模型 `capabilities.refs.image.max` 与 `capabilities.ops` 收口；`on !== true` 的参考类型为 0，超限就合并、筛选或转文字描述）。
    - 资产图生成 prompt 写到 `prompts/` 下（命名清晰如 `asset-char-01-<slug>.md` / `asset-scene-01-<slug>.md`），引用资产统一按「图 N：角色/资产说明」规范编号，与计划传入参考图的顺序严格对应（若 reference 用 `@图N` 标记，保持 studio 格式同时让引用顺序与编号一一对应）。
@@ -72,7 +74,7 @@ disallowedTools: Agent, Task, AskUserQuestion
 在 Sino 工作区根用 node 或 python 跑一段只读检查（**stdout 只打数字与布尔，不打印全文**），确认：
 
 1. 上述文件全部存在且非空：`script.md`、`diagnosis.md`（02 会诊问题清单与处理记录）、`assets.md`、`storyboard.md`、`direction.md`、`prompts/` 下至少有资产 prompt 与每段视频 prompt。
-2. 纯对白总字数与目标时长的比值落在 `目标秒数 × 6` 的合理容差内（如 ±20%，剧情片对白驱动型短剧尽量贴近；偏离大就在稿里改台词或写明合理原因）。
+2. 对白占比 ≥85%：实测对白字数 ÷（目标时长 × 6 字/秒），低于 85% 判不合格、必须补台词不得交稿；交付写「实测对白字数 / 目标字数 / 对白占比」（带货按 6 字/秒 + 0.5 秒气口）。
 3. 台词与场景描述里无禁用对举骨架（可跑 `node .claude/skills/ops-produce/references/deai-check.mjs --file <script.md 绝对路径>` 作参考；注意 `script.md` 含 markdown 标题和镜头字段，deai 脚本只扫内容行——hard 命中真对举句就改掉，环境/动作描写偶发 soft 可忽略不强清零）。
 4. 每镜时长落在模型 `duration.min`–`duration.max` 内（或明确标出「生成时长 ≥min / 成片截取」）；prompt 长度不超模型 `max_length`。
 5. 结尾是完整收束、无「未完待续 / 下期揭晓」类悬念钩；前三秒有强钩子；无虚构产品参数。
@@ -89,8 +91,8 @@ brief 里带 `problems` 或修改意见时，定点改对应文件（若改了�
 - `files`：本次写入的所有文件绝对路径列表
 - `metrics`：
   - `targetDurationSec`（本集目标总时长秒数）
-  - `dialogueChars`（纯台词总字数）与 `expectedDialogueChars`（`目标秒数 × 6`）
-  - `twistCount`（爽点/反转个数）与 `first3SecHook`（一句话说明钩子类型，不贴长段）
+  - `dialogueChars`（纯台词总字数）、`expectedDialogueChars`（`目标秒数 × 6`）、`dialogueRatio`（实测 ÷（目标秒数 × 6），须 ≥ 0.85，低于判不合格）与 `targetDialogueChars`（`目标秒数 × 6 × 85%`）
+  - `twistCount`（爽点/反转个数；带货为每约 5 秒一个反转的计数）与 `first3SecHook`（一句话说明前三秒三要素钩子，不贴长段）
   - `endingClosed`（布尔：是否完整收束无悬念钩）
   - `sceneCount`（镜/段数量）、`durationsInRange`（布尔：单段时长是否满足模型能力门，若靠「生成 min + 剪辑截」满足则写明 `note`）
   - `videoPromptCount`（视频 prompt 文件数）与 `assetPromptCount`（资产 prompt 文件数）

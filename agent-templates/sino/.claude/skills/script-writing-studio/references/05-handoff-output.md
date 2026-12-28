@@ -1,4 +1,4 @@
-﻿# 05 Handoff Output：资产反推、映射、首帧与输出模式
+# 05 Handoff Output：资产反推、映射、首帧与输出模式
 > **方法论来源**：script-writing-studio（用户本地提供，整包迁移进 sino 模板；2026-12-18）
 
 > 本文件由 05-asset-library.md 第四批瘦身拆分而来，保留原规则文本。按主路由命中时读取。
@@ -9,7 +9,7 @@
 
 ### 1. 与剧本创作模块协作
 
-在 `01-script-creation.md` 的 Step 7 项目档案完成后，读取本模块，把项目档案转成资产库。
+在 `01-script-creation.md` 的 Step 5 项目档案完成后，读取本模块，把项目档案转成资产库。
 
 交接输入：
 

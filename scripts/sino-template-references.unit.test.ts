@@ -790,10 +790,12 @@ describe('sino 方法论文件的出处', () => {
     expect(workflow).toContain('整个单集由一个子 Agent 任务统稿');
     expect(workflow).toContain('不要把整篇剧本贴回主对话');
     expect(workflow).toContain('ops/assets/<assetId>/script.md');
-    // 带货 / 种草：先拿产品资料，再做特点—场景—痛点映射与融合说明。
+    // 带货 / 种草：先拿产品资料，按 01c 默认「最后 3 秒带货」（每约 5 秒反转、行格式剧本）。
+    // 2026-12-28 对齐上游 script-studio：旧「特点—场景—痛点映射 / 卖点与剧情融合说明」已删。
     expect(workflow).toContain('必须要求用户提供产品资料或产品图');
-    expect(workflow).toContain('产品特点—场景—痛点映射');
-    expect(workflow).toContain('产品卖点与剧情融合说明');
+    expect(workflow).toContain('每约 5 秒一个意想不到的反转');
+    expect(workflow).toContain('最后约 3 秒才由角色口播核实过的卖点');
+    expect(workflow).toContain('剧本按行格式');
     // 两种运行模式：对话模式保留开场白/反问；sino 无人值守跳过开场白、不卡在等人回答。
     expect(workflow).toContain('对话模式');
     expect(workflow).toContain('sino 流水线');
@@ -844,13 +846,15 @@ describe('sino 方法论文件的出处', () => {
     expect(workflow).toContain('final.mp4');
     expect(workflow).toContain('hamuna vc i2i|t2i');
     expect(workflow).toContain('对白总字数「目标时长秒数 × 6 字/秒」是');
-    // 带货 / 种草单集：先要产品资料，6 字/秒口径，高密度对白，3 秒强钩子。
+    // 带货 / 种草单集：先要产品资料，6 字/秒口径，高密度对白，前三秒三要素，每约 5 秒反转。
+    // 2026-12-28 对齐上游 script-studio：旧「开头 3 秒…反常识强钩子」与「商品优势先行」已换成三要素与最后 3 秒带货。
     for (const token of [
       '带货 / 种草单集',
       '先要产品资料再设计',
       '高密度对白',
-      '开头 3 秒（约 18 字，按 6 字/秒）必须有反常识、反套路强钩子',
-      '商品优势先行',
+      '前三秒三要素',
+      '每约 5 秒一个意想不到的反转',
+      '最后约 3 秒',
     ]) {
       expect(workflow, token).toContain(token);
     }
@@ -865,9 +869,11 @@ describe('sino 方法论文件的出处', () => {
     }
   });
 
-  it('带货片先分析商品优势再调 skill —— 卖点必须长在剧情和场景里', () => {
+  it('带货片先确认商品事实再调 skill —— 卖点只在最后 3 秒口播', () => {
+    // 2026-12-28 对齐上游 script-studio 默认「最后 3 秒带货」：不再要求把卖点长进前文剧情 / 场景元素。
     const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
-    expect(produce).toContain('商品优势先行');
+    expect(produce).toContain('商品事实先行');
+    expect(produce).toContain('不再要求把卖点长进前文剧情');
     expect(produce).toContain('FAB');
     expect(produce).toContain('copy-frameworks.md');
     expect(produce).toContain('brief-');
@@ -875,12 +881,11 @@ describe('sino 方法论文件的出处', () => {
     expect(produce).toMatch(/无人值守/);
     expect(produce).toContain('缺卖点事实来源');
     expect(produce).toContain('memory/YYYY-MM-DD.md');
-    expect(produce).toContain('每个卖点变成剧情 / 场景里的一个具体元素');
     // FAB 的定义不许被抄进模板 —— 判据只有一份。
     expect(produce).not.toMatch(/Feature 特性/);
     expect(produce).not.toMatch(/Benefit 利益/);
-    // 顺序：商品优势先行在必调 skill 之前。
-    expect(produce.indexOf('商品优势先行')).toBeLessThan(produce.indexOf('必须调用'));
+    // 顺序：商品事实先行在必调 skill 之前。
+    expect(produce.indexOf('商品事实先行')).toBeLessThan(produce.indexOf('必须调用'));
   });
 
   it('合规规则只有一份 —— 两份会分叉成「制作时放行、发布时拦下」', () => {
@@ -4613,11 +4618,12 @@ describe('G123 三条裁决（2026-12-20）', () => {
 });
 
 describe('G124 三条裁决（2026-12-20）', () => {
-  it('01-script-creation.md 主流程四处硬等选择补无人值守分支', () => {
+  it('01-script-creation.md 主流程硬等选择补无人值守分支', () => {
+    // 2026-12-28 对齐上游 script-studio：方向选择去掉了「发散完成后，」前缀；旧「两版中选 1 版 / 采纳哪些建议」两步上游已删。
     const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01-script-creation.md'), 'utf8');
-    expect(sc).toContain('- 发散完成后，请用户选择 1 个方向（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 自选一个方向并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
-    expect(sc).toContain('- 请用户从两版中选 1 版（按上述命名指代，如"我选稳健版"）（无人值守轮次没有人可问：自选一版并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报，取舍理由一并写明）');
-    expect(sc).toContain('- 请用户选择采纳哪些建议（可全选 / 部分选 / 全不选）（无人值守轮次没有人可问：自行采纳并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(sc).toContain('- 请用户选择 1 个方向（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 自选一个方向并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(sc).not.toContain('两版中选 1 版');
+    expect(sc).not.toContain('选择采纳哪些建议');
     expect(sc).toContain('不要瞎猜。明确说："信息不足以判断 X，需要补充以下内容：____"，然后等待用户补充（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 不瞎猜，按已知信息继续并标注假设，把待补充项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
   });
   it('02-startup-workflow.md 评委会诊三处确认补无人值守分支', () => {
@@ -4688,15 +4694,17 @@ describe('G127 三条裁决（2026-12-20）', () => {
 });
 
 describe('G128 三条裁决（2026-12-20）', () => {
-  it('01-script-creation.md 启动检查追问与跳过审稿追问两处补无人值守分支', () => {
+  it('01-script-creation.md 启动检查追问补无人值守分支', () => {
+    // 2026-12-28 对齐上游 script-studio：旧「跳过审稿追问」步骤上游已删。
     const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01-script-creation.md'), 'utf8');
     expect(sc).toContain('只有信息不足会影响后续创作时才追问（无人值守轮次没有人可问：不追问，按已知信息合理假设并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。');
-    expect(sc).toContain('- 如果用户在 Step 4 选"否"（跳过审稿）：先追问一句"是否对当前大纲有局部修改？告诉我具体改哪里；不需要可直接锁定。"（无人值守轮次没有人可问：不追问，直接锁定进入 Step 6，把「跳过审稿」写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
+    expect(sc).not.toContain('跳过审稿');
   });
   it('01-script-creation.md 对标 DNA 提取审视/编造禁止/报告询问三处补无人值守分支', () => {
     const sc = readFileSync(join(SKILLS_ROOT, 'script-writing-studio/references/01-script-creation.md'), 'utf8');
     expect(sc).toContain('4. 邀请用户审视：保留 / 修改 / 删除 / 补充（无人值守轮次没有人可问：不等审视，直接把提取的规律作为暂定前提继续并写进 `direction.md` 与当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
-    expect(sc).toContain('5. 用户确认后，这些规律成为本次会话的隐性约束，后续 Step 2-7 所有产出必须参照（无人值守轮次没有人可确认：按暂定规律继续，并在产出里标注「基于自动提取、未经人确认」）');
+    // 2026-12-28 对齐上游 script-studio：上游主流程从 Step 2-7 缩为 Step 1-5。
+    expect(sc).toContain('5. 用户确认后，这些规律成为本次会话的隐性约束，后续 Step 1-5 所有产出必须参照（无人值守轮次没有人可确认：按暂定规律继续，并在产出里标注「基于自动提取、未经人确认」）');
     expect(sc).toContain('> **严禁编造规律。**（无人值守轮次没有人可问：照 `../../ops-produce/SKILL.md` 的「无人值守」通则处理 —— 停在 `draft`，把「不熟悉该作品、无法提取规律」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）');
     expect(sc).toContain('完成 DNA 提取并经用户确认后，**主动询问**（无人值守轮次没有人可问：不询问，跳过独立报告，把「可输出 DNA 提取报告」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）：');
   });
@@ -5817,7 +5825,7 @@ describe('G163 去掉 shuorenhua 调用，口播 / 图文正文 / 文章直接�
     expect(produce).toContain('清单 B. 图文正文');
     expect(produce).toContain('清单 C. 文章');
     expect(produce).toContain('清单 A. 口播');
-    expect(produce).toContain('同步回写 `script.md` 对应镜的旁白');
+    expect(produce).toContain('同步回写 `script.md` 对应台词行');
 
     const wechat = readSkill('ops-produce/references/wechat-mp-article.md');
     expect(wechat).toContain('清单 C. 文章');

@@ -1,4 +1,4 @@
-﻿# 05 Style Character：风格锁与角色资产
+# 05 Style Character：风格锁与角色资产
 > **方法论来源**：script-writing-studio（用户本地提供，整包迁移进 sino 模板；2026-12-18）
 
 > 本文件由 05-asset-library.md 第四批瘦身拆分而来，保留原规则文本。按主路由命中时读取。

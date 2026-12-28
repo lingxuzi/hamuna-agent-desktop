@@ -86,7 +86,7 @@ envelope 必含 `version: 1`、`assetId`、`topicId`、`form`、`formAspect`（`
 - `image_text`：`title`（= copy 标题）、`body`（= copy「## 正文」逐字）、`hashtags`（字符串，与 copy「## 话题」逐字一致，如 `"#甲 #乙"`）、`images[]`（按 brief 给的图片规划写；每张 `{role: "cover"|"illustration", prompt, text_on_image?, composition?, materialRef?}`，role=cover 恰好 1 张；`text_on_image` 的字取自 `copy.md`）、`paradigm`（brief 给了就逐字写）、`styleRationale`（brief 给了照写；封面骨架依据与卡片排版思路可写文字说明）、`cta`
 - `text_only`：`outline[]`（非空，章节标题 + 要点）、`title`、`body`（= copy「## 正文」逐字完整正文）、`estimatedWordCount`（正文字符数整数）、`cta`
 - `video_aigc`：`script`（= copy「## 口播」逐字）、`scenes[]`（与 `script.md` / brief 给定分镜同序，每项 `{prompt, durationSec, transition?, narration?, materialRef?}`；`narration` 取 `script.md` 该镜定稿台词，`prompt` 与 `durationSec` 从 `script.md` / `storyboard.md` 原样提取不改写）、`bgmMood?`、`estimatedDurationSec`（各镜 `durationSec` 之和）
-  - **额外职责：同步回写 `script.md` 台词**——只把口播重写后的台词文字替换进 `<assetId>/script.md` 对应镜的台词/旁白句，**不动分镜结构、镜号、画面 prompt、时长与资产引用**；剧情角色对白若在口播定稿里合并或精炼过，保持 `script.md` 对应镜台词与 `copy.md`「## 口播」中的句子一致（主 Agent 的 `verify-copy-sync.mjs` 会逐句核对「`## 口播` 每一句都能在 `script.md` 里找到」）。
+  - **额外职责：同步回写 `script.md` 台词**——`script.md` 按上游行格式写（每行 `角色（情绪，神态，动作）:「对白」`，无对白 `:无对白`，不写镜号 / 时长 / 景别 / 运镜 / 时间片），没有镜号可依；先读回 `script.md` 该段全文，按角色名 + 场次顺序定位对应台词行，只把口播重写后的台词文字替换进台词行，**不动场景 / 动作 / 情绪括号描述，不改人物小传、梗概、行格式**；剧情角色对白若在口播定稿里合并或精炼过，保持 `script.md` 台词行与 `copy.md`「## 口播」中的句子一致（主 Agent 的 `verify-copy-sync.mjs` 会逐句核对「`## 口播` 每一句都能在 `script.md` 里找到」）。
 - `video_clip`：`grammar`（brief 给定）、`styleCard?`、`styleRationale`、`script`（= copy「## 口播」逐字）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，`scenes[].narration` 顺序拼接必须逐字等于 `copy.md`「## 口播」，可以逐句/逐段分配到各镜，不能改字）、`bgmMood?`、`estimatedDurationSec`
 
 ### 三闸结论写进 `plan.json`（你自审后真写）

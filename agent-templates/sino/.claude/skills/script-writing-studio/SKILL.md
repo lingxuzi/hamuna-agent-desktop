@@ -13,7 +13,7 @@ description: 端到端中文剧本创作工作室。用于剧本、竖屏短剧�
 
 ## 短剧剧本创作 workflow（入口先读）
 
-触发短剧 / 从灵感写故事 / 剧本创作时，先读 `references/00-short-drama-workflow.md`：按其对话开场白与 5 步互动流程（问灵感 + 确认本集目标时长 → 给候选脑洞 → 出单集完整故事大纲并确认），**用户选定脑洞、确认大纲后必须启用子 Agent 写剧本**，一次性产出单集正文（不逐集展开；对白总字数按“目标时长秒数 × 6 字/秒”动态计算，单集 ≥3 个爽点或反转，前三秒强钩子、结尾完整收束不设钩子；带货 / 种草另按产品资料做特点—场景—痛点映射并附融合说明）；单集完成后再回到本 skill 的专科模块（`02 → 03 → 05 → 04 → 06 → 07`）完成后续链路。
+触发短剧 / 从灵感写故事 / 剧本创作时，先读 `references/00-short-drama-workflow.md`：按其对话开场白与 5 步互动流程（问灵感 + 确认本集目标时长 → 写前先出 3 个不同方向的剧情梗概 → 出单集完整故事大纲并确认），**用户选定脑洞、确认大纲后必须启用子 Agent 写剧本**，一次性产出单集正文（不逐集展开；对白总字数按「目标时长秒数 × 6 字/秒 × 85%」动态计算，交付写「实测对白字数 / 目标字数 / 对白占比」，对白占比低于 85% 判不合格、不得交稿；通用短剧单集 ≥3 个爽点或反转，前三秒三要素强钩子——一个动作、一句爆发情绪台词、一个离谱的表情，每场详写场景 / 环境 / 氛围，结尾完整收束不设钩子；剧本按行格式 `角色（情绪，神态，动作）:「对白」`、无对白写 `角色（情绪，神态，动作）:无对白`，剧本阶段不写镜号 / 时长 / 景别 / 运镜 / 时间片；角色设计按 `references/character-design.md`、对白去机器味按 `references/character-liveness.md` 与 `03-dialogue-expert.md` §4.7）。**带货 / 种草入口（硬路由）**：用户提带货、种草、商品植入、品牌小剧场，或给了产品 / 商品 / 品牌要写剧情时，**先读 `references/01c-product-story.md`**（再按需读 `01c-product-research.md` / `01c-product-motifs.md` / `01c-product-cases.md` / `01c-product-scenes.md`）；用户没有给出具体故事时，**先由主 Agent 联网搜索**非政治类近期热点新闻写进 brief（`sino-scriptwriter` 无联网工具，brief 缺取材材料返回 blocked，不凭空编带货故事）；默认规范是前面全部正常剧情（与商品 / 带货目的无关）、每约 5 秒一个意想不到的反转、最后 3 秒才口播核实过的卖点、进入带货突兀但细想合理、高密度对白按 6 字/秒 + 0.5 秒气口且对白占比 ≥ 85%；旧「延迟揭示 / 去品类」只在用户明确要求时启用，不套通用短剧五段骨架与强制 3 个爽点。单集完成后回到本 skill 的专科模块（`02 → 03 → 05 → 04 → 06 → 07`）完成后续链路，其中 **02 会诊与 03 台词精修必跑**（自动触发，不跳段）。
 
 sino 流水线（`ops-produce` 的 `video_aigc` / autoRun / 无人值守）同样必须调用本 skill：题材由选题给定，跳过开场白与反问，按 `00-short-drama-workflow.md` 的「两种运行模式」执行（G167）：**剧本、会诊、台词、资产表与资产 prompt、分镜、视频 prompt 与 `direction.md` 等全部文字产物统一委派工作区专职 subagent `sino-scriptwriter` 一次任务写盘**（用 `Agent` / `Task` 工具前台同步调用，`subagent_type: 'sino-scriptwriter'`，禁 `run_in_background: true`、禁 `isolation: "worktree"`），主上下文只传 brief、模型能力快照与收 metrics，不读回剧本/分镜全文、不在主上下文重写正文；随后经 `ops-produce` 的 `sino-copywriter` 过口播三道闸（`copy.md` ↔ `script.md` ↔ `plan.json` 一致）、plan 确认与预览硬门放行后（`autoRun` 由自审代点头），由主 Agent 继续按本 skill 的生成规则与 `../ops-produce/references/generation-channels.md` §三 调媒体中心生成资产图与每镜视频、用 `hamuna media concat` 拼成 `final.mp4`；ops-produce 与主上下文都不再另写剧本 / 分镜 / prompt。若主 Agent 在预览硬门之后在本 skill 会话里直接执行付费生成，也只执行生成与验收，不回头改剧本正文（要改剧本退回 `sino-scriptwriter`）。
 
@@ -43,7 +43,7 @@ sino 流水线（`ops-produce` 的 `video_aigc` / autoRun / 无人值守）同�
 
 | 用户当前需求 | 读取 reference | 产出 | 默认下一步 |
 |---|---|---|---|
-| **短剧 / 剧本创作入口：定脑洞 → 子 Agent 写单集剧本 → 全流程短剧** | `references/00-short-drama-workflow.md`（再按命中读 01–07） | 候选脑洞、单集完整故事大纲、单集剧本、人物小传、故事梗概（带货另附融合说明），并接专科模块完成后续链路 | `02` 会诊 → `03` 台词 → `05` 资产 → `04` 分镜 → `06` 适配 → `07` 声音 |
+| **短剧 / 剧本创作入口：定脑洞 → 子 Agent 写单集剧本 → 全流程短剧** | `references/00-short-drama-workflow.md`（再按命中读 01–07；带货 / 种草先读 `references/01c-product-story.md`） | 候选脑洞、单集完整故事大纲、单集剧本、人物小传、故事梗概（带货附「故事出处 / 底色判断」与最后 3 秒口播卖点），并接专科模块完成后续链路 | `02` 会诊 → `03` 台词 → `05` 资产 → `04` 分镜 → `06` 适配 → `07` 声音 |
 | 从灵感、题材、人物关系、一句话故事开始开发 | `references/01-script-creation.md` | Logline、大纲、项目档案、平台节奏档案 | `01b` 完整剧本写作 |
 | 基于项目档案和大纲写完整剧本、单集、单场、续写、扩写、减字 | `references/01b-script-drafting.md` | 完整剧本初稿/改稿、节奏执行记录 | `02` 剧本医生会诊 |
 | 会诊已有大纲、单集、单场或完整剧本 | `references/02-script-doctor.md` | 问题清单、优先级、平台节奏体检 | `01b` 回稿改写 |
@@ -299,6 +299,9 @@ Seedance 2.5 交接另含：
 本文件只维护路由、读取策略、全局红线和阶段交接。修改专科能力时优先改对应 reference：
 
 - 短剧创作入口 workflow：`references/00-short-drama-workflow.md`
+- 带货 / 种草剧情：`references/01c-product-story.md`（取材 `01c-product-research.md` / 桥段 `01c-product-motifs.md` / 案例 `01c-product-cases.md` / 讲货与结尾 `01c-product-scenes.md`）
+- 角色设计：`references/character-design.md`
+- 角色活人感：`references/character-liveness.md`
 - 项目开发：`references/01-script-creation.md`
 - 完整剧本写作：`references/01b-script-drafting.md`
 - 剧本会诊：`references/02-script-doctor.md`
