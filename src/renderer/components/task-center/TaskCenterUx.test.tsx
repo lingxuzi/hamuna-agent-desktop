@@ -212,4 +212,47 @@ describe('Task Center UX refinements', () => {
       expect(checklist.compareDocumentPosition(workspace) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
   });
+
+  it('defaults recurring tasks to single-session with cleared context, and lets the user keep context', async () => {
+    taskApiMocks.taskCreateDirect.mockResolvedValue(task({ id: 'created' }));
+    render(
+      <DispatchTaskDialog
+        defaultWorkspacePath="/Users/me/mino"
+        onClose={vi.fn()}
+        onDispatched={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText('例如: 升级 OpenClaw lark 适配器到 v2.4'), {
+      target: { value: '每日新闻' },
+    });
+    fireEvent.change(
+      screen.getByPlaceholderText('AI 执行时看到的 prompt，默认取自想法原文。你可以补充细节、目标、约束。'),
+      { target: { value: '收集新闻' } },
+    );
+    fireEvent.click(screen.getByText('周期触发'));
+
+    expect(screen.getByText('新开对话')).toBeInTheDocument();
+    const clearBtn = screen.getByText('复用 · 清空上下文');
+    const keepBtn = screen.getByText('复用 · 保留上下文');
+    expect(clearBtn).toBeInTheDocument();
+    expect(keepBtn).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('创建任务'));
+    await waitFor(() => expect(taskApiMocks.taskCreateDirect).toHaveBeenCalledTimes(1));
+    expect(taskApiMocks.taskCreateDirect.mock.calls[0][0]).toMatchObject({
+      executionMode: 'recurring',
+      runMode: 'single-session',
+      clearContextBeforeRun: true,
+    });
+
+    taskApiMocks.taskCreateDirect.mockClear();
+    fireEvent.click(keepBtn);
+    fireEvent.click(screen.getByText('创建任务'));
+    await waitFor(() => expect(taskApiMocks.taskCreateDirect).toHaveBeenCalledTimes(1));
+    expect(taskApiMocks.taskCreateDirect.mock.calls[0][0]).toMatchObject({
+      executionMode: 'recurring',
+      runMode: 'single-session',
+      clearContextBeforeRun: false,
+    });
+  });
 });
