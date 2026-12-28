@@ -1233,9 +1233,9 @@
         "image_text": "Text + images",
         "text_only": "Text only",
         "image_only": "Images only",
-        "video_clip": "Video · edited",
-        "video_aigc": "Video · generated",
-        "video_oral": "Video · explainer"
+        "video_clip": "Explainer video",
+        "video_aigc": "AIGC video",
+        "video_oral": "Talking-head Motion"
       },
       "pick": {
         "image_text": {
@@ -1251,16 +1251,16 @@
           "desc": "Images, no body copy"
         },
         "video_clip": {
-          "title": "Video · cut real footage",
-          "desc": "Edit archive footage into a film in a chosen style"
+          "title": "Explainer video",
+          "desc": "Real footage or code animation that explains ideas"
         },
         "video_aigc": {
-          "title": "Video · generate from product",
-          "desc": "Generate visuals from the product, voice it over"
+          "title": "AIGC video",
+          "desc": "AI-generated visuals from the product, voiced over"
         },
         "video_oral": {
-          "title": "Video · explainer",
-          "desc": "Finance / tech explainer with voiced motion graphics"
+          "title": "Talking-head Motion",
+          "desc": "On-camera presenter plus motion-graphic charts"
         }
       }
     },
@@ -1592,9 +1592,17 @@
       "defaultsTag": "Pre-fill only · still editable at start",
       "formShort": {
         "image_text": "Image + text",
-        "video_aigc": "Generate from product",
-        "video_clip": "Edit real footage",
-        "video_oral": "Talking head",
+        "video_aigc": "AIGC video",
+        "video_clip": "Explainer video",
+        "video_oral": "Talking-head Motion",
+        "text_only": "Text only"
+      },
+      "formSub": {
+        "none": "Pick when starting",
+        "image_text": "Text + images",
+        "video_aigc": "AI-generated visuals",
+        "video_clip": "Motion-graphics explainer",
+        "video_oral": "Presenter + charts",
         "text_only": "Text only"
       },
       "noFormHint": "No form is preset. You'll pick one in the topic card each time.",

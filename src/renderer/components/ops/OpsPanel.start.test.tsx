@@ -97,7 +97,7 @@ describe('选题开工', () => {
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
-    await user.click(screen.getByRole('radio', { name: /视频 · 按产品生成/ }));
+    await user.click(screen.getByRole('radio', { name: /AIGC视频/ }));
     await user.click(screen.getByRole('radio', { name: '9:16' }));
     await user.click(screen.getByRole('button', { name: '开始生成' }));
 
@@ -169,7 +169,7 @@ describe('选题开工', () => {
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
-    await user.click(screen.getByRole('radio', { name: /视频 · 按产品生成/ }));
+    await user.click(screen.getByRole('radio', { name: /AIGC视频/ }));
     await user.click(screen.getByRole('radio', { name: '9:16' }));
     await user.click(screen.getByRole('button', { name: '开始生成' }));
 
@@ -213,7 +213,7 @@ describe('选题开工', () => {
     await screen.findByRole('dialog');
 
     expect(document.querySelectorAll('.ops-form [data-form-preview]')).toHaveLength(5);
-    const video = screen.getByRole('radio', { name: /视频 · 按产品生成/ });
+    const video = screen.getByRole('radio', { name: /AIGC视频/ });
     expect(video).toHaveAttribute('aria-disabled', 'true');
     // 小红书只做图文，其余四档（三个视频 + 纯文字）都不可用 —— 各一条提示。
     expect(screen.getAllByText('小红书发不了这种形态')).toHaveLength(4);
@@ -241,9 +241,9 @@ describe('选题开工', () => {
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
 
-    const clip = screen.getByRole('radio', { name: /剪真实素材/ });
+    const clip = screen.getByRole('radio', { name: /科普视频/ });
     expect(clip).toHaveAttribute('aria-disabled', 'false');
-    expect(screen.getByRole('radio', { name: /按产品生成/ })).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByRole('radio', { name: /AIGC视频/ })).toHaveAttribute('aria-disabled', 'false');
     for (const name of [/图文/, /纯文字/]) {
       expect(screen.getByRole('radio', { name }), String(name)).toHaveAttribute(
         'aria-disabled',
@@ -267,7 +267,7 @@ describe('选题开工', () => {
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
-    await user.click(screen.getByRole('radio', { name: /视频 · 按产品生成/ }));
+    await user.click(screen.getByRole('radio', { name: /AIGC视频/ }));
     await user.click(screen.getByRole('radio', { name: '9:16' }));
     await user.click(screen.getByRole('button', { name: '开始生成' }));
 
@@ -306,7 +306,7 @@ describe('选题开工', () => {
 
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
-    expect(screen.getByRole('radio', { name: /视频 · 口播讲解/ })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /口播Motion/ })).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -350,7 +350,7 @@ describe('选题开工', () => {
     await user.click(await screen.findByRole('button', { name: '开工' }));
     await screen.findByRole('dialog');
     expect(screen.getByRole('radio', { name: /图文/ })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('radio', { name: /视频 · 按产品生成/ })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: /AIGC视频/ })).toHaveAttribute(
       'aria-checked',
       'true',
     );

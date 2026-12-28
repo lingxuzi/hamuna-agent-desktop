@@ -262,12 +262,14 @@ export function AccountDefaultsPanel({
               role="radio"
               aria-checked={form === null}
               className="ops-choice-item ops-acc-form"
+              data-form="none"
               data-active={form === null ? '' : undefined}
               title={t('ops.account.defaultNoneDesc')}
               onClick={() => setForm(null)}
             >
               <NonePreview />
               <strong>{t('ops.account.defaultNone')}</strong>
+              <small>{t('ops.account.formSub.none')}</small>
             </button>
             {FORM_OPTIONS.map((opt) => {
               const unsupported = !allowed.includes(opt);
@@ -279,6 +281,7 @@ export function AccountDefaultsPanel({
                   aria-checked={form === opt}
                   aria-disabled={unsupported}
                   className="ops-choice-item ops-acc-form"
+                  data-form={opt}
                   data-active={form === opt ? '' : undefined}
                   data-unsupported={unsupported ? '' : undefined}
                   title={
@@ -294,6 +297,7 @@ export function AccountDefaultsPanel({
                 >
                   <FormOptionPreview form={opt} />
                   <strong>{t(`ops.account.formShort.${opt}`)}</strong>
+                  <small>{t(`ops.account.formSub.${opt}`)}</small>
                 </button>
               );
             })}

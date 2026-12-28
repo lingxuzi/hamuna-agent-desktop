@@ -352,11 +352,11 @@ describe('OpsPanel 账号视图', () => {
     expect(document.querySelector('.ops-acc-detail')).toHaveTextContent('小红书');
 
     // 小红书只做图文：视频 / 纯文字不可选；先切一个不预设验证显隐，再切回图文。
-    await user.click(screen.getByRole('radio', { name: '不预设' }));
+    await user.click(screen.getByRole('radio', { name: /不预设/ }));
     expect(screen.queryByText(/默认配图张数/)).toBeNull();
     expect(screen.queryByText('默认画幅')).toBeNull();
 
-    await user.click(screen.getByRole('radio', { name: '图文' }));
+    await user.click(screen.getByRole('radio', { name: /^图文/ }));
     expect(screen.getByText(/默认配图张数/)).toBeInTheDocument();
     expect(screen.queryByText(/默认时长/)).toBeNull();
     expect(screen.queryByText(/默认正文字数/)).toBeNull();
@@ -413,7 +413,7 @@ describe('OpsPanel 账号视图', () => {
 
     // 花名册选到抖音：登录成功的平台在详情台内联展开默认编辑器。
     await selectPlatform(user, 'douyin');
-    await user.click(await screen.findByRole('radio', { name: '口播讲解' }));
+    await user.click(await screen.findByRole('radio', { name: /口播Motion/ }));
     expect(screen.getByText('默认时长（秒）')).toBeInTheDocument();
     expect(screen.getByText('默认画幅')).toBeInTheDocument();
     expect(screen.queryByText(/默认配图张数/)).toBeNull();

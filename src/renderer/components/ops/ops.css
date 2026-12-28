@@ -3036,10 +3036,10 @@
 /* 六张形态卡一排：每个字都短，84px 起就排得下。复用 `.ops-choice-item`
    的选中深底 / 圆角 / 焦点环，只换内部排列和高度。 */
 .ops-acc-forms {
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
 }
 .ops-acc-form {
-  height: 96px;
+  min-height: 118px;
   padding: 4px 6px 8px;
   display: flex;
   flex-direction: column;
@@ -3057,16 +3057,39 @@
 .ops-acc-form strong {
   max-width: 100%;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.5;
-  color: var(--ink-secondary);
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ops-acc-form small {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 三档视频各自的识别色：线稿 + 名称 + 一句释义一起区分，不靠 hover 才看见。
+   只在未选中、可选时上色；选中态走深底反白，平台不做的走灰。 */
+.ops-acc-form[data-form='video_aigc']:not([data-active]):not([data-unsupported]) .ops-form-preview {
+  color: var(--accent);
+}
+.ops-acc-form[data-form='video_clip']:not([data-active]):not([data-unsupported]) .ops-form-preview {
+  color: var(--accent-cool);
+}
+.ops-acc-form[data-form='video_oral']:not([data-active]):not([data-unsupported]) .ops-form-preview {
+  color: var(--info);
+}
 .ops-acc-form[data-active] strong {
   color: var(--ops-dark-text);
   font-weight: 600;
+}
+.ops-acc-form[data-active] small {
+  color: var(--ops-dark-dim);
 }
 /* 平台不做的形态：虚线框 + 压淡线稿，仍是可读文字，不靠整卡透明度。 */
 .ops-acc-form[data-unsupported] {
@@ -3082,7 +3105,8 @@
   opacity: 0.3;
   color: var(--ink-muted);
 }
-.ops-acc-form[data-unsupported] strong {
+.ops-acc-form[data-unsupported] strong,
+.ops-acc-form[data-unsupported] small {
   color: var(--ink-muted);
   font-weight: 400;
 }

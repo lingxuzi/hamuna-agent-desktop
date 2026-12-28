@@ -1233,9 +1233,9 @@
         "image_text": "图文",
         "text_only": "纯文字",
         "image_only": "纯图片",
-        "video_clip": "视频·剪辑",
-        "video_aigc": "视频·生成",
-        "video_oral": "视频·口播讲解"
+        "video_clip": "科普视频",
+        "video_aigc": "AIGC视频",
+        "video_oral": "口播Motion"
       },
       "pick": {
         "image_text": {
@@ -1251,16 +1251,16 @@
           "desc": "只有配图，不写正文"
         },
         "video_clip": {
-          "title": "视频 · 剪真实素材",
-          "desc": "用档案影像按选定风格剪成片"
+          "title": "科普视频",
+          "desc": "真实素材或代码动画，讲清原理 / 数据 / 科普"
         },
         "video_aigc": {
-          "title": "视频 · 按产品生成",
-          "desc": "按产品信息生成画面，配音成片"
+          "title": "AIGC视频",
+          "desc": "按产品信息用 AI 生成画面，配音成片"
         },
         "video_oral": {
-          "title": "视频 · 口播讲解",
-          "desc": "财经 / 科技解读，配图配音成片"
+          "title": "口播Motion",
+          "desc": "真人出镜口播 + 动态图表包装成片"
         }
       }
     },
@@ -1592,10 +1592,18 @@
       "defaultsTag": "仅预填 · 开工时还能改",
       "formShort": {
         "image_text": "图文",
-        "video_aigc": "按产品生成",
-        "video_clip": "剪真实素材",
-        "video_oral": "口播讲解",
+        "video_aigc": "AIGC视频",
+        "video_clip": "科普视频",
+        "video_oral": "口播Motion",
         "text_only": "纯文字"
+      },
+      "formSub": {
+        "none": "开工时现选",
+        "image_text": "正文加配图",
+        "video_aigc": "AI 生成画面",
+        "video_clip": "动效讲清原理",
+        "video_oral": "真人出镜讲解",
+        "text_only": "只写正文"
       },
       "noFormHint": "当前不预设开工形态，每次开工在选题卡里现选。",
       "reset": "重置",
