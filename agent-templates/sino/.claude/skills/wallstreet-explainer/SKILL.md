@@ -73,7 +73,7 @@ python scripts/mix.py <片子目录> --check
 - **手写档能复用的有两样，都是为了质量稳定**：底座（`scripts/film_base.js`，每条片都一样的那层）和手法库（`scripts/moves.js`，磨过、逐帧查过的动作）。手法是词汇，不是镜头：先想这一镜要说什么，再找意思最对得上的手法；只是差不多就手写。不要为了用上手法去改画面，也不要为了出片去凑手法（选法见 `references/motion.md` 的手法库）。
 - **慢推、数字滚动、实拍上压字，参考片都在用**。廉价的不是这些手法，是做法。判断用三句话：删掉它观众少懂了什么？是镜头在动、东西在换状态，还是元素自己在演入场？这一层是真的、具体的吗？
 
-动手前先读 `references/thinking.md`、`references/motion.md` 和 `references/rules.md`；做模板档再读 `kit/README.md`。其他几份按需要读。
+动手前先读 `references/paired-examples.md`（好坏成对样例 + 动手前自查三问）、`references/thinking.md`、`references/motion.md` 和 `references/rules.md`；写文字动效 / 自定义场景读 `references/text-effects.md`；做模板档再读 `kit/README.md`。其他几份按需要读。
 
 ## 五条硬规矩（完整的在 `references/rules.md`，带编号、能检查）
 
@@ -91,11 +91,11 @@ python scripts/mix.py <片子目录> --check
 |---|---|---|
 | 0 选题 | 题目要同时满足“现在热”和“看完能带走点什么”；事实先查清、留链接 | 两三个题目，每个附一句钩子 |
 | 1 文案 | 口语、第一人称，句句往下接；数字写成读法；插原声的地方先写铺垫句（`references/audio.md`） | 全文。点头之前不做正式配音 |
-| 2 导演表 | 见下面“导演表”一节。模板档在“手法”一列写场景名；每一镜的素材从哪来也写上 | 要点：开头怎么抓人、每处怎么接、要不要加铺垫句、哪几处用当事人抠像 |
+| 2 导演表 | 见下面“导演表”一节。模板档在“手法”一列写场景名，并先列 2–3 个候选再写选中 / 淘汰理由（`references/paired-examples.md` 选型留痕）；每一镜的素材从哪来也写上 | 要点：开头怎么抓人、每处怎么接、要不要加铺垫句、哪几处用当事人抠像 |
 | 3 素材 | 官方高清片 → 新闻原文 → 当事人原声 → 当事人抠像用的整段实拍（没有切点、有对得上台词的动作）。先拼联系表看过，再定入点，逐帧查切点；单段只截要用的几秒（`references/sourcing.md`） | 3–4 张关键样帧（真素材 + 版式），方向对了再做整片 |
 | 4 配音和时间线 | 先用 `scripts/temp_voice.py` 出临时语音，或用 `scripts/timeline_stub.mjs` 按字数估出时间线，画面全部挂在字上；换正式配音后重新对齐 | — |
 | 5 开头 | 先挑 3 个机制不同的钩子，各做 5–8 秒粗剪给用户选（`references/opening.md`）；选中的再做成从 0 秒到第一个换段处的小样（15–20 秒，带声音） | 3 个钩子粗剪 → 选中后的开头小样 |
-| 6 全片 720p | 按导演表铺完。模板档：镜头表 → `--check` → `--sheet` → 720p；手写档：每写两三镜截静帧看，关键动作看连续帧（`strip.py`），再跑 `render.mjs --moves`。交片前跑 `motion_check.py`，720p 抽帧和 `frames_1fps.jpg` 并排比 | 720p 全片、抽帧图，再点出两三处请他重点看 |
+| 6 全片 720p | 按导演表铺完。模板档：镜头表 → `--check` → `--sheet` → 720p；手写档：每写两三镜截静帧看，关键动作看连续帧（`strip.py`），再跑 `render.mjs --moves`。交片前照 `references/review.md` 查：成对样例三问、动作连续帧中间态、文字五个时刻（`text-effects.md`）、音效全片次数（`audio.md`）、推近读稳窗口、同载体交接接缝（`grammar.md`）；跑 `motion_check.py`，720p 抽帧和 `frames_1fps.jpg` 并排比 | 720p 全片、抽帧图，再点出两三处请他重点看 |
 | 7 成片 | 改到满意；换正式配音，`mix.py` 混音；出 1080p，只渲一次 | 1080p |
 
 每次交付都要做到：
@@ -115,7 +115,7 @@ python scripts/mix.py <片子目录> --check
 - **观众多懂了什么**：一句具体的话，和上一镜的不一样。写不出来，这一镜就该删或者重想。模板档里，这一列就是这一镜的 `says`。
 - **承担**：这一镜靠什么让人看懂。人物 / 实证（真素材、原文）/ 构造（圆盘、图表）/ 文字（大字、结论）/ 混合。
 - **承接**：上一镜留下的哪样东西被这一镜接住，接法写成 `续 / 切 / 带过 / 推近 / 展开 / 换章` 加上那样东西。第一镜写 `—`。
-- **手法**：模板档写场景名（`kit/README.md` 查）；手写档写 `moves.js` 里的手法名和它在这里说什么；都对不上写“手写”。先填前面几列，最后才填这一列。
+- **手法**：模板档写场景名（`kit/README.md` 查）；手写档写 `moves.js` 里的手法名和它在这里说什么；都对不上写“手写”。**先列 2–3 个意思对得上的候选，再写选中和淘汰的理由**（写法见 `references/paired-examples.md`「选型留痕」）；先填前面几列，最后才填这一列。
 - 在“屏上”一列里顺手写清**镜头怎么走**：每次移动的落点是谁（推到谁、摇去找谁、什么时候拉回看全），以及哪几镜用当事人抠像。
 - 每一镜的素材从哪来（哪段实拍、哪篇原文、哪张照片）也记下来，交片时就是出处清单。
 - 文案一字不改；一镜可以覆盖好几句话；时刻挂在词上（“说到‘七千’的那一刻”）。
@@ -160,9 +160,11 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | 必须守的规则（编号、能检查）、“这句话 → 场景”决策表 | `references/rules.md` |
 | 模板档：场景、参数、镜头表写法、时刻、接法、颜色 | `kit/README.md`（图在 `kit/gallery/`） |
 | 想一镜该放什么、为什么、凭什么接下一镜 | `references/thinking.md` |
-| 动起来：为什么不像 PPT/AI、手法清单、手法 → 模板写法、手法库怎么选、量化目标、相机和抠像的代码手感 | `references/motion.md` |
+| 动起来：为什么不像 PPT/AI、手法清单、手法 → 模板写法、手法库怎么选、量化目标、让动作顺的具体写法（终态先算、一个进度多属性、遮罩刷出、退成背景、推近停稳）、相机和抠像的代码手感 | `references/motion.md` |
+| 文字怎么出现 / 换词 / 上卷 / 退出、文字动画三件套（透明占位、两层反色、墨线划掉）、推近读稳的镜头手感 | `references/text-effects.md` |
+| 同一句口播做对 / 做错长什么样、动手前自查三问、每镜候选与淘汰理由怎么写 | `references/paired-examples.md`（写导演表前先看） |
 | 画面长什么样：舞台、巨字、抠像、圆盘、数字、图表、片名、字幕、实拍画框 | `references/style.md` |
-| 两镜之间怎么接、运镜和动作的手感、走法 → 模板写法 | `references/grammar.md` |
+| 两镜之间怎么接、运镜和动作的手感、走法 → 模板写法、交接三问、十类对象过渡（T01–T10）、交接动作词表 | `references/grammar.md` |
 | 开头 | `references/opening.md` |
 | 找片、下片、挑入点、抠人、新闻原文、原声 | `references/sourcing.md` |
 | 文案、配音、原声剪口、音效、混音 | `references/audio.md` |
@@ -207,7 +209,9 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 - 文案和画面都定了，再换正式配音（任何 TTS、克隆音色或真人录音都可以）：每句存成 `voice/<id>.final.wav`，跑 `temp_voice.py script.json --asr`。
 - 配音一律：切掉首尾静音、保持原速、句间停顿只由 `gap` 决定。不要事后用 atempo 加速，切掉静音以后再加速会很急促。
 
-## Hamuna / Sino 运行环境（本仓库适配，上游 2.7.2）
+## Hamuna / Sino 运行环境（本仓库适配，上游 2.7.2，本地版本见 `VERSION`）
+
+本地版 = 上游 2.7.2 + `2.7.2-hamuna.2` 增补：借鉴 FredTalk 2.5 的动效写法 / 文字呈现 / 对象过渡 / 音效选法 / 好坏成对样例（`references/motion.md`「写法」节、`references/text-effects.md`、`references/grammar.md`「交接」节、`references/audio.md`「动作 → 声音」、`references/paired-examples.md`），变更见 `CHANGELOG.md`。
 
 在 Hamuna 的 Sino 运营工作区里，本 skill 随模板分发，**不要**再 `npm i playwright` 或往系统装依赖：
 

@@ -1,6 +1,6 @@
 # 口播讲解通道：口播视频 + 口播稿 → wallstreet-explainer
 
-> **方法论来源**：wallstreet-explainer（上游 GitHub https://github.com/HeyChengC/wallstreet-explainer，MIT；2026-12-28 整包引入 `.claude/skills/wallstreet-explainer/`，保留原 LICENSE / VERSION `2.7.2-hamuna.1`；Hamuna 适配见它 `SKILL.md` 末尾「Hamuna / Sino 运行环境」一节）。
+> **方法论来源**：wallstreet-explainer（上游 GitHub https://github.com/HeyChengC/wallstreet-explainer，MIT；2026-12-28 整包引入 `.claude/skills/wallstreet-explainer/`，保留原 LICENSE / VERSION `2.7.2-hamuna.2`；Hamuna 适配见它 `SKILL.md` 末尾「Hamuna / Sino 运行环境」一节）。
 
 `video_oral` 的完整做法。skill 在**工作区模板里**（`.claude/skills/wallstreet-explainer/`），不是
 `$HOME/.hamuna/skills` —— 命令一律用这个路径。
@@ -98,7 +98,8 @@ W=$A/film
 ```
 
 先读 skill 的三份：`references/presenter.md`（先读）、`references/rules.md`、
-`kit/README.md`（竖屏读 `kit/VERTICAL.md`），再读 `references/thinking.md` 与 `references/motion.md`。
+`kit/README.md`（竖屏读 `kit/VERTICAL.md`），再读 `references/thinking.md` 与 `references/motion.md`；
+写文字动效 / 自定义场景读 `references/text-effects.md`，写导演表前看 `references/paired-examples.md`（好坏成对样例 + 每镜候选与淘汰理由）与 `references/grammar.md`（交接三问 + 对象过渡）。
 
 1. **建片子目录**：`node "$S/scripts/new_film.mjs" "$W"`（9:16 加 `--vertical`）。
    目录不许非空（已存在就 `--sync` 只更新 `lib/`，或换 `$W`）。
@@ -129,7 +130,9 @@ W=$A/film
 7. **写 `$W/film.js`**：`FB.init → KIT.use → await KIT_HOST.use(K,{faceY: 讲解人脸中心在原片里的 y})
    → K.film([...])`。每一镜写 `says`，时刻挂在字上（`'@s01:黄金'`）不写死秒数；开头 0.5 秒内开口、
    第一帧就有东西。画面素材要真（新闻原文截图、官方画面、当事人实拍），图形只演钱和关系；
-   `kit/assets/ph/` 的占位图正式片一张都不能留。
+   `kit/assets/ph/` 的占位图正式片一张都不能留。每一镜「手法」先列 2–3 个候选再写选中 / 淘汰理由
+   （`references/paired-examples.md`）；文字出现 / 换词按 `references/text-effects.md`，对象交接按
+   `references/grammar.md`（三问：旧对象退到哪、谁接管、什么留下）。
 8. **自检与 720p**：
    ```bash
    node "$S/scripts/render.mjs" --dir "$W" --check        # 有错误不许往下走；提醒要么改要么能说出为什么不改
@@ -137,7 +140,9 @@ W=$A/film
    node "$S/scripts/render.mjs" --dir "$W" --video --h 720
    ```
    `--check` 报错不交付；修好重跑。720p 抽帧和 `examples/ai-burn-money/frames_1fps.jpg`
-   并排比过再往下（skill 五条硬规矩第 5 条）。
+   并排比过再往下（skill 五条硬规矩第 5 条）。再照 `references/review.md` 查：成对样例三问；动作连续帧
+   中间态（交接帧、文字五个时刻、过冲、退成背景是否还读得清）；音效全片次数（撞击 ≤2–3 次、同一刻
+   只留一声、读稳处静音）；推近读稳窗口（到位停 0.85–1.65 秒）；同载体交接接缝没有空帧。
 9. **音效与混音**（口播原声整条当人声，`mix.py` 认 `timeline.host`）：
    ```bash
    $MEDIA_PYTHON "$S/scripts/sfx_synth.py" "$S/library/sfx/synth"   # 一次就行
@@ -162,9 +167,9 @@ W=$A/film
 | wallstreet-explainer 站 | Sino 对应 | 说明 |
 |---|---|---|
 | 站 1 文案 | `copy.md ## 口播` + 三道闸 | 口播定稿**先于**口播视频生成；`script.json` 的 `lines` 逐字取自它 |
-| 站 2 导演表 | plan `scenes[]` | `{durationSec, onScreenText?, narration?, materialRef?}`；`narration` 顺序拼接 = `## 口播` |
+| 站 2 导演表 | plan `scenes[]` | `{durationSec, onScreenText?, narration?, materialRef?}`；`narration` 顺序拼接 = `## 口播`；每镜先列 2–3 个候选手法并写选中 / 淘汰理由（`paired-examples.md` 选型留痕），过动手前自查三问 |
 | 站 4 时间线 | `host_timeline.py --asr` | 对齐 <80% 停下；口播的 t 就是片子的 t |
-| 站 6 全片 720p | `render.mjs --check / --sheet / --video --h 720` | `--check` 有错误不出片；`--sheet` 自己先看 |
+| 站 6 全片 720p | `render.mjs --check / --sheet / --video --h 720` | `--check` 有错误不出片；`--sheet` 自己先看；照 `review.md` 查连续帧中间态、文字五个时刻、音效次数、读稳窗口、交接接缝 |
 | 站 7 成片 | `render.mjs --video --h 1080` + `mix.py` + mux | 1080p 只渲一次；产物 `final.mp4` |
 
 - plan 的 `steps`：`script`（口播全文，逐字 = `copy.md ## 口播`）、`scenes[]`（可空元素，≥1）、
