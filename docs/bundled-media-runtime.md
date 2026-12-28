@@ -1,7 +1,7 @@
 # 媒体运行时（按需下载，不进安装包）
 
 承载四件事的离线载荷：**huashu-art-motion 出片**（Playwright Chromium + Python 依赖）、
-**Kokoro 本地配音**（`tts.py` + int8 模型）、**SenseVoice 本地语音识别**
+**Kokoro 本地配音**（`tts.py` + int8 模型，保留但 `hamuna tts` 已改走 Edge TTS）、**SenseVoice 本地语音识别**
 （`asr.py` + int8 模型）、**Sino 的 Playwright MCP**（复用同一份浏览器）。
 压缩后约 520MB，**不随安装包分发**，用户在「设置 → 媒体运行时」里下载一次。
 
@@ -67,7 +67,10 @@ manifest.json                    { version, playwrightCoreVersion, triple, requi
 **不把随包 Python 加进 PATH**：别的工具里的 `python3` 会被悄悄换成我们的 3.12，属于跨工具
 副作用。所有调用都走 `$MEDIA_PYTHON`。
 
-### 2. Kokoro 配音（`hamuna tts`）
+### 2. Kokoro 配音（载荷仍带，`hamuna tts` 已不用它）
+
+> `hamuna tts` / 运营面板「默认配音」已改走 Edge TTS（复用 builtin `edge-tts` MCP，在线，
+> 输出 mp3）；下面这段保留描述载荷里的 `tts.py` 与 Kokoro 模型本身。
 
 `tts.py` 两条命令，都只往 stdout 写一行 JSON，其余走 stderr：
 
@@ -81,7 +84,8 @@ python tts.py --text "..." --voice zf_xiaobei --out /path/to.wav
 espeak 后端不认 `zh`，传错会抛 `language "zh" is not supported by the espeak backend`。
 
 建完 venv 后 sidecar 会跑一次 `--list-voices`，把结果写成 `<payload>/voices.json` ——
-它是音色清单的**唯一来源**，运营面板的「配音音色」下拉和 `hamuna tts voices` 都读它。
+目前只供媒体运行时内部的 Kokoro 能力使用；运营面板的「配音音色」下拉和 `hamuna tts voices`
+读的是 Edge TTS 音色清单。
 
 ### 3. SenseVoice 语音识别（`hamuna media transcribe`）
 

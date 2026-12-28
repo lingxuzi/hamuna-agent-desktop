@@ -1191,7 +1191,7 @@ export interface OpsSettings {
   opsModel: OpsModelRef | null;
   /** 判线索的提示词（见 `OPS_DEFAULT_CLUE_HINTS`）。空串 = 用缺省。 */
   clueHints: string;
-  /** 配音音色（Kokoro voice id，如 `zf_xiaobei`）。空串 = 用运行时第一个可用音色。 */
+  /** 默认配音音色（Edge TTS voice id，如 `zh-CN-XiaoxiaoNeural`）。空串 = 用 Edge 默认音色。 */
   ttsVoice: string;
   updatedAt: string;
 }

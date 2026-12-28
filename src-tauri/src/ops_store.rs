@@ -1371,9 +1371,9 @@ pub struct OpsSettings {
     /// 完整句意决定 —— 退回到字面匹配就失去换模型的意义了。
     #[serde(default)]
     pub clue_hints: String,
-    /// 配音音色（Kokoro 的 voice id，如 `zf_xiaobei`）。空串 = 用运行时的第一个
-    /// 可用音色，所以这里不强制非空 —— 但**必须**带 `serde(default)`：漏了它，
-    /// 老台账（没有这个字段）会整份反序列化失败。
+    /// 默认配音音色（Edge TTS 的 voice id，如 `zh-CN-XiaoxiaoNeural`）。空串 = 用
+    /// 内置 edge-tts 的默认音色，所以这里不强制非空 —— 但**必须**带
+    /// `serde(default)`：漏了它，老台账（没有这个字段）会整份反序列化失败。
     #[serde(default = "default_tts_voice")]
     pub tts_voice: String,
     #[serde(default)]
@@ -1396,9 +1396,19 @@ pub struct OpsModelRef {
     pub model: String,
 }
 
-/// 默认音色：中文女声，音色清单里稳定存在的一个。
+/// 默认音色：Edge TTS 中文女声（与内置 edge-tts MCP 的默认音色一致）。
 fn default_tts_voice() -> String {
-    "zf_xiaobei".to_string()
+    "zh-CN-XiaoxiaoNeural".to_string()
+}
+
+/// 旧版 Kokoro 音色 id 没有连字符（如 `zf_xiaobei`）；读到这类存量值时回落到默认音色。
+fn migrate_legacy_tts_voice(voice: &str) -> String {
+    let trimmed = voice.trim();
+    if trimmed.is_empty() || trimmed.contains('-') {
+        voice.to_string()
+    } else {
+        default_tts_voice()
+    }
 }
 
 /// 一轮评论采集看多少。
@@ -2496,7 +2506,11 @@ pub fn effective_settings(workspace_root: &Path) -> Result<OpsSettings, String> 
 /// 自己的。这样迁移天然只发生一次，也不需要另存一个 `migratedAt` 字段去判重。
 fn workspace_settings(state: &OpsState, global_auto_run: bool) -> OpsSettings {
     match state.settings.as_ref() {
-        Some(settings) => settings.clone(),
+        Some(settings) => {
+            let mut settings = settings.clone();
+            settings.tts_voice = migrate_legacy_tts_voice(&settings.tts_voice);
+            settings
+        }
         None => OpsSettings {
             id: "settings".to_string(),
             agent_may_set_form: false,
@@ -6107,6 +6121,15 @@ mod tests {
         .expect_err("非法 contentType 必须被拒");
         assert!(err.contains("contentType"), "报错点名 contentType：{}", err);
         let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 存量 Kokoro 音色 id 读到即迁移成 Edge 默认音色；空串（自动）与 Edge id 原样保留。
+    #[test]
+    fn legacy_kokoro_tts_voice_migrates_to_edge_default() {
+        assert_eq!(migrate_legacy_tts_voice("zf_xiaobei"), "zh-CN-XiaoxiaoNeural");
+        assert_eq!(migrate_legacy_tts_voice(""), "");
+        assert_eq!(migrate_legacy_tts_voice("zh-CN-YunxiNeural"), "zh-CN-YunxiNeural");
+        assert_eq!(default_tts_voice(), "zh-CN-XiaoxiaoNeural");
     }
 
     /// `autoRun` 蕴含形态授权，反过来不成立。

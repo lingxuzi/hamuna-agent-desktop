@@ -33,10 +33,10 @@ import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
  */
 const TTS_PREVIEW_TEXT = '这是一段试听，用来确认这个声音合不合适。';
 
-/** 试听产物固定落这一个文件：反复试听不该在 workspace 里堆一串 wav。 */
-const TTS_PREVIEW_OUTPUT = 'hamuna_files/temp/tts-preview.wav';
+/** 试听产物固定落这一个文件：反复试听不该在 workspace 里堆一串音频。 */
+const TTS_PREVIEW_OUTPUT = 'hamuna_files/temp/tts-preview.mp3';
 
-/** `/api/admin/tts/voices` 的音色条目（Kokoro）。 */
+/** `/api/admin/tts/voices` 的音色条目（Edge TTS）。 */
 interface TtsVoice {
   id: string;
   label: string;
@@ -108,7 +108,7 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
 
   // ── 试听 ────────────────────────────────────────────────────────────
   //
-  // 链路：`tts/say`（本地 Kokoro 合成到工作区）→ `cmd_workspace_download_file`
+  // 链路：`tts/say`（Edge TTS 合成到工作区）→ `cmd_workspace_download_file`
   // 读回 base64 → Blob → `new Audio`。**不把 base64 塞进接口响应**：wav 是
   // 二进制，走 JSON 会膨胀 4/3，而且 256KB 的红线就压在旁边；写文件再读回来
   // 是本项目既有的做法（`readLocalFileAsBlobUrl` 同一条思路）。
@@ -152,7 +152,7 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
       }>('/api/admin/tts/say', {
         workspace,
         text: TTS_PREVIEW_TEXT,
-        // 空串 = 「自动」：服务端会取第一个可用音色，和真正出片时的缺省一致。
+        // 空串 = 「自动」：服务端会用 Edge 默认音色，和真正出片时的缺省一致。
         voice: settings.ttsVoice,
         output: TTS_PREVIEW_OUTPUT,
       });
@@ -163,7 +163,7 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
       const binary = atob(file.data);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType || 'audio/wav' }));
+      const url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType || 'audio/mpeg' }));
       blobUrlRef.current = url;
 
       const audio = new Audio(url);
@@ -192,12 +192,16 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
     [workspace, toast, t],
   );
 
-  // 空串 = 跟随运行时第一个可用音色（后端同一条优先级），显式列出来，别让
+  // 空串 = 跟随 Edge 默认音色（后端同一条优先级），显式列出来，别让
   // 用户以为「没选」是坏了。
   const voiceOptions: SelectOption[] = [
     { value: '', label: t('ops.settings.ttsVoiceAuto') },
     ...voices.map((v) => ({ value: v.id, label: v.label })),
   ];
+  // 断网 / 拉清单失败时把已存音色补回选项，下拉至少能显示当前值。
+  if (settings.ttsVoice && !voiceOptions.some((o) => o.value === settings.ttsVoice)) {
+    voiceOptions.push({ value: settings.ttsVoice, label: settings.ttsVoice });
+  }
 
   // 「跟当前对话相同」= 不写 opsModel（跟会话 provider）。值用 `providerId/model`
   // 拼成一个字符串：两个下拉分开存会出现「换了 provider 但模型还是上一个家的」，
@@ -262,8 +266,8 @@ export function OpsSettingsPane({ workspace, settings, inherited }: OpsSettingsP
                 disabled={voicesUnavailable}
                 placeholder={voicesUnavailable ? t('ops.settings.ttsVoiceMissing') : undefined}
               />
-              {/* 试听：音色名（zf_xiaobei）看不出「这个人说话什么感觉」，
-                  挑音色只能靠听。合成一次 20 来字，本地 Kokoro，不联网、不花钱。 */}
+              {/* 试听：音色名（zh-CN-XiaoxiaoNeural）看不出「这个人说话什么感觉」，
+                  挑音色只能靠听。合成一次 20 来字，走 Edge TTS，在线、不花钱。 */}
               <button
                 type="button"
                 className="ops-act sm"

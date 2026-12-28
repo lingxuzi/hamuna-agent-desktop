@@ -2009,7 +2009,7 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   // 媒体运行时：Rust 负责下载/解包，这里负责下载后建 venv
   if (route === 'media/runtime/ensure') return await api.handleMediaRuntimeEnsure();
 
-  // 内置 TTS（Kokoro，离线）
+  // 默认配音（Edge TTS，在线，复用 builtin edge-tts MCP）
   if (route === 'tts/say') return await api.handleTtsSay(payload as Parameters<typeof api.handleTtsSay>[0]);
   if (route === 'tts/voices') return await api.handleTtsVoices();
 
@@ -2171,8 +2171,8 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
   // 本地语音识别（SenseVoice）—— 抖音 / 本地视频的转写通道。
   if (route === 'media/transcribe') return await api.handleMediaTranscribe(payload as { workspace?: string; input?: unknown; output?: unknown; language?: unknown; format?: unknown });
 
-  // 内置配音（Kokoro，离线）—— 音色清单 + 合成。运行时没装时两个 handler 都会
-  // 回一句「去 设置 → 媒体运行时 下载」，不是抛异常。
+  // 默认配音（Edge TTS，在线，复用 builtin edge-tts MCP）—— 音色清单 + 合成。
+  // 合成失败（如断网）返回结构化 error，不是抛异常。
   if (route === 'tts/voices') return await api.handleTtsVoices();
   if (route === 'tts/say') return await api.handleTtsSay(payload as Parameters<typeof api.handleTtsSay>[0]);
 

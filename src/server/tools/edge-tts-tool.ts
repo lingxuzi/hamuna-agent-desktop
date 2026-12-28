@@ -38,6 +38,29 @@ const MAX_TEXT_LENGTH = 10000;
 const MAX_CHUNK_BYTES = 3000; // conservative limit, leave room for SSML tags
 const WS_TIMEOUT_MS = 30000;
 
+/** Shared defaults: the MCP tool config and the `hamuna tts` admin path must agree. */
+export const EDGE_TTS_DEFAULT_VOICE = 'zh-CN-XiaoxiaoNeural';
+export const EDGE_TTS_DEFAULT_RATE = '0%';
+export const EDGE_TTS_DEFAULT_VOLUME = '0%';
+export const EDGE_TTS_DEFAULT_PITCH = '+0Hz';
+export const EDGE_TTS_DEFAULT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
+
+export interface EdgeTtsVoiceOption {
+  id: string;
+  label: string;
+  lang: string;
+}
+
+function mimeFromExt(ext: string): string {
+  const mimeTypes: Record<string, string> = {
+    mp3: 'audio/mpeg',
+    wav: 'audio/wav',
+    ogg: 'audio/ogg',
+    webm: 'audio/webm',
+  };
+  return mimeTypes[ext] || 'audio/mpeg';
+}
+
 // ============= Configuration =============
 
 interface EdgeTtsConfig {
@@ -589,6 +612,55 @@ async function fetchVoices(): Promise<Voice[]> {
   return voices;
 }
 
+/** Edge neural voices in the settings-dropdown shape. Chinese voices sort first. */
+export async function listEdgeTtsVoices(filter?: { language?: string; gender?: string }): Promise<EdgeTtsVoiceOption[]> {
+  let voices = await fetchVoices();
+  if (filter?.language) {
+    const lang = filter.language.toLowerCase();
+    voices = voices.filter((v) => v.Locale.toLowerCase().startsWith(lang));
+  }
+  if (filter?.gender) {
+    const gender = filter.gender.toLowerCase();
+    voices = voices.filter((v) => v.Gender.toLowerCase() === gender);
+  }
+  const options = voices.map((v) => ({
+    id: v.ShortName,
+    label: v.FriendlyName
+      .replace(/^Microsoft\s+/i, '')
+      .replace(/\s+Online\s+\(Natural\)/i, '')
+      .trim() || v.ShortName,
+    lang: v.Locale,
+  }));
+  options.sort((a, b) => {
+    const az = a.lang.startsWith('zh') ? 0 : 1;
+    const bz = b.lang.startsWith('zh') ? 0 : 1;
+    return az !== bz ? az - bz : a.lang.localeCompare(b.lang) || a.label.localeCompare(b.label);
+  });
+  return options;
+}
+
+/** Synthesize speech to an MP3/WebM/OGG buffer for `hamuna tts` (shared with the MCP tool). */
+export async function synthesizeEdgeAudio(params: {
+  text: string;
+  voice?: string;
+  rate?: string;
+  volume?: string;
+  pitch?: string;
+  outputFormat?: string;
+}): Promise<{ audio: Buffer; format: string; mimeType: string }> {
+  const outputFormat = params.outputFormat || EDGE_TTS_DEFAULT_FORMAT;
+  const audio = await synthesize({
+    text: params.text,
+    voice: params.voice || EDGE_TTS_DEFAULT_VOICE,
+    rate: params.rate || EDGE_TTS_DEFAULT_RATE,
+    volume: params.volume || EDGE_TTS_DEFAULT_VOLUME,
+    pitch: params.pitch || EDGE_TTS_DEFAULT_PITCH,
+    outputFormat,
+  });
+  const format = getExtFromFormat(outputFormat);
+  return { audio, format, mimeType: mimeFromExt(format) };
+}
+
 // ============= Tool Handlers =============
 
 async function textToSpeechHandler(input: {
@@ -736,23 +808,7 @@ export async function synthesizePreview(params: {
   if (params.text.length > MAX_TEXT_LENGTH) return { success: false, error: `Text too long (${params.text.length} chars, max ${MAX_TEXT_LENGTH})` };
 
   try {
-    const audioBuffer = await synthesize({
-      text: params.text,
-      voice: params.voice,
-      rate: params.rate,
-      volume: params.volume,
-      pitch: params.pitch,
-      outputFormat: params.outputFormat,
-    });
-
-    const ext = getExtFromFormat(params.outputFormat);
-    const mimeTypes: Record<string, string> = {
-      mp3: 'audio/mpeg',
-      wav: 'audio/wav',
-      ogg: 'audio/ogg',
-      webm: 'audio/webm',
-    };
-    const mimeType = mimeTypes[ext] || 'audio/mpeg';
+    const { audio: audioBuffer, format: ext, mimeType } = await synthesizeEdgeAudio(params);
     const audioBase64 = Buffer.from(audioBuffer).toString('base64');
 
     console.log(`[edge-tts] Preview generated: ${formatSize(audioBuffer.length)} ${ext}`);
@@ -851,11 +907,11 @@ export function configureEdgeTts(
   ctx: { sessionId: string; workspace?: string },
 ): void {
   setEdgeTtsConfig({
-    defaultVoice: env.EDGE_TTS_DEFAULT_VOICE || 'zh-CN-XiaoxiaoNeural',
-    defaultRate: env.EDGE_TTS_DEFAULT_RATE || '0%',
-    defaultVolume: env.EDGE_TTS_DEFAULT_VOLUME || '0%',
-    defaultPitch: env.EDGE_TTS_DEFAULT_PITCH || '+0Hz',
-    defaultOutputFormat: env.EDGE_TTS_DEFAULT_FORMAT || 'audio-24khz-48kbitrate-mono-mp3',
+    defaultVoice: env.EDGE_TTS_DEFAULT_VOICE || EDGE_TTS_DEFAULT_VOICE,
+    defaultRate: env.EDGE_TTS_DEFAULT_RATE || EDGE_TTS_DEFAULT_RATE,
+    defaultVolume: env.EDGE_TTS_DEFAULT_VOLUME || EDGE_TTS_DEFAULT_VOLUME,
+    defaultPitch: env.EDGE_TTS_DEFAULT_PITCH || EDGE_TTS_DEFAULT_PITCH,
+    defaultOutputFormat: env.EDGE_TTS_DEFAULT_FORMAT || EDGE_TTS_DEFAULT_FORMAT,
     workspace: ctx.workspace,
   });
 }

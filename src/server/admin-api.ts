@@ -82,7 +82,7 @@ const SKILL_INSTALL_LOOPBACK_TIMEOUT_MS = 330_000;
 import { existsSync, writeFileSync, unlinkSync } from 'fs';
 import { ensureDirSync } from './utils/fs-utils';
 import { resolve } from 'path';
-import { basename, dirname, isAbsolute, relative, sep, win32 } from 'path';
+import { basename, dirname, extname, isAbsolute, relative, sep, win32 } from 'path';
 import { setMcpServers, setAgents, getMcpServers, getAgentState, getSidecarPort, forceReloadActiveSession } from './agent-session';
 import { loadEnabledAgents } from './agents/agent-loader';
 import { getHomeDirOrNull } from './utils/platform';
@@ -1098,23 +1098,25 @@ export async function handleMediaRuntimeEnsure(): Promise<AdminResponse> {
   return { success: true, data: status };
 }
 
-/** 内置 TTS（Kokoro）的音色清单。运行时没装时给一条可执行的提示。 */
+/** Edge TTS 音色清单（复用 builtin edge-tts MCP 的音色接口，需要联网）。 */
 export async function handleTtsVoices(): Promise<AdminResponse> {
-  const { getReadyMediaRuntime, listMediaVoices } = await import('./media/runtime');
-  if (!getReadyMediaRuntime()) {
+  try {
+    const { listEdgeTtsVoices } = await import('./tools/edge-tts-tool');
+    // ponytail: 只列中文音色，Edge 全量 300+ 条放进设置下拉没法选；要别的语言再加 language 入参。
+    const voices = await listEdgeTtsVoices({ language: 'zh' });
+    return { success: true, data: { voices } };
+  } catch (error) {
     return {
       success: false,
-      error: '内置语音需要媒体运行时，请到 设置 → 媒体运行时 下载',
-      data: { status: 'runtime-missing' },
+      error: `获取 Edge TTS 音色失败，请检查网络连接: ${error instanceof Error ? error.message : String(error)}`,
     };
   }
-  return { success: true, data: { voices: listMediaVoices() } };
 }
 
 /**
- * 本地配音（Kokoro，离线）。
+ * 默认配音（Edge TTS，在线，复用 builtin edge-tts MCP 的合成实现）。
  *
- * 音色优先级：显式 `--voice` > 工作区运营设置 `ttsVoice` > 运行时默认音色。
+ * 音色优先级：显式 `--voice` > 工作区运营设置 `ttsVoice` > Edge 默认音色。
  * 设置只能由用户在运营面板改（`OpsActor::User`），所以这里只读不写。
  */
 export async function handleTtsSay(payload: {
@@ -1128,15 +1130,7 @@ export async function handleTtsSay(payload: {
     return { success: false, error: '缺配音文本（--text）' };
   }
 
-  const { getReadyMediaRuntime, listMediaVoices, synthesizeKokoro } = await import('./media/runtime');
-  const paths = getReadyMediaRuntime();
-  if (!paths) {
-    return {
-      success: false,
-      error: '内置语音需要媒体运行时，请到 设置 → 媒体运行时 下载',
-      data: { status: 'runtime-missing' },
-    };
-  }
+  const { EDGE_TTS_DEFAULT_VOICE, synthesizeEdgeAudio } = await import('./tools/edge-tts-tool');
 
   const workspacePath = opsWorkspacePath(payload);
   let voice = typeof payload.voice === 'string' ? payload.voice.trim() : '';
@@ -1148,19 +1142,22 @@ export async function handleTtsSay(payload: {
       : undefined;
     voice = settings?.ttsVoice?.trim() || '';
   }
-  if (!voice) {
-    voice = listMediaVoices()[0]?.id ?? '';
-  }
-  if (!voice) {
-    return { success: false, error: '运行时没有可用音色，请重新下载媒体运行时' };
+  // 旧版 Kokoro 音色 id 没有连字符（如 zf_xiaobei），一律回落到 Edge 默认音色。
+  if (!voice || !voice.includes('-')) {
+    voice = EDGE_TTS_DEFAULT_VOICE;
   }
 
   try {
     const workspaceReal = realpathSync(workspacePath);
     const output = typeof payload.output === 'string' ? payload.output.trim() : '';
-    const candidate = output
+    let candidate = output
       ? (isAbsolute(output) || win32.isAbsolute(output) ? output : resolve(workspaceReal, output))
-      : join(workspaceReal, 'hamuna_files', 'generated_audio', `tts-${Date.now()}.wav`);
+      : join(workspaceReal, 'hamuna_files', 'generated_audio', `tts-${Date.now()}.mp3`);
+    // Edge 默认输出 mp3；显式 --out 带了别的扩展名时归一，避免文件内容和后缀对不上。
+    const ext = extname(candidate).toLowerCase();
+    if (ext !== '.mp3') {
+      candidate = `${candidate.replace(/\.[^./\\]*$/, '')}.mp3`;
+    }
     const outputDir = dirname(candidate);
     mkdirSync(outputDir, { recursive: true });
     const outputDirReal = realpathSync(outputDir);
@@ -1170,13 +1167,16 @@ export async function handleTtsSay(payload: {
     }
     const outputReal = join(outputDirReal, basename(candidate));
 
-    const result = await synthesizeKokoro({ text, voice, output: outputReal });
+    const { audio, format, mimeType } = await synthesizeEdgeAudio({ text, voice });
+    writeFileSync(outputReal, audio);
     return {
       success: true,
       data: {
-        ...result,
+        output: relative(workspaceReal, outputReal).split(sep).join('/'),
         voice,
-        output: relative(workspaceReal, result.output).split(sep).join('/'),
+        format,
+        mimeType,
+        provider: 'edge-tts',
       },
     };
   } catch (error) {
@@ -2843,25 +2843,24 @@ Examples:
   hamuna ops add run --goal "Find a reusable night scene" --sampledAt 2026-12-02T09:10:00+08:00 --run-source '{"url":"https://www.douyin.com/hot/…","title":"…","metric":"5633 赞","hotlist":true}'
   hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300`,
 
-  tts: `hamuna tts — Local text-to-speech (Kokoro, offline)
+  tts: `hamuna tts — Text-to-speech via Edge TTS (online)
 
 Commands:
-  voices                      List built-in voices (id / label / language)
-  say --text <text>           Synthesize a wav file
+  voices                      List Chinese Edge TTS voices (id / label / language)
+  say --text <text>           Synthesize an mp3 file
       [--voice <id>]          Default: the workspace ops setting ttsVoice,
-                              then the first available voice
-      [--out <path>]          Default: <workspace>/hamuna_files/generated_audio/tts-<ts>.wav
+                              then Edge's default voice (zh-CN-XiaoxiaoNeural)
+      [--out <path>]          Default: <workspace>/hamuna_files/generated_audio/tts-<ts>.mp3
       [--workspace <dir>]     Resolve --out against this workspace
 
 Notes:
-  - Fully offline, runs through the media runtime's venv. If the runtime is not
-    installed yet, download it in Settings → Video Rendering first.
+  - Needs network access (same Edge TTS backend as the built-in edge-tts MCP tool).
   - Voices are the same list the ops panel shows, so any id from \`voices\` works.
 
 Examples:
   hamuna tts voices
-  hamuna tts say --text "开场白" --out hamuna_files/vo.wav
-  hamuna tts say --text "欢迎回来" --voice zf_xiaobei`,
+  hamuna tts say --text "开场白" --out hamuna_files/vo.mp3
+  hamuna tts say --text "欢迎回来" --voice zh-CN-YunxiNeural`,
   plugin: `hamuna plugin — Manage OpenClaw channel plugins (IM adapters from npm)
 
 Commands:

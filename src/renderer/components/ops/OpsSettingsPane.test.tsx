@@ -2,8 +2,8 @@
  * 运营面板设置页的音色就绪状态回归。
  *
  * 设置页是另一个 Tab；Tab 切换只隐藏旧 Tab、不卸载它。用户在运营面板看到
- * 「内置语音还没就绪」→ 去设置 Tab 下载媒体运行时 → 切回来，如果只在挂载时
- * 查一次，旧的 `voicesUnavailable=true` 会永久留在页面上。
+ * 音色列表拉取失败 → 切去别的 Tab 再切回来（网络恢复后），如果只在
+ * 挂载时查一次，旧的 `voicesUnavailable=true` 会永久留在页面上。
  */
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,30 +69,30 @@ beforeEach(async () => {
 });
 
 describe('OpsSettingsPane 音色就绪', () => {
-  it('切回 Tab 时重查音色：下载完媒体运行时不再显示未就绪', async () => {
+  it('切回 Tab 时重查音色：网络恢复后不再显示未就绪', async () => {
     mocks.state.apiPost.mockResolvedValueOnce({
       success: false,
-      data: { status: 'runtime-missing' },
+      error: '获取 Edge TTS 音色失败，请检查网络连接',
     });
 
     render(<OpsSettingsPane workspace="/ws/sino" settings={SETTINGS} inherited={false} />);
     await waitFor(() => {
-      expect(screen.getAllByText(/内置语音还没就绪/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Edge TTS 音色列表获取失败/).length).toBeGreaterThan(0);
     });
     expect(mocks.state.apiPost).toHaveBeenCalledTimes(1);
 
-    // 切去设置 Tab 下载运行时（失活），再切回来（激活）。
+    // 切去别的 Tab（失活），再切回来（激活）。
     mocks.state.apiPost.mockResolvedValueOnce({
       success: true,
-      data: { voices: [{ id: 'zf_xiaobei', label: '小北', lang: 'zh' }] },
+      data: { voices: [{ id: 'zh-CN-XiaoxiaoNeural', label: 'Xiaoxiao', lang: 'zh-CN' }] },
     });
     act(() => mocks.setActive(false));
     act(() => mocks.setActive(true));
 
     await waitFor(() => {
-      expect(screen.queryByText(/内置语音还没就绪/)).toBeNull();
+      expect(screen.queryByText(/Edge TTS 音色列表获取失败/)).toBeNull();
     });
     expect(mocks.state.apiPost).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(/内置 Kokoro/)).toBeTruthy();
+    expect(screen.getByText(/Edge TTS 在线合成/)).toBeTruthy();
   });
 });
