@@ -66,10 +66,6 @@ if ($PkgVersion -ne $Version) {
 $BundleDir = Join-Path $ProjectDir "src-tauri\target"
 $EnvFile = Join-Path $ProjectDir ".env"
 
-# 配置
-$R2Bucket = if ($env:R2_BUCKET) { $env:R2_BUCKET } else { "hamuna-releases" }
-$DownloadBaseUrl = if ($env:DOWNLOAD_BASE_URL) { $env:DOWNLOAD_BASE_URL } else { "https://download.agent.hamuna.club" }
-
 Write-Host ""
 Write-Host "=========================================" -ForegroundColor Cyan
 Write-Host "  HamunaAgent Windows 发布到 R2" -ForegroundColor Green
@@ -106,6 +102,17 @@ Get-Content $EnvFile | ForEach-Object {
     }
 }
 Write-Host "[OK] 已加载 .env" -ForegroundColor Green
+
+# 配置必须在加载 .env 之后解析：此前在加载前求值会固守旧默认值，
+# .env 里的 R2_BUCKET / DOWNLOAD_BASE_URL 永远不会生效（2026-12-28 修）。
+# 默认值 = 真实桶 hamuna-agent + 唯一可解析的 r2.dev 公网域
+# （download.agent.hamuna.club 是 NXDOMAIN 死域名）。
+$R2Bucket = if ($env:R2_BUCKET) { $env:R2_BUCKET } else { "hamuna-agent" }
+$DownloadBaseUrl = if ($env:DOWNLOAD_BASE_URL) { $env:DOWNLOAD_BASE_URL } else { "https://pub-2d5b7e0153e94f999bdfea020fb31629.r2.dev" }
+$DownloadBaseUrl = ($DownloadBaseUrl -replace '\s', '').TrimEnd('/')
+if ($DownloadBaseUrl -notmatch '^https://') {
+    throw "DOWNLOAD_BASE_URL 不是合法 https URL: [$DownloadBaseUrl]"
+}
 
 # 验证 R2 配置
 $R2AccessKeyId = $env:R2_ACCESS_KEY_ID

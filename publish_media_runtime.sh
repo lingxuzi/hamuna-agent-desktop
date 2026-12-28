@@ -35,7 +35,7 @@ usage() {
     cat <<EOF
 用法: ./publish_media_runtime.sh [options]
 
-上传到: ${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}/runtimes/media/<version>/
+上传到: ${DOWNLOAD_BASE_URL:-https://pub-2d5b7e0153e94f999bdfea020fb31629.r2.dev}/runtimes/media/<version>/
 
 选项:
   --platforms LIST      逗号分隔的平台键；默认 = 锁文件里的全部条目
@@ -130,7 +130,9 @@ echo -e "${GREEN}✓${NC}"
 # 真实桶名是 hamuna-agent（见 .github/workflows/*-release.yml 的同名默认值）。
 # 旧默认 hamuna-releases 是 2026 年改桶前的残留，S3 会直接回 NoSuchBucket。
 R2_BUCKET="${R2_BUCKET:-hamuna-agent}"
-DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}"
+DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL:-https://pub-2d5b7e0153e94f999bdfea020fb31629.r2.dev}"
+DOWNLOAD_BASE_URL="$(printf '%s' "$DOWNLOAD_BASE_URL" | tr -d '[:space:]')"
+DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL%/}"
 R2_TARGET="r2:${R2_BUCKET}/runtimes/media/${VERSION}/"
 PUBLIC_BASE_URL="${DOWNLOAD_BASE_URL}/runtimes/media/${VERSION}"
 

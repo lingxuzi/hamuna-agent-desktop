@@ -22,10 +22,6 @@ NOTES_JSON=$(node "${PROJECT_DIR}/scripts/release-notes.mjs" "$VERSION" --json)
 BUNDLE_DIR="${PROJECT_DIR}/src-tauri/target"
 ENV_FILE="${PROJECT_DIR}/.env"
 
-# 配置
-R2_BUCKET="${R2_BUCKET:-hamuna-releases}"
-DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL:-https://download.agent.hamuna.club}"
-
 # 架构名称辅助函数（避免重复计算逻辑）
 get_arch_suffix() {
     local target="$1"
@@ -95,6 +91,18 @@ else
     echo -e "${RED}错误: .env 文件不存在!${NC}"
     exit 1
 fi
+
+# 配置必须在 source .env 之后解析（与 publish_media_runtime.sh 同名段落一致）：
+# 提前 `${VAR:-默认}` 会被 .env 覆盖或固守旧默认值。默认桶是 hamuna-agent，
+# 公网域是 r2.dev（download.agent.hamuna.club 已 NXDOMAIN）。
+R2_BUCKET="${R2_BUCKET:-hamuna-agent}"
+DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL:-https://pub-2d5b7e0153e94f999bdfea020fb31629.r2.dev}"
+DOWNLOAD_BASE_URL="$(printf '%s' "$DOWNLOAD_BASE_URL" | tr -d '[:space:]')"
+DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL%/}"
+case "$DOWNLOAD_BASE_URL" in
+    https://*) ;;
+    *) echo -e "${RED}错误: DOWNLOAD_BASE_URL 不是合法 https URL: ${DOWNLOAD_BASE_URL}${NC}"; exit 1 ;;
+esac
 
 # 验证 R2 配置
 if [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$R2_ACCOUNT_ID" ]; then
