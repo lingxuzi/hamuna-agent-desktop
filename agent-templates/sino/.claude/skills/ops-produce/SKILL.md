@@ -86,6 +86,13 @@ hamuna ops list material --json   # 每条带 path / note / noteSource
 plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这条留在 `draft`、把卡点写进当天 `memory/YYYY-MM-DD.md`
 和轮次汇报，继续本轮其它活。
 
+## 体裁骨架：先看 `topic.contentType`，再选结构（G183）
+
+`topic.contentType`（`--genre` 落的）是这条选题的**体裁**（口播讲解 / 测评对比 / 避坑清单等），`direction.contentTypes` 是平台体裁偏好。开工前先读选题 `contentType`，按 `references/content-formats.md`「体裁 → 结构骨架权威表」选模板骨架；老选题没有 `contentType` 时，按 `angle` / `note` 推断一个最贴的体裁并在 brief 写明（不回填台账、不覆盖 `form`）。
+
+- **硬门：体裁与已定 `form` 明显冲突就停，不硬写。** 例：`drama_skit`（剧情短剧）被定了 `text_only`、或 `oral_explainer`（口播讲解）被定了只发纯文字 —— 停下报人「该体裁适合某形态，当前 form 是 …」，不自己改 `form`（无人值守停 `draft`、写当天 memory 与轮次汇报）。
+- 形态合规之后，**写稿骨架按体裁走**（例如 `review_compare` 用「共同标准 → 逐项横评 → 谁买哪个」，`avoid_pitfalls` 用「坑位清单 → 后果 → 怎么避」），不要把 10 种体裁都套成同一个四段式。
+
 ## 形态：缺省由人定，开了授权就自己定
 
 发布目标形态（`form`）记在选题上（`topic.form` / `topic.formAspect`），不在素材上 ——
@@ -390,7 +397,7 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 
 ## 做的时候按形态走
 
-**不管哪种形态，先读对应的 `references/`**，别凭感觉出。
+**不管哪种形态，先读对应的 `references/`**，别凭感觉出。文案/脚本骨架在形态模板之上叠加 `topic.contentType` 对应的体裁骨架（`references/content-formats.md`「体裁 → 结构骨架权威表」）；委派 `sino-copywriter` / `sino-scriptwriter` 时在 brief 里写明 `contentType` 与对应骨架名。
 
 ### `image_text`
 

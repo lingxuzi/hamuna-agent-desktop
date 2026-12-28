@@ -1739,6 +1739,54 @@
   background: var(--paper-inset);
   overflow-wrap: anywhere;
 }
+/* 体裁偏好胶囊（G183）：复用 ops-dir-pillar 的形状，选中态加序号徽标。
+   激活对比度走 button token（深底浅字 / 浅底深字随主题），不写死颜色。 */
+.ops-genre-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ops-genre-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius-full);
+  background: var(--paper-inset);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ops-genre-chip[aria-pressed='true'] {
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+  border-color: var(--button-primary-bg);
+}
+.ops-genre-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ops-genre-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: var(--theme-radius-full);
+  background: var(--button-primary-text);
+  color: var(--button-primary-bg);
+  font-size: 10px;
+  font-weight: 600;
+}
+.ops-dir-pillar.is-empty {
+  border-style: dashed;
+  color: var(--ink-tertiary);
+}
 /* 动作条在展开区里，不再自带缩进（外面的 .ops-dir-inner 已缩到标题列）。
    窄栏放不下就整颗换行 —— 不让文字先溢出按钮，也不给按钮定死宽度后把字
    挤到边框上。并排时同 padding 同 line-height，高度天然一致。 */

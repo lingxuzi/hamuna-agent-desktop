@@ -253,6 +253,66 @@ impl OpsContentForm {
     }
 }
 
+/// 内容体裁（内容类型）——「这条是什么类型的片子 / 笔记」。
+///
+/// 与 `OpsContentForm`（生产通道 / 花不花钱）和 `pillars`（长期栏目名）分开：
+/// 偏好存在 `OpsDirection.content_types`（有序，越前越主做），选题标 `OpsTopic.content_type`。
+/// 词表与 `src/shared/ops.ts::OPS_CONTENT_TYPES` 一致，slug 用 snake_case。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpsContentType {
+    /// 口播讲解：出镜讲解人讲清一笔账 / 一个机制。
+    OralExplainer,
+    /// 测评对比：横向对比多款产品 / 方案，给结论。
+    ReviewCompare,
+    /// 避坑清单：盘点常见误区、雷区、踩坑点。
+    AvoidPitfalls,
+    /// 干货教程：一步步教会一个方法 / 技能。
+    Tutorial,
+    /// 热点解读：借热点事件讲清来龙去脉与影响。
+    NewsExplainer,
+    /// 剧情短剧：有角色、有冲突、有反转的故事化演绎。
+    DramaSkit,
+    /// 种草带货：围绕具体产品卖点促成购买。
+    ProductSeeding,
+    /// 清单盘点：合集、榜单、好物清单。
+    ListRoundup,
+    /// 生活记录 / 故事：vlog、日常记录、个人经历叙事。
+    VlogStory,
+    /// 问答观点：回答一个具体问题或亮明观点立场。
+    QaOpinion,
+}
+
+impl OpsContentType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            OpsContentType::OralExplainer => "oral_explainer",
+            OpsContentType::ReviewCompare => "review_compare",
+            OpsContentType::AvoidPitfalls => "avoid_pitfalls",
+            OpsContentType::Tutorial => "tutorial",
+            OpsContentType::NewsExplainer => "news_explainer",
+            OpsContentType::DramaSkit => "drama_skit",
+            OpsContentType::ProductSeeding => "product_seeding",
+            OpsContentType::ListRoundup => "list_roundup",
+            OpsContentType::VlogStory => "vlog_story",
+            OpsContentType::QaOpinion => "qa_opinion",
+        }
+    }
+}
+
+/// 去重并保持首次出现顺序；体裁偏好最多 4 个（超过说明没做取舍）。
+fn normalize_content_types(types: Vec<OpsContentType>) -> Vec<OpsContentType> {
+    let mut out = Vec::with_capacity(types.len());
+    for t in types {
+        if !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    out
+}
+
+const MAX_CONTENT_TYPE_PREFS: usize = 4;
+
 /// 画幅。
 ///
 /// 存在的理由是**画幅硬门**：付费生成前必须由人定死横竖，不能从平台默认值
@@ -345,6 +405,9 @@ pub struct OpsTopic {
     /// 人确认的画幅。`None` = 纯文字（没有画面）或还没开工。
     #[serde(default)]
     pub form_aspect: Option<OpsAspect>,
+    /// 这条选题的体裁（内容类型）。不是付费授权凭据，所以不像 `form` 限制只能人写。
+    #[serde(default)]
+    pub content_type: Option<OpsContentType>,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
@@ -575,6 +638,9 @@ pub struct OpsDirection {
     pub goal: String,
     #[serde(default)]
     pub cadence: String,
+    /// 内容类型（体裁）偏好：有序 slug，越前越主做。`active` 必须非空。
+    #[serde(default)]
+    pub content_types: Vec<OpsContentType>,
     #[serde(default)]
     pub status: OpsDirectionStatus,
     /// 待确认的修订。嵌套在记录里，所以采纳修订是一次原子写。
@@ -674,6 +740,8 @@ pub struct OpsDirectionProposal {
     pub goal: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cadence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_types: Option<Vec<OpsContentType>>,
     /// 为什么要改。
     #[serde(default)]
     pub rationale: String,
@@ -3222,6 +3290,40 @@ fn upsert_topic(
             }
         }
     }
+    // 体裁偏好闸（G183）：新建选题必须标体裁（Agent 新建强制；人若显式传了也校验合法）；
+    // 该平台 active 方向配了非空 `contentTypes` 时，体裁必须落在里面（方向还没配体裁的
+    // 存量台账不强制属于空集合，避免方向闸把 Agent 锁死成「建不了题、也提不了修订」）。
+    // 老选题只改状态不重验，理由同 `angle` / `runId`。
+    if existing.is_none() {
+        check_platform(&topic.platform)?;
+    }
+    let content_type_touched = existing.is_none() || patch.contains_key("contentType");
+    if content_type_touched && (actor != OpsActor::User || topic.content_type.is_some()) {
+        let Some(content_type) = topic.content_type else {
+            return Err(
+                "[ops-store] topic.contentType is required when creating a topic — pass one of: \
+                 oral_explainer / review_compare / avoid_pitfalls / tutorial / news_explainer / \
+                 drama_skit / product_seeding / list_roundup / vlog_story / qa_opinion \
+                 (--genre on hamuna ops add topic). It is the content genre, not form."
+                    .to_string(),
+            );
+        };
+        let preferred = state
+            .directions
+            .iter()
+            .find(|d| d.platform == topic.platform && d.status == OpsDirectionStatus::Active)
+            .map(|d| d.content_types.as_slice())
+            .unwrap_or(&[]);
+        if !preferred.is_empty() && !preferred.contains(&content_type) {
+            let allowed: Vec<&str> = preferred.iter().map(OpsContentType::as_str).collect();
+            return Err(format!(
+                "[ops-store] topic.contentType '{}' is not in this platform's direction contentTypes [{}]. \
+                 Pick one of the preferred genres, or ask the user to update the direction's contentTypes first.",
+                content_type.as_str(),
+                allowed.join(", ")
+            ));
+        }
+    }
     // 选题自检门（G137）：Agent 新建选题必须带一份通过校验的 check 文件。
     // 更新已有选题（状态流转 / 改字段）不重验；人那扇门豁免。
     // 先查平台：平台写错时仍报「Unknown platform」，别被自检门的报错遮住。
@@ -3507,6 +3609,9 @@ fn upsert_direction(
         if let Some(value) = proposal.cadence {
             direction.cadence = value;
         }
+        if let Some(value) = proposal.content_types {
+            direction.content_types = value;
+        }
         // 采纳即生效：人点了头就是「定下来了」，不需要再点一次。
         direction.status = OpsDirectionStatus::Active;
         finalized_now = true;
@@ -3523,6 +3628,38 @@ fn upsert_direction(
         direction.proposal = Some(proposal);
     }
 
+    direction.content_types = normalize_content_types(direction.content_types.clone());
+    if let Some(proposal) = direction.proposal.as_mut() {
+        if let Some(types) = proposal.content_types.take() {
+            proposal.content_types = Some(normalize_content_types(types));
+        }
+    }
+    // 内容体裁偏好（G183）：本次把方向写成 active（新建即 active / draft 转 active /
+    // 采纳修订后 active）必须定了非空 contentTypes。已经 active 的老方向改别的字段
+    // 不追溯；但谁显式改了 contentTypes 就不能把它清空（清空 = 放弃体裁约束）。
+    let active_now = direction.status == OpsDirectionStatus::Active;
+    let was_active = existing
+        .map(|old| old.status == OpsDirectionStatus::Active)
+        .unwrap_or(false);
+    let content_types_touched = fields.contains_key("contentTypes");
+    if active_now
+        && direction.content_types.is_empty()
+        && (!was_active || content_types_touched)
+    {
+        return Err(
+            "[ops-store] an active direction requires a non-empty contentTypes (1-4 content genres). \
+             Set it with `--content-types <genre>` (repeatable, or comma-separated) on hamuna ops add direction, \
+             or propose it in proposal.contentTypes and acceptProposal."
+                .to_string(),
+        );
+    }
+    if direction.content_types.len() > MAX_CONTENT_TYPE_PREFS {
+        return Err(format!(
+            "[ops-store] contentTypes allows at most {} genres in priority order — keep only what this account will actually make.",
+            MAX_CONTENT_TYPE_PREFS
+        ));
+    }
+
     // 定稿时刻：状态变成 active 的那一刻。已经有定稿时刻的方向被再次写
     // （Agent 提修订、人改字段）**不刷新** —— 「上次定稿」问的是定下来的
     // 那一刻，不是最后一次写。唯一的例外是采纳修订：那正是把新值定下来。
@@ -3530,13 +3667,8 @@ fn upsert_direction(
     // 老记录没有这个值：它们定稿在这条规则之前。这种方向再次被写时补上当前
     // 时刻是错的（定稿可能发生在几个月前），所以只在「这一次写让它变成
     // active」时补。
-    if direction.status == OpsDirectionStatus::Active {
-        let was_active = existing
-            .map(|old| old.status == OpsDirectionStatus::Active)
-            .unwrap_or(false);
-        if !was_active {
-            finalized_now = true;
-        }
+    if direction.status == OpsDirectionStatus::Active && !was_active {
+        finalized_now = true;
     }
     if finalized_now {
         direction.finalized_at = Some(now_iso());
@@ -4508,6 +4640,7 @@ mod tests {
             hotness: None,
             form: None,
             form_aspect: None,
+            content_type: Some(OpsContentType::OralExplainer),
             created_at: "2026-11-01T09:00:00".to_string(),
             updated_at: "2026-11-01T09:00:00".to_string(),
         }
@@ -4625,6 +4758,10 @@ mod tests {
         let rel = seed_topic_check(ws, &item.id, &item.platform);
         upsert
             .fields
+            .entry("contentType".to_string())
+            .or_insert_with(|| serde_json::json!("oral_explainer"));
+        upsert
+            .fields
             .insert("selfcheckFile".to_string(), serde_json::json!(rel));
         upsert
     }
@@ -4726,6 +4863,7 @@ mod tests {
             "platform": "douyin",
             "proposal": {
                 "positioning": "夜间露营装备测评",
+                "contentTypes": ["oral_explainer"],
                 "rationale": "近两周晚间发布的内容表现更好",
                 "evidence": "3 条晚 9 点内容完播率高 40%",
                 "proposedAt": "2026-11-15T10:00:00.000Z",
@@ -4769,6 +4907,7 @@ mod tests {
             "platform": "douyin",
             "positioning": "白天露营装备实测",
             "status": "active",
+            "contentTypes": ["oral_explainer"],
         })
         .as_object()
         .cloned()
@@ -4802,6 +4941,7 @@ mod tests {
         let forge = serde_json::json!({
             "platform": "douyin",
             "status": "active",
+            "contentTypes": ["oral_explainer"],
             "finalizedAt": "2020-01-01T00:00:00.000Z",
         })
         .as_object()
@@ -4992,6 +5132,7 @@ mod tests {
             "platform": "douyin",
             "positioning": "白天露营装备实测",
             "status": "active",
+            "contentTypes": ["oral_explainer"],
         })
         .as_object()
         .cloned()
@@ -5108,6 +5249,7 @@ mod tests {
             "audience": "入门露营者",
             "goal": "涨粉",
             "cadence": "每周三条",
+            "contentTypes": ["oral_explainer"],
         })
         .as_object()
         .cloned()
@@ -6442,6 +6584,7 @@ mod tests {
             "platform": "douyin",
             "angle": "反常识",
             "runId": run_id,
+            "contentType": "oral_explainer",
             "selfcheckFile": check,
         });
         let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
@@ -6486,6 +6629,7 @@ mod tests {
             &ws,
             topic_patch(serde_json::json!({
                 "skuId": sku_id,
+                "contentType": "oral_explainer",
                 "selfcheckFile": seed_topic_check(&ws, "sku-topic", "douyin"),
             })),
         )
@@ -6969,6 +7113,7 @@ mod tests {
             "title": "选题",
             "platform": "douyin",
             "angle": "角度",
+            "contentType": "oral_explainer",
             "selfcheckFile": check,
         });
         let upsert: OpsUpsert = serde_json::from_value(patch).expect("deserialize");
@@ -8080,9 +8225,173 @@ mod tests {
     }
 
     #[test]
+    fn content_types_gate_active_direction_and_agent_topic_genre() {
+        let ws = make_test_workspace("ops-content-types-g183");
+
+        // draft 允许暂缺 contentTypes。
+        upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: direction("douyin", "露营装备"),
+            },
+        )
+        .expect("draft without contentTypes ok");
+
+        // draft 直接转 active 缺 contentTypes → 拒，错误里带 --content-types 指引。
+        let err = upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({ "platform": "douyin", "status": "active" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            },
+        )
+        .expect_err("active without contentTypes must fail");
+        assert!(err.contains("--content-types"), "错误信息: {err}");
+
+        // 去重 + 最多 4 个 + 非法 slug 被拒。
+        let (state, _) = upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({
+                    "platform": "douyin",
+                    "contentTypes": ["review_compare", "oral_explainer", "review_compare"],
+                    "status": "active"
+                })
+                .as_object()
+                .unwrap()
+                .clone(),
+            },
+        )
+        .expect("dedup contentTypes and activate");
+        assert_eq!(state.directions[0].content_types, vec![
+            OpsContentType::ReviewCompare,
+            OpsContentType::OralExplainer,
+        ]);
+        assert!(upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({ "platform": "douyin", "contentTypes": ["not-a-genre"] })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            },
+        )
+        .is_err(), "非法体裁 slug 必须被拒");
+        assert!(upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({ "platform": "douyin", "contentTypes": [] })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            },
+        )
+        .is_err(), "active 方向清空 contentTypes 必须被拒");
+
+        // proposal 带 contentTypes，采纳后生效并转 active。
+        upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({ "platform": "bilibili", "brief": "数码测评" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            },
+        )
+        .unwrap();
+        upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({
+                    "platform": "bilibili",
+                    "proposal": { "contentTypes": ["review_compare", "avoid_pitfalls"], "rationale": "按数据" }
+                })
+                .as_object()
+                .unwrap()
+                .clone(),
+            },
+        )
+        .unwrap();
+        let (state, _) = upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({ "platform": "bilibili", "acceptProposal": true })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            },
+        )
+        .expect("accept proposal with contentTypes");
+        let bili = state.directions.iter().find(|d| d.platform == "bilibili").unwrap();
+        assert_eq!(bili.content_types.len(), 2);
+        assert!(matches!(bili.status, OpsDirectionStatus::Active));
+
+        // Agent 新建选题：缺 contentType 拒；不在方向偏好内拒；命中放行；更新老选题改状态不追溯。
+        let mk_topic = |extra: serde_json::Value| {
+            let mut f = serde_json::json!({
+                "title": "选题",
+                "platform": "douyin",
+                "angle": "角度",
+                "selfcheckFile": seed_topic_check(&ws, "g183-topic", "douyin"),
+            })
+            .as_object()
+            .unwrap()
+            .clone();
+            f.extend(extra.as_object().unwrap().clone());
+            OpsUpsert { kind: OpsItemKind::Topic, fields: f }
+        };
+        let err = upsert_item(&ws, mk_topic(serde_json::json!({}))).expect_err("missing genre");
+        assert!(err.contains("topic.contentType"), "错误信息: {err}");
+        let err = upsert_item(&ws, mk_topic(serde_json::json!({ "contentType": "tutorial" })))
+            .expect_err("genre outside preference");
+        assert!(err.contains("contentTypes"), "错误信息: {err}");
+        let (state, id) = upsert_item(
+            &ws,
+            mk_topic(serde_json::json!({ "contentType": "review_compare" })),
+        )
+        .expect("allowed genre");
+        // 之后方向偏好被收窄到 tutorial，该选题只改 status 不被追溯拦死。
+        upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Direction,
+                fields: serde_json::json!({ "platform": "douyin", "contentTypes": ["tutorial"] })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            },
+        )
+        .unwrap();
+        upsert_item(
+            &ws,
+            OpsUpsert {
+                kind: OpsItemKind::Topic,
+                fields: serde_json::json!({ "id": id, "status": "planned" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            },
+        )
+        .expect("legacy topic status update not retroactively blocked");
+        let _ = state;
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
     fn agent_topic_create_requires_a_passing_selfcheck_file() {
         let ws = make_test_workspace("ops-topic-selfcheck-door");
         let mut item = topic("t1");
+        item.content_type = Some(OpsContentType::OralExplainer);
 
         // 不带 --selfcheck-file：拒，台账不留痕。
         let err = upsert_item(&ws, upsert(OpsItemKind::Topic, &item))

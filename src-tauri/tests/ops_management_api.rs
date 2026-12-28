@@ -63,6 +63,37 @@ fn ops_write_read_patch_delete_roundtrip() {
     let workspace = workspace_path(&dir);
     let workspace = workspace.to_string_lossy().into_owned();
 
+    // 0. 落一份能通过自检门的 check 文件（管理 API 这扇门 actor = Agent，新建选题必带）。
+    let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let check = json!({
+        "version": 1, "stage": "topic", "verdict": "pass", "checkedAt": now, "rounds": 1,
+        "gates": {
+            "demand": { "verdict": "pass", "evidence": "有需求" },
+            "difference": {
+                "verdict": "pass", "evidence": "有差异",
+                "counterintuitive": {
+                    "commonBelief": "越便宜越划算", "claim": "不该先买便宜的",
+                    "evidence": "实测 6 款低价款 4 次松垮", "boundary": "一年一次够用"
+                },
+                "similarity": {
+                    "queries": ["q"], "platforms": ["douyin", "web"],
+                    "samples": [
+                        { "platform": "douyin", "url": "https://www.douyin.com/video/1", "title": "实测", "copy": "6 款承重", "commentFeedback": "问承重" },
+                        { "platform": "web", "url": "https://www.bing.com/search?q=q", "title": "搜索", "copy": "无同题", "commentFeedback": "无" }
+                    ],
+                    "verdict": "unique", "searchedAt": now
+                }
+            },
+            "feasibility": { "verdict": "pass", "evidence": "能做" },
+            "compliance": { "verdict": "pass", "evidence": "合规" },
+            "series": { "verdict": "pass", "evidence": "挂连载" }
+        },
+        "selfCritique": { "failure": "a", "whyOthers": "b", "downside": "c", "angleDurability": "d" }
+    });
+    let check_dir = std::path::PathBuf::from(&workspace).join("ops/topics");
+    std::fs::create_dir_all(&check_dir).unwrap();
+    std::fs::write(check_dir.join("topic.check.json"), check.to_string()).unwrap();
+
     // 1. 新建一条选题——字段名与 CLI 发出的完全一致（camelCase，kind 在 item 里）。
     let created = post(
         "/api/ops/upsert",
@@ -73,6 +104,8 @@ fn ops_write_read_patch_delete_roundtrip() {
                 "title": "抖音·反差开场",
                 "platform": "douyin",
                 "angle": "先讲结论再看过程",
+                "contentType": "oral_explainer",
+                "selfcheckFile": "ops/topics/topic.check.json",
                 "tags": ["热点", "对比"],
                 "sourceRefs": ["https://example.com/hot"]
             }
@@ -90,6 +123,10 @@ fn ops_write_read_patch_delete_roundtrip() {
     assert_eq!(read["ok"], json!(true));
     assert_eq!(read["state"]["topics"][0]["title"], json!("抖音·反差开场"));
     assert_eq!(read["state"]["topics"][0]["tags"][1], json!("对比"));
+    assert_eq!(
+        read["state"]["topics"][0]["contentType"],
+        json!("oral_explainer")
+    );
     // 来源线索线上是 `{ url, kind }`：kind 由 store 从 URL 派生，写者碰不到。
     // `example.com` 不是七个平台之一 → `other`。
     assert_eq!(

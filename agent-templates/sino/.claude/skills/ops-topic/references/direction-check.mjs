@@ -19,7 +19,11 @@
 //     "标题 + 角度…" "另一条候选的 标题 + 角度…"
 //
 // 每条位置参数 = 一条候选的 `标题 + 角度`（与落库的 --title / --angle 用同一份字）。
-// stdout 只有 JSON：{ ok, categories, sub, candidates:[{ text, category, sub }], problems:[…] }。
+// 体裁闸（G183）：加 `--genres <slug1,slug2>`（或多次 --genres 单值），与位置参数候选**一一对应**。
+// 方向（direction）配了非空 `contentTypes`（体裁偏好）时，必须传 `--genres` 且每条都在偏好内；
+// 方向未配 `contentTypes`（存量台账）时不强制传，传了就校验 slug 合法。体裁 ≠ 生产形态 `form`。
+//
+// stdout 只有 JSON：{ ok, categories, sub, contentTypes, candidates:[{ text, category, sub, contentType }], problems:[…] }。
 // 退出码与 keyword-check.mjs / selfcheck.mjs 同构：0 = 放行；7 = 不许往下走；2 = 用法错误。
 
 import { execFileSync } from 'node:child_process';
@@ -30,6 +34,20 @@ const EXIT_BLOCK = 7;
 const EXIT_USAGE = 2;
 
 // 泛内容词：不能当大类也不能当细分。选题只靠「工具 / 推荐 / 测评」这类词命中方向，等于没锚定。
+// 体裁 slug 词表（与 src/shared/ops.ts::OPS_CONTENT_TYPES 一致；契约测试交叉校验）。
+const CONTENT_TYPE_SLUGS = [
+  'oral_explainer',
+  'review_compare',
+  'avoid_pitfalls',
+  'tutorial',
+  'news_explainer',
+  'drama_skit',
+  'product_seeding',
+  'list_roundup',
+  'vlog_story',
+  'qa_opinion',
+];
+
 const GENERIC_WORDS = new Set([
   '工具', '推荐', '测评', '评测', '教程', '软件', '应用', '神器', '技巧',
   '方法', '攻略', '大全', '合集', '介绍', '排行', '榜单',
@@ -58,6 +76,7 @@ function parseArgs(argv) {
   const categories = [];
   const sub = [];
   const candidates = [];
+  const genres = [];
   for (let i = 0; i < args.length; i += 1) {
     const token = args[i];
     if (token === '--platform') {
@@ -78,6 +97,11 @@ function parseArgs(argv) {
       if (!value) die('--sub 缺值（细分词，逗号分隔或多个 --sub）');
       sub.push(...splitList(value));
       i += 1;
+    } else if (token === '--genres') {
+      const value = args[i + 1];
+      if (!value) die('--genres 缺值（候选体裁 slug，与候选一一对应；逗号分隔或重复 --genres）');
+      genres.push(...splitList(value));
+      i += 1;
     } else if (token.startsWith('-')) {
       die(`未知参数：${token}`);
     } else {
@@ -85,7 +109,7 @@ function parseArgs(argv) {
     }
   }
   if (candidates.length === 0) die('至少传一条候选（位置参数：标题 + 角度）');
-  return { platform, directionFile, categories, sub, candidates };
+  return { platform, directionFile, categories, sub, genres, candidates };
 }
 
 /** 从 03-USER.md 的 identity 三行取方向原文（赛道 / 一句话定位 / 差异点）。 */
@@ -143,7 +167,7 @@ function clip(text) {
 }
 
 function main() {
-  const { platform, directionFile, categories, sub, candidates } = parseArgs(process.argv);
+  const { platform, directionFile, categories, sub, genres, candidates } = parseArgs(process.argv);
   const problems = [];
 
   let directions = [];
@@ -188,9 +212,30 @@ function main() {
     problems.push(`细分词里至少 1 个要出自方向原文（赛道 / 定位 / 支柱里的原词），现在 ${cleanSub.join(' / ')} 一个都不在`);
   }
 
+  // 体裁闸（G183）：本平台 active（或未显式标 draft 的旧 fixture）方向若配了非空 contentTypes，强校验每条候选体裁。
+  const activeDirs = directions.filter((d) => d.status !== 'draft');
+  const preferred = [...new Set(activeDirs.flatMap((d) => (Array.isArray(d.contentTypes) ? d.contentTypes : [])))];
+  if (preferred.some((g) => !CONTENT_TYPE_SLUGS.includes(g))) {
+    problems.push(`方向 contentTypes 含非法体裁 slug（合法词表：${CONTENT_TYPE_SLUGS.join(' / ')}）`);
+  }
+  if (preferred.length > 0 && genres.length !== candidates.length) {
+    problems.push(
+      `平台方向定了体裁偏好（contentTypes：${preferred.join(' / ')}），必须用 --genres 给每条候选各传 1 个体裁 slug（现在候选 ${candidates.length} 条、--genres ${genres.length} 个）`,
+    );
+  } else if (genres.length !== 0 && genres.length !== candidates.length) {
+    problems.push(`--genres 数量（${genres.length}）必须与候选数量（${candidates.length}）一一对应`);
+  }
+  for (const g of genres) {
+    if (!CONTENT_TYPE_SLUGS.includes(g)) {
+      problems.push(`非法体裁 slug「${g}」（合法：${CONTENT_TYPE_SLUGS.join(' / ')}；不是 video / image_text 等生产形态）`);
+    } else if (preferred.length > 0 && !preferred.includes(g)) {
+      problems.push(`体裁「${g}」不在本平台方向体裁偏好（contentTypes：${preferred.join(' / ')}）内 —— 换体裁，或先提请人修改方向偏好`);
+    }
+  }
+
   const seen = new Set();
   const result = [];
-  for (const raw of candidates) {
+  for (const [index, raw] of candidates.entries()) {
     const text = raw.trim();
     if (!text) {
       problems.push('候选不能是空字符串');
@@ -213,11 +258,11 @@ function main() {
         `候选「${clip(text)}」不含细分词（${cleanSub.join(' / ') || '未定'}）：只沾大类会漂成相邻主题（如 AI 会员订阅 / 礼品卡），不是方向里的核心角度`,
       );
     }
-    result.push({ text: clip(text), category: matchedCat, sub: matchedSub });
+    result.push({ text: clip(text), category: matchedCat, sub: matchedSub, contentType: genres[index] ?? null });
   }
 
   const ok = problems.length === 0;
-  out({ ok, categories: cleanCategories, sub: cleanSub, candidates: result, problems });
+  out({ ok, categories: cleanCategories, sub: cleanSub, contentTypes: preferred, candidates: result, problems });
   process.exit(ok ? 0 : EXIT_BLOCK);
 }
 

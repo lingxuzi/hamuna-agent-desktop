@@ -17,6 +17,7 @@ import type {
   OpsAsset,
   OpsAssetStatus,
   OpsContentForm,
+  OpsContentType,
   OpsDirectionProposal,
   OpsDirectionStatus,
   OpsDomainId,
@@ -326,6 +327,7 @@ export interface OpsDirectionRow {
   pillars: string[];
   goal: string;
   cadence: string;
+  contentTypes: OpsContentType[];
   status: OpsDirectionStatus;
   /** 有修订在等确认。 */
   hasProposal: boolean;
@@ -438,6 +440,7 @@ export function deriveDirectionView(state: OpsState, now: Date): OpsDirectionVie
     pillars: d.pillars,
     goal: d.goal,
     cadence: d.cadence,
+    contentTypes: d.contentTypes ?? [],
     status: d.status,
     hasProposal: Boolean(d.proposal),
     proposal: d.proposal ?? null,
@@ -463,6 +466,7 @@ export function deriveDirectionView(state: OpsState, now: Date): OpsDirectionVie
       pillars: [],
       goal: '',
       cadence: '',
+      contentTypes: [],
       status: 'draft',
       hasProposal: false,
       proposal: null,

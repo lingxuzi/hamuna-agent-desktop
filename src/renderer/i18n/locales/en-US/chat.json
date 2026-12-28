@@ -1164,7 +1164,21 @@
         "angle": "Angle",
         "anglePh": "The last one on this angle hit 8,412",
         "note": "Why it's worth doing",
-        "notePh": "A frequently asked comment"
+        "notePh": "A frequently asked comment",
+        "genrePh": "No genre yet",
+        "genre": "Content genre",
+        "genreSlugs": {
+          "oral_explainer": "Oral explainer",
+          "review_compare": "Review & compare",
+          "avoid_pitfalls": "Pitfall list",
+          "tutorial": "Tutorial",
+          "news_explainer": "News explainer",
+          "drama_skit": "Drama skit",
+          "product_seeding": "Product seeding",
+          "list_roundup": "List roundup",
+          "vlog_story": "Vlog story",
+          "qa_opinion": "Q&A opinion"
+        }
       },
       "asset": {
         "new": "New asset",
@@ -1836,7 +1850,13 @@
       "pillars": "Content pillars",
       "accept": "Accept revision",
       "reject": "Reject",
-      "askAgent": "[Operations direction] Platform: {{platform}} (id: {{platformId}}). My own words: \"{{brief}}\". Follow the ops-direction skill to structure this account's direction and write it back to the ledger."
+      "askAgent": "[Operations direction] Platform: {{platform}} (id: {{platformId}}). My own words: \"{{brief}}\". Follow the ops-direction skill to structure this account's direction and write it back to the ledger.",
+      "contentTypes": "Content genre preference",
+      "contentTypesEmpty": "Not set — pick 1–4",
+      "editGenres": "Edit genres",
+      "genreHint": "{{count}} selected (first picked leads). Max 4.",
+      "genreHintEmpty": "Pick at least 1 genre (max 4). Active directions cannot be empty.",
+      "genreSave": "Save genre preference"
     },
     "wizard": {
       "title": "Getting started",
@@ -1851,7 +1871,7 @@
         "login": "Only you can sign in. Sign in per platform; the session stays in this workspace."
       },
       "dispatch": {
-        "afterLogin": "Sign-in is done — the rest is yours.\n\n**At the start of every session, first check `.claude/skills/ops-direction/references/cold-start.md` to see whether cold start is complete** (22 required profile tags / an active direction with all five fields for each signed-in platform / all three cover-skeleton items). If anything is missing, resume grilling from there. If I close the app or say \"later\", the next session still checks first and continues from the missing items without re-asking answered ones.\n\nAsk me one question at a time in the chat, at most 3 questions per AskUserQuestion; write each answer down immediately, don't dump a whole form:\n1. Read `.claude/rules/03-USER.md` first. A few entries there are only I can know — account name, one-line positioning, niche, differentiator, tone, words to never use, format requirements, how many posts a week (and how many of them videos), when to post, and each platform's content format preference — ask one item at a time. Once I answer, write each answer back on the matching `- **…:**` line and leave everything else alone.\n2. Direction: run `hamuna ops list account --json` to see which platforms are signed in. Following ops-direction's cold-start flow, ask me per platform one sentence — what should people remember this account for — then split it into positioning / audience / pillars / goal / cadence and write them back to the ledger.\n   **Grill me on each platform's content format preference during initialization**: one platform at a time, list the forms allowed by `ops-produce/references/platform-profiles.md` (Douyin / Kuaishou / Channels / Bilibili are video-only, but ask how `video_aigc` / `video_clip` / `video_oral` split; Xiaohongshu / WeChat Official are image_text-only, confirm the default; Zhihu ask `text_only` vs `image_text`). \"Either is fine\" or \"you decide\" is not an answer — recommend one with a one-line reason and keep pushing until at least one form is chosen; if I still refuse, use the platform's fixed default. Write the preference into that platform direction's `--cadence` and back into `03-USER.md` under each platform's content format preference.\n3. Materials: ask me whether I have product images, real footage and selling points. If yes, guide me to put them in `ops/materials/`, then run ops-intake to register each file and state what it is; if no, note it and skip for now.\n4. Following ops-benchmark, find 2–3 benchmark accounts near my current follower tier with a recent 30-day hit and upward trend (confirm my own follower count first), and wait for my nod before saving them.\n5. Following ops-topic, propose a first round of topics (check `hamuna ops list run --json` for the latest run first).\n6. Produce the assets with ops-produce and schedule them with ops-schedule. **Do not publish** — publishing waits for my authorization."
+        "afterLogin": "Sign-in is done — the rest is yours.\n\n**At the start of every session, first check `.claude/skills/ops-direction/references/cold-start.md` to see whether cold start is complete** (22 required profile tags / an active direction with all five fields plus the `contentTypes` genre preference for each signed-in platform / all three cover-skeleton items). If anything is missing, resume grilling from there. If I close the app or say \"later\", the next session still checks first and continues from the missing items without re-asking answered ones.\n\nAsk me one question at a time in the chat, at most 3 questions per AskUserQuestion; write each answer down immediately, don't dump a whole form:\n1. Read `.claude/rules/03-USER.md` first. A few entries there are only I can know — account name, one-line positioning, niche, differentiator, tone, words to never use, format requirements, how many posts a week (and how many of them videos), when to post, and each platform's content format preference — ask one item at a time. Once I answer, write each answer back on the matching `- **…:**` line and leave everything else alone.\n2. Direction: run `hamuna ops list account --json` to see which platforms are signed in. Following ops-direction's cold-start flow, ask me per platform one sentence — what should people remember this account for — then split it into positioning / audience / pillars / goal / cadence plus the genre preference `--content-types` (1–4 slugs) and write them back to the ledger (an active direction without contentTypes is rejected by the store).\n   **Grill me on each platform's content format preference during initialization**: one platform at a time, list the forms allowed by `ops-produce/references/platform-profiles.md` (Douyin / Kuaishou / Channels / Bilibili are video-only, but ask how `video_aigc` / `video_clip` / `video_oral` split; Xiaohongshu / WeChat Official are image_text-only, confirm the default; Zhihu ask `text_only` vs `image_text`). \"Either is fine\" or \"you decide\" is not an answer — recommend one with a one-line reason and keep pushing until at least one form is chosen; if I still refuse, use the platform's fixed default. Write the preference into that platform direction's `--cadence` and back into `03-USER.md` under each platform's content format preference.\n   **Then grill me per platform on the content-genre preference (G183, separate from form)**: offer 2–4 recommended combos from the 10 genre slugs only (oral explainer / review & compare / pitfall list / tutorial / news explainer / drama skit / product seeding / list roundup / vlog story / Q&A opinion). Either-is-fine is not an answer — keep pushing until 1–4 ordered slugs are chosen and written with `--content-types`. Genre is not form (`video_oral` etc., the paid production channel) and not pillar (series name). The ledger `direction.contentTypes` is the single source of truth; do not write a second copy into `03-USER.md`.\n3. Materials: ask me whether I have product images, real footage and selling points. If yes, guide me to put them in `ops/materials/`, then run ops-intake to register each file and state what it is; if no, note it and skip for now.\n4. Following ops-benchmark, find 2–3 benchmark accounts near my current follower tier with a recent 30-day hit and upward trend (confirm my own follower count first), and wait for my nod before saving them.\n5. Following ops-topic, propose a first round of topics (check `hamuna ops list run --json` for the latest run first).\n6. Produce the assets with ops-produce and schedule them with ops-schedule. **Do not publish** — publishing waits for my authorization."
       }
     },
     "media": {

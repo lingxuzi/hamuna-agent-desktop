@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Sparkles, X } from 'lucide-react';
 
 import type { OpsDirectionRow, OpsDirectionView } from '../../../shared/ops-derive';
-import { platformLabel, shortDate } from './opsFormat';
+import { contentTypeLabel, platformLabel, shortDate } from './opsFormat';
 
 interface DirectionActions {
   /** 正在提交（冻结按钮，避免连点写出两个修订）。 */
@@ -19,6 +19,8 @@ interface DirectionActions {
   onAskAgent: (row: OpsDirectionRow) => void;
   onAcceptProposal: (row: OpsDirectionRow) => void;
   onRejectProposal: (row: OpsDirectionRow) => void;
+  /** 直接改体裁偏好（`contentTypes`，G183）。只有已存在的方向记录可改。 */
+  onEditGenres: (row: OpsDirectionRow) => void;
 }
 
 export interface OpsDirectionCardProps extends DirectionActions {
@@ -32,6 +34,7 @@ export function OpsDirectionCard({
   onAskAgent,
   onAcceptProposal,
   onRejectProposal,
+  onEditGenres,
 }: OpsDirectionCardProps) {
   const { t } = useTranslation('chat');
   return (
@@ -56,6 +59,7 @@ export function OpsDirectionCard({
               onAskAgent={onAskAgent}
               onAcceptProposal={onAcceptProposal}
               onRejectProposal={onRejectProposal}
+              onEditGenres={onEditGenres}
             />
           ))}
         </ol>
@@ -71,6 +75,7 @@ function DirectionRow({
   onAskAgent,
   onAcceptProposal,
   onRejectProposal,
+  onEditGenres,
 }: DirectionActions & { row: OpsDirectionRow }) {
   const { t, i18n } = useTranslation('chat');
   // 结构化过的行才可折叠（chevron）；没有结构化内容的行**常展开**。
@@ -79,7 +84,7 @@ function DirectionRow({
   // 的 toggle，于是那一行折起来又打不开，只剩标题和副文本 —— 「写方向」和
   // 「交给 Agent 整理」两个按钮就此没有入口，功能丢了。面板的原则是每个
   // 动作都要能落盘，所以这类行保留展开态。
-  const hasBody = row.positioning !== '' || row.pillars.length > 0;
+  const hasBody = row.positioning !== '' || row.pillars.length > 0 || row.contentTypes.length > 0;
   const [expanded, setExpanded] = useState(false);
   // 有修订待确认时**强制展开**：修订内容和「采纳 / 驳回」都在折叠区里，默认
   // 折起来等于让人看不见 Agent 改了什么、也点不到采纳 —— 而这正是这一行此刻
@@ -164,6 +169,24 @@ function DirectionRow({
                     </dd>
                   </>
                 )}
+                {row.id !== null && (
+                  <>
+                    <dt>{t('ops.direction.contentTypes')}</dt>
+                    <dd className="ops-dir-pillars">
+                      {row.contentTypes.length === 0 ? (
+                        <span className="ops-dir-pillar is-empty">
+                          {t('ops.direction.contentTypesEmpty')}
+                        </span>
+                      ) : (
+                        row.contentTypes.map((slug) => (
+                          <span key={slug} className="ops-dir-pillar">
+                            {contentTypeLabel(t, slug)}
+                          </span>
+                        ))
+                      )}
+                    </dd>
+                  </>
+                )}
               </dl>
             )}
 
@@ -219,6 +242,22 @@ function DirectionRow({
                       <dd>{row.proposal.cadence || '—'}</dd>
                     </>
                   )}
+                  {row.proposal.contentTypes !== undefined && (
+                    <>
+                      <dt>{t('ops.direction.contentTypes')}</dt>
+                      <dd className="ops-dir-pillars">
+                        {row.proposal.contentTypes.length === 0 ? (
+                          '—'
+                        ) : (
+                          row.proposal.contentTypes.map((slug) => (
+                            <span key={slug} className="ops-dir-pillar">
+                              {contentTypeLabel(t, slug)}
+                            </span>
+                          ))
+                        )}
+                      </dd>
+                    </>
+                  )}
                 </dl>
                 {row.proposal.rationale && (
                   <p className="ops-dir-proposal-why">{row.proposal.rationale}</p>
@@ -268,6 +307,16 @@ function DirectionRow({
                   <Sparkles aria-hidden="true" />
                   {hasBody ? t('ops.direction.revise') : t('ops.direction.structure')}
                 </button>
+                {row.id !== null && (
+                  <button
+                    type="button"
+                    className="ops-act"
+                    disabled={busy}
+                    onClick={() => onEditGenres(row)}
+                  >
+                    {t('ops.direction.editGenres')}
+                  </button>
+                )}
               </div>
             )}
           </div>

@@ -23,7 +23,8 @@
 ## 选题规则（硬约束）
 
 1. **候选池 5–10 条**：每条写清 `候选题 | method | 来源 | 谁 / 什么场景 / 卡在哪 | 证据 | 评分 | 最可能怎么失败 | 取数时刻 | 状态`。`method` 只能是 `trend_check` / `history_extension` / `knowledge_similar` / `collision` / `comment_demand_insight` 之一，一条候选只认一个主方法。
-2. **方向匹配闸门（G171）**：先从方向原文拆大类（1–2 个，赛道词）和细分（2–4 个，核心角度词，至少 1 个原样出自方向原文，不能是泛内容词）。每条候选的「标题 + 角度」必须**同时含 ≥1 大类 + ≥1 细分**。只沾大类不算；不许改细分词迁就候选，漂了的候选直接毙掉或回源重找。在 JSON 的 `directionCheck` 里写出 `category` 和 `sub` 数组。
+2. **体裁偏好（G183）**：brief 里会给出本平台方向 `contentTypes`（体裁偏好 slug 列表）。每条推荐候选必须输出 `"contentType"`，值**只能取自该 `contentTypes` 列表之一**（若 brief 未给出列表，则从 10 个合法体裁 slug 里选一个最贴切的：oral_explainer / review_compare / avoid_pitfalls / tutorial / news_explainer / drama_skit / product_seeding / list_roundup / vlog_story / qa_opinion）。体裁是「拍什么类型」，不是 `form`（image_text / video_oral 等生产形式），也不是 `hit.contentType`（image_text / video）。候选池表格加「体裁」一列。
+3. **方向匹配闸门（G171）**：先从方向原文拆大类（1–2 个，赛道词）和细分（2–4 个，核心角度词，至少 1 个原样出自方向原文，不能是泛内容词）。每条候选的「标题 + 角度」必须**同时含 ≥1 大类 + ≥1 细分**。只沾大类不算；不许改细分词迁就候选，漂了的候选直接毙掉或回源重找。在 JSON 的 `directionCheck` 里写出 `category` 和 `sub` 数组。
 3. **最多 3 个方向，方向之间低相关**：从 5–10 条候选里归并出 2–3 个方向（人群处境或痛点不同才算不同方向，共用同一批证据的要合并）；每个方向单独比对需求证据，不许跨方向共用证据。
 4. **五道硬门，任一不过就毙，不进打分**：
    - **需求**：写出一句「谁 + 什么场景 + 卡在哪 / 拿什么凑合」+「这个选题解决了观众什么问题」+ 至少两条独立证据，其中至少一条是 brief 里的用户原话（公开评论须有具体摘录 + 链接或 id + 取数时刻 + 至少两条不同评论者 + 意图类型）。题够小：一个人群、一个场景、一个问题。
@@ -64,6 +65,7 @@ Markdown 表格，5–10 行，列固定：
     "angle": "反常识判断：… —— 因为…",
     "ref": ["https://..."],
     "hotness": null,
+    "contentType": "oral_explainer",
     "directionCheck": { "category": ["大类1"], "sub": ["细分1", "细分2"] },
     "candidatePool": {
       "候选题": "…",

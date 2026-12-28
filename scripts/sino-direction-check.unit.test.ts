@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,7 +26,13 @@ interface RunResult {
     ok?: boolean;
     categories?: string[];
     sub?: string[];
-    candidates?: Array<{ text: string; category: string | null; sub: string | null }>;
+    contentTypes?: string[];
+    candidates?: Array<{
+      text: string;
+      category: string | null;
+      sub: string | null;
+      contentType?: string | null;
+    }>;
     problems?: string[];
   };
   stderr: string;
@@ -212,5 +218,138 @@ describe('direction-check.mjs（G171 选题方向匹配闸门）', () => {
     const res = run(BASE_ARGS, { cwd, directionFile });
     expect(res.status).toBe(2);
     expect(res.stderr).toContain('至少传一条候选');
+  });
+});
+
+describe('direction-check.mjs 体裁闸（G183 contentTypes）', () => {
+  function withContentTypes(contentTypes: string[], status = 'active') {
+    const base = setup();
+    writeFileSync(
+      base.directionFile,
+      JSON.stringify({
+        platform: 'douyin',
+        status,
+        positioning: '每天实测一个免费或高性价比的大模型 API Token 平台，只推自己验证过还能用的',
+        audience: '预算有限、想用大模型 API 写代码搭应用的个人开发者和 AI 新手，怕注册一堆却用不了',
+        pillars: ['免费额度实测', '性价比平台对比', '薅羊毛时效播报', '避坑'],
+        goal: '3 个月发满 90 条，涨粉到 5000',
+        contentTypes,
+      }),
+    );
+    return base;
+  }
+
+  it('active 方向配了 contentTypes：没传 --genres 拦下（提示 --genres）', () => {
+    const { cwd, directionFile } = withContentTypes(['review_compare', 'avoid_pitfalls']);
+    const res = run(
+      [...BASE_ARGS, 'DeepSeek 免费额度实测：12 月还能白嫖多少 Token'],
+      { cwd, directionFile },
+    );
+    expect(res.status).toBe(7);
+    expect(res.json.ok).toBe(false);
+    expect(res.json.problems?.some((p) => p.includes('--genres'))).toBe(true);
+  });
+
+  it('active 方向配了 contentTypes：命中放行并在候选回带 contentType；超偏好拦下', () => {
+    const { cwd, directionFile } = withContentTypes(['review_compare', 'avoid_pitfalls']);
+    const ok = run(
+      [
+        ...BASE_ARGS,
+        '--genres',
+        'review_compare,avoid_pitfalls',
+        'DeepSeek 免费额度实测：12 月还能白嫖多少 Token',
+        '5 个免费 API 平台实测：哪个还能用',
+      ],
+      { cwd, directionFile },
+    );
+    expect(ok.status).toBe(0);
+    expect(ok.json.contentTypes).toEqual(['review_compare', 'avoid_pitfalls']);
+    expect(ok.json.candidates?.map((c) => c.contentType)).toEqual([
+      'review_compare',
+      'avoid_pitfalls',
+    ]);
+
+    const off = run(
+      [
+        ...BASE_ARGS,
+        '--genres',
+        'oral_explainer',
+        'DeepSeek 免费额度实测：12 月还能白嫖多少 Token',
+      ],
+      { cwd, directionFile },
+    );
+    expect(off.status).toBe(7);
+    expect(off.json.problems?.some((p) => p.includes('oral_explainer') && p.includes('体裁偏好'))).toBe(
+      true,
+    );
+
+    const badSlug = run(
+      [
+        ...BASE_ARGS,
+        '--genres',
+        'video',
+        'DeepSeek 免费额度实测：12 月还能白嫖多少 Token',
+      ],
+      { cwd, directionFile },
+    );
+    expect(badSlug.status).toBe(7);
+    expect(badSlug.json.problems?.some((p) => p.includes('非法体裁 slug'))).toBe(true);
+  });
+
+  it('direction.contentTypes 去重口径：重复传 --genres 按逗号与多次 flag 合并；draft 方向不作 active 强校验', () => {
+    const draft = withContentTypes(['review_compare'], 'draft');
+    const res = run(
+      [
+        ...BASE_ARGS,
+        '--genres',
+        'review_compare',
+        '--genres',
+        'avoid_pitfalls',
+        'DeepSeek 免费额度实测：12 月还能白嫖多少 Token',
+        '5 个免费 API 平台实测：哪个还能用',
+      ],
+      { cwd: draft.cwd, directionFile: draft.directionFile },
+    );
+    expect(res.status).toBe(0);
+    expect(res.json.candidates?.map((c) => c.contentType)).toEqual([
+      'review_compare',
+      'avoid_pitfalls',
+    ]);
+  });
+
+  it('存量方向未配 contentTypes：不传 --genres 照旧放行；传了非法 slug 仍拦', () => {
+    const { cwd, directionFile } = setup();
+    const pass = run(
+      [...BASE_ARGS, 'DeepSeek 免费额度实测：12 月还能白嫖多少 Token'],
+      { cwd, directionFile },
+    );
+    expect(pass.status).toBe(0);
+    expect(pass.json.contentTypes).toEqual([]);
+    expect(pass.json.candidates?.[0]?.contentType).toBeNull();
+
+    const invalid = run(
+      [
+        ...BASE_ARGS,
+        '--genres',
+        'image_text',
+        'DeepSeek 免费额度实测：12 月还能白嫖多少 Token',
+      ],
+      { cwd, directionFile },
+    );
+    expect(invalid.status).toBe(7);
+  });
+
+  it('词表与 src/shared/ops.ts::OPS_CONTENT_TYPES 同源（契约不漂移）', async () => {
+    const { OPS_CONTENT_TYPES } = await import('../src/shared/ops');
+    const src = readFileSync(
+      resolve(
+        process.cwd(),
+        'agent-templates/sino/.claude/skills/ops-topic/references/direction-check.mjs',
+      ),
+      'utf8',
+    );
+    for (const slug of OPS_CONTENT_TYPES) {
+      expect(src).toContain(`'${slug}'`);
+    }
   });
 });

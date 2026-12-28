@@ -22,13 +22,15 @@ import type {
   OpsSku,
   OpsTopic,
 } from '../../../shared/ops';
-import { OPS_ASPECTS, allowedFormsForPlatform } from '../../../shared/ops';
+import { OPS_ASPECTS, OPS_CONTENT_TYPES, allowedFormsForPlatform } from '../../../shared/ops';
+import type { OpsDirection } from '../../../shared/ops';
 import { useCloseLayer } from '@/hooks/useCloseLayer';
 import OverlayBackdrop from '@/components/OverlayBackdrop';
 import CustomSelect from '@/components/CustomSelect';
 import { toLocalDateTimeString } from '@/components/task-center/editors/controls';
 import { impressionsWord } from './opsFormat';
 import { opsDelete, opsErrorMessage, opsUpsert } from './opsWrite';
+import { contentTypeLabel } from './opsFormat';
 
 interface DialogProps {
   workspace: string;
@@ -170,6 +172,7 @@ export function TopicForm({
   runId,
   freshRun,
   skus,
+  directions,
   onClose,
   onDone,
 }: DialogProps & {
@@ -187,6 +190,8 @@ export function TopicForm({
    */
   freshRun?: boolean;
   skus: OpsSku[];
+  /** 该平台已立的方向：取 `contentTypes` 当体裁下拉的优先项（G183）。 */
+  directions: OpsDirection[];
   onDone: (message: string) => void;
 }) {
   const { t } = useTranslation('chat');
@@ -196,6 +201,20 @@ export function TopicForm({
   const [note, setNote] = useState(initial?.note ?? '');
   const [skuId, setSkuId] = useState(initial?.skuId ?? '');
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' });
+
+  // 体裁（`contentType`，G183）：先取所选平台 active 方向的 `contentTypes`；
+  // 没立方向 / 方向没配体裁时退全词表，不把人卡死在空下拉上。
+  // 新建默认落偏好第一个（主做的那档）；编辑保持原值，方向没配时落 undefined。
+  const preferred = directions.find(
+    (d) => d.platform === platform && d.status === 'active' && d.contentTypes.length > 0,
+  )?.contentTypes;
+  const genreOptions = (preferred ?? [...OPS_CONTENT_TYPES]).map((slug) => ({
+    value: slug,
+    label: contentTypeLabel(t, slug),
+  }));
+  const [contentType, setContentType] = useState<string | undefined>(
+    initial ? (initial.contentType ?? undefined) : preferred?.[0],
+  );
 
   // 角度是必填：`ops-produce` 拿它定开头钩子，空着 Agent 只能重新猜一遍。
   // store 也拦（`upsert_topic`），这里拦是为了让人在点之前就看到缺什么，
@@ -227,6 +246,7 @@ export function TopicForm({
         angle: angle.trim(),
         note: note.trim(),
         skuId: skuId || null,
+        contentType: (contentType ?? null) as OpsTopic['contentType'],
         // 新建走默认值（idea / manual），编辑也不动这两个 —— 状态切换在
         // 列表行上做，来源由打这条选题的入口（热点 / 对标 / 手动）负责。
         ...(!initial && targetRunId ? { runId: targetRunId } : {}),
@@ -251,6 +271,18 @@ export function TopicForm({
         <input className="ops-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
       </Field>
       <PlatformSelect label={t('ops.form.topic.platform')} value={platform} onChange={setPlatform} />
+      <Field label={t('ops.form.topic.genre')}>
+        <CustomSelect
+          value={contentType ?? ''}
+          onChange={setContentType}
+          placeholder={t('ops.form.topic.genrePh')}
+          options={[
+            { value: '', label: t('ops.form.topic.genrePh') },
+            ...genreOptions,
+          ]}
+          ariaLabel={t('ops.form.topic.genre')}
+        />
+      </Field>
       <Field label={t('ops.form.topic.sku')}>
         <CustomSelect
           value={skuId}

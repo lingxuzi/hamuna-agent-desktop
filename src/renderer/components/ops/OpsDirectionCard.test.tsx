@@ -27,6 +27,7 @@ function direction(patch: Partial<OpsDirection> & Pick<OpsDirection, 'id' | 'pla
     pillars: [],
     goal: '',
     cadence: '',
+    contentTypes: [],
     status: 'draft',
     proposal: null,
     createdAt: '2026-11-01T09:00:00',
@@ -52,6 +53,7 @@ function renderCard(directions: OpsDirection[]) {
       onAskAgent={() => {}}
       onAcceptProposal={() => {}}
       onRejectProposal={() => {}}
+      onEditGenres={() => {}}
     />,
   );
 }

@@ -74,6 +74,7 @@ hamuna ops list rule --json         # 复盘沉淀的规律，方向要能解释
    | 变现与产品 | 有没有必须宣传的产品 / SKU、靠什么变现，还是先涨粉 | 明确的变现路线，或「这一阶段不接产品」 |
    | 节奏与产能约束 | 一周几条、什么时候发、有没有出镜 / 素材 / 产能限制 | 做得到的节奏；约束写成硬条件，不写「尽量」 |
    | 平台与形式倾向 | 多平台先打哪个；每个平台 `video_aigc` / `video_clip` / `video_oral` / `image_text` 怎么分 | 每个平台有明确一档或配比；形式倾向按下方「逐平台 grilling」问 |
+| 内容类型偏好（体裁 `contentTypes`） | 这个平台观众爱看哪类体裁（口播讲解 / 测评对比 / 避坑清单 / 教程…），1–4 个、谁先谁后 | 1–4 个有序体裁 slug（词表见下），写 `--content-types`；不是生产形式 `form`、不是栏目 `pillar` |
 
 3. **一轮只问当前 frontier，每次最多 3 题。** 一次 `AskUserQuestion` 调用问 1–3 道题
    （全局规则见 `CLAUDE.md`「向用户确认：只用 AskUserQuestion，一次最多 3 题」；硬上限 3），只问前提已经定下的决策；依赖本轮尚未回答的问题放下一轮，
@@ -88,7 +89,7 @@ hamuna ops list rule --json         # 复盘沉淀的规律，方向要能解释
    当天 `memory/YYYY-MM-DD.md`。没问、没追问、或把用户的「都行」直接当成选好了，
    都不算消除歧义。
 6. **问完就写，不再求第二次点头。** frontier 为空时，把答案一次落进方向五个字段
-   （`--positioning` / `--audience` / `--pillar` / `--goal` / `--cadence`），
+   （`--positioning` / `--audience` / `--pillar` / `--goal` / `--cadence`）与 `contentTypes`（`--content-types`），
    `--status active`；交接里一句话说清定了什么、关键选择依据哪条回答。不要写一版草稿
    再问「这样可以吗」—— grilling 本身就是确认。
 7. **无人值守轮次没有人可问：不假装 grilling。** 不调 `AskUserQuestion`，不由自己拍成
@@ -119,6 +120,9 @@ hamuna ops list rule --json         # 复盘沉淀的规律，方向要能解释
    用户答「都行」「你定」不算回答：给出推荐项和一句理由，追问到至少选定一档；仍拒绝就按
    平台固定形态默认，并写进 `--cadence`（例：「一周 4 条：视频 2 条（video_aigc 1 + video_clip 1）+ 图文 2 条，晚 20:00」），同时回写 `03-USER.md` 的「各平台内容形式倾向」。
    没问、或用户说「都行」且没追问，按该平台固定形态默认、视频按零条 `video_aigc` 算（无人值守轮次没有人可问：不追问，直接按该平台固定形态默认并写回 `--cadence`，把假设写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。
+   **紧接形式倾向，逐平台 grilling 体裁偏好（G183）**：`--content-types`（写 `direction.contentTypes`）是平台 `active` 方向的**必填非空字段**（1–4 个有序 slug，越靠前越主做）。用词表里的中文名给用户摆 2–4 个组合选：`oral_explainer`（口播讲解）/ `review_compare`（测评对比）/ `avoid_pitfalls`（避坑清单）/ `tutorial`（干货教程）/ `news_explainer`（热点解读）/ `drama_skit`（剧情短剧）/ `product_seeding`（种草带货）/ `list_roundup`（盘点合集）/ `vlog_story`（日常纪实）/ `qa_opinion`（观点问答）。
+   写法：`--content-types oral_explainer --content-types review_compare`（也可逗号分隔 `--content-types oral_explainer,review_compare`）。
+   **三个概念别混**：体裁 `contentType` = 拍什么类型（测评对比 / 口播讲解）；形式 `form` = 用什么通道生产（`video_oral` / `image_text`）；栏目 `pillar` = 长期系列名（`--pillar`）。体裁偏好只认台账 `direction.contentTypes`，不往 `03-USER.md` 写第二份。
 
 **一次落齐，不要分批。** 半张方向比没有方向更糟：选题会读到一个残缺的定位。
 
@@ -262,6 +266,7 @@ cat > /tmp/direction-proposal.json <<'JSON'
   "pillars": ["装备实测", "夜间与雨天场景", "翻车复盘"],
   "goal": "3 个月内产出 30 条实测，涨粉到 5000",
   "cadence": "一周 3 条，晚 20:00 发",
+  "contentTypes": ["review_compare", "avoid_pitfalls"],
   "rationale": "复盘的 8 条数据里，晚间与雨天场景的完播率是其他场景的 1.9 倍"
 }
 JSON
@@ -269,6 +274,7 @@ JSON
 hamuna ops update direction --platform douyin --proposal-file /tmp/direction-proposal.json
 ```
 
+- `contentTypes` 可选：要调整体裁偏好时写 1–4 个 slug（采纳后整组替换），面板采纳时会和体裁闸一起生效。
 - `rationale` **必填**，一句话说清「为什么现在该改」。面板会把这句话直接显示给用户，
   它是他决定点不点的唯一依据。
 - `evidence` 可选，填数据出处（「review-1a2b3c4d 等 8 条，样本 2026-11-01～11-14」）。

@@ -2633,6 +2633,10 @@ the record, --id not needed):
   --pillar <text>              A content pillar (repeatable)
   --goal <text>                The target for this platform
   --cadence <text>             Posting rhythm
+  --content-types <slug>       Content genre preferences (repeatable or comma-separated;
+                               1-4 of oral_explainer, review_compare, avoid_pitfalls, tutorial,
+                               news_explainer, drama_skit, product_seeding, list_roundup,
+                               vlog_story, qa_opinion). Required non-empty for status=active.
   --status <s>                 draft | active
   --proposal-file <path>       A revision awaiting human approval: a JSON
                                object with only the fields you mean to change,
@@ -2645,6 +2649,10 @@ Topic fields:
   --platform <id>              Required on create (douyin, xiaohongshu, ...)
   --note <text>                Why it is worth making
   --angle <text>               The angle to take (required; ops-produce reads it)
+  --genre <slug>               Content genre of this topic (writes contentType; one of the
+                               10 genres above). Required for Agent create, and must be in the
+                               platform direction's contentTypes when non-empty. Distinct from
+                               hit --content-type (image_text | video).
   --status <s>                 idea | planned | produced | dropped
   --source <s>                 hotspot | benchmark | manual | reflection
   --hotness <n>                Views of the reference content
@@ -2824,7 +2832,7 @@ Rules:
 Examples:
   hamuna ops list
   hamuna ops list topic
-  hamuna ops add topic --title "选题标题" --platform douyin --angle "专业解读：这一点没人说清" --tag 热点 --source hotspot
+  hamuna ops add topic --title "选题标题" --platform douyin --angle "专业解读：这一点没人说清" --genre oral_explainer --tag 热点 --source hotspot
   hamuna ops update topic --id topic-1a2b3c4d --status produced
   hamuna ops add run --goal "Find a reusable night scene" --sampledAt 2026-12-02T09:10:00+08:00 --run-source '{"url":"https://www.douyin.com/hot/…","title":"…","metric":"5633 赞","hotlist":true}'
   hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300`,

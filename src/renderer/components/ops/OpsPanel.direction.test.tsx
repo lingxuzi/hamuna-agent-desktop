@@ -41,6 +41,7 @@ function directionRecord(platform: 'douyin' | 'xiaohongshu') {
     pillars: ['装备实测', '避坑'],
     goal: '涨粉',
     cadence: '每周 3 条',
+    contentTypes: ['review_compare' as const],
     status: 'active' as const,
     proposal: null,
     createdAt: '2026-11-10T00:00:00.000Z',

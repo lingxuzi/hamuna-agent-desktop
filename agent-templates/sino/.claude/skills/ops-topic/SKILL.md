@@ -210,6 +210,7 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
   ```bash
   node .claude/skills/ops-topic/references/direction-check.mjs \
     --platform douyin --category API,Token --sub 免费额度,薅羊毛,实测,平台 \
+    --genres oral_explainer,review_compare \
     "<候选1 标题 + 角度>" "<候选2 标题 + 角度>"
   ```
 
@@ -218,6 +219,13 @@ Agent 自己升 `active` 更坏：那是替人盖章，面板上「已验证」�
 | 方向原文 | 大类 | 细分 | ✅ 方向匹配 | ❌ 漂成相邻主题 |
 |---|---|---|---|---|
 | 大模型 API Token 平台免费额度实测 | `API` `Token` | `免费额度` `薅羊毛` `实测` `平台` | 「DeepSeek 免费额度实测：12 月还能白嫖多少 Token」「5 个免费 API 平台实测：哪个还能用」 | 「Claude被降级」（只沾 API，细分是模型降级）、「美区 Apple 礼品卡充值别反复试」（AI 省钱但跟 API 无关）、「20 美元会员换算」（Token 只是计量单位，细分是订阅横评） |
+
+### 体裁偏好闸（G183）：先读 `direction.contentTypes`，每条候选标体裁
+
+- 开工先读 `hamuna ops list direction --json` 里本平台 `active` 方向的 `contentTypes`（1–4 个有序体裁 slug，越靠前越主做）。**每条候选都要定一个体裁 `contentType`**（只准取 `contentTypes` 里的值）：候选池表格加一列「体裁」、千问 brief 里写明「本平台 contentTypes = …，每条候选 contentType 只能从这里选」。
+- 合法体裁 slug 词表：`oral_explainer`（口播讲解）/ `review_compare`（测评对比）/ `avoid_pitfalls`（避坑清单）/ `tutorial`（干货教程）/ `news_explainer`（热点解读）/ `drama_skit`（剧情短剧）/ `product_seeding`（种草带货）/ `list_roundup`（盘点合集）/ `vlog_story`（日常纪实）/ `qa_opinion`（观点问答）。
+- **`--genres` 与候选一一对应**（逗号分隔或重复 `--genres`）：`direction.contentTypes` 非空时，`direction-check.mjs` 强制要求每条候选传体裁且都在 `contentTypes` 内；方向未配（存量）时传了也校验 slug 合法。**注意 `--genres`（复数）与 `hamuna ops add topic --genre`（单数）都是体裁，跟 `hit --content-type`（image_text/video 媒体种类）毫无关系。**
+- 体裁 ≠ 形态：体裁是「拍什么类型」，形态 `form` 是「用什么通道生产、花不花钱」，选题落库只标体裁（`--genre`），不替人写 `form`。
 
 `direction-check.mjs` 读 `03-USER.md`（赛道 / 一句话定位 / 差异点）+ `hamuna ops list direction --json`（positioning / pillar / goal），校验：大类 1–2 个、细分 2–4 个且至少 1 个出自方向原文、两级都不是泛内容词、每条候选同时含大类 + 细分；读不到方向时 fail-closed（7）。对标账号 / 爆款 / 评论摘录只是原料 —— 哪怕来自已入库的对标，也要过闸（存量对标可能是按旧判据选的）。
 
@@ -625,6 +633,7 @@ hamuna ops add topic \
   --sku-id sku-xxxxxxxx \
   --source hotspot \
   --angle "反常识判断：大家默认…，其实… —— 因为…" \
+  --genre oral_explainer \
   --selfcheck-file ops/topics/<slug>.check.json \
   --ref "https://原帖或热点链接" \
   --hotness 86000 \
@@ -637,6 +646,7 @@ hamuna ops add topic \
 - `--source` **只有四个值**：`hotspot`（热点）/ `benchmark`（对标）/ `reflection`（复盘回流）/ `manual`（其它，含用户点名、时令、存量裂变）。写别的值会被 store 拒。
 - `--angle` **必填**。写成一句反常识判断 + 一句依据，例如「反常识判断：大家默认露营桌越便宜越划算，其实租房党第一张最不该先买便宜的 —— 实测低价款 4 次就松垮，返工更贵」。不是只写「专业解读」「反向观点」——那是分类，不是角度。下一步 `ops-produce` 就是靠这句话定开头钩子的，空着它只能重新猜。
 - `--platform` 是这条选题**计划发在哪个主平台**。
+- `--genre <slug>` **Agent 新建必填**（写 `topic.contentType`，G183）：体裁 slug，且必须属于本平台 `direction.contentTypes`（方向配了非空 `contentTypes` 时 store 强校验，不在其中直接拒；不能传 `video` / `image_text` 这类媒体种类或形态值）。存量老选题更新状态不需要补。
 - `--ref` 是可重复的 `sourceRefs`。每条只放**一个 http(s) 链接**，说明文字写进 `--note`。
   store 会从链接自动判它是作品还是主页（`kind` = `work` / `profile`），写者传什么都覆盖——
   所以别在 `--ref` 里塞「URL + 日期 + 一段解释」，那不是链接，会被直接拒。

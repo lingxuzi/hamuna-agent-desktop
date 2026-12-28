@@ -2517,7 +2517,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // 作品卡只读卡内节点并等标题/点赞水合。
 // 115: `ops add/update hit` 新增 contentType / cover-url / image / 图文四块拆解
 //（--cover-design 等及 *-file）/ --shot（JSON 镜头）/ --voiceover（及文件），供爆款详情卡片与 AI 拆解回写。
-const CLI_VERSION: &str = "115";
+const CLI_VERSION: &str = "116";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2914,7 +2914,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 148: browser read 自动聚焦正文区并支持 --root；page.read({root})；wait 页内轮询。
 // 149: bench-find 适配抖音搜索卡 React fiber 作者读取与主页统计节点解析。
 // 150: hamuna-cli 补 `ops hit` 结构化拆解回写字段（content-type / cover-url / 图文四块 / shot 镜头表 / voiceover）。
-const SYSTEM_SKILLS_VERSION: &str = "150";
+const SYSTEM_SKILLS_VERSION: &str = "151";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3705,8 +3705,11 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        assert_eq!(CLI_VERSION, "112");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "147");
+        // 116 / 151: ops direction --content-types (content genre preferences) and
+        // ops topic --genre (writes contentType, avoiding hit's single-value
+        // --content-type). Skills docs teach both flags so they ship together.
+        assert_eq!(CLI_VERSION, "116");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "151");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

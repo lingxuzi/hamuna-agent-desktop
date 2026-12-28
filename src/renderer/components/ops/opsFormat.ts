@@ -4,7 +4,7 @@
 // 所有函数收 `locale`，不读全局状态 —— 语言切换后不必重挂整个面板。
 
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
-import type { OpsContentForm } from '../../../shared/ops';
+import type { OpsContentForm, OpsContentType } from '../../../shared/ops';
 import type { OpsMetric } from '../../../shared/ops-derive';
 
 /** 一个指标拆成「数值 + 单位」两段：Hero 里数值走衬线大字，单位小一号跟在后面。 */
@@ -48,6 +48,17 @@ export function formatMetric(metric: OpsMetric, locale: string): OpsMetricParts 
  */
 export function formatHotness(value: number | null, locale: string): string {
   return value === null ? '—' : formatInteger(value, locale);
+}
+
+/**
+ * 体裁 slug → 人话。文案在 chat.json `ops.form.topic.genre.<slug>`，
+ * 词表本身在 `OPS_CONTENT_TYPES`（TS / Rust / CLI 三处同源，别在这里另立一份）。
+ */
+export function contentTypeLabel(
+  t: (key: string) => string,
+  slug: OpsContentType,
+): string {
+  return t(`ops.form.topic.genreSlugs.${slug}`);
 }
 
 /** 平台显示名。复用设置页已有的平台表，不另开一份平台文案。 */

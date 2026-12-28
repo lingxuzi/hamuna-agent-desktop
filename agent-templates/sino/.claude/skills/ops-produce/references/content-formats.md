@@ -4,6 +4,26 @@
 >
 > **长度按粉丝量分档：** 起号期（0–5k，见 `../../ops-direction/references/launch-stages.md`）优先保完播率：小红书图文 4–5 张、视频 15–30 秒是硬上限（`../SKILL.md`「长度先定下来」）；公众号 / 知乎长文不按张数卡，照 `wechat-mp-article.md` 与本文件「长文骨架」的字数和结构。下面模板里的卡片数与时长是粉丝量上来后（>5k）的长内容参考，起号期一律按上限砍。
 
+## 体裁 → 结构骨架权威表（G183）
+
+> **方法论来源**：用户拍板（2026-12-28）：冷启动为每个平台定内容类型偏好 `direction.contentTypes`，`ops-produce` 按选题体裁选结构骨架；体裁 slug 词表与 `src/shared/ops.ts::OPS_CONTENT_TYPES` 同源。
+> 体裁（`contentType`）决定「这条内容用什么结构讲」，形态（`form`）决定「用什么通道做出来」—— 同一个体裁可以在不同形态下用同一骨架改写（例：`review_compare` 既能做 `image_text` 横评卡片，也能做 `video_oral` 口播横评）。
+
+`oral_explainer`（口播讲解）/ `review_compare`（测评对比）/ `avoid_pitfalls`（避坑清单）/ `tutorial`（干货教程）/ `news_explainer`（热点解读）/ `drama_skit`（剧情短剧）/ `product_seeding`（种草带货）/ `list_roundup`（盘点合集）/ `vlog_story`（日常纪实）/ `qa_opinion`（观点问答）
+
+| 体裁 slug | 中文名 | 结构骨架（按顺序写） | 常见适配 `form`（仅参考，授权仍在 `topic.form`） |
+|---|---|---|---|
+| `oral_explainer` | 口播讲解 | 前 2 秒结论/反常识钩子 → 抛出具体读者问题 → 3 层递进讲透一个机制（每层一个真细节/数字）→ 一句边界与判断收口（说完就停，不念下期预告） | `video_oral`（口播讲解通道，骨架见 `oral-explainer.md`）、`video_clip` |
+| `review_compare` | 测评对比 | 先立同一把尺子（评判维度与测试条件）→ 同条件逐项横评（数据/实拍对比）→ 差异机制解释 → 分人群结论（谁选 A、谁选 B、谁都不用买） | `image_text`、`video_oral`、`video_aigc` |
+| `avoid_pitfalls` | 避坑清单 | 一句话点明谁最容易踩 → 按坑位逐条列（坑是什么 → 真实后果 → 怎么一眼识别/怎么避）→ 一句自查口诀收尾 | `image_text`、`video_clip`、`video_oral` |
+| `tutorial` | 干货教程 | 先亮成品结果 → 准备条件与工具 → 按步拆解（每步一个动作 + 易错点）→ 验证是否做对的标准 | `image_text`、`text_only`、`video_clip` |
+| `news_explainer` | 热点解读 | 30 字说清发生了什么 → 为什么值得你在乎（和你什么关系）→ 关键事实链/因果链（带来源）→ 争议点与我们的判断 → 后续看什么信号 | `video_oral`、`image_text`、`text_only` |
+| `drama_skit` | 剧情短剧 | 人物关系与欲望一句话立住 → 冲突爆发（钩子前置）→ 误会/对抗升级 → 反转或代价 → 留钩收尾（本集内先给一次小兑现） | `video_aigc`（走 `script-writing-studio`） |
+| `product_seeding` | 种草带货 | 痛点场景代入 → 亲测使用过程与细节（FAB 融进体验）→ 卖点对应证据（SKU `texts` 原文）→ 打消顾虑（不适合谁）→ 软引导 | `image_text`、`video_aigc` |
+| `list_roundup` | 盘点合集 | 一句筛选口径（按什么标准选的 N 个）→ 逐条给出亮点 + 适用人群（每条结构一致、详略分明）→ Top 推荐与避选提示 | `image_text`、`video_clip`、`text_only` |
+| `vlog_story` | 日常纪实 | 具体时间地点的任务/处境 → 过程里的真实波折（保留原话、动作、环境细节）→ 结果与情绪落点（不升华大道理） | `video_clip`、`video_oral`、`image_text` |
+| `qa_opinion` | 观点问答 | 原样抛出一个真问题 → 直接给立场结论 → 2–3 条支撑理由（含反方最强观点的回应）→ 成立边界（什么时候反过来） | `text_only`、`image_text`、`video_oral` |
+
 ## 封面规格（起号期，全平台）
 
 规范来自 `ops-direction/references/launch-standard.md`（标题前 15 字与抖音例外等逐平台细节以那份为准）。结构固定：

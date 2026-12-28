@@ -317,14 +317,15 @@ hamuna ops add run --platform douyin --goal "找一条能复用的夜间场景" 
     --run-source '{"url":"https://www.xiaohongshu.com/explore/abc","metric":"点赞 1.2w","benchmarkId":"benchmark-1a2b3c4d"}' \
     --conclusion "夜间场景在小红书跑得动，先做一期" --blockedOn "等 form 授权"
 hamuna ops list run                               # 本轮之前各轮：采样日期 · 平台 · 记下几条
-hamuna ops add topic --title "..." --platform douyin --run-id run-1a2b3c4d --angle "..." --source hotspot \
+hamuna ops add topic --title "..." --platform douyin --run-id run-1a2b3c4d --angle "..." --genre oral_explainer --source hotspot \
     --selfcheck-file ops/topics/<slug>.check.json
 
 # 运营方向：每个平台一条，按 platform 定位（不用 --id）
 hamuna ops update direction --platform douyin --brief "想让人记住我们懂露营装备"
 hamuna ops update direction --platform douyin --positioning "夜间露营装备实测" \
     --audience "预算有限的入门者" --pillar 装备实测 --pillar 夜间场景 \
-    --goal "3 个月 5000 粉" --cadence "一周 3 条" --status active
+    --goal "3 个月 5000 粉" --cadence "一周 3 条" \
+    --content-types oral_explainer --content-types review_compare --status active
 hamuna ops update direction --platform douyin --proposal-file /tmp/proposal.json  # 提修订
 hamuna ops update direction --platform douyin --accept-proposal                  # 采纳
 hamuna ops update direction --platform douyin --reject-proposal                  # 驳回
@@ -389,6 +390,14 @@ hamuna ops add hit --platform douyin --benchmark-id benchmark-1a2b3c4d \
 
 **`--sku-id` 指向这条选题要宣传的 SKU（`skus[].id`）。** 传不存在的 id 会被 store 拒；
 不传 = 纯内容 / 还没定。
+
+**`--genre <slug>`（写选题 `contentType` 字段，Agent 新建必填；flag 不叫 `--content-type`，避开 `hit` 媒体种类字段）。**
+体裁（内容类型）偏好存方向 `contentTypes`（1–4 个有序 slug，越前越主做，`status=active` 必须非空）：
+`oral_explainer`（口播讲解）/ `review_compare`（测评对比）/ `avoid_pitfalls`（避坑清单）/ `tutorial`（干货教程）/
+`news_explainer`（热点解读）/ `drama_skit`（剧情短剧）/ `product_seeding`（种草带货）/ `list_roundup`（清单盘点）/
+`vlog_story`（生活记录/故事）/ `qa_opinion`（问答观点）。
+方向用 `--content-types <slug>`（可重复或逗号分隔），选题用 `--genre <slug>`（单值）。方向 `contentTypes` 非空时，
+选题 `--genre` 必须属于它；不是 `form`（生产通道）也不是付费授权。
 
 **`--selfcheck-file <path>`（G137 选题自检门，Agent 新建选题必填）。** 指向一份
 `ops/topics/<slug>.check.json`（`stage: "topic"`、`verdict: "pass"`、五道硬门 verdict + evidence、

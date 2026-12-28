@@ -164,6 +164,47 @@ export const OPS_CONTENT_FORMS: readonly OpsContentForm[] = [
 ];
 
 /**
+ * 内容体裁（content type）——「这条内容是什么类型的片子 / 笔记」。
+ *
+ * 与三个相邻概念严格分开：
+ * - `OpsContentForm`（form）：生产通道 / 花不花钱（`video_oral` 用 wallstreet-explainer 渲染）。
+ * - `pillar`：长期栏目名（如「装备实测」），是内容支柱，不是体裁。
+ * - 60/25/15：起号期实验线配比，也不是体裁。
+ *
+ * 体裁偏好存在 `OpsDirection.contentTypes`（每平台 1–4 个有序偏好，越前越主做）；
+ * 选题 `OpsTopic.contentType` 标这一条属于哪种体裁；制作端按体裁选结构骨架。
+ * slug 用 snake_case 与 `OpsContentForm` 保持一致。
+ */
+export type OpsContentType =
+  | 'oral_explainer'
+  | 'review_compare'
+  | 'avoid_pitfalls'
+  | 'tutorial'
+  | 'news_explainer'
+  | 'drama_skit'
+  | 'product_seeding'
+  | 'list_roundup'
+  | 'vlog_story'
+  | 'qa_opinion';
+
+export const OPS_CONTENT_TYPES: readonly OpsContentType[] = [
+  'oral_explainer',
+  'review_compare',
+  'avoid_pitfalls',
+  'tutorial',
+  'news_explainer',
+  'drama_skit',
+  'product_seeding',
+  'list_roundup',
+  'vlog_story',
+  'qa_opinion',
+];
+
+export function isOpsContentType(value: unknown): value is OpsContentType {
+  return typeof value === 'string' && (OPS_CONTENT_TYPES as readonly string[]).includes(value);
+}
+
+/**
  * 画幅。
  *
  * 存在的理由是**画幅硬门**：付费生成前必须由人定死横竖，不能从平台默认值
@@ -410,6 +451,12 @@ export interface OpsTopic {
    * 人确认的画幅。`null` = 纯文字（没有画面）或还没开工。
    */
   formAspect?: OpsAspect | null;
+  /**
+   * 这条选题的体裁（内容类型）。Agent 新建选题必填，且须在该平台方向
+   * `contentTypes` 非空时属于它；`form` 由人定（花不花钱），`contentType` 不是授权凭据。
+   * 可选：旧记录没有（Rust 侧 `#[serde(default)]`）。
+   */
+  contentType?: OpsContentType | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -643,6 +690,11 @@ export interface OpsDirection {
   goal: string;
   /** 节奏，如「每周 3 条，周二 / 四 / 六」。 */
   cadence: string;
+  /**
+   * 内容类型（体裁）偏好：1–4 个有序 slug，越前越主做。
+   * `draft` 可空；转成 `active` 必须非空（冷启动逐平台 grilling 拍板）。
+   */
+  contentTypes: OpsContentType[];
   /** `draft` = 还没结构化，`active` = 定下来了。 */
   status: OpsDirectionStatus;
   /**
@@ -784,6 +836,7 @@ export interface OpsDirectionProposal {
   pillars?: string[];
   goal?: string;
   cadence?: string;
+  contentTypes?: OpsContentType[];
   /** 为什么要改。 */
   rationale?: string;
   /** 支撑这次修订的证据，如「近 14 天 3 条晚 9 点发布的内容完播率高 40%」。 */

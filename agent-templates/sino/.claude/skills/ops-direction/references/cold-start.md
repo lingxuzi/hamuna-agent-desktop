@@ -26,7 +26,7 @@
 ### 2. 运营方向（台账 `directions`）
 
 - 至少有一个平台 `hamuna ops list account --json` 里 `loginState === "success"`；
-- 每个已登录平台都有一条 `hamuna ops list direction --json` 里 `status === "active"` 的方向，且 `positioning` / `audience` / `pillar`（非空数组）/ `goal` / `cadence` 五个字段全非空。
+- 每个已登录平台都有一条 `hamuna ops list direction --json` 里 `status === "active"` 的方向，且 `positioning` / `audience` / `pillar`（非空数组）/ `goal` / `cadence` 五个字段全非空，**并且 `contentTypes`（体裁偏好）是非空数组（1–4 个 slug，G183）**。
 
 **已登录平台集合是动态的**：以每次第 0 步读到的 `account` 里 `loginState === "success"` 的集合为准，不是只看第一个登录的平台。先登录了抖音并完成冷启动、后来又登录小红书，判据 2 会因小红书缺 active 方向而**再次不完整** → 进入增量冷启动（见第二节「新登录平台」）。
 
@@ -49,7 +49,7 @@
 - **三件齐全** → 正常运营，走 1–5 步。
 - **任一缺失** → 本轮**先进入 / 续接冷启动 grilling**（见第三节），做完才轮到别的活。已有可独立完成的运营动作可以顺带做，但不要越过缺项直接出选题 / 做稿。
 
-**新登录平台（增量冷启动）**：已登录平台集合里出现了上一轮冷启动后新登录的平台（例：抖音已完整初始化，后来又登录小红书）→ 这不等于「初始化完成」，缺项清单自动包含该平台的 active 方向五字段与 `03-USER.md`「各平台内容形式倾向」的一条该平台记录。按续问规则**只补该平台缺的项**：不重问画像里已有答案的字段、不重做已有平台的方向、不重做封面骨架。顺序仍按第三节：先补该平台形式倾向 → 该平台方向 grilling（8 项决策 + 逐平台形式倾向，写回 `03-USER.md` + `--status active`）。该平台要用的画幅若不在 `spec.md` 画幅矩阵里，不在第 0 步强拦，到制作前按 `cover-skeleton.md` 第七节补画幅（需用户点头）。新平台登录后，同一会话内立即补一次第 0 步检测；跨会话则下次会话开始第 0 步自然会检测到。已退出登录（`loginState !== "success"`）的平台不计入缺项，重新登录时再补。
+**新登录平台（增量冷启动）**：已登录平台集合里出现了上一轮冷启动后新登录的平台（例：抖音已完整初始化，后来又登录小红书）→ 这不等于「初始化完成」，缺项清单自动包含该平台的 active 方向五字段与 `03-USER.md`「各平台内容形式倾向」的一条该平台记录。按续问规则**只补该平台缺的项**：不重问画像里已有答案的字段、不重做已有平台的方向、不重做封面骨架。顺序仍按第三节：先补该平台形式倾向 → 该平台方向 grilling（8 项决策 + 逐平台形式倾向 + 逐平台体裁偏好 `contentTypes`，写回 `03-USER.md` + `--content-types ... --status active`）。**存量已 `active` 但缺 `contentTypes` 的方向**也算该平台冷启动缺项：只补问该平台体裁偏好，用 `hamuna ops update direction --platform <id> --content-types <slug...>` 写回（不改其它五字段），不需要走 proposal。该平台要用的画幅若不在 `spec.md` 画幅矩阵里，不在第 0 步强拦，到制作前按 `cover-skeleton.md` 第七节补画幅（需用户点头）。新平台登录后，同一会话内立即补一次第 0 步检测；跨会话则下次会话开始第 0 步自然会检测到。已退出登录（`loginState !== "success"`）的平台不计入缺项，重新登录时再补。
 
 **中断续问规则**（关掉 App、换会话、上下文被压缩、用户中途说停，都按这一条）：
 
@@ -87,7 +87,9 @@
   - 抖音 / 快手 / 视频号 / B 站：只做视频，问 `video_aigc` / `video_clip` / `video_oral` 各占多少、为什么；
   - 小红书 / 公众号：只做 `image_text`，确认默认、问有没有必须改形态的真实约束；
   - 知乎：`text_only` 还是 `image_text`，各自多少。
-- frontier 为空时一次写齐五字段（`--positioning` / `--audience` / `--pillar` / `--goal` / `--cadence`）+ `--status active`，并把内容形式倾向写回 `03-USER.md` 的「各平台内容形式倾向」。
+- **逐平台体裁偏好 grilling（G183，与上面的形式倾向分开问，一次只问一个平台）**：体裁（`contentType`，如口播讲解、测评对比、避坑清单）是这个平台观众爱看的**内容类型**；形式（`form`）是生产通道（`video_oral` / `video_aigc` / `image_text` 等，决定花不花钱）；栏目（`pillar`）是长期系列名 —— 三者不要混。结合该平台受众与赛道给出 2–4 个推荐体裁组合让用户选（推荐项标「推荐」），选定 **1–4 个有序 slug**（越靠前越主做）。
+  合法 slug 词表（只准用这 10 个）：`oral_explainer`（口播讲解）/ `review_compare`（测评对比）/ `avoid_pitfalls`（避坑清单）/ `tutorial`（干货教程）/ `news_explainer`（热点解读）/ `drama_skit`（剧情短剧）/ `product_seeding`（种草带货）/ `list_roundup`（盘点合集）/ `vlog_story`（日常纪实）/ `qa_opinion`（观点问答）。
+- frontier 为空时一次写齐五字段（`--positioning` / `--audience` / `--pillar` / `--goal` / `--cadence`）+ **`--content-types <slug1> --content-types <slug2>`（或逗号分隔，store 对 `active` 缺 `contentTypes` 直接拒）** + `--status active`，并把内容形式倾向写回 `03-USER.md` 的「各平台内容形式倾向」（体裁偏好唯一权威是台账 `direction.contentTypes`，不在 `03-USER.md` 另立第二份）。
 
 ### 阶段 3：账号封面骨架（≤4 题）
 

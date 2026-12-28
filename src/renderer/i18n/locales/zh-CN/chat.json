@@ -1164,7 +1164,21 @@
         "angle": "切入角度",
         "anglePh": "同角度上一篇跑到 8,412",
         "note": "为什么值得做",
-        "notePh": "评论区高频提问"
+        "notePh": "评论区高频提问",
+        "genrePh": "不指定体裁",
+        "genre": "内容体裁",
+        "genreSlugs": {
+          "oral_explainer": "口播讲解",
+          "review_compare": "测评对比",
+          "avoid_pitfalls": "避坑清单",
+          "tutorial": "干货教程",
+          "news_explainer": "热点解读",
+          "drama_skit": "剧情短剧",
+          "product_seeding": "种草带货",
+          "list_roundup": "盘点合集",
+          "vlog_story": "日常纪实",
+          "qa_opinion": "观点问答"
+        }
       },
       "asset": {
         "new": "新建素材",
@@ -1836,7 +1850,13 @@
       "pillars": "内容支柱",
       "accept": "采纳修订",
       "reject": "驳回",
-      "askAgent": "【运营方向】平台：{{platform}}（id: {{platformId}}）。我的原话：「{{brief}}」。请按 ops-direction skill 整理这个账号的运营方向并写回台账。"
+      "askAgent": "【运营方向】平台：{{platform}}（id: {{platformId}}）。我的原话：「{{brief}}」。请按 ops-direction skill 整理这个账号的运营方向并写回台账。",
+      "contentTypes": "内容体裁偏好",
+      "contentTypesEmpty": "还没定，先选 1–4 个",
+      "editGenres": "改体裁偏好",
+      "genreHint": "已选 {{count}} 个（先选的排前面，主做）。最多 4 个。",
+      "genreHintEmpty": "至少选 1 个体裁（最多 4 个）。active 方向必须非空。",
+      "genreSave": "保存体裁偏好"
     },
     "wizard": {
       "title": "冷启动引导",
@@ -1851,7 +1871,7 @@
         "login": "登录只有你能做。逐个平台登录，登录状态只在本工作区有效。"
       },
       "dispatch": {
-        "afterLogin": "冷启动登录做完了，下面交给你。\n\n**每次会话一开始先按 `.claude/skills/ops-direction/references/cold-start.md` 检查冷启动初始化是否完整**（画像 22 个必填标签 / 每个已登录平台的 active 方向五字段 / 封面骨架三样）；哪样缺就从那里续接 grilling。我中途关掉或说「以后再说」也一样：下次会话先检查、接着问没答过的，不重问已写的。\n\n按这个顺序在对话里逐条问我，每次 AskUserQuestion 最多 3 题，答一项立刻写一项，不要一次贴一整张表：\n1. 先读 `.claude/rules/03-USER.md`。里面有几项只有我知道 —— 账号名、一句话定位、赛道、差异点、语气、绝对不用的词、格式硬要求、一周几条、其中一周几条视频、什么时候发、各平台内容形式倾向 —— 一次问一项，我答完你按文件里 `- **…：**` 的形状写回对应行，其余内容别动。\n2. 方向：先跑 `hamuna ops list account --json` 看哪些平台已登录。按 ops-direction 的冷启动流程，逐个平台问我「想让人记住这个号是做什么的」，再拆成定位 / 受众 / 栏目 / 目标 / 节奏五字段写回台账。\n   **每个平台的内容形式倾向必须在初始化时 grilling 我**：一次只问一个平台，按 `ops-produce/references/platform-profiles.md` 摆出该平台允许的形态（抖音 / 快手 / 视频号 / B 站只做视频，但要问 `video_aigc` / `video_clip` / `video_oral` 各占多少；小红书 / 公众号只做图文，问是否接受默认；知乎问 `text_only` 还是 `image_text`）。我答「都行」「你定」不算回答：给出推荐项和一句理由，追问到至少选定一档；仍拒绝就按平台固定形态默认。问到的倾向写进该平台方向的 `--cadence`，并回写 `03-USER.md` 的「各平台内容形式倾向」。\n3. 物料：问我有没有产品图、实拍和卖点。有就指导我放进 `ops/materials/`，再用 ops-intake 逐文件登记并写清每个文件是什么；没有就记下先跳过。\n4. 按 ops-benchmark 找我当前粉丝量级相近、最近 30 天有爆款且有起飞趋势的 2–3 个对标账号（先确认我自己粉丝数），等我点头再落库。\n5. 按 ops-topic 出第一轮选题（先看 `hamuna ops list run --json` 的最近一轮）。\n6. 用 ops-produce 做稿、ops-schedule 排期。**不要发布** —— 发布等我授权。"
+        "afterLogin": "冷启动登录做完了，下面交给你。\n\n**每次会话一开始先按 `.claude/skills/ops-direction/references/cold-start.md` 检查冷启动初始化是否完整**（画像 22 个必填标签 / 每个已登录平台的 active 方向五字段 + `contentTypes` 体裁偏好 / 封面骨架三样）；哪样缺就从那里续接 grilling。我中途关掉或说「以后再说」也一样：下次会话先检查、接着问没答过的，不重问已写的。\n\n按这个顺序在对话里逐条问我，每次 AskUserQuestion 最多 3 题，答一项立刻写一项，不要一次贴一整张表：\n1. 先读 `.claude/rules/03-USER.md`。里面有几项只有我知道 —— 账号名、一句话定位、赛道、差异点、语气、绝对不用的词、格式硬要求、一周几条、其中一周几条视频、什么时候发、各平台内容形式倾向 —— 一次问一项，我答完你按文件里 `- **…：**` 的形状写回对应行，其余内容别动。\n2. 方向：先跑 `hamuna ops list account --json` 看哪些平台已登录。按 ops-direction 的冷启动流程，逐个平台问我「想让人记住这个号是做什么的」，再拆成定位 / 受众 / 栏目 / 目标 / 节奏五字段 + 体裁偏好 `--content-types`（1–4 个 slug）写回台账（active 缺 contentTypes store 会拒）。\n   **每个平台的内容形式倾向必须在初始化时 grilling 我**：一次只问一个平台，按 `ops-produce/references/platform-profiles.md` 摆出该平台允许的形态（抖音 / 快手 / 视频号 / B 站只做视频，但要问 `video_aigc` / `video_clip` / `video_oral` 各占多少；小红书 / 公众号只做图文，问是否接受默认；知乎问 `text_only` 还是 `image_text`）。我答「都行」「你定」不算回答：给出推荐项和一句理由，追问到至少选定一档；仍拒绝就按平台固定形态默认。问到的倾向写进该平台方向的 `--cadence`，并回写 `03-USER.md` 的「各平台内容形式倾向」。\n   **接着逐平台 grilling 内容体裁偏好（G183，与形式倾向分开问）**：结合该平台受众给 2–4 个推荐组合（口播讲解 / 测评对比 / 避坑清单 / 干货教程 / 热点解读 / 剧情短剧 / 种草带货 / 盘点合集 / 日常纪实 / 观点问答，只准这 10 类），我答「都行」不算，追问到选定 1–4 个有序 slug 写 `--content-types`。体裁 ≠ 形态 `form`（生产通道 / 花钱）≠ 栏目 `pillar`（系列名）；体裁唯一权威是台账 `direction.contentTypes`，不往 `03-USER.md` 写第二份。\n3. 物料：问我有没有产品图、实拍和卖点。有就指导我放进 `ops/materials/`，再用 ops-intake 逐文件登记并写清每个文件是什么；没有就记下先跳过。\n4. 按 ops-benchmark 找我当前粉丝量级相近、最近 30 天有爆款且有起飞趋势的 2–3 个对标账号（先确认我自己粉丝数），等我点头再落库。\n5. 按 ops-topic 出第一轮选题（先看 `hamuna ops list run --json` 的最近一轮）。\n6. 用 ops-produce 做稿、ops-schedule 排期。**不要发布** —— 发布等我授权。"
       }
     },
     "media": {

@@ -35,6 +35,7 @@ function direction(brief: string): OpsDirection {
     pillars: [],
     goal: '',
     cadence: '',
+    contentTypes: [],
     status: 'draft',
     proposal: null,
     createdAt: NOW,

@@ -9,8 +9,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { OPS_CONTENT_TYPES, type OpsContentType } from '../../../shared/ops';
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
+import { contentTypeLabel } from './opsFormat';
 import { Field, FormShell, PlatformSelect, SubmitRow } from './OpsForms';
 
 export function DirectionBriefForm({
@@ -78,6 +80,92 @@ export function DirectionBriefForm({
       <p className="ops-form-hint">{t('ops.direction.briefHint')}</p>
       <SubmitRow
         label={t('ops.form.save')}
+        saving={saving}
+        onCancel={onClose}
+        onSubmit={handleSubmit}
+        error={error}
+      />
+    </FormShell>
+  );
+}
+
+/**
+ * 改一个平台方向的体裁偏好（`direction.contentTypes`，G183）。
+ *
+ * 只动这一个字段：补丁语义下其它五字段原样保留。体裁是「拍什么类型」
+ * （口播讲解 / 测评对比…），不是生产形态 `form`，也不是栏目 `pillar`。
+ * 1–4 个有序 slug，先选的排前面（主做）；选满 4 个后其余点击不生效。
+ */
+export function DirectionGenreForm({
+  workspace,
+  platform,
+  initial,
+  onClose,
+  onDone,
+}: {
+  workspace: string;
+  platform: SocialPlatformId;
+  initial: OpsContentType[];
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const { t } = useTranslation('chat');
+  const [selected, setSelected] = useState<OpsContentType[]>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = (slug: OpsContentType) => {
+    setSelected((prev) =>
+      prev.includes(slug)
+        ? prev.filter((item) => item !== slug)
+        : prev.length >= 4
+          ? prev
+          : [...prev, slug],
+    );
+  };
+
+  const handleSubmit = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await opsUpsert(workspace, { kind: 'direction', platform, contentTypes: selected });
+      onDone(t('ops.toast.directionSaved'));
+    } catch (err) {
+      setError(opsErrorMessage(err));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <FormShell title={t('ops.direction.editGenres')} onClose={onClose}>
+      <Field label={t('ops.direction.contentTypes')}>
+        <div className="ops-genre-grid" role="group" aria-label={t('ops.direction.contentTypes')}>
+          {OPS_CONTENT_TYPES.map((slug) => {
+            const index = selected.indexOf(slug);
+            return (
+              <button
+                key={slug}
+                type="button"
+                className="ops-genre-chip"
+                aria-pressed={index >= 0}
+                disabled={saving}
+                onClick={() => toggle(slug)}
+              >
+                {index >= 0 && <span className="ops-genre-order">{index + 1}</span>}
+                {contentTypeLabel(t, slug)}
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+      <p className="ops-form-hint">
+        {selected.length === 0
+          ? t('ops.direction.genreHintEmpty')
+          : t('ops.direction.genreHint', { count: selected.length })}
+      </p>
+      <SubmitRow
+        label={t('ops.direction.genreSave')}
         saving={saving}
         onCancel={onClose}
         onSubmit={handleSubmit}

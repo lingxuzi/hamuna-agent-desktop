@@ -10,6 +10,7 @@ import {
 import type {
   OpsAspect,
   OpsAsset,
+  OpsContentType,
   OpsBenchmark,
   OpsContentForm,
   OpsDomainId,
@@ -45,7 +46,7 @@ import OpsReviewPane from './OpsReviewPane';
 import { OpsDistCard, OpsPoolCard } from './OpsCards';
 import { OpsFinalizeCard } from './OpsFinalizeCard';
 import { OpsDirectionCard } from './OpsDirectionCard';
-import { DirectionBriefForm } from './DirectionBriefForm';
+import { DirectionBriefForm, DirectionGenreForm } from './DirectionBriefForm';
 import { OpsAccountLogin, OpsAccounts } from './OpsAccounts';
 import { OpsBenchmarks, BenchmarkForm } from './OpsBenchmarks';
 import { OpsClues } from './OpsClues';
@@ -827,6 +828,11 @@ export default function OpsPanel({
                     onAskAgent={(row) => void askAgentAboutDirection(row)}
                     onAcceptProposal={(row) => void resolveProposal(row, 'accept')}
                     onRejectProposal={(row) => void resolveProposal(row, 'reject')}
+                    onEditGenres={(row) => {
+                      if (row.id) {
+                        setForm({ kind: 'direction:genres', platform: row.platform, initial: row.contentTypes });
+                      }
+                    }}
                   />
                 ) : (
                   <OpsPoolCard
@@ -986,7 +992,8 @@ type FormRequest =
   | { kind: 'review:edit'; review: OpsReview }
   | { kind: 'benchmark:new' }
   | { kind: 'benchmark:edit'; benchmark: OpsBenchmark }
-  | { kind: 'direction:brief'; platform: SocialPlatformId; brief: string };
+  | { kind: 'direction:brief'; platform: SocialPlatformId; brief: string }
+  | { kind: 'direction:genres'; platform: SocialPlatformId; initial: OpsContentType[] };
 
 /** 「新建选题 / 新建素材」这两种允许由表单顺带开一轮新 run 的请求。 */
 type NewRequest = Extract<FormRequest, { kind: 'topic:new' | 'asset:new' }>;
@@ -1057,6 +1064,7 @@ function FormHost({
           runId={request.kind === 'topic:new' ? request.runId : undefined}
           freshRun={request.kind === 'topic:new' ? request.freshRun : undefined}
           skus={state.skus}
+          directions={state.directions}
           onClose={onClose}
           onDone={onDone}
         />
@@ -1114,6 +1122,16 @@ function FormHost({
           brief={request.brief}
           // 已经有这条记录了：改平台等于换一条记录，所以锁住。
           platformLocked={state.directions.some((d) => d.platform === request.platform)}
+          onClose={onClose}
+          onDone={onDone}
+        />
+      );
+    case 'direction:genres':
+      return (
+        <DirectionGenreForm
+          workspace={workspace}
+          platform={request.platform}
+          initial={request.initial}
           onClose={onClose}
           onDone={onDone}
         />

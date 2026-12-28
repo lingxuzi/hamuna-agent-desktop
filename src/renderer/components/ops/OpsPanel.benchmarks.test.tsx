@@ -43,6 +43,7 @@ function stateWithBenchmark(): OpsState {
         audience: '刚买第一套装备的入门者',
         pillars: ['装备实测', '避坑'],
         goal: '涨粉',
+        contentTypes: [],
         cadence: '每周 3 条',
         status: 'active',
         proposal: null,

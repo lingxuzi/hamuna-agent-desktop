@@ -72,6 +72,9 @@ export function parseArgs(args: string[]): { positional: string[]; flags: Record
     // would turn every topic's single value into an array. Two names, no
     // overload — the caller never has to guess which meaning applies.
     'tag', 'ref', 'shot', 'evidence-bar', 'pillar', 'gap', 'run-source',
+    // 方向内容体裁偏好（写 contentTypes）。与 hit 的单值 `--content-type`（image_text/video）
+    // 键名分开，避免重复传参把 hit 的单值字段变成数组。
+    'content-types',
     // `ops ... sku --text a --text b`。单次出现仍折叠回 string（见函数尾部），
     // browser / tts 的 `--text` 调用方不受影响。
     'text',
@@ -580,12 +583,12 @@ Examples:
   hamuna ops list
   hamuna ops add direction --platform douyin --brief "想让人记住我们懂露营装备"
   hamuna ops update direction --platform douyin --positioning "夜间露营装备测评" \\
-      --pillar 装备测评 --pillar 露营场景 --status active
+      --pillar 装备测评 --pillar 露营场景 --content-types oral_explainer review_compare --status active
   hamuna ops update direction --platform douyin \\
       --proposal '{"positioning":"夜间露营测评","rationale":"晚间内容表现更好"}'  # agent proposes
   hamuna ops update direction --platform douyin --accept-proposal                  # human accepts
   hamuna ops update direction --platform douyin --reject-proposal                  # human declines
-  hamuna ops add topic --title "选题标题" --platform douyin --angle "专业解读：这一点没人说清" --tag 热点 --source hotspot
+  hamuna ops add topic --title "选题标题" --platform douyin --angle "专业解读：这一点没人说清" --genre oral_explainer --tag 热点 --source hotspot
   hamuna ops update topic --id topic-1a2b3c4d --status produced
   hamuna ops add review --asset-id asset-1a2b3c4d --platform douyin \\
       --published-at 2026-11-10T09:00:00+00:00 --views 12000 --likes 300
@@ -4985,6 +4988,7 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     { field: 'pillars', flag: 'pillar', type: 'list' },
     { field: 'goal', flag: 'goal', type: 'text' },
     { field: 'cadence', flag: 'cadence', type: 'text' },
+    { field: 'contentTypes', flag: 'content-types', type: 'list' },
     { field: 'status', flag: 'status', type: 'text' },
     // The revision the agent is proposing. Accepting it is NOT expressed as
     // "copy every field here" — that would duplicate the field list into every
@@ -5017,6 +5021,9 @@ const OPS_FIELDS: Record<OpsKind, OpsFieldSpec[]> = {
     // 画幅 9:16 / 1:1 / 16:9。写错会被 Rust 拒（枚举反序列化）。
     { field: 'form', flag: 'form', type: 'text' },
     { field: 'formAspect', flag: 'formAspect', type: 'text' },
+    // 内容体裁（G183），写入 `contentType` 字段。flag 不叫 --content-type：hit 已用它表媒体种类
+    //（image_text / video），同名会让 Agent 把 `video` 传进体裁枚举。
+    { field: 'contentType', flag: 'genre', type: 'text' },
     // 选题自检门（G137）：Agent 新建选题必须带一份通过校验的
     // `ops/topics/<slug>.check.json`。不标 required —— 人 / 更新不传；
     // 真正的裁决在 Rust store（Agent 新建缺它会拒）。
@@ -5395,6 +5402,15 @@ function buildOpsItem(
   if (empty.length > 0) {
     console.error(`Error: ${empty.join(' and ')} must not be empty.`);
     process.exit(2);
+  }
+  if (kind === 'direction' && Array.isArray(item.contentTypes)) {
+    // 同时支持 `--content-types a --content-types b` 与 `--content-types a,b`。
+    item.contentTypes = [...new Set(
+      (item.contentTypes as unknown[])
+        .flatMap((entry) => String(entry).split(','))
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    )];
   }
   if (kind === 'direction') {
     // Accepting / rejecting a revision is a store-side action, not a caller-side

@@ -6714,3 +6714,111 @@ describe('G180 分镜/视频提示词末尾加入 video_canvas 画布 Agent 规�
     expect(scriptwriter).toContain('缺该块判不合格不得交稿');
   });
 });
+
+describe('G183 冷启动定每个平台内容体裁偏好 direction.contentTypes + 下游硬门（2026-12-28）', () => {
+  const opsShared = readFileSync(join(process.cwd(), 'src/shared/ops.ts'), 'utf8');
+  const check = readFileSync(
+    join(SKILLS_ROOT, 'ops-topic/references/direction-check.mjs'),
+    'utf8',
+  );
+  const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+  const batch = readFileSync(join(SKILLS_ROOT, 'ops-topic/references/candidate-batch.md'), 'utf8');
+  const qwenSpec = readFileSync(join(SKILLS_ROOT, 'ops-topic/references/qwen-topic-spec.md'), 'utf8');
+  const coldStart = readFileSync(
+    join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'),
+    'utf8',
+  );
+  const directionSkill = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+  const formats = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/content-formats.md'), 'utf8');
+  const claude = readSinoClaude();
+  const opsRules = readOpsRules();
+
+  const SLUGS = [
+    'oral_explainer',
+    'review_compare',
+    'avoid_pitfalls',
+    'tutorial',
+    'news_explainer',
+    'drama_skit',
+    'product_seeding',
+    'list_roundup',
+    'vlog_story',
+    'qa_opinion',
+  ] as const;
+
+  it('体裁 slug 词表三处同源：ops.ts / direction-check.mjs / content-formats.md', () => {
+    for (const slug of SLUGS) {
+      expect(opsShared).toContain(`'${slug}'`);
+      expect(check).toContain(`'${slug}'`);
+      expect(formats).toContain(`\`${slug}\``);
+    }
+    expect(opsShared).toContain('export const OPS_CONTENT_TYPES');
+    expect(check).toContain('const CONTENT_TYPE_SLUGS');
+  });
+
+  it('direction-check.mjs 有 --genres 体裁闸：active 方向配了 contentTypes 就逐条强制', () => {
+    expect(check).toContain("--genres");
+    expect(check).toContain("genres.length !== candidates.length");
+    expect(check).toContain('非法体裁 slug');
+    expect(check).toContain('不在本平台方向体裁偏好');
+    // 候选结果逐条带 contentType
+    expect(check).toContain('contentType: genres[index] ?? null');
+    // stdout 暴露 contentTypes 供调用方核对
+    expect(check).toContain('contentTypes: preferred');
+  });
+
+  it('ops-topic：候选过体裁偏好闸，--genre Agent 新建必填，与 hit --content-type 区分', () => {
+    expect(topic).toContain('体裁偏好闸（G183）');
+    expect(topic).toContain('--genres oral_explainer,review_compare');
+    expect(topic).toContain('--genre oral_explainer');
+    expect(topic).toContain('Agent 新建必填');
+    expect(topic).toContain('跟 `hit --content-type`');
+    expect(topic).toContain('体裁 ≠ 形态');
+    // candidate-batch 顺序句：G171 原子串保留，G183 追加在后面
+    expect(batch).toContain('方向匹配闸门（G171，`direction-check.mjs`');
+    expect(batch).toContain('体裁偏好闸（G183');
+    expect(batch).toContain('direction.contentTypes');
+  });
+
+  it('冷启动判据与增量冷启动都含 contentTypes，写回用 --content-types', () => {
+    expect(coldStart).toContain('并且 `contentTypes`（体裁偏好）是非空数组（1–4 个 slug，G183）');
+    expect(coldStart).toContain('逐平台体裁偏好 grilling（G183');
+    expect(coldStart).toContain('--content-types');
+    expect(coldStart).toContain('存量已 `active` 但缺 `contentTypes`');
+    expect(coldStart).toContain('体裁偏好唯一权威是台账 `direction.contentTypes`');
+  });
+
+  it('ops-direction SKILL 写清三概念分离与 slug 词表', () => {
+    expect(directionSkill).toContain('内容类型偏好（体裁 `contentTypes`）');
+    expect(directionSkill).toContain('逐平台 grilling 体裁偏好（G183）');
+    expect(directionSkill).toContain('三个概念别混');
+    expect(directionSkill).toContain('"contentTypes": ["review_compare", "avoid_pitfalls"]');
+  });
+
+  it('ops-produce 按体裁选骨架：硬门冲突就停，不回填老选题', () => {
+    expect(produce).toContain('体裁骨架：先看 `topic.contentType`，再选结构（G183）');
+    expect(produce).toContain('硬门：体裁与已定 `form` 明显冲突就停');
+    expect(produce).toContain('不回填台账');
+    expect(produce).toContain('「体裁 → 结构骨架权威表」');
+  });
+
+  it('content-formats 是体裁 → 骨架权威表，写了方法论来源', () => {
+    expect(formats).toContain('## 体裁 → 结构骨架权威表（G183）');
+    expect(formats).toContain('**方法论来源**：用户拍板（2026-12-28）');
+    expect(formats).toContain('src/shared/ops.ts::OPS_CONTENT_TYPES');
+    expect(formats).toContain('| `oral_explainer` | 口播讲解 |');
+    expect(formats).toContain('| `review_compare` | 测评对比 |');
+  });
+
+  it('自动加载层 / OPS 红线 / 千问规范 / 手册命令表都带上 G183', () => {
+    expect(claude).toContain('体裁偏好 `contentTypes`');
+    expect(claude).toContain('--content-types');
+    expect(claude).toContain('--genre` 体裁');
+    expect(opsRules).toContain('## 体裁偏好（G183）');
+    expect(opsRules).toContain('Agent 新建选题必传 `--genre <slug>`');
+    expect(qwenSpec).toContain('体裁偏好（G183）');
+    expect(qwenSpec).toContain('"contentType": "oral_explainer"');
+    expect(opsRules).toContain('方向定稿与选题体裁（G183）');
+  });
+});

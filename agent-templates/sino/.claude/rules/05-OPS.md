@@ -29,6 +29,12 @@
 - **有授权不等于随便定**：形态决定这一轮花不花钱，判不准照样问人（无人值守停在 `draft`，写 memory + 轮次汇报）。
 - 完整形态表、素材三栏（`--video` / `--downgrade-note` / `--prediction`）、老记录例外见手册。
 
+## 体裁偏好（G183）
+
+- 方向 `direction.contentTypes`（`--content-types`）是该平台主做的**内容体裁**（口播讲解 / 测评对比 / 避坑清单等 10 个 slug），`active` 必须非空（1–4 个有序 slug）。它**不是**花钱授权凭据 `form`（形态），也不是栏目 `pillar`。
+- Agent 新建选题必传 `--genre <slug>`（写 `topic.contentType`）：方向配了 `contentTypes` 就必须命中其中之一，否则 store 直接拒。老选题改状态不回溯。
+- `direction-check.mjs` 同步加 `--genres`：方向 `contentTypes` 非空时逐条校验候选体裁。
+
 ## 自检门（G137）
 
 **Agent 写台账的两道自检闸在 store 里，不是 prompt 自觉。** 人在面板操作不受约束；存量不回溯。新建选题必带 `--selfcheck-file`（五道硬门 + 反常识四项 + 同质取证 + 自我批判）；首次置素材 `ready` 必带 `plan.json` 的 `compliance.plan` + `selfCheck.plan` + `selfCheck.ready`（含 `platformSpec`）。细节见手册。
