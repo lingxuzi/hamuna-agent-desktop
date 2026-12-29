@@ -3704,12 +3704,20 @@ function parseDouyinStats(text: string): { followerCount: number | null; totalFa
     totalFavorited = parseCount(legacy[1]!);
     followerCount = parseCount(legacy[2]!);
   }
-  // 主页头：标签在数字前面（「获赞 1.2万 粉丝 5.3万」）或独立一行。
+  // 主页头 / 创作后台概况栏：标签在数字前面（「粉丝 5.3万」「粉丝指数 9」）。
+  // 标签只吃同一行空白，不能跨行 —— 「关注\n45\n粉丝指数\n9」跨行会拿错数。
   if (followerCount === null) {
-    const m =
-      new RegExp(`粉丝数?${sep}${num}`).exec(text) ??
-      new RegExp(`${num}[ \\t]*粉丝数?`).exec(text);
+    const m = new RegExp(`(?:粉丝指数|粉丝数|粉丝)${sep}${num}`).exec(text);
     if (m) followerCount = parseCount(m[1]!);
+  }
+  // 数字在前只收「数字紧跟粉丝」（「5.3万粉丝」）：
+  //   - 粉丝 后不能还有汉字，「45 粉丝指数 9」里的 45 是关注数，不是粉丝；
+  //   - 数字前不能是「关注」标签（「关注 45 粉丝」没有粉丝值），宁可未知也不拿关注数顶替。
+  if (followerCount === null) {
+    const glued = new RegExp(`${num}[ \\t]*粉丝数?(?![\\u4e00-\\u9fff])`).exec(text);
+    if (glued && !/关注[·・•:： \t]*$/.test(text.slice(0, glued.index))) {
+      followerCount = parseCount(glued[1]!);
+    }
   }
   if (totalFavorited === null) {
     const m =

@@ -2142,6 +2142,27 @@ describe('hamuna CLI 爆款作品 → 作者（bench-find 发现链条）', () =
       ),
     ).toEqual({ followerCount: 411, totalFavorited: 12000, bio: '' });
   });
+
+  it('never reads the followed count as douyin follower count', () => {
+    // 创作者后台概况栏真实 innerText（2026-12-26 实测）：关注 45 / 粉丝指数 9 / 获赞 0。
+    expect(profileHeaderFromEval({ stats: ['关注 45', '粉丝指数 9', '获赞 0'], bio: '' })).toEqual({
+      followerCount: 9,
+      totalFavorited: 0,
+      bio: '',
+    });
+    // 压平成一行时，旧兜底 `45 粉丝` 会把关注数当粉丝数。
+    expect(profileHeaderFromEval({ stats: ['关注 45 粉丝指数 9 获赞 0'], bio: '' })).toEqual({
+      followerCount: 9,
+      totalFavorited: 0,
+      bio: '',
+    });
+    // 「粉丝」标签后没有数字时，宁可未知也不拿关注数顶替。
+    expect(profileHeaderFromEval({ stats: ['关注 45 粉丝'], bio: '' })).toEqual({
+      followerCount: null,
+      totalFavorited: null,
+      bio: '',
+    });
+  });
 });
 
 describe('hamuna CLI 小红书 DOM 卡', () => {

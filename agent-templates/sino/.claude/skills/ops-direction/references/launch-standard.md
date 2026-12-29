@@ -110,7 +110,8 @@
 还在起飞**的号。
 
 **第 0 步：先确认自己当前粉丝数 F。** 用自己号的创作者后台概况栏读（`hamuna platforms`
-拿 `creatorHomeUrl`，`browser open` + `browser read`；读不到问用户），**不要拿复盘里的
+拿 `creatorHomeUrl`，`browser open` + `.claude/sino-webview-playbook.md`「创作者后台首页」的 eval；
+**「关注」数不是粉丝数**，只认「粉丝指数 / 粉丝数 / 粉丝」标签紧跟的数；读不到问用户），**不要拿复盘里的
 `metrics.followers` 顶替**，也不许估。没有 F 不跑 `bench-find`（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。
 
 **第一层：方向相近 + 粉丝与自己相近 + 最近 30 天有爆款 + 有起飞趋势**

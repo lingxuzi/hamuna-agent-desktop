@@ -17,8 +17,10 @@
 ```bash
 hamuna platforms <id> --json       # 拿 creatorHomeUrl（自己号的创作者后台）
 hamuna browser open <creatorHomeUrl>
-hamuna browser read                # 粉丝数在后台首页的概况栏
+# 粉丝数用 .claude/sino-webview-playbook.md「创作者后台首页」的 eval 读（只认「粉丝指数 / 粉丝数 / 粉丝」标签紧跟的数）
 ```
+
+**「关注」数不是粉丝数。** 概况栏是两行式（`关注\n45\n粉丝指数\n9`），读出来的数要对着「粉丝指数 / 粉丝数 / 粉丝」标签；`browser read` 整页 HTML 肉眼看容易把关注数配成粉丝数，一律用 playbook 的 eval。
 
 读不到（没登录态 / 页面改了）就**问用户一个数**。Easel 那边也是靠问 —— 别自己估（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。
 

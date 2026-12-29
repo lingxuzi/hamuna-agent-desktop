@@ -27,7 +27,11 @@
 ### 创作者后台首页
 
 - `open https://creator.douyin.com/` → 自动落到 `/creator-micro/home`（约 20s，等 status 变 complete）。
-- 首页概况栏粉丝数读取：`browser eval --expr "(()=>{const t=(document.body.innerText||'');const m=t.match(/粉丝[^\\d]*([\\d.]+\\s*[万亿w]?)/);return m?m[1].trim():''})()"`；或先用 `browser snapshot` 找数字节点。
+- 首页概况栏粉丝数读取（**「关注」数不是粉丝数**：实测 2026-12-26 概况栏是 `关注\n45\n\n粉丝指数\n9\n\n获赞\n0`，标签在前数字在后，两行式布局最容易把关注数配给粉丝）：
+  ```bash
+  hamuna browser eval --expr "(()=>{const lines=(document.body.innerText||'').split('\n').map(s=>s.trim()).filter(Boolean);const i=lines.findIndex(s=>/^(粉丝指数|粉丝数|粉丝)$/.test(s));if(i>=0){const m=/^([\d.]+(?:万|w|W|亿)?)$/.exec(lines[i+1]||'');if(m)return m[1];}const m=(document.body.innerText||'').match(/(?:^|\n)\s*(?:粉丝指数|粉丝数|粉丝)[\s:：]*([\d.]+(?:万|w|W|亿)?)/);return m?m[1]:''})()"
+  ```
+  只认「粉丝指数 / 粉丝数 / 粉丝」标签紧跟的那个数（先查独立标签行，再查同一行 标签+数字），不跨标签、不跨行；返回空串就是读不到 → 问用户，不拿关注数顶替。
 
 ### 数据中心（复盘取数）
 
