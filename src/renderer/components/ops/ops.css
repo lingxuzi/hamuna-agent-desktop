@@ -487,9 +487,10 @@
   grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
 }
-/* 向导例外：它是三步表单，需要整块画布（步骤条贴底、按钮区贴底）。 */
+/* 向导页：账号花名册占满中间余高，底部按钮区常驻（不再靠 sticky 浮在内容上）。 */
 .ops-body[data-ops-pane='wizard'] {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
 }
 
@@ -2338,6 +2339,18 @@
   .ops-main {
     overflow: visible;
   }
+  /* 账号页 / 向导同属全高工作台：窄栏也必须吃满余高并内部滚动，不能
+     退回 flex:none + overflow:visible —— 那样内容会溢出面板被 .ops 裁掉，
+     底部按钮和详情台直接滚出可视区。 */
+  .ops-body[data-ops-pane='accounts'],
+  .ops-body[data-ops-pane='wizard'] {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ops-body[data-ops-pane='wizard'] .ops-wiz {
+    flex: 1 1 0;
+  }
 }
 
 /* 顶栏入口：5 个域胶囊 + 3 个辅助视图 + 关闭，横向约 700px。面板被侧栏
@@ -2674,8 +2687,11 @@
    「账号」按钮切过去，胶囊行让位给「返回」。 */
 
 /* 账号页 = 左栏花名册 + 右栏账号详情台。外层卡壳去掉（border 也要去掉，
-   否则尾部皮肤规则会把它画成框中框），两块各自起卡。 */
-.ops-body[data-ops-pane='accounts'] .ops-c-acc {
+   否则尾部皮肤规则会把它画成框中框），两块各自起卡。
+   向导的登录步骤复用同一块账号页，壳规则必须一起命中，否则左栏会退回
+   整宽单卡、右栏被挤到折行下面。 */
+.ops-body[data-ops-pane='accounts'] .ops-c-acc,
+.ops-body[data-ops-pane='wizard'] .ops-c-acc {
   padding: 0;
   border: 0;
   background: none;
@@ -2684,7 +2700,8 @@
   min-height: 0;
 }
 
-.ops-body[data-ops-pane='accounts'] .ops-c-acc > .ops-card-head {
+.ops-body[data-ops-pane='accounts'] .ops-c-acc > .ops-card-head,
+.ops-body[data-ops-pane='wizard'] .ops-c-acc > .ops-card-head {
   border-bottom: 0;
   padding-bottom: 0;
   margin-bottom: var(--ops-head-gap);
@@ -2935,8 +2952,7 @@
 }
 
 
-/* 账号名：就地可改。有边框的输入框而不是「看起来像文字」的无边框——
-
+/* 左栏花名册 + 右栏详情台并排。 */
 .ops-acc-b {
   flex: 1;
   min-height: 0;
@@ -3539,13 +3555,28 @@
   color: var(--ink-muted);
 }
 
-@media (max-width: 720px) {
+/* 面板是被夹在聊天列里的浮层（`.ops` 带 container-type: inline-size），
+   窄不窄看面板自己的宽度而不是视口：视口仍宽但面板被侧栏挤到 600px 时，
+   视口媒体查询不会生效，左栏 292px + 右栏会被压坏。 */
+@container (max-width: 720px) {
+  /* 窄面板：花名册与详情台上下叠放。唯一滚动条交给这块区域，花名册整段
+     摊开（嵌套滚动条在窄栏里只会互相打架）。 */
   .ops-acc-b {
     flex-direction: column;
+    overflow-y: auto;
   }
   .ops-acc-list {
     width: auto;
-    max-height: 280px;
+    flex: none;
+  }
+  .ops-acc-items {
+    overflow: visible;
+  }
+  .ops-acc-detail {
+    flex: none;
+  }
+  .ops-acc-login {
+    overflow: visible;
   }
   .ops-acc-steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5589,9 +5620,10 @@ a.ops-clue-linked:hover {
 }
 
 .ops-wiz {
+  min-height: 0;
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 14px;
-  align-content: start;
 }
 .ops-wiz-head h2 {
   font-size: 18px;
@@ -5644,15 +5676,13 @@ a.ops-clue-linked:hover {
   white-space: nowrap;
 }
 
-/* 底部导航：粘在面板底部，内容再长也看得见「上一步 / 下一步」。 */
+/* 底部导航：固定在网格最后一行，内容再长也看得见按钮；滚动交给花名册 / 详情台。 */
 .ops-wiz-foot {
-  position: sticky;
-  bottom: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding: 10px 0 2px;
-  background: var(--paper);
   border-top: 1px solid var(--line);
 }
 .ops-wiz-foot .ops-sp {

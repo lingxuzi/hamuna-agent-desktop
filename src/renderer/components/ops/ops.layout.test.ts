@@ -84,3 +84,30 @@ describe('ops.css — 轨道可缩', () => {
     });
   }
 });
+
+describe('ops.css — 注释闭合', () => {
+  // 2026-12 实战：`.ops-acc-b` 前遗留了一句没写 `*/` 的注释，CSS 注释不嵌套，
+  // 它一路吞到下一段注释的 `*/` 才闭合 —— `.ops-acc-b` 的 display:flex 整条
+  // 失效，账号页在向导里退化成上下堆叠、详情台被挤出可视区。
+  // 这里直接把「注释里又出现 `/*`」和「注释没闭合」变成断言。
+  it('没有未闭合或嵌套的块注释', () => {
+    const raw = readFileSync(join(process.cwd(), 'src/renderer/components/ops/ops.css'), 'utf8');
+    const problems: string[] = [];
+    let i = 0;
+    while (i < raw.length) {
+      const open = raw.indexOf('/*', i);
+      if (open === -1) break;
+      const close = raw.indexOf('*/', open + 2);
+      if (close === -1) {
+        problems.push(`第 ${raw.slice(0, open).split('\n').length} 行的 /* 没有闭合`);
+        break;
+      }
+      const nested = raw.indexOf('/*', open + 2);
+      if (nested !== -1 && nested < close) {
+        problems.push(`第 ${raw.slice(0, nested).split('\n').length} 行的 /* 落在未闭合注释里`);
+      }
+      i = close + 2;
+    }
+    expect(problems).toEqual([]);
+  });
+});
