@@ -201,7 +201,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 
 依赖：ffmpeg、yt-dlp、Python（edge-tts、numpy、opencv-python、Pillow；可选 faster-whisper；抠人要 onnxruntime-gpu 和 rembg 下载的模型）、Node 和 Playwright。安装方法见 README。
 
-字体不随仓库给，要自己下（清单见 README）：Bebas Neue、阿里妈妈数黑体、MiSans、Montserrat，文件名以 `kit/kit.css` 里的 `@font-face` 为准。下好放进一个文件夹，在 `scripts/local.json` 里写 `fonts_dir`；`new_film.mjs` 建的片子里，`fonts/` 是指向这个文件夹的联接，联接建不了就拷过去。Playwright、ffmpeg 不在默认位置时，也写在 `local.json`（`playwright_from`、`ffmpeg`）。这个文件只放本机配置，不进仓库。
+字体不随仓库给，要自己下，**不要自己去搜源**：Bebas Neue、阿里妈妈数黑体、MiSans、Montserrat、Noto Sans SC 的文件名和下载地址都在 README「安装」的字体表里（照抄即可），文件名以 `kit/kit.css` 里的 `@font-face` 为准。下好放进一个文件夹，在 `scripts/local.json` 里写 `fonts_dir`；`new_film.mjs` 建的片子里，`fonts/` 是指向这个文件夹的联接，联接建不了就拷过去。Playwright、ffmpeg 不在默认位置时，也写在 `local.json`（`playwright_from`、`ffmpeg`）。这个文件只放本机配置，不进仓库。
 
 ## 配音：先用临时语音
 
@@ -223,7 +223,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
   再跑
   `$MEDIA_PYTHON scripts/host_timeline.py <口播视频> <片子目录>/script.json <片子目录>/timeline.json --asr <片子目录>/asr.json`
   （`--asr` 文件格式与该脚本输出一致；`host_timeline.py` 打印「对上 N%」低于 80% 就说明 `script.json` 与口播不一致，停下核对，不许硬渲）。
-- **字体**：`new_film.mjs` 需要 `scripts/local.json::fonts_dir` 指向本机字体目录（Bebas Neue / 阿里妈妈数黑体 / MiSans / Montserrat）。没有该配置或缺字体时排出来是系统字体、画风不对 → 停下报人；不要把字体塞进工作区或私自下载。
+- **字体**：`new_film.mjs` 需要 `scripts/local.json::fonts_dir` 指向本机字体目录（Bebas Neue / 阿里妈妈数黑体 / MiSans / Montserrat / Noto Sans SC）。缺字体时照 README「安装」的字体表里的地址下载到 `~/.hamuna/fonts`（地址写死了，不要去网上搜）；下载前要用户同意（和 `footage.py get`、`gen_prop.sh` 同样先问）。没有该配置或缺字体时排出来是系统字体、画风不对 → 停下报人；不要把字体塞进工作区或仓库。
 - **`matte.py` / `cut_img.py`**（逐帧抠像 / 抠图）需要 `onnxruntime` 与模型文件 `~/.rembg/models/<名>/<名>.onnx`，默认环境没有 → 没配好前**不要排 `host` 的 `swap` 与 `items`**（`host.js` 里 `swap` 要 `box.json`、`items` 会把照片叠在原片上而需要抠像层把头发压回前面）；不需要抠像的是 `scene:'host'` 全屏（含 `zoom`）与 `host:'pip'` / `host:'window'`。
 - **`gen_prop.sh`** 消耗本机 codex 生图额度、**`footage.py get`** 下载外部素材：先得到用户许可，无人值守轮次停 `draft` 报人。
 - **上游 `examples/` 的 `*.gif` 与 `kit/gallery/` 未随模板分发**（体积原因）；`kit/README.md` / `kit/VERTICAL.md` 里指向它们的图片链接会失效，看 `examples/*/film*.js` 与 `kit/demo*/` 的写法即可。

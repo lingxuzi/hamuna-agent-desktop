@@ -88,7 +88,33 @@ pip install -r requirements.txt
 npm install && npx playwright install chromium
 ```
 
-字体要自己下，放进 `fonts/`：MiSans、阿里妈妈数黑体、Bebas Neue、Montserrat、Noto Sans SC。文件名和 `kit/kit.css` 里的对上。
+字体不随仓库给，要自己下。5 套字体的下载地址如下（文件名要和 `kit/kit.css` 里的 `@font-face` 对上，下完放同一个目录，比如 `~/.hamuna/fonts/`）：
+
+| 字体 | 文件名 | 下载地址 |
+| :--- | :--- | :--- |
+| Bebas Neue | `BebasNeue-Regular.ttf` | https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf |
+| 阿里妈妈数黑体 | `AlimamaShuHeiTi-Bold.ttf` | https://down-49.zhaozi.org/download/4/9/49e2f92b57120bca52c8b5d00b95286f?filename=AlimamaShuHeiTi-Bold.ttf（要带浏览器 User-Agent 和 Referer `https://font-49.zhaozi.org/`，下面命令已写） |
+| MiSans 400 | `MiSans-Regular.ttf` | https://raw.githubusercontent.com/whjkd2005/MiSans-Fonts/main/MiSans-Regular.ttf |
+| MiSans 500 | `MiSans-Medium.ttf` | https://raw.githubusercontent.com/whjkd2005/MiSans-Fonts/main/MiSans-Medium.ttf |
+| MiSans 600 | `MiSans-Semibold.ttf` | https://raw.githubusercontent.com/whjkd2005/MiSans-Fonts/main/MiSans-Semibold.ttf |
+| MiSans 700 | `MiSans-Bold.ttf` | https://raw.githubusercontent.com/whjkd2005/MiSans-Fonts/main/MiSans-Bold.ttf |
+| Montserrat | `Montserrat-VF.ttf` | https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf |
+| Montserrat 斜体 | `Montserrat-Italic-VF.ttf` | https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat-Italic%5Bwght%5D.ttf |
+| Noto Sans SC | `NotoSansSC-VF.ttf` | https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf |
+
+一次下全（照抄）：
+
+```bash
+mkdir -p ~/.hamuna/fonts && cd ~/.hamuna/fonts
+curl -L -o BebasNeue-Regular.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf"
+curl -L -o AlimamaShuHeiTi-Bold.ttf -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" -e "https://font-49.zhaozi.org/" "https://down-49.zhaozi.org/download/4/9/49e2f92b57120bca52c8b5d00b95286f?filename=AlimamaShuHeiTi-Bold.ttf"
+for w in Regular Medium Semibold Bold; do curl -L -o "MiSans-$w.ttf" "https://raw.githubusercontent.com/whjkd2005/MiSans-Fonts/main/MiSans-$w.ttf"; done
+curl -L -o Montserrat-VF.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf"
+curl -L -o Montserrat-Italic-VF.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat-Italic%5Bwght%5D.ttf"
+curl -L -o NotoSansSC-VF.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf"
+```
+
+再在 `scripts/local.json` 写 `"fonts_dir": "<下载的目录>"`（见「常见问题」）。
 
 ---
 
@@ -113,7 +139,7 @@ npm install && npx playwright install chromium
 | `yt-dlp`、`edge-tts` 报 403 | `pip install -U yt-dlp edge-tts` |
 | 抠人报错 | 装 `onnxruntime-gpu`（N 卡）或 `onnxruntime` |
 | 逐字对齐太慢 | 用 N 卡跑 `faster-whisper`，或设 `WHISPER_MODEL` 指本地模型 |
-| 字体不在 `fonts/` | 在 `scripts/local.json` 写 `"fonts_dir": "<路径>"` |
+| 字体不在 `fonts/` | 按上面[安装](#安装)的字体表下载到本机目录，在 `scripts/local.json` 写 `"fonts_dir": "<路径>"` |
 | Playwright 装在别处 | 设环境变量 `PLAYWRIGHT_FROM` |
 
 ---
