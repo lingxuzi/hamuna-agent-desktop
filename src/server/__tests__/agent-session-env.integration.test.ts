@@ -248,7 +248,9 @@ describe('Claude SDK context window env', () => {
 
     const env = buildClaudeSessionEnv(undefined, 'claude-opus-4-6');
 
-    expect(env.CLAUDE_CODE_DISABLE_1M_CONTEXT).toBe('');
+    // Inherited DISABLE_1M_CONTEXT is stripped (see host-shell override test below);
+    // the 200K window is expressed through CLAUDE_CODE_AUTO_COMPACT_WINDOW, not the flag.
+    expect(env.CLAUDE_CODE_DISABLE_1M_CONTEXT).toBeUndefined();
     expect(env.CLAUDE_CODE_ENABLE_1M_CONTEXT).toBe('1');
     expect(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('200000');
   });
@@ -304,10 +306,8 @@ describe('Claude SDK context window env', () => {
   });
 
   it('keeps provider-routed sessions eligible for registry-backed SDK 1M unlocks', () => {
-    // 2026-09-20: buildClaudeSessionEnv now strips DISABLE_AUTOUPDATER (host-shell CLI
-    // flag, not desktop-app flag). Other context-window flags intentionally survive
-    // the {...process.env} spread — host-shell opt-in is legitimate. Stub it out so
-    // this test asserts the in-code contract, not the developer's terminal state.
+    // Host-shell Claude Code flags (DISABLE_1M_CONTEXT / MAX_CONTEXT_TOKENS) are
+    // stripped so they cannot cap our computed window — see the host-shell test below.
     vi.stubEnv('CLAUDE_CODE_DISABLE_1M_CONTEXT', '');
     const env = buildClaudeSessionEnv(
       {
@@ -323,9 +323,36 @@ describe('Claude SDK context window env', () => {
       'MiniMax-M2.5',
     );
 
-    expect(env.CLAUDE_CODE_DISABLE_1M_CONTEXT).toBe('');
+    expect(env.CLAUDE_CODE_DISABLE_1M_CONTEXT).toBeUndefined();
     expect(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('204800');
     expect(env.ANTHROPIC_DEFAULT_SONNET_MODEL).toBe('MiniMax-M2.5[1m]');
+  });
+
+  it('strips host-shell window overrides so SDK cannot cap the computed window', () => {
+    // Repro of the 2026-12-29 compaction storm: launching Hamuna from inside a
+    // Claude Code terminal exported CLAUDE_CODE_DISABLE_1M_CONTEXT=1 and
+    // CLAUDE_CODE_MAX_CONTEXT_TOKENS=198000 into the sidecar; SDK then capped
+    // CLAUDE_CODE_AUTO_COMPACT_WINDOW=512000 to 198k (`/autocompact` showed
+    // "capped to 198k by model") and auto-compacted at ~160K tokens.
+    vi.stubEnv('CLAUDE_CODE_DISABLE_1M_CONTEXT', '1');
+    vi.stubEnv('CLAUDE_CODE_MAX_CONTEXT_TOKENS', '198000');
+    vi.stubEnv('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE', '50');
+    vi.stubEnv('CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE', '100000');
+
+    const env = buildClaudeSessionEnv(
+      {
+        providerId: 'minimax-cn',
+        baseUrl: 'https://api.minimax-cn.example/coding_plan/v1',
+        apiKey: 'test-key',
+      },
+      'DeepSeek-Flash',
+    );
+
+    expect(env.CLAUDE_CODE_DISABLE_1M_CONTEXT).toBeUndefined();
+    expect(env.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBeUndefined();
+    expect(env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE).toBeUndefined();
+    expect(env.CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE).toBeUndefined();
+    expect(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('524288');
   });
 });
 

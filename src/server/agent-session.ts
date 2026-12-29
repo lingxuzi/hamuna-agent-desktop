@@ -6294,6 +6294,27 @@ export function buildClaudeSessionEnv(
     delete env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
   }
 
+  // Strip host Claude Code CLI context-window overrides. Launching the app
+  // from a shell that runs inside Claude Code (e.g. `./start_dev.sh` from the
+  // CC terminal) leaks CC's shell-snapshot env into the sidecar, and SDK's
+  // window resolution reads these BEFORE our env cap:
+  //   - CLAUDE_CODE_DISABLE_1M_CONTEXT turns off `[1m]` recognition, so the
+  //     model window falls back to 200K; `CLAUDE_CODE_MAX_CONTEXT_TOKENS`
+  //     (198000 in CC's default settings) then caps it further. Combined, the
+  //     SDK silently capped our CLAUDE_CODE_AUTO_COMPACT_WINDOW=512000 down to
+  //     198k and auto-compacted at ~160K tokens (observed 2026-12-29: 3
+  //     compactions in 15 minutes, each rewriting the prompt and blowing the
+  //     prefix cache). `/autocompact` reports "capped to 198k by model".
+  //   - CLAUDE_AUTOCOMPACT_PCT_OVERRIDE / CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE
+  //     override the compact threshold fraction / blocking limit.
+  // Same rationale as CLAUDE_CODE_AUTO_COMPACT_WINDOW above: Hamuna computes
+  // its own window from the provider registry; host-shell flags must not
+  // silently override it.
+  delete env.CLAUDE_CODE_MAX_CONTEXT_TOKENS;
+  delete env.CLAUDE_CODE_DISABLE_1M_CONTEXT;
+  delete env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE;
+  delete env.CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE;
+
   // OpenAI Bridge: if provider uses OpenAI protocol, loopback to sidecar
   // PRD #124: per-subprocess token in URL path. Each SDK subprocess
   // (active session, verify, title-gen, sub-agent) registers under a
