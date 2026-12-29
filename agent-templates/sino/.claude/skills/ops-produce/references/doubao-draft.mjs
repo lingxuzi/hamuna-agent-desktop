@@ -17,8 +17,9 @@
 // - 「新对话」按钮是 DIV 点不动（browser click 报页面没变）→ 新工作直接 open 首页
 //   https://www.doubao.com/chat/（空状态，发送即新开对话）；首页若仍停在旧对话才尝试点它。
 //
-// 未登录：打开后页面有可见「登录」按钮，退出 7 并提示去内置 webview 登录豆包；
-// 登录后重跑即可（脚本不等待、不自带登录、不代解验证码）。
+// 未登录：打开后页面有可见「登录」按钮 / 跳登录页，退出 7 并提示去内置 webview 登录豆包，
+// kind=login-required（不是 unavailable）—— 主 Agent 必须停下等用户登录，**不许回退直写**
+// （脚本不等待、不自带登录、不代解验证码）。
 //
 // 会话（对齐 G175）：--session <文件> 默认**新建**豆包对话（先开首页，不沿用旧对话），
 // 成功后把对话地址写进 session 文件；`--resume` 打开记录地址把 brief 当修改意见补发、
@@ -43,8 +44,9 @@
 //
 // stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；
 // 拦下 { ok:false, kind, problems:[…] } —— kind="generation-timeout" 表示豆包已收到 brief 并在
-// 思考 / 生成、只是等到 --gen-timeout 还没出完（不是不可访问）；kind="unavailable" 是未登录 /
-// 验证码 / 打不开 / 没输入框 / 没开始生成。
+// 思考 / 生成、只是等到 --gen-timeout 还没出完（不是不可访问）；kind="login-required" 是未登录
+// （登录页 / 登录按钮）：停下等用户在内置 webview 登录豆包，**不许回退直写**；
+// kind="unavailable" 是验证码 / 打不开 / 没输入框 / 没开始生成。
 // 退出码与 qwen-draft.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 验证码（不许当草稿用）；2 = 用法错。
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -55,6 +57,7 @@ import {
   BlockError,
   EXIT_BLOCK,
   KIND_GENERATION_TIMEOUT,
+  KIND_LOGIN_REQUIRED,
   assertLoggedIn,
   defaultBrowser,
   die,
@@ -389,7 +392,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
   if (!inputSel) {
     const state = probeLogin(browser);
     if (looksLikeLogin(state.url)) {
-      throw new Error(`${LOGIN_HINT}（${state.url}）`);
+      throw new BlockError(`${LOGIN_HINT}（${state.url}）`, KIND_LOGIN_REQUIRED);
     }
     throw new Error('没找到豆包输入框（可能未登录 / 页面改版）：用 `hamuna browser snapshot` 看现场，传 --input-selector');
   }
@@ -402,7 +405,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
 
   const before = probeState(browser, opts);
   if (looksLikeLogin(before.url)) {
-    throw new Error(`${LOGIN_HINT}（${before.url}）`);
+    throw new BlockError(`${LOGIN_HINT}（${before.url}）`, KIND_LOGIN_REQUIRED);
   }
   const baseline = before.text;
 
@@ -419,7 +422,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     await sleep(opts.pollMs);
     const st = probeState(browser, opts);
     if (looksLikeLogin(st.url)) {
-      throw new Error(`${LOGIN_HINT}（采样时跳到 ${st.url}）`);
+      throw new BlockError(`${LOGIN_HINT}（采样时跳到 ${st.url}）`, KIND_LOGIN_REQUIRED);
     }
     if (st.generating) {
       sawActivity = true;

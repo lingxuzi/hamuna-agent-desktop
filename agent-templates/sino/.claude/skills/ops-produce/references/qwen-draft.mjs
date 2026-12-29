@@ -15,13 +15,15 @@
 // 模型：默认选 `Qwen4`，页面里没有就兜底 `Qwen3.8`（`--model` 可改）—— 打开页面后自动找模型
 // 选择器点它；两个都没选中就退出 7，不默默用别家模型出稿（页面改版用 `--model-selector` 校准）。
 // 未登录：打开后若停在登录页 / 页面有登录按钮，退出 7 并提示「请先在内置 webview 登录千问」，
-// 登录后重跑即可（脚本不等待、不自带登录）。
+// kind=login-required（不是 unavailable）—— 主 Agent 必须停下等用户登录，**不许 fallback 豆包 /
+// 直写**（脚本不等待、不自带登录）。
 //
 // 依赖 App 内置 webview 的 `hamuna browser`（需要 App 运行时注入的 HAMUNA_PORT）与用户在
 // webview 里已登录的千问账号。千问是否还在思考 / 生成看网页自己的状态（会话状态机 + 最后一条
 // 助手消息的 done / thinking / 报错标记），不靠超时猜：网页仍在思考就一直等（--gen-timeout 兜底），
 // 到上限仍是 generation-timeout（kind 字段），**不算不可访问，不许 fallback 豆包**；
-// 只有 kind=unavailable（未登录 / 验证码 / 打不开 / 没输入框 / 没开始生成 / 页面报错）才可 fallback。
+// kind=login-required（未登录 / 登录页 / 登录按钮）**不许 fallback**，停下等用户登录；
+// 只有 kind=unavailable（验证码 / 打不开 / 没输入框 / 没开始生成 / 页面报错）才可 fallback。
 //
 // 会话（G175）：千问网页版是对话——同一份稿子的初稿和后续修改必须留在同一个千问 session 里。
 //   --session <文件> 默认**新建**一个千问对话（先打开首页，不沿用旧对话），成功后把对话地址写进
@@ -51,7 +53,8 @@
 // stdout 只有 JSON：成功 { ok:true, out, chars, url, model, session, resumed, turns }；
 // 拦下 { ok:false, kind, problems:[…] } —— kind="generation-timeout" 表示千问已收到 brief 并在
 // 思考 / 生成、只是等到 --gen-timeout 还没出完（不是不可访问，不许 fallback 豆包，重跑加大预算）；
-// kind="unavailable" 才是真的不可访问（未登录 / 验证码 / 打不开 / 没输入框 / 没开始生成）。
+// kind="login-required" 是未登录（登录页 / 登录按钮）：停下等用户在 App 内置 webview 登录千问，
+// **不许 fallback**；kind="unavailable" 才是真的不可访问（验证码 / 打不开 / 没输入框 / 没开始生成）。
 // 退出码与 keyword-check.mjs / direction-check.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 没选中模型（不许当草稿用）；2 = 用法错。
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -62,6 +65,7 @@ import {
   BlockError,
   EXIT_BLOCK,
   KIND_GENERATION_TIMEOUT,
+  KIND_LOGIN_REQUIRED,
   assertLoggedIn as assertLoggedInCommon,
   defaultBrowser,
   die,
@@ -694,7 +698,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
   if (!inputSel) {
     const { url } = probeReply(browser, opts);
     if (looksLikeLogin(url)) {
-      throw new Error(`${LOGIN_HINT}（${url}）`);
+      throw new BlockError(`${LOGIN_HINT}（${url}）`, KIND_LOGIN_REQUIRED);
     }
     throw new Error('没找到千问输入框（可能未登录 / 页面改版）：用 `hamuna browser snapshot` 看现场，传 --input-selector');
   }
@@ -704,7 +708,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
 
   const before = probeReply(browser, opts);
   if (looksLikeLogin(before.url)) {
-    throw new Error(`${LOGIN_HINT}（${before.url}）`);
+    throw new BlockError(`${LOGIN_HINT}（${before.url}）`, KIND_LOGIN_REQUIRED);
   }
   const baseline = before.text;
   const preState = evalJson(browser, sendStateExpr());
@@ -732,7 +736,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     const st = evalJson(browser, sendStateExpr());
     if (!st || st.available === false) continue;
     if (looksLikeLogin(st.url)) {
-      throw new Error(`${LOGIN_HINT}（采样时跳到 ${st.url}）`);
+      throw new BlockError(`${LOGIN_HINT}（采样时跳到 ${st.url}）`, KIND_LOGIN_REQUIRED);
     }
     const advanced = beforeGeneration !== null && typeof st.generation === 'number'
       && st.generation > beforeGeneration;
@@ -786,7 +790,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     await sleep(opts.pollMs);
     const { url, text, done } = probeReply(browser, opts);
     if (looksLikeLogin(url)) {
-      throw new Error(`${LOGIN_HINT}（采样时跳到 ${url}）`);
+      throw new BlockError(`${LOGIN_HINT}（采样时跳到 ${url}）`, KIND_LOGIN_REQUIRED);
     }
     if (text.length < opts.minChars) continue;
     if (baseline && text === baseline) continue;

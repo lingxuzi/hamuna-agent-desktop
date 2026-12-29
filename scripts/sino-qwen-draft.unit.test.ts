@@ -384,7 +384,9 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
       },
     );
     expect(res.status).toBe(7);
-    const problems = JSON.parse(res.stdout).problems.join('\n');
+    const json = JSON.parse(res.stdout);
+    expect(json.kind).toBe('login-required');
+    const problems = json.problems.join('\n');
     expect(problems).toContain('千问未登录');
     expect(problems).toContain('请先在内置 webview 打开 https://chat.qwen.ai/ 登录');
     expect(existsSync(s.outFile)).toBe(false);

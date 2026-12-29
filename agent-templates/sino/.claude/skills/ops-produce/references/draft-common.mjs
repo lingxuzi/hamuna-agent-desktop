@@ -8,11 +8,15 @@ import { dirname, resolve } from 'node:path';
 export const EXIT_BLOCK = 7;
 export const EXIT_USAGE = 2;
 
-// 失败分类（写进 stdout JSON 的 kind 字段）：只有 unavailable 才算「站点不可访问」可以走下一站
-// fallback；generation-timeout 是「模型已经收到 brief 并开始思考 / 生成，只是等到上限还没出完」，
-// 站点明明是通的 —— fallback 会丢掉正在进行的结果并换一个模型重跑。
+// 失败分类（写进 stdout JSON 的 kind 字段）：
+// - login-required：没检测到登录（跳到登录页 / 页面有登录按钮）—— 站点是通的，只是要人登录，
+//   停下等用户在 App 内置 webview 登录，**不许 fallback**（换豆包 / 换直写只是在替用户绕开登录）；
+// - unavailable：站点真的不可访问（验证码 / 打不开 / 没输入框 / 没开始生成 / 页面报错）—— 可走下一站 fallback；
+// - generation-timeout：「模型已经收到 brief 并开始思考 / 生成，只是等到上限还没出完」，
+//   站点明明是通的 —— fallback 会丢掉正在进行的结果并换一个模型重跑。
 export const KIND_UNAVAILABLE = 'unavailable';
 export const KIND_GENERATION_TIMEOUT = 'generation-timeout';
+export const KIND_LOGIN_REQUIRED = 'login-required';
 
 export class BlockError extends Error {
   constructor(message, kind = KIND_UNAVAILABLE) {
@@ -88,13 +92,13 @@ export function looksLikeLogin(url) {
 export async function assertLoggedIn(probeLogin, hint, stage) {
   const state = probeLogin();
   if (looksLikeLogin(state.url)) {
-    throw new Error(`${hint}（${stage}：${state.url || 'login'}）`);
+    throw new BlockError(`${hint}（${stage}：${state.url || 'login'}）`, KIND_LOGIN_REQUIRED);
   }
   if (state.login) {
     await sleep(800);
     const again = probeLogin();
     if (again.login || looksLikeLogin(again.url)) {
-      throw new Error(`${hint}（${stage}：${again.url || 'login'}）`);
+      throw new BlockError(`${hint}（${stage}：${again.url || 'login'}）`, KIND_LOGIN_REQUIRED);
     }
     return again;
   }

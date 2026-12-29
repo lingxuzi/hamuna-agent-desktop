@@ -326,7 +326,9 @@ describe('doubao-draft.mjs（G178 豆包网页版起草原料：千问不可访�
     const s = setup();
     const res = run(s, ['--brief-file', s.briefFile, '--out', s.outFile], { SINO_FAKE_LOGIN: '1' });
     expect(res.status).toBe(7);
-    const problems = JSON.parse(res.stdout).problems.join('\n');
+    const json = JSON.parse(res.stdout);
+    expect(json.kind).toBe('login-required');
+    const problems = json.problems.join('\n');
     expect(problems).toContain('豆包未登录');
     expect(problems).toContain('请先在内置 webview 打开 https://www.doubao.com/chat/ 登录');
     expect(existsSync(s.outFile)).toBe(false);
