@@ -205,9 +205,12 @@ export default function BrowserFloatingCard({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      className={`pointer-events-auto select-none fixed z-[1000] flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] shadow-[0_18px_48px_-24px_rgb(24_18_14/0.55)] transition-[width,height] duration-200 ${
-        expanded ? '' : 'cursor-grab active:cursor-grabbing'
-      }`}
+      className={`select-none fixed z-[1000] flex flex-col overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--paper-elevated)] shadow-[0_18px_48px_-24px_rgb(24_18_14/0.55)] transition-[width,height] duration-200 ${
+        // Portal 到 app shell 绕开了 tab 容器的 `invisible`，所以卡片必须自己
+        // 跟随所属 tab 的激活态隐藏：否则切 tab 后卡片（和它上面盖的原生
+        // webview 区域）仍留在画面上。隐藏时不断开挂载，保留 webview 状态。
+        isVisible ? 'pointer-events-auto' : 'pointer-events-none invisible'
+      } ${expanded ? '' : 'cursor-grab active:cursor-grabbing'}`}
     >
       {/* Header — drag handle + expand/collapse. The page below is covered by
           the OS-level webview, so nothing else here can take clicks. */}

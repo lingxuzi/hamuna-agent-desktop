@@ -75,7 +75,15 @@ export function shouldSkipHistoryReplay(p: {
     restoredSessionId: string | null;
     currentSessionId: string | null;
 }): boolean {
-    if (p.isLoadingSession) return true;
+    if (p.isLoadingSession) {
+        // A current-session live echo is a brand-new user bubble that the REST
+        // page may not contain yet (the GET can race the sidecar's append).
+        // Dropping it here loses the bubble for good; let it through so it
+        // reconciles the optimistic row, while cold-history still waits for the
+        // REST page to land.
+        if (p.isCurrentSessionLiveEcho && !p.isColdHistoryReplay) return false;
+        return true;
+    }
     if (p.isNewSession && !p.isCurrentSessionLiveEcho) return true;
     if (p.isColdHistoryReplay && p.isResetBirthPending) return true;
     return (
@@ -96,10 +104,17 @@ export function shouldClearHistoryOnInit(p: {
     historyLength: number;
     restoredSessionId: string | null;
     currentSessionId: string | null;
+    /** Server message ids already ingested locally (synchronously maintained,
+     *  unlike the commit-lagging history ref). */
+    knownMessageCount?: number;
+    /** A send from this renderer is still on screen as an optimistic bubble. */
+    hasPendingLocalUserEcho?: boolean;
 }): boolean {
     return (
         !p.isLoadingSession &&
         p.historyLength === 0 &&
+        (p.knownMessageCount ?? 0) === 0 &&
+        !p.hasPendingLocalUserEcho &&
         !isRestoredSession(p.restoredSessionId, p.currentSessionId)
     );
 }

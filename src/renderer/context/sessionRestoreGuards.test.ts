@@ -88,6 +88,35 @@ describe('shouldSkipHistoryReplay', () => {
         ).toBe(true);
     });
 
+    it('lets a current-session live echo through while loadSession is in flight', () => {
+        // The REST GET can race the sidecar's append: dropping the live echo
+        // during the load loses the user bubble for good (the bubble is
+        // reconciled against the optimistic row, never re-derived).
+        expect(
+            shouldSkipHistoryReplay({
+                isNewSession: false,
+                isLoadingSession: true,
+                isColdHistoryReplay: false,
+                isCurrentSessionLiveEcho: true,
+                restoredSessionId: null,
+                currentSessionId: SID,
+            }),
+        ).toBe(false);
+    });
+
+    it('still skips cold-history replay while loadSession is in flight', () => {
+        expect(
+            shouldSkipHistoryReplay({
+                isNewSession: false,
+                isLoadingSession: true,
+                isColdHistoryReplay: true,
+                isCurrentSessionLiveEcho: true,
+                restoredSessionId: null,
+                currentSessionId: SID,
+            }),
+        ).toBe(true);
+    });
+
     it('skips ANY replay while a new session is being born', () => {
         expect(
             shouldSkipHistoryReplay({
@@ -226,6 +255,31 @@ describe('shouldClearHistoryOnInit', () => {
                 currentSessionId: SID,
             }),
         ).toBe(true);
+    });
+
+    it('does NOT clear when local ids are already known (commit-lagging history ref reads 0)', () => {
+        expect(
+            shouldClearHistoryOnInit({
+                isLoadingSession: false,
+                historyLength: 0,
+                knownMessageCount: 1,
+                restoredSessionId: null,
+                currentSessionId: SID,
+            }),
+        ).toBe(false);
+    });
+
+    it('does NOT clear while an optimistic user bubble is still pending', () => {
+        expect(
+            shouldClearHistoryOnInit({
+                isLoadingSession: false,
+                historyLength: 0,
+                knownMessageCount: 0,
+                hasPendingLocalUserEcho: true,
+                restoredSessionId: null,
+                currentSessionId: SID,
+            }),
+        ).toBe(false);
     });
 });
 

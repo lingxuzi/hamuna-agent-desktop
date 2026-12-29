@@ -41,7 +41,15 @@ import type { AskUserQuestionRequest, AskUserQuestion } from '../../shared/types
 import type { ExitPlanModeRequest, EnterPlanModeRequest, ExitPlanModeAllowedPrompt } from '../../shared/types/planMode';
 import { CUSTOM_EVENTS, isPendingSessionId } from '../../shared/constants';
 import { TabContext, TabApiContext, TabActiveContext, type AdoptMigratedSessionOptions, type LoadOlderMessagesOptions, type SessionState, type SystemNotice, type TabContextValue, type TabApiContextValue } from './TabContext';
-import { appendUniqueMessageById, upsertMessageById, updateMessageById, shouldAcceptLiveTurnEvent, shouldSkipHistoryReplay, shouldClearHistoryOnInit } from './sessionRestoreGuards';
+import { upsertMessageById, updateMessageById, shouldAcceptLiveTurnEvent, shouldSkipHistoryReplay, shouldClearHistoryOnInit } from './sessionRestoreGuards';
+import {
+    appendOrReplaceAuthoritativeUserMessage,
+    createLocalUserEchoId,
+    findPendingLocalEchoForUserMessage,
+    mergeLoadedHistoryWithPendingLocalEchoes,
+    removeLocalUserEchoRow,
+    type PendingLocalUserEcho,
+} from './optimisticUserEcho';
 import {
     classifySessionActivity,
     decideSystemInitSessionId,
@@ -820,6 +828,10 @@ export default function TabProvider({
     // Ref for stop timeout cleanup
     const stopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const seenIdsRef = useRef<Set<string>>(new Set());
+    // Local optimistic user bubbles owned by this renderer until the server row
+    // (live echo / queue:started / REST page) reconciles them. See
+    // optimisticUserEcho.ts for why the bubble cannot depend on the SSE echo.
+    const pendingLocalUserEchoesRef = useRef<Map<string, PendingLocalUserEcho>>(new Map());
     // Flag to skip message-replay after user clicks "new session"
     const isNewSessionRef = useRef(false);
     // resetSession's real id may arrive after sendMessage clears isNewSessionRef.
@@ -903,6 +915,8 @@ export default function TabProvider({
     // to locate the sidecar port for the /chat/reset call.
     const clearSessionUiState = useCallback(() => {
         setHistoryMessages([]);
+        historyMessagesRef.current = [];
+        pendingLocalUserEchoesRef.current.clear();
         resetPaginationState();
         setStreamingMessage(null);
         liveContextUsageSessionIdRef.current = null;
@@ -1601,8 +1615,15 @@ export default function TabProvider({
                     historyLength: historyMessagesRef.current.length,
                     restoredSessionId: restoredSessionIdRef.current,
                     currentSessionId: currentSessionIdRef.current,
+                    knownMessageCount: seenIdsRef.current.size,
+                    hasPendingLocalUserEcho: pendingLocalUserEchoesRef.current.size > 0,
                 })) {
                     seenIdsRef.current.clear();
+                    historyMessagesRef.current = [];
+                    // The clear is "first-ever chat:init on an empty tab": any
+                    // optimistic bubble still on screen belongs to this empty tab
+                    // and would otherwise linger under a cleared history.
+                    pendingLocalUserEchoesRef.current.clear();
                     setHistoryMessages([]);
                     resetPaginationState();
                     setStreamingMessage(null);
@@ -1727,7 +1748,17 @@ export default function TabProvider({
                     metadata: msg.metadata,
                     ...getAssistantTurnMetrics(msg),
                 };
-                setHistoryMessages(prev => appendUniqueMessageById(prev, replayMessage));
+                // Reconcile the optimistic bubble this renderer drew at send time:
+                // the authoritative server row replaces it in place (same slot,
+                // server id) so the bubble never duplicates or jumps.
+                const matchedLocalEcho = findPendingLocalEchoForUserMessage(pendingLocalUserEchoesRef.current, replayMessage);
+                if (matchedLocalEcho) {
+                    matchedLocalEcho.authoritativeId = replayMessage.id;
+                    matchedLocalEcho.message = replayMessage;
+                }
+                setHistoryMessages(prev =>
+                    appendOrReplaceAuthoritativeUserMessage(prev, matchedLocalEcho?.tempId ?? null, replayMessage),
+                );
                 break;
             }
 
@@ -3330,6 +3361,11 @@ export default function TabProvider({
                                 timestamp: new Date(payload.userMessage!.timestamp),
                                 attachments: attachments && attachments.length > 0 ? attachments : undefined,
                             };
+                            const matchedLocalEcho = findPendingLocalEchoForUserMessage(pendingLocalUserEchoesRef.current, userMsg);
+                            if (matchedLocalEcho) {
+                                matchedLocalEcho.authoritativeId = userMsg.id;
+                                matchedLocalEcho.message = userMsg;
+                            }
 
                             if (payload.midTurnBreak && isStreamingRef.current) {
                                 // Mid-turn break: AI consumed the injected message and started new content.
@@ -3343,9 +3379,18 @@ export default function TabProvider({
                                 flushPendingTextNow();
                                 rawSetStreamingMessage(prev => {
                                     if (prev) {
-                                        setHistoryMessages(prevHistory => [...prevHistory, prev, userMsg]);
+                                        setHistoryMessages(prevHistory => {
+                                            const base = matchedLocalEcho
+                                                ? removeLocalUserEchoRow(prevHistory, matchedLocalEcho.tempId)
+                                                : prevHistory;
+                                            return [...base, prev, userMsg];
+                                        });
                                     } else {
-                                        setHistoryMessages(prevHistory => [...prevHistory, userMsg]);
+                                        setHistoryMessages(prevHistory => appendOrReplaceAuthoritativeUserMessage(
+                                            prevHistory,
+                                            matchedLocalEcho?.tempId ?? null,
+                                            userMsg,
+                                        ));
                                     }
                                     streamingMessageRef.current = null;
                                     return null;
@@ -3364,7 +3409,11 @@ export default function TabProvider({
                                 adoptedStreamRef.current = false;
                             } else {
                                 // Normal turn start: render immediately
-                                setHistoryMessages(prev => [...prev, userMsg]);
+                                setHistoryMessages(prev => appendOrReplaceAuthoritativeUserMessage(
+                                    prev,
+                                    matchedLocalEcho?.tempId ?? null,
+                                    userMsg,
+                                ));
                             }
                         }
                     }
@@ -3851,6 +3900,34 @@ export default function TabProvider({
             }]);
         }
 
+        // Renderer-owned optimistic user bubble. The bubble must not depend on
+        // the one-shot SSE `chat:message-replay` live echo (fire-and-forget, no
+        // ack/retry/replay cache): if that event is lost or skipped, the user
+        // message vanished from the UI while the sidecar answered it. Draw the
+        // row now; the authoritative server row (live echo / queue:started /
+        // REST page) replaces it in place via optimisticUserEcho reconciliation.
+        // Only for the direct-send path — a queued send is represented by the
+        // queue pill until `queue:started` inserts the bubble.
+        const localEchoId = !localQueueId ? createLocalUserEchoId(crypto.randomUUID()) : null;
+        if (localEchoId) {
+            const optimisticMessage: Message = {
+                id: localEchoId,
+                role: 'user',
+                content: trimmed,
+                timestamp: new Date(),
+                attachments: hasImages
+                    ? pendingAttachmentsRef.current?.map(att => ({ ...att }))
+                    : undefined,
+            };
+            pendingLocalUserEchoesRef.current.set(localEchoId, {
+                tempId: localEchoId,
+                text: trimmed,
+                authoritativeId: null,
+                message: optimisticMessage,
+            });
+            setHistoryMessages(prev => [...prev, optimisticMessage]);
+        }
+
         // Fire-and-forget: send to backend without blocking the UI.
         // The HTTP response may be delayed by provider changes or session startup,
         // but the input should clear immediately for a responsive experience.
@@ -3899,6 +3976,16 @@ export default function TabProvider({
 
                 if (response.queued && response.queueId) {
                     pendingAttachmentsRef.current = null;
+                    // Queued send: the bubble is owned by `queue:started`, not by
+                    // the optimistic row. Drop it (unless `queue:started` already
+                    // reconciled it in place, in which case it is authoritative).
+                    if (localEchoId) {
+                        const entry = pendingLocalUserEchoesRef.current.get(localEchoId);
+                        if (entry && entry.authoritativeId === null) {
+                            pendingLocalUserEchoesRef.current.delete(localEchoId);
+                            setHistoryMessages(prev => removeLocalUserEchoRow(prev, localEchoId));
+                        }
+                    }
                     const realQueueId = response.queueId;
                     if (startedQueueIdsRef.current.has(realQueueId)) {
                         // Already started (mid-turn injection) — clean up optimistic entry
@@ -3959,6 +4046,10 @@ export default function TabProvider({
                 if (localQueueId) {
                     setQueuedMessages(prev => prev.filter(q => q.queueId !== localQueueId));
                 }
+                if (localEchoId) {
+                    pendingLocalUserEchoesRef.current.delete(localEchoId);
+                    setHistoryMessages(prev => removeLocalUserEchoRow(prev, localEchoId));
+                }
                 setAgentError(response.error ?? appText('tabProvider.sendFailed'));
                 pendingAttachmentsRef.current = null;
             }
@@ -3966,6 +4057,10 @@ export default function TabProvider({
             console.error(`[TabProvider ${tabId}] Send message failed:`, error);
             if (localQueueId) {
                 setQueuedMessages(prev => prev.filter(q => q.queueId !== localQueueId));
+            }
+            if (localEchoId) {
+                pendingLocalUserEchoesRef.current.delete(localEchoId);
+                setHistoryMessages(prev => removeLocalUserEchoRow(prev, localEchoId));
             }
             const msg = error instanceof Error ? error.message : appText('tabProvider.networkError');
             setAgentError(msg === 'Failed to fetch' ? appText('tabProvider.networkDisconnected') : msg);
@@ -4253,6 +4348,21 @@ export default function TabProvider({
             // transcript) and push it via `chat:session-title-changed`. The
             // frontend no longer reconstructs rounds here.
 
+            // Rebase optimistic user bubbles onto the REST page. A page that
+            // already contains the send absorbs it; a same-session reload
+            // (pending→real birth, fence resync) keeps an unmatched bubble so it
+            // survives a GET that raced the sidecar's append; a real session
+            // switch drops them with the old page.
+            const keepUnmatchedLocalEchoes = options?.skipSessionSwitch === true
+                || isPendingSessionId(options?.previousSessionId ?? '');
+            const mergedLocalEchoes = mergeLoadedHistoryWithPendingLocalEchoes(
+                loadedMessages,
+                pendingLocalUserEchoesRef.current,
+                keepUnmatchedLocalEchoes,
+            );
+            pendingLocalUserEchoesRef.current = mergedLocalEchoes.remainingPending;
+            const restoredMessages = mergedLocalEchoes.messages;
+
             // Clear current state and load new messages
             seenIdsRef.current.clear();
             setAgentPlanTodos(null);
@@ -4274,9 +4384,9 @@ export default function TabProvider({
             hasMoreBeforeRef.current = response.session.hasMoreBefore ?? false;
             loadingOlderRef.current = false;
             // Preload seen IDs so SSE replays / cron sync don't re-append them.
-            for (const m of loadedMessages) seenIdsRef.current.add(m.id);
-            historyMessagesRef.current = loadedMessages;
-            setHistoryMessages(loadedMessages);
+            for (const m of restoredMessages) seenIdsRef.current.add(m.id);
+            historyMessagesRef.current = restoredMessages;
+            setHistoryMessages(restoredMessages);
             // History is now authoritatively restored from disk for this session.
             // Mark it (and drop the load guard) in this order so SSE chat:init /
             // message-replay firing the instant the guard drops still treat REST as
