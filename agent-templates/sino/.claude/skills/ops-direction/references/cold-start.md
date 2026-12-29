@@ -84,9 +84,9 @@
 
 - 8 项决策：给谁看（人群画像：年龄 / 痛点 / 兴趣 / 目标）/ 提供什么价值 / 差异化标签 / 内容支柱 / 目标与阶段 / 变现与产品 / 节奏与产能约束 / 平台与形式倾向（前 3 项按固定句式拼成 `--positioning`，给谁看写 `--audience`）；
 - **逐平台内容形式倾向 grilling**（一次只问一个平台）：
-  - 抖音 / 快手 / 视频号 / B 站：只做视频，问 `video_aigc` / `video_clip` / `video_oral` 各占多少、为什么；
-  - 小红书 / 公众号：只做 `image_text`，确认默认、问有没有必须改形态的真实约束；
-  - 知乎：`text_only` 还是 `image_text`，各自多少。
+  - 抖音 / 快手 / 视频号 / B 站：只做视频，用大白话问三种视频各占多少、为什么（选项写法见 `CLAUDE.md`「向用户确认」：不许把 `video_aigc` / `video_clip` / `video_oral` 这些 slug 念给用户）：「AI 直接做画面」（按秒花积分）/「动画讲清一件事」（不花积分）/「有人出镜讲」（自己有真人视频不花积分，没有要 AI 生成出镜视频、按秒花积分）；
+  - 小红书 / 公众号：只做图文，确认默认、问有没有必须改形态的真实约束；
+  - 知乎：纯文字还是图文，各自多少。
 - **逐平台体裁偏好 grilling（G183，与上面的形式倾向分开问，一次只问一个平台）**：体裁（`contentType`，如口播讲解、测评对比、避坑清单）是这个平台观众爱看的**内容类型**；形式（`form`）是生产通道（`video_oral` / `video_aigc` / `image_text` 等，决定花不花钱）；栏目（`pillar`）是长期系列名 —— 三者不要混。结合该平台受众与赛道给出 2–4 个推荐体裁组合让用户选（推荐项标「推荐」），选定 **1–4 个有序 slug**（越靠前越主做）。
   合法 slug 词表（只准用这 10 个）：`oral_explainer`（口播讲解）/ `review_compare`（测评对比）/ `avoid_pitfalls`（避坑清单）/ `tutorial`（干货教程）/ `news_explainer`（热点解读）/ `drama_skit`（剧情短剧）/ `product_seeding`（种草带货）/ `list_roundup`（盘点合集）/ `vlog_story`（日常纪实）/ `qa_opinion`（观点问答）。
 - frontier 为空时一次写齐五字段（`--positioning` / `--audience` / `--pillar` / `--goal` / `--cadence`）+ **`--content-types <slug1> --content-types <slug2>`（或逗号分隔，store 对 `active` 缺 `contentTypes` 直接拒）** + `--status active`，并把内容形式倾向写回 `03-USER.md` 的「各平台内容形式倾向」（体裁偏好唯一权威是台账 `direction.contentTypes`，不在 `03-USER.md` 另立第二份）。

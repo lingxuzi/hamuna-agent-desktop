@@ -23,7 +23,7 @@
 | `text_only` | 不调生成，直接写 | 长文 |
 | `video_aigc` | **媒体中心视频（§三）** | 逐镜生成 → `hamuna media concat` 拼接 |
 | `video_clip` | **huashu-art-motion（§0.1）** | 一次出成片。**有真实素材就满幅用素材，没有就纯代码渲染** |
-| `video_oral` | **wallstreet-explainer 真人口播模式（§0.4）** | 口播视频（`ops/materials/` 真人素材，没有就用媒体中心生成）+ 口播稿 → 画布渲染成片 |
+| `video_oral` | **wallstreet-explainer 真人口播模式（§0.4）** | 口播视频（`ops/materials/` 真人素材不花积分，没有就用媒体中心生成、按秒扣积分）+ 口播稿 → 画布渲染成片 |
 
 视频的商业性判据落在**题材**上，不落在「哪条通道顺手」上：
 
@@ -192,7 +192,7 @@ huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角�
 |---|---|---|
 | 媒体中心（video-canvas） | App 的 设置 → 生成通道 已连接 | 商业内容的全部图片与视频（含 `image_text` / `video_aigc`）；`video_oral` 的口播视频（有真人口播视频时不用） |
 | huashu-art-motion（随 App 带的 skill） | `$HOME/.hamuna/skills/huashu-art-motion/SKILL.md` 存在，且 `$MEDIA_PYTHON` 非空 | 非商业内容的 `video_clip` |
-| wallstreet-explainer（随模板带的 skill） | `.claude/skills/wallstreet-explainer/SKILL.md` 存在，`$MEDIA_PYTHON` / `$MEDIA_RUNTIME_HOME` 非空，`scripts/local.json::fonts_dir` 有字体 | 非商业的口播讲解 `video_oral`（渲染本地零积分） |
+| wallstreet-explainer（随模板带的 skill） | `.claude/skills/wallstreet-explainer/SKILL.md` 存在，`$MEDIA_PYTHON` / `$MEDIA_RUNTIME_HOME` 非空，`scripts/local.json::fonts_dir` 有字体 | 非商业的口播讲解 `video_oral`（渲染本地零积分；没有真人素材时口播视频由媒体中心生成，按秒扣积分） |
 
 **媒体中心没连就停，不要换通道。** 报人「video-canvas 未连接，去 设置 → 生成通道 连接」，
 然后停在这一步（无人值守轮次没有人可问：照上文「无人值守」通则处理 —— 停在 `draft`，把卡点写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，不换通道）。会话里装了什么 `mcp__*` 生成工具都不作数 —— 这条流水线的生成一律走

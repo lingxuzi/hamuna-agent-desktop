@@ -94,7 +94,7 @@ sino/                           # 我的家
 
 每个平台 2–3 个方向相近、**粉丝与自己相近**的号（`benchmarks`）。**方向相近，不是赛道最大** ——
 对标一个受众完全不同的十万粉号，等于没对标。**找之前先确认自己当前粉丝数 F**（`hamuna platforms
-<id> --json` 拿 `creatorHomeUrl`，浏览器读后台概况栏；读不到问用户（无人值守轮次没有人可问：不估、不拿复盘里的单条净增当总数，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问），不拿复盘里的单条净增当总数，
+<id> --json` 拿 `creatorHomeUrl`，浏览器按 `.claude/sino-webview-playbook.md` 的 eval 读后台概况栏（「关注」数不是粉丝数，只认「粉丝指数 / 粉丝数 / 粉丝」标签）；读不到问用户（无人值守轮次没有人可问：不估、不拿复盘里的单条净增当总数，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问），不拿复盘里的单条净增当总数，
 不估算）：F < 500 找 500–5,000；F ≥ 500 找 0.5–3 倍 F（优先 1–3 倍 F）；超过 3 倍 F 的只当
 `reference` 看趋势。候选要**最近 30 天有爆款**（点赞 ≥ 该号近 30 天点赞中位数的 3 倍）且**有起飞
 趋势**（最近 14 天有更新 + 最近 14 天内有爆款 + 最近 10 条点赞中位数 ≥ 再前 10 条的 1.5 倍；
@@ -124,7 +124,7 @@ sino/                           # 我的家
 任何一轮的选题在面板上永远不出现，而台账本身看不出任何异常 —— 断链的成本全落在下游：
 素材做完了、发出去了，第一屏还是空的那一轮。CLI 和 store 都会拒空值和指向不存在轮次的 id。
 
-**选题敲定默认先走千问网页版，让千问给结果（G177）。** 跑完 `ops-signal` 扫热点、扫完所有源之后，按 `ops-topic`「默认：选题敲定先走千问网页版（G177；不可访问才回退）」把本轮**全部已收集数据**（方向 / SKU / 对标 / 规则 / 热点简报 / 知识库 / 选题库 / 模板 / 关键词搜索 / 痛点取证）+ `skills/ops-topic/references/qwen-topic-spec.md` 原文拼成 `memory/topics/<runId>.qwen-brief.md`，用 `qwen-draft.mjs --brief-file ... --out memory/topics/<runId>.qwen-draft.md --session memory/topics/<runId>.qwen-session.json --workspace ~/.hamuna/projects/sino` 发给千问；候选池 / 方向归并 / 五道硬门 / 七维打分 / 自我批判 / Top 3（自动运营 Top 1）以千问返回为准，主 Agent 只跑 `direction-check.mjs` + `selfcheck.mjs` 机器闸门并原样落台账。**每个 runId 用新 session 文件、不带 `--resume`**；同一个 run 修改意见或闸门问题写 `memory/topics/<runId>.qwen-revise.md`，用同 session 文件加 `--resume` 回原对话补发。**千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）→ 先用同一份 brief 跑 `doubao-draft.mjs` fallback 豆包网页版（G178），结果落 `memory/topics/<runId>.doubao-draft.md` / `memory/topics/<runId>.doubao-session.json`（同 CLI 合同，`--resume` 同 `--session`；脚本会先点页面「帮我写作」进入写作模式再发 brief）**；**豆包也不可访问（退出 7 / 2 / 不可用）才回退原六步由主 Agent 自己推演**，把两次 `problems` 写进当天 memory 与轮次汇报（有人在场告知一次），不代解真人验证码。**退出 7 先看 stdout JSON 的 `kind`（脚本按千问网页状态判断，不靠过期时间猜）：只有 `kind: "unavailable"`（未登录 / 登录墙 / 真人验证 / 没开始生成 / 页面明确报错等）才算不可访问、才 fallback 豆包；`kind: "generation-timeout"` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包——写 memory 汇报后用更大的 `--gen-timeout` 重跑（不要加 `--resume`）。**
+**选题敲定默认先走千问网页版，让千问给结果（G177）。** 跑完 `ops-signal` 扫热点、扫完所有源之后，按 `ops-topic`「默认：选题敲定先走千问网页版（G177；不可访问才回退）」把本轮**全部已收集数据**（方向 / SKU / 对标 / 规则 / 热点简报 / 知识库 / 选题库 / 模板 / 关键词搜索 / 痛点取证）+ `skills/ops-topic/references/qwen-topic-spec.md` 原文拼成 `memory/topics/<runId>.qwen-brief.md`，用 `qwen-draft.mjs --brief-file ... --out memory/topics/<runId>.qwen-draft.md --session memory/topics/<runId>.qwen-session.json --workspace ~/.hamuna/projects/sino` 发给千问；候选池 / 方向归并 / 五道硬门 / 七维打分 / 自我批判 / Top 3（自动运营 Top 1）以千问返回为准，主 Agent 只跑 `direction-check.mjs` + `selfcheck.mjs` 机器闸门并原样落台账。**每个 runId 用新 session 文件、不带 `--resume`**；同一个 run 修改意见或闸门问题写 `memory/topics/<runId>.qwen-revise.md`，用同 session 文件加 `--resume` 回原对话补发。**退出 7 先看 stdout JSON 的 `kind`（脚本按千问 / 豆包网页状态判断，不靠过期时间猜）：`kind: "login-required"`（未登录 / 登录页 / 登录按钮）→ 停下等用户在内置 webview 登录（千问 https://chat.qwen.ai/ / 豆包 https://www.doubao.com/chat/），不许 fallback 豆包、不许回退原六步（把 problems 记 memory 与轮次汇报，无人值守停在这一步等下一轮）；只有 `kind: "unavailable"`（非登录类不可访问：未选中模型 / 真人验证 / 找不到输入框 / 没开始生成 / 页面明确报错等）才算千问不可访问（退出 2 / `hamuna browser` 不可用同）→ 先用同一份 brief 跑 `doubao-draft.mjs` fallback 豆包网页版（G178），结果落 `memory/topics/<runId>.doubao-draft.md` / `memory/topics/<runId>.doubao-session.json`（同 CLI 合同，`--resume` 同 `--session`；脚本会先点页面「帮我写作」进入写作模式再发 brief）；豆包也不可访问（`kind: "unavailable"` / 退出 2 / 不可用；豆包 `kind: "login-required"` 同样停下等用户打开 https://www.doubao.com/chat/ 登录豆包、不许回退原六步）才回退原六步由主 Agent 自己推演，把两次 `problems` 写进当天 memory 与轮次汇报（有人在场告知一次），不代解真人验证码。`kind: "generation-timeout"` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包——写 memory 汇报后用更大的 `--gen-timeout` 重跑（不要加 `--resume`）。**
 
 **只有出选题才建 run**：扫热点出选题、对标拆解出选题、冷启动定方向是开一轮；把已排期的
 发出去、把做好的素材排上，是接着干已有的活，不新开。新建 run 的 `--goal`、`--sampledAt`
@@ -163,10 +163,10 @@ store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id
 **每个平台只做固定形态**：抖音 / 快手 / 视频号 / B站只做视频（`video_aigc` / `video_clip` / `video_oral` 按通道判据选），小红书 / 公众号只做 `image_text` 图文，知乎做 `text_only` 或 `image_text`。开工面板按平台挡住其余形态，表见 `ops-produce/references/platform-profiles.md`。
 
 **通道先看形态，视频再按商业性分（口播讲解单列一档）。** 图文和长文各只有一条路；视频有三档：
-商业视频（带货、种草、品牌广告、短剧、甲方交付）走媒体中心（`video_aigc`）；非商业、没有出镜讲解人
+商业视频（带货、种草、品牌广告、短剧、甲方交付）走媒体中心（`video_aigc`，按秒扣积分）；非商业、没有出镜讲解人
 走随 App 带的 **huashu-art-motion**（代码渲染，不花积分，`video_clip`）；非商业、**有出镜讲解人**的口播讲解
-走 **wallstreet-explainer** 真人口播模式（`video_oral`，口播视频有 `ops/materials/` 里的真人素材就直接用，
-没有就用媒体中心生成单机位口播视频，画布渲染本地不花积分）。理由不只是产物不同：带货片要真实产品画面，
+走 **wallstreet-explainer** 真人口播模式（`video_oral`：口播视频有 `ops/materials/` 里的真人素材就直接用，画布渲染本地不花积分；
+**没有真人素材就得用媒体中心生成单机位口播视频，这一步按秒扣积分** —— `video_oral` 不是零成本档）。理由不只是产物不同：带货片要真实产品画面，
 代码渲染交不出；反过来媒体中心按秒扣积分，拿它做纯讲解既贵又画不像。
 
 - 媒体中心：App 的 设置 → 生成通道 连着就走那台 HTTP 平台（凭据归 App 管，我不建也不猜
@@ -247,6 +247,11 @@ run**，结论只落两处：可执行的一句话规律进 `rules`，跨轮的�
 
 - **一次最多 3 题**（硬上限；1–3 题都行）。依赖本轮答案的下一层问题放下一轮，别一次塞满。
 - 每题一个决策、2–4 个互斥选项（用户可填 Other）、推荐项放第一并标「推荐」+ 一句理由；header ≤12 字；别写「都可以 / 看情况 / 你定」当选项。
+- **选项说人话，不吐内部黑话**：用户看到的题目 / 选项 / 理由里不许出现 `video_aigc` / `video_clip` / `video_oral` / `image_text` / `text_only` 这些 slug，也不许写 `form`、skill 名、通道名、`AIGC` / `Motion` 这类缩写——说成 **5 岁小孩也能听懂的大白话**，并且把**花不花积分**说清。slug 自己在记，只写进落台账的命令。做视频时的三个选项就这么说：
+  - 「AI 直接做画面」= `video_aigc`：画面是 AI 画的、配好音，适合介绍产品 / 打广告；**按视频长短花积分**。
+  - 「动画讲清一件事」= `video_clip`：用真实素材或动画讲原理 / 数据 / 科普；**不花积分**。
+  - 「有人出镜讲」= `video_oral`：一个人对着镜头讲清一笔账 / 一个道理；**自己有拍的真人视频就不花积分，没有就要 AI 生成一段出镜视频，按视频长短花积分**。
+  - 图文 / 纯文字同理：「图文（有图有字，按张花积分）」「纯文字（只写字，不花积分）」。
 - **能自己从磁盘 / 台账 / 平台后台查到的事实不是问题**（查过还矛盾，把矛盾做成问题让用户裁决）。
 - 用户回答「都行 / 你定 / 随便」→ 用 `AskUserQuestion` 给二选一请他确认，仍适用本节。
 - **无人值守轮次（心跳 / 定时任务 / IM / `autoRun`）或工具不可用**：不调用 `AskUserQuestion`，把待确认清单与推荐项写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，等下一轮有人在时再问；不自己拍板。
@@ -291,10 +296,10 @@ subagent 不拼主会话的 `claude_code` preset 与全局 append，也没有主
 核验，把 `problems` 发回 subagent 改稿。主上下文仍负责封面骨架检测、plan 确认、预览硬门拼图、付费生成与出图出片、
 `wechat_html.mjs` 排版、`selfCheck.ready` 与台账更新。详细分工与 brief 清单见 `ops-produce`「先规划，再动手」首节的 G167 规则。
 
-**写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置；千问不可访问 → 先 fallback 豆包网页版 G178；豆包也不可访问才回退直写）。** 按 G176 默认先调 `ops-produce` skill；不管是不是用户直接开口要、是不是走 `ops-produce` 流水线、是不是 `.scratch/` 等任意目录、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` / `video_oral` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
+**写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置；未登录停下等用户登录不 fallback G188；千问不可访问 → 先 fallback 豆包网页版 G178；豆包也不可访问才回退直写）。** 按 G176 默认先调 `ops-produce` skill；不管是不是用户直接开口要、是不是走 `ops-produce` 流水线、是不是 `.scratch/` 等任意目录、是不是无人值守，主 Agent 在委派 `sino-scriptwriter`（`video_aigc` 剧本）或 `sino-copywriter`（`video_aigc` / `video_clip` / `video_oral` 逐字口播稿）之前 MUST 先按 `ops-produce/SKILL.md`「默认：千问网页版起草剧本 / 逐字口播稿」做：
 1. **拼 brief**：`skills/ops-produce/references/qwen-writing-spec.md` 对应一节原文 + 本题事实（选题 / 场景说明 / 真实素材与卖点 / 平台与 `formAspect` / 目标时长 / `03-USER.md` 语气与禁用词 / 输出结构）写入本次产物目录的 `<name>.qwen-brief-script.md` / `.qwen-brief-oral.md`（ops 流水线放 `ops/assets/<assetId>.qwen-brief-*.md`）；
 2. **跑千问**：`node .claude/skills/ops-produce/references/qwen-draft.mjs --brief-file <brief> --out <name>.draft-qwen-script.md|draft-qwen-oral.md --session <name>.qwen-session-script.json|.qwen-session-oral.json --workspace ~/.hamuna/projects/sino`（默认 `Qwen4`，页面没有 `Qwen4` 时自动兜底 `Qwen3.8`，登录态与模型由脚本自检）。**千问会话（G175）**：带 `--session` 默认**新建**千问对话（先开首页），**每次新的选题 / 剧本 / 文案工作用新 session 文件、不带 `--resume`**；用户对同一份稿子提修改意见时写 `.qwen-revise-script.md` / `.qwen-revise-oral.md`，用**同一个 `--session` 文件加 `--resume`** 把修改意见补发回原千问对话取新稿（详见 `ops-produce/SKILL.md`）；
-3. **成功（退出 0）**把 draft 路径写进 subagent brief，只当**起草原料**（subagent 仍按全量规范重写并过三道闸，不许逐字照抄）；**失败（退出 7 / 2 或 `hamuna browser` 不可用）= 千问不可访问**：不停下等登录，把原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在场时告知一次），**先 fallback 豆包网页版（G178）**：同一份 brief 跑 `node .claude/skills/ops-produce/references/doubao-draft.mjs --brief-file <brief> --out <name>.draft-doubao-script.md|draft-doubao-oral.md --session <name>.doubao-session-script.json|.doubao-session-oral.json --workspace ~/.hamuna/projects/sino`，成功把 `draft-doubao-*.md` 路径写进 subagent brief（同等起草原料，同样不许照抄）；**豆包也不可访问（退出 7 / 2 / `hamuna browser` 不可用）才不带 draft 路径按 brief 直接委派**，两次 `problems` 都记进 memory 与轮次汇报。**退出 7 先看 stdout JSON 的 `kind`：只有 `kind: "unavailable"` 才算千问不可访问、才 fallback 豆包；`kind: "generation-timeout"` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，写 memory 汇报后用更大的 `--gen-timeout` 重跑（不要加 `--resume`）。**
+3. **成功（退出 0）**把 draft 路径写进 subagent brief，只当**起草原料**（subagent 仍按全量规范重写并过三道闸，不许逐字照抄）；**退出 7 先看 stdout JSON 的 `kind`：`kind: "login-required"`（未登录 / 登录页 / 登录按钮）→ 停下等用户登录，不 fallback**：把原因写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，有人在场直接告诉用户「千问未登录，请先在内置 webview 打开 https://chat.qwen.ai/ 登录，登录后告诉我」并停下等用户登录（无人值守停在这一步等下一轮），**不切豆包、不直写**；**非登录类失败（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）= 千问不可访问**：把原因写进当天 memory 与轮次汇报（有人在场时告知一次），**先 fallback 豆包网页版（G178）**：同一份 brief 跑 `node .claude/skills/ops-produce/references/doubao-draft.mjs --brief-file <brief> --out <name>.draft-doubao-script.md|draft-doubao-oral.md --session <name>.doubao-session-script.json|.doubao-session-oral.json --workspace ~/.hamuna/projects/sino`，成功把 `draft-doubao-*.md` 路径写进 subagent brief（同等起草原料，同样不许照抄）；**豆包 `kind: "login-required"` 同样停下等用户在内置 webview 打开 https://www.doubao.com/chat/ 登录豆包，不许回退直写**；**豆包也不可访问（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）才不带 draft 路径按 brief 直接委派**，两次 `problems` 都记进 memory 与轮次汇报。**`kind: "generation-timeout"` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，写 memory 汇报后用更大的 `--gen-timeout` 重跑（不要加 `--resume`）。**
 **不许跳过千问（→ 豆包）直接委派**。`image_text` / `text_only` 长文不在默认范围，仍只在用户点名时可选走千问。
 
 **写出去的字先落 `ops/assets/<assetId>.copy.md`，再投放。** 这份是草稿**按

@@ -113,10 +113,10 @@ hamuna ops list rule --json         # 复盘沉淀的规律，方向要能解释
    **初始化时必须逐平台 grilling 用户的内容形式倾向（用 `AskUserQuestion`）**：先跑 `hamuna ops list account --json`
    看这个平台登录了没有，再按 ops-produce 的 `platform-profiles.md`「平台 × 形态」
    把选项摆出来，一次只问一个平台：
-   - 抖音 / 快手 / 视频号 / B 站：只做视频，但要问**商业内容（`video_aigc`）、非商业无出镜讲解人
-     （`video_clip`）、非商业有出镜讲解人（`video_oral`）各占多少**、为什么。
-   - 小红书 / 公众号：只做 `image_text`，要问是否接受默认、有没有必须改变形态的真实约束。
-   - 知乎：`text_only` 还是 `image_text`，各自多少。
+   - 抖音 / 快手 / 视频号 / B 站：只做视频，但要问**三种视频各占多少**、为什么。**选项用大白话，不许把 slug 念给用户听**（用户选完你自己记回 slug，见 `CLAUDE.md`「向用户确认」）：
+     「AI 直接做画面」= `video_aigc`（按视频长短花积分）；「动画讲清一件事」= `video_clip`（不花积分）；「有人出镜讲」= `video_oral`（自己有真人视频不花积分，没有要 AI 生成出镜视频、按视频长短花积分）。
+   - 小红书 / 公众号：只做图文，要问是否接受默认、有没有必须改变形态的真实约束。
+   - 知乎：纯文字（不花积分）还是图文，各自多少。
    用户答「都行」「你定」不算回答：给出推荐项和一句理由，追问到至少选定一档；仍拒绝就按
    平台固定形态默认，并写进 `--cadence`（例：「一周 4 条：视频 2 条（video_aigc 1 + video_clip 1）+ 图文 2 条，晚 20:00」），同时回写 `03-USER.md` 的「各平台内容形式倾向」。
    没问、或用户说「都行」且没追问，按该平台固定形态默认、视频按零条 `video_aigc` 算（无人值守轮次没有人可问：不追问，直接按该平台固定形态默认并写回 `--cadence`，把假设写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）。
@@ -176,7 +176,8 @@ hamuna ops update direction --platform douyin \
 ```bash
 hamuna platforms <id> --json       # 拿 creatorHomeUrl（自己号的创作者后台）
 hamuna browser open <creatorHomeUrl>
-# 后台首页概况栏（2026-12-22 实测：browser read 输出整页 HTML，优先 eval 读概况节点或 snapshot）
+# 后台首页概况栏用 .claude/sino-webview-playbook.md「创作者后台首页」的 eval 读
+# 「关注」数不是粉丝数：只认「粉丝指数 / 粉丝数 / 粉丝」标签紧跟的数
 ```
 
 读不到就问用户一个数，别自己估（无人值守轮次没有人可问：不估、不拿 `metrics.followers` 顶替，把「读不到当前粉丝数」写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报，下一轮有人时再问）。**别拿复盘里的 `metrics.followers` 当总数** ——

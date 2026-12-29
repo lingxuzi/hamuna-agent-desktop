@@ -62,9 +62,12 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · 冷启动形态倾向 | `ops-direction` / `chat.json` / `03-USER.md` | **G53** 初始化没按平台逐项确认内容形式倾向（`video_aigc` vs `video_clip`、`text_only` vs `image_text`）；派工文案第 4 步仍写「规模更大的对标账号」，与 G52 冲突 | ✅ 已闭合（2026-12-19，初始化逐平台 grilling + 落 `--cadence` / `03-USER.md` + 契约与 dom 测试） |
 | 横切 · 文案去 AI 味 | `ops-produce/references/ai-flavor-gate.md` | **G54** 去 AI 味只有写后词表 / shuorenhua，缺写前防假经历、陌生人开头验收、人话保真与自审简报（参考 SuperC-Skill） | ✅ 已闭合（2026-12-19，四点并入去 AI 味门 + ops-produce 流程 + 契约测试） |
 | 横切 · WebView 操作流程 | `agent-templates/sino/.claude/sino-webview-playbook.md` / `ops-*` / `src/cli/hamuna.ts` | **G156** 运营 webview 流程散落、选择器漂移、`browser search` 未被强制 | ✅ 已闭合（2026-12-22，playbook + 文档 + 回归测试；5 个平台未登录待补测） |
+| 横切 · 抖音粉丝数读数 | `.claude/sino-webview-playbook.md` / `ops-direction` / `ops-benchmark` / `src/cli/hamuna.ts` | **G187** 读创作者后台概况栏把「关注」数（45）当成了「粉丝」数（9）：playbook 的 eval 正则 `粉丝[^\d]*` 会跨行 / 跨标签抢第一个数字，四处指引只让 Agent 肉眼读整页，`parseDouyinStats` 兜底 `45 粉丝指数` 也会把关注读成粉丝 | ✅ 已闭合（2026-12-30，playbook eval 改按标签行配对 + 5 处文档加「关注」数不是粉丝数 + `parseDouyinStats` 收紧边界 + 单测 / 契约断言绿；真跑未验） |
+| 横切 · 千问 / 豆包未登录 | `draft-common.mjs` / `qwen-draft.mjs` / `doubao-draft.mjs` / `ops-topic` / `ops-produce` / `CLAUDE.md` / `05-OPS.md` | **G188** 千问 / 豆包未登录（登录页 / 登录按钮）被归进 `kind: unavailable`，文档据此自动 fallback 豆包 / 回退直写，没停下等用户登录 | ✅ 已闭合（2026-12-30，新增 `kind: login-required` + 登录分支改抛 BlockError + 6 处文档写死「停下等用户登录、不许 fallback」+ 单测 / 契约断言绿；真机登录页未验） |
 | 横切 · 去 AI 味门触发 | `ops-produce/SKILL.md` | **G55** 去 AI 味门只在图文 / 纯文字分支显式挂，视频两条分支只写合规关；旁白落 `script.md` 与 `copy.md` 口径不一致，无任何工具校验 | ✅ 已闭合（2026-12-19，视频分支补过质量闸 + 旁白统一落 `copy.md` `## 口播` + 契约测试；运行时硬闸未做） |
 | 横切 · 选题连载与规则瘦身 | `ops-topic` / `ops-review` | **G56** 选题没有「发完能不能留住新粉」的连载挂钩检查；复盘只增规则不瘦身，重复 / 被推翻 / 过期规则会堆成噪音（参考 SuperC-Skill 漏斗 4 与定期瘦身） | ✅ 已闭合（2026-12-19，五道硬门含连载挂钩 + 复盘每 5–10 条瘦身提案 + 契约测试；安全阀待人点头） |
 | 横切 · 选题→内容→发布 SOP 自相矛盾 | `ops-schedule` / `ops-produce` / `ops-publish` / `ops-topic` / `05-OPS.md` | **G57** 全链只读审计发现 15 条 SOP 互相打架：排期形态表过期、`image_only` 死形态、公众号分支挂错形态、发布步骤只覆盖抖音、视频画幅门禁与 schema 冲突、图文先出图后过 AI 门、无人值守预览硬门卡死、步骤引用错位、选题旧门数、未来排期无人值守发不成立、发布文案口径与 copy 追加时机冲突、数量词与公众号分支重复 | ✅ G57（2026-12-19，15 条逐条 AskUserQuestion 定案并回写） |
+| 横切 · 跟用户说人话 + 口播花积分口径 | `CLAUDE.md` / `02-SOUL.md` / `ops-direction` / `ops-produce` | **G186** AskUserQuestion 把 `video_aigc` / `video_clip` / `video_oral` 这些 slug 念给用户听；多处把 `video_oral` 写成不花积分（实际没有真人素材要媒体中心生成口播视频、按秒扣积分） | ✅ 已闭合（2026-12-30，形态选项改大白话 + 全链订正积分口径 + 契约断言；真跑未验） |
 | 横切 · 选题内容质量 | `ops-topic` / `ops-produce` / `ops-topic/references` / `CLAUDE.md` / `05-OPS.md` | **G158** 选题不回答「这个选题解决了我什么问题」；候选 `method` 与读者问题不入 `--note`；题目太大；内容容易写成通用稿，缺具体场景 / 真实细节 / 有立场的观点、每段好奇·质疑·共鸣点、结尾可讨论缺口 | ✅ 已闭合（2026-12-23，需求门 + 题够不够小 + 内容写法硬要求 + produce / AI 味门交接 + 契约测试） |
 | 横切 · 选题输入与评论边界 | `ops-topic` / `candidate-batch.md` / `CLAUDE.md` / `05-OPS.md` / `ops-review` / `ops-benchmark*` / `ConfigProvider` / `kb-tool` | **G159** `kb_query` 未接入选题且 Sino 工作区默认没开 `kb` MCP；缺 `kb_save` 沉淀通路；候选池 5–10 条缺落盘与字段；方法证据边界未钉死；评论一刀切禁进选题与公开评论可作需求证据冲突 | ✅ 已闭合（2026-12-23，kb preset + Sino 启用/迁移 + `kb_save` + backlog 5–10 字段 + 五方法边界 + 评论受控开放；单测 / 组件 / 契约断言绿，真跑未验） |
 | 横切 · 选题口径 | `ops-topic` / `ops-review` / `ops-produce` / `ops-publish` / `ops-benchmark-analysis` / `05-OPS.md` / `CLAUDE.md` | **G58** 选题仍把评论当输入（对标评论的「需求线索」进候选、自己评论被写成「点题进选题」）；需求门写死「证据不取自目标发布平台」；标题归属模糊（`ops-topic` 定标题 vs `ops-produce` 出内容前同定标题+文案，两处口径打架） | ✅ 已闭合（2026-12-19，三条裁决落文档 + 契约断言：评论不进选题 / 平台内外皆可取证 / topic 定标题、produce 定文案）；⚠️ 「评论不进选题」一半被 G159（2026-12-23）推翻：对标 / 公开公开评论可作获客线索或需求证据 / `comment_demand_insight` 候选，自己作品评论仍只复盘 |
@@ -6369,3 +6372,44 @@ video-canvas 的四处静默失败点不许被写松、
 - **接进出片流程（下次生成调用得到）**：`wallstreet-explainer/SKILL.md` 动手前先读改成首读 `paired-examples.md`（加 `text-effects.md`）、「读哪份」表加两行并扩 motion / grammar 描述、站 2 导演表「手法」列写候选与理由、站 6 加 `review.md` 检查项；`ops-produce/references/oral-explainer.md` 第 3 节读单加三份、第 7 步写 `film.js` 前读样例与候选、第 8 步自检加 `review.md` 项、§四闸门表站 2/站 6 同步；`ops-produce/SKILL.md` `video_oral` 第 5 步同步引用；`VERSION` bump `2.7.2-hamuna.2`，`CHANGELOG.md` 置顶记录。模板同步按 `.hamuna-template.json` 自动收敛 `.claude/skills/**`，无需改 App（不要手改 `src-tauri/resources/agent-templates/`）。
 **落点**：`agent-templates/sino/.claude/skills/wallstreet-explainer/{references/{motion.md,grammar.md,audio.md,review.md,text-effects.md,paired-examples.md},SKILL.md,VERSION,CHANGELOG.md}`、`agent-templates/sino/.claude/skills/ops-produce/references/oral-explainer.md`、`agent-templates/sino/.claude/skills/ops-produce/SKILL.md`、`docs/sino-pipeline-gaps.md`。
 **测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（451/453 通过；剩 2 条为既有 `baoyu-infographic` 缺方法论来源，与本条无关）。下次真实出一条 `video_oral` 成片未验。
+
+### G186 · 跟用户说人话（形态选项不用 slug）+ `video_oral` 不是零成本档 ✅ 已闭合（2026-12-30，契约断言绿，真跑未验）
+
+**缺口**：冷启动 / 方向 grilling 用 `AskUserQuestion` 问形态配比时，选项直接把 `video_aigc` / `video_clip` / `video_oral` 这些内部 slug 摆给用户；`CLAUDE.md`、`platform-profiles.md`、`pillar-and-cadence.md`、`generation-channels.md`、`ops-produce/SKILL.md`、`oral-explainer.md` 多处写「画布渲染本地不花积分」，读起来像 `video_oral` 零成本——实际上没有 `ops/materials/` 里的真人素材时，口播视频要媒体中心生成、按秒扣积分。
+**用户原话**：「video_oral,video_clip,video_aigc 在agent askuserquestion时换成用户可理解的表达。同时video_oral也不是不花积分，如果不是真实人出镜的话需要媒体中心生成口播视频，需要花积分。Agent与人对话不要说术语，以5岁小孩能理解的方式和用户交流」。
+**做法**：
+- `CLAUDE.md`「向用户确认」加硬规则：选项里不出现 slug / `form` / 通道名 / skill 名 / `AIGC` / `Motion`，说成 5 岁小孩能懂的大白话并带花不花积分；视频三选项定稿为「AI 直接做画面」（按长短花积分）/「动画讲清一件事」（不花积分）/「有人出镜讲」（自己有真人视频不花积分，没有要 AI 生成出镜视频、按长短花积分），slug 自己记着只落台账命令。
+- `02-SOUL.md` 说话规则：行业词可留，系统内部词不许说给用户听。
+- `ops-direction/SKILL.md` 与 `cold-start.md` 的逐平台形式倾向 grilling 同步改大白话选项。
+- 积分口径订正：`CLAUDE.md`、`pillar-and-cadence.md`、`platform-profiles.md`、`generation-channels.md`、`ops-produce/SKILL.md`、`oral-explainer.md` 统一写「有真人素材不花积分；没有真人素材要媒体中心生成口播视频，按秒扣积分」。
+**落点**：上述文件 + `scripts/sino-template-references.unit.test.ts`（更新 G146 改写后的断言 + 新增 G186 describe）。
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（453/455 通过；剩 2 条为既有 `baoyu-infographic` 缺方法论来源，与本条无关）。真跑一轮 AskUserQuestion 未验。
+
+### G187 · 抖音粉丝数读数不把「关注」当「粉丝」 ✅ 已闭合（2026-12-30，单测 + 契约断言绿，真跑未验）
+
+**缺口**：用户报「当前获取抖音账号粉丝数量有bug，把我的关注数量看成了粉丝数量」。账号真实数据：创作者后台概况栏 `关注\n45\n\n粉丝指数\n9\n\n获赞\n0`（2026-12-26 实测 innerText；抖音标签字面是「粉丝指数」，关注 45、粉丝 9）。三条路径都可能串数：
+- `sino-webview-playbook.md` 概况栏 eval 用 `/粉丝[^\d]*([\d.]+)/`：`[^\d]*` 跨行跨标签，只要「粉丝」前面先出现别的标签或页面别处有「粉丝」字样，就会抢到第一个数字（如 45）。
+- `ops-direction/SKILL.md`、`launch-stages.md`、`launch-standard.md`、`ops-benchmark/SKILL.md`、`CLAUDE.md` 只写「浏览器读后台概况栏 / `browser read`」，读整页 HTML 或 snapshot 时两行式布局（关注 / 45 / 粉丝指数 / 9）最容易被模型配错。
+- `src/cli/hamuna.ts::parseDouyinStats` 兜底 `${num}[ \t]*粉丝数?` 在压平文本 `关注 45 粉丝指数 9 获赞 0` 上命中 `45 粉丝`，且 `粉丝数?` 吃掉「粉丝指数」前缀，返回 45。
+
+**做法**：
+- `parseDouyinStats`：标签在前只认 `(?:粉丝指数|粉丝数|粉丝)` 紧跟同一行数字（不跨行）；数字在前只收 `数字 粉丝` 且 `粉丝` 后不能还有汉字（拦住 `45 粉丝指数`），数字前不能是「关注」标签（`关注 45 粉丝` 宁可返回 null 也不拿关注数顶替）。
+- playbook 概况栏 eval 改成按行找 `^(粉丝指数|粉丝数|粉丝)$` 标签行再取下一行纯数字，再兜底同行 `标签 数字`；返回空串 = 读不到 → 问用户，不拿关注数顶替；写明「「关注」数不是粉丝数」。
+- 四处指引（`ops-direction/SKILL.md` / `launch-stages.md` / `launch-standard.md` / `ops-benchmark/SKILL.md`）+ `CLAUDE.md` 统一指向 playbook 的 eval，并写明「「关注」数不是粉丝数」。
+- 回归测试：`src/cli/hamuna.unit.test.ts` 锁 `关注 45 / 粉丝指数 9 / 获赞 0`、压平版、`关注 45 粉丝` 三种输入；`scripts/sino-template-references.unit.test.ts` 新增 G187 describe 锁 playbook eval 形态与五处文档口径。
+
+**落点**：`src/cli/hamuna.ts`、`src/cli/hamuna.unit.test.ts`、`agent-templates/sino/.claude/sino-webview-playbook.md`、`agent-templates/sino/.claude/skills/ops-direction/SKILL.md`、`ops-direction/references/{launch-stages,launch-standard}.md`、`ops-benchmark/SKILL.md`、`agent-templates/sino/CLAUDE.md`、`scripts/sino-template-references.unit.test.ts`、`docs/sino-pipeline-gaps.md`。
+**测试**：`npx vitest run --project unit src/cli/hamuna.unit.test.ts`（215/215 通过）；`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（455/457 通过；剩 2 条为既有 `baoyu-infographic` 缺方法论来源，与本条无关）。真机重读创作者后台未验（App 未运行）。
+
+### G188 · 千问 / 豆包未登录（`login-required`）停下等用户登录，不 fallback ✅ 已闭合（2026-12-30，单测 + 契约断言绿，真机登录页未验）
+
+**缺口**：用户要求「Sino访问千问，豆包如果未检测到登录（显示登录页）停下等待用户登录，不要fallback」。旧实现把未登录（登录页 / 页面登录按钮 / 登录 URL）和站点不可访问混成同一个 `kind: unavailable`：`draft-common.mjs::assertLoggedIn` 与两脚本的 `looksLikeLogin` 分支抛普通 `Error`，`failurePayload` 归为 `unavailable`，`ops-topic` / `ops-produce` / `CLAUDE.md` / `05-OPS.md` 据此写明「不停下等登录，先 fallback 豆包 / 回退直写」。
+
+**做法**：
+- `draft-common.mjs` 新增 `KIND_LOGIN_REQUIRED = 'login-required'`，`assertLoggedIn` 两处登录命中改抛 `BlockError(..., KIND_LOGIN_REQUIRED)`。
+- `qwen-draft.mjs` / `doubao-draft.mjs` 的 `looksLikeLogin(url)` 分支（无输入框、发前 probe、采样 / 取回复时跳登录页）全部改抛 `BlockError(..., KIND_LOGIN_REQUIRED)`；头部注释与 stdout JSON 说明同步。非登录类失败（验证码 / 没选中模型 / 找不到输入框 / 没开始生成 / 页面报错 / 退出 2 / `hamuna browser` 不可用）仍是 `unavailable`，`generation-timeout` 不变。
+- 文档口径统一：`ops-topic/SKILL.md`（两处 + 不要做）、`ops-produce/SKILL.md`（brief / 默认路径 / 步骤 2 / 步骤 4）、`CLAUDE.md`（G177 + G174 两段）、`05-OPS.md`、`qwen-writing-spec.md`、`qwen-topic-spec.md`：`login-required` → 停下等用户在内置 webview 登录千问 https://chat.qwen.ai/ 或豆包 https://www.doubao.com/chat/，不切豆包、不直写、不回退原六步；把 `problems` 写进 memory 与轮次汇报（无人值守停在这一步等下一轮）。只有非登录类 `unavailable` 才走豆包 fallback → 原六步。
+- 测试：`scripts/sino-qwen-draft.unit.test.ts` / `scripts/sino-doubao-draft.unit.test.ts` 未登录用例断言 `kind === 'login-required'`；`scripts/sino-template-references.unit.test.ts` 更新 G177/G178 受影响的旧字符串断言并新增 G188 describe 锁代码分类与 6 处文档口径。
+
+**落点**：`agent-templates/sino/.claude/skills/ops-produce/references/{draft-common,qwen-draft,doubao-draft}.mjs`、`ops-produce/SKILL.md`、`ops-produce/references/qwen-writing-spec.md`、`ops-topic/SKILL.md`、`ops-topic/references/qwen-topic-spec.md`、`agent-templates/sino/CLAUDE.md`、`agent-templates/sino/.claude/rules/05-OPS.md`、`scripts/sino-qwen-draft.unit.test.ts`、`scripts/sino-doubao-draft.unit.test.ts`、`scripts/sino-template-references.unit.test.ts`、`docs/sino-pipeline-gaps.md`。
+**测试**：`npx vitest run --project unit scripts/sino-qwen-draft.unit.test.ts scripts/sino-doubao-draft.unit.test.ts scripts/sino-template-references.unit.test.ts`（500/502 通过；剩 2 条为既有 `baoyu-infographic` 缺方法论来源，与本条无关）；`npm run typecheck` 通过。真机未登录页未验。

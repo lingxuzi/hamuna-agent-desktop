@@ -33,7 +33,7 @@
 
 - **商业内容**（带货、种草、品牌广告、短剧、甲方交付）→ `video_aigc`（媒体中心生成，按秒扣积分）。
 - **非商业内容 · 没有出镜讲解人**（科普、原理、数据、方法论、真实视频讲解）→ `video_clip`（huashu-art-motion 代码渲染，不花积分）。
-- **非商业内容 · 有出镜讲解人**（财经 / 科技解读、讲一笔账、讲一个机制的口播讲解）→ `video_oral`（wallstreet-explainer 真人口播模式，画布渲染本地不花积分；口播视频有 `ops/materials/` 里的真人素材就直接用，没有就用媒体中心生成单机位口播视频，见 `generation-channels.md` §0.4 与 `oral-explainer.md`）。
+- **非商业内容 · 有出镜讲解人**（财经 / 科技解读、讲一笔账、讲一个机制的口播讲解）→ `video_oral`（wallstreet-explainer 真人口播模式：口播视频有 `ops/materials/` 里的真人素材就直接用，画布渲染本地不花积分；**没有真人素材就用媒体中心生成单机位口播视频，按秒扣积分**，不是零成本档。见 `generation-channels.md` §0.4 与 `oral-explainer.md`）。
 - **判不准商业性** → 停下问人「这条是商用吗」，不自己挑一档。无人值守轮次照 `generation-channels.md` §〇 的通则处理：没有人可问，停在 `draft` 并把卡点写进当天 memory 与轮次汇报。
 
 ## 小红书（xiaohongshu）

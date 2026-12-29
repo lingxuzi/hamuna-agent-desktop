@@ -6,7 +6,7 @@
 > **为什么不是全量规范**：`liveness.md` + `ai-flavor-gate.md` + `script-writing-studio/**` 超过 5 万字符，网页版输入框放不下；这里只留「写剧本 / 写逐字口播稿」的硬约束。定稿仍归 `sino-scriptwriter` / `sino-copywriter` 按全量规范重写并过三道闸。
 > **千问只产起草原料**：网页版是聊天框，读不到工作区、跑不了工具、过不了机器闸；下面的规则是写给千问的，不是放宽下游验收。
 > **同一份稿子的会话（G175）**：新选题 / 新剧本 / 新文案工作开新千问 session（新 session 文件、不带 `--resume`）；用户对同一份稿子提修改意见时在原 session 里补发（同 session 文件 + `--resume`），不必重贴全量规范，只贴修改意见与要改的原文段落，让千问接着上文改。
-> **千问不可访问时的 fallback（G178）**：同一份 brief（含本文规范原文）原样发给豆包网页版（`doubao-draft.mjs`）；本文的规范要求对豆包同样适用。`qwen-draft.mjs` 退出 7 先看 stdout JSON 的 `kind`：只有 `unavailable` 才算不可访问、才 fallback 豆包；`generation-timeout` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，用更大的 `--gen-timeout` 重跑。
+> **千问不可访问时的 fallback（G178）**：同一份 brief（含本文规范原文）原样发给豆包网页版（`doubao-draft.mjs`）；本文的规范要求对豆包同样适用。`qwen-draft.mjs` 退出 7 先看 stdout JSON 的 `kind`：`login-required`（未登录 / 登录页 / 登录按钮）→ 停下等用户登录，不许 fallback 豆包、不许回退直写；只有 `unavailable`（非登录类不可访问）才算不可访问、才 fallback 豆包（豆包 `login-required` 同样停下等登录、不回退）；`generation-timeout` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，用更大的 `--gen-timeout` 重跑。
 
 ## 一、剧本规范（`video_aigc` 剧本起草）
 

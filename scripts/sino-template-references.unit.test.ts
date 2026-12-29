@@ -5435,7 +5435,7 @@ describe('G146 冷启动询问清单唯一权威 + 每次会话开始先查初�
     expect(cold).toContain('阶段 1：画像');
     expect(cold).toContain('阶段 2：方向');
     expect(cold).toContain('阶段 3：账号封面骨架');
-    expect(cold).toContain('`video_aigc` / `video_clip` / `video_oral` 各占多少');
+    expect(cold).toContain('用大白话问三种视频各占多少');
     expect(cold).toContain('baoyu-cover-image` + 媒体中心 `hamuna vc');
   });
   it('CLAUDE.md / ops-direction / ops-pipeline / 03-USER 都指向它，不另抄一份清单', () => {
@@ -5470,6 +5470,132 @@ describe('G149 向用户确认一律用 AskUserQuestion 且一次最多 3 题（
     expect(rootClaude).toContain('无人值守轮次（心跳 / 定时任务 / IM / `autoRun`）或工具不可用');
     expect(dir).toContain('全局规则见 `CLAUDE.md`「向用户确认：只用 AskUserQuestion，一次最多 3 题」');
     expect(cold).toContain('全局规则见 `CLAUDE.md`「向用户确认：只用 AskUserQuestion，一次最多 3 题」');
+  });
+});
+
+describe('G186 跟用户说人话（形态选项不用 slug）+ video_oral 生成口播花积分（2026-12-30）', () => {
+  const rootClaude = readSinoClaude();
+  const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+  const cold = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/cold-start.md'), 'utf8');
+  const profiles = readFileSync(
+    join(SKILLS_ROOT, 'ops-produce/references/platform-profiles.md'),
+    'utf8',
+  );
+  const soul = readFileSync(join(SKILLS_ROOT, '../rules/02-SOUL.md'), 'utf8');
+  const channels = readFileSync(
+    join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'),
+    'utf8',
+  );
+
+  it('AskUserQuestion 选项用 5 岁小孩能懂的大白话，不吐 slug', () => {
+    expect(rootClaude).toContain('选项说人话，不吐内部黑话');
+    expect(rootClaude).toContain('5 岁小孩也能听懂的大白话');
+    expect(rootClaude).toContain('「AI 直接做画面」');
+    expect(rootClaude).toContain('「动画讲清一件事」');
+    expect(rootClaude).toContain('「有人出镜讲」');
+    expect(dir).toContain('选项用大白话，不许把 slug 念给用户听');
+    expect(cold).toContain('不许把 `video_aigc` / `video_clip` / `video_oral` 这些 slug 念给用户');
+    expect(soul).toContain('不许说给用户听');
+    expect(soul).toContain('5 岁小孩能听懂的大白话');
+  });
+
+  it('video_oral 不是零成本档：没有真人素材时媒体中心生成口播视频按秒扣积分', () => {
+    expect(rootClaude).toContain('`video_oral` 不是零成本档');
+    expect(rootClaude).toContain('没有真人素材就得用媒体中心生成单机位口播视频，这一步按秒扣积分');
+    expect(profiles).toContain('没有真人素材就用媒体中心生成单机位口播视频，按秒扣积分');
+    expect(channels).toContain('真人素材不花积分，没有就用媒体中心生成、按秒扣积分');
+    expect(soul).toContain('没有要 AI 生成出镜视频就按长短花积分');
+    expect(dir).toContain('自己有真人视频不花积分，没有要 AI 生成出镜视频、按视频长短花积分');
+  });
+});
+
+describe('G187 抖音粉丝数读数不把「关注」当「粉丝」（2026-12-30）', () => {
+  const playbook = readFileSync(
+    join(process.cwd(), 'agent-templates/sino/.claude/sino-webview-playbook.md'),
+    'utf8',
+  );
+  const dir = readFileSync(join(SKILLS_ROOT, 'ops-direction/SKILL.md'), 'utf8');
+  const stages = readFileSync(join(SKILLS_ROOT, 'ops-direction/references/launch-stages.md'), 'utf8');
+  const standard = readFileSync(
+    join(SKILLS_ROOT, 'ops-direction/references/launch-standard.md'),
+    'utf8',
+  );
+  const bench = readFileSync(join(SKILLS_ROOT, 'ops-benchmark/SKILL.md'), 'utf8');
+  const rootClaude = readSinoClaude();
+
+  it('playbook 概况栏 eval 按标签行配对，不跨行抢数字', () => {
+    expect(playbook).toContain('「关注」数不是粉丝数');
+    expect(playbook).toContain('^(粉丝指数|粉丝数|粉丝)$');
+    expect(playbook).toContain('lines[i+1]');
+    expect(playbook).not.toContain('t.match(/粉丝[^');
+  });
+
+  it('四处粉丝数读取指引统一指向 playbook eval 并写明关注数不是粉丝数', () => {
+    for (const [name, body] of [
+      ['ops-direction/SKILL.md', dir],
+      ['launch-stages.md', stages],
+      ['launch-standard.md', standard],
+      ['ops-benchmark/SKILL.md', bench],
+      ['CLAUDE.md', rootClaude],
+    ] as const) {
+      expect(body, name).toContain('「关注」数不是粉丝数');
+      expect(body, name).toContain('粉丝指数');
+    }
+  });
+});
+
+describe('G188 千问 / 豆包未登录（login-required）停下等用户登录，不 fallback（2026-12-30）', () => {
+  const qwen = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/qwen-draft.mjs'), 'utf8');
+  const doubao = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/doubao-draft.mjs'), 'utf8');
+  const common = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/draft-common.mjs'), 'utf8');
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+  const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+  const claude = readSinoClaude();
+  const opsRule = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+  const writingSpec = readFileSync(
+    join(SKILLS_ROOT, 'ops-produce/references/qwen-writing-spec.md'),
+    'utf8',
+  );
+  const topicSpec = readFileSync(
+    join(SKILLS_ROOT, 'ops-topic/references/qwen-topic-spec.md'),
+    'utf8',
+  );
+
+  it('draft-common 独立 KIND_LOGIN_REQUIRED，assertLoggedIn 抛 BlockError 而非普通 Error', () => {
+    expect(common).toContain("export const KIND_LOGIN_REQUIRED = 'login-required';");
+    expect(common).toContain('throw new BlockError(`${hint}');
+    expect(common).toContain('KIND_LOGIN_REQUIRED');
+  });
+
+  it('两个脚本的登录页 / 登录按钮分支都标 login-required，不再混进 unavailable', () => {
+    for (const body of [qwen, doubao]) {
+      expect(body).toContain('KIND_LOGIN_REQUIRED');
+      expect(body).toContain('throw new BlockError(`${LOGIN_HINT}');
+      expect(body).not.toContain('throw new Error(`${LOGIN_HINT}');
+    }
+  });
+
+  it('文档统一：login-required 停下等用户登录、不许 fallback；非登录类 unavailable 才 fallback', () => {
+    for (const [name, body] of [
+      ['ops-produce/SKILL.md', produce],
+      ['ops-topic/SKILL.md', topic],
+      ['CLAUDE.md', claude],
+      ['05-OPS.md', opsRule],
+      ['qwen-writing-spec.md', writingSpec],
+      ['qwen-topic-spec.md', topicSpec],
+    ] as const) {
+      expect(body, name).toContain('login-required');
+      expect(body, name).not.toContain('不停下等登录');
+    }
+    expect(produce).toContain('停下等用户登录，不 fallback');
+    expect(produce).toContain('不切豆包、不直写');
+    expect(topic).toContain('停下等用户登录，不 fallback');
+    expect(topic).toContain('不跑豆包 fallback、不换站、不回退原六步');
+    expect(topic).toContain('豆包退出 7 同样先看 `kind`');
+    expect(topic).toContain('停下等用户在内置 webview 打开 https://www.doubao.com/chat/ 登录豆包，不 fallback 原六步');
+    expect(claude).toContain('不许 fallback 豆包、不许回退原六步');
+    expect(opsRule).toContain('不许 fallback');
+    expect(opsRule).toContain('豆包 `login-required` 同样停下等登录、不回退');
   });
 });
 
@@ -6285,7 +6411,7 @@ describe('G174 剧本 / 逐字口播稿默认先走千问网页版，整合规�
   const claude = readFileSync(join(SKILLS_ROOT, '../../CLAUDE.md'), 'utf8');
 
   it('ops-produce 默认剧本与逐字口播稿先走千问，规范整合成 brief，不可访问回退且无人值守同样先尝试', () => {
-    expect(produce).toContain('默认：千问网页版起草剧本 / 逐字口播稿（G174；不可访问才回退）');
+    expect(produce).toContain('默认：千问网页版起草剧本 / 逐字口播稿（G174；未登录停下等登录、不可访问才回退）');
     expect(produce).toContain('qwen-writing-spec.md');
     expect(produce).toContain('qwen-brief-script.md');
     expect(produce).toContain('qwen-brief-oral.md');
@@ -6308,7 +6434,7 @@ describe('G174 剧本 / 逐字口播稿默认先走千问网页版，整合规�
   });
 
   it('CLAUDE.md 自动加载层写死 G174 默认前置（直接委托 / 非 ops 流水线也必须走千问）', () => {
-    expect(claude).toContain('写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置；千问不可访问 → 先 fallback 豆包网页版 G178；豆包也不可访问才回退直写）');
+    expect(claude).toContain('写剧本 / 逐字口播稿前先走千问网页版取起草原料（G174，默认前置；未登录停下等用户登录不 fallback G188；千问不可访问 → 先 fallback 豆包网页版 G178；豆包也不可访问才回退直写）');
     expect(claude).toContain('按 G176 默认先调 `ops-produce` skill');
     expect(claude).toContain('不管是不是用户直接开口要、是不是走 `ops-produce` 流水线、是不是 `.scratch/` 等任意目录');
     expect(claude).toContain('qwen-writing-spec.md');
@@ -6497,7 +6623,7 @@ describe('G177 选题敲定默认走千问网页版：全部已收集数据发�
 
   it('ops-topic 写明默认先走千问：全部已收集数据拼 brief → qwen-draft → 千问给结果 → 主 Agent 只跑机器闸门落台账', () => {
     expect(topic.split('---')[1]).toContain('G177');
-    expect(topic).toContain('默认：选题敲定先走千问网页版（G177；不可访问先 fallback 豆包 G178，再才回退）');
+    expect(topic).toContain('默认：选题敲定先走千问网页版（G177；未登录停下等用户登录不 fallback G188；非登录类不可访问先 fallback 豆包 G178，再才回退）');
     expect(topic).toContain('把全部数据发给千问网页版，让千问给选题结果');
     expect(topic).toContain('qwen-topic-spec.md');
     expect(topic).toContain('memory/topics/<runId>.qwen-brief.md');
@@ -6546,8 +6672,8 @@ describe('G177 选题敲定默认走千问网页版：全部已收集数据发�
     expect(claude).toContain('memory/topics/<runId>.qwen-brief.md');
     expect(claude).toContain('memory/topics/<runId>.qwen-draft.md');
     expect(claude).toContain('memory/topics/<runId>.qwen-session.json');
-    expect(claude).toContain('千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）→ 先用同一份 brief 跑 `doubao-draft.mjs` fallback 豆包网页版（G178）');
-    expect(claude).toContain('豆包也不可访问（退出 7 / 2 / 不可用）才回退原六步由主 Agent 自己推演');
+    expect(claude).toContain('只有 `kind: "unavailable"`（非登录类不可访问：未选中模型 / 真人验证 / 找不到输入框 / 没开始生成 / 页面明确报错等）才算千问不可访问（退出 2 / `hamuna browser` 不可用同）→ 先用同一份 brief 跑 `doubao-draft.mjs` fallback 豆包网页版（G178）');
+    expect(claude).toContain('豆包也不可访问（`kind: "unavailable"` / 退出 2 / 不可用；豆包 `kind: "login-required"` 同样停下等用户打开 https://www.doubao.com/chat/ 登录豆包、不许回退原六步）才回退原六步由主 Agent 自己推演');
     expect(opsRule).toContain('选题敲定默认先走千问网页版（G177）');
   });
 
@@ -6623,20 +6749,20 @@ describe('G178 千问不可访问 fallback 豆包网页版：同一份 brief 跑
     expect(produce).toContain('.doubao-session-script.json');
     expect(produce).toContain('请先在内置 webview 打开 https://www.doubao.com/chat/ 登录豆包');
     expect(produce).toContain('**回退路径（两级）**');
-    expect(produce).toContain('千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）→ 先 fallback 豆包网页版（G178，同一份 brief 跑 `doubao-draft.mjs`，同 CLI 合同）');
+    expect(produce).toContain('千问不可访问（非登录类 `unavailable` / 退出 2 / `hamuna browser` 不可用）→ 先 fallback 豆包网页版（G178，同一份 brief 跑 `doubao-draft.mjs`，同 CLI 合同）');
     expect(produce).toContain('豆包也不可访问才回退原 G167 链路直接写');
-    expect(produce).toContain('**豆包也不可访问（退出 7 / 2 / 命令不可用）**');
-    expect(claude).toContain('**千问不可访问（退出 7 / 2 / `hamuna browser` 不可用）→ 先用同一份 brief 跑 `doubao-draft.mjs` fallback 豆包网页版（G178）');
+    expect(produce).toContain('**豆包也不可访问（`kind: "unavailable"` / 退出 2 / 命令不可用）**');
+    expect(claude).toContain('**非登录类失败（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）= 千问不可访问**：把原因写进当天 memory 与轮次汇报（有人在场时告知一次），**先 fallback 豆包网页版（G178）**：同一份 brief 跑');
     expect(claude).toContain('doubao-draft.mjs --brief-file <brief>');
     expect(claude).toContain('draft-doubao-script.md|draft-doubao-oral.md');
-    expect(claude).toContain('**豆包也不可访问（退出 7 / 2 / `hamuna browser` 不可用）才不带 draft 路径按 brief 直接委派**');
+    expect(claude).toContain('**豆包也不可访问（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）才不带 draft 路径按 brief 直接委派**');
     expect(claude).toContain('**不许跳过千问（→ 豆包）直接委派**');
     expect(opsRule).toContain('千问不可访问先 fallback 豆包网页版（G178，`doubao-draft.mjs`');
-    expect(opsRule).toContain('豆包也不可访问才回退原六步');
+    expect(opsRule).toContain('豆包也不可访问（`unavailable` / 退出 2 / 不可用）才回退原六步');
   });
 
   it('ops-topic 选题回退链同步：同一份 qwen-brief 跑豆包，结果落 doubao-draft / doubao-session', () => {
-    expect(topic).toContain('### 4. 千问不可访问 → 先 fallback 豆包网页版（G178）→ 豆包也不可访问才回退原六步');
+    expect(topic).toContain('### 4. 千问未登录停下等登录；千问不可访问 → 先 fallback 豆包网页版（G178）→ 豆包也不可访问才回退原六步');
     expect(topic).toContain('--brief-file memory/topics/<runId>.qwen-brief.md');
     expect(topic).toContain('--out memory/topics/<runId>.doubao-draft.md');
     expect(topic).toContain('--session memory/topics/<runId>.doubao-session.json');
