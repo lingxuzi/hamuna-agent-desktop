@@ -64,6 +64,7 @@ signal（热点）是 topic 的输入，排在其前。
 | 横切 · WebView 操作流程 | `agent-templates/sino/.claude/sino-webview-playbook.md` / `ops-*` / `src/cli/hamuna.ts` | **G156** 运营 webview 流程散落、选择器漂移、`browser search` 未被强制 | ✅ 已闭合（2026-12-22，playbook + 文档 + 回归测试；5 个平台未登录待补测） |
 | 横切 · 抖音粉丝数读数 | `.claude/sino-webview-playbook.md` / `ops-direction` / `ops-benchmark` / `src/cli/hamuna.ts` | **G187** 读创作者后台概况栏把「关注」数（45）当成了「粉丝」数（9）：playbook 的 eval 正则 `粉丝[^\d]*` 会跨行 / 跨标签抢第一个数字，四处指引只让 Agent 肉眼读整页，`parseDouyinStats` 兜底 `45 粉丝指数` 也会把关注读成粉丝 | ✅ 已闭合（2026-12-30，playbook eval 改按标签行配对 + 5 处文档加「关注」数不是粉丝数 + `parseDouyinStats` 收紧边界 + 单测 / 契约断言绿；真跑未验） |
 | 横切 · 千问 / 豆包未登录 | `draft-common.mjs` / `qwen-draft.mjs` / `doubao-draft.mjs` / `ops-topic` / `ops-produce` / `CLAUDE.md` / `05-OPS.md` | **G188** 千问 / 豆包未登录（登录页 / 登录按钮）被归进 `kind: unavailable`，文档据此自动 fallback 豆包 / 回退直写，没停下等用户登录 | ✅ 已闭合（2026-12-30，新增 `kind: login-required` + 登录分支改抛 BlockError + 6 处文档写死「停下等用户登录、不许 fallback」+ 单测 / 契约断言绿；真机登录页未验） |
+| 横切 · 新工作与旧轮 | `CLAUDE.md` / `ops-pipeline/SKILL.md` / `05-OPS.md` | **G189** 旧工作没做完时用户想另开新工作，Agent 顺着共享台账和会话开始规则把旧活继续做，没有先问用户「继续上一轮还是废掉上一轮开新轮」 | ✅ 已闭合（2026-12-30，3 处文档加 AskUserQuestion 分支 + 作废 / 旧选题 dropped 流程 + 契约断言绿；真跑未验） |
 | 横切 · 去 AI 味门触发 | `ops-produce/SKILL.md` | **G55** 去 AI 味门只在图文 / 纯文字分支显式挂，视频两条分支只写合规关；旁白落 `script.md` 与 `copy.md` 口径不一致，无任何工具校验 | ✅ 已闭合（2026-12-19，视频分支补过质量闸 + 旁白统一落 `copy.md` `## 口播` + 契约测试；运行时硬闸未做） |
 | 横切 · 选题连载与规则瘦身 | `ops-topic` / `ops-review` | **G56** 选题没有「发完能不能留住新粉」的连载挂钩检查；复盘只增规则不瘦身，重复 / 被推翻 / 过期规则会堆成噪音（参考 SuperC-Skill 漏斗 4 与定期瘦身） | ✅ 已闭合（2026-12-19，五道硬门含连载挂钩 + 复盘每 5–10 条瘦身提案 + 契约测试；安全阀待人点头） |
 | 横切 · 选题→内容→发布 SOP 自相矛盾 | `ops-schedule` / `ops-produce` / `ops-publish` / `ops-topic` / `05-OPS.md` | **G57** 全链只读审计发现 15 条 SOP 互相打架：排期形态表过期、`image_only` 死形态、公众号分支挂错形态、发布步骤只覆盖抖音、视频画幅门禁与 schema 冲突、图文先出图后过 AI 门、无人值守预览硬门卡死、步骤引用错位、选题旧门数、未来排期无人值守发不成立、发布文案口径与 copy 追加时机冲突、数量词与公众号分支重复 | ✅ G57（2026-12-19，15 条逐条 AskUserQuestion 定案并回写） |
@@ -6413,3 +6414,16 @@ video-canvas 的四处静默失败点不许被写松、
 
 **落点**：`agent-templates/sino/.claude/skills/ops-produce/references/{draft-common,qwen-draft,doubao-draft}.mjs`、`ops-produce/SKILL.md`、`ops-produce/references/qwen-writing-spec.md`、`ops-topic/SKILL.md`、`ops-topic/references/qwen-topic-spec.md`、`agent-templates/sino/CLAUDE.md`、`agent-templates/sino/.claude/rules/05-OPS.md`、`scripts/sino-qwen-draft.unit.test.ts`、`scripts/sino-doubao-draft.unit.test.ts`、`scripts/sino-template-references.unit.test.ts`、`docs/sino-pipeline-gaps.md`。
 **测试**：`npx vitest run --project unit scripts/sino-qwen-draft.unit.test.ts scripts/sino-doubao-draft.unit.test.ts scripts/sino-template-references.unit.test.ts`（500/502 通过；剩 2 条为既有 `baoyu-infographic` 缺方法论来源，与本条无关）；`npm run typecheck` 通过。真机未登录页未验。
+
+### G189 · 用户另开新工作先问人：继续上一轮还是废掉上一轮开新轮 ✅ 已闭合（2026-12-30，契约断言绿，真跑未验）
+
+**缺口**：用户报「有一个工作没有做完，但是又想重开一个新工作，但是 Agent 经常又会找到原来没做完的工作继续」。根因是 Sino 没有「多个工作」的模型：同一工作区只有一张 `ops/state.json` 台账和一份 `memory/`，新会话不是新工作；`CLAUDE.md`「每个会话开始」第 1 步强制 `hamuna ops list run --json` 看最近一轮，`ops-pipeline` 优先级表把旧的 `planned` 选题排在 P2 先取；`ops_store.rs` 在上一轮 `conclusion` 与 `blockedOn` 都空时拒建新 run（报错还劝复用旧轮）；无人值守一律续用最新一条；`memory/YYYY-MM-DD.md` 又复述旧工作停在哪。旧轮只分「收尾 / 停在哪 / 作废」，没有「用户要另开新工作」的询问出口。
+**用户原话**：「可以AskUser，是否继续上一轮或者废掉上一轮，开新轮」。
+**做法**：
+- `CLAUDE.md`「四段怎么串」新增 G189 段：用户说「另开一件新工作 / 换件事做」时先 `ops list run --json` 看 `createdAt` 最新一轮；已收尾直接开新轮；没收尾必须 `AskUserQuestion` 问「废掉上一轮，开新工作」（推荐）/「继续上一轮」；选废掉再问旧轮没做完的选题「一起丢掉（`--status dropped`）/ 留着」；作废回写 `--conclusion "作废：…"` 不是 `ops remove run`，旧轮收尾后开新轮，建好再补「由 <新轮 id> 接替」；无人值守不适用。「每个会话开始」第 1 步同步指向该规则。
+- `ops-pipeline/SKILL.md`「开新轮之前先看上一条收没收尾」新增触发段（不要等走到 `ops add run` 才看上一轮）、表格新增「用户要另开新工作，有人在（G189）」一行；作废命令示例改为先写 `--conclusion "作废：用户决定另开新工作"` 再开新轮补 id；优先级表注记「不要被 P2 的旧 `planned` 选题带回旧活」。
+- `05-OPS.md` 新增「另开新工作先问人（G189）」自动加载红线。
+- 测试：`scripts/sino-template-references.unit.test.ts` 新增 G189 describe 锁三处文档口径。
+
+**落点**：`agent-templates/sino/CLAUDE.md`、`agent-templates/sino/.claude/skills/ops-pipeline/SKILL.md`、`agent-templates/sino/.claude/rules/05-OPS.md`、`scripts/sino-template-references.unit.test.ts`、`docs/sino-pipeline-gaps.md`。
+**测试**：`npx vitest run --project unit scripts/sino-template-references.unit.test.ts`（461/463 通过；剩 2 条为既有 `baoyu-infographic` 缺方法论来源，与本条无关）。真跑一轮未验。

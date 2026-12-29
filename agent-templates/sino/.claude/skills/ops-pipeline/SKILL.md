@@ -62,12 +62,20 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 在它上面叠一轮新的，两轮的「看过什么」会混在一起，而台账上看不出哪一轮是废的。
 **store 会直接拒新建**，报错里带着上一条的 id 和处理办法 —— 不要在它上面硬开。
 
+**用户说「另开一件新工作 / 换件事做」时（G189），不要等走到 `ops add run` 才看上一轮。** 同一个
+工作区只有一张台账，新会话不是新工作：最新一轮没收尾（`conclusion` 与 `blockedOn` 都空）时，
+先用 `AskUserQuestion` 问人 —— 题目说清「上一轮还没收尾：<`goal` 一句话>」，选项「废掉上一轮，
+开新工作」（推荐）/「继续上一轮」；选了废掉再问一题「上一轮没做完的选题怎么办」：「一起丢掉」
+（逐条 `ops update topic --id <id> --status dropped`）/「留着」。不许闷头顺着台账接着做旧活，
+也不许不处理旧轮就硬开新轮。最新一轮已收尾就直接按新工作开新轮，不问。无人值守没人可问，不适用。
+
 三种处理，按「知不知道上一轮怎么结束的」分，不按新旧分：
 
 | 情况 | 怎么做 |
 |---|---|
 | 知道（干到哪、为什么停） | **补写**：`ops update run --id <上一条> --conclusion-file …`，再开新轮。补记不是替人决策 |
 | 不知道，有人在 | **停下问人**：继续用这一轮，还是作废 |
+| 用户要另开新工作，有人在（G189） | **`AskUserQuestion`**：继续上一轮 / 废掉上一轮开新工作；废掉后再问旧轮没做完的选题一起丢掉还是留着 |
 
 **无人值守这一档根本不进入上面两步。** `autoRun` / 定时任务 / IM 从不新开 run —— 它接着
 最新一条干，`--run-id` 指向它，结束时照常回写 `conclusion`。所以「旧轮没执行完就叠新一轮」
@@ -81,8 +89,12 @@ intake → direction/benchmark → topic → produce → schedule → publish �
 
 ```bash
 hamuna ops update run --id run-xxxxxxxx \
-  --conclusion "作废：<为什么>；由 <新轮 id> 接替"
+  --conclusion "作废：用户决定另开新工作"
 ```
+
+store 要求旧轮先有 `conclusion` 才放开新建，所以作废先写这一句，`ops add run` 拿到新轮 id 后
+再把「；由 <新轮 id> 接替」补进旧轮 `conclusion`。选了「一起丢掉」的旧轮选题逐条
+`hamuna ops update topic --id <id> --status dropped`。
 
 选题的 `runId` 指着这一轮，删了 run 那条选题就从所有轮次里消失，而 store 不会拦 ——
 留下的是一条谁也不属于的选题，面板轮次视图里空一块，台账本身没有异常可查。
@@ -175,7 +187,9 @@ hamuna ops list topic --json    # 只看选题
 > **P4 每条路都先过 `ops-signal`**：`ops-topic` 每轮开工必先跑 `ops-signal` 扫全网热榜
 > （G173），不自己另写扫榜流程；「热点有更新但没出简报」也由 P4 直接引到 `ops-signal`。
 
-优先级是默认路由，不是死锁。用户明确指定“先做 X”时，按用户指定走，但要把跳过的前置风险说清楚。
+优先级是默认路由，不是死锁。用户明确指定“先做 X”时，按用户指定走，但要把跳过的前置风险说清楚；
+用户说“另开一件新工作 / 换件事做”时，先按「开新轮之前先看上一条收没收尾」用 `AskUserQuestion`
+问清继续上一轮还是废掉上一轮开新轮（G189），不要被 P2 的旧 `planned` 选题带回旧活。
 
 ## 阶段契约
 

@@ -7000,3 +7000,36 @@ describe('G184 运营面板账号页登录完可进入开工默认设置（2026-
     expect(cliSkill).toContain('不是授权凭据 `form`');
   });
 });
+
+describe('G189 用户另开新工作先 AskUserQuestion：继续上一轮还是废掉上一轮开新轮（2026-12-30）', () => {
+  const claude = readSinoClaude();
+  const pipeline = readFileSync(join(SKILLS_ROOT, 'ops-pipeline/SKILL.md'), 'utf8');
+  const opsRule = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+
+  it('CLAUDE.md 会话开始第 1 步与会话开头先问规则都写入 G189', () => {
+    expect(claude).toContain('G189');
+    expect(claude).toContain('先问人：继续上一轮还是废掉上一轮开新轮（G189）');
+    expect(claude).toContain('「废掉上一轮，开新工作」');
+    expect(claude).toContain('「继续上一轮」');
+    expect(claude).toContain('上一轮没做完的选题怎么办');
+    expect(claude).toContain('--status dropped');
+    expect(claude).toContain('不是 `ops remove run`');
+    expect(claude).toContain('先看最近一轮');
+    expect(claude).toContain('不要顺着台账捡旧活');
+  });
+
+  it('ops-pipeline 把「用户要另开新工作」列为第三行分支，且不被 P2 旧选题带回', () => {
+    expect(pipeline).toContain('用户要另开新工作，有人在（G189）');
+    expect(pipeline).toContain('不要等走到 `ops add run` 才看上一轮');
+    expect(pipeline).toContain('AskUserQuestion');
+    expect(pipeline).toContain('不要被 P2 的旧 `planned` 选题带回旧活');
+    expect(pipeline).toContain('--conclusion "作废：用户决定另开新工作"');
+    expect(pipeline).toContain('再把「；由 <新轮 id> 接替」补进旧轮 `conclusion`');
+  });
+
+  it('05-OPS.md 自动加载层有 G189 出口，且无人值守从不新开 run', () => {
+    expect(opsRule).toContain('## 另开新工作先问人（G189）');
+    expect(opsRule).toContain('「废掉上一轮，开新工作」（推荐）');
+    expect(opsRule).toContain('无人值守从不新开 run');
+  });
+});
