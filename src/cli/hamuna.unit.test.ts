@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { homedir, tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -3388,6 +3388,24 @@ describe('hamuna browser fill --value-file', () => {
       error.mockRestore();
       exit.mockRestore();
     }
+  });
+});
+
+describe('hamuna browser --workspace 的 tilde 展开', () => {
+  // 引号包住或用 spawn 直接调（agent / 脚本）时 argv 里的 `~` 不会被 shell
+  // 展开。Rust 拿工作区路径做浏览器 profile 的哈希键：字面 `~` 会变成第二套空
+  // profile，采集器看不到工作区的登录态（2026-12-25 日志 d065d3b1…）。
+  it('字面 ~ 路径展开成家目录下的真实路径', () => {
+    const body = buildRequestBody('browser', 'open', ['https://example.com'], {
+      workspace: '~/.hamuna/projects/sino',
+    });
+    expect(body.workspace).toBe(`${homedir()}/.hamuna/projects/sino`);
+  });
+
+  it('只有 ~ 本身或 ~ 后跟分隔符才展开，~other 这类原样保留', () => {
+    const open = (workspace: string) => buildRequestBody('browser', 'open', ['https://example.com'], { workspace }).workspace;
+    expect(open('~')).toBe(homedir());
+    expect(open('~other/x')).toBe('~other/x');
   });
 });
 

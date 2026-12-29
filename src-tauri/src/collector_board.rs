@@ -123,6 +123,13 @@ fn ensure_window(app: &AppHandle) -> Result<(), String> {
     let position = LogicalPosition::new(0.0, 0.0);
     let size = LogicalSize::new(BOARD_WIDTH, BOARD_HEIGHT);
     let content = tauri::webview::WebviewBuilder::new(BOARD_LABEL, WebviewUrl::default());
+    // Windows / macOS child webviews are native views with a fixed pixel rect:
+    // without `auto_resize()` the board content stays at the creation size
+    // (980×640) when the window grows, and the rest of the window is never
+    // painted (black on WebView2). Linux packs the child into a GtkBox that
+    // already fills the window.
+    #[cfg(not(target_os = "linux"))]
+    let content = content.auto_resize();
     win.add_child(content, position, size)
         .map_err(|e| format!("[collector-board] add content webview: {e}"))?;
 
@@ -438,12 +445,22 @@ fn host_webview(
     width: f64,
     height: f64,
 ) -> Result<(), String> {
+    // One atomic bounds call on purpose — do NOT split into set_position +
+    // set_size. On Windows, reparenting a child webview is a bare `SetParent`,
+    // and wry's `is_child` branch never updates the HWND it remembers as
+    // parent (still the main window). Both setters read the current rect back
+    // via `bounds()`, which for a child maps the position relative to that
+    // stale parent — so whichever setter runs second overwrites the position
+    // with main-window-relative coordinates and the page lands offset out of
+    // its slot (collector board screenshot 2026-12-25). `set_bounds` hands
+    // position and size to the platform in one go and never asks wry for a
+    // rect it cannot compute.
     webview
-        .set_position(LogicalPosition::new(x, y))
-        .map_err(|e| format!("set_position failed: {e}"))?;
-    webview
-        .set_size(LogicalSize::new(width, height))
-        .map_err(|e| format!("set_size failed: {e}"))
+        .set_bounds(tauri::Rect {
+            position: tauri::Position::Logical(LogicalPosition::new(x, y)),
+            size: tauri::Size::Logical(LogicalSize::new(width, height)),
+        })
+        .map_err(|e| format!("set_bounds failed: {e}"))
 }
 
 #[cfg(test)]
@@ -469,6 +486,36 @@ mod tests {
     fn slot_floors_at_one_pixel() {
         let (_, _, w, h) = slot_for(100.0, 10.0);
         assert_eq!((w, h), (1.0, 1.0));
+    }
+
+    /// Regression guard for the 2026-12-25 Windows board screenshot: board
+    /// content stuck at 980×640 inside a resized window (black right/bottom
+    /// band) and the collector page offset out of its slot by one title bar.
+    ///
+    /// Locked as source contracts because neither bug is reachable from a
+    /// unit test without a live WebView2: the content webview must
+    /// `auto_resize()`, and `host_webview` must set position + size in a
+    /// single `set_bounds` call (splitting reintroduces wry's stale-parent
+    /// `bounds()` read-back on Windows).
+    #[test]
+    fn board_content_auto_resizes_and_hosting_uses_atomic_bounds() {
+        let source = include_str!("collector_board.rs")
+            .split_once("#[cfg(test)]\nmod tests {")
+            .map(|(prod, _)| prod.to_string())
+            .expect("test module marker moved; update this split");
+        assert!(
+            source.contains(".auto_resize()"),
+            "board content webview must auto_resize(), otherwise Windows keeps it at 980×640"
+        );
+        assert!(
+            !source.contains(".set_position(") && !source.contains(".set_size("),
+            "host_webview must not split into set_position/set_size — on Windows a reparented \
+             child's bounds() is relative to the stale parent, so the second call moves the page"
+        );
+        assert!(
+            source.contains(".set_bounds("),
+            "host_webview must place the webview with one set_bounds call"
+        );
     }
 
     /// CSS is the other half of the contract; a mismatch shows as a white seam

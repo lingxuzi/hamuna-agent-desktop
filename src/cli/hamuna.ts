@@ -5264,8 +5264,21 @@ function opsFlagLabel(flag: string): string {
  * nobody looks at.
  */
 function opsWorkspaceFlag(flags: Record<string, unknown>): string | undefined {
-  const explicit = typeof flags.workspace === 'string' ? flags.workspace.trim() : '';
+  const explicit = typeof flags.workspace === 'string'
+    ? expandHomePrefix(flags.workspace.trim())
+    : '';
   return explicit || undefined;
+}
+
+/**
+ * `~` / `~/x` / `~\x` → home directory. A shell expands a bare `~` before the
+ * CLI sees it, but quoted or programmatically spawned argv (agents, scripts)
+ * arrives literal — and the browser profile key is a hash of the workspace
+ * path, so a literal `~` becomes a second, empty profile with none of the
+ * workspace's logins (2026-12-25 log: `~/.hamuna/projects/sino` → d065d3b1…).
+ */
+function expandHomePrefix(raw: string): string {
+  return raw.replace(/^~(?=$|[\\/])/, homedir());
 }
 
 function opsStringFlag(flags: Record<string, unknown>, key: string): string | undefined {
@@ -7329,9 +7342,7 @@ function resolveFillValue(flags: Record<string, unknown>): string {
   // script invoked from outside the workspace (cwd ≠ --workspace) is rejected
   // even though the file lives inside the workspace the browser belongs to.
   const rawWorkspace = typeof flags.workspace === 'string' ? flags.workspace.trim() : '';
-  const workspaceRoot = rawWorkspace
-    ? rawWorkspace.replace(/^~(?=$|[\\/])/, homedir())
-    : undefined;
+  const workspaceRoot = rawWorkspace ? expandHomePrefix(rawWorkspace) : undefined;
   try {
     return readWorkspaceTextFile(file, workspaceRoot);
   } catch (err) {
@@ -7390,7 +7401,7 @@ export function buildRequestBody(
     // rather than silently landing in the shared profile and losing this
     // workspace's logins. It is harmless on verbs that already have a browser.
     if (typeof flags.workspace === 'string' && flags.workspace.trim()) {
-      base.workspace = flags.workspace.trim();
+      base.workspace = expandHomePrefix(flags.workspace.trim());
     }
     if (action === 'rules') {
       // Local rule store commands (`hamuna browser rules list|get|delete`).

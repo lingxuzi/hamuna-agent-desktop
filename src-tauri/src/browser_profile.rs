@@ -118,6 +118,23 @@ mod tests {
         assert_eq!(profile.key, "4de1d2f8b60db00ae8307a6fe19690b2");
     }
 
+    /// A literal `~` (quoted argv / spawned without a shell) must hash to the
+    /// same profile as the expanded path the panel passes. Without this the
+    /// collector opened `~/.hamuna/projects/sino` as its own workspace, got an
+    /// empty cookie jar (key `d065d3b1…`, unified log 2026-12-25) and sat on a
+    /// login page while the panel was logged in.
+    #[test]
+    fn a_tilde_workspace_is_the_same_profile_as_its_home_path() {
+        let home = dirs::home_dir().unwrap().to_string_lossy().into_owned();
+        let literal = profile_for_workspace("~/.hamuna/projects/sino").unwrap();
+        let expanded = profile_for_workspace(&format!("{home}/.hamuna/projects/sino")).unwrap();
+        assert_eq!(literal.key, expanded.key);
+        assert_eq!(
+            profile_for_workspace("~").unwrap().key,
+            profile_for_workspace(&home).unwrap().key
+        );
+    }
+
     #[test]
     fn an_empty_workspace_is_rejected() {
         assert!(profile_for_workspace("").is_err());
