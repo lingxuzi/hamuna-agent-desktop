@@ -1,6 +1,7 @@
 // Image content block translation
 
 import { writeFileSync , existsSync, readdirSync, unlinkSync, statSync } from 'fs';
+import { createHash } from 'crypto';
 import { join } from 'path';
 import { ensureGitignorePattern } from '../../utils/gitignore';
 import type { AnthropicImageBlock } from '../types/anthropic';
@@ -62,7 +63,14 @@ export function createToolImageSaver(workspacePath: string): ToolImageSaver {
     if (buf.length === 0) throw new Error('Empty image data');
     const subtype = mimeType.split('/')[1]?.split('+')[0] || 'png';
     const ext = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(subtype) ? (subtype === 'jpeg' ? 'jpg' : subtype) : 'png';
-    const filename = `tool_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+    // Content-addressed name: the bridge re-translates every history tool_result on
+    // each request, so a time/random name changes the model-visible text
+    // (`[Tool returned an image, saved to ...]`) on every call — breaking the
+    // upstream prefix cache from the first image-bearing tool_result onward.
+    // Same bytes → same path → stable prefix. We still rewrite the file so a
+    // name whose backing file was cleaned up is never dangling.
+    const hash = createHash('sha256').update(buf).digest('hex').slice(0, 16);
+    const filename = `tool_${hash}.${ext}`;
     const filepath = join(dir, filename);
     writeFileSync(filepath, buf);
 
