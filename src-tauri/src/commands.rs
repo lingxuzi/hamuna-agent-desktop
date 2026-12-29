@@ -3705,12 +3705,12 @@ mod system_skills_tests {
         // before the skill can recommend them — a skill that teaches verbs the
         // CLI bundle on disk does not have sends every agent into "unknown
         // command" and back to one-command-per-turn browsing.
-        // 117 / 152: ops account --default-form / --default-aspect /
+        // 118 / 153: ops account --default-form / --default-aspect /
         // --default-duration-sec / --default-max-images / --default-word-count
-        // (start-form prefill defaults, not form authorization). Skills docs
-        // teach them so they ship together.
-        assert_eq!(CLI_VERSION, "117");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "152");
+        // (start-form prefill defaults, not form authorization) + default TTS
+        // switched to Edge TTS. Skills docs teach them so they ship together.
+        assert_eq!(CLI_VERSION, "118");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "153");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not
