@@ -17,6 +17,11 @@
       "about": "About",
       "videoCanvas": "Generation",
       "videoRuntime": "Media runtime"
+    },
+    "groups": {
+      "agent": "Agent",
+      "apps": "Apps",
+      "about": "About"
     }
   },
   "accounts": {

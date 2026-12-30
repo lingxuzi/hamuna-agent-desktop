@@ -17,6 +17,11 @@
       "about": "关于&反馈",
       "videoCanvas": "生成通道",
       "videoRuntime": "媒体运行时"
+    },
+    "groups": {
+      "agent": "智能体",
+      "apps": "应用",
+      "about": "关于"
     }
   },
   "accounts": {

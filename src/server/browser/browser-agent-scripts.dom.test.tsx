@@ -405,7 +405,10 @@ describe('publish wait：按钮能不能接点击', () => {
     withLayout({}, () => {
       const out = run(script('publish_wait_script', { txt: '发布' }));
       expect(out.ready).toBe(true);
-      expect(win.__hamunaAgentHelpers).toBe(2);
+      // 对齐 browser_agent.rs 的 HELPER_VERSION（当前 10）。硬编码一个落后于
+      // Rust 常量的版本号会让本用例失败，但那是「测试契约漂移」而不是守卫坏了：
+      // 真正的契约是旧版本（1）会被重装成当前版本，且新 helper 可用。
+      expect(win.__hamunaAgentHelpers).toBe(10);
     });
   });
 });
