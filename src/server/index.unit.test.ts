@@ -17,8 +17,8 @@
 //     `writeSkillsConfig`, `resolveBundledSkillsDir`
 //
 // Test infrastructure:
-//   - `getScriptDir` is mocked to point at a tmpdir containing a fake
-//     `bundled-skills/<name>/SKILL.md` tree.
+//   - `getScriptDir` + `getBundledTopLevelResourcePath` are mocked to point at
+//     a tmpdir containing a fake `bundled-skills/<name>/SKILL.md` tree.
 //   - `process.env.HOME` is redirected at the tmpdir so `readSkillsConfig`
 //     reads/writes `<tmpdir>/.hamuna/skills-config.json`.
 //   - `isSkillBlockedOnPlatform` is real (mirrors src/server/utils/platform.ts:
@@ -45,6 +45,11 @@ vi.mock('./utils/runtime', async (importOriginal) => {
   return {
     ...actual,
     getScriptDir: vi.fn(() => MOCK_SCRIPT_DIR),
+    // resolveBundledSkillsDir delegates to this helper. The real one falls back
+    // to walking up from a temp scriptDir (which reaches the repo root's real
+    // bundled-skills/), so pin it to the fake tree — otherwise the test passes
+    // or fails depending on cwd layout, not on the orphan-cleanup contract.
+    getBundledTopLevelResourcePath: vi.fn((rel: string) => join(MOCK_SCRIPT_DIR, rel)),
   };
 });
 

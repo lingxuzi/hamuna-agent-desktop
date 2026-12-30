@@ -245,8 +245,14 @@ function normalizeScriptPath(p: string, command: string): string | null {
   if (/^[a-zA-Z]:[\\/]/.test(p)) return p;
   const cd = /(?:^|[;&|]\s*)cd\s+"?([^"&\n;]+?)"?\s*(?:&&|;|$)/.exec(command);
   if (cd) {
+    // The base came from a Windows-style command (MSYS or drive letter), so
+    // it is a Windows path no matter which host runs this process — join with
+    // backslashes explicitly. path.join() follows the host separator and
+    // produced `D:\Coding\hamuna/probe.cjs` on Linux/macOS.
     const base = normalizeScriptPath(cd[1].trim(), '') ?? cd[1].trim();
-    return join(base, p);
+    const rel = p.replace(/^\.\//, '').replace(/\//g, '\\');
+    const isWinBase = /^[a-zA-Z]:[\\/]/.test(base);
+    return isWinBase ? `${base.replace(/[\\/]+$/, '')}\\${rel}` : join(base, rel);
   }
   return null;
 }

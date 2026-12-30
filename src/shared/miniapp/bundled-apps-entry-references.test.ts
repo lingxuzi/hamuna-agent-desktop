@@ -119,6 +119,15 @@ function findUnresolvableRefs(app: BundledApp): string[] {
   const bad: string[] = [];
   for (const ref of extractRefs(app.html)) {
     if (!isInlinableLocalRef(ref)) continue;
+    // 判「逃逸」看的是**字符串形状**（与 Rust read_inline_target 判 Component
+    // 同向），不是 relative(app.dir, target) 的结果：Node 的 path.resolve/relative
+    // 跟宿主分号走，POSIX 上把 `C:\Windows\win.ini` 当成相对名拼进 source 目录，
+    // relative 返回 `source/C:\Windows\win.ini` → 不 startsWith('..') → 误判为
+    // 「已解析」。带盘符前缀或 `\\` 开头的引用一律不在 MiniApp 目录内。
+    if (/^[a-zA-Z]:/.test(ref) || ref.startsWith('\\')) {
+      bad.push(`${ref} (escapes the MiniApp dir)`);
+      continue;
+    }
     const target = resolve(app.entryPath, '..', ref);
     const inside = relative(app.dir, target);
     if (inside.startsWith('..')) {
