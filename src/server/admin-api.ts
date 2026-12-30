@@ -1060,20 +1060,6 @@ export async function handleVideoCanvasGenerate(payload: {
   }
 }
 
-export async function handleVideoCanvasQueue(payload: { ticket?: unknown; cancel?: unknown }): Promise<AdminResponse> {
-  const ticket = typeof payload.ticket === 'string' ? payload.ticket.trim() : '';
-  if (!ticket) return { success: false, error: '缺排队凭据 ticket' };
-  try {
-    const { getVideoQueueStatus, cancelVideoQueueTicket } = await import('./video-canvas');
-    if (payload.cancel === true) {
-      return { success: true, data: { cancelled: cancelVideoQueueTicket(ticket) } };
-    }
-    return { success: true, data: getVideoQueueStatus(ticket) };
-  } catch (err) {
-    return { success: false, error: `video-canvas queue failed: ${err instanceof Error ? err.message : String(err)}` };
-  }
-}
-
 export async function handleVideoCanvasTask(payload: { id?: unknown }): Promise<AdminResponse> {
   const id = Number(payload.id);
   if (!Number.isInteger(id) || id <= 0) {
@@ -2616,17 +2602,13 @@ text), --image <id> (repeatable, the id 'upload' printed), --model <key>
 --param k=v (repeatable), --key <idempotency-key>, --wait, --interval <sec>,
 --timeout <sec>, --out <dir>.
 
-Video concurrency cap: at most 2 video tasks may be active at once (all video
-generation through the media center — 视频生成 / 口播视频 / 短剧镜头 …). Extra
-submissions are not rejected: they wait in a local queue inside the app and are
-submitted automatically as soon as a running video task finishes ("排队中…" on
-stderr while waiting). Image tasks do not count against this cap and are not
-queued.
+Concurrency: the CLI submits directly to the platform, which queues tasks over
+your account's concurrency limit itself (default 4 active, up to 5x queued) and
+only rejects new ones inside the per-item result once the queue is full.
+Submitting the same way the video-canvas web UI does keeps wait times the same.
 
-Polling: the upstream platform rate-limits per-minute, so video task status
-polls wait 60-80s (randomized) between rounds by default. --interval <sec>
-still overrides it if you pass it explicitly. Image tasks keep the old 5s
-default.
+Polling: task status is polled every 5s by default; --interval <sec> overrides
+it.
 
 stdout carries the task id (and later the output URLs / file paths);
 progress and credits go to stderr. Exit 2 = the task reached a failed

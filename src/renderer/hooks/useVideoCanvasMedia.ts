@@ -35,8 +35,8 @@ interface AdminEnvelope<T> {
   error?: string;
 }
 
-/** 进行中的任务多久刷一次。1 分钟足够 —— 任务本身要跑几分钟，进度条不必秒级。 */
-const TASK_POLL_MS = 60_000;
+/** 进行中的任务多久刷一次。跟着平台侧 5s 的任务轮询走，完成状态最多晚 5s 出现。 */
+const TASK_POLL_MS = 5_000;
 
 const RECENT_LIMIT = 12;
 

@@ -38,6 +38,7 @@ import {
   readWorkspaceTextFile,
   rejectUnsupportedSpaceDryRun,
   assertOpsAttentionExclusive,
+  videoCanvasPollDelayMs,
 } from './hamuna';
 
 /**
@@ -116,6 +117,13 @@ describe('hamuna CLI video-canvas routes', () => {
     expect(buildRoute('vc', 'omni', [])).toBe('video-canvas/generate');
     expect(buildRoute('vc', 'upload', ['a.png'])).toBe('video-canvas/upload');
     expect(buildRoute('vc', 'poll', ['12'])).toBe('video-canvas/task');
+  });
+
+  it('polls task status every 5s by default (seconds → ms once, not twice)', () => {
+    // 回归：视频轮询曾把已经是毫秒的 60–80s 随机值再乘 1000，变成 16–22 小时后
+    // 才问第二遍 —— `hamuna vc ... --wait` 看起来就是挂死。
+    expect(videoCanvasPollDelayMs(null)).toBe(5_000);
+    expect(videoCanvasPollDelayMs(2)).toBe(2_000);
   });
 
   it('builds a generate body: kind+op from the verb, prompt, numeric image ids, params', () => {

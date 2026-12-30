@@ -32,7 +32,6 @@ import {
   type BrowserRulesCommand,
 } from './browser-rules';
 import { collectAttention } from '../shared/ops-attention';
-import { nextVideoPollDelayMs } from '../shared/videoCanvasMedia';
 import { ruleFreshness } from '../shared/ops-freshness';
 import {
   SOCIAL_PLATFORMS,
@@ -716,29 +715,31 @@ async function callApi(route: string, body: Record<string, unknown> = {}): Promi
 
 const VIDEO_CANVAS_TERMINAL = new Set(['succeeded', 'failed', 'canceled', 'expired']);
 
+/** 等任务结束的轮询间隔（毫秒）。`--interval` 的单位是秒，缺省 5s —— 视频和图片同一档。 */
+export function videoCanvasPollDelayMs(intervalSec: number | null): number {
+  return (intervalSec ?? 5) * 1000;
+}
+
 /**
  * 等一个任务结束。
  *
  * 进度打到 stderr：stdout 留给任务 id / 产物地址，脚本才能照旧消费。
  * 同一行不重复打 —— 视频任务在前几分钟里 `progress` 经常纹丝不动。
  *
- * 视频任务默认每轮随机等 60–80s：上游按分钟级限流，5s 一问会吃 429。
- * 图片不受这个限流，仍用 `--interval`（默认 5s）。`--interval` 显式传给视频时
- * 仍然生效（想自己控制节奏的调用方用）。
+ * 平台的任务查询接口没有按分钟限流，网页端靠 WebSocket 推送、CLI 靠 5s 轮询，
+ * 完成到感知的延迟差距只有几秒。
  */
 async function pollVideoCanvasTask(id: number, flags: Record<string, unknown>): Promise<Record<string, unknown>> {
   const timeoutSec = Math.max(1, Number(flags.timeout ?? 600) || 600);
   const userInterval = flags.interval !== undefined ? Math.max(1, Number(flags.interval ?? 5) || 5) : null;
   const started = Date.now();
   let lastLine = '';
-  let isVideo: boolean | null = null;
   for (;;) {
     const res = await callApi('video-canvas/task', { id });
     if (!res.success) return res;
     const task = (res.data ?? {}) as Record<string, unknown>;
     const status = String(task.status ?? 'unknown');
     if (VIDEO_CANVAS_TERMINAL.has(status)) return { success: true, data: task };
-    if (isVideo === null) isVideo = String(task.kind ?? '') === 'video';
 
     const line = `${status}${typeof task.progress === 'number' ? ` ${task.progress}%` : ''}`;
     if (line !== lastLine) {
@@ -751,11 +752,7 @@ async function pollVideoCanvasTask(id: number, flags: Record<string, unknown>): 
         error: `任务 ${id} 在 ${timeoutSec}s 内没有结束（当前 ${status}）。用 hamuna vc poll ${id} 继续查，不要重发 —— 会重复扣积分。`,
       };
     }
-    // 第一轮还不知道 kind 时，视频按分钟级限流走慢档，宁可多等不打上游。
-    const delayMs = isVideo
-      ? (userInterval ?? nextVideoPollDelayMs()) * 1000
-      : (userInterval ?? 5) * 1000;
-    await new Promise((r) => setTimeout(r, delayMs));
+    await new Promise((r) => setTimeout(r, videoCanvasPollDelayMs(userInterval)));
   }
 }
 
@@ -845,59 +842,6 @@ async function finishVideoCanvasJob(
   // 单任务时把状态摊到顶层，人读模式与 `vc poll <id>` 的输出形状一致。
   if (finals.length === 1) Object.assign(next, finals[0]);
   return { ...result, data: next };
-}
-
-/**
- * 视频提交进了 Sidecar 的本地队列（同时在跑超过 2 个时）：轮询票据直到真正提交。
- *
- * 轮询票据打的是本机 Sidecar（不是上游平台），2s 一次不会撞上游限流；
- * 上游的分钟级限流由 Sidecar 自己的队列泵承担（60–80s 才问一次 active 列表）。
- *
- * 超时要显式 cancel —— 不取消的话，命令已经报失败，Sidecar 之后轮到它还会照常
- * 提交扣积分。
- */
-async function waitVideoCanvasQueue(
-  result: Record<string, unknown>,
-  flags: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  const data = (result.data ?? {}) as Record<string, unknown>;
-  const ticket = String(data.ticket ?? '');
-  if (!ticket) return result;
-  const timeoutSec = Math.max(1, Number(flags.timeout ?? 600) || 600);
-  const started = Date.now();
-  let lastLine = '';
-  for (;;) {
-    const res = await callApi('video-canvas/queue', { ticket });
-    if (!res.success) return res;
-    const st = (res.data ?? {}) as Record<string, unknown>;
-    const state = String(st.state ?? '');
-    if (state === 'done') {
-      return { ...result, data: (st.result ?? {}) as Record<string, unknown> };
-    }
-    if (state === 'failed' || state === 'cancelled' || state === 'expired') {
-      return {
-        success: false,
-        error: String(st.error ?? '排队已失效（后台重启过），请重跑同一条命令；相同的 --key 不会重复扣积分。'),
-      };
-    }
-    const pos = Number(st.position ?? 0);
-    const running = Array.isArray(st.runningTaskIds) ? (st.runningTaskIds as number[]) : [];
-    const line =
-      `排队中${pos > 0 ? `（第 ${pos} 位）` : ''}` +
-      (running.length > 0 ? `；在跑的视频任务 ${running.map((id) => `#${id}`).join(' ')}` : '');
-    if (line !== lastLine) {
-      console.error(line);
-      lastLine = line;
-    }
-    if (Date.now() - started > timeoutSec * 1000) {
-      await callApi('video-canvas/queue', { ticket, cancel: true });
-      return {
-        success: false,
-        error: `排队超过 ${timeoutSec}s 还没轮到，已取消（没有提交任务、没有扣积分）。稍后重跑同一条命令即可。`,
-      };
-    }
-    await new Promise((r) => setTimeout(r, 2000));
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -6336,10 +6280,6 @@ async function main(): Promise<void> {
     // 生成任务的 --wait / --out 是多次往返 + 落盘，printResult 只负责显示。
     // 放在这里轮询，CLI 是普通进程，sleep 不妨碍任何人。
     if ((group === 'video-canvas' || group === 'vc') && result.success) {
-      // 视频超过并发上限时进 Sidecar 本地队列：先等队列真正提交拿到任务 id。
-      if (result.data && (result.data as Record<string, unknown>).queued === true) {
-        result = await waitVideoCanvasQueue(result, flags);
-      }
       result = await finishVideoCanvasJob(action, result, flags);
       // 任务跑完了但结果不是 succeeded —— 退出码 2，调用方才分得出
       // 「提交成功」和「生成了但失败」。模型 / 连接类错误走 1。
