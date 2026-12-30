@@ -223,6 +223,14 @@ const mocks = vi.hoisted(() => {
       enabledOfficialToolIds: ['image-understanding'],
       messages: [],
     })),
+    getSessionMetadata: vi.fn((sessionId: string) => ({
+      id: sessionId,
+      agentDir: '/workspace',
+      title: 'Test',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      lastActiveAt: '2026-01-01T00:00:00.000Z',
+      enabledOfficialToolIds: ['image-understanding'],
+    })),
     updateSessionMetadata: vi.fn(async (sessionId: string, updates: Record<string, unknown>) => ({
       id: sessionId,
       agentDir: '/workspace',
@@ -368,6 +376,7 @@ vi.mock('../utils/management-api-client', () => ({
 
 vi.mock('../SessionStore', () => ({
   getSessionData: mocks.getSessionData,
+  getSessionMetadata: mocks.getSessionMetadata,
   updateSessionMetadata: mocks.updateSessionMetadata,
 }));
 

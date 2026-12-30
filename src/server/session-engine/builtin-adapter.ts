@@ -74,6 +74,7 @@ import {
   ensureRegisteredAgentSessionOrigin,
   getPersistedSessionOrigin,
   getSessionData,
+  getSessionMetadata,
 } from '../SessionStore';
 import { getLatestAssistantResultFromMessages, NO_TEXT_RESPONSE } from '../inbox/latest-result';
 import { shrinkReplayContentForClient } from '../utils/session-message-preview';
@@ -232,7 +233,9 @@ export function createBuiltinSessionEngine(): SessionEngine {
       const mcpServers = getMcpServers();
       const agents = getAgents();
       const sessionId = getSessionId();
-      const session = getSessionData(sessionId);
+      // Config snapshot only reads metadata fields — getSessionData would
+      // read + JSON.parse the whole JSONL (tens of MB on long sessions) per call.
+      const session = getSessionMetadata(sessionId);
       const workspacePath = getBuiltinWorkspacePath();
       const enabledOfficialToolIds = workspacePath
         ? getEffectiveOfficialToolIdsForSession(
@@ -261,7 +264,7 @@ export function createBuiltinSessionEngine(): SessionEngine {
         runtime: 'builtin',
         sessionId: sessionId || null,
         workspacePath: getBuiltinWorkspacePath(),
-        sessionMeta: sessionId ? getSessionData(sessionId) : null,
+        sessionMeta: sessionId ? getSessionMetadata(sessionId) : null,
       };
     },
 
@@ -450,7 +453,7 @@ export function createBuiltinSessionEngine(): SessionEngine {
       }
       const resolved = resolveWorkspaceConfig(
         workspacePath,
-        sessionId ? getSessionData(sessionId) : null,
+        sessionId ? getSessionMetadata(sessionId) : null,
         { includeMcp: true },
       );
       await applyMcpOverrideAndAwaitReady(resolved.mcpServers);

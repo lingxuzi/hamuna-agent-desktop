@@ -69,6 +69,7 @@ import {
   ensureRegisteredAgentSessionOrigin,
   getPersistedSessionOrigin,
   getSessionData,
+  getSessionMetadata,
   updateSessionMetadata,
 } from '../SessionStore';
 import { getLatestAssistantResultFromMessages, NO_TEXT_RESPONSE } from '../inbox/latest-result';
@@ -205,7 +206,8 @@ export function createExternalSessionEngine(): SessionEngine {
 
     getSessionConfigSnapshot() {
       const runtimeSessionId = getRuntimeSessionId();
-      const session = runtimeSessionId ? getSessionData(runtimeSessionId) : null;
+      // Metadata-only snapshot: avoid reading the whole JSONL just for fields.
+      const session = runtimeSessionId ? getSessionMetadata(runtimeSessionId) : null;
       const workspacePath = getRuntimeWorkspacePath();
       return {
         success: true,
@@ -231,7 +233,7 @@ export function createExternalSessionEngine(): SessionEngine {
         runtime: getActiveRuntimeType(),
         sessionId: sessionId || null,
         workspacePath: getRuntimeWorkspacePath() || null,
-        sessionMeta: sessionId ? getSessionData(sessionId) : null,
+        sessionMeta: sessionId ? getSessionMetadata(sessionId) : null,
       };
     },
 
