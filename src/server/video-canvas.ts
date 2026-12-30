@@ -27,6 +27,7 @@ import {
   resolveAuthHeaders,
   revokeAuthorization,
 } from './mcp-oauth';
+import { nextVideoPollDelayMs } from '../shared/videoCanvasMedia';
 import type {
   VideoCanvasActivity,
   VideoCanvasAsset,
@@ -622,6 +623,8 @@ export interface VideoCanvasTaskOutput {
 
 export interface VideoCanvasTaskDetail {
   id: number;
+  /** 平台任务类型（`image` / `video`）。CLI 靠它决定轮询节奏 —— 视频要 60–80s。 */
+  kind: string;
   status: string;
   progress: number | null;
   credits: number;
@@ -639,8 +642,6 @@ export interface VideoCanvasTaskDetail {
  */
 export const MAX_ACTIVE_VIDEO_TASKS = 2;
 
-/** 等空位的轮询间隔：平台 active 列表有秒级延迟，查太勤没意义。 */
-const VIDEO_QUEUE_POLL_MS = 5_000;
 /** 终态排队项保留时长：CLI 取走结果后即可丢弃。 */
 const VIDEO_QUEUE_TTL_MS = 10 * 60_000;
 
@@ -676,6 +677,7 @@ interface VideoQueueEntry {
 export interface VideoSubmitQueueDeps {
   listActive: () => Promise<VideoCanvasTask[]>;
   maxActive?: number;
+  /** 固定轮询间隔（毫秒，测试用）；不给就每轮用 nextVideoPollDelayMs() 随机 60–80s。 */
   pollMs?: number;
 }
 
@@ -698,7 +700,7 @@ export interface VideoSubmitQueue {
  */
 export function createVideoSubmitQueue(deps: VideoSubmitQueueDeps): VideoSubmitQueue {
   const maxActive = deps.maxActive ?? MAX_ACTIVE_VIDEO_TASKS;
-  const pollMs = deps.pollMs ?? VIDEO_QUEUE_POLL_MS;
+  const fixedPollMs = deps.pollMs ?? null;
   const queue: VideoQueueEntry[] = [];
   const tickets = new Map<string, VideoQueueEntry>();
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -763,7 +765,9 @@ export function createVideoSubmitQueue(deps: VideoSubmitQueueDeps): VideoSubmitQ
       }
     } finally {
       pumping = false;
-      if (queue.some((e) => e.state === 'waiting')) schedule(pollMs);
+      if (queue.some((e) => e.state === 'waiting')) {
+        schedule(fixedPollMs ?? nextVideoPollDelayMs());
+      }
     }
   }
 
@@ -814,7 +818,6 @@ export function createVideoSubmitQueue(deps: VideoSubmitQueueDeps): VideoSubmitQ
 const videoSubmitQueue = createVideoSubmitQueue({
   listActive: listActiveTasks,
   maxActive: MAX_ACTIVE_VIDEO_TASKS,
-  pollMs: VIDEO_QUEUE_POLL_MS,
 });
 
 /** 排队凭据的当前状态（CLI 轮询用）。 */
@@ -931,6 +934,7 @@ export async function getVideoCanvasTask(id: number): Promise<VideoCanvasTaskDet
   const rawOutputs = Array.isArray(data?.outputs) ? (data.outputs as Record<string, unknown>[]) : [];
   return {
     id: typeof data?.id === 'number' ? data.id : id,
+    kind: str(data?.kind),
     status: str(data?.status) || 'unknown',
     progress: typeof data?.progress === 'number' ? data.progress : null,
     credits: num(data?.credits),

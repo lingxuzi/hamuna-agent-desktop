@@ -2517,7 +2517,7 @@ fn sync_admin_agent_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<boo
 // 作品卡只读卡内节点并等标题/点赞水合。
 // 115: `ops add/update hit` 新增 contentType / cover-url / image / 图文四块拆解
 //（--cover-design 等及 *-file）/ --shot（JSON 镜头）/ --voiceover（及文件），供爆款详情卡片与 AI 拆解回写。
-const CLI_VERSION: &str = "119";
+const CLI_VERSION: &str = "120";
 
 /// Sync the CLI script from bundled resources to ~/.hamuna/bin/.
 /// Version-gated: only runs when CLI_VERSION changes.
@@ -2914,7 +2914,7 @@ fn sync_cli_blocking<R: Runtime>(app_handle: AppHandle<R>) -> Result<bool, Strin
 // 148: browser read 自动聚焦正文区并支持 --root；page.read({root})；wait 页内轮询。
 // 149: bench-find 适配抖音搜索卡 React fiber 作者读取与主页统计节点解析。
 // 150: hamuna-cli 补 `ops hit` 结构化拆解回写字段（content-type / cover-url / 图文四块 / shot 镜头表 / voiceover）。
-const SYSTEM_SKILLS_VERSION: &str = "154";
+const SYSTEM_SKILLS_VERSION: &str = "155";
 
 /// One process-wide transaction owner for the versioned system-skill
 /// snapshot. Startup automation and ConfigProvider may request convergence at
@@ -3709,10 +3709,11 @@ mod system_skills_tests {
         // --default-duration-sec / --default-max-images / --default-word-count
         // (start-form prefill defaults, not form authorization) + default TTS
         // switched to Edge TTS. Skills docs teach them so they ship together.
-        // 119 / 154: `hamuna vc` queues video submissions past the 2-active cap
-        // instead of rejecting them; the help text and SKILL.md teach the queue.
-        assert_eq!(CLI_VERSION, "119");
-        assert_eq!(SYSTEM_SKILLS_VERSION, "154");
+        // 120 / 155: video task polling waits 60-80s randomized between rounds
+        // (upstream per-minute rate limit); `--interval` still overrides; images
+        // keep 5s. The queue pump uses the same delay.
+        assert_eq!(CLI_VERSION, "120");
+        assert_eq!(SYSTEM_SKILLS_VERSION, "155");
 
         // The TS constant is the one `assertOfficialSystemSkillExposed` compares
         // against the stamp this file writes. Bumping only one side does not

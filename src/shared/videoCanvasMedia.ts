@@ -89,3 +89,20 @@ export interface VideoCanvasAssetPage {
   items: VideoCanvasAsset[];
   nextCursor: string;
 }
+
+/**
+ * 视频状态轮询的间隔上下限（毫秒）。
+ *
+ * 上游平台按分钟级限流：60 秒内最多轮询一次，不然会吃限流。下限 60s 读的是
+ * 平台节奏；上限 80s 留的是随机的抖动 —— 固定间隔让所有等待者每轮在同一秒
+ * 一起打上游，限流反而更容易撞上。
+ */
+export const VIDEO_POLL_MIN_MS = 60_000;
+export const VIDEO_POLL_MAX_MS = 80_000;
+
+/** 取下一轮轮询前等多久：[60s, 80s] 里随机一次。 */
+export function nextVideoPollDelayMs(random: () => number = Math.random): number {
+  const r = random();
+  const t = Number.isFinite(r) ? Math.max(0, Math.min(1, r)) : 0;
+  return VIDEO_POLL_MIN_MS + Math.floor(t * (VIDEO_POLL_MAX_MS - VIDEO_POLL_MIN_MS));
+}

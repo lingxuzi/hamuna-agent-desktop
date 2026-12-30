@@ -2623,6 +2623,11 @@ submitted automatically as soon as a running video task finishes ("排队中…"
 stderr while waiting). Image tasks do not count against this cap and are not
 queued.
 
+Polling: the upstream platform rate-limits per-minute, so video task status
+polls wait 60-80s (randomized) between rounds by default. --interval <sec>
+still overrides it if you pass it explicitly. Image tasks keep the old 5s
+default.
+
 stdout carries the task id (and later the output URLs / file paths);
 progress and credits go to stderr. Exit 2 = the task reached a failed
 terminal state; don't resubmit blindly — resubmitting spends credits again.`,

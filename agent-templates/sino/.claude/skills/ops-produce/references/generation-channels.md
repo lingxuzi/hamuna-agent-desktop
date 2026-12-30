@@ -377,7 +377,7 @@ TASK_ID=$($VC i2i \
 ### 3.6 轮询与取产物
 
 ```bash
-$VC poll "$TASK_ID" --wait      # 阻塞到终态，超出预期的长任务自己带 --interval 30
+$VC poll "$TASK_ID" --wait      # 阻塞到终态；视频每轮随机等 60–80s（上游分钟级限流）
 $VC download "$TASK_ID" --out "ops/assets/$ASSET_ID"
 ```
 

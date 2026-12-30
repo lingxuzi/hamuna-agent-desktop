@@ -32,6 +32,7 @@ import {
   type BrowserRulesCommand,
 } from './browser-rules';
 import { collectAttention } from '../shared/ops-attention';
+import { nextVideoPollDelayMs } from '../shared/videoCanvasMedia';
 import { ruleFreshness } from '../shared/ops-freshness';
 import {
   SOCIAL_PLATFORMS,
@@ -720,18 +721,24 @@ const VIDEO_CANVAS_TERMINAL = new Set(['succeeded', 'failed', 'canceled', 'expir
  *
  * 进度打到 stderr：stdout 留给任务 id / 产物地址，脚本才能照旧消费。
  * 同一行不重复打 —— 视频任务在前几分钟里 `progress` 经常纹丝不动。
+ *
+ * 视频任务默认每轮随机等 60–80s：上游按分钟级限流，5s 一问会吃 429。
+ * 图片不受这个限流，仍用 `--interval`（默认 5s）。`--interval` 显式传给视频时
+ * 仍然生效（想自己控制节奏的调用方用）。
  */
 async function pollVideoCanvasTask(id: number, flags: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const intervalSec = Math.max(1, Number(flags.interval ?? 5) || 5);
   const timeoutSec = Math.max(1, Number(flags.timeout ?? 600) || 600);
+  const userInterval = flags.interval !== undefined ? Math.max(1, Number(flags.interval ?? 5) || 5) : null;
   const started = Date.now();
   let lastLine = '';
+  let isVideo: boolean | null = null;
   for (;;) {
     const res = await callApi('video-canvas/task', { id });
     if (!res.success) return res;
     const task = (res.data ?? {}) as Record<string, unknown>;
     const status = String(task.status ?? 'unknown');
     if (VIDEO_CANVAS_TERMINAL.has(status)) return { success: true, data: task };
+    if (isVideo === null) isVideo = String(task.kind ?? '') === 'video';
 
     const line = `${status}${typeof task.progress === 'number' ? ` ${task.progress}%` : ''}`;
     if (line !== lastLine) {
@@ -744,7 +751,11 @@ async function pollVideoCanvasTask(id: number, flags: Record<string, unknown>): 
         error: `任务 ${id} 在 ${timeoutSec}s 内没有结束（当前 ${status}）。用 hamuna vc poll ${id} 继续查，不要重发 —— 会重复扣积分。`,
       };
     }
-    await new Promise((r) => setTimeout(r, intervalSec * 1000));
+    // 第一轮还不知道 kind 时，视频按分钟级限流走慢档，宁可多等不打上游。
+    const delayMs = isVideo
+      ? (userInterval ?? nextVideoPollDelayMs()) * 1000
+      : (userInterval ?? 5) * 1000;
+    await new Promise((r) => setTimeout(r, delayMs));
   }
 }
 
@@ -838,6 +849,9 @@ async function finishVideoCanvasJob(
 
 /**
  * 视频提交进了 Sidecar 的本地队列（同时在跑超过 2 个时）：轮询票据直到真正提交。
+ *
+ * 轮询票据打的是本机 Sidecar（不是上游平台），2s 一次不会撞上游限流；
+ * 上游的分钟级限流由 Sidecar 自己的队列泵承担（60–80s 才问一次 active 列表）。
  *
  * 超时要显式 cancel —— 不取消的话，命令已经报失败，Sidecar 之后轮到它还会照常
  * 提交扣积分。
