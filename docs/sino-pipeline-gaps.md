@@ -6270,6 +6270,15 @@ video-canvas 的四处静默失败点不许被写松、
 **测试**：`npx vitest run --project unit scripts/sino-doubao-draft.unit.test.ts`（21/21）。
 **真机端到端复测（2026-12-27，真实 `www.doubao.com`，隐藏采集器 webview）**：① 新工作：脚本自动点「帮我写作」→ ProseMirror 输入 brief「写一段 100 字左右的露营装备避坑口播稿。」→ `ok:true, chars:236, turns:1`；② 同 session `--resume` 补发修改意见 → `resumed:true, turns:2`，URL 不变。
 
+### G178 补充 3 · 豆包「帮我写作」开关判定改成认激活标签，关着必点开（2026-12-30）✅ 已闭合（单测 45/45 + 真机首页验证）
+
+**缺口**：用户报「豆包生成需要打开帮我写作开关然后再发送」——豆包现在两种模式输入框都是 `.ProseMirror[contenteditable="true"]`（没有 textarea），补充 2 的 `writeModeProbeExpr()`（无 textarea + 有 ProseMirror）恒为 true，`ensureWriteMode()` 永远跳过点击，brief 发在没开「帮我写作」的普通对话里。
+**做法**：
+- `writeModeProbeExpr()` 改判「输入框左侧有激活技能标签」：可见 `[data-testid="skill_input_exit_button"]` 且文字含「帮我写作」。`writeEntryExpr()` 只点可见（`offsetParent !== null` 且 class 不带 `opacity-0`，跳过技能栏溢出隐藏项）且文字为「帮我写作」的按钮。`ensureWriteMode()` 流程不变（已开跳过 → 点入口 → 轮询等激活标签出现，`--input-wait` 上限）。
+- 真机 2026-12-30 实测（sino 工作区内置 webview）：打开 https://www.doubao.com/chat/ 首页 `writeMode:false` → 点入口 `clicked:true` → 1.5s 后 `writeMode:true`（出现 `skill_input_exit_button`「帮我写作」标签）；之前关着开关的页面也确认有 ProseMirror。
+**落点**：`agent-templates/sino/.claude/skills/ops-produce/references/doubao-draft.mjs`、`scripts/sino-doubao-draft.unit.test.ts`、`agent-templates/sino/.claude/skills/ops-produce/SKILL.md`。
+**测试**：`npx vitest run --project unit scripts/sino-doubao-draft.unit.test.ts scripts/sino-qwen-draft.unit.test.ts`（45/45）。
+
 ### G179 · 剧本写作规范对齐上游 video_canvas 画布 Agent 的 script-studio skill（整包迁移 + 3 个冲突裁决）✅ 已闭合（2026-12-28，契约断言绿，真跑未验）
 
 **缺口**：sino 模板的 `script-writing-studio` 来自早一版上游 `video-canvas/backend/internal/agent/skills/skills/script-studio/`，上游后来更新了剧本方法论：带货改成「前文完全正常剧情 + 最后 3 秒口播核实卖点」的默认范式、剧本改为行格式（`角色（情绪，神态，动作）:「对白」` / `:无对白`，剧本阶段不写镜号 / 时长 / 景别 / 运镜 / 时间片）、新增 `01c-product-story` 系列（剧情带货 + 取材 / 桥段 / 案例 / 讲货）与角色设计 / 角色活人感；sino 本地仍是旧带货（反直给 / 延迟揭示 / 去品类、卖点长进剧情）、旧格式。`qwen-writing-spec.md`、两个 subagent、`ops-produce` 的「商品优势先行 / FAB 卖点长进剧情」也按旧规范写。

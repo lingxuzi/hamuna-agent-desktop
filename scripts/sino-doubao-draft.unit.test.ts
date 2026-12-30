@@ -618,18 +618,33 @@ describe('doubao-draft.mjs（G178 豆包网页版起草原料：千问不可访�
     expect(found).toBe('[data-sino-doubao-input="1"]');
     expect(pm.attrs['data-sino-doubao-input']).toBe('1');
 
-    const writeMode = new Function('document', 'return ' + mod.writeModeProbeExpr())(docPm);
-    expect(writeMode).toEqual({ writeMode: true });
+    // 写作开关开着 ⇔ 输入框左侧有「帮我写作」激活标签（skill_input_exit_button）；
+    // 两种模式输入框都是 ProseMirror，不能再靠 textarea / ProseMirror 区分。
+    const exitChip = { offsetParent: {}, innerText: '帮我写作' };
+    const docOn = { querySelector: (sel: string) => (sel.includes('skill_input_exit_button') ? exitChip : null) };
+    expect(new Function('document', 'return ' + mod.writeModeProbeExpr())(docOn)).toEqual({ writeMode: true });
+    const docOff = { querySelector: () => null };
+    expect(new Function('document', 'return ' + mod.writeModeProbeExpr())(docOff)).toEqual({ writeMode: false });
 
     let clicked = 0;
     const btn = {
       offsetParent: {},
+      className: 'dbd-button--outline skill-bar-button',
       innerText: '帮我写作',
       click: () => {
         clicked += 1;
       },
     };
-    const docBtn = { querySelectorAll: () => [btn] };
+    // 技能栏溢出隐藏项也带「帮我写作」文字但 class 有 opacity-0，必须跳过它点可见按钮。
+    const hiddenBtn = {
+      offsetParent: {},
+      className: 'skill-bar-button opacity-0',
+      innerText: '帮我写作',
+      click: () => {
+        clicked += 100;
+      },
+    };
+    const docBtn = { querySelectorAll: () => [hiddenBtn, btn] };
     const entry = new Function('document', 'return ' + mod.writeEntryExpr())(docBtn);
     expect(entry).toEqual({ clicked: true });
     expect(clicked).toBe(1);

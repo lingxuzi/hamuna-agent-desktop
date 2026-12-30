@@ -9,11 +9,13 @@
 // - 豆包是 React 应用：隐藏采集器 webview 下 DOM 正常渲染、流式文本实时更新 → 直接读 DOM
 //   （千问是 Vue，rAF 挂起要读内部 store + 等状态机终态）；
 // - 豆包没有模型选择（默认「快速」），不提供 --model / --model-selector / --model-wait；
-// - 起草前先点页面上的「帮我写作」入口切到写作模式：输入框从 textarea 换成
-//   ProseMirror contenteditable（textarea 数为 0），页面进入写作技能；点在原对话上不会
-//   新开会话（--resume 也能用）。写作模式输入框同样用 `hamuna browser fill --value-file`
-//   （React 受控 textarea / ProseMirror 用 paste 都打不进去），Enter 可直接发送；
-// - 没点「帮我写作」的普通模式输入框仍是 React 受控 textarea；
+// - 起草前先打开「帮我写作」技能开关（G178 补 3，2026-12-30 真机实测）：豆包现在无论开没开
+//   技能，输入框都是 ProseMirror contenteditable（没有 textarea），不能用「没有 textarea」
+//   判断写作模式。开关开着 ⇔ 输入框左侧有激活技能标签 `[data-testid="skill_input_exit_button"]`
+//   且文字是「帮我写作」；关着 ⇔ 技能栏里有可见的「帮我写作」按钮（`skill_bar_button_*`，
+//   溢出隐藏项带 `opacity-0` 要跳过），点它打开。点在原对话上不会新开会话（--resume 也能用）。
+//   输入框用 `hamuna browser fill --value-file`（React 受控 / ProseMirror 用 paste 都打不进去），
+//   Enter 可直接发送；
 // - 「新对话」按钮是 DIV 点不动（browser click 报页面没变）→ 新工作直接 open 首页
 //   https://www.doubao.com/chat/（空状态，发送即新开对话）；首页若仍停在旧对话才尝试点它。
 //
@@ -184,7 +186,7 @@ export function captchaProbeExpr() {
 })()`;
 }
 
-/** 找可见输入框（普通模式是受控 textarea，写作模式是 ProseMirror contenteditable），打标记后返回选择器。 */
+/** 找可见输入框（ProseMirror contenteditable，旧版普通模式是 textarea 也兼容），打标记后返回选择器。 */
 export function inputProbeExpr() {
   return `(() => {
   // sino-doubao-input
@@ -198,22 +200,24 @@ export function inputProbeExpr() {
 })()`;
 }
 
-/** 当前是否已是「帮我写作」模式：写作模式没有可见 textarea、只有可见 ProseMirror 输入框。 */
+/** 当前「帮我写作」技能是否已打开：输入框左侧有激活技能标签（skill_input_exit_button）。
+ *  豆包现在两种模式输入框都是 ProseMirror，不能靠 textarea / ProseMirror 区分（真机实测）。 */
 export function writeModeProbeExpr() {
   return `(() => {
   // sino-doubao-write-mode
   const visible = (el) => el && el.offsetParent !== null;
-  const areas = [...document.querySelectorAll('textarea')].filter(visible);
-  const editors = [...document.querySelectorAll('.ProseMirror[contenteditable="true"]')].filter(visible);
-  return { writeMode: areas.length === 0 && editors.length > 0 };
+  const exit = document.querySelector('[data-testid="skill_input_exit_button"]');
+  const active = Boolean(exit && visible(exit) && /帮我写作/.test((exit.innerText || exit.textContent || '').trim()));
+  return { writeMode: active };
 })()`;
 }
 
-/** 点页面上的「帮我写作」入口（切到写作模式；不新开会话）。 */
+/** 点技能栏上可见的「帮我写作」按钮打开写作技能（不新开会话）。
+ *  技能栏溢出隐藏项也含「帮我写作」文字但带 opacity-0，必须跳过。 */
 export function writeEntryExpr() {
   return `(() => {
   // sino-doubao-write-entry
-  const visible = (el) => el && el.offsetParent !== null;
+  const visible = (el) => el && el.offsetParent !== null && !/(^|\\s)opacity-0(\\s|$)/.test(String(el.className || ''));
   const node = [...document.querySelectorAll('button, [role="button"]')].filter(visible)
     .find((el) => /^\\s*帮我写作\\s*$/.test((el.innerText || el.textContent || '').trim()));
   if (!node) return { clicked: false };
@@ -334,7 +338,7 @@ async function ensureWriteMode(browser, opts) {
     if (isWriteMode()) return;
   }
   throw new Error(
-    `点了豆包「帮我写作」但输入框没切换成写作模式（${opts.inputWaitSec}s 内没出现写作输入框）：用 \`hamuna browser snapshot\` 看现场`,
+    `点了豆包「帮我写作」但技能没打开（${opts.inputWaitSec}s 内没出现「帮我写作」激活标签）：用 \`hamuna browser snapshot\` 看现场`,
   );
 }
 
@@ -381,7 +385,7 @@ export async function run(opts, browser = defaultBrowser(opts.workspace)) {
     }
   }
 
-  // 进入豆包「帮我写作」模式再写（输入框切成 ProseMirror contenteditable）
+  // 打开豆包「帮我写作」技能开关再写（关着就点技能栏按钮，确认出现激活标签才继续）
   await ensureWriteMode(browser, opts);
 
   // 等输入框出现（React 首屏）
