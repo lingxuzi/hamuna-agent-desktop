@@ -1,0 +1,6 @@
+{
+  "en_name": "Illustrated news brief",
+  "en_how": "A 28-second science news brief about Voyager 1 sending science data home again. Three AI-generated flat editorial illustrations sit in a split layout (text left / image right in landscape, stacked in portrait) while code draws signal ripples, data packets, a distance diagram, timeline and status cards on cue with the synthesized narration. The closing card cites the original source.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

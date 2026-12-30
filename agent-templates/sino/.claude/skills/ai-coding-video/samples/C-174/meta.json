@@ -1,0 +1,12 @@
+{
+  "en_name": "Rain on the window",
+  "en_how": "Hundreds of droplets are simulated once at a fixed step: they grow, slide, swallow one another and leave wet tracks, and each frame looks up its moment. WebGL2 adds the droplets into a thickness field, derives normals and refracts a sharp, inverted copy of the street, while lamps, cars and windows laid out in perspective blur into discs. Three shots: the rainy street, one big drop close up, and a lamplit sill indoors.",
+  "tech": [
+    "WebGL2",
+    "GLSL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

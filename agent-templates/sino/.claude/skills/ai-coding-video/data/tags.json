@@ -1,0 +1,599 @@
+{
+  "layers": [
+    {
+      "key": "render",
+      "name": "画在哪",
+      "en": "Render target",
+      "note": "画面最终画在什么上，C 类每种至少一个"
+    },
+    {
+      "key": "library",
+      "name": "绘图库",
+      "en": "Drawing library",
+      "note": "帮你画的框架或库"
+    },
+    {
+      "key": "shader",
+      "name": "着色语言",
+      "en": "Shader language",
+      "note": "写在 GPU 上跑的代码"
+    },
+    {
+      "key": "motion",
+      "name": "动效与物理",
+      "en": "Motion & physics",
+      "note": "时间轴、缓动、物理模拟"
+    },
+    {
+      "key": "framework",
+      "name": "视频框架",
+      "en": "Video framework",
+      "note": "一整套框架直接出片"
+    },
+    {
+      "key": "external",
+      "name": "外部程序",
+      "en": "Scripted software",
+      "note": "用代码驱动的专业软件"
+    },
+    {
+      "key": "pipeline",
+      "name": "出片与声音",
+      "en": "Output & audio",
+      "note": "从代码变成视频文件、配声音"
+    }
+  ],
+  "tags_en": {
+    "终端字符": "Terminal text",
+    "Python 合成音频": "Python audio synthesis"
+  },
+  "tags": {
+    "Canvas 2D": "render",
+    "WebGL": "render",
+    "WebGL2": "render",
+    "WebGPU": "render",
+    "SVG": "render",
+    "HTML/CSS": "render",
+    "终端字符": "render",
+    "p5.js": "library",
+    "p5.brush": "library",
+    "Three.js": "library",
+    "Babylon.js": "library",
+    "PixiJS": "library",
+    "Paper.js": "library",
+    "Two.js": "library",
+    "Rough.js": "library",
+    "D3.js": "library",
+    "Konva": "library",
+    "Hydra": "library",
+    "GLSL": "shader",
+    "WGSL": "shader",
+    "GSAP": "motion",
+    "anime.js": "motion",
+    "Motion": "motion",
+    "Lottie": "motion",
+    "Theatre.js": "motion",
+    "Matter.js": "motion",
+    "cannon-es": "motion",
+    "Rapier": "motion",
+    "Remotion": "framework",
+    "HyperFrames": "framework",
+    "Motion Canvas": "framework",
+    "Revideo": "framework",
+    "Manim": "framework",
+    "Manim CE": "framework",
+    "ManimGL": "framework",
+    "MoviePy": "framework",
+    "Blender": "external",
+    "POV-Ray": "external",
+    "Processing": "external",
+    "openFrameworks": "external",
+    "TouchDesigner": "external",
+    "Playwright": "pipeline",
+    "Puppeteer": "pipeline",
+    "ffmpeg": "pipeline",
+    "WebCodecs": "pipeline",
+    "Web Audio": "pipeline",
+    "Tone.js": "pipeline",
+    "Python 合成音频": "pipeline",
+    "Strudel": "pipeline",
+    "NumPy": "library",
+    "Pillow": "library",
+    "Skia": "library",
+    "OpenCV": "library",
+    "SciPy": "library"
+  },
+  "files": {
+    "canvas-2d": {
+      "name": "Canvas 2D",
+      "needs": [
+        "Canvas 2D"
+      ]
+    },
+    "webgl": {
+      "name": "WebGL / 着色器 / Three.js",
+      "needs": [
+        "WebGL",
+        "WebGL2",
+        "WebGPU"
+      ]
+    },
+    "svg-html": {
+      "name": "SVG 与 HTML/CSS",
+      "needs": [
+        "SVG",
+        "HTML/CSS"
+      ]
+    },
+    "terminal": {
+      "name": "终端字符",
+      "needs": [
+        "终端字符"
+      ]
+    },
+    "external": {
+      "name": "代码驱动的外部程序",
+      "needs": [
+        "Blender",
+        "POV-Ray",
+        "Processing",
+        "openFrameworks",
+        "TouchDesigner"
+      ]
+    },
+    "framework": {
+      "name": "整套视频框架",
+      "needs": [
+        "Remotion",
+        "HyperFrames",
+        "Motion Canvas",
+        "Revideo",
+        "Manim",
+        "Manim CE",
+        "ManimGL",
+        "MoviePy",
+        "Skia",
+        "Pillow",
+        "NumPy"
+      ]
+    },
+    "footage": {
+      "name": "T 类：公共领域素材",
+      "needs": [],
+      "class": "T"
+    },
+    "generated": {
+      "name": "G 类：AI 生成素材",
+      "needs": [],
+      "class": "G"
+    }
+  },
+  "difficulty": [
+    {
+      "name": "轻",
+      "en": "Light",
+      "note": "本地 CPU、ffmpeg、浏览器；生成交给服务的也算"
+    },
+    {
+      "name": "中",
+      "en": "Medium",
+      "note": "要跑模型、Python 视觉库，或多步编排"
+    },
+    {
+      "name": "重",
+      "en": "Heavy",
+      "note": "要 GPU、三维重建、世界模型"
+    }
+  ],
+  "techniques": [
+    {
+      "name": "剪辑与字幕",
+      "en": "Edit & captions",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "按时间线剪镜头、加字幕和花字、转场；ffmpeg 加浏览器就够"
+    },
+    {
+      "name": "节拍对齐剪辑",
+      "en": "Beat-synced cuts",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "按音乐节拍点定切点；节拍从音频算出，写成时间表"
+    },
+    {
+      "name": "多机位同步",
+      "en": "Multicam sync",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "用声波对齐几路录像再切换；对齐量从音频互相关算出"
+    },
+    {
+      "name": "文字稿剪辑",
+      "en": "Transcript editing",
+      "class": "T",
+      "difficulty": "中",
+      "note": "语音转文字拿到逐字时间，删字等于删画面；要跑语音识别模型"
+    },
+    {
+      "name": "高光切片",
+      "en": "Highlight clipping",
+      "class": "T",
+      "difficulty": "中",
+      "note": "长视频里挑出精彩片段；要语音识别加打分，一般再接一个语言模型"
+    },
+    {
+      "name": "自动改画幅",
+      "en": "Auto reframing",
+      "class": "T",
+      "difficulty": "中",
+      "note": "横屏改竖屏，裁切框跟着人脸或主体走；要人脸或显著性检测"
+    },
+    {
+      "name": "照片运镜",
+      "en": "Photo camera moves",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "静态照片做推拉摇移（Ken Burns），纯 2D 变换"
+    },
+    {
+      "name": "分层视差与投影",
+      "en": "2.5D parallax & projection",
+      "class": "T",
+      "difficulty": "中",
+      "note": "用深度图把单张照片拆成层做视差，或把影像投到简单三维体上；要深度估计模型"
+    },
+    {
+      "name": "抠像合成",
+      "en": "Keying & compositing",
+      "class": "T",
+      "difficulty": "中",
+      "note": "把人或物从背景里抠出来合成进新画面；绿幕可用 ffmpeg，无绿幕要分割或抠像模型"
+    },
+    {
+      "name": "追踪与姿态叠加",
+      "en": "Tracking & pose overlay",
+      "class": "T",
+      "difficulty": "中",
+      "note": "让图形跟着物体、人脸、骨骼点走；要 OpenCV 追踪或姿态识别"
+    },
+    {
+      "name": "录屏增强",
+      "en": "Screen-recording polish",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "录屏加自动推近、重画光标、点击涟漪；光标坐标来自录制时的记录"
+    },
+    {
+      "name": "数据可视化",
+      "en": "Data visualization",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "表格、地图、卫星图、点云变成图表和动画，在浏览器里画"
+    },
+    {
+      "name": "传感器与轨迹叠加",
+      "en": "Telemetry & track overlay",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "GPX、FIT、运动相机遥测等轨迹和读数叠在画面上"
+    },
+    {
+      "name": "批注与前后对比",
+      "en": "Annotation & before/after",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "在扫描件、照片上画圈、箭头、放大镜，或做滑动对比"
+    },
+    {
+      "name": "文稿转片",
+      "en": "Document to video",
+      "class": "T",
+      "difficulty": "轻",
+      "note": "文章、论文、幻灯片拆成场景，页面截图和引文进画面"
+    },
+    {
+      "name": "实景三维重建",
+      "en": "Photogrammetry & splatting",
+      "class": "T",
+      "difficulty": "重",
+      "note": "照片或视频重建成三维场景（摄影测量、NeRF、3D 高斯），再自由运镜；要 GPU"
+    },
+    {
+      "name": "相机反求与 AR 叠加",
+      "en": "Camera solve & AR overlay",
+      "class": "T",
+      "difficulty": "重",
+      "note": "从视频反求相机轨迹，把三维物体贴进实景；要结构恢复（如 COLMAP）"
+    },
+    {
+      "name": "生图加代码动画",
+      "en": "Image + code animation",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "生成几张图，代码分层、推拉、加字，最常用"
+    },
+    {
+      "name": "图生视频与首尾帧",
+      "en": "Image-to-video & keyframes",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "用定妆图或首尾帧生成镜头，代码剪辑和包装"
+    },
+    {
+      "name": "角色一致性",
+      "en": "Character consistency",
+      "class": "G",
+      "difficulty": "中",
+      "note": "同一角色跨镜头一致；用参考图、定妆图，或自己训练的小模型"
+    },
+    {
+      "name": "语音合成驱动",
+      "en": "TTS-driven timing",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "旁白合成后，用逐字时间驱动字幕和画面节奏"
+    },
+    {
+      "name": "数字人口播",
+      "en": "Talking avatar",
+      "class": "G",
+      "difficulty": "中",
+      "note": "一张图加一段音频生成会说话的人；注意不用真人脸和声音"
+    },
+    {
+      "name": "对口型与译制",
+      "en": "Lip-sync & dubbing",
+      "class": "G",
+      "difficulty": "中",
+      "note": "给现有画面换语言或台词并对上嘴型；要对口型模型和翻译、合成语音的衔接"
+    },
+    {
+      "name": "视频转视频与风格重绘",
+      "en": "Video-to-video & restyle",
+      "class": "G",
+      "difficulty": "中",
+      "note": "整段视频按提示词重绘、换风格；处在 T、G 交界，输入是真实或渲染的原片"
+    },
+    {
+      "name": "动作迁移与角色替换",
+      "en": "Motion transfer & character swap",
+      "class": "G",
+      "difficulty": "中",
+      "note": "把一段动作搬到另一个角色上，或在原片里换角色"
+    },
+    {
+      "name": "扩图与局部重绘",
+      "en": "Outpainting & inpainting",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "扩画布、改局部；无限放大拼贴也在这里"
+    },
+    {
+      "name": "生成三维资产加代码渲染",
+      "en": "Generated 3D assets",
+      "class": "G",
+      "difficulty": "中",
+      "note": "图或文字生成三维模型，再在 Three.js 或 Blender 里布光运镜"
+    },
+    {
+      "name": "生成场景与自由运镜",
+      "en": "Generated worlds & free camera",
+      "class": "G",
+      "difficulty": "重",
+      "note": "世界模型或生成的三维场景（可导出高斯点云），自由规划镜头；要 GPU 或专用服务"
+    },
+    {
+      "name": "生成矢量与动效素材",
+      "en": "Generated vector & motion assets",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "让模型写 SVG、Lottie 之类的矢量和动效，代码拼进片子"
+    },
+    {
+      "name": "生成音乐与音效",
+      "en": "Generated music & SFX",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "生成配乐和音效，卡点后混音；许可要看清"
+    },
+    {
+      "name": "音画同生视频",
+      "en": "Native-audio video",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "视频模型连声音一起生成，代码只做剪辑和包装"
+    },
+    {
+      "name": "分镜到成片编排",
+      "en": "Storyboard to cut",
+      "class": "G",
+      "difficulty": "中",
+      "note": "分镜表驱动多镜头的生成、挑选和拼接；要多步编排"
+    },
+    {
+      "name": "模板化批量生成",
+      "en": "Templated batch",
+      "class": "G",
+      "difficulty": "轻",
+      "note": "一套模板加一张数据表，批量出多条变体"
+    }
+  ],
+  "content_types": [
+    {
+      "name": "知识科普讲解",
+      "en": "Explainers & science"
+    },
+    {
+      "name": "口播 / 数字人",
+      "en": "Talking head & avatars"
+    },
+    {
+      "name": "产品广告和带货",
+      "en": "Product ads & shopping"
+    },
+    {
+      "name": "品牌宣传片",
+      "en": "Brand films"
+    },
+    {
+      "name": "短剧 / 动漫剧 / 故事",
+      "en": "Short drama, anime & stories"
+    },
+    {
+      "name": "音乐 MV",
+      "en": "Music videos"
+    },
+    {
+      "name": "新闻资讯解说",
+      "en": "News explainers"
+    },
+    {
+      "name": "纪录片和纪实",
+      "en": "Documentary"
+    },
+    {
+      "name": "教程和录屏演示",
+      "en": "Tutorials & screencasts"
+    },
+    {
+      "name": "旅行和城市",
+      "en": "Travel & cities"
+    },
+    {
+      "name": "体育赛事",
+      "en": "Sports"
+    },
+    {
+      "name": "儿童绘本动画",
+      "en": "Children's picture books"
+    },
+    {
+      "name": "企业培训和课件",
+      "en": "Training & courseware"
+    },
+    {
+      "name": "游戏和电竞",
+      "en": "Gaming & esports"
+    },
+    {
+      "name": "播客和访谈可视化",
+      "en": "Podcast & interview visuals"
+    },
+    {
+      "name": "年度回顾和数据总结",
+      "en": "Year-in-review & data recaps"
+    },
+    {
+      "name": "美食",
+      "en": "Food"
+    },
+    {
+      "name": "建筑与室内设计",
+      "en": "Architecture & interiors"
+    },
+    {
+      "name": "健康和运动指导",
+      "en": "Health & fitness guidance"
+    }
+  ],
+  "materials": {
+    "T": [
+      {
+        "name": "录像",
+        "en": "Footage",
+        "note": "实拍视频，含口播"
+      },
+      {
+        "name": "录屏",
+        "en": "Screen recording",
+        "note": "软件、网页的屏幕录像"
+      },
+      {
+        "name": "照片",
+        "en": "Photos",
+        "note": "照片，以及扫描的插画、档案"
+      },
+      {
+        "name": "数据",
+        "en": "Data",
+        "note": "表格、地图、卫星图、点云"
+      },
+      {
+        "name": "三维模型",
+        "en": "3D models",
+        "note": "公开许可（公共领域、CC0）的网格和贴图"
+      }
+    ],
+    "G": [
+      {
+        "name": "生图",
+        "en": "Generated images",
+        "note": "图像模型生成的画面"
+      },
+      {
+        "name": "生视频",
+        "en": "Generated video",
+        "note": "视频模型生成的镜头"
+      },
+      {
+        "name": "语音合成",
+        "en": "Speech synthesis",
+        "note": "语音模型合成的旁白"
+      }
+    ]
+  },
+  "themes": [
+    {
+      "name": "手绘与绘画",
+      "en": "Hand-drawn & painting"
+    },
+    {
+      "name": "东方传统",
+      "en": "East Asian traditions"
+    },
+    {
+      "name": "印刷、版画与装饰",
+      "en": "Print, engraving & ornament"
+    },
+    {
+      "name": "纸艺、材质与定格",
+      "en": "Paper, material & stop-motion"
+    },
+    {
+      "name": "平面设计与动态排版",
+      "en": "Graphic design & kinetic type"
+    },
+    {
+      "name": "信息讲解与产品发布",
+      "en": "Explainers & product launches"
+    },
+    {
+      "name": "卡通与动漫",
+      "en": "Cartoon & anime"
+    },
+    {
+      "name": "游戏",
+      "en": "Games"
+    },
+    {
+      "name": "电影年代与屏幕科技",
+      "en": "Film eras & screen tech"
+    },
+    {
+      "name": "3D 与实时图形",
+      "en": "3D & real-time graphics"
+    }
+  ],
+  "media_fit": [
+    "原生",
+    "条件",
+    "闭环"
+  ],
+  "media_family": [
+    "暗色科技",
+    "纸面档案",
+    "扁平栅格",
+    "胶片屏幕",
+    "3D展陈"
+  ]
+}

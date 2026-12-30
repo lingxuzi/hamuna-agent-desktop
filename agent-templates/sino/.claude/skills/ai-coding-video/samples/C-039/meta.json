@@ -1,0 +1,9 @@
+{
+  "en_name": "Isometric infographic",
+  "en_how": "Four stations share a 30-degree isometric grid. The camera follows parcels along conveyors, pauses at a cutaway processor and pulls back to show the entire flow and delivery count.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

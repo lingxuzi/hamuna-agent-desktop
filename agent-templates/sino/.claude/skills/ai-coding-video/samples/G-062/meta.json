@@ -1,0 +1,5 @@
+{
+  "en_name": "The Last Bowl",
+  "en_how": "One painted night-alley image is cut into depth layers and re-projected with real perspective, so the camera walks up to a wonton stall and leans in like a person. Window lights go out one by one while the stall lamp stays on. Steam, the swinging bulb, the moth and the fog on the glasses are all computed per frame.",
+  "tech": ["WebGL2", "GLSL", "Canvas 2D", "Python 合成音频", "ffmpeg"]
+}

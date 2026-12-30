@@ -1,0 +1,11 @@
+{
+  "en_name": "Live launch event · Let the users answer",
+  "en_how": "A 52-second product launch staged in a shopping mall with AI-generated people. The host refuses to pitch; reporters ask three blunt questions, and people in the audience stand up and answer with fictional customer reviews spoken word for word, native lip sync included. A review card lights up in time with the speech and shows the real star count, including the four-star one that calls the bottle heavy. Short everyday shots cut in where each review describes them.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg",
+    "Python 合成音频"
+  ]
+}

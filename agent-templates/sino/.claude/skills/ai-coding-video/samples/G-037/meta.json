@@ -1,0 +1,9 @@
+{
+ "en_name": "Event promo and post-event recap duo",
+ "en_how": "One graphic language, two phases. Before: a kinetic poster whose date, 10.18, is built from slabs, a spinning film reel and two counter-rotating irises, then three full-height colour columns announce the agenda. A ticket lands and the whole poster rips in half along a jagged edge, revealing the generated venue photo behind it. After: full-bleed recap photos with huge counts (520 creators, 46 works), assembled into a closing wall of photos and colour blocks.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

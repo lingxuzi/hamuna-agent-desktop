@@ -1,0 +1,85 @@
+{
+ "items": [
+  {
+   "file": "assets/users_annual.json",
+   "kind": "数据",
+   "title": "两组脱敏模拟个人年度活跃热力图与成就数据（林微 / 陈默）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-036",
+   "license": "MIT（本仓库模拟演示数据，明确标注匿名脱敏边界）",
+   "author": "AI Coding Video",
+   "credit": "数据 模拟匿名年报集（MIT）"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "text": "同一套代码模板，驱动两份匿名模拟年度数据：林微全年活跃三百一十二天获深读领航者，陈默提交一千四百二十次获全栈马拉松，批量出片且隐私不落库。",
+   "params": {
+    "speed": 1.2
+   },
+   "at": 0.4,
+   "dur": 11.363,
+   "lines": [
+    {
+     "t0": 0.0,
+     "t1": 3.222,
+     "text": "同一套代码模板，驱动两份匿名模拟年度数据"
+    },
+    {
+     "t0": 3.222,
+     "t1": 6.275,
+     "text": "林微活跃 312 天，获「深读领航者」徽章"
+    },
+    {
+     "t0": 6.275,
+     "t1": 9.328,
+     "text": "陈默提交 1,420 次，获「全栈马拉松」徽章"
+    },
+    {
+     "t0": 9.328,
+     "t1": 11.363,
+     "text": "一键批量出片，隐私不落库"
+    }
+   ],
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Menu Music",
+   "source": "https://opengameart.org/content/menu-music",
+   "download": "https://opengameart.org/sites/default/files/awesomeness.wav",
+   "license": "CC0 1.0",
+   "author": "mrpoly",
+   "credit": "配乐 mrpoly（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "标注提示音 Kenney（CC0）",
+   "use": "cue"
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "翻页扫风 artisticdude（CC0）",
+   "use": "cue"
+  }
+ ]
+}

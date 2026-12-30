@@ -1,0 +1,11 @@
+{
+  "en_name": "Tablet blackboard marker",
+  "en_how": "A Remotion SVG stylus sketches a browser and a server. The camera moves in on the lock, follows an encrypted message and pulls back for the red HTTPS stamp. The vertical version reroutes the arrows down the board.",
+  "tech": [
+    "Remotion",
+    "SVG",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

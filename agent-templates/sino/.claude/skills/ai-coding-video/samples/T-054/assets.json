@@ -1,0 +1,146 @@
+{
+ "items": [
+  {
+   "file": "assets/ground.mp4",
+   "kind": "录像",
+   "title": "低头看地砖，再抬头看见街道",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；路牌上的字按牌面颜色抹掉，不露拍摄地点"
+  },
+  {
+   "file": "assets/ground.mp3",
+   "kind": "原声",
+   "title": "低头看地砖，再抬头看见街道（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/cars1.mp4",
+   "kind": "录像",
+   "title": "路口的车流：灰车",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；车牌逐帧模糊"
+  },
+  {
+   "file": "assets/cars1.mp3",
+   "kind": "原声",
+   "title": "路口的车流：灰车（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/cars2.mp4",
+   "kind": "录像",
+   "title": "路口的车流：深色车",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；车牌逐帧模糊"
+  },
+  {
+   "file": "assets/cars2.mp3",
+   "kind": "原声",
+   "title": "路口的车流：深色车（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/cars3.mp4",
+   "kind": "录像",
+   "title": "路口的车流：白车和银车",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；车牌逐帧模糊"
+  },
+  {
+   "file": "assets/cars3.mp3",
+   "kind": "原声",
+   "title": "路口的车流：白车和银车（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/lantern.mp4",
+   "kind": "录像",
+   "title": "树上挂着的红灯笼",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/lantern.mp3",
+   "kind": "原声",
+   "title": "树上挂着的红灯笼（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/dog.mp4",
+   "kind": "录像",
+   "title": "趴在店门口的白狗",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/dog.mp3",
+   "kind": "原声",
+   "title": "趴在店门口的白狗（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-054",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Chill lofi inspired",
+   "source": "https://opengameart.org/content/chill-lofi-inspired",
+   "download": "https://opengameart.org/sites/default/files/ChillLofiR.mp3",
+   "license": "CC0 1.0",
+   "author": "omfgdude",
+   "credit": "配乐 omfgdude（CC0）",
+   "prep": {
+    "ss": 2.33,
+    "t": 15
+   },
+   "use": "sound.py",
+   "note": "79 BPM，从小节第一拍起用；切点都落在拍子上"
+  }
+ ]
+}

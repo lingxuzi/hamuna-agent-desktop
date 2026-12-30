@@ -1,0 +1,10 @@
+{
+  "en_name": "Podcast quote & real FFT visualizer",
+  "en_how": "Spin a record into a stereo waveform view, reveal the quote on plucked cues and isolate a phrase. Drive the spectrum and the bookmarked waveform from the exact synthesized mix.",
+  "tech": [
+    "NumPy",
+    "Pillow",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

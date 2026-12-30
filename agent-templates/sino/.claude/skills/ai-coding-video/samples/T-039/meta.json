@@ -1,0 +1,9 @@
+{
+ "en_name": "Enterprise SOP training and error comparison",
+ "en_how": "A four-step release checklist becomes four striped barrier gates: a crate of config rolls along a track and each passed check lifts an arm. Above it, a real screen recording of a purpose-built console is cropped to the buttons and command output so the text stays readable, with the cursor redrawn from the recorded track and clicks aligned to the narration. Skipping the checks sends the crate smashing through every gate, then both outcomes are compared side by side.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

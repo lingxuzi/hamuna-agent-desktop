@@ -1,0 +1,214 @@
+{
+ "items": [
+  {
+   "file": "assets/a11_cover.jpg",
+   "kind": "照片",
+   "title": "NASA《Apollo 11 Mission Report》封面（MSC-00171，1969 年 11 月）（扫描原页，PDF 第 1 页）",
+   "source": "https://ntrs.nasa.gov/citations/19700008096",
+   "download": "https://ntrs.nasa.gov/api/citations/19700008096/downloads/19700008096.pdf",
+   "license": "公共领域（NASA 载人航天中心编写，美国政府作品，17 U.S.C. §105）",
+   "author": "NASA Manned Spacecraft Center, Mission Evaluation Team",
+   "credit": "NASA MSC-00171 封面",
+   "prep": {
+    "page": 1,
+    "dpi": 300,
+    "crop": [
+     0.035,
+     0.1,
+     0.93,
+     0.86
+    ],
+    "max": 3200,
+    "q": 88
+   },
+   "edit": "只裁掉扫描件的黑边，页面内容未改动"
+  },
+  {
+   "file": "assets/a11_p5-13.jpg",
+   "kind": "照片",
+   "title": "NASA《Apollo 11 Mission Report》第 5-13 页：表 5-I 登月下降事件时刻（扫描原页，PDF 第 62 页）",
+   "source": "https://ntrs.nasa.gov/citations/19700008096",
+   "download": "https://ntrs.nasa.gov/api/citations/19700008096/downloads/19700008096.pdf",
+   "license": "公共领域（NASA 载人航天中心编写，美国政府作品，17 U.S.C. §105）",
+   "author": "NASA Manned Spacecraft Center, Mission Evaluation Team",
+   "credit": "NASA MSC-00171 p.5-13",
+   "prep": {
+    "page": 62,
+    "dpi": 300,
+    "crop": [
+     0.035,
+     0.1,
+     0.93,
+     0.86
+    ],
+    "max": 3200,
+    "q": 88
+   },
+   "edit": "只裁掉扫描件的黑边，页面内容未改动"
+  },
+  {
+   "file": "assets/a11_p9-32.jpg",
+   "kind": "照片",
+   "title": "NASA《Apollo 11 Mission Report》第 9-32 页：下降段推进剂装载、消耗与剩余（扫描原页，PDF 第 189 页）",
+   "source": "https://ntrs.nasa.gov/citations/19700008096",
+   "download": "https://ntrs.nasa.gov/api/citations/19700008096/downloads/19700008096.pdf",
+   "license": "公共领域（NASA 载人航天中心编写，美国政府作品，17 U.S.C. §105）",
+   "author": "NASA Manned Spacecraft Center, Mission Evaluation Team",
+   "credit": "NASA MSC-00171 p.9-32",
+   "prep": {
+    "page": 189,
+    "dpi": 300,
+    "crop": [
+     0.035,
+     0.1,
+     0.93,
+     0.86
+    ],
+    "max": 3200,
+    "q": 88
+   },
+   "edit": "只裁掉扫描件的黑边，页面内容未改动"
+  },
+  {
+   "file": "assets/a11_p9-24.jpg",
+   "kind": "照片",
+   "title": "NASA《Apollo 11 Mission Report》第 9-24 页：低油量灯亮到推进剂耗尽的时间线（扫描原页，PDF 第 181 页）",
+   "source": "https://ntrs.nasa.gov/citations/19700008096",
+   "download": "https://ntrs.nasa.gov/api/citations/19700008096/downloads/19700008096.pdf",
+   "license": "公共领域（NASA 载人航天中心编写，美国政府作品，17 U.S.C. §105）",
+   "author": "NASA Manned Spacecraft Center, Mission Evaluation Team",
+   "credit": "NASA MSC-00171 p.9-24",
+   "prep": {
+    "page": 181,
+    "dpi": 300,
+    "crop": [
+     0.035,
+     0.1,
+     0.93,
+     0.86
+    ],
+    "max": 3200,
+    "q": 88
+   },
+   "edit": "只裁掉扫描件的黑边，页面内容未改动"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-hd",
+   "voice": "Chinese (Mandarin)_News_Anchor",
+   "text": "一九六九年，NASA 写了一份登月报告。三百多页，我们只看三页。第一页看时间：从点火到落地，十二分三十五秒，计算机报警五次。第二页看燃料：装了一万八千一百八十四磅，用掉一万七千四百一十四磅，只剩七百七十磅。第三页看余量：低油量灯亮时，还能烧一百一十六秒；关机时，只剩四十五秒。离必须决断的那一刻，只差二十五秒。",
+   "params": {
+    "speed": 1.1
+   },
+   "at": 0.35,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "show": {
+    "一九六九年": "1969 年",
+    "十二分三十五秒": "12 分 35 秒",
+    "五次": " 5 次",
+    "一万八千一百八十四磅": " 18,184 磅",
+    "一万七千四百一十四磅": " 17,414 磅",
+    "七百七十磅": " 770 磅",
+    "一百一十六秒": " 116 秒",
+    "四十五秒": " 45 秒",
+    "二十五秒": " 25 秒"
+   },
+   "dur": 30.772,
+   "lines": [
+    {
+     "t0": 0.039,
+     "t1": 2.599,
+     "text": "1969 年，NASA 写了一份登月报告"
+    },
+    {
+     "t0": 2.599,
+     "t1": 4.81,
+     "text": "三百多页，我们只看三页"
+    },
+    {
+     "t0": 4.81,
+     "t1": 7.719,
+     "text": "第一页看时间：从点火到落地"
+    },
+    {
+     "t0": 7.719,
+     "t1": 10.705,
+     "text": "12 分 35 秒，计算机报警 5 次"
+    },
+    {
+     "t0": 11.199,
+     "t1": 15.194,
+     "text": "第二页看燃料：装了 18,184 磅"
+    },
+    {
+     "t0": 15.194,
+     "t1": 18.142,
+     "text": "用掉 17,414 磅"
+    },
+    {
+     "t0": 18.142,
+     "t1": 19.965,
+     "text": "只剩 770 磅"
+    },
+    {
+     "t0": 20.482,
+     "t1": 22.81,
+     "text": "第三页看余量：低油量灯亮时"
+    },
+    {
+     "t0": 22.81,
+     "t1": 24.516,
+     "text": "还能烧 116 秒"
+    },
+    {
+     "t0": 24.516,
+     "t1": 26.999,
+     "text": "关机时，只剩 45 秒"
+    },
+    {
+     "t0": 27.507,
+     "t1": 28.942,
+     "text": "离必须决断的那一刻"
+    },
+    {
+     "t0": 28.942,
+     "t1": 30.3,
+     "text": "只差 25 秒"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Menu Music",
+   "source": "https://opengameart.org/content/menu-music",
+   "download": "https://opengameart.org/sites/default/files/awesomeness.wav",
+   "license": "CC0 1.0",
+   "author": "mrpoly",
+   "credit": "配乐 mrpoly（CC0）",
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "标注提示音 Kenney（CC0）"
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "翻页扫风 artisticdude（CC0）"
+  }
+ ]
+}

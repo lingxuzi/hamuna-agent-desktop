@@ -1,0 +1,12 @@
+{
+  "en_name": "Painted wood-carved miniature",
+  "en_how": "A carved wooden village sits on a round board on a workbench. Every surface gets chisel scoops, wood grain and worn paint computed in the object's own coordinates, so roofs, trees and hills look cut by hand. Turned wooden people walk on twos at 12 poses a second under a single desk lamp, with a wide-aperture depth-of-field pass. Three shots: a low flight up the river, the bridge, and a pull-back to the workbench.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

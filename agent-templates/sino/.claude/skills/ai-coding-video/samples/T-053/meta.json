@@ -1,0 +1,9 @@
+{
+  "en_name": "Vintage product ad for one old object",
+  "en_how": "A 14.5-second spot built around a single 1948 tabletop radio from the Smithsonian's CC0 collection: the dial lights up in the dark and a needle hunts for a station, then cut-outs of the front, three-quarter and open back are re-screened in code as coarse four-colour halftone on flat mustard, tomato and teal grounds with slipped registration, cut to a CC0 ragtime track and closing on a full printed poster.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

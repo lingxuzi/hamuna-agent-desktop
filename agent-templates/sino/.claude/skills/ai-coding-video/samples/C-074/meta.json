@@ -1,0 +1,12 @@
+{
+  "en_name": "Stylized 3D fight",
+  "en_how": "Two original stick fighters are posed from a table of hip, hand and foot targets and solved with two-bone IK, so feet plant and fists land where the opponent is. Every heavy hit freezes action time for a few frames and flashes a high-contrast impact frame. Because the whole fight is a pure function of time, headband, scarf and limb arcs are drawn from where those joints were milliseconds earlier. Three-step toon shading with rim light and shell outlines, cauliflower smoke puffs, and a final clash whose shock wave lifts the temple's tiles and columns.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,9 @@
+{
+  "en_name": "Earnings & KPI breakdown board",
+  "en_how": "Quarterly figures drive the whole board. Three KPI cards count up, a waterfall chart steps from revenue through costs down to net profit, and a four-stage conversion funnel fills in. Skia draws every frame straight to ffmpeg, with no browser.",
+  "tech": [
+    "NumPy",
+    "Skia",
+    "ffmpeg"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+ "en_name": "Orbit 3D reconstruction",
+ "en_how": "A CC0 marble bust is filmed on one eight-second orbit. The repository's own script matches neighbouring frames in pairs, keeps only points several views agree on, and fuses them into about 900,000 coloured points. The camera backs out of the footage, the frames hang where they were shot, points fly out of them and settle into the statue, then the view goes close enough to see single points and cranes to angles the video never had.",
+ "tech": [
+  "Blender",
+  "OpenCV",
+  "SciPy",
+  "Three.js",
+  "WebGL",
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

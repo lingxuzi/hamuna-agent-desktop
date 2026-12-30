@@ -1,0 +1,11 @@
+{
+  "en_name": "System architecture pulse diagram",
+  "en_how": "An SVG topology of five service nodes traces one AI agent request. GSAP lights the nodes in order while a data packet travels the links; the vector search times out and turns red, the router fails over to a cache, and the green path carries the request to the streamed output. A status badge and log line follow each step.",
+  "tech": [
+    "HTML/CSS",
+    "SVG",
+    "GSAP",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

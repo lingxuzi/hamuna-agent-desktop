@@ -1,0 +1,159 @@
+{
+ "items": [
+  {
+   "file": "assets/p1.jpg",
+   "kind": "照片",
+   "title": "广州塔 照片1",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "原尺寸重新保存，去掉拍摄信息；内容不改"
+  },
+  {
+   "file": "assets/p2.jpg",
+   "kind": "照片",
+   "title": "广州塔 照片2",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "原尺寸重新保存，去掉拍摄信息；内容不改"
+  },
+  {
+   "file": "assets/p3.jpg",
+   "kind": "照片",
+   "title": "广州塔 照片3",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "原尺寸重新保存，去掉拍摄信息；内容不改"
+  },
+  {
+   "file": "assets/p4.jpg",
+   "kind": "照片",
+   "title": "广州塔 照片4",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "原尺寸重新保存，去掉拍摄信息；内容不改"
+  },
+  {
+   "file": "assets/p5.jpg",
+   "kind": "照片",
+   "title": "广州塔 照片5",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "原尺寸重新保存，去掉拍摄信息；内容不改"
+  },
+  {
+   "file": "assets/plate2.jpg",
+   "kind": "照片",
+   "title": "照片2 塔后的天空底板",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "塔身位置用两侧原有天空镜像填补（代码处理，不用 AI），只在云移动时从塔边露出几十像素"
+  },
+  {
+   "file": "assets/plate3.jpg",
+   "kind": "照片",
+   "title": "照片3 塔后的天空底板",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "塔身位置用两侧原有天空镜像填补（代码处理，不用 AI），只在云移动时从塔边露出几十像素"
+  },
+  {
+   "file": "assets/mask1.png",
+   "kind": "照片",
+   "title": "照片1 的遮罩（塔身 / 天空移动量 / 水面）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "由照片用代码计算"
+  },
+  {
+   "file": "assets/mask2.png",
+   "kind": "照片",
+   "title": "照片2 的遮罩（塔身 / 天空移动量 / 水面）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "由照片用代码计算"
+  },
+  {
+   "file": "assets/mask3.png",
+   "kind": "照片",
+   "title": "照片3 的遮罩（塔身 / 天空移动量 / 水面）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "由照片用代码计算"
+  },
+  {
+   "file": "assets/mask4.png",
+   "kind": "照片",
+   "title": "照片4 的遮罩（塔身 / 天空移动量 / 水面）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "由照片用代码计算"
+  },
+  {
+   "file": "assets/mask5.png",
+   "kind": "照片",
+   "title": "照片5 的遮罩（塔身 / 天空移动量 / 水面）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "由照片用代码计算"
+  },
+  {
+   "file": "assets/leaf.webp",
+   "kind": "照片",
+   "title": "照片3 右上角的树叶，抠出做转场前景",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M2-photos/inputs",
+   "license": "需求方自有，授权本仓库使用",
+   "author": "需求方",
+   "process": "按明暗抠出"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "The Field Of Dreams",
+   "source": "https://opengameart.org/content/the-field-of-dreams",
+   "download": "https://opengameart.org/sites/default/files/the_field_of_dreams.mp3",
+   "license": "CC0 1.0",
+   "author": "pauliuw",
+   "credit": "配乐 pauliuw（CC0）",
+   "at": 0,
+   "fade": 0.03,
+   "process": "音乐库原曲；跳过开头 0.8 秒空白，结尾淡出",
+   "ss": 0.835
+  },
+  {
+   "file": "assets/bell.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "at": 12.553,
+   "gain": 0.22
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 2.83,
+   "gain": 0.3
+  }
+ ]
+}

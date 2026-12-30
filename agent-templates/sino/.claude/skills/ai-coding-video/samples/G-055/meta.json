@@ -1,0 +1,6 @@
+{
+  "en_name": "Riverside coffee festival teaser",
+  "en_how": "Four generated spring-riverside stills are pushed, panned and cross-dissolved on a bossa nova beat grid, while code adds drifting cherry petals, water glints, pour-over steam and twinkling string lights. Cream paper cards, a swinging kraft tag and pill rows reveal the event facts, re-laid out for 16:9 and 9:16.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

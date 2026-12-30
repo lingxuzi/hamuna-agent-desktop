@@ -1,0 +1,6 @@
+{
+  "en_name": "Tea leaf to molecule zoom",
+  "en_how": "One unbroken exponential zoom of a hundred million times. Leaf hairs, stomata, cells, chloroplasts, thylakoids and one chlorophyll molecule are all modelled at their real size and nested in their real places, so the camera flies through a pore and through cell walls with no cross-fades. A log ruler slides from centimetres to nanometres.",
+  "tech": ["Three.js", "WebGL", "GLSL", "Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"],
+  "multi_shot": true
+}

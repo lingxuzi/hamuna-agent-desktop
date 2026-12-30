@@ -1,0 +1,33 @@
+{
+  "items": [
+    {
+      "file": "assets/alley.jpg",
+      "kind": "生图",
+      "model": "Doubao-Seedream-4.5",
+      "prompt": "手绘动画电影的场景原画，厚涂水粉质感，笔触细腻，中国南方老城深夜的窄巷，正面平视，一点透视，左右对称。画面正中央、只占画面宽度一半的地方，是一个小小的老馄饨摊：旧木板搭的摊台，上方是洗得发白的帆布雨棚，棚檐正中垂下一只裸露的钨丝灯泡，亮着暖黄色的光，是全画面唯一明亮的光源；雨棚前沿横挂一块空白的长方形米白色小灯箱，灯箱上什么都没有；摊台上有一口很大的旧铝锅，锅口朝上敞着，旁边叠着几摞白瓷碗和几个调料罐。摊主是一位上了年纪、围着旧围裙的人，站在摊台后面，背对镜头，只看得到后脑勺和微驼的背影，看不到脸。摊子正前方、画面中心偏下，是一张矮矮的旧方木桌，桌面空出一大块，桌面正中只放着一只白底蓝边的大瓷碗，碗里是清汤馄饨，漂着葱花和紫菜，碗里搁着一把白瓷勺；桌子靠近镜头这一侧摆着一张没有人坐的红色塑料方凳。灯光在桌面、凳子和微湿的水泥地上铺开一圈暖光，越往外越暗。巷子两侧是沉在深蓝黑夜色里的老居民楼，墙皮斑驳，有空调外机、晾衣杆、交错的电线；楼上靠近画面中间的位置，左右两边各有两扇小窗亮着昏黄的灯，彼此分开。画面顶部是深蓝色的夜空，底部是大片暗下来的湿地面，有淡淡的暖光倒影。安静，冷蓝与暖黄对比，像深夜下班路上看到的一盏灯。主体集中在正中央，四周都是暗的留白，可以裁成横图也可以裁成竖图。没有画出热气和烟雾。没有任何文字、没有字母、没有招牌字、没有标志、没有水印，没有其他人物。",
+      "params": {
+        "aspectRatio": "1:1"
+      },
+      "prep": {
+        "max": 4096,
+        "q": 93
+      },
+      "source": "AI 生成（Doubao-Seedream-4.5）",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "edit": "成片只取画面中间部分；用 Real-ESRGAN（BSD-3-Clause）放大 4 倍，再用代码拆成 base、stall、bulb、table、bowl、stool 六层，层后面被挡住的地方用 OpenCV 修补；灯箱上的「馄饨」二字由 scene.js 用开源字体 Ma Shan Zheng（SIL OFL 1.1）写上"
+    },
+    {
+      "file": "assets/bgm.mp3",
+      "kind": "配乐",
+      "title": "First Light Particles",
+      "source": "https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track",
+      "download": "https://opengameart.org/sites/default/files/first_light_particles_0.wav",
+      "license": "CC0 1.0",
+      "author": "Yoiyami",
+      "credit": "配乐 Yoiyami（CC0）",
+      "at": 0,
+      "gain": 0.48,
+      "fade": 2.5
+    }
+  ]
+}

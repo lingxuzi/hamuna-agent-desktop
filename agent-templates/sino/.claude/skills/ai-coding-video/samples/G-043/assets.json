@@ -1,0 +1,130 @@
+{
+  "items": [
+    {
+      "file": "assets/person_ws.mp4",
+      "kind": "生视频",
+      "title": "人物屏 · 远景（WS）落地窗写字楼长廊走动讲解（1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 锚定原创数字人三视图生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 6
+      },
+      "prompt": "高端职场纪录片远景跟拍实拍。保持首帧米白真丝衬衫、卡其阔腿裤长发职场女性形象与明亮高空落地窗写字楼长廊完全一致。镜头平稳流畅向后微退跟拍她手持深色笔记本从容迈步向前，自然侧眸望向镜头，用沉稳知性有质感的普通话女声口型说：“工作八年我发现，拉开职业差距的，从来不是加班时长。”口型与人声严格同步，自然步态流畅电影感。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "人物屏 WS 远景画面 AI 生成"
+    },
+    {
+      "file": "assets/person_ws.mp3",
+      "kind": "原声",
+      "of": "assets/person_ws.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "远景讲解原声：“工作八年我发现，拉开职业差距的，从来不是加班时长。”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "远景讲解原声随画面生成",
+      "at": 0
+    },
+    {
+      "file": "assets/person_ms.mp4",
+      "kind": "生视频",
+      "title": "人物屏 · 中景（MS）玻璃会议室核心阐释（1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 锚定原创数字人三视图生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 8
+      },
+      "prompt": "高端职场纪录片中景访谈实拍。保持首帧米白真丝衬衫长发职场女性形象与阳光玻璃会议室背景完全一致。她坐在胡桃木会议桌前从容面向镜头，配合清晰优雅的条理手势，用沉稳知性、与前段一致的普通话女声口型说：“低阶执行者等指令，高阶专业者先定义交付标准。目标、边界和验收点，开工前就对齐。”口型与人声严格同步，电影浅景深稳定构图。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "人物屏 MS 中景画面 AI 生成"
+    },
+    {
+      "file": "assets/person_ms.mp3",
+      "kind": "原声",
+      "of": "assets/person_ms.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "中景讲解原声：“低阶执行者等指令，高阶专业者先定义交付标准。目标、边界和验收点，开工前就对齐。”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "中景讲解原声随画面生成",
+      "at": 5.55
+    },
+    {
+      "file": "assets/person_cu.mp4",
+      "kind": "生视频",
+      "title": "人物屏 · 近景（CU）夕阳落地窗金句收束（1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 锚定原创数字人三视图生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 6
+      },
+      "prompt": "高端职场纪录片电影级近景特写实拍。保持首帧米白真丝衬衫长发职场女性形象与夕阳金色高空落地窗散景完全一致。镜头极平稳轻微缓推，她眼神真诚笃定直视镜头并温柔颔首，用沉稳知性、富有感染力的普通话女声口型说：“当你开始定义结果，你才真正掌握了职业主动权。”口型与人声严格同步，结尾留一秒从容微笑。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "人物屏 CU 近景画面 AI 生成"
+    },
+    {
+      "file": "assets/person_cu.mp3",
+      "kind": "原声",
+      "of": "assets/person_cu.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "近景收束原声：“当你开始定义结果，你才真正掌握了职业主动权。”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "近景收束原声随画面生成",
+      "at": 13.4
+    },
+    {
+      "file": "assets/env_desk.mp4",
+      "kind": "生视频",
+      "title": "场景屏 01：胡桃木办公桌手写结构笔记（1080p）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 6
+      },
+      "prompt": "高端职场实拍场景屏B-roll，无对白。保持首帧阳光胡桃木办公桌、空白笔记本、钢笔与银色笔记本电脑一致。一只修长的手从画面边缘自然入镜，执起黑色钢笔在空白笔记本纸面上从容勾画简洁线条，窗外暖阳树影在木纹桌面上轻轻微动，浅景深极具高级杂志质感。无任何文字，无字幕，无水印。",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "职场办公场景屏 AI 生成"
+    },
+    {
+      "file": "assets/env_city.mp4",
+      "kind": "生视频",
+      "title": "场景屏 02：高空写字楼黄昏至暮色都市延时（1080p）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 6
+      },
+      "prompt": "现代都市高空落地窗黄昏延时实拍场景屏B-roll，无对白。保持首帧玻璃幕墙倒影与都市摩天楼群一致，金色晚霞云层缓缓掠过天际，城市楼宇灯光随暮色渐浓次第亮起闪烁，镜头极平稳轻微横移，大气深邃电影感。无任何文字，无字幕，无水印。",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "都市暮色场景屏 AI 生成"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Emotional piano loop",
+      "source": "https://opengameart.org/content/emotional-piano-loop",
+      "download": "https://opengameart.org/sites/default/files/untitled.mp3",
+      "license": "CC0 1.0",
+      "author": "extenz",
+      "credit": "配乐 extenz（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "单双屏切换微扫风 artisticdude（CC0）"
+    }
+  ]
+}

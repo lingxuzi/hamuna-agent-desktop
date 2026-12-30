@@ -1,0 +1,6 @@
+{
+  "en_name": "Body basics: why hitting your elbow numbs your little finger",
+  "en_how": "An arm drops onto a table corner, then its skin turns to glass: bones and the ulnar nerve are modelled in code from signed distance functions, and a pulse runs from the upper arm behind the medial epicondyle to the little finger. Two drawn cross-sections are pressed by the same corner to show muscle padding above and bare bone at the elbow. Medical sources are listed at the end.",
+  "tech": ["Three.js", "WebGL", "Canvas 2D", "Playwright", "ffmpeg"],
+  "extended": true
+}

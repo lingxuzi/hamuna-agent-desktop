@@ -1,0 +1,11 @@
+{
+  "en_name": "Early Renaissance fresco",
+  "en_how": "Four shots watch one wall being painted. The same SVG paths serve twice: sampled by arc length they become the red-earth underdrawing a brush traces on damp plaster, then filled with gradient, hatching and paired fold tones they become colour, laid patch by patch as jittered Voronoi 'day pieces' that go on dark and dry lighter. In close-up two women under the arcade pass an olive branch: body, head, forearm and hand are separate layers pivoting at neck and elbow. The last shot pulls back to a triptych with a sower scattering seed and a boat coming home. Canvas 2D, every frame computed from t.",
+  "tech": [
+    "Canvas 2D",
+    "SVG",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

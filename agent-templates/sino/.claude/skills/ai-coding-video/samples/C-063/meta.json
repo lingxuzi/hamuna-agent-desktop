@@ -1,0 +1,11 @@
+{
+  "en_name": "Tilt-shift miniature",
+  "en_how": "An elevated camera tracks a tram across a busy junction. Instanced buildings, trees and pedestrians cast shadows in Three.js. Two layers of blur keep the tram and crossing in focus.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

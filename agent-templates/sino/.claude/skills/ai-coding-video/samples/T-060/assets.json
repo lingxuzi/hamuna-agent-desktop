@@ -1,0 +1,1073 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Warm_Girl",
+   "text": "你好，我是许一禾，想应聘用户运营。过去三年，我在木格书店做会员运营，负责会员群的日常。群从十二个做到八十六个，覆盖一点九万人。我策划过「二十一天读完一本书」打卡，一千二百四十人报名，七百六十九人坚持到了最后。我还按购买记录，把会员分成五类，分别发不同的书单。会员半年复购率，从百分之十八提高到百分之三十一。平时整理会员数据，Excel 和 SQL 基础查询，我都能用。我相信，用户留下来，不是因为群里消息多，而是因为每次来都有收获。我的邮箱在这里，期待和你聊聊。",
+   "show": {
+    "十二个": "12 个",
+    "八十六个": "86 个",
+    "一点九万人": "1.9 万人",
+    "二十一天": "21 天",
+    "一千二百四十人": "1,240 人",
+    "七百六十九人": "769 人",
+    "五类": "5 类",
+    "百分之十八": "18%",
+    "百分之三十一": "31%"
+   },
+   "params": {
+    "speed": 1.08
+   },
+   "at": 0.25,
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "source": "语音合成（公开音色）",
+   "dur": 39.941,
+   "lines": [
+    {
+     "t0": 0.0,
+     "t1": 1.7,
+     "text": "你好，我是许一禾"
+    },
+    {
+     "t0": 1.7,
+     "t1": 3.5,
+     "text": "想应聘用户运营"
+    },
+    {
+     "t0": 3.95,
+     "t1": 4.85,
+     "text": "过去三年"
+    },
+    {
+     "t0": 4.85,
+     "t1": 6.9,
+     "text": "我在木格书店做会员运营"
+    },
+    {
+     "t0": 7.0,
+     "t1": 8.55,
+     "text": "负责会员群的日常"
+    },
+    {
+     "t0": 8.7,
+     "t1": 10.8,
+     "text": "群从 12 个做到 86 个"
+    },
+    {
+     "t0": 10.9,
+     "t1": 12.4,
+     "text": "覆盖 1.9 万人"
+    },
+    {
+     "t0": 12.55,
+     "t1": 15.05,
+     "text": "我策划过「21 天读完一本书」打卡"
+    },
+    {
+     "t0": 15.15,
+     "t1": 16.8,
+     "text": "1,240 人报名"
+    },
+    {
+     "t0": 16.95,
+     "t1": 19.05,
+     "text": "769 人坚持到了最后"
+    },
+    {
+     "t0": 19.55,
+     "t1": 20.75,
+     "text": "我还按购买记录"
+    },
+    {
+     "t0": 20.8,
+     "t1": 22.35,
+     "text": "把会员分成 5 类"
+    },
+    {
+     "t0": 22.45,
+     "t1": 23.95,
+     "text": "分别发不同的书单"
+    },
+    {
+     "t0": 24.1,
+     "t1": 25.3,
+     "text": "会员半年复购率"
+    },
+    {
+     "t0": 25.35,
+     "t1": 27.5,
+     "text": "从 18% 提高到 31%"
+    },
+    {
+     "t0": 27.7,
+     "t1": 28.85,
+     "text": "平时整理会员数据"
+    },
+    {
+     "t0": 28.85,
+     "t1": 31.75,
+     "text": "Excel 和 SQL 基础查询，我都能用"
+    },
+    {
+     "t0": 31.95,
+     "t1": 33.6,
+     "text": "我相信，用户留下来"
+    },
+    {
+     "t0": 33.65,
+     "t1": 35.05,
+     "text": "不是因为群里消息多"
+    },
+    {
+     "t0": 35.15,
+     "t1": 37.3,
+     "text": "而是因为每次来都有收获"
+    },
+    {
+     "t0": 37.5,
+     "t1": 38.5,
+     "text": "我的邮箱在这里"
+    },
+    {
+     "t0": 38.6,
+     "t1": 39.94,
+     "text": "期待和你聊聊"
+    }
+   ],
+   "edit": "字幕按逐字时间重新断句，声音未改"
+  },
+  {
+   "file": "assets/bgm.mp3",
+   "kind": "配乐",
+   "title": "lofi Compilation: A cup of tea",
+   "source": "https://opengameart.org/content/lofi-compilation",
+   "download": "https://opengameart.org/sites/default/files/A%20cup%20of%20tea_0.mp3",
+   "license": "CC0 1.0",
+   "author": "TAD",
+   "credit": "配乐 TAD（CC0）",
+   "at": 0
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 0.05,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 0.14,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 0.23,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 6.1,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 10.68,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 22.7,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 22.86,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 23.02,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 23.18,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 23.34,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 29.05,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 36.07,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 36.34,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 36.62,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 36.9,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 37.18,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 2.55,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 14.5,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 18.4,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 27.25,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 30.0,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 3.55,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 6.9,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 12.35,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 19.1,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 23.95,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 27.5,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 31.75,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "at": 37.4,
+   "gain": 0.42
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 9.78,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 9.88,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 9.98,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 10.08,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 10.18,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 10.28,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 10.38,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 10.48,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 10.58,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 13.35,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 13.482,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 13.614,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 13.746,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 13.878,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 14.01,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 14.142,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 14.274,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 14.406,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 14.538,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.35,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.44,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.53,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.62,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.71,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.8,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.89,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 26.98,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 27.07,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 27.16,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 31.8,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 32.05,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 32.3,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 32.55,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 32.8,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 33.05,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 33.3,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 33.55,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 33.8,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 34.05,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 34.3,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "at": 34.55,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 15.1,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 18.05,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 21.4,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 28.3,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 35.2,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "at": 37.95,
+   "gain": 0.22
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "简历内容（虚构人物）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/N3-resume/inputs",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "经历和数字照简历写；SQL 语句、表格色块为示意画面，本样片自编"
+  }
+ ]
+}

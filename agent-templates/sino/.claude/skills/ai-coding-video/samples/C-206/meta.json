@@ -1,0 +1,5 @@
+{
+  "en_name": "E-commerce SKU specs & price-drop card",
+  "en_how": "NumPy calculates surface normals and studio reflections for a pair of earbuds. Pillow draws three feature cards, a battery-life comparison and a price tag. MoviePy coordinates all three scenes and the synthesized soundtrack.",
+  "tech": ["MoviePy", "Pillow", "NumPy", "ffmpeg"]
+}

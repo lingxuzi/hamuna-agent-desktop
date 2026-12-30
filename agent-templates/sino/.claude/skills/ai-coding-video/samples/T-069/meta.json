@@ -1,0 +1,12 @@
+{
+  "en_name": "The retrospective board game",
+  "en_how": "A project retrospective played as a tabletop game built in Three.js: a pawn rolls and hops from two pilot shops, lands on the bad data import and moves back two spaces, then reaches twelve shops. The scoreboard credits other causes honestly, and three cards flip over to show what to do first next time.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "extended": true
+}

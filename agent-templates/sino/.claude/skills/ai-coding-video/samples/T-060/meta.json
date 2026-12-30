@@ -1,0 +1,6 @@
+{
+  "en_name": "Bookshelf self-introduction for a user operations role",
+  "en_how": "A 41-second first-person job introduction drawn entirely with Canvas 2D around one motif: books on a shelf. Book spines spell the name and sweep across as transitions, while member groups, challenge participants and repurchase rate are drawn item by item at their real counts. Everything is timed to a synthesized Mandarin voice-over, with separate 16:9 and 9:16 layouts.",
+  "extended": true,
+  "tech": ["Canvas 2D", "ffmpeg"]
+}

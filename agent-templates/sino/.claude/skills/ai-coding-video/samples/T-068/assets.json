@@ -1,0 +1,133 @@
+{
+ "items": [
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "品牌「绕一」和这双针织鞋：形状、针脚、配色全部由代码生成",
+   "license": "本仓库自编，按 MIT 发布；品牌和鞋款都是虚构的",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-068",
+   "credit": ""
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Letter",
+   "source": "https://opengameart.org/content/letter",
+   "download": "https://opengameart.org/sites/default/files/letter.mp3",
+   "license": "CC0 1.0",
+   "author": "GillesK",
+   "credit": "配乐 GillesK（CC0）",
+   "edit": "取 19.55 秒起的 20.6 秒，让鼓点落在踩下去的那一刻",
+   "at": 0,
+   "gain": 1
+  },
+  {
+   "file": "assets/rustle.mp3",
+   "kind": "音效",
+   "title": "Fabric rustling：rustling.ogg 第 4–10 秒",
+   "source": "https://opengameart.org/content/fabric-rustling",
+   "download": "https://opengameart.org/sites/default/files/rustling.ogg",
+   "license": "CC0 1.0",
+   "author": "Iochi Glaucus",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/cloth.mp3",
+   "kind": "音效",
+   "title": "50 RPG sound effects：cloth3.ogg",
+   "source": "https://opengameart.org/content/50-rpg-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/zip.mp3",
+   "kind": "音效",
+   "title": "50 RPG sound effects：clothBelt.ogg",
+   "source": "https://opengameart.org/content/50-rpg-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/stitch.mp3",
+   "kind": "音效",
+   "title": "50 RPG sound effects：beltHandle1.ogg",
+   "source": "https://opengameart.org/content/50-rpg-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/land.mp3",
+   "kind": "音效",
+   "title": "50 RPG sound effects：dropLeather.ogg",
+   "source": "https://opengameart.org/content/50-rpg-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/step.mp3",
+   "kind": "音效",
+   "title": "50 RPG sound effects：footstep05.ogg",
+   "source": "https://opengameart.org/content/50-rpg-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/fit.mp3",
+   "kind": "音效",
+   "title": "50 RPG sound effects：bookPlace1.ogg",
+   "source": "https://opengameart.org/content/50-rpg-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  },
+  {
+   "file": "assets/swish2.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "",
+   "use": "sound.py",
+   "edit": "转单声道 mp3；sound.py 里变速、调音量后多次使用"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Corporate executive briefing",
+  "en_how": "Four glowing wall screens stand in a black hall with floor reflections while one continuous camera move flies from revenue to retention, to a third-quarter margin drop that turns its screen red, and on to next quarter's plan. Large amber figures come from a quarterly CSV and settle on the narration.",
+  "tech": [
+    "Three.js",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

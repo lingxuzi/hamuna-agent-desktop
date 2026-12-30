@@ -1,0 +1,146 @@
+{
+ "items": [
+  {
+   "file": "assets/hero.jpg",
+   "kind": "生图",
+   "model": "gemini-3.1-flash-image-preview",
+   "prompt": "First-person arm-length smartphone selfie perspective of a fictional cheerful young Tang Dynasty artisan apprentice at dusk on an ancient Chang'an lantern-lit wooden market street",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/selfie_16x9.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Same fictional animated young woman as in the reference image: black braided hair, patched indigo-blue hemp robe, stylised 3D animated film look. True point-of-view smartphone selfie: the picture IS what the front camera sees, wide-angle lens at arm's length, her outstretched arm reaches toward the lens and leaves the frame at the bottom right corner, no phone visible anywhere. She looks straight into the lens, mid-sentence, delighted. Behind her an ancient Chang'an night market street with hundreds of glowing paper lanterns, food stalls with steam, a tall wooden pagoda against a deep blue dusk sky, crowds in Tang dynasty robes. Warm lantern light on her face, rich colour, crisp detail. No text, no letters, no user interface. Horizontal composition, her head and shoulders slightly left of centre, face filling about half of the frame height",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "ref": "assets/hero.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/selfie_9x16.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Same fictional animated young woman as in the reference image: black braided hair, patched indigo-blue hemp robe, stylised 3D animated film look. True point-of-view smartphone selfie: the picture IS what the front camera sees, wide-angle lens at arm's length, her outstretched arm reaches toward the lens and leaves the frame at the bottom left corner, no phone visible anywhere. She looks straight into the lens, mid-sentence, delighted. Behind her an ancient Chang'an night market street with hundreds of glowing paper lanterns, food stalls with steam, a tall wooden pagoda against a deep blue dusk sky, crowds in Tang dynasty robes. Warm lantern light on her face, rich colour, crisp detail. No text, no letters, no user interface. Vertical composition, her head in the middle of the frame, pagoda and lanterns filling the upper third",
+   "params": {
+    "aspectRatio": "9:16"
+   },
+   "ref": "assets/hero.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/vlog_16x9.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0-mini",
+   "prompt": "Handheld smartphone selfie vlog, first person, the lens is the phone she holds at arm's length. The fictional animated young woman talks excitedly straight to the camera the whole time, lips and eyebrows moving, blinking, laughing. She walks backwards slowly through the lantern market so the street slides past with gentle handheld sway; at about four seconds she turns her head and tilts the phone to show the glowing street and stalls behind her, then turns back to the lens, grins and waves goodbye. Lanterns swing, steam rises from the bamboo steamers, the crowd walks by. Same character, same clothes, same 3D animated film look all the way. No text, no captions, no user interface",
+   "params": {
+    "aspectRatio": "16:9",
+    "duration": 9,
+    "resolution": "720p"
+   },
+   "ref": "assets/selfie_16x9.jpg",
+   "prep": {
+    "w": 1280,
+    "crf": 17
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/vlog_9x16.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0-mini",
+   "prompt": "Handheld smartphone selfie vlog, first person, the lens is the phone she holds at arm's length. The fictional animated young woman talks excitedly straight to the camera the whole time, lips and eyebrows moving, blinking, laughing. She walks backwards slowly through the lantern market so the street slides past with gentle handheld sway; at about four seconds she turns her head and tilts the phone to show the glowing street and stalls behind her, then turns back to the lens, grins and waves goodbye. Lanterns swing, steam rises from the bamboo steamers, the crowd walks by. Same character, same clothes, same 3D animated film look all the way. No text, no captions, no user interface",
+   "params": {
+    "aspectRatio": "9:16",
+    "duration": 9,
+    "resolution": "720p"
+   },
+   "ref": "assets/selfie_9x16.jpg",
+   "prep": {
+    "w": 720,
+    "crf": 17
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Crisp_Girl",
+   "text": "家人们！我刚下工，就撞上长安夜市！你们看这条灯街，全是胡商铺子！点赞过万，明天带你们逛大明宫！",
+   "params": {
+    "speed": 1.12,
+    "emotion": "happy"
+   },
+   "at": 0.3,
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成",
+   "dur": 9.143,
+   "lines": [
+    {
+     "t0": 0.038,
+     "t1": 0.648,
+     "text": "家人们！"
+    },
+    {
+     "t0": 0.648,
+     "t1": 2.933,
+     "text": "我刚下工，就撞上长安夜市！"
+    },
+    {
+     "t0": 2.933,
+     "t1": 5.943,
+     "text": "你们看这条灯街，全是胡商铺子！"
+    },
+    {
+     "t0": 5.943,
+     "t1": 8.61,
+     "text": "点赞过万，明天带你们逛大明宫！"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Enchanted Tiki 86",
+   "source": "https://opengameart.org/content/enchanted-tiki-86",
+   "download": "https://opengameart.org/sites/default/files/enchanted%20tiki%2086_0.mp3",
+   "license": "CC0 1.0",
+   "author": "cynicmusic",
+   "credit": "配乐 cynicmusic（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）"
+  }
+ ]
+}

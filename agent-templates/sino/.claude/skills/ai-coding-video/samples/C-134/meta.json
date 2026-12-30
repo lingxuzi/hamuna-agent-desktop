@@ -1,0 +1,10 @@
+{
+  "en_name": "High Renaissance sfumato",
+  "en_how": "Charcoal contours, sepia modelling and warm glazes share the same painted surface. A close-up follows the eyes, moves to the gold-tooled binding and fingers, then pulls back as fine craquelure settles over the complete portrait.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Dunhuang mural",
+  "en_how": "Four shots on one earth-red wall. Mountains, trees, scrolling clouds and a lotus caisson are painted once in azurite, malachite, white and ochre with stepped tints; three apsaras are redrawn every frame, their skirts and long ribbons built as variable-width bands along a centre line carrying a travelling wave, the ribbons flipping between two colours as they twist, arms on two-bone IK, all closed with fluent dark lines. Then a close-up of a pipa player plucking, a white deer galloping past the hills, and the old paint cracking into jittered Voronoi flakes that lift, tumble and fall to reveal the caisson with apsaras circling it.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

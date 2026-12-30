@@ -1,0 +1,9 @@
+{
+  "en_name": "Product head-to-head comparison card",
+  "en_how": "Two phones are compared on one board. A six-axis radar overlays both score shapes and totals, the spec table fills row by row with a tick on each winner, and a rotated stamp lands on the final recommendation. Skia draws every frame straight to ffmpeg, with no browser.",
+  "tech": [
+    "NumPy",
+    "Skia",
+    "ffmpeg"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Software release screencast",
+  "en_how": "A real recorded interface floats as a white slab in a pale peach studio. The page is driven by scripted clicks and captured frame by frame, once in a desktop layout and once in a phone layout; the camera only follows key actions, the slowest row physically lifts out of the screen, and the exported file flies toward the viewer.",
+  "tech": [
+    "Three.js",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "UI morph loop",
+  "en_how": "Morph the capsule into a two-shot tray, snap dusk and night into adjacent timeline slots and expand the progress bar into a player. The selected landscapes play back in order and fold into the starting pose.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,289 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "params": {
+    "speed": 1.12
+   },
+   "text": "这次复盘，不讲功劳，先讲踩坑。从两家试点店出发，扫码盘点，每天先盘六十种，一路挺顺。第一周，第二家店，数据导错了！补录两天，退两格。稳住，把三周试点走完。再用四周，铺到十二家店。每店每周盘点，三小时变四十分钟。报损率也降了，不过有三家店换了新冷柜，不全是我们的功劳。那下次，先做什么？翻牌！导入前，先拿一家店试。上传前，两个人各核对一遍。万一导错，当天就能退回。下一局，这两格，不再退。",
+   "show": {
+    "两家试点店": "2 家试点店",
+    "六十种": "60 种",
+    "第一周": "第 1 周",
+    "第二家店": "第 2 家店",
+    "补录两天": "补录 2 天",
+    "退两格": "退 2 格",
+    "三周": "3 周",
+    "四周": "4 周",
+    "十二家店": "12 家店",
+    "三小时": "3 小时",
+    "四十分钟": "40 分钟",
+    "三家店": "3 家店",
+    "一家店": "1 家店",
+    "两个人": "2 个人",
+    "这两格": "这 2 格"
+   },
+   "at": 0.3,
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "source": "语音合成（公开音色）",
+   "dur": 40.385,
+   "lines": [
+    {
+     "t0": 0.038,
+     "t1": 2.324,
+     "text": "这次复盘，不讲功劳，先讲踩坑"
+    },
+    {
+     "t0": 2.324,
+     "t1": 5.105,
+     "text": "从 2 家试点店出发，扫码盘点"
+    },
+    {
+     "t0": 5.105,
+     "t1": 7.467,
+     "text": "每天先盘 60 种，一路挺顺"
+    },
+    {
+     "t0": 7.467,
+     "t1": 10.743,
+     "text": "第 1 周，第 2 家店，数据导错了！"
+    },
+    {
+     "t0": 10.743,
+     "t1": 12.8,
+     "text": "补录 2 天，退 2 格"
+    },
+    {
+     "t0": 13.466,
+     "t1": 15.066,
+     "text": "稳住，把 3 周试点走完"
+    },
+    {
+     "t0": 15.59,
+     "t1": 17.571,
+     "text": "再用 4 周，铺到 12 家店"
+    },
+    {
+     "t0": 17.571,
+     "t1": 21.342,
+     "text": "每店每周盘点，3 小时变 40 分钟"
+    },
+    {
+     "t0": 21.342,
+     "t1": 25.266,
+     "text": "报损率也降了，不过有 3 家店换了新冷柜"
+    },
+    {
+     "t0": 25.266,
+     "t1": 26.904,
+     "text": "不全是我们的功劳"
+    },
+    {
+     "t0": 26.904,
+     "t1": 29.114,
+     "text": "那下次，先做什么？"
+    },
+    {
+     "t0": 29.114,
+     "t1": 30.181,
+     "text": "翻牌！"
+    },
+    {
+     "t0": 30.771,
+     "t1": 32.295,
+     "text": "导入前，先拿 1 家店试"
+    },
+    {
+     "t0": 32.798,
+     "t1": 34.589,
+     "text": "上传前，2 个人各核对一遍"
+    },
+    {
+     "t0": 34.589,
+     "t1": 37.027,
+     "text": "万一导错，当天就能退回"
+    },
+    {
+     "t0": 37.027,
+     "t1": 39.96,
+     "text": "下一局，这 2 格，不再退"
+    }
+   ],
+   "cap": [
+    [
+     0.45,
+     2.95,
+     "这次复盘，不讲功劳，{先讲踩坑}"
+    ],
+    [
+     3.4,
+     6.0,
+     "从 {2 家试点店}出发，扫码盘点"
+    ],
+    [
+     6.1,
+     8.45,
+     "每天先盘 {60 种}，一路挺顺"
+    ],
+    [
+     8.5,
+     11.7,
+     "第 1 周，第 2 家店，{数据导错了！}"
+    ],
+    [
+     11.85,
+     13.7,
+     "补录 2 天，{退 2 格}"
+    ],
+    [
+     13.9,
+     15.85,
+     "稳住，把 {3 周试点}走完"
+    ],
+    [
+     16.1,
+     18.35,
+     "再用 4 周，铺到 {12 家店}"
+    ],
+    [
+     18.55,
+     22.0,
+     "每店每周盘点，3 小时变 {40 分钟}"
+    ],
+    [
+     22.6,
+     24.05,
+     "报损率也降了"
+    ],
+    [
+     24.1,
+     26.1,
+     "不过有 {3 家店}换了新冷柜"
+    ],
+    [
+     26.2,
+     27.7,
+     "{不全是}我们的功劳"
+    ],
+    [
+     27.95,
+     30.0,
+     "那下次，先做什么？"
+    ],
+    [
+     30.1,
+     31.1,
+     "{翻牌！}"
+    ],
+    [
+     31.2,
+     33.0,
+     "导入前，{先拿 1 家店试}"
+    ],
+    [
+     33.1,
+     35.3,
+     "上传前，{2 个人}各核对一遍"
+    ],
+    [
+     35.7,
+     37.8,
+     "万一导错，{当天}就能退回"
+    ],
+    [
+     38.05,
+     41.2,
+     "下一局，这 2 格，{不再退}"
+    ]
+   ],
+   "note": "cap 是照成片里实际停顿量的字幕时刻，{} 里的字标黄"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "禾里生鲜项目的经过和数字（虚构公司）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/O4-case",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "步骤、周数、每周盘点用时、报损率和「3 家店换了新冷柜」照虚构的项目复盘材料写；合同金额、报价、人名没有放进画面；「3 家店」是哪 3 家材料没写，画面只表示数量"
+  },
+  {
+   "file": "assets/meeting.txt",
+   "kind": "数据",
+   "title": "复盘会记录：下次先做什么（虚构）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-069/assets",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "原材料没有「下次怎么做」，这份简短的会议记录是本样片自编的"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Greens are good for you!",
+   "source": "https://opengameart.org/content/greens-are-good-for-you",
+   "download": "https://opengameart.org/sites/default/files/Greens%20are%20good%20for%20you.mp3",
+   "license": "CC0 1.0",
+   "author": "Pro Sensory",
+   "credit": "配乐 Pro Sensory（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）"
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3"
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 9.12,
+   "gain": 0.4
+  }
+ ]
+}

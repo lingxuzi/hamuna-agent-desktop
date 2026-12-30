@@ -31,6 +31,7 @@ sino/                           # 我的家
 │   ├── baoyu-infographic/      # 信息图（21 种版式 × 22 种视觉风格）
 │   ├── script-writing-studio/  # 剧本创作工作室：短剧 workflow（定脑洞 → 子 Agent 写剧本）+ 会诊/台词/资产/分镜/Seedance/声音（ops-produce 的 video_aigc 必调）
 │   ├── wallstreet-explainer/   # 真人口播讲解渲染（ops-produce 的 video_oral 必调）：口播视频 + 口播稿 → 画布包装成片
+│   ├── ai-coding-video/        # 代码渲染视频第二引擎（ops-produce 的 video_clip 默认）：356 风格库 + 本地 Kokoro 旁白 + 代码合成配乐（§0.5）
 │   ├── video-storyboard/       # 0.1s 分镜：抽帧 + 联系表 + 切点核对 + CSV 校验（对标爆款拆解用）
 │   ├── ops-schedule/           # 排期
 │   ├── ops-publish/            # 发布 + 回读核实
@@ -188,6 +189,9 @@ store 会在新建 run 时直接拒绝这种叠法，报错里带上一条的 id
 - huashu-art-motion：skill 在 `$HOME/.hamuna/skills/huashu-art-motion`，另需媒体运行时已下载
   （`$MEDIA_PYTHON` 非空，设置 → 媒体运行时）。**它只出视频**，非商业的图文没有这一档，
   照样走媒体中心。
+- ai-coding-video：skill 随模板带在 `.claude/skills/ai-coding-video/`，同样只要 `$MEDIA_PYTHON`。
+  `video_clip` 先跑 `ops-produce/references/match-video-style.mjs` 按选题自动匹配风格库（§0.5），
+  有候选就用它（356 风格 + 本地 Kokoro 旁白 + 代码合成配乐，整片零积分），没有才回退 huashu-art-motion。
 - wallstreet-explainer：skill 随模板带在 `.claude/skills/wallstreet-explainer/`，另需媒体运行时
   （`$MEDIA_PYTHON` / `$MEDIA_RUNTIME_HOME` 非空）和 `scripts/local.json::fonts_dir`。完整流程见
   `ops-produce/references/oral-explainer.md`。

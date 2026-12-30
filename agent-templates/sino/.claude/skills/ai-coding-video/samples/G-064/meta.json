@@ -1,0 +1,5 @@
+{
+  "en_name": "Funny pet short",
+  "en_how": "Four real photos of one cat become a mock sports final. One photo is restaged in a stadium and animated into the flop, another is animated on its own sofa; code cuts them to the commentary and draws the timer, the slow-motion angle, the judges' score paddles, the medal and the confetti.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"]
+}

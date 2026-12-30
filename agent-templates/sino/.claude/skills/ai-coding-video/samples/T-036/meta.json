@@ -1,0 +1,9 @@
+{
+ "en_name": "Personalized annual report batch generator",
+ "en_how": "One poster-style annual report is a single function of (person, seconds); names, giant numbers, charts, 52-week heatmap, badge and palette all come from a JSON file. The camera never cuts: it leaves the empty template, pulls back to a wall of filled reports, dives into one person's 312 days and 48-book shelf, whips to the neighbour's 1,420 commits and 24-hour clock, then pulls back out.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

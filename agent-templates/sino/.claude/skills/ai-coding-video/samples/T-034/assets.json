@@ -1,0 +1,106 @@
+{
+ "items": [
+  {
+   "file": "assets/pump.gltf",
+   "kind": "三维模型",
+   "title": "单缸往复柱塞泵多部件工程网格（glTF 描述，Blender 5.3 脚本生成）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库 build_pump.py 程序化生成）",
+   "author": "AI Coding Video",
+   "credit": "三维模型 Blender 工程建模"
+  },
+  {
+   "file": "assets/pump.bin",
+   "kind": "三维模型",
+   "title": "单缸往复柱塞泵网格顶点与法线二进制数据",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库 build_pump.py 程序化生成）",
+   "author": "AI Coding Video"
+  },
+  {
+   "file": "assets/pump_specs.json",
+   "kind": "数据",
+   "title": "柱塞泵运动学参数、部件清单与结构示意边界说明",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库教学参数说明）",
+   "author": "AI Coding Video",
+   "credit": "参数 机械运动学示意"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Reliable_Executive",
+   "text": "柱塞泵如何靠单向阀连续抽水？剖开缸体可以看到：曲柄带动活塞下行形成负压，左侧进液阀吸开；上行压缩时进液阀锁闭，高压流体推开右侧排液阀流出。",
+   "params": {
+    "speed": 1.18
+   },
+   "at": 0.35,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 14.42,
+   "lines": [
+    {
+     "t0": 0.036,
+     "t1": 2.206,
+     "text": "柱塞泵如何靠单向阀连续抽水？"
+    },
+    {
+     "t0": 2.206,
+     "t1": 6.834,
+     "text": "剖开缸体可以看到：曲柄带动活塞下行形成负压"
+    },
+    {
+     "t0": 6.834,
+     "t1": 8.461,
+     "text": "左侧进液阀吸开"
+    },
+    {
+     "t0": 8.461,
+     "t1": 10.703,
+     "text": "上行压缩时进液阀锁闭"
+    },
+    {
+     "t0": 10.703,
+     "t1": 13.993,
+     "text": "高压流体推开右侧排液阀流出"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Progress",
+   "source": "https://opengameart.org/content/progress",
+   "download": "https://opengameart.org/sites/default/files/Progress.mp3",
+   "license": "CC0 1.0",
+   "author": "josepharaoh99",
+   "credit": "配乐 josepharaoh99（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "标注提示音 Kenney（CC0）",
+   "use": "cue"
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "翻页扫风 artisticdude（CC0）",
+   "use": "cue"
+  }
+ ]
+}

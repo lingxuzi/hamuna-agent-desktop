@@ -1,0 +1,529 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Warm_Girl",
+   "text": "四月十七号，周六，咱们去青禾湖露营地！早上八点半，公司一楼大堂上大巴。环湖徒步、草坪烧烤、飞盘桨板二选一。四月九号下午六点前，企业微信“团建报名”里填，能带一位家属，全免费！",
+   "params": {
+    "speed": 1.2
+   },
+   "at": 0.05,
+   "gain": 1,
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 14.602,
+   "lines": [
+    {
+     "t0": 0.2,
+     "t1": 3.07,
+     "text": "4 月 17 号，周六，咱们去青禾湖露营地！"
+    },
+    {
+     "t0": 3.57,
+     "t1": 5.84,
+     "text": "早上 8 点半，公司一楼大堂上大巴"
+    },
+    {
+     "t0": 6.17,
+     "t1": 9.11,
+     "text": "环湖徒步、草坪烧烤、飞盘桨板二选一"
+    },
+    {
+     "t0": 9.46,
+     "t1": 10.7,
+     "text": "4 月 9 号下午 6 点前"
+    },
+    {
+     "t0": 10.92,
+     "t1": 12.62,
+     "text": "企业微信「团建报名」里填"
+    },
+    {
+     "t0": 12.97,
+     "t1": 14.33,
+     "text": "能带一位家属，全免费！"
+    }
+   ],
+   "edit": "剪掉两处句间长停顿（3.35–3.75 秒、6.62–6.82 秒），整体加快 1.05 倍"
+  },
+  {
+   "file": "assets/map.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "高处斜俯视的湖边露营地全景地图式插画，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。画面正中偏上是一整片完整的椭圆形湖泊，湖面大片平静的青蓝色，只有几道浅色纸条波纹，湖面上没有任何船和人；一条奶油色的步道沿着湖岸完整绕湖一圈，清楚可见；湖的前方、画面下半部中间是一大片开阔平整的嫩绿色草坪，草坪中间空着，边上有三顶奶油白和暖橙色的三角帐篷和一串彩旗；湖右岸有一座伸进水里的短木栈桥；湖后面是层层叠叠的绿色山丘和一小条浅蓝天空与白云；左右两侧和底部是树丛和灌木，可以裁切。画面里没有人物、没有动物、没有车辆、没有任何文字、没有标志、没有水印、没有边框。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "裁掉底部空余部分（含平台自动加的右下角标），放大 2 倍并锐化"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Bossa Nova",
+   "source": "https://opengameart.org/content/bossa-nova",
+   "download": "https://opengameart.org/sites/default/files/8bit%20Bossa.mp3",
+   "license": "CC0 1.0",
+   "author": "Joth",
+   "credit": "配乐 Joth（CC0）",
+   "at": 0
+  },
+  {
+   "file": "assets/bus.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「大巴」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/lobby.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「一楼大堂」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/hike.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「徒步」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/run.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「赶车」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/bbq.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「烧烤」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/frisbee.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「飞盘」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/paddle.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「桨板」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/family.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9",
+    "imageSize": "4K"
+   },
+   "prompt": "一张剪纸贴纸素材表，手工剪纸拼贴插画质感：一层层彩色卡纸叠出来，边缘有干净的裁切边和柔和的落影，纸面有细微纤维纹理，配色明快：草绿、嫩绿、湖水青蓝、奶油白、暖橙、番茄红点缀，春天上午的阳光。整张背景是完全均匀、没有渐变没有阴影的纯洋红色 #FF00FF。8 个互相独立的贴纸，排成整齐的 4 列 2 行，每个都完整、互不接触、间隔很大、四周留足洋红色空白，每个贴纸外圈有一道均匀的白色裁切边，贴纸不投影到背景上。第一行从左到右：1）一辆圆润可爱的大巴车正侧面，车头朝右，番茄红和奶油白车身，车窗里有几个乘客在挥手；2）一栋现代办公楼的一楼入口正面，大玻璃门、雨棚、两盆绿植；3）三个背着登山包的年轻同事排成一队向右走路徒步，姿态轻快；4）一个背着双肩包的年轻同事向右飞奔，一只手向前伸，表情着急又好笑。第二行从左到右：5）一个冒着热气的圆形烧烤炉，上面有肉串、玉米、香肠，旁边一个系围裙的同事拿着夹子；6）一个同事向上跃起伸手接一只橙色飞盘；7）一个穿橙色救生衣的同事站在桨板上划桨，侧面朝右；8）一位同事牵着一个小孩，两人都在开心挥手。人物是简化的卡通剪纸小人，圆脸、简单五官，全部穿运动鞋和颜色各异的运动装。没有任何文字、没有数字、没有标志、没有水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "AI 生成插画",
+   "edit": "从一次生成的 8 格贴纸表里裁出「家属」，抠掉洋红底，放大 2.4 倍并锐化；平台自动加的角标在画幅外未使用"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 0.12,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "at": 0.42,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 0.62,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/tap.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 1.22,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "at": 1.75,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/swish2.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 3.1,
+   "gain": 0.7
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "at": 3.3,
+   "gain": 0.7
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 3.62,
+   "gain": 0.45
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 4.55,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "at": 4.95,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/swish2.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "at": 5.2,
+   "gain": 0.6
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "at": 5.85,
+   "gain": 0.7
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 6.2,
+   "gain": 0.45
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 7.0,
+   "gain": 0.45
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 7.86,
+   "gain": 0.2
+  },
+  {
+   "file": "assets/splash.mp3",
+   "kind": "音效",
+   "title": "100 CC0 SFX：splash_01.ogg",
+   "source": "https://opengameart.org/content/100-cc0-sfx",
+   "download": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+   "license": "CC0 1.0",
+   "author": "rubberduck",
+   "credit": "水声 rubberduck（CC0）",
+   "at": 8.42,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "at": 9.2,
+   "gain": 0.6
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "at": 9.55,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "at": 9.8,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "at": 10.05,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 9.7,
+   "gain": 0.45
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "at": 10.72,
+   "gain": 0.6
+  },
+  {
+   "file": "assets/tap.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 11.72,
+   "gain": 0.9
+  },
+  {
+   "file": "assets/tap.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 12.25,
+   "gain": 0.9
+  },
+  {
+   "file": "assets/tap.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 13.1,
+   "gain": 0.9
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 13.02,
+   "gain": 0.45
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "at": 13.7,
+   "gain": 0.6
+  },
+  {
+   "file": "assets/tap.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "at": 14.0,
+   "gain": 0.9
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "at": 14.12,
+   "gain": 0.35
+  }
+ ],
+ "note": "团建通知（公司、日期、湖名）是虚构的，原文见 https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M1-notice；企业微信界面只是示意"
+}

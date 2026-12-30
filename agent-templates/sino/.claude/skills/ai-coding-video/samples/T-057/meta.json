@@ -1,0 +1,6 @@
+{
+  "en_name": "From the website to a brand film",
+  "en_how": "Paperwork piles up on a desk and is sucked into the brand's real website search box; course cards captured from the site fly out, then the camera follows a growing vine through job roles, an exam answer sheet and a 2003-to-today timeline. Four thousand dots, one for every ten thousand registered learners, gather into the official logo.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"],
+  "extended": true
+}

@@ -1,0 +1,9 @@
+{
+  "en_name": "Same script across three independent visual styles",
+  "en_how": "One raindrop falls through three versions of the same composition: flat vector, layered paper and live-action style footage. At every style change the drop swells into a lens that shows the next world before filling the frame. The flat act shows rain running off the pavement, the paper act lets it soak through roots and soil, and the realistic act fills four drops with the retention measured by USGS at four rain gardens (2004-2007). The finale puts all three worlds side by side while the same drop crosses them.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

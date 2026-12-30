@@ -1,0 +1,9 @@
+{
+ "en_name": "Illustrated personal yearbook",
+ "en_how": "A shared template turns two simulated profiles into illustrated yearbooks. A sunrise book and a night coding scene pair the main figures with 52-week heatmaps, peak months and badge rules.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

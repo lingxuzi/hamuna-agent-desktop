@@ -1,0 +1,13 @@
+{
+  "en_name": "3D battle / map overview",
+  "en_how": "A bay ringed by noise-built hills; five summed waves displace the sea, a shader colours it by depth and foams at the shore, bows and oars. Forty invented warships with lofted hulls, battened sails, shields, rowing oars and crew ride the same waves. Four shots: a map view diving down to the lead ship, a low tracking shot beside the oars, a volley of fire arrows overhead, and the tide turning as the white fleet scatters, with strength bars and a tide gauge.",
+  "tech": [
+    "Three.js",
+    "GLSL",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

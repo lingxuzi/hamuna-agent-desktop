@@ -99,10 +99,48 @@ ls "$S/SKILL.md"                          # 不在就停下报人，不要 git c
   Chromium / SenseVoice）与 `scripts/local.json::fonts_dir`；缺任一就停下报人，**不换回 `video_aigc` / `video_clip`**。
 - 题材是带货 / 种草 / 品牌广告 → 属于 `video_aigc`；`form` 写成 `video_oral` 时停下报人。
 
+### 0.5 video_clip 第二引擎：ai-coding-video（G192）
+
+`video_clip` 有两条代码渲染引擎，**一支片只走一个引擎，不混用**：
+
+- **ai-coding-video**（`.claude/skills/ai-coding-video/`，随模板带的 skill 目录）—— 356 个风格库 + 代码逐帧渲染 + 本地 Kokoro 旁白 + 代码合成配乐音效。**先跑匹配脚本，有候选就用它**。
+- **huashu-art-motion**（§0.1）—— 没候选（`engine: 'huashu'`）时回退。
+
+**怎么选（确定性，不问人）：**
+
+```bash
+node .claude/skills/ops-produce/references/match-video-style.mjs --topic <topic.json> --id <topicId>
+# 或：--content-type tutorial --materials "照片,数据" --aspect 9:16 --title "..." --angle "..." --note "..."
+```
+
+输出 JSON：`engine`（`ai-coding-video` | `huashu` | `video_aigc` 退出码 3）、`detectedMaterials`、
+`candidates[]`（风格编号 / 名称 / 类 / theme / mediaFit / 分数 / 理由 / 提示词 / 样片路径，按分降序取前 3）、
+`styleRationale`（写进 plan）。`drama_skit` / `product_seeding` 退出 3 → 商业体裁走 `video_aigc`，不自改形态，停下报人。
+`formAspect` 为空 → 画幅未定停下报人（不猜）。
+
+**出片六步**（读 `.claude/skills/ai-coding-video/SKILL.md`，完整细节在 `film.md` / `making.md` / `sound.md`）：
+
+1. **环境**：`$MEDIA_PYTHON`（媒体运行时已含 playwright / numpy / scipy / pillow / sherpa-onnx / ffmpeg），**不 pip install、不 npm i**。渲染代码需要 `node_modules` 字体（@fontsource / Remotion / p5 / three 等）的样式跳过，换已验证 `Playwright + ffmpeg` 的候选。`export AICV_SKILL=.claude/skills/ai-coding-video`。
+2. **定内容 → 分段/分镜/样式**：`storyboard.json`（`unify {pack, palette, fonts, subs, trans, music, voice}` + 每段 `uses` 引选中风格编号），用 `scripts/check_storyboard.py --table` 自检。
+3. **逐字稿** `script.json`（旁白逐句，数字写念法），`scripts/check_copy.py` 检查。
+4. **确认**：有人会话把段落表给用户确认；无人值守按 `ops-produce` 通则写进 plan 继续（本项目已授权自动出片，不额外问）。
+5. **典型样片**：先配音再定画面时刻 ——
+   `AICV_TTS_CMD="$MEDIA_PYTHON .claude/skills/ai-coding-video/samples/tools/adapters/kokoro.py" $MEDIA_PYTHON .claude/skills/ai-coding-video/samples/tools/voice.py ../videos/<短名>`
+   （`--dry-run` 先看；本地 Kokoro 首次下载模型到 `~/.cache/aicv/models/` 或 `AICV_MODELS`，约 360MB；不必跑 SenseVoice `--check`），
+   然后 `$MEDIA_PYTHON .../tools/film.py ../videos/<短名> --typical`。
+6. **整片**：`voice.py` 配完全部段 → `tools/film.py ../videos/<短名> all -j 2` → `tools/film.py ../videos/<短名> --join`（接片、混音、整片自检，产物 `videos/<短名>/out/`）→ 拷成 `ops/assets/<assetId>/final.mp4`。
+
+- 配乐 / 音效由 `samples/lib/synth.py` 代码合成，**整片零积分**；人声混音音乐压低 9dB、−14 LUFS、−1 dBTP、AAC 256k、CRF 20（skill 自带）。
+- 画幅只从 `topic.formAspect`：`9:16` → 竖屏 1080×1920，`16:9` → 1920×1080，`1:1` → 1080×1080。
+- 商业性 / 真实素材边界 / `review_compare` 无真产品画面停下报人，与 §0.3 完全相同，不因换了引擎放宽。
+- 选中的 `engine`、风格编号、`styleRationale` 写进 plan；`styleRationale` 必须含匹配脚本给出的候选与理由。
+
 ### 0.2 许可证与素材边界
 
 huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角色示范素材只限演示用，
-不能进商业成片）。代码渲染本身没有用途限制。
+不能进商业成片）。ai-coding-video 是 **MIT**（上游 https://github.com/Chans-gh/AI-Coding-Video
+0.53.0，整包引入 `.claude/skills/ai-coding-video/`，保留原 LICENSE / VERSION；样片代码可读可改可复用）。
+代码渲染本身没有用途限制。
 
 剩下的边界只有两条：
 
@@ -125,6 +163,8 @@ huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角�
 汇报，用户事后看得出来；不同意就改，改的成本比每轮等一个选择低。
 
 只有一件事停下来报人：清单里没有能用的语法或卡（见本节末）。
+
+**先跑匹配脚本**（`match-video-style.mjs --topic …`，见 §0.5）：`engine: 'ai-coding-video'` → 按 §0.5 选用 ai-coding-video 候选风格（编号 + `prompt` + `styleRationale` 写进 plan）；`engine: 'huashu'` → 照本节下面的 huashu 语法 / 风格卡路由。
 
 讲解类先选**语法**（`$S/references/09-视频动画语法.md` 的选型表），艺术风格再决定要不要
 加一张**风格卡**（`$S/references/风格配方/INDEX.md`）。下表是起点不是判据：落在两行之间时，
@@ -231,7 +271,8 @@ huashu-art-motion 是 **MIT**（字体 OFL，笔画数据 Arphic；花叔的角�
 | 通道 | 怎么算开着 | 谁用 |
 |---|---|---|
 | 媒体中心（video-canvas） | App 的 设置 → 生成通道 已连接 | 商业内容的全部图片与视频（含 `image_text` / `video_aigc`）；`video_oral` 的口播视频（有真人口播视频时不用） |
-| huashu-art-motion（随 App 带的 skill） | `$HOME/.hamuna/skills/huashu-art-motion/SKILL.md` 存在，且 `$MEDIA_PYTHON` 非空 | 非商业内容的 `video_clip` |
+| huashu-art-motion（随 App 带的 skill） | `$HOME/.hamuna/skills/huashu-art-motion/SKILL.md` 存在，且 `$MEDIA_PYTHON` 非空 | 非商业内容的 `video_clip`（`engine: 'huashu'` 回退） |
+| ai-coding-video（随模板带的 skill） | `.claude/skills/ai-coding-video/SKILL.md` 存在且 `$MEDIA_PYTHON` 非空 | 非商业内容的 `video_clip`（`match-video-style.mjs` 有候选时的默认引擎，§0.5） |
 | wallstreet-explainer（随模板带的 skill） | `.claude/skills/wallstreet-explainer/SKILL.md` 存在，`$MEDIA_PYTHON` / `$MEDIA_RUNTIME_HOME` 非空，`scripts/local.json::fonts_dir` 有字体 | 非商业的口播讲解 `video_oral`（渲染本地零积分；没有真人素材时口播视频由媒体中心生成，按秒扣积分） |
 
 **媒体中心没连就停，不要换通道。** 报人「video-canvas 未连接，去 设置 → 生成通道 连接」，

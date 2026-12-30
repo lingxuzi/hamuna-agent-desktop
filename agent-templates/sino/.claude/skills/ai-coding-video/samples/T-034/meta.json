@@ -1,0 +1,12 @@
+{
+  "en_name": "3D mechanical cutaway explainer",
+  "en_how": "A Blender piston pump rendered in Three.js with metal flanges, a cutaway chamber, valve motion and projected flow arrows. The position curve and the running distance from top dead center use the same slider-crank geometry.",
+  "tech": [
+    "WebGL",
+    "Three.js",
+    "Blender",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

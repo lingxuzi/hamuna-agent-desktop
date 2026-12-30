@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- T-039 录屏用的发布控制台（自有页面）：1920×1080，字大到缩进成片也看得清。录制步骤写在 assets.json 的 record 里 -->
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<link rel="stylesheet" href="../node_modules/@fontsource/noto-sans-sc/500.css" /><link rel="stylesheet" href="../node_modules/@fontsource/noto-sans-sc/900.css" /><link rel="stylesheet" href="../node_modules/@fontsource/jetbrains-mono/700.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; height: 1080px; background: #F3F5F8; color: #16202E; font-family: 'JetBrains Mono', 'Noto Sans SC', sans-serif; overflow: hidden; }
+  .bar { height: 92px; background: #fff; border-bottom: 3px solid #DDE3EA; display: flex; align-items: center; padding: 0 44px; font: 900 38px 'JetBrains Mono', 'Noto Sans SC'; }
+  .bar i { width: 26px; height: 26px; border-radius: 50%; background: #17A567; margin-right: 20px; }
+  .bar b { margin-left: auto; font: 700 30px 'JetBrains Mono'; color: #5B6878; }
+  .side { position: absolute; left: 44px; top: 132px; width: 600px; display: grid; gap: 20px; }
+  button { height: 150px; border: 4px solid #D5DCE5; border-radius: 26px; background: #fff; color: #16202E; font: 900 40px 'Noto Sans SC'; text-align: left; padding: 0 30px; display: flex; align-items: center; gap: 26px; cursor: pointer; }
+  button span { width: 84px; height: 84px; border-radius: 50%; background: #E7ECF2; font: 700 42px 'JetBrains Mono'; display: grid; place-items: center; color: #5B6878; }
+  button.on { border-color: #17A567; background: #E8F8F0; } button.on span { background: #17A567; color: #fff; }
+  button.bad { border-color: #E5322D; color: #E5322D; } button.bad span { background: #E5322D; color: #fff; } button.bad.on { background: #E5322D; color: #fff; }
+  .main { position: absolute; left: 688px; top: 132px; width: 1188px; }
+  .term { height: 508px; border-radius: 26px; background: #111A26; color: #DCE6F2; padding: 40px 46px; font: 700 38px/1.62 'JetBrains Mono', 'Noto Sans SC'; }
+  .term p { white-space: pre; } .d { color: #8FA0B4; } .o { color: #45E09A; } .e { color: #FF7A70; } .n { color: #6FC3FF; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 28px; }
+  .cards div { height: 300px; border-radius: 26px; background: #fff; border: 4px solid #D5DCE5; padding: 34px; font: 900 34px 'Noto Sans SC'; color: #5B6878; }
+  .cards em { display: block; font: 700 84px 'JetBrains Mono'; color: #16202E; margin-top: 40px; letter-spacing: -.05em; }
+  .cards .g em { color: #17A567; } .cards .r { background: #E5322D; border-color: #E5322D; color: #fff; } .cards .r em { color: #fff; }
+</style></head>
+<body>
+  <div class="bar"><i id="dot"></i>ReleaseGate 发布控制台<b>prod-cn-east · v2.4</b></div>
+  <div class="side">
+    <button id="b1" onclick="run(1)"><span>1</span>拉取配置快照</button><button id="b2" onclick="run(2)"><span>2</span>核对白名单</button>
+    <button id="b3" onclick="run(3)"><span>3</span>5% 灰度验证</button><button id="b4" onclick="run(4)"><span>4</span>确认回滚基线</button>
+    <button id="b5" class="bad" onclick="run(5)"><span>!</span>跳过校验，直接推</button>
+  </div>
+  <div class="main">
+    <div class="term" id="term"><p class="d">$ cfg status --env prod</p><p>48 个节点在线</p></div>
+    <div class="cards"><div id="c1">放量比例<em>0%</em></div><div id="c2">错误率<em>0.00%</em></div><div id="c3">回滚基线<em>--</em></div></div>
+  </div>
+<script>
+  const $ = i => document.getElementById(i), OUT = {
+    1: ['$ cfg pull --tag snap-0412', ['n', '正在拉取配置包 14.2 KB'], ['o', '✓ SHA-256 校验通过'], ['o', '✓ 快照 snap-0412 已保存']],
+    2: ['$ cfg diff --allowlist ops.yml', ['n', '~ cache.ttl   120s → 180s'], ['n', '~ rate.burst   200 → 260'], ['o', '✓ 2 项改动都在白名单里']],
+    3: ['$ cfg rollout --canary 5%', ['n', '3 / 48 个节点切到新配置'], ['o', '✓ 错误率 0.01% < 0.05%'], ['o', '✓ 延迟 42 ms，比之前快 3 ms']],
+    4: ['$ cfg promote --rollback-ready', ['o', '✓ 回滚点 snap-0411 已锁定'], ['o', '✓ 8 秒内可以退回'], ['o', '✓ 放量到 100%']],
+    5: ['$ cfg push --force --skip-diff', ['e', '✗ db.pool_max 被改成 50'], ['e', '✗ 502 Bad Gateway'], ['e', '✗ 48 个节点同时告警']] };
+  let T = [];
+  function run(n) {
+    T.forEach(clearTimeout); $('b' + n).classList.add('on'); const t = $('term'); t.innerHTML = '';
+    OUT[n].forEach((l, i) => T.push(setTimeout(() => { const p = document.createElement('p'); if (i) { p.className = l[0]; p.textContent = l[1]; } else { p.className = 'd'; p.textContent = l; } t.append(p); }, i * 130)));
+    const set = (c, v, k) => { $(c).className = k || ''; $(c).querySelector('em').textContent = v; };
+    T.push(setTimeout(() => { if (n === 1) set('c3', '0412'); if (n === 3) { set('c1', '5%'); set('c2', '0.01%', 'g'); } if (n === 4) { set('c1', '100%', 'g'); set('c3', '就绪', 'g'); } if (n === 5) { set('c1', '100%', 'r'); set('c2', '4.82%', 'r'); set('c3', '无', 'r'); $('dot').style.background = '#E5322D'; } }, 360));
+  }
+</script>
+</body></html>

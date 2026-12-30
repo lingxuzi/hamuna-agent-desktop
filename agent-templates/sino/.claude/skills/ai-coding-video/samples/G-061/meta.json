@@ -1,0 +1,5 @@
+{
+  "en_name": "Menu to promo",
+  "en_how": "Three AI-generated set-meal photos are cropped onto a canvas and slowly pulled back under code-drawn steam. Price tags land on the beat and work out the second-one-half-price sum for each set. A code-drawn January calendar circles every valid weekend day, and the last frame slides back into the first so the clip loops.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"]
+}

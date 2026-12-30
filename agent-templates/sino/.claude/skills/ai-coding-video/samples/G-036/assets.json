@@ -1,0 +1,84 @@
+{
+ "items": [
+  {
+   "file": "assets/brand_grid.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "Cinematic golden-hour aerial drone shot gliding smoothly over a futuristic clean-energy solar farm and sleek white modular grid-scale battery storage containers nestled beside emerald green hills and turning wind turbines, warm morning mist and sparkling sunbeams, architectural documentary 35mm film color grade, strictly no text, no logos, no watermark.",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "grok_mode": "text-to-video"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "航拍镜头 AI 生成"
+  },
+  {
+   "file": "assets/brand_lab.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Architectural commercial photograph of a bright minimalist clean-tech battery engineering laboratory, glass walls, sleek white and teal solid-state energy storage modules on precision steel test benches, soft daylight and subtle cyan accent lighting, shallow depth of field, ultra-clean editorial photography, strictly no text, no letters, no logos, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "研发场景 AI 生成"
+  },
+  {
+   "file": "assets/brand_city.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Cinematic dusk photograph of a modern zero-carbon coastal eco-city waterfront with glowing warm-white and emerald-cyan architectural canopy charging plaza, clean glass skyline reflected in calm harbor water, refined architectural photography, strictly no text, no signage, no logos, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "城市场景 AI 生成"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Reliable_Executive",
+   "text": "让每一度清洁电力稳稳落地。青澜储能深耕固态电芯研发与城市零碳充电枢纽，以毫秒级微电网调度守护绿色能源网络。",
+   "params": {
+    "speed": 1.18
+   },
+   "at": 0.4,
+   "dur": 9.288,
+   "lines": [
+    {
+     "t0": 0.0,
+     "t1": 2.399,
+     "text": "让每一度清洁电力稳稳落地"
+    },
+    {
+     "t0": 2.399,
+     "t1": 5.905,
+     "text": "青澜储能 · 固态电芯研发与零碳充电枢纽"
+    },
+    {
+     "t0": 5.905,
+     "t1": 9.043,
+     "text": "毫秒级微电网调度，守护绿色能源网络"
+    }
+   ],
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Another space background track",
+   "source": "https://opengameart.org/content/another-space-background-track",
+   "download": "https://opengameart.org/sites/default/files/ObservingTheStar.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

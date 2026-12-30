@@ -1,0 +1,399 @@
+{
+ "items": [
+  {
+   "file": "assets/poster_16.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Ultra-luxury cinematic 35mm movie key art ensemble composition of four East Asian women in a grand black-and-gold billionaire penthouse banquet hall during a stormy night, exact facial likeness, hair and outfits strictly matching the four reference images. Center foreground slightly right: the black wavy-haired woman from image 1 in the crimson-red ruffled gown, turning with a razor-sharp gaze and glowing crimson backlight as the dramatic focal point. Left midground: the blonde woman from image 2 in the sleek black satin evening gown holding a crystal champagne coupe, cool poised dominance. Left-center deeper plane: the dark-brown wavy-haired woman from image 3 in the ivory silk blouse looking sharply alert, gripping a sleek matte-black encrypted dossier. Right shadowed edge: the brown-haired woman from image 4 wearing dark sunglasses and black gold-button turtleneck emerging from dramatic chiaroscuro rain reflections. Background features soaring art-deco black marble pillars, warm champagne-gold chandeliers, towering rain-streaked panoramic city skyline, subtle golden floating dust and anamorphic lens flare, generous clean dark obsidian negative space on upper-left and bottom edge for layout. Strictly NO text, NO letters, NO titles, NO numbers, NO logos, NO subtitles, NO watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "终极四人主视觉横版海报 AI 生成（多参考图一致合成）"
+  },
+  {
+   "file": "assets/poster_9.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Ultra-luxury vertical 9:16 streaming prestige drama key art poster composition featuring four East Asian women in a dramatic black-and-gold rain-swept penthouse atrium, exact facial likeness, hair and outfits strictly matching the four reference images. Stacked pyramid ensemble composition: upper-center prominent focal portrait of the black wavy-haired woman from image 1 in the striking crimson-red ruffled evening dress with dramatic rim lighting; middle-left: the blonde woman from image 2 in the sleek black satin gown holding a wine glass with cold authority; middle-right: the dark-brown wavy-haired woman from image 3 in the ivory silk blouse with sharp investigative gaze; lower-right dramatic shadow accent: the woman from image 4 in sunglasses and black gold-button knit top looking back mysteriously. Deep obsidian-black atmospheric vignette at top sky dome and bottom quarter to leave clean negative space, warm champagne-gold chandelier bokeh, rain-streaked neon skyline, 35mm anamorphic theatrical film color grade. Strictly NO text, NO letters, NO titles, NO numbers, NO logos, NO subtitles, NO watermark.",
+   "params": {
+    "aspect_ratio": "9:16"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "终极四人主视觉竖版海报 AI 生成（多参考图一致合成）"
+  },
+  {
+   "file": "assets/flash_a.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Cinematic 35mm film medium-close shot with the EXACT same camera framing, eye-level lens and centered-right standing posture as a high-rise window corridor portrait, depicting the blonde East Asian woman from the reference image, strictly preserving her exact face, long ash-blonde hair, now transformed into the sleek black satin sleeveless black silk evening gown. The floor-to-ceiling windows behind her are now drenched in stormy midnight rain with glowing gold and cyan city skyline bokeh; warm amber champagne chandelier light sculpts her cheekbones, holding a crystal wine glass lightly, enigmatic calculating smirk, luxury neo-noir thriller color grade. Strictly NO text, NO letters, NO titles, NO numbers, NO logos, NO subtitles, NO watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "角色剧照 AI 生成（沈清晏暗夜举杯）"
+  },
+  {
+   "file": "assets/flash_b.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Cinematic 35mm thriller still of the dark-brown wavy-haired East Asian woman from the reference image, strictly preserving her exact face, wavy hair, and sleek white zip-up fitted jacket. Inside a shadowy modern billionaire glass archive vault at midnight, dark titanium shelves and glowing cold steel-blue security light beams contrasted with a subtle amber LED indicator on a sleek matte-black encrypted drive in her hand. She turns sharply toward camera right with intense determined eyes, filmic shallow depth of field, atmospheric haze, prestige espionage drama lighting. Strictly NO text, NO letters, NO titles, NO numbers, NO logos, NO subtitles, NO watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "角色剧照 AI 生成（林微澜档案保险库）"
+  },
+  {
+   "file": "assets/flash_c.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Breathtaking 35mm anamorphic cinema still of the black long-wavy-haired East Asian woman from the reference images, strictly preserving her exact face, red lips, and dramatic crimson-red ruffled flowing asymmetrical evening gown. She stands powerfully in the grand open double doors of a dark black-marble and gold billionaire gala hall, radiant golden volumetric backlight pouring from the corridor behind her creating a glowing halo around her dark hair and fluttering crimson silk hem. Blurred silhouetted gala guests in dark formal wear turn in shock in the foreground edges, regal piercing gaze directly at camera, cinematic lens flare. Strictly NO text, NO letters, NO titles, NO numbers, NO logos, NO subtitles, NO watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "角色剧照 AI 生成（苏绯红裙推门逆光）"
+  },
+  {
+   "file": "assets/flash_d.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Cinematic 35mm neo-noir thriller still of the chestnut-brown wavy-haired East Asian woman from the reference image, strictly preserving her exact face, sunglasses, and black knit turtleneck sweater with gold shoulder buttons. Standing beside a rain-beaded black luxury limousine in a moody neon-and-amber private underground garage, one hand poised elegantly on the frame of her sunglasses about to lower them, the other hand holding a heavy obsidian-black envelope sealed with crimson-gold wax. Wet reflections, warm gold and cold cyan rim lighting, sharp 35mm anamorphic bokeh. Strictly NO text, NO letters, NO titles, NO numbers, NO logos, NO subtitles, NO watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "角色剧照 AI 生成（陆昭雨夜火漆密函）"
+  },
+  {
+   "file": "assets/open_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "Cinematic 35mm neo-noir prestige short-drama shot (v_open_16x9) anchored to original digital character assets, strictly no text, no watermark.",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "1080p",
+    "grok_mode": "text-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "开场暴雨摩天楼航拍 AI 生成（横版）"
+  },
+  {
+   "file": "assets/open_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "Cinematic 35mm neo-noir prestige short-drama shot (v_open_9x16) anchored to original digital character assets, strictly no text, no watermark.",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "1080p",
+    "grok_mode": "text-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "开场暴雨摩天楼仰拍 AI 生成（竖版）"
+  },
+  {
+   "file": "assets/swap_a_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "电影级丝滑光影一镜到底转场：从首帧白昼高空玻璃走廊中的纯白西装金发女性，随着一道温暖鎏金光晕与暗影横扫而过，窗外瞬间从冷白白昼变为暴雨霓虹深夜，她优雅转身举杯、身上服装无缝蜕变为尾帧的黑色缎面晚礼服，人物五官与浅金长发始终完全一致，镜头平稳轻微推进，极富高级电影悬疑仪式感，仅细腻环境光影扫过声，不说话，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "720p",
+    "grok_mode": "first-last-frame"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "沈清晏白西装转黑礼服首尾帧换装 AI 生成（横版）"
+  },
+  {
+   "file": "assets/swap_a_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "竖屏9:16电影级丝滑光影一镜到底换装转场：从首帧白昼高空玻璃走廊中的纯白西装金发女性，随着一道鎏金暗影光束掠过画面，背景瞬间切换为尾帧的暴雨深夜豪门宴会厅，她优雅微转、服装无缝蜕变为黑色缎面晚礼服并手持红酒杯，人物五官与浅金长发始终完全一致，平稳微推，不说话，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "720p",
+    "grok_mode": "first-last-frame"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "沈清晏白西装转黑礼服首尾帧换装 AI 生成（竖版）"
+  },
+  {
+   "file": "assets/char_b_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（深棕微卷长发、米白真丝衬衫）。高空玻璃幕墙总裁会议室内，窗外是阴沉欲雨的都市天际线，冷银与暖琥珀电影打光。她原本低头审阅桌上的黑色机密股权卷宗，突然神色一凛，果断啪地合上文件夹，缓缓抬头用冷静锐利的眼神直视镜头，35mm电影中近景平稳缓推，不说话，仅有纸张翻动与文件夹清脆合拢声，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "林微澜高空会议室人物卡 AI 生成（横版）"
+  },
+  {
+   "file": "assets/char_b_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "竖屏9:16电影人物特写：保持人物形象<IMAGE_0>完全一致（深棕微卷长发、米白真丝衬衫）。阴沉雨云笼罩的摩天大楼高空玻璃办公室内，她手捧黑色机密股权档案袋，果断合拢后抬眼冷峻锐利地直视镜头，35mm电影浅景深平稳缓推，头顶留白充足，不说话，仅细微纸张与雷雨远声，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "林微澜高空会议室人物卡 AI 生成（竖版）"
+  },
+  {
+   "file": "assets/char_d_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（茶棕大波浪长发、黑色墨镜、金色纽扣黑色高领针织衫）。暴雨夜奢华私人地下车库，背景黑色迈巴赫暖金车灯穿透细雨薄雾。她从暗影中缓步侧身转向镜头，修长手指优雅地缓缓摘下墨镜露出锋利冷艳的眼神，另一手微微亮出一封黑色金漆密函，电影35mm中近景慢推，高反差黑金悬疑打光，只有轻柔雨声和衣物微响，不说话，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "陆昭雨夜摘墨镜人物卡 AI 生成（横版）"
+  },
+  {
+   "file": "assets/char_d_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "竖屏9:16电影特写：保持人物形象<IMAGE_0>完全一致（茶棕大波浪长发、黑色墨镜、金扣黑色高领针织衫）。暴雨夜奢华地下私人车库，温暖金色车灯在身后形成迷离光斑。她面对镜头优雅缓慢地摘下黑色墨镜，挑起冷峻犀利的眼神直视镜头，同时抬起另一只手微展黑色火漆密函，35mm 电影浅景深缓推，人物头顶留白充足，不说话，仅细腻雨夜环境音，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "陆昭雨夜摘墨镜人物卡 AI 生成（竖版）"
+  },
+  {
+   "file": "assets/char_c_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（黑长波浪大卷发、烈焰红唇、深红荷叶边晚礼服）。暗黑鎏金光影交错的豪门长廊暗影中，身后落地窗雨丝闪烁着金色与绯红光斑。她先以神秘背侧影立于逆光中，随后优雅缓慢回眸凝视镜头，黑发与红色轻纱微拂，眼神冷冽迷人，35mm电影级浅景深慢动作特写，不说话，仅低沉氛围风声，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "苏绯暗金长廊回眸人物卡 AI 生成（横版）"
+  },
+  {
+   "file": "assets/char_c_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "竖屏9:16电影级人物登场特写：保持人物形象<IMAGE_0>完全一致（黑长波浪大卷发、烈焰红唇、深红荷叶边晚礼服）。暗黑鎏金晚宴长廊雨夜落地窗前，金色逆光与绯红光晕映照发丝。她从侧影优雅缓慢回眸，冷冽惊艳的目光锁住镜头，红唇微扬，35mm电影浅景深慢推，人物居中上方留白充足，不说话，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "苏绯暗金长廊回眸人物卡 AI 生成（竖版）"
+  },
+  {
+   "file": "assets/drama_a_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（浅金长发、黑色缎面细肩带晚礼服）。暴雨深夜豪门顶层宴会厅落地窗前，背景是虚化的暖金水晶吊灯与雨夜霓虹。她手里轻晃一杯红酒，优雅微侧身冷笑凝视镜头，用清晰冷冽充满压迫感的普通话女声口型说：“签字吧，林审计。今晚过后，没人记得原来的遗嘱。”咬字清晰自然，口型与说话完全严格同步，35mm电影写实中近景平稳微推，浅景深，无任何文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "沈清晏剧情片段 AI 音画同生（横版）"
+  },
+  {
+   "file": "assets/drama_a_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "竖屏9:16精品短剧实拍：保持人物形象<IMAGE_0>完全一致（浅金长发、黑色缎面细肩带晚礼服）。暴雨深夜豪门顶层宴会厅落地窗前，暖金吊灯与雨夜霓虹虚化在身后。她轻晃红酒杯微抬下巴冷笑直视镜头，用清晰冷冽充满压迫感的普通话女声口型说：“签字吧，林审计。今晚过后，没人记得原来的遗嘱。”口型与声音完全严格同步，电影级35mm中近景稳定缓推，上方留足空间，无任何文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "沈清晏剧情片段 AI 音画同生（竖版）"
+  },
+  {
+   "file": "assets/drama_b_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（深棕微卷长发、白色修身拉链机能上衣）。深夜幽暗的豪门私人金属档案库，冷蓝色安防微光与一束琥珀光束交织。她低头迅速按下手中黑色金属加密密钥，随即果断抬头锐利直视镜头，用清晰冷静带着锋芒的普通话女声口型反击说：“你确定，锁在保险柜里的那份，是真的吗？”咬字清晰，口型与说话完全严格同步，35mm电影写实中近景平稳微推，浅景深，无任何文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "林微澜剧情片段 AI 音画同生（横版）"
+  },
+  {
+   "file": "assets/drama_b_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "竖屏9:16精品短剧实拍：保持人物形象<IMAGE_0>完全一致（深棕微卷长发、白色修身拉链机能上衣）。深夜幽暗豪门私人玻璃保险库，冷蓝安防光束勾勒轮廓。她果断按下手中黑色金属加密设备，抬头眼神锋利直视镜头，用清晰沉着带压迫感的普通话女声口型说：“你确定，锁在保险柜里的那份，是真的吗？”口型与声音完全严格同步，电影级35mm中近景微推，上方留足空间，无任何文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "720p",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "林微澜剧情片段 AI 音画同生（竖版）"
+  },
+  {
+   "file": "assets/drama_c_16.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "承接首帧画面与红裙黑波浪女性形象、宴会厅大门逆光场景完全一致。镜头平稳缓缓推进至中近景，她在璀璨金色逆光中从容迈步向前停稳，绯红裙摆轻扬，微扬红唇冷艳挑眉直视镜头，用清晰霸气、略带冷笑的普通话女声口型说：“好久不见，我的位置，该还给我了。”咬字清晰饱满，口型与说话完全严格同步，35mm电影质感，无任何文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "resolution": "1080p",
+    "grok_mode": "first-last-frame"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "苏绯推门剧情片段 AI 音画同生（横版）"
+  },
+  {
+   "file": "assets/drama_c_9.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "竖屏9:16精品短剧实拍，承接首帧红裙黑长波浪女性与黑金雕花宴会厅推门逆光画面完全一致。镜头平稳推进至中近景，她在暖金逆光中优雅踏步停定，冷艳挑眉直视镜头，用清晰霸气、充满压迫感的普通话女声口型说：“好久不见，我的位置，该还给我了。”咬字清晰，口型与说话完全严格同步，电影级质感，无任何文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "9:16",
+    "resolution": "1080p",
+    "grok_mode": "first-last-frame"
+   },
+   "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+   "credit": "苏绯推门剧情片段 AI 音画同生（竖版）"
+  },
+  {
+   "file": "assets/drama_a.mp3",
+   "kind": "原声",
+   "of": "assets/drama_a_9.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "沈清晏剧情片段原声对白：“签字吧，林审计。今晚过后，没人记得原来的遗嘱。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 12.6
+  },
+  {
+   "file": "assets/drama_b.mp3",
+   "kind": "原声",
+   "of": "assets/drama_b_16.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "林微澜剧情片段原声对白（含加密密钥按键音）：“你确定，锁在保险柜里的那份，是真的吗？”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 16.4
+  },
+  {
+   "file": "assets/drama_c.mp3",
+   "kind": "原声",
+   "of": "assets/drama_c_9.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "苏绯剧情片段原声对白（含高跟鞋踏步声）：“好久不见，我的位置，该还给我了。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 20.1
+  },
+  {
+   "file": "assets/vo_open.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-hd",
+   "voice": "Chinese (Mandarin)_Radio_Host",
+   "text": "零点一过，百亿股权易主。今夜赴宴，人人各怀底牌。",
+   "params": {
+    "pitch": -2,
+    "speed": 1.12
+   },
+   "at": 0.35,
+   "dur": 5.59,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "预告旁白 AI 合成（公开音色）"
+  },
+  {
+   "file": "assets/vo_end.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-hd",
+   "voice": "Chinese (Mandarin)_Radio_Host",
+   "text": "鎏金暗局，全网预约开启。",
+   "params": {
+    "pitch": -2,
+    "speed": 1.02
+   },
+   "at": 24.85,
+   "dur": 3.29,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "预告落版旁白 AI 合成（公开音色）"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Vampire's Piano",
+   "source": "https://opengameart.org/content/vampires-piano",
+   "download": "https://opengameart.org/sites/default/files/vampires_piano_6.mp3",
+   "license": "CC0 1.0",
+   "author": "TAD",
+   "credit": "配乐 TAD（CC0）",
+   "prep": {
+    "ss": 26,
+    "t": 30
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_slam.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）"
+  }
+ ]
+}

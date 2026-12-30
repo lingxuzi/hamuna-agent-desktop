@@ -1,0 +1,12 @@
+{
+  "en_name": "Cartoon host explainer: sorting takeout boxes",
+  "en_how": "An AI-generated original raccoon host is used as the first frame of a generated talking clip with hand gestures and body movement; code splices the gesture-only stretches back and forth, switching only on the card's shot changes, and settles on the closed-mouth first frame when the narration ends. Beside him, Canvas 2D draws the takeout box, utensils and three coloured bins on a sliding card, timed to the narration's per-line timings.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg",
+    "NumPy",
+    "Python 合成音频"
+  ],
+  "extended": true
+}

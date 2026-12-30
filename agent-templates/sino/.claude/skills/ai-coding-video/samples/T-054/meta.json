@@ -1,0 +1,10 @@
+{
+  "en_name": "Phone snippets cut into a short film",
+  "en_how": "Four casual vertical phone clips from one walk (paving stones, traffic, lanterns, a sleeping dog) become a 14-second piece: every cut lands on the beat of a CC0 lofi track, looking up and looking down drive the transitions, plates and a street sign are masked frame by frame, and the landscape version sets the uncropped vertical shots as a triptych with one colour panel for the words.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg",
+    "OpenCV"
+  ]
+}

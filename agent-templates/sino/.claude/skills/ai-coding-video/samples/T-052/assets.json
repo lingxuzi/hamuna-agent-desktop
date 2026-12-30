@@ -1,0 +1,276 @@
+{
+ "items": [
+  {
+   "file": "assets/fire.mp4",
+   "kind": "录像",
+   "title": "Artemis II 猎户座飞船舱内录像（驾驶员前窗）：再入时的火光",
+   "source": "https://images.nasa.gov/details/GP011149",
+   "download": "https://images-assets.nasa.gov/video/GP011149/GP011149~large.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA",
+   "credit": "录像 NASA",
+   "prep": {
+    "ss": 7.5,
+    "t": 16,
+    "w": 1920,
+    "crf": 21
+   }
+  },
+  {
+   "file": "assets/drogue.mp4",
+   "kind": "录像",
+   "title": "Artemis II 猎户座飞船舱内录像（驾驶员前窗）：两顶引导伞弹出",
+   "source": "https://images.nasa.gov/details/GP011149",
+   "download": "https://images-assets.nasa.gov/video/GP011149/GP011149~large.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA",
+   "credit": "录像 NASA",
+   "prep": {
+    "ss": 474,
+    "t": 10,
+    "w": 1920,
+    "crf": 21
+   }
+  },
+  {
+   "file": "assets/main.mp4",
+   "kind": "录像",
+   "title": "Artemis II 猎户座飞船舱内录像（驾驶员前窗）：三顶主伞分级张开",
+   "source": "https://images.nasa.gov/details/GP011149",
+   "download": "https://images-assets.nasa.gov/video/GP011149/GP011149~large.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA",
+   "credit": "录像 NASA",
+   "prep": {
+    "ss": 547.5,
+    "t": 32,
+    "w": 1920,
+    "crf": 21
+   }
+  },
+  {
+   "file": "assets/sky.mp4",
+   "kind": "录像",
+   "title": "Artemis II 溅落（空中机位）：三顶主伞吊着飞船下降",
+   "source": "https://images.nasa.gov/details/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183",
+   "download": "https://images-assets.nasa.gov/video/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183~large.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA",
+   "credit": "录像 NASA",
+   "prep": {
+    "ss": 10,
+    "t": 4.5,
+    "w": 1920,
+    "crf": 21
+   }
+  },
+  {
+   "file": "assets/splash.mp4",
+   "kind": "录像",
+   "title": "Artemis II 溅落（空中机位）：入水",
+   "source": "https://images.nasa.gov/details/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183",
+   "download": "https://images-assets.nasa.gov/video/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183~large.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA",
+   "credit": "录像 NASA",
+   "prep": {
+    "ss": 124,
+    "t": 13,
+    "w": 1920,
+    "crf": 21
+   }
+  },
+  {
+   "file": "assets/sea.mp4",
+   "kind": "录像",
+   "title": "Artemis II 溅落（空中机位）：漂在海面",
+   "source": "https://images.nasa.gov/details/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183",
+   "download": "https://images-assets.nasa.gov/video/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183/KSC-20260410-MH-JBP01-0001-Artemis_II_Splashdown_GSS_Visual_60fps-M19183~large.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA",
+   "credit": "录像 NASA",
+   "prep": {
+    "ss": 170.4,
+    "t": 5.5,
+    "w": 1920,
+    "crf": 21
+   }
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "text": "从月球回来的飞船，冲进大气时，是三十五倍音速。可落到海面，每小时只剩二十七公里，跟骑电动车差不多。它是怎么刹住的？第一脚，靠隔热罩。底部朝前，迎头撞进大气，窗外全是火光。第二脚，七千米高空，弹出两顶引导伞，先把飞船拉稳。第三脚，换三顶主伞。先只开一个小口，再慢慢撑圆，免得一下子扯坏。撑满以后，每顶直径三十五米。三脚刹车，踩的其实是同一样东西：空气。最后这一下，交给海水。",
+   "params": {
+    "speed": 1.12
+   },
+   "at": 0.3,
+   "show": {
+    "三十五倍": "35 倍",
+    "二十七公里": "27 公里",
+    "七千米": "7000 米",
+    "三十五米": "35 米"
+   },
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 36.519,
+   "lines": [
+    {
+     "t0": 0.038,
+     "t1": 1.981,
+     "text": "从月球回来的飞船，冲进大气时"
+    },
+    {
+     "t0": 1.981,
+     "t1": 3.467,
+     "text": "是 35 倍音速"
+    },
+    {
+     "t0": 3.467,
+     "t1": 6.59,
+     "text": "可落到海面，每小时只剩 27 公里"
+    },
+    {
+     "t0": 6.59,
+     "t1": 8.343,
+     "text": "跟骑电动车差不多"
+    },
+    {
+     "t0": 8.343,
+     "t1": 9.905,
+     "text": "它是怎么刹住的？"
+    },
+    {
+     "t0": 9.905,
+     "t1": 12.038,
+     "text": "第一脚，靠隔热罩"
+    },
+    {
+     "t0": 12.549,
+     "t1": 14.644,
+     "text": "底部朝前，迎头撞进大气"
+    },
+    {
+     "t0": 14.644,
+     "t1": 16.13,
+     "text": "窗外全是火光"
+    },
+    {
+     "t0": 16.562,
+     "t1": 19.724,
+     "text": "第二脚，7000 米高空，弹出两顶引导伞"
+    },
+    {
+     "t0": 19.724,
+     "t1": 21.286,
+     "text": "先把飞船拉稳"
+    },
+    {
+     "t0": 21.286,
+     "t1": 23.686,
+     "text": "第三脚，换三顶主伞"
+    },
+    {
+     "t0": 23.686,
+     "t1": 26.353,
+     "text": "先只开一个小口，再慢慢撑圆"
+    },
+    {
+     "t0": 26.353,
+     "t1": 27.838,
+     "text": "免得一下子扯坏"
+    },
+    {
+     "t0": 27.838,
+     "t1": 30.353,
+     "text": "撑满以后，每顶直径 35 米"
+    },
+    {
+     "t0": 30.782,
+     "t1": 32.877,
+     "text": "三脚刹车，踩的其实是同一样东西"
+    },
+    {
+     "t0": 32.877,
+     "t1": 33.563,
+     "text": "空气"
+    },
+    {
+     "t0": 33.563,
+     "t1": 36.077,
+     "text": "最后这一下，交给海水"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "First Light Particles",
+   "source": "https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track",
+   "download": "https://opengameart.org/sites/default/files/first_light_particles_0.wav",
+   "license": "CC0 1.0",
+   "author": "Yoiyami",
+   "credit": "配乐 Yoiyami（CC0）",
+   "prep": {
+    "t": 44
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "use": "sound.py",
+   "note": "第二、三脚切镜"
+  },
+  {
+   "file": "assets/splash.mp3",
+   "kind": "音效",
+   "title": "100 CC0 SFX：splash_01.ogg",
+   "source": "https://opengameart.org/content/100-cc0-sfx",
+   "download": "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip",
+   "license": "CC0 1.0",
+   "author": "rubberduck",
+   "credit": "水声 rubberduck（CC0）",
+   "use": "sound.py",
+   "note": "入水那一刻"
+  },
+  {
+   "file": "assets/boom.mp3",
+   "kind": "音效",
+   "title": "Muffled Distant Explosion",
+   "source": "https://opengameart.org/content/muffled-distant-explosion",
+   "download": "https://opengameart.org/sites/default/files/NenadSimic%20-%20Muffled%20Distant%20Explosion.wav",
+   "license": "CC0 1.0",
+   "author": "NenadSimic",
+   "credit": "重音 NenadSimic（CC0）",
+   "use": "sound.py",
+   "note": "第一脚刹车、火光变大时"
+  }
+ ],
+ "facts": [
+  {
+   "what": "进入大气时是三十五倍音速，高度 400,000 英尺（约 122 公里）；随后等离子体包住飞船，通信中断约六分钟",
+   "source": "https://www.nasa.gov/blogs/missions/2026/04/10/artemis-ii-flight-day-10-re-entry-live-updates/"
+  },
+  {
+   "what": "23,400 英尺（约 7,100 米）弹出引导伞，速度降到 479 英尺/秒（约 526 公里/小时）；5,400 英尺（约 1,650 米）切掉引导伞、打开三顶主伞，速度降到 200 英尺/秒以下（约 219 公里/小时）",
+   "source": "https://www.nasa.gov/blogs/missions/2026/04/10/artemis-ii-flight-day-10-re-entry-live-updates/",
+   "calc": "英尺 × 0.3048；英尺/秒 × 1.09728 = 公里/小时"
+  },
+  {
+   "what": "两顶引导伞；三顶主伞每顶宽 116 英尺（约 35 米），溅落速度 17 英里/小时（约 27 公里/小时，任务前公布的设计值）",
+   "source": "https://www.nasa.gov/artemis-ii-press-kit/",
+   "calc": "116 × 0.3048 = 35.4；17 × 1.609344 = 27.4"
+  },
+  {
+   "what": "主伞分级张开（收口），先开一小部分再放到全直径，控制张开时的受力",
+   "source": "https://www.nasa.gov/missions/artemis/orion/a-canopy-of-confidence-orions-parachutes/"
+  }
+ ]
+}

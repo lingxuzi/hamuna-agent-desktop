@@ -1,0 +1,10 @@
+{
+  "en_name": "1920s silent film",
+  "en_how": "Insert a shoe close-up before the fall. Send the bowler out of frame, interrupt its flight with an intertitle, then cut to a street lamp wearing the hat. Keep the projected scratches and velvet curtains.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

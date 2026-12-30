@@ -1,0 +1,13 @@
+{
+  "en_name": "Night museum exhibit",
+  "en_how": "Each gem is a set of cutting planes, and a fragment shader follows rays into the stone, through total internal reflection and out at separate wavelengths, so fire and dispersion are computed. A few thousand rays traced through the same stone paint the coloured caustics on the pedestal. Four shots: rough ruby, step-cut emerald, brilliant-cut sapphire, then the whole hall with arches, mirror floor and rope barriers.",
+  "tech": [
+    "Three.js",
+    "GLSL",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

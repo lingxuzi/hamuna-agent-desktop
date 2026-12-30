@@ -1,0 +1,6 @@
+{
+  "en_name": "Incident reconstruction: three seconds at a junction",
+  "en_how": "A fictional near miss between a turning van and a cyclist is replayed from above, from the driver's seat and from the bike, all from one scene and one timeline. The blind area is computed by testing sight lines from the driver's eye against the van's own panels and mirror; the last shot compares the stopping gap with braking one second earlier.",
+  "tech": ["Three.js", "WebGL", "Canvas 2D", "Playwright", "ffmpeg"],
+  "extended": true
+}

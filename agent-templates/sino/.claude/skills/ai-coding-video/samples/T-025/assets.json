@@ -1,0 +1,38 @@
+{
+ "items": [
+  {
+   "file": "assets/orbit.mp4",
+   "kind": "录像",
+   "title": "NASA 国际空间站地球轨道实拍影像",
+   "source": "https://eol.jsc.nasa.gov/",
+   "license": "公共领域（NASA Earth Science and Remote Sensing Unit）",
+   "author": "NASA / ISS Crew",
+   "credit": "录像 NASA"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Insistent: background loop",
+   "source": "https://opengameart.org/content/insistent-background-loop",
+   "download": "https://opengameart.org/sites/default/files/Insistent.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "翻页扫风 artisticdude（CC0）",
+   "use": "cue"
+  }
+ ]
+}

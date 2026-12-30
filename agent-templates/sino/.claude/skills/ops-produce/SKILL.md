@@ -119,10 +119,10 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 | `image_text` | 有图有文 | 封面 + 配图 + 文案 |
 | `text_only` | 纯文字 / 文章 | 长文 |
 | `video_aigc` | 按产品 AIGC 生成画面 | 生成画面 → 视频文件（音轨默认自带，拆分拼接统一全有；外部口播 / BGM 没有混音通道，见第 8 步） |
-| `video_clip` | 非商业视频：有素材就满幅用素材，没有就纯代码渲染 | huashu-art-motion 一次出成片 |
+| `video_clip` | 非商业视频：有素材就满幅用素材，没有就纯代码渲染 | ai-coding-video（§0.5，匹配到风格时默认）/ huashu-art-motion（回退）一次出成片 |
 | `video_oral` | 非商业口播讲解：有出镜讲解人（真人口播视频或用媒体中心生成的单机位口播视频）+ 口播稿 | wallstreet-explainer 真人口播模式渲染成片（画布包装，本地零积分；没有真人素材、口播视频由媒体中心生成时按秒扣积分） |
 
-### `video_clip` 走 huashu-art-motion
+### `video_clip` 走 huashu-art-motion / ai-coding-video（§0.5）
 
 这一档收两种非商业视频，**区别在手里有没有真实素材**，不在题材：
 
@@ -137,14 +137,19 @@ plan 写明「无真实物料，AIGC 补底图」），实在没法做的把这�
 
 1. 先看 `ops/materials/`（`--note` 是判据）。有可用素材就按素材拍片；没有就照选题
    写纯代码渲染的 plan，**不要拿生成画面顶替真实产品**（那是 `video_aigc` 的活，且要钱）。
-2. 按 `references/generation-channels.md` §0.3 挑一个语法写进 plan 的 `grammar`；要艺术风格
-   再挑一张风格卡写进 `styleCard`。都从 skill 的清单里查，不凭记忆写。
-3. 照 skill 的流程走：写镜头表 → `storyboard_lint.py` 过 lint → 逐镜出片 → 拼接 →
-   `qa.py` → `deliver.py`。红灯不交付，照它打印的修法改完重渲。
-4. 画幅只从 `formAspect` 映射（§0.1）。
+2. **先跑匹配脚本选引擎和风格（G192，不问人）**：
+   `node .claude/skills/ops-produce/references/match-video-style.mjs --topic <topic.json> --id <topicId>`
+   （或 `--content-type <slug> --materials "照片,数据" --aspect <formAspect> --title "…" --angle "…" --note "…"`）。
+   读输出 JSON：`engine: 'ai-coding-video'` → 取 `candidates[0]` 的编号 / `prompt` / `styleRationale` 写进 plan 的 `engine` / `styleId` / `styleRationale`；退出码 3（商业体裁）→ 停下报人；`engine: 'huashu'` → 按 `references/generation-channels.md` §0.3 挑一个语法写进 plan 的 `grammar`，要艺术风格再挑一张风格卡写进 `styleCard`。**一支片只走一个引擎，不混用。**
+3. 照对应引擎的流程走：
+   - `ai-coding-video`（§0.5）：`storyboard.json` → `check_storyboard.py --table` → `script.json` →
+     `voice.py`（Kokoro 本地配音）→ `film.py --typical` → `film.py all -j 2` → `film.py --join`。
+   - `huashu-art-motion`（§0.1）：写镜头表 → `storyboard_lint.py` 过 lint → 逐镜出片 → 拼接 →
+     `qa.py` → `deliver.py`。红灯不交付，照它打印的修法改完重渲。
+4. 画幅只从 `formAspect` 映射（§0.1 / §0.5）。
 
 **不许自己找替代**：拿图拼成视频、用生成画面顶替真实档案、改成交付一批图片 —— 那等于
-让人以为拿到了代码渲染的片子。台账上这一档要么按 huashu-art-motion 真做出来，要么报人停下。
+让人以为拿到了代码渲染的片子。台账上这一档要么按 ai-coding-video / huashu-art-motion 真做出来，要么报人停下。
 
 改形态要授权：没开「允许 Agent 自动定形态」或「自动运营」（后者蕴含形态授权）时只有人能改（形态是付费授权凭据），
 开了也不要拿它当「随便改」的许可 —— 前面那条规矩照旧：判不准就问人。
@@ -393,7 +398,7 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 - **`image_text`**：`title`、`body`（分段）、`hashtags`、`images[]`（每张 `{role: cover|illustration, prompt, text_on_image?, composition?, materialRef?}`，role=cover 恰好 1 张；`materialRef` 指向 `ops/materials/` 的真实物料，用 AIGC 补底图时留空）、`paradigm`（`baoyu-xhs-images` 选中的 style / layout 组合名，如 `minimal / balanced`）、`styleRationale`（为什么选它、另两个候选为什么没选）、`cta`
 - **`text_only`**：`outline[]`（章节标题 + 每节要点）、`title`、`body`（正文，逐字取自 `copy.md`）、`estimatedWordCount`、`cta`
 - **`video_aigc`**：`script`（旁白/字幕全文）、`scenes[]`（`{prompt, durationSec, transition?, narration?, materialRef?}`，≥1；`materialRef` 指向 `ops/materials/` 的产品 / 参考图原件，有产品实拍时必填）、`bgmMood?`、`estimatedDurationSec`
-- **`video_clip`**：`grammar`（语法名，如 `y1 Kurzgesagt`）、`styleCard?`（风格配方卡名，纯讲解可空）、`styleRationale`（为什么选这个语法；用了卡再写为什么选它；启用研究配方必须写明实做卡为何都不行）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`estimatedDurationSec`
+- **`video_clip`**：`grammar`（huashu 语法名，如 `y1 Kurzgesagt`）、`engine`（`'ai-coding-video'` | `'huashu'`，来自 `match-video-style.mjs`）、`styleId?`（ai-coding-video 风格编号如 `G-047`）、`styleCard?`（风格配方卡名，纯讲解可空）、`styleRationale`（为什么选这个引擎 / 风格 / 语法；用了卡再写为什么选它；启用研究配方必须写明实做卡为何都不行）、`script`（旁白/字幕全文）、`scenes[]`（`{durationSec, materialRef?, onScreenText?, narration?}`，≥1；有真实素材时 `materialRef` 指向 `ops/materials/` 的原件，纯代码渲染时留空）、`bgmMood?`、`estimatedDurationSec`
 - **`video_oral`**：`hostSource`（`'material'` 有真人口播视频 / `'generated'` 媒体中心生成单机位口播视频）、`script`（口播全文，逐字取自 `copy.md ## 口播`）、`scenes[]`（`{durationSec, onScreenText?, narration?, materialRef?}`，≥1；`narration` 顺序拼接与 `## 口播` 逐字一致）、`styleRationale`（为什么用这档画布 / 选了哪些场景）、`bgmMood?`、`estimatedDurationSec`
 
 `steps` 之外的字段不要加——下游渲染和检查只认这个 schema（envelope 与 `compliance` / `selfCheck` 是固定字段，不在 `steps` 里）。
@@ -479,14 +484,17 @@ plan 阶段没有服务端闸，靠脚本 `--stage plan` 自检。
 
 1. **先看手里有没有档案素材**。读 `ops/materials/`，按 `note` 挑。有就走档案剪辑；
    没有就走纯代码渲染，`materialRef` 留空 —— 不要为了「看起来像剪辑」硬塞无关素材。
-2. **选风格**：按 `generation-channels.md` §0.3 自己定语法 —— **先读 `topic.contentType`（老选题按 `angle` / `note` 推）查 §0.3「按体裁定画面语言」表定首选语法与 `theme` 色板，再按手里材料表（`video_clip` 收两种活）校一遍**；必要时再加一张风格卡，写进
+2. **选风格（先跑匹配脚本，再定引擎）**：跑
+   `node .claude/skills/ops-produce/references/match-video-style.mjs --topic <topic.json> --id <topicId>`
+   得 `engine` 与候选（`candidates[]` / `styleRationale`）。`engine: 'ai-coding-video'` → 取候选第 1 名写进 plan 的
+   `engine` / `styleId` / `styleRationale`（按 `generation-channels.md` §0.5）；`engine: 'huashu'` → 按 `generation-channels.md` §0.3 自己定语法：**先读 `topic.contentType`（老选题按 `angle` / `note` 推）查 §0.3「按体裁定画面语言」表定首选语法与 `theme` 色板，再按手里材料表（`video_clip` 收两种活）校一遍**；必要时再加一张风格卡，写进
    plan 的 `grammar` / `styleCard`，理由（含体裁、`theme`、被淘汰的候选）写进 `styleRationale`。**不问人** —— 研究配方
-   默认不用，只有实做卡全打不到时才启用，并在 `styleRationale` 里写明理由。
+   默认不用，只有实做卡全打不到时才启用，并在 `styleRationale` 里写明理由。退出码 3（商业体裁）→ 停下报人。
 3. **起草分镜（委派 `sino-copywriter` 写文字与分镜口播）**：主 Agent 备好 brief（`contentType` 与 §0.3 体裁路由定下的 `theme` 色板 / 混用规则（一片最多 2 种语法、一格 4–5 秒最长 6 秒、一格一句、口播单句 ≤40 字、开头 3 秒给具体画面）、第 1–2 步定好的素材 `materialRef` 清单（原件路径写进 `materialRef`）、`grammar` / `styleCard` / `styleRationale`、目标总时长与画幅——画幅只认 envelope 的 `formAspect`（即 `topic.formAspect`），`topic.note` 指向的 `VT-*` 模板路径及槽位要求——有模板时让 subagent 先读模板按槽位骨架规划并在 `styleRationale` 写明借了哪条模板、替换了哪些变量槽、保留了哪些不变量；模板不替代 `generation-channels.md` 的语法选择）。**委派前先按上文「默认：千问网页版起草」跑逐字口播稿起草原料**（brief 贴「逐字口播稿规范」原文 + 本题事实 + 场景规划；成功把 `ops/assets/<assetId>.draft-qwen-oral.md` 路径写进 brief；千问不可访问 → 先跑 `doubao-draft.mjs` fallback（G178），成功把 `ops/assets/<assetId>.draft-doubao-oral.md` 写进 brief；豆包也不可访问才按回退路径不传）。然后用 `Agent` 前台同步委派 `sino-copywriter` 起草分镜：按 `scenes[]` 每项 `durationSec` + `onScreenText` / `narration` 写旁白并落盘（经 `copy.md` 定稿后写入 `plan.json` 的 `steps`：`grammar` / `styleCard?` / `styleRationale` / `scenes` / `script` / `estimatedDurationSec`）。
 4. **过三道闸并写 plan**（`sino-copywriter` 子代理内闭环 + 主 Agent 脚本复核）：`sino-copywriter` 内部把 `scenes[]` 的旁白 / 字幕写入 `copy.md` 的 `## 口播`，按「合规关 → 去 AI 味门 → 综合质量闸」的顺序：先过合规关（`references/compliance-gate.md`，文字部分先审）→ 去 AI 味门（`references/ai-flavor-gate.md` 第零层 → 陌生人视角 → 按 `liveness.md`「清单 A. 口播」重写口播 → 人话保真 → 自评五维与自审简报）→ 过质量闸（`quality-gate.md`），并跑 `deai-check.mjs`，保证 `scenes[].narration` 顺序拼接与 `## 口播` 逐字一致、`plan.script` 与 `## 口播` 逐字一致，落 `compliance.plan` / `selfCheck.plan`。**不过不许出片**，改到过为止（3 轮预算）。主 Agent 跑 `verify-copy-sync.mjs`、`content-guard.mjs`、`compliance-check.mjs --stage plan`、`selfcheck.mjs --stage plan` 核验，不过把 `problems` 发回 `sino-copywriter` 改，不在主上下文代写旁白。
-5. **出片**：按 `references/generation-channels.md` §0.1 跑 huashu-art-motion。画幅从 `formAspect`
-   映射；研究配方（38–55）不是实做档，做正式片优先选实做卡。
-6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。huashu-art-motion 不花积分；
+5. **出片**：按 plan 的 `engine` 分支 —— `ai-coding-video` → `references/generation-channels.md` §0.5（`voice.py` 本地 Kokoro 旁白 → `film.py all -j 2` → `film.py --join`）；`huashu` → §0.1 跑 huashu-art-motion。画幅从 `formAspect`
+   映射；研究配方（38–55）不是实做档，做正式片优先选实做卡。一支片只走一个引擎，不混用。
+6. **产物落 `ops/assets/<assetId>/final.mp4`**，台账 `--video` 指向它。两个引擎都不花积分（渲染本地）；
    报找不到 ffmpeg 是 PATH 问题，**不要退化成媒体中心**。
 
 ### `video_oral`

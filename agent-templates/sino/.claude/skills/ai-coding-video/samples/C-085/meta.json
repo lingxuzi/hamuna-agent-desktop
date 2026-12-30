@@ -1,0 +1,11 @@
+{
+  "en_name": "Map route animation",
+  "en_how": "D3 reprojects a fictional coastline, contours, streets and river networks as a plane moves between three cities. The distance counter uses the two great-circle distances. A final wide view shows both legs.",
+  "tech": [
+    "SVG",
+    "D3.js",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Situational multi-shot editorial talk",
+  "en_how": "20-second documentary-grade career insight monologue ('Define the Deliverable') demonstrating seamless progression across three film shot scales (wide corridor tracking WS, conference-room medium shot MS, golden-hour intimate close-up CU) with 1:1 native lip-synced audio, dynamic switching between single person screen, 58/42 person-plus-scene dual split screen, and full-bleed scenario screen with synchronized editorial takeaway overlays across 16:9 and 9:16.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

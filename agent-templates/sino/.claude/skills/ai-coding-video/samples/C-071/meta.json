@@ -1,0 +1,11 @@
+{
+ "en_name": "Blender procedural moonlit lake & fireworks",
+ "en_how": "One Python script models everything in Blender with no external assets: a double-eaved pavilion with real roof tiles and brackets, a zigzag bridge, karst hills, a pine forest and a lakeside village. The clay model assembles piece by piece, render tiles sweep it into a path-traced moonlit night, and each firework lights the roofs, hills and water in its own colour. Moonlight, lanterns and three firework lights are rendered as separate layers and summed over time.",
+ "tech": [
+  "Blender",
+  "NumPy",
+  "OpenCV",
+  "ffmpeg"
+ ],
+ "multi_shot": true
+}

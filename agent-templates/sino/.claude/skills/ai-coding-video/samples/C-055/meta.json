@@ -1,0 +1,12 @@
+{
+  "en_name": "HD-2D",
+  "en_how": "A pixel traveler crosses a 3D lantern market. Animated nearest-neighbor sprites, contact shadows, tiled cobblestones, moving lights and a rising crystal are framed by a tracking shot and a high-angle pullback.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

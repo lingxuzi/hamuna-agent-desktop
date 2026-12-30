@@ -1,0 +1,10 @@
+{
+  "en_name": "Comic panels",
+  "en_how": "The original black-and-white page builds one panel at a time. A blink, a bead of sweat, the yellow exclamation marks and a red impact sound lead into a longer pause on the final speech balloon.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

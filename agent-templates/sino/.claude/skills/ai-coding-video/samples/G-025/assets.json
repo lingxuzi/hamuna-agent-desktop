@@ -1,0 +1,79 @@
+{
+ "items": [
+  {
+   "file": "assets/raw.jpg",
+   "kind": "生图",
+   "model": "gemini-3.1-flash-image-preview",
+   "prompt": "Luxury brushed titanium mechanical chronograph wristwatch standing upright on a clean neutral light-gray studio tabletop, crisp studio softbox lighting, minimalist commercial product photography, centered composition, sharp dial details, 8k",
+   "params": {"aspectRatio": "16:9"},
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/relight_ice.jpg",
+   "kind": "生图",
+   "model": "gemini-3.1-flash-image-preview",
+   "prompt": "Keep the exact same titanium wristwatch unchanged; replace background with Icelandic black ice glacier under cyan-emerald northern lights aurora with realistic metallic reflections",
+   "params": {"aspectRatio": "16:9"},
+   "ref": "assets/raw.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/relight_neon.jpg",
+   "kind": "生图",
+   "model": "gemini-3.1-flash-image-preview",
+   "prompt": "Keep the exact same titanium wristwatch unchanged; replace background with rainy cyberpunk Tokyo rooftop at night with amber-magenta neon reflections",
+   "params": {"aspectRatio": "16:9"},
+   "ref": "assets/raw.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/relight.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0",
+   "prompt": "Smooth luxury commercial lighting transition from arctic cyan aurora ice into rainy amber-magenta neon night while keeping wristwatch centered",
+   "params": {"aspectRatio": "16:9", "duration": 5, "resolution": "720p"},
+   "ref": "assets/relight_ice.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "First Light Particles",
+   "source": "https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track",
+   "download": "https://opengameart.org/sites/default/files/first_light_particles_0.wav",
+   "license": "CC0 1.0",
+   "author": "Yoiyami",
+   "credit": "配乐 Yoiyami（CC0）",
+   "note": "轻钢琴；从 6.4 秒起用，乐句进入落在扫光起点",
+   "prep": {"ss": 6.4, "t": 9}
+  },
+  {
+   "file": "assets/sweep.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "note": "扫光起点",
+   "prep": {"member": "swishes/swish-9.wav"}
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "note": "扫光到头、转入霓虹雨夜",
+   "prep": {}
+  }
+ ]
+}

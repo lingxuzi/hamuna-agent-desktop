@@ -1,0 +1,9 @@
+{
+  "en_name": "Speed-ramp orbit cut",
+  "en_how": "NASA footage of Earth from the Space Station is retimed by integrating a speed curve that idles at 0.35x and surges past 4x three times. Several source frames are averaged for motion blur, each surge adds a small zoom, and Skia draws the live multiplier, the curve with its playhead and a filmstrip.",
+  "tech": [
+    "NumPy",
+    "Skia",
+    "ffmpeg"
+  ]
+}

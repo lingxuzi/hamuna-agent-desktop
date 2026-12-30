@@ -1,0 +1,10 @@
+{
+  "en_name": "Risograph print",
+  "en_how": "Yellow, pink and blue plates are converted to halftone dots, speckled, misregistered and multiplied. Two inks slide together to make a third on fruit, the plates change scenes in different directions, and a cat on a bicycle ends as a stack of prints with crop and registration marks.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

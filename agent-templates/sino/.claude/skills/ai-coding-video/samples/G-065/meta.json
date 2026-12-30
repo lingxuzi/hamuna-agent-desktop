@@ -1,0 +1,6 @@
+{
+  "en_name": "Adoption short: the missing cat",
+  "en_how": "An empty home carries three cat-shaped dashed outlines. Four real photos of one cat are cut out unchanged and drop into the outlines one by one as the cat introduces itself; the last outline, at your own door, stays empty. Rooms are generated, everything else is composited in code.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"],
+  "extended": true
+}

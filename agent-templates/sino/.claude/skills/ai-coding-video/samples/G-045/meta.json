@@ -1,0 +1,10 @@
+{
+  "en_name": "Event and summit highlight aftermovie",
+  "en_how": "22-second high-energy tech summit and exhibition recap demonstrating live 6-clip footage pool screening with real motion-energy highlight scoring, exact 133.78 BPM beat-synced editing (4-beat hero cuts escalating into 2-beat diagonal split-screen person-and-venue montage), live audio beat pulse meter, and a 4-card animated event data summary wall across 16:9 and 9:16.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

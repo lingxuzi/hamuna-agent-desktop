@@ -1,0 +1,12 @@
+{
+  "en_name": "SaaS launch and cursor focus",
+  "tech": [
+    "HTML/CSS",
+    "SVG",
+    "Motion",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true,
+  "en_how": "Follow the pointer from a job list through format selection, title toggle and build. Render a matching landscape and portrait premiere design in the preview, confirm publication, then insert the completed job into the list."
+}

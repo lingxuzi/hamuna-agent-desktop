@@ -1,0 +1,12 @@
+{
+  "en_name": "Glass product render",
+  "en_how": "A hand-written GLSL ray tracer follows every ray into the glass block, through total internal reflection and out again; nine passes per frame, each at its own wavelength, give true dispersion. Over a million photons refracted from the key light draw the caustics. Three shots: gliding along the thick edge, three layers floating apart and snapping shut, and the finished block hovering over its rainbow caustic.",
+  "tech": [
+    "WebGL2",
+    "GLSL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

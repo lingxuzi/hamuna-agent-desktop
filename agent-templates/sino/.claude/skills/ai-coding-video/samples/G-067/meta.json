@@ -1,0 +1,6 @@
+{
+  "en_name": "Mini drama · Whose Room Is This?",
+  "en_how": "A 42-second family short: a daughter shows her mother around her first home. The mother complains about the mortgage, admires the range hood, measures the balcony for quilts, then asks who the last room is for. Eight generated clips with native lip-synced dialogue and one still are cut together in code; a small floor plan in the corner tracks where they are, and the last room only gets its name once the daughter answers. Landscape and portrait are framed separately, with the portrait view panning between the two characters.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

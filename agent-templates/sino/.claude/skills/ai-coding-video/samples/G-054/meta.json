@@ -1,0 +1,6 @@
+{
+  "en_name": "Expense app feature demo: snap a receipt",
+  "en_how": "A 21-second app-store style demo where the whole phone UI of a fictional expense tracker is drawn in Canvas 2D from the feature spec: a touch dot types entries by hand, then taps the camera button, snaps a receipt, and items, prices and categories appear one by one before the monthly total rolls up. Every action is timed to the synthesized narration's per-word timestamps, with UI sound effects and a looped CC0 track; landscape puts captions left of the phone, portrait stacks them above and below.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

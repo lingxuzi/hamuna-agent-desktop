@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "file": "assets/vo.mp3",
+      "kind": "语音合成",
+      "model": "speech-2.8-turbo",
+      "voice": "Chinese (Mandarin)_Warm_Girl",
+      "text": "买完菜，还在一笔一笔手动输？小满记账新功能：拍小票。点一下相机，对着小票拍一张，每样东西和价钱自动认出来，还帮你分好了类。点「记下来」，本月支出马上更新。拍一下，账就记好了。",
+      "params": {
+        "speed": 1.05
+      },
+      "at": 0.3,
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "旁白 AI 合成（公开音色）",
+      "dur": 17.633,
+      "lines": [
+        {
+          "t0": 0.041,
+          "t1": 2.154,
+          "text": "买完菜，还在一笔一笔手动输？"
+        },
+        {
+          "t0": 2.154,
+          "t1": 5.486,
+          "text": "小满记账新功能：拍小票"
+        },
+        {
+          "t0": 5.486,
+          "t1": 8.371,
+          "text": "点一下相机，对着小票拍一张"
+        },
+        {
+          "t0": 8.371,
+          "t1": 10.85,
+          "text": "每样东西和价钱自动认出来"
+        },
+        {
+          "t0": 10.85,
+          "t1": 12.272,
+          "text": "还帮你分好了类"
+        },
+        {
+          "t0": 12.272,
+          "t1": 15.319,
+          "text": "点「记下来」，本月支出马上更新"
+        },
+        {
+          "t0": 15.737,
+          "t1": 17.281,
+          "text": "拍一下，账就记好了"
+        }
+      ]
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Greens are good for you!",
+      "source": "https://opengameart.org/content/greens-are-good-for-you",
+      "download": "https://opengameart.org/sites/default/files/Greens%20are%20good%20for%20you.mp3",
+      "license": "CC0 1.0",
+      "author": "Pro Sensory",
+      "credit": "配乐 Pro Sensory（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场扫风 artisticdude（CC0）"
+    },
+    {
+      "file": "assets/sfx_tap.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "点按音效 Kenney（CC0）"
+    },
+    {
+      "file": "assets/sfx_drop.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "落定音效 Kenney（CC0）"
+    },
+    {
+      "file": "assets/demo_data.json",
+      "kind": "数据",
+      "title": "演示用小票与账本数字（番茄 6.80、鸡蛋 15.90、牛奶 23.50、洗衣液 32.90，合计 79.10；吃的 46.20、日用 32.90；本月支出 1,268.40 → 1,347.50），App「小满记账」界面按功能说明用代码画出，写在 scene.js 里",
+      "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/G-054",
+      "license": "MIT（本仓库编写的虚构数据）"
+    }
+  ]
+}

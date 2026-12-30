@@ -1,0 +1,6 @@
+{
+  "en_name": "Course page to intro film",
+  "en_how": "A long product page is condensed into six beats and redrawn entirely in code. One golden line carries the film: it tangles over a crowded calendar, straightens to cut the course card into three steps, winds into a 24-hour dial around a phone, loops into a figure eight for two exam periods and finally orbits the closing still life. Every move is timed to the synthesized narration.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"],
+  "extended": true
+}

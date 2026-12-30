@@ -1,0 +1,6 @@
+{
+  "en_name": "Mechanical watch cutaway",
+  "en_how": "Gear teeth, tooth counts and pallet contact all come from geometry. Each beat the ruby pallets release the escape wheel by half a tooth and the whole train steps with it. Three.js accumulates jittered passes per frame for depth of field, soft shadows and motion blur.",
+  "tech": ["Three.js", "WebGL", "Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"],
+  "multi_shot": true
+}

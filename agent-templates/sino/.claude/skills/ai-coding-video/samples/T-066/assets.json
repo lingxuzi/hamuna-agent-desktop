@@ -1,0 +1,187 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "Kokoro-82M v1.1-zh（本地合成，Apache 2.0）",
+   "voice": "zm_091",
+   "text": "胳膊肘磕到桌角，怎么连小指都麻了？撞到的不是筋，是一条神经，叫尺神经。它从上臂下来，绕到手肘内侧的骨头后面，再顺着前臂，通到小指。在上臂，它有肌肉垫着。到了手肘，它贴着骨头，外面几乎只隔一层皮。桌角一磕，正好把它夹在中间。所以疼在手肘，麻在它管的地方：小指，和无名指靠小指的半边。俗称麻筋，其实是神经。",
+   "params": {
+    "speed": 1.12
+   },
+   "at": 1.45,
+   "source": "语音合成（公开音色）",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 32.095,
+   "lines": [
+    {
+     "t0": 0.13,
+     "t1": 1.71,
+     "text": "胳膊肘磕到桌角"
+    },
+    {
+     "t0": 1.97,
+     "t1": 3.64,
+     "text": "怎么连小指都麻了？"
+    },
+    {
+     "t0": 3.9,
+     "t1": 5.24,
+     "text": "撞到的不是筋"
+    },
+    {
+     "t0": 5.5,
+     "t1": 6.62,
+     "text": "是一条神经"
+    },
+    {
+     "t0": 6.88,
+     "t1": 7.87,
+     "text": "叫尺神经"
+    },
+    {
+     "t0": 8.13,
+     "t1": 9.54,
+     "text": "它从上臂下来"
+    },
+    {
+     "t0": 9.8,
+     "t1": 11.88,
+     "text": "绕到手肘内侧的骨头后面"
+    },
+    {
+     "t0": 12.14,
+     "t1": 13.37,
+     "text": "再顺着前臂"
+    },
+    {
+     "t0": 13.63,
+     "t1": 14.64,
+     "text": "通到小指"
+    },
+    {
+     "t0": 14.9,
+     "t1": 15.54,
+     "text": "在上臂"
+    },
+    {
+     "t0": 15.68,
+     "t1": 16.78,
+     "text": "它有肌肉垫着"
+    },
+    {
+     "t0": 17.04,
+     "t1": 17.56,
+     "text": "到了手肘"
+    },
+    {
+     "t0": 17.67,
+     "t1": 18.86,
+     "text": "它贴着骨头"
+    },
+    {
+     "t0": 19.12,
+     "t1": 21.15,
+     "text": "外面几乎只隔一层皮"
+    },
+    {
+     "t0": 21.41,
+     "t1": 22.14,
+     "text": "桌角一磕"
+    },
+    {
+     "t0": 22.21,
+     "t1": 23.79,
+     "text": "正好把它夹在中间"
+    },
+    {
+     "t0": 24.05,
+     "t1": 25.48,
+     "text": "所以疼在手肘"
+    },
+    {
+     "t0": 25.74,
+     "t1": 27.3,
+     "text": "麻在它管的地方"
+    },
+    {
+     "t0": 27.56,
+     "t1": 27.942,
+     "text": "小指"
+    },
+    {
+     "t0": 27.942,
+     "t1": 29.85,
+     "text": "和无名指靠小指的半边"
+    },
+    {
+     "t0": 30.11,
+     "t1": 30.906,
+     "text": "俗称麻筋"
+    },
+    {
+     "t0": 30.906,
+     "t1": 31.9,
+     "text": "其实是神经"
+    }
+   ],
+   "edit": "合成后把停顿剪短到 0.26 秒，字幕时刻按停顿对齐"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Chill lofi inspired",
+   "source": "https://opengameart.org/content/chill-lofi-inspired",
+   "download": "https://opengameart.org/sites/default/files/ChillLofiR_0.mp3",
+   "license": "CC0 1.0",
+   "author": "omfgdude",
+   "credit": "配乐 omfgdude（CC0）",
+   "prep": {
+    "t": 36
+   },
+   "at": 0,
+   "gain": 0.8
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "资料：美国骨科医学会 OrthoInfo：肘部尺神经卡压（肘管综合征）",
+   "source": "https://www.orthoinfo.org/diseases--conditions/ulnar-nerve-entrapment-at-the-elbow",
+   "license": "只引用事实，不转载原文和插图；画面由本仓库重画",
+   "note": "尺神经从肱骨内上髁后面经过，这里离皮肤很近，就是俗称的 funny bone（麻筋），撞到会有触电感；过了手肘走在前臂内侧的肌肉下面，从小指一侧进手掌；管小指和半根无名指的感觉，掌面、背面都是"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "资料：美国特种外科医院（HSS）：肘管综合征",
+   "source": "https://www.hss.edu/health-library/conditions-and-treatments/cubital-tunnel-syndrome",
+   "license": "只引用事实，不转载原文和插图；画面由本仓库重画",
+   "note": "手肘处神经就在皮肤下面，所以容易被直接压到、撞到"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "资料：美国国立医学图书馆 MedlinePlus：尺神经功能障碍",
+   "source": "https://medlineplus.gov/ency/article/000789.htm",
+   "license": "只引用事实，不转载原文和插图；画面由本仓库重画",
+   "note": "尺神经从手臂下到手腕、手和小指、无名指；在手肘附近紧贴皮肤下面经过，撞到就会麻痛"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "资料：克利夫兰诊所：尺神经",
+   "source": "https://my.clevelandclinic.org/health/body/21664-ulnar-nerve",
+   "license": "只引用事实，不转载原文和插图；画面由本仓库重画",
+   "note": "走行：腋下 → 上臂 → 内上髁下方的肘管 → 前臂内侧肌肉下 → 手；感觉管小指、无名指靠小指的一侧"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "资料：Anatomy Atlases《人体横断面解剖图谱》上肢部分",
+   "source": "https://www.anatomyatlases.org/HumanAnatomy/4Section/04.shtml",
+   "license": "只引用事实，不转载原文和插图；画面由本仓库重画",
+   "note": "只看到检索摘要，没能打开原图：上臂中段尺神经在肱动脉下方、肱三头肌内侧；肘部在内上髁后面的尺神经沟里"
+  }
+ ]
+}

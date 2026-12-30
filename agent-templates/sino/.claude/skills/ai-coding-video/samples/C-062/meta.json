@@ -1,0 +1,13 @@
+{
+  "en_name": "Backrooms found footage",
+  "en_how": "A yellow maze is laid out on a grid map; wallpaper, damp carpet, ceiling tiles and light panels are computed in one shader, and each point is lit only by panels it can actually see. The frame is rendered at tape resolution and passed through a VHS shader with chroma smear, dropouts and head-switching noise. Lights die row by row toward the camera, and when they return the chair has moved closer.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "GLSL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

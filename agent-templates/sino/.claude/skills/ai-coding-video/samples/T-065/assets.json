@@ -1,0 +1,109 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Reliable_Executive",
+   "text": "一栋楼，是按顺序长出来的。先看平面图，横五跨，竖三跨。第一步打地基，再回填土，浇首层地面。柱子和楼梯间立起来，托住二层楼板。再立柱，再铺板，一层一层往上，铺到顶，叫封顶。主体站稳了，才轮到外墙，从下往上装。接着装门窗。最后架起坡屋顶，雨水顺着流走。天黑，灯亮，开门。",
+   "params": {
+    "speed": 1.08
+   },
+   "at": 0.35,
+   "source": "语音合成（公开音色）",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 23.609,
+   "lines": [
+    {
+     "t0": 0.038,
+     "t1": 1.863,
+     "text": "一栋楼，是按顺序长出来的"
+    },
+    {
+     "t0": 1.863,
+     "t1": 4.549,
+     "text": "先看平面图，横五跨，竖三跨"
+    },
+    {
+     "t0": 4.549,
+     "t1": 6.385,
+     "text": "第一步打地基，再回填土"
+    },
+    {
+     "t0": 6.385,
+     "t1": 7.487,
+     "text": "浇首层地面"
+    },
+    {
+     "t0": 7.487,
+     "t1": 8.869,
+     "text": "柱子和楼梯间立起来"
+    },
+    {
+     "t0": 8.869,
+     "t1": 10.155,
+     "text": "托住二层楼板"
+    },
+    {
+     "t0": 10.436,
+     "t1": 12.817,
+     "text": "再立柱，再铺板，一层一层往上"
+    },
+    {
+     "t0": 12.817,
+     "t1": 14.387,
+     "text": "铺到顶，叫封顶"
+    },
+    {
+     "t0": 14.387,
+     "t1": 16.449,
+     "text": "主体站稳了，才轮到外墙"
+    },
+    {
+     "t0": 16.449,
+     "t1": 17.619,
+     "text": "从下往上装"
+    },
+    {
+     "t0": 17.619,
+     "t1": 18.642,
+     "text": "接着装门窗"
+    },
+    {
+     "t0": 18.642,
+     "t1": 21.299,
+     "text": "最后架起坡屋顶，雨水顺着流走"
+    },
+    {
+     "t0": 21.661,
+     "t1": 23.202,
+     "text": "天黑，灯亮，开门"
+    }
+   ],
+   "edit": "合成后把 22 处停顿剪短到 0.36 秒，再整体加速到 1.06 倍；字幕时刻同步换算"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Progress",
+   "source": "https://opengameart.org/content/progress",
+   "download": "https://opengameart.org/sites/default/files/Progress.mp3",
+   "license": "CC0 1.0",
+   "author": "josepharaoh99",
+   "credit": "配乐 josepharaoh99（CC0）",
+   "prep": {
+    "t": 40
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/building.json",
+   "kind": "数据",
+   "title": "虚构的「南塘社区活动中心」：轴网、房间、柱梁板和施工步骤",
+   "license": "本仓库自编，按 MIT 发布；数据是虚构的",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/blob/main/samples/T-065/assets/building.json",
+   "credit": ""
+  }
+ ]
+}

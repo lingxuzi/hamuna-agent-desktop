@@ -1,0 +1,11 @@
+{
+  "en_name": "Charts rising from the original page",
+  "en_how": "Original scanned pages of NASA's Apollo 11 Mission Report lie on a grey-green desk while one unbroken camera move travels across them. Numbers are highlighted in their own rows, stand up from the paper and become the chart: descent timeline with five computer alarms, propellant loaded versus consumed, and the firing-time margin.",
+  "extended": true,
+  "tech": [
+    "Three.js",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

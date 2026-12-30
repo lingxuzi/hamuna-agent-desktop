@@ -318,3 +318,35 @@ export function extractToolResultRenderParts(content: unknown): ToolResultRender
     attachments,
   };
 }
+
+/**
+ * Pick the text persisted/broadcast as `tool.result` from the SDK's
+ * `tool_use_result` payload and the content-block extraction.
+ *
+ * Structured `tool_use_result` objects (Bash `{stdout,stderr,...}`, Read text
+ * `{type:'text',file:{...}}`, WebSearch/WebFetch) are what the renderer
+ * unwraps (`unwrapSdkResult`), so they stay JSON-stringified. The exception is
+ * Read-on-image: `{type:'image',file:{base64,...}}` carries the image bytes a
+ * SECOND time — the content-block extraction already saved them to disk as a
+ * ToolAttachment. Stringifying it froze a ~600KB base64 copy into `tool.result`
+ * of every Read-image block (one 25-message session weighed 66MB, 58.5MB of it
+ * these copies) and every history GET re-read + JSON.parsed all of it.
+ *
+ * For that shape return the extraction's text (image removed) and let the
+ * payload's own extracted attachments stand in if the content blocks carried
+ * no image. Non-object payloads keep using the content-block text.
+ */
+export function resolveToolResultContentForHistory(
+  toolUseResultData: unknown,
+  contentParts: ToolResultRenderParts,
+): { content: string; parts: ToolResultRenderParts } {
+  if (!isRecord(toolUseResultData)) {
+    return { content: contentParts.text, parts: contentParts };
+  }
+  const payloadParts = extractToolResultRenderParts(toolUseResultData);
+  if (payloadParts.attachments.length > 0) {
+    const parts = contentParts.attachments.length > 0 ? contentParts : payloadParts;
+    return { content: payloadParts.text || contentParts.text, parts };
+  }
+  return { content: JSON.stringify(toolUseResultData), parts: contentParts };
+}

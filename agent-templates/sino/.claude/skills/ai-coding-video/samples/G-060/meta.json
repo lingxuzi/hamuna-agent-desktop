@@ -1,0 +1,9 @@
+{
+  "en_name": "Pop-up paper lake: team outing notice",
+  "en_how": "One generated cut-paper lake scene and one sticker sheet, cut apart and animated in code as pop-up paper figures. A camera follows the day: date over the lake, bus pick-up at the lobby, a dashed trail drawn around the water, then a paper phone that fills in the sign-up form. All dates, times and places are typeset in code so they stay exact.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "en_name": "One bicycle, three generations",
+  "en_how": "An old photo album is drawn in code: cloth cover, black pages that curl as they turn, deckled prints in paper corners. The camera pushes into each photo, colour spreads out from the red cloth tied to the bicycle, a generated clip brings the family to life for a few seconds, then it freezes and fades back into an old print. The same bicycle and courtyard return in 1979, 1985, 2006 and today. Landscape uses a two-page spread with the caption on the left page; portrait uses a single tall page with the caption under the photo.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

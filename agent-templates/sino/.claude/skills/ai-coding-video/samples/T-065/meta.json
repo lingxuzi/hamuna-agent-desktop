@@ -1,0 +1,6 @@
+{
+  "en_name": "A building goes up, step by step",
+  "en_how": "A fictional community centre rises out of its own floor plan: footings, ground slab, columns, floors, facade, glazing and roof appear in construction order. Every part is an instanced Three.js element driven by one building file; whatever is new is red and turns white at the next step, then dusk falls and the windows light floor by floor.",
+  "tech": ["Three.js", "WebGL", "Canvas 2D", "Playwright", "ffmpeg"],
+  "extended": true
+}

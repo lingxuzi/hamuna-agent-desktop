@@ -1,0 +1,10 @@
+{
+  "en_name": "MG science mechanism animation",
+  "en_how": "Deep-sea-blue flat vector explainer of reverse osmosis: a piston presses tap water against a membrane in one large tank while pure water rises on the far side, then a full-height round magnifier shows a tangled polymer network with no round pores, water molecules squeezing through and hydrated salt ions held back.",
+  "tech": [
+    "SVG",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

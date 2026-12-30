@@ -1,0 +1,9 @@
+{
+  "en_name": "Ukiyo-e woodblock",
+  "en_how": "Layered Bézier curves form the crest and branching foam of a rolling wave. A fishing boat rises with the swell as the mountain, clouds and foreground surf pan at different speeds under a paper texture.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

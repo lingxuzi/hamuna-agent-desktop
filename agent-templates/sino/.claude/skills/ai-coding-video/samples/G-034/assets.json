@@ -1,0 +1,100 @@
+{
+ "items": [
+  {
+   "file": "assets/char_sheet.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Original Japanese 2D cel-shaded anime character design turnaround sheet on clean warm cream paper background: cheerful young female courier with short navy-indigo bob hair, bright coral-red scarf, white collared blouse, navy pleated skirt, cream canvas messenger bag with a tiny brass wind-chime charm. Left side shows full-body front and side standing poses; right side shows three expressive face close-ups (smiling, determined, surprised). Crisp hand-drawn ink lineart, sunlit Ghibli and Makoto Shinkai palette, strictly no text, no letters, no labels, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "角色设定表 AI 生成"
+  },
+  {
+   "file": "assets/shot1_wide.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Wide establishing 2D cel-shaded Japanese anime film frame: the exact same young courier girl from the reference sheet (short navy bob hair, bright coral-red scarf, white blouse, navy skirt, cream messenger satchel) running energetically down sunlit seaside stone stairs overlooking a sparkling turquoise ocean and white coastal town under bright summer clouds, coral scarf flowing in sea breeze, vibrant anime background art, strictly no text, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "远景帧 AI 生成（参考设定表）"
+  },
+  {
+   "file": "assets/shot2_mid.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "2D cel-shaded Japanese anime animation medium tracking shot: keep character <IMAGE_0> completely consistent (short navy bob hair, bright coral-red scarf, cream messenger satchel), she runs and leaps joyfully across a sunlit wooden coastal footbridge holding a glowing white envelope, her coral-red scarf fluttering dynamically in golden afternoon ocean wind, sparkling sunlight, smooth sakuga anime motion, strictly no text, no watermark.",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "中景动画 AI 生成（参考图生视频）"
+  },
+  {
+   "file": "assets/shot3_close.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Emotional 2D cel-shaded Japanese anime close-up portrait: the exact same courier girl from the reference sheet (short navy bob hair, bright coral-red scarf) smiling warmly with sparkling eyes in golden sunset light, tiny brass wind-chime glinting near her shoulder, warm bokeh flower petals drifting across sky, crisp anime cel shading, strictly no text, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "近景特写 AI 生成（参考设定表）"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "female-shaonv-jingpin",
+   "text": "系紧珊瑚红围巾，海风信使出发！沿着海滨石阶一路向下，跃过洒满阳光的海岸木桥，在日落之前，把这封迟到的约定送到你手里。",
+   "params": {
+    "speed": 1.14
+   },
+   "at": 0.45,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "配音 AI 合成（公开音色）",
+   "dur": 10.736,
+   "lines": [
+    {
+     "t0": 0.037,
+     "t1": 2.395,
+     "text": "系紧珊瑚红围巾，海风信使出发！"
+    },
+    {
+     "t0": 2.395,
+     "t1": 4.566,
+     "text": "沿着海滨石阶一路向下"
+    },
+    {
+     "t0": 4.566,
+     "t1": 6.737,
+     "text": "跃过洒满阳光的海岸木桥"
+    },
+    {
+     "t0": 6.737,
+     "t1": 10.367,
+     "text": "在日落之前，把这封迟到的约定送到你手里"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

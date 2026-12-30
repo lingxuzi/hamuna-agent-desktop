@@ -1,0 +1,96 @@
+{
+  "items": [
+    {
+      "file": "assets/back.png",
+      "kind": "生图",
+      "title": "小满拍下的背影",
+      "model": "OpenAI ImageGen（内置工具未返回版本号）",
+      "references": [],
+      "params": {
+        "transparent_background": false
+      },
+      "prompt": "Use case: photorealistic-natural. One horizontal 3:2 full-bleed photograph for a Chinese short drama, a daughter's candid phone photograph. Night at a huge modern Chinese high-speed railway station arrivals concourse in winter, under blue hour skylights. We see the unmistakable BACK of one fictional 60 year old Chinese father, short tousled salt and pepper hair, wearing a dark navy thick padded work jacket, a well-worn muted brick-red knitted scarf around his collar with one end down his back. He stands at a low polished steel arrival railing, facing away from us, craning slightly to look for someone in the trickle of arriving passengers beyond. Exactly in his left hand hanging down by his hip a very visible orange string net shopping bag bulging with a dozen bright orange mandarins. His right hand just holds his dark cellphone near his waist. Touching detail: from under his right arm he is supporting a small horizontal rectangle of brown corrugated cardboard he meant to hold up at the exit, tilted just enough for us to read two big hand-brushed black Chinese characters “小满” on the side facing us. Keep anatomically natural and simple. Subject centered at x=50%, framing from head (top at 15% height) to below knees, show all the bag and the cardboard within the frame. A few travellers with wheeled luggage crossing behind him, some motion blur near far edges, deep soft atmospheric perspective, amber tungsten bokeh lights and blue defocused signage across the distant concourse, wintery teal shadow, subtle warm light rimming his grey hair and shoulders, realistic fluorescent reflections on floor. A beautiful but modestly unposed cinematic still from an intimate family movie, 50mm realistic optics, fine analog film grain, restrained and lifelike, warm orange against inky petrol blue. Keep his figure isolated and easy to read. Do not show his face. No large wall text, no other legible text, no screens in foreground, no composite, no frame, no border, no on-screen graphics or subtitles or watermark.",
+      "license": "AI 生成图片，随本仓库按 MIT 发布",
+      "credit": "AI 生成（小满拍下的背影）"
+    },
+    {
+      "file": "assets/girl.png",
+      "kind": "生图",
+      "title": "小满给爸爸发消息",
+      "model": "OpenAI ImageGen（内置工具未返回版本号）",
+      "references": [
+        "assets/back.png"
+      ],
+      "params": {
+        "transparent_background": false
+      },
+      "prompt": "Use case: photorealistic-natural. Original movie still. Same station location reference and color grade, but a REVERSE ANGLE, looking at the photographer. No man or father or red scarf in this shot. Create one horizontal cinematic 3:2 medium shot of a fictional Chinese woman aged 25 standing in the same glass-roofed railway station at winter blue hour. She is on the FAR LEFT THIRD (eyes near x=28%, y=35% of frame), in three-quarter profile facing right. She wears a lovely light camel wool coat, soft chunky ivory knitted scarf tucked in, has natural dark hair casually tied in a low ponytail and wisps framing the cheek. Black backpack strap visible. She is holding her black smartphone upright just below chin level looking DOWN at its screen with a very slight knowing warm smile, as she texts her dad secretly. One single sharply focused character seen from waist up. She and her phone are entirely in the left 48 percent. To the right of her, fill the right half with exceptionally soft focus deep blue shadow, subtle golden bokeh pinpoints beyond, a few blurry walking passengers, no other subjects. We need the negative space. The image must feel like an exquisite naturalistic 35mm family film frame identical to the reference's mood, warm amber rim light tracing the little wisps of her dark hair, gentle warm glow illuminating her face against inky blue and teal, soft fine film grain, deep shadows, lifelike skin. Candid stolen moment. Only the back of the phone visible. No cardboard, no father, no oranges, no red clothes, no legible writing, no typography or graphic overlays, no logos, no watermark. Single still, edge to edge.",
+      "license": "AI 生成图片，随本仓库按 MIT 发布",
+      "credit": "AI 生成（小满给爸爸发消息）",
+      "ref": "assets/back.png"
+    },
+    {
+      "file": "assets/raise.png",
+      "kind": "生图",
+      "title": "小满看见爸爸",
+      "model": "OpenAI ImageGen（内置工具未返回版本号）",
+      "references": [
+        "assets/girl.png"
+      ],
+      "params": {
+        "transparent_background": false
+      },
+      "prompt": "Use case: identity-preserve. This is a cut-in reaction shot a few seconds after the reference photo. One horizontal full-bleed photo 3:2. Exactly the same fictional 25-year-old Chinese woman at the same train station, same natural face, hair, camel coat with cream knit scarf, amber backlight and blue dusk. In a TIGHTER frame, her face at x=25%, her eyes a little higher than center. She has looked up and seen someone in the distance and is smiling in delighted recognition. Now she has just raised her same black phone up LIGHTLY WITH BOTH HANDS in portrait orientation to take a photo, its rear cameras at her eye height on the RIGHT of her face, at x=43%. We see her eyes looking past the phone just above its top edge in the direction she will take the photo. The phone does not cover the face. Natural correct fingers, gently holding it by the edges. Face and phone are on the left HALF, right HALF is dreamy deep teal blue blur with some tiny golden bokeh dots, no other subjects in focus. Intimate close-up including head, shoulders and hands. 85mm prime lens wide open. A few gold rimlit strands of loose hair and reflections in her glistening eyes, a half-laugh of discovery. Preserve the reference color grading, extremely natural skin and photographic fine grain, restrained cinematic chiaroscuro. No writing, no watermark, no title or graphics, no other subject. ",
+      "license": "AI 生成图片，随本仓库按 MIT 发布",
+      "credit": "AI 生成（小满看见爸爸）",
+      "ref": "assets/girl.png"
+    },
+    {
+      "file": "assets/turn.png",
+      "kind": "生图",
+      "title": "爸爸回头",
+      "model": "OpenAI ImageGen（内置工具未返回版本号）",
+      "references": [
+        "assets/back.png"
+      ],
+      "params": {
+        "transparent_background": false
+      },
+      "prompt": "Use case: identity-preserve, new angle for the very next shot of a Chinese family film. Single full-bleed 3:2 wide cinematic photograph, taken with a 65mm lens, using the supplied reference as exact location, jacket, red scarf, hairstyle and character continuity. Two seconds later the same fictional sixty-year-old Chinese father has just turned around to the RIGHT to see who called him. His shoulders still turned partially away, his face now turned all the way looking toward the lens, the photographer is his adult daughter. Close medium portrait chest up. The emotional heart of the picture: he was caught in a little white lie, he is SO happy to see her, his eyes are moist, crinkling, there is a radiant shy crooked smile with teeth showing, he has a genuinely kind weathered working-class face, laugh lines, sun-weathered natural skin, slightly messy short hair greying at the temples, clean shaven. No glasses. The man is the only person in focus. Camera at eye level. His face MUST be centered horizontally (x=50%) with eyes 42% down from top and room over hair. Waist, hands, cardboard and shopping bag are BELOW crop and out of frame. Same wintery Chinese railway station soft blue glass roof, defocused background points of amber sodium lights and softly blurred commuters behind him. Warm edge light in the silver hair and a lovely amber catchlight in the dark brown eyes, high-end 35mm analogue film, very delicate halation on lights, natural varied skin tone, subtle tactile grain and deep blue shadows. No typography, subtitles, brand logos, montage or watermark. Natural documentary intimacy.",
+      "license": "AI 生成图片，随本仓库按 MIT 发布",
+      "credit": "AI 生成（爸爸回头）",
+      "ref": "assets/back.png"
+    },
+    {
+      "file": "assets/home.png",
+      "kind": "生图",
+      "title": "车站的拥抱",
+      "model": "OpenAI ImageGen（内置工具未返回版本号）",
+      "references": [
+        "assets/turn.png",
+        "assets/girl.png",
+        "assets/back.png"
+      ],
+      "params": {
+        "transparent_background": false
+      },
+      "prompt": "Use case: identity-preserve. This is the final shot of an original Chinese family movie. One beautiful horizontal 3:2 widescreen photograph. The two fictional characters from the reference images are now very close together in the exact same tall glass-roofed station concourse. The adult Chinese woman in the second image and her grey-haired sixty-year-old father from the first, same faces and clothes and same lighting, are finally reunited in a tight, happy father-daughter hug. She stands on the LEFT in profile, her eyes shut, visible smile welling up with happy tears, her cheek pressed into the shoulder of his navy jacket and red scarf. Her black low ponytail, creamy white knit scarf, camel wool coat, small dark backpack. The father on the right, slightly taller than her, with his head bowed affectionately over her shoulder, shown from behind in 3/4 rear view with grey hair. His strong weathered hand gently holds her shoulder. Very candid and emotionally true, affectionate parental embrace. Frame BOTH characters CENTERED, two heads close together at x=50% in the center of the picture, at y=38%, leave space above. Medium-wide shot waist to head, they are close, as a compact group that takes only the central 40 percent of frame width. Around them big dreamy blue shadows, distance to the busy platforms, a few beautifully motion blurred travellers at the extreme edges, out-of-focus amber globes across the background, the station from third reference. No rail or other obstruction in foreground. Amber edge light traces their hair gently against dark teal blue dusk, a faint amber flare washes from the left, very delicate 35mm film grain. Honest, natural, unposed. No words, no signage in focus, no border, no graphic overlays, no diptych, no watermark. Leave their luggage, shopping bag, cardboard and phones below the frame.",
+      "license": "AI 生成图片，随本仓库按 MIT 发布",
+      "credit": "AI 生成（车站的拥抱）",
+      "ref": "assets/turn.png"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Emotional piano loop",
+      "source": "https://opengameart.org/content/emotional-piano-loop",
+      "download": "https://opengameart.org/sites/default/files/untitled.mp3",
+      "license": "CC0 1.0",
+      "author": "extenz",
+      "credit": "配乐 extenz（CC0）",
+      "at": 0,
+      "gain": 0.45
+    }
+  ],
+  "sound_design": "原创程序拟音，车站底噪、远处提示音、消息与快门，详见 sound.py。"
+}

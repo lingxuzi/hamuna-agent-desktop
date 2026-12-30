@@ -1,0 +1,11 @@
+{
+  "en_name": "Isometric picture book",
+  "en_how": "Track the train into an isometric neighbourhood. Peel back the roof, let riders exit and board, then show occupied windows and pull out to the viaduct as the train leaves.",
+  "tech": [
+    "Canvas 2D",
+    "GSAP",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

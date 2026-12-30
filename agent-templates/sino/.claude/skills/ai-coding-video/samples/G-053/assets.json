@@ -1,0 +1,175 @@
+{
+ "items": [
+  {
+   "file": "assets/host.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "原创 3D 动画电影风格的卡通角色「阿浣」：一只直立的拟人小浣熊，灰褐色蓬松毛，眼睛周围是黑色眼罩花纹，大而亮的棕色眼睛，黑色小鼻子，圆耳朵，环纹蓬松大尾巴从身后露出；穿军绿色连帽卫衣，外面套一件卡其色多口袋工装马甲。中景构图：从头顶到腰部，正面面对镜头，双手抬到胸前、掌心朝前，像正要开口讲解；嘴巴闭合、温和微笑，眼睛直视镜头。角色在画面正中，头顶上方和左右两侧留出大片空白。背景是一整片均匀的浅薄荷绿纯色（接近 #DCEFE4），没有任何物体、没有地面、没有渐变。柔和棚拍光，毛发细腻清晰，皮克斯式 3D 卡通渲染。只有这一个角色，手指数量正常；画面中没有任何文字、水印或 logo。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "主播形象 AI 生成",
+   "prep": {
+    "max": 1440,
+    "q": 92
+   }
+  },
+  {
+   "file": "assets/host_ref.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "原创 3D 动画电影风格的卡通角色「阿浣」：一只直立的拟人小浣熊，灰褐色蓬松毛，眼睛周围是黑色眼罩花纹，大而亮的棕色眼睛，黑色小鼻子，圆耳朵，环纹蓬松大尾巴从身后露出；穿军绿色连帽卫衣，外面套一件卡其色多口袋工装马甲。中景构图：从头顶到腰部，正面面对镜头，双手抬到胸前、掌心朝前，像正要开口讲解；嘴巴闭合、温和微笑，眼睛直视镜头。角色在画面正中，头顶上方和左右两侧留出大片空白。背景是一整片均匀的浅薄荷绿纯色（接近 #DCEFE4），没有任何物体、没有地面、没有渐变。柔和棚拍光，毛发细腻清晰，皮克斯式 3D 卡通渲染。只有这一个角色，手指数量正常；画面中没有任何文字、水印或 logo。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "edit": "由 assets/host.jpg 修改：生图服务在右下角加了半透明「AI 生成」水印字样，用周围像素平滑填补掉（区域 x 818–995、y 918–988），再作为生视频的首帧；画面上不另加角标，来源记在本清单",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "主播形象 AI 生成"
+  },
+  {
+   "file": "assets/talk.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0-mini",
+   "prompt": "首帧里的卡通浣熊阿浣是一位活泼的口播主播，正对镜头流利地讲解生活小知识：嘴巴随说话持续自然地一张一合；双手一直在胸前积极比划——摊开手掌讲解、一只手伸出指向画面一侧、两手比出一个小盒子的形状、竖起一根手指强调、再自然放回胸前；身体随说话前后左右轻轻摆动，肩膀和头部跟着手势点头、侧头，尾巴在身后轻轻摇动；表情开朗，偶尔眨眼。镜头完全固定，不推拉不摇移，景别和首帧一致，阿浣始终完整地在画面中间，双手不出画。背景一直是均匀的浅薄荷绿纯色，不出现任何物体。3D 动画电影质感，动作流畅自然、幅度明显但不夸张。不要出现文字、字幕、水印或 logo，不要出现其他角色，不要改变角色外形和衣服。",
+   "params": {
+    "aspectRatio": "1:1",
+    "duration": 10,
+    "resolution": "720p"
+   },
+   "ref": "assets/host_ref.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "主播动画 AI 生成",
+   "prep": {
+    "w": 720,
+    "crf": 17
+   },
+   "edit": "只用 0–4.45 秒和 8.5–10 秒两段（中间一段角色手里凭空多出一个小盒子，不用），场景里按右侧换镜的时刻分段往返播放，并提亮 12%、饱和度 +18% 让底色接上页面"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentle_Youth",
+   "text": "吃完的外卖盒，怎么分类？剩饭剩菜是厨余垃圾：先沥干油水，挑出包装和餐具，再倒进厨余垃圾桶。装厨余的塑料袋，扔其他垃圾。硬的塑料盒洗干净、晾干，可以当可回收物。泡沫饭盒、塑料袋、保鲜膜，扔其他垃圾。一次性筷子、勺子，用过的纸巾、沾了油的纸，也扔其他垃圾。具体以你所在城市的规定为准。",
+   "params": {
+    "speed": 1.3
+   },
+   "at": 0.35,
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 23.484,
+   "lines": [
+    {
+     "t0": 0.283,
+     "t1": 1.432,
+     "text": "吃完的外卖盒，怎么分类？"
+    },
+    {
+     "t0": 1.432,
+     "t1": 3.237,
+     "text": "剩饭剩菜是厨余垃圾"
+    },
+    {
+     "t0": 3.237,
+     "t1": 5.272,
+     "text": "先沥干油水，挑出包装和餐具"
+    },
+    {
+     "t0": 5.272,
+     "t1": 6.486,
+     "text": "再倒进厨余垃圾桶"
+    },
+    {
+     "t0": 6.486,
+     "t1": 8.586,
+     "text": "装厨余的塑料袋，扔其他垃圾"
+    },
+    {
+     "t0": 8.586,
+     "t1": 10.424,
+     "text": "硬的塑料盒洗干净、晾干"
+    },
+    {
+     "t0": 10.424,
+     "t1": 11.868,
+     "text": "可以当可回收物"
+    },
+    {
+     "t0": 12.271,
+     "t1": 14.765,
+     "text": "泡沫饭盒、塑料袋、保鲜膜"
+    },
+    {
+     "t0": 14.765,
+     "t1": 15.947,
+     "text": "扔其他垃圾"
+    },
+    {
+     "t0": 15.947,
+     "t1": 19.918,
+     "text": "一次性筷子、勺子，用过的纸巾、沾了油的纸"
+    },
+    {
+     "t0": 19.918,
+     "t1": 21.132,
+     "text": "也扔其他垃圾"
+    },
+    {
+     "t0": 21.132,
+     "t1": 23.364,
+     "text": "具体以你所在城市的规定为准"
+    }
+   ],
+   "edit": "逐句时间整体后移 0.25 秒：对照旁白的静音段（ffmpeg silencedetect），服务返回的句子起止普遍早约 0.25 秒"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "use": "sound.py",
+   "edit": "取自音乐库 15 秒片段，sound.py 里首尾交叉淡化循环铺满全片，旁白时压低"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "use": "sound.py",
+   "note": "切镜、物品飞出时"
+  },
+  {
+   "file": "assets/pop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "use": "sound.py",
+   "note": "标签、物品弹出时"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "use": "sound.py",
+   "note": "物品落进垃圾桶时"
+  }
+ ]
+}

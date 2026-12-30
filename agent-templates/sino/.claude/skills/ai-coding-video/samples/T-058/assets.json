@@ -1,0 +1,762 @@
+{
+ "facts": [
+  {
+   "事实": "涵盖建工类、安全工程类、财经类、医卫类、职业资格类、教师公考类等百余项课程；章节练习、每日一练；测验/学练/背题模式随时切换；每道题关联一个知识点；系统收集记录错题",
+   "出处": "https://apps.apple.com/cn/app/id1603213853（应用介绍，2026-12-25 查）"
+  },
+  {
+   "事实": "周周测、真题模考、错题本、练习报告、举一反三（PLUS 特权）；应用免费下载，含 App 内购买；商店名「环球网校快题库」",
+   "出处": "https://apps.apple.com/cn/app/id1603213853（官方截图与商店信息，2026-12-25 查）"
+  },
+  {
+   "事实": "开场倒计时的 30 天、周周测倒计时、练习报告 40% 等数字取自官方截图画面，仅作界面示意",
+   "出处": "同上"
+  }
+ ],
+ "items": [
+  {
+   "file": "assets/icon.png",
+   "kind": "照片",
+   "note": "官方图标，原样使用",
+   "source": "https://apps.apple.com/cn/app/id1603213853",
+   "download": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/60/cf/2e/60cf2ea2-8209-aa37-1d72-aa4d5bc5a23a/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/1024x1024bb.png",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "author": "环球青藤（App Store 官方页面）",
+   "retrieved": "2026-12-25"
+  },
+  {
+   "file": "assets/home.png",
+   "kind": "照片",
+   "note": "应用商店截图 1：题库首页",
+   "source": "https://apps.apple.com/cn/app/id1603213853",
+   "download": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b3/cd/1e/b3cd1e0f-3a7c-4c2d-b738-9138677f6b00/ios-1284x2778-00.png/1284x2778bb.png",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "author": "环球青藤（App Store 官方页面）",
+   "retrieved": "2026-12-25"
+  },
+  {
+   "file": "assets/extend.png",
+   "kind": "照片",
+   "note": "应用商店截图 2：举一反三",
+   "source": "https://apps.apple.com/cn/app/id1603213853",
+   "download": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/3d/cd/7a/3dcd7a3f-b993-a7b9-958c-5812ae36e80e/ios-1284x2778-01.png/1284x2778bb.png",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "author": "环球青藤（App Store 官方页面）",
+   "retrieved": "2026-12-25"
+  },
+  {
+   "file": "assets/tools.png",
+   "kind": "照片",
+   "note": "应用商店截图：周周测、刷题工具",
+   "source": "https://apps.apple.com/cn/app/id1603213853",
+   "download": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ab/9a/a5/ab9aa570-cb34-0f90-45b4-b36ec10056f2/ios-1284x2778-03.png/1284x2778bb.png",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "author": "环球青藤（App Store 官方页面）",
+   "retrieved": "2026-12-25"
+  },
+  {
+   "file": "assets/modes.png",
+   "kind": "照片",
+   "note": "应用商店截图：章节练习引导",
+   "source": "https://apps.apple.com/cn/app/id1603213853",
+   "download": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/d3/2d/79/d32d79a6-67ea-80a1-de48-83992377c0c6/ios-1284x2778-04.png/1284x2778bb.png",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "author": "环球青藤（App Store 官方页面）",
+   "retrieved": "2026-12-25"
+  },
+  {
+   "file": "assets/report.png",
+   "kind": "照片",
+   "note": "应用商店截图：练习报告",
+   "source": "https://apps.apple.com/cn/app/id1603213853",
+   "download": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/ba/09/e0/ba09e0ac-6058-a460-d099-415354059c4c/ios-1284x2778-06.png/1284x2778bb.png",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "author": "环球青藤（App Store 官方页面）",
+   "retrieved": "2026-12-25"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentle_Youth",
+   "text": "备考是道多选题，你选哪个？A，每天刷什么？章节练习、每日一练，安排上。B，怎么刷？测验、学练、背题，随时切换。C，错题怎么办？收进错题本，顺着知识点再练。D，想摸底？周测、真题模考，交卷就看报告。建工、财经、医卫、教师公考，百余项课程都在这。答案是，全选！快题库，现在就下载。",
+   "params": {
+    "speed": 1.12
+   },
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "at": 0.2,
+   "gain": 1.0,
+   "dur": 22.6,
+   "lines": [
+    {
+     "t0": 0.06,
+     "t1": 1.9,
+     "text": "备考是道多选题，你选哪个？"
+    },
+    {
+     "t0": 1.9,
+     "t1": 3.2,
+     "text": "A，每天刷什么？"
+    },
+    {
+     "t0": 3.2,
+     "t1": 5.3,
+     "text": "章节练习、每日一练，安排上"
+    },
+    {
+     "t0": 5.35,
+     "t1": 6.3,
+     "text": "B，怎么刷？"
+    },
+    {
+     "t0": 6.4,
+     "t1": 8.8,
+     "text": "测验、学练、背题，随时切换"
+    },
+    {
+     "t0": 8.9,
+     "t1": 10.2,
+     "text": "C，错题怎么办？"
+    },
+    {
+     "t0": 10.3,
+     "t1": 12.4,
+     "text": "收进错题本，顺着知识点再练"
+    },
+    {
+     "t0": 12.4,
+     "t1": 13.5,
+     "text": "D，想摸底？"
+    },
+    {
+     "t0": 13.75,
+     "t1": 16.1,
+     "text": "周测、真题模考，交卷就看报告"
+    },
+    {
+     "t0": 16.15,
+     "t1": 18.4,
+     "text": "建工、财经、医卫、教师公考"
+    },
+    {
+     "t0": 18.45,
+     "t1": 19.8,
+     "text": "百余项课程都在这"
+    },
+    {
+     "t0": 19.9,
+     "t1": 21.0,
+     "text": "答案是，全选！"
+    },
+    {
+     "t0": 21.2,
+     "t1": 22.6,
+     "text": "快题库，现在就下载"
+    }
+   ],
+   "edit": "剪短句间停顿，整体提速约 1.03 倍（保持音高），统一响度；没有改词"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Progress",
+   "source": "https://opengameart.org/content/progress",
+   "license": "CC0 1.0",
+   "author": "josepharaoh99",
+   "credit": "配乐 josepharaoh99（CC0）",
+   "library_file": "音乐库/bgm-50-Progress.mp3",
+   "at": 0,
+   "gain": 1.0,
+   "fade": 0.05,
+   "edit": "从第 3.3 秒起用，按小节循环接到 24 秒"
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 0.45,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 0.95,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 1.66,
+   "gain": 0.6
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 1.98,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 5.5,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 9.02,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 12.62,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 16.24,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 20.0,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 3.5,
+   "gain": 0.55
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 4.86,
+   "gain": 0.55
+  },
+  {
+   "file": "assets/switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-61-Interface-Sounds-switch-003-ogg.mp3",
+   "at": 6.95,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-61-Interface-Sounds-switch-003-ogg.mp3",
+   "at": 7.55,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-61-Interface-Sounds-switch-003-ogg.mp3",
+   "at": 8.15,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-61-Interface-Sounds-switch-003-ogg.mp3",
+   "at": 8.45,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-61-Interface-Sounds-switch-003-ogg.mp3",
+   "at": 8.75,
+   "gain": 0.35
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 9.76,
+   "gain": 0.7
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "library_file": "音乐库/sfx-56-10-Book-Page-Flips-book-flip-8-ogg.mp3",
+   "at": 10.42,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 10.92,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 11.5,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 12.38,
+   "gain": 0.55
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 13.95,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 14.4,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "at": 15.15,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 15.55,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 15.62,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 15.69,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 15.76,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 15.83,
+   "gain": 0.3
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 16.36,
+   "gain": 0.32
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 16.66,
+   "gain": 0.32
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 16.94,
+   "gain": 0.32
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 17.44,
+   "gain": 0.32
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 17.66,
+   "gain": 0.32
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 17.9,
+   "gain": 0.32
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "at": 18.66,
+   "gain": 0.7
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 20.68,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 20.76,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 20.84,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 20.92,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/bell.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "library_file": "音乐库/sfx-21-Bell-dings-chimes-bell-ding3-wav.mp3",
+   "at": 21.38,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 22.0,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 22.095,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 22.19,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 22.285,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 22.38,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 22.475,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "at": 22.57,
+   "gain": 0.25
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "at": 22.96,
+   "gain": 0.7
+  }
+ ]
+}

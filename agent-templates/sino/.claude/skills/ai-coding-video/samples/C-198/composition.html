@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN" data-resolution="__RES__">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=__W__, height=__H__" />
+<link rel="stylesheet" href="fonts.css" />
+<script src="./gsap.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: __W__px; height: __H__px; overflow: hidden; background: #fff1d6; }
+body { font-family: "Noto Sans SC", sans-serif; color: #17332f; }
+#root { position: relative; width: __W__px; height: __H__px; overflow: hidden; background: #fff1d6; }
+.abs { position: absolute; }
+.fill { position: absolute; inset: 0; }
+.dots { background-image: radial-gradient(rgba(23,51,47,.17) 2px, transparent 2.4px); background-size: 38px 38px; }
+/* 代码窗口 */
+#editor { border-radius: 26px; background: #fffaf0; border: 3px solid #17332f; box-shadow: 14px 16px 0 #17332f; overflow: hidden; }
+#editor .bar { height: 68px; border-bottom: 3px solid #17332f; background: #ffc94d; display: flex; align-items: center; gap: 12px; padding: 0 26px; font: 700 26px "JetBrains Mono", monospace; }
+#editor .bar i { width: 20px; height: 20px; border-radius: 50%; border: 3px solid #17332f; background: #fffaf0; }
+#editor .bar i:first-child { background: #f0532d; }
+#editor .bar span { margin-left: 12px; }
+#code { position: relative; font: 700 __CODE__px/1.72 "JetBrains Mono", "Noto Sans SC", monospace; padding: 26px 0; white-space: pre; }
+#code .ln { position: relative; padding-left: 82px; height: 1.72em; }
+#code .ln::before { content: attr(data-n); position: absolute; left: 0; width: 56px; text-align: right; color: #b9a98a; font-weight: 400; }
+#code .hl { position: absolute; inset: 2px 14px; border-radius: 10px; opacity: 0; }
+#code .tx { position: relative; }
+#code .ch { visibility: hidden; }
+.t { color: #0f7d74; } .a { color: #c43c18; } .s { color: #8a5a00; } .p { color: #6d7a72; }
+#caret { width: 5px; background: #f0532d; }
+/* 画面 */
+.stage { overflow: hidden; background: #fffaf0; }
+.stage svg, .layer svg, .tile svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#live { border: 3px solid #17332f; }
+#sweep { left: 0; top: -10%; height: 120%; width: 26%; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.62) 48%, rgba(255,255,255,0)); transform: skewX(-18deg); mix-blend-mode: soft-light; }
+.head { font-weight: 900; letter-spacing: -.01em; line-height: 1.06; white-space: nowrap; }
+.head b { display: inline-block; font-weight: 900; }
+/* 拆层 */
+#space { perspective: 2600px; }
+#rig { transform-style: preserve-3d; }
+.layer { position: absolute; inset: 0; border-radius: 20px; overflow: hidden; border: 3px solid #17332f; }
+.layer.clear { background: rgba(255,250,240,.10); }
+.tag { position: absolute; display: flex; align-items: center; gap: 16px; font-weight: 900; font-size: __TAG__px; white-space: nowrap; }
+.tag em { font: 700 .74em "JetBrains Mono", monospace; padding: 7px 16px; border-radius: 10px; color: #fffaf0; }
+/* 时间轴 */
+#tline { border-radius: 22px; background: #fffaf0; border: 3px solid #17332f; box-shadow: 10px 12px 0 rgba(23,51,47,.9); }
+#tline .row { position: absolute; left: 0; right: 0; }
+#tline .nm { position: absolute; left: 28px; font: 700 __TL__px "JetBrains Mono", monospace; line-height: 1; }
+#tline .clip { position: absolute; border-radius: 9px; border: 3px solid #17332f; overflow: hidden; }
+#tline .clip u { position: absolute; inset: 0; background: rgba(23,51,47,.26); transform-origin: 0 50%; }
+#head { width: 5px; background: #f0532d; border-radius: 3px; }
+#head::before { content: ""; position: absolute; left: -12px; top: -14px; width: 29px; height: 25px; border-radius: 7px 7px 14px 14px; background: #f0532d; border: 3px solid #17332f; }
+/* 胶片墙 */
+.strip { position: absolute; background: #17332f; border-radius: 12px; }
+.strip .holes { position: absolute; left: 0; right: 0; height: 16px; background-image: linear-gradient(90deg, #ffc94d 0 24px, transparent 24px); background-size: 52px 16px; border-radius: 3px; }
+.tile { position: absolute; overflow: hidden; border-radius: 6px; background: #fff; }
+.tile s { position: absolute; left: 10px; bottom: 8px; font: 700 22px/1 "JetBrains Mono", monospace; text-decoration: none; color: #17332f; background: #ffc94d; padding: 4px 9px; border-radius: 6px; }
+/* 落版 */
+#cmd { font: 700 __CMD__px/1 "JetBrains Mono", monospace; border-radius: 18px; background: #17332f; color: #fff1d6; display: flex; align-items: center; padding: 0 34px; overflow: hidden; }
+#cmd .fillbar { position: absolute; left: 0; bottom: 0; height: 12px; width: 100%; background: #ffc94d; transform-origin: 0 50%; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58bdc4"/><stop offset=".42" stop-color="#b9e2cf"/><stop offset=".68" stop-color="#ffe7b4"/></linearGradient>
+  <linearGradient id="gSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb02e"/><stop offset="1" stop-color="#f0532d"/></linearGradient>
+  <linearGradient id="gWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd58c"/><stop offset=".35" stop-color="#7cc7bd"/><stop offset="1" stop-color="#1f7f7c"/></linearGradient>
+  <linearGradient id="gH1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86c5b4"/><stop offset="1" stop-color="#c4dfbd"/></linearGradient>
+  <linearGradient id="gH2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8f80"/><stop offset="1" stop-color="#7cbf9d"/></linearGradient>
+  <linearGradient id="gH3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12594f"/><stop offset="1" stop-color="#2f8a70"/></linearGradient>
+  <linearGradient id="gStone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6e0"/><stop offset="1" stop-color="#e9c892"/></linearGradient>
+  <linearGradient id="gBoil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8157"/><stop offset=".3" stop-color="#ee4a24"/><stop offset="1" stop-color="#a92a12"/></linearGradient>
+  <linearGradient id="gFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs></svg>
+<div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="__W__" data-height="__H__">
+  <div class="fill dots" id="paper"></div>
+  <div class="abs" id="editor"><div class="bar"><i></i><i></i><i></i><span>scene.html</span></div><div id="code"></div></div>
+  <div class="abs stage" id="live"><svg id="liveSvg"></svg><div class="abs" id="sweep"></div></div>
+  <div class="abs head" id="title"></div>
+  <div class="fill" id="explode"><div class="fill" id="space"><div class="abs" id="rig"></div></div><div id="tags"></div><div class="abs" id="tline"></div></div>
+  <div class="fill" id="wall" style="background:#ffc94d;overflow:hidden"><div class="abs" id="reel"></div><div class="abs" id="count"></div></div>
+  <div class="fill" id="final" style="background:#f0532d;overflow:hidden"></div>
+</div>
+<script>
+const W = __W__, H = __H__, LAND = W > H, DUR = 10, $ = s => document.querySelector(s), css = (e, o) => { Object.assign((typeof e === 'string' ? $(e) : e).style, o); }, px = v => v + 'px';
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, v) => a + (b - a) * v, sm = (a, b, x) => { const v = clamp((x - a) / (b - a)); return v * v * (3 - 2 * v); }, back = v => { v = clamp(v); const c = 1.6; return 1 + (c + 1) * (v - 1) ** 3 + c * (v - 1) ** 2; }, rnd = i => { const v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); }, N = v => (+v).toFixed(1);
+
+// ---- 同一幅画的四层：天空太阳 / 远山湖面 / 高架桥与火车 / 近岸松树。w、h 是画幅，p 是画面内的秒数，k 是各层入场 0..1 ----
+function sky(w, h, p, k = 1) {
+  const s = Math.min(w, h * 1.1) / 1080, sx = w * (w > h ? .77 : .66), sy = lerp(h * .74, h * (w > h ? .33 : .36), back(k)) - p * 5 * s; let o = `<rect width="${w}" height="${h}" fill="url(#gSky)"/>`;
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832 + p * .10, r0 = 208 * s, r1 = (262 + (i % 2) * 44 + 10 * Math.sin(p * 3 + i)) * s; o += `<path d="M${N(sx + Math.cos(a) * r0)} ${N(sy + Math.sin(a) * r0)}L${N(sx + Math.cos(a) * r1)} ${N(sy + Math.sin(a) * r1)}" stroke="#fff6dc" stroke-width="${N(13 * s)}" stroke-linecap="round" opacity="${N(k)}"/>`; }
+  o += `<circle cx="${N(sx)}" cy="${N(sy)}" r="${N(178 * s)}" fill="url(#gSun)"/>`;
+  for (let i = 0; i < 6; i++) { const q = .55 + rnd(i) * .7, span = w + 700 * s, x = ((rnd(i + 20) * span - p * 34 * q * s) % span + span) % span - 350 * s, y = h * (.07 + .075 * i) + (1 - k) * 200 * s; o += `<g transform="translate(${N(x)} ${N(y)}) scale(${(s * q).toFixed(4)})" fill="#fffaf0"><rect x="0" y="0" width="330" height="52" rx="26"/><rect x="62" y="-44" width="190" height="80" rx="40"/><rect x="118" y="-76" width="92" height="92" rx="46"/><rect x="30" y="34" width="210" height="18" rx="9" fill="#d5ebdc"/></g>`; }
+  for (let i = 0; i < 5; i++) { const x = w * .30 + i * 62 * s + p * 40 * s - (i % 2) * 20 * s, y = h * .36 + Math.abs(i - 2) * 26 * s, f = Math.sin(p * 9 + i) * 11; o += `<path transform="translate(${N(x)} ${N(y)}) scale(${s.toFixed(4)})" d="M-24 ${N(-f)}Q-10 -12 0 2Q10 -12 24 ${N(-f)}" fill="none" stroke="#17332f" stroke-width="6" stroke-linecap="round" opacity="${k}"/>`; } return o;
+}
+function hills(w, h, p, k = 1) {
+  const s = Math.min(w, h * 1.1) / 1080, hy = h * .70; let o = '';
+  [[.545, 150, 520, 26, 'gH1', 0], [.605, 118, 390, 60, 'gH2', 2.1], [.665, 76, 300, 104, 'gH3', 4.4]].forEach(([y, a, L, v, c, ph], i) => { const up = (1 - back(clamp(k * 1.6 - i * .3))) * h * .4, f = x => h * y + up - a * s * (.55 * Math.sin((x / s + p * v) / L * 2 + ph) + .45 * Math.sin((x / s + p * v) / L * 3.7 + ph * 2)) * .8; let d = `M0 ${N(h)}`; for (let x = 0; x <= w + 12; x += 12) d += `L${x} ${N(f(x))}`; o += `<path d="${d}L${w} ${h}Z" fill="url(#${c})"/>`;
+    if (i) { const st = (i === 1 ? 150 : 104) * s, off = p * v * s, n0 = Math.floor(off / st) - 1; for (let j = n0; j * st - off < w + st; j++) { if (rnd(j * 3 + i) < .38) continue; const x = j * st - off + rnd(j + i * 9) * st * .5, r = (i === 1 ? 15 : 21) * s * (.8 + rnd(j + 5) * .7), yy = f(x); o += `<ellipse cx="${N(x)}" cy="${N(yy - r * .7)}" rx="${N(r)}" ry="${N(r * 1.35)}" fill="${i === 1 ? '#1f7a6c' : '#0b443d'}"/>`; } } });
+  o += `<rect y="${N(hy + (1 - k) * h * .3)}" width="${w}" height="${N(h * .3 + 2)}" fill="url(#gWater)"/>`;
+  if (k > .6) for (let i = 0; i < 54; i++) { const v = rnd(i), y = hy + 8 * s + v * v * h * .27, l = (24 + 120 * v) * s, x = i % 3 ? ((rnd(i + 50) * (w + l * 2) - p * (90 + 260 * v) * s) % (w + l * 2) + w + l * 2) % (w + l * 2) - l : w * (w > h ? .77 : .66) - l / 2 + Math.sin(p * 2 + i) * 46 * s; o += `<rect x="${N(x)}" y="${N(y)}" width="${N(l)}" height="${N((4 + 7 * v) * s)}" rx="${N(4 * s)}" fill="${i % 3 ? '#fff6dc' : '#ffb02e'}" opacity="${i % 3 ? .42 : .8}"/>`; } return o;
+}
+const wheel = (x, y, r, a, n = 8) => { x = +x; let o = `<circle cx="${x}" cy="${y}" r="${r}" fill="#17332f"/><circle cx="${x}" cy="${y}" r="${r * .74}" fill="#ffc94d"/><g transform="rotate(${N(a)} ${x} ${y})" stroke="#17332f" stroke-width="${N(r * .13)}">`; for (let i = 0; i < n / 2; i++) { const b = i / n * 6.2832, c = Math.cos(b) * r * .8, d = Math.sin(b) * r * .8; o += `<path d="M${N(x - c)} ${N(y - d)}L${N(x + c)} ${N(y + d)}"/>`; } return o + `</g><circle cx="${x}" cy="${y}" r="${N(r * .22)}" fill="#17332f"/>`; };
+function train(w, h, p, k = 1) {
+  const s = Math.min(w, h * 1.1) / 1080, V = 250, dy = h * .705, P = 236, off = (p * V) % P; let o = '', d = '';
+  const drop = (1 - back(k * 1.3)) * h * .5;
+  // 高架桥：桥墩一路后退，桥洞是镂空的
+  const n = Math.ceil(w / s / P) + 3; d = `M-20 0H${N(w / s + 20)}V46H-20Z`; for (let i = -1; i < n; i++) { const x = i * P - off; d += `M${N(x)} 44H${N(x + P)}V330H${N(x + P - 30)}V160A${P / 2 - 30} ${P / 2 - 30} 0 0 0 ${N(x + 30)} 160V330H${N(x)}Z`; }
+  o += `<g transform="translate(0 ${N(dy + drop)}) scale(${s.toFixed(4)})"><path d="${d}" fill="url(#gStone)"/>`; for (let i = -1; i < n; i++) { const x = i * P - off; o += `<path d="M${N(x + P - 30)} 160A${P / 2 - 30} ${P / 2 - 30} 0 0 0 ${N(x + P / 2)} ${160 - (P / 2 - 30)}L${N(x + P / 2)} ${182 - (P / 2 - 30)}A72 72 0 0 1 ${N(x + P - 48)} 170V330H${N(x + P - 30)}Z" fill="#c99b62" opacity=".55"/><rect x="${N(x + 6)}" y="60" width="26" height="9" rx="4" fill="#dcb880"/><rect x="${N(x - 22)}" y="118" width="30" height="9" rx="4" fill="#dcb880"/><rect x="${N(x - 4)}" y="206" width="24" height="9" rx="4" fill="#dcb880"/>`; }
+  o += `<rect x="-20" y="-6" width="${N(w / s + 40)}" height="16" fill="#17332f"/><rect x="-20" y="38" width="${N(w / s + 40)}" height="9" fill="#d9a867"/></g>`;
+  // 火车：车头在前，三节车厢，轮子按路程转；越跑越往右
+  const tk = back(clamp(k * 1.5 - .5)), X = lerp(-1500, w / s * (w > h ? .60 : .55) + p * 12, tk), a = p * V / 30 * 57.3, bob = i => 2.6 * Math.sin(p * 17 + i * 1.7), g = [];
+  for (let i = 0; i < 4; i++) { const x = X - 330 - i * 318, c = ['#ffc94d', '#1f8f86', '#ffc94d', '#1f8f86'][i], c2 = ['#d99a1c', '#12645d', '#d99a1c', '#12645d'][i]; let q = `<g transform="translate(${N(x)} ${N(bob(i))})"><rect x="286" y="-52" width="50" height="11" fill="#17332f"/><rect x="0" y="-150" width="292" height="118" rx="16" fill="${c}"/><rect x="0" y="-66" width="292" height="34" rx="10" fill="${c2}"/><rect x="-10" y="-166" width="312" height="26" rx="13" fill="#17332f"/>`; for (let j = 0; j < 4; j++) q += `<rect x="${22 + j * 65}" y="-128" width="50" height="46" rx="9" fill="#fffaf0"/><path d="M${30 + j * 65} -86l22 -38h12l-22 38z" fill="#b9e2cf"/>`; g.push(q + `</g>${wheel(N(x + 62), -26, 26, a)}${wheel(N(x + 230), -26, 26, a)}`); }
+  const rod = a / 57.3 * 30 / 44, rx = Math.cos(rod) * 20, ry = Math.sin(rod) * 20;
+  g.push(`<g transform="translate(${N(X)} ${N(bob(9))})"><rect x="-6" y="-80" width="372" height="34" rx="8" fill="#17332f"/><rect x="96" y="-168" width="250" height="100" rx="40" fill="url(#gBoil)"/><rect x="0" y="-222" width="112" height="154" rx="10" fill="#ee4a24"/><rect x="-16" y="-240" width="146" height="28" rx="12" fill="#17332f"/><rect x="24" y="-196" width="64" height="58" rx="10" fill="#fffaf0"/><path d="M34 -142l26 -50h14l-26 50z" fill="#b9e2cf"/><rect x="164" y="-168" width="12" height="100" fill="#ffc94d"/><rect x="250" y="-168" width="12" height="100" fill="#ffc94d"/><path d="M282 -164V-222H270V-244H336V-222H324V-164Z" fill="#17332f"/><path d="M196 -164Q198 -198 220 -198Q242 -198 244 -164Z" fill="#ffc94d"/><circle cx="350" cy="-120" r="22" fill="#fffaf0" stroke="#17332f" stroke-width="8"/><path d="M356 -46L414 -4H346Z" fill="#17332f"/></g>`);
+  for (const x of [52, 152, 252]) g.push(wheel(N(X + x), -42, 42, rod * 57.3, 10)); g.push(wheel(N(X + 326), -24, 24, a), `<path d="M${N(X + 52 + rx)} ${N(-42 + ry)}H${N(X + 252 + rx)}" stroke="#fffaf0" stroke-width="13" stroke-linecap="round"/>`);
+  let sk = ''; if (tk > .3) for (let i = 0; i < 15; i++) { const T = .17, q = (p % T) + i * T, id = Math.floor(p / T) - i, r = (22 + 62 * Math.pow(q, .7)) * (.85 + .3 * rnd(id + 99)), x = X + 303 - q * V * 1.35, y = -262 - 108 * Math.pow(q, .8) - 22 * rnd(id + 40); sk = `<circle cx="${N(x)}" cy="${N(y)}" r="${N(r)}" fill="${i % 2 ? '#fffaf0' : '#f2ead8'}" opacity="${N(clamp(1.25 - q / 2.2) * 10) / 10}"/>` + sk; }
+  o += `<g transform="translate(0 ${N(dy + drop - 8 * s)}) scale(${s.toFixed(4)})">${sk}${g.join('')}</g>`; return o;
+}
+function front(w, h, p, k = 1) {
+  const s = Math.min(w, h * 1.1) / 1080, V = 520, up = (1 - back(k)) * h * .35, st = 210, off = p * V, n0 = Math.floor(off / st) - 2, base = h - 34 * s + up; let o = '', d = `M0 ${h + 5}`; for (let x = 0; x <= w + 14; x += 14) d += `L${x} ${N(base - 26 * s * Math.sin((x / s + off) / 210) - 14 * s * Math.sin((x / s + off) / 83))}`;
+  for (let j = n0; (j * st - off) * s < w + st * s * 2; j++) { if (rnd(j) < .30) continue; const x = (j * st - off + rnd(j + 7) * 90) * s, z = (.72 + rnd(j + 3) * .75) * s, sw = 2.4 * Math.sin(p * 4 + j); o += `<g transform="translate(${N(x)} ${N(base + 14 * s)}) scale(${z.toFixed(3)}) rotate(${N(sw)})"><rect x="-9" y="-50" width="18" height="70" fill="#5b3019"/><path d="M0 -250L58 -148H34L78 -84H46L98 -26H-98L-46 -84H-78L-34 -148H-58Z" fill="#0b443d"/><path d="M0 -250L58 -148H34L78 -84H46L98 -26H20Z" fill="#0f5c51"/></g>`; }
+  return o + `<path d="${d}L${w} ${h + 5}Z" fill="#072f2a"/>`;
+}
+const L4 = [sky, hills, train, front], poster = (w, h, p, k = [1, 1, 1, 1]) => L4.map((f, i) => k[i] > 0 ? f(w, h, p, k[i]) : '').join('');
+
+// ---- 布局：横竖两版各排各的 ----
+const U = LAND ? 1 : 1, CUT = [2.55, 4.5, 6.85, 8.35];
+const ED = LAND ? { l: 84, t: 170, w: 860, h: 740 } : { l: 60, t: 1010, w: 946, h: 760 }, PV = LAND ? { l: 1010, t: 170, w: 826, h: 740 } : { l: 60, t: 150, w: 960, h: 790 };
+css('#editor', { left: px(ED.l), top: px(ED.t), width: px(ED.w), height: px(ED.h) });
+const CODE = [['<t>&lt;section</t> <a>class</a>=<s>"scene"</s><t>&gt;</t>'], ['  <t>&lt;div</t> <a>class</a>=<s>"sky sun"</s><t>/&gt;</t>', '#ffc94d'], ['  <t>&lt;svg</t> <a>href</a>=<s>"#hills"</s><t>/&gt;</t>', '#8fd3b8'], ['  <t>&lt;svg</t> <a>href</a>=<s>"#train"</s><t>/&gt;</t>', '#ff9d7d'], ['  <t>&lt;svg</t> <a>href</a>=<s>"#pines"</s><t>/&gt;</t>', '#8fd3b8'], ['  <t>&lt;h1&gt;</t>写网页，出成片<t>&lt;/h1&gt;</t>', '#ffc94d'], ['<t>&lt;/section&gt;</t>'], ['<p>gsap.timeline()</p>'], ['<p>  .to(</p><s>"#train"</s><p>, { </p><a>x</a><p>: </p><s>1920</s><p> })</p>', '#ff9d7d']];
+$('#code').innerHTML = CODE.map(([h, c], i) => `<div class="ln" data-n="${i + 1}"><div class="hl" style="background:${c || 'none'}"></div><span class="tx">${h.replace(/<(\/?)([tasp])>/g, (m, e, c2) => e ? '</span>' : `<span class="${c2}">`).replace(/(<[^>]+>)|(&\w+;|[^<])/g, (m, tag, ch) => tag || `<span class="ch">${ch}</span>`)}</span></div>`).join('') + '<div class="abs" id="caret"></div>';
+const LN = [...document.querySelectorAll('#code .ln')].map(l => ({ el: l, ch: [...l.querySelectorAll('.ch')], hl: l.querySelector('.hl') })), T0 = [.02, .16, .44, .72, 1.00, 1.28, 1.60, 1.70, 1.84], T1 = [.14, .40, .68, .96, 1.24, 1.56, 1.68, 1.82, 2.16], KIN = [.40, .68, .96, 1.24];
+const KEY = '写网页，出成片'; $('#title').innerHTML = [...KEY].map(c => `<b>${c}</b>`).join('');
+
+// 拆层
+const TT = LAND ? { l: 90, t: 100, fs: 156 } : { l: 40, t: 210, fs: 142 };   // 大标题的位置和字号：横屏收在太阳左边
+const CARD = LAND ? { w: 1000, h: 562, l: 330, t: 120 } : { w: 640, h: 1138, l: 220, t: 180 };
+css('#rig', { left: px(CARD.l), top: px(CARD.t), width: px(CARD.w), height: px(CARD.h) });
+$('#rig').innerHTML = [0, 1, 2, 3].map(i => `<div class="layer ${i ? 'clear' : ''}" id="ly${i}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div>`).join('') + `<div class="layer clear" id="ly4"><div class="abs head" style="left:${TT.l / W * 100}%;top:${TT.t / H * 100}%;font-size:${TT.fs * CARD.w / W}px;color:#17332f">${KEY}</div></div>`;
+const TG = [['CSS', '天空与太阳', '#c98500'], ['SVG', '远山与湖面', '#1f8f86'], ['SVG', '火车与高架桥', '#d63f1b'], ['SVG', '近岸松树', '#0b443d'], ['HTML', '标题文字', '#17332f']];
+$('#tags').innerHTML = TG.map(([a, b, c], i) => `<div class="tag" id="tg${i}"><em style="background:${c}">${a}</em>${b}</div>`).join('');
+// 时间轴面板
+const TP = LAND ? { l: 84, t: 772, w: 1752, h: 254, x: 176, rh: 42 } : { l: 60, t: 1370, w: 946, h: 400, x: 168, rh: 68 }; css('#tline', { left: px(TP.l), top: px(TP.t), width: px(TP.w), height: px(TP.h) });
+const CL = [['sky', 0, 1, '#ffc94d'], ['hills', .07, .93, '#8fd3b8'], ['train', .14, .86, '#ff8157'], ['pines', .21, .79, '#4fa893'], ['h1', .30, .62, '#fff1d6']], TW = TP.w - TP.x - 40;
+$('#tline').innerHTML = CL.map(([n, a, l, c], i) => `<div class="row" style="top:${22 + i * TP.rh}px;height:${TP.rh}px"><div class="nm" style="top:${TP.rh * .22}px">${n}</div><div class="clip" style="left:${TP.x + a * TW}px;width:${l * TW}px;top:4px;height:${TP.rh - 9}px;background:${c}"><u></u></div></div>`).join('') + `<div class="abs" id="head" style="top:10px;height:${TP.h - 24}px;left:0"></div>`;
+// 胶片墙：每格是同一幅画的不同时刻，开场前画好
+const TL = LAND ? { w: 384, h: 216, rows: 6, cols: 9 } : { w: 330, h: 330, rows: 7, cols: 6 }, SG = 26, RW = TL.cols * (TL.w + 14) + 14, RH = TL.h + 68;
+{ let h = ''; for (let r = 0; r < TL.rows; r++) { h += `<div class="strip" id="st${r}" style="width:${RW}px;height:${RH}px;top:${r * (RH + SG)}px"><div class="holes" style="top:9px"></div><div class="holes" style="bottom:9px"></div>`; for (let c = 0; c < TL.cols; c++) { const i = r * TL.cols + c, f = Math.round(i / (TL.rows * TL.cols - 1) * 299); h += `<div class="tile" style="left:${14 + c * (TL.w + 14)}px;top:34px;width:${TL.w}px;height:${TL.h}px"><svg viewBox="0 0 ${LAND ? 1920 : 1080} 1080">${poster(LAND ? 1920 : 1080, 1080, f / 30)}</svg><s>${String(f + 1).padStart(3, '0')}</s></div>`; } h += '</div>'; } $('#reel').innerHTML = h; }
+css('#reel', { width: px(RW), height: px(TL.rows * (RH + SG)), left: px((W - RW) / 2), top: px((H - TL.rows * (RH + SG)) / 2), transform: `rotate(-9deg)` });
+css('#count', LAND ? { left: '0', right: '0', top: '390px', display: 'flex', justifyContent: 'center' } : { left: '0', right: '0', top: '790px', display: 'flex', justifyContent: 'center' });
+$('#count').innerHTML = `<div id="cbox" class="head" style="background:#fff1d6;border:5px solid #17332f;border-radius:30px;box-shadow:16px 18px 0 #17332f;padding:26px 56px 34px;font-size:${LAND ? 150 : 130}px">第 <span id="cnt" style="display:inline-block;width:2.0em;text-align:center;font-family:'Anton','Noto Sans SC';font-weight:400;color:#d63f1b;font-size:1.22em">000</span> 帧</div>`;
+// 落版：画面装进 300 三个数字里继续跑
+const FT = LAND ? { fs: 700, x: W / 2, y: 806, cmd: { l: 330, t: 886, w: 1260, h: 112 } } : { fs: 660, x: W / 2, y: 1230, cmd: { l: 70, t: 1370, w: 940, h: 130 } };
+$('#final').innerHTML = `<svg class="fill" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs><clipPath id="num"><text id="numT" x="${FT.x}" y="${FT.y}" text-anchor="middle" font-family="Anton" font-size="${FT.fs}">300</text></clipPath></defs><text id="numS" x="${FT.x + 16}" y="${FT.y + 18}" text-anchor="middle" font-family="Anton" font-size="${FT.fs}" fill="#8f2410">300</text><g clip-path="url(#num)"><g id="numP"></g></g></svg>
+<div class="abs head" id="fA" style="color:#fff1d6;font-size:${LAND ? 62 : 74}px"></div><div class="abs" id="cmd" style="left:${FT.cmd.l}px;top:${FT.cmd.t}px;width:${FT.cmd.w}px;height:${FT.cmd.h}px"><span id="cmdT"></span><span id="cmdR" style="margin-left:auto;color:#ffc94d"></span><div class="fillbar"></div></div>`;
+$('#fA').innerHTML = LAND ? '一个网页，<span style="color:#ffc94d">300 帧画面</span>，一条命令出片' : '一个网页，<span style="color:#ffc94d">300 帧画面</span><br>一条命令出片';
+css('#fA', LAND ? { left: '0', right: '0', top: '86px', textAlign: 'center' } : { left: '70px', top: '360px', lineHeight: '1.3' });
+
+// ---- 每帧：时间轴推着这个时钟走，画面只由 t 决定 ----
+function paint(t) {
+  const show = (id, a) => css(id, { visibility: a ? 'visible' : 'hidden' }), [c1, c2, c3, c4] = CUT, p = t * 1.0 + .4;
+  // 一、代码
+  const ed = t < c1 + .3; show('#editor', ed);
+  if (ed) { let cur = 0; LN.forEach((l, i) => { const v = clamp((t - T0[i]) / (T1[i] - T0[i])), n = Math.floor(v * l.ch.length + 1e-6); l.ch.forEach((c, j) => c.style.visibility = j < n ? 'inherit' : 'hidden'); if (t >= T0[i]) cur = i; l.hl.style.opacity = .55 * sm(T1[i] - .02, T1[i] + .06, t) * (1 - .55 * sm(T1[i] + .1, T1[i] + .5, t)); }); const l = LN[cur], v = clamp((t - T0[cur]) / (T1[cur] - T0[cur])), k = Math.floor(v * l.ch.length), r = l.ch[Math.max(0, k - 1)], x = 82 + (r ? (k ? r.offsetLeft + r.offsetWidth : 0) : 0); css('#caret', { left: px(x + 4), top: px(l.el.offsetTop + l.el.offsetHeight * .16), height: px(l.el.offsetHeight * .68), opacity: t > 2.16 && Math.floor(t * 5) % 2 ? 0 : 1 }); }
+  // 二、预览窗放大成整屏
+  const ex = sm(2.25, 2.85, t), lv = t < c2; show('#live', lv); if (lv) { const B = { l: lerp(PV.l, 0, ex), t: lerp(PV.t, 0, ex), w: lerp(PV.w, W, ex), h: lerp(PV.h, H, ex) }; css('#live', { left: px(B.l), top: px(B.t), width: px(B.w), height: px(B.h), borderRadius: px(26 * (1 - ex)), borderWidth: px(3 * (1 - ex)), boxShadow: `${14 * (1 - ex)}px ${16 * (1 - ex)}px 0 #17332f` }); const s = $('#liveSvg'); s.setAttribute('viewBox', `0 0 ${N(B.w)} ${N(B.h)}`); s.innerHTML = poster(B.w, B.h, p, KIN.map(a => clamp((t - a) / .5)));
+    // 标题：小窗里先出现，再跟着长到整屏大小
+    const f0 = LAND ? 62 : 104, f1 = TT.fs, fs = lerp(f0, f1, ex); show('#title', t > 1.3); css('#title', { left: px(B.l + lerp(LAND ? 40 : 44, TT.l, ex)), top: px(B.t + lerp(44, TT.t, ex)), fontSize: px(fs), color: '#17332f' }); [...$('#title').children].forEach((b, i) => { const v = back((t - 1.34 - i * .045) / .3), hop = Math.max(0, Math.sin((t - 3.0 - i * .06) / .34 * Math.PI)) * (t > 3.0 + i * .06 && t < 3.34 + i * .06 ? 1 : 0); css(b, { transform: `translateY(${(1 - v) * 70 - hop * 26}px) scale(${Math.max(.01, v)})`, opacity: v > .05 ? 1 : 0 }); }); } else show('#title', false);
+  // 三、拆层
+  const e3 = t >= c2 && t < c3 + .02; show('#explode', e3); if (e3) { const q = t - c2, a = sm(0, .55, q), b = sm(.35, 1.05, q) * (1 - sm(1.95, 2.33, q)), z = (LAND ? 150 : 150) * b, big = W / CARD.w, fit = lerp(big, 1, a), rk = (LAND ? { x: 50, z: -26 } : { x: 54, z: -32 });
+    const ox = lerp((W / 2) - (CARD.l + CARD.w / 2), 0, a), oy = lerp((H / 2) - (CARD.t + CARD.h / 2), 0, a); css('#rig', { transform: `translate(${ox - (LAND ? 0 : 34) * b}px, ${oy + (LAND ? 70 : 185) * b}px) scale(${fit * lerp(1, LAND ? .76 : .74, b)}) rotateX(${rk.x * b}deg) rotateZ(${(rk.z - q * 3.5) * b}deg)` });
+    const VW = W, VH = H; for (let i = 0; i < 4; i++) { $('#ly' + i + ' svg').innerHTML = L4[i](VW, VH, p, 1); } for (let i = 0; i < 5; i++) css('#ly' + i, { transform: `translateZ(${(i - 1.2) * z}px)`, borderRadius: px(20 * a), borderColor: `rgba(23,51,47,${i ? .9 * b : a})`, background: i ? `rgba(255,250,240,${.16 * b})` : 'none' });
+    TG.forEach((g, i) => { const v = back((q - .75 - i * .09) / .32) * (1 - sm(1.9, 2.1, q)); const pos = LAND ? { left: 1330, top: 616 - i * 112 } : { left: 60 + (i % 2) * 480, top: 78 + (4 - i >> 1) * 84 }; if (!LAND) { const o = 4 - i; pos.left = 60 + (o % 2) * 470; pos.top = 84 + (o >> 1) * 88; } css('#tg' + i, { left: px(pos.left), top: px(pos.top), transform: `translateX(${(1 - v) * 90}px)`, opacity: clamp(v) }); });
+    const pn = back((q - .3) / .45); css('#tline', { transform: `translateY(${(1 - pn) * (H - TP.t + 60)}px)` }); const hv = lerp(0, 1, clamp((q - .6) / 1.75)); css('#head', { left: px(TP.x + hv * TW - 2) }); document.querySelectorAll('#tline .clip u').forEach((u, i) => css(u, { transform: `scaleX(${clamp((hv - CL[i][1]) / CL[i][2])})` })); }
+  // 四、胶片墙
+  const e4 = t >= c3 - .30 && t < c4 + .32; show('#wall', e4); if (e4) { const q = t - c3, a = sm(-.30, .12, q); css('#wall', { clipPath: `circle(${a * 75}% at 50% 50%)` }); css('#reel', { transform: `rotate(-9deg) scale(${lerp(1.5, LAND ? 1.02 : 1.02, sm(-.3, 1.1, q))})` }); for (let r = 0; r < TL.rows; r++) css('#st' + r, { transform: `translateX(${(r % 2 ? 1 : -1) * lerp(330, -330, clamp((q + .3) / 2.1))}px)` }); const n = Math.round(lerp(0, 300, sm(.0, 1.2, q))); $('#cnt').textContent = String(n).padStart(3, '0'); const v = back((q - .02) / .35), hit = sm(1.16, 1.22, q) * (1 - sm(1.22, 1.42, q)); css('#cbox', { transform: `rotate(${-3 * (1 - v)}deg) scale(${Math.max(.01, v) * (1 + .07 * hit)})` }); }
+  // 五、落版
+  const e5 = t >= c4 - .02; show('#final', e5); if (e5) { const q = t - c4, a = back(q / .5), y = (1 - sm(0, .34, q)) * H; css('#final', { transform: `translateY(${y}px)` }); $('#numP').innerHTML = poster(W, FT.fs, p); $('#numP').setAttribute('transform', `translate(0 ${FT.y - FT.fs * .93})`); const z = `translate(${FT.x} ${FT.y - 300}) scale(${1 + .05 * (1 - a) + .012 * q}) translate(${-FT.x} ${-(FT.y - 300)})`; $('#numT').setAttribute('transform', z); $('#numS').setAttribute('transform', z);
+    const f = back((q - .28) / .4); css('#fA', { transform: `translateY(${(1 - f) * -160}px)`, opacity: clamp(f * 2) }); const g = back((q - .38) / .4); css('#cmd', { transform: `translateY(${(1 - g) * 460}px)` }); const cmd = 'npx hyperframes render', n = Math.floor(clamp((q - .5) / .38) * cmd.length); $('#cmdT').textContent = '$ ' + cmd.slice(0, n) + (q < .9 || Math.floor(t * 5) % 2 ? '▌' : ''); const pr = sm(.85, 1.25, q); css('#cmd .fillbar', { transform: `scaleX(${pr})` }); $('#cmdR').textContent = pr <= 0 ? '' : pr < 1 ? Math.round(pr * 100) + '%' : 'out.mp4 ✓'; }
+}
+const clock = { _t: 0, get t() { return this._t; }, set t(v) { this._t = v; paint(v); } };
+window.__timelines = window.__timelines || {};
+const tl = gsap.timeline({ paused: true });
+tl.fromTo(clock, { t: 0 }, { t: DUR, duration: DUR, ease: 'none' }, 0)
+  .fromTo('#paper', { backgroundPosition: '0px 0px' }, { backgroundPosition: '-152px -76px', duration: DUR, ease: 'none' }, 0)
+  .fromTo('#editor', { x: LAND ? -90 : 0, y: LAND ? 0 : 120, rotation: -1.5 }, { x: 0, y: 0, rotation: 0, duration: .5, ease: 'back.out(1.5)' }, 0)
+  .to('#editor', { x: LAND ? -1100 : 0, y: LAND ? 0 : 1000, duration: .55, ease: 'power3.in' }, 2.2)
+  .fromTo('#sweep', { x: -.4 * W }, { x: 1.2 * W, duration: .95, ease: 'power2.inOut' }, 3.15);
+window.__timelines.main = tl;
+paint(0);
+</script>
+</body>
+</html>

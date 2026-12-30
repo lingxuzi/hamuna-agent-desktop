@@ -1,0 +1,10 @@
+{
+  "en_name": "Red paper-cut",
+  "en_how": "A red sheet cut away with destination-out unfolds and lets warm light through. The frame then folds up like an accordion, scissors cut along the crease, the stack pulls open into a chain of hand-holding figures, and a diagonal snip reveals a lantern-lit lattice window covered in paper-cuts.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

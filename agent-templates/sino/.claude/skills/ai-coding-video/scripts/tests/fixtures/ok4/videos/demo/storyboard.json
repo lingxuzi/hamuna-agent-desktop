@@ -1,0 +1,13 @@
+{"plan": "plans/demo/plan.md", "ar": "9:16", "status": "草稿",
+ "unify": {"pack": null, "palette": "科普扁平：奶白底、深蓝字、一个橙色强调", "fonts": "思源黑体粗、细两档",
+           "subs": "底部安全区内，白底深蓝字", "trans": "横推", "music": "轻快的电子铺底，数字出现时一声提示音",
+           "voice": {"model": "kokoro-v1.1-zh", "voice": "zf_083", "speed": 1.0}},
+ "segments": [
+  {"seg": "P1", "title": "100 度", "content": "一个标准大气压下，水在 100 °C 沸腾；气压越低，沸点越低", "sec": 15, "lead": "C", "typical": true, "uses": [{"what": "大字温度计", "ref": "C-038", "view": "H1"}, {"what": "气压表指针", "ref": "C-038", "view": "H2"}], "note": "测试夹具"},
+  {"seg": "P2", "title": "高原", "content": "海拔 4000 米约 87 °C；青禾官方称 3 分钟烧开", "sec": 15, "lead": "G",
+   "uses": [{"what": "高原上一锅水冒泡的生图（Q1）", "class": "G", "materials": ["生图"], "rule": "K1"},
+            {"what": "青禾产品图推镜", "class": "T", "materials": ["照片"], "rule": "K2"}], "note": "测试夹具",
+   "shots": [{"what": "全景：高原湖边一锅水冒泡，温度计停在 87（生图）", "class": "G", "src": "source/plateau/02.jpg",
+              "rule": "K1", "view": "H3", "vo": 1},
+             {"what": "近景：青禾电热壶产品图慢推", "class": "T", "src": "source/qinghe/kettle.png", "rule": "K2", "view": "H4", "vo": 2, "cut": "溶解"}]}
+ ]}

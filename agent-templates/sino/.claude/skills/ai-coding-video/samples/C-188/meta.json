@@ -1,0 +1,10 @@
+{
+  "en_name": "Shinkai-style light",
+  "en_how": "Four shots: a backlit girl at a wide window with hair, skirt and curtain moving in the wind; a three-quarter close-up whose irises mirror the clouds; raindrops on the glass, each showing the sky upside down, until the sash slides open; and a rooftop where a tiny figure faces a towering cumulonimbus while the camera pulls back and the light turns from blue noon to gold. The clouds are real volumes: big spheres carry smaller spheres which carry smaller ones, every pixel takes the normal of the front-most sphere, coordinates are warped by noise, and the same normals are coloured once for day and once for dusk. The girl is flat cel colour with a warm rim made by subtracting the silhouette shifted away from the sun; hair is dozens of tapered locks carrying a travelling wave. Light shafts, bloom, flare ghosts and a warm-cool split grade go on last.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

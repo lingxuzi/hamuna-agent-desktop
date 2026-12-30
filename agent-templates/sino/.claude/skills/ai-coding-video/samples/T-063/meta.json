@@ -1,0 +1,6 @@
+{
+  "en_name": "Monday night at a neighbourhood grocer (customer case)",
+  "en_how": "A hand-coded Canvas 2D illustration: shop staff are two-bone IK puppets counting stock, tossing wilted greens and scanning crates, lit by a multiplied light map that turns night into morning. Shots follow the narration's sentence timings, and before/after figures appear as shop signs that a clerk flips over with a pole.",
+  "tech": ["Canvas 2D", "Python 合成音频", "Playwright", "ffmpeg"],
+  "extended": true
+}

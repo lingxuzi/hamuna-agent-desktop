@@ -1,0 +1,33 @@
+{
+ "items": [
+  {
+   "file": "assets/score.json",
+   "kind": "数据",
+   "title": "纸船谣 · 乐谱、和弦与逐字唱词",
+   "author": "AI Coding Video",
+   "source": "https://opengameart.org/content/emotional-piano-loop",
+   "license": "CC0 1.0（原钢琴段）。本仓库新增旋律、低音、唱词和分谱标记按仓库 MIT 许可提供。",
+   "note": "对 piano.mp3 的实际起音与音高做频谱分析，按 69 BPM 整理为钢琴双手简化谱。在此基础上新编旋律、低音与结尾。"
+  },
+  {
+   "file": "assets/piano.mp3",
+   "kind": "配乐",
+   "title": "Emotional piano loop",
+   "source": "https://opengameart.org/content/emotional-piano-loop",
+   "license": "CC0 1.0",
+   "author": "extenz",
+   "credit": "配乐 extenz（CC0）",
+   "note": "沿用仓库 G-004 的 CC0 钢琴录音 15 秒片段。取前四小节作两段伴奏，叠加首三个分解音收尾，首音滤出低频后移调作低音。"
+  },
+  {
+   "file": "assets/bell.wav",
+   "kind": "音效",
+   "title": "Happy Lullaby (song17)",
+   "source": "https://opengameart.org/content/happy-lullaby-song17",
+   "license": "CC0 1.0",
+   "author": "cynicmusic",
+   "credit": "配乐 cynicmusic（CC0）",
+   "note": "从仓库 G-023 所用 CC0 乐曲开头取 145 毫秒 F4 单音，按旋律移调并延音。"
+  }
+ ]
+}

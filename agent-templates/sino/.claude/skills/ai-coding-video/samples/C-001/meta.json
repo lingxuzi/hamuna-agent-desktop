@@ -1,0 +1,10 @@
+{
+  "en_name": "Chinese ink wash",
+  "en_how": "Noise-built ridges in three ink tones on fibrous paper, with calligraphy and a red seal. A falling drop blooms through wet paper to change scenes: jointed bamboo with dry-brush streaks, fish under splashed-ink lotus leaves, then a moon left as bare paper inside a pale wash.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

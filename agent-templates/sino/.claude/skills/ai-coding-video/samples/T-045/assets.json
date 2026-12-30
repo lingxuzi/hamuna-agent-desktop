@@ -1,0 +1,63 @@
+{
+ "items": [
+  {
+   "file": "assets/data.csv",
+   "kind": "数据",
+   "title": "拐角书店年度数据（营业天数、到店人次、卖出图书、会员、活动、旧书漂流等 12 项）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-045",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "author": "本仓库",
+   "credit": "数据 本样片自编",
+   "from": "cases/before-after/E3-bookstore/inputs/年度数据.csv",
+   "note": "书店、数据均为虚构；画面上不标注"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "lofi Compilation: A cup of tea",
+   "source": "https://opengameart.org/content/lofi-compilation",
+   "download": "https://opengameart.org/sites/default/files/A%20cup%20of%20tea_0.mp3",
+   "license": "CC0 1.0",
+   "author": "TAD",
+   "credit": "配乐 TAD（CC0）",
+   "from": "音乐库/bgm-10-lofi-Compilation-A-cup-of-tea.mp3",
+   "edit": "15 秒原片按 70 BPM 的拍子接成 25 秒：先放第 0–12 拍，之后反复放第 4–12 拍，接口 80 毫秒交叉淡化，最后 1.6 秒淡出（在 sound.py 里做，文件本身未改）"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "from": "音乐库/sfx-20-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "edit": "在 sound.py 里按画面动作的时刻多次摆放"
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "from": "音乐库/sfx-21-Interface-Sounds-select-002-ogg.mp3",
+   "edit": "在 sound.py 里按画面动作的时刻多次摆放"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "from": "音乐库/sfx-22-Interface-Sounds-drop-004-ogg.mp3",
+   "edit": "在 sound.py 里按画面动作的时刻多次摆放"
+  }
+ ]
+}

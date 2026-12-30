@@ -1,0 +1,330 @@
+{
+ "items": [
+  {
+   "file": "assets/ref-bike.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "4:3"
+   },
+   "prompt": "Photorealistic studio reference photograph. An old-style Chinese 28-inch roadster bicycle from the late 1970s, brand new: glossy black steel frame with a high horizontal top tube (diamond men's frame), full black enclosed chain case with one thin gold line, a wide tan-brown leather saddle with two big chrome coil springs, a big round shiny brass bell on the right of the straight chrome handlebar, a front basket is NOT present, a chrome headlamp bracket, a sturdy flat black steel rear rack, chrome mudguards with a short white tail on the rear mudguard, black rubber block pedals, a centre stand. One unique mark: a strip of bright red cotton cloth wrapped tightly around the middle of the top tube. No brand, no text, no letters. Exact side view facing right, the whole bicycle visible, standing on its centre stand on plain light grey seamless background, even soft light, extremely sharp.",
+   "license": "AI 生成，随本仓库按 MIT 发布"
+  },
+  {
+   "file": "assets/photos.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "4:3",
+    "imageSize": "4K"
+   },
+   "prompt": "One picture divided into a clean 2x2 grid of four separate photographs with thin plain white gaps between them, each photograph 4:3 landscape. Realistic amateur family photos of one fictional ordinary Chinese family across three generations. THE SAME BICYCLE appears in all four, seen fully from the side facing right, whole bike inside the frame: old-style Chinese 28-inch black steel roadster with high horizontal top tube, black full chain case, brown leather spring saddle, big round copper-coloured bell, flat black rear rack, white tail on the rear mudguard, and the bright red cloth strip wrapped around the top tube. THE SAME PLACE in all four: a small courtyard with a grey brick wall and an old dark-red wooden double gate at the left, and a persimmon tree that is small in photo 1 and grows bigger in each photo.\nTOP LEFT, 1979: GRANDFATHER, a slim man of 32, square jaw, thick straight eyebrows, short black hair, a small mole on his left cheek, navy blue work jacket, proudly pushes the brand-new shiny bicycle, both hands on the handlebar, smiling. Young small persimmon tree.\nTOP RIGHT, 1985: the same GRANDFATHER, now 38, same square jaw, eyebrows and mole, white shirt, rides the bicycle slowly; behind him on the rear rack sits his son, FATHER as a 6-year-old boy with round face and slightly protruding ears, striped sweater, holding his waist, laughing.\nBOTTOM LEFT, 2006: FATHER grown up, 27, the same round face and slightly protruding ears, short hair, grey-green polo shirt, rides the same bicycle, now a bit worn; in front of him on the red cloth of the top tube sits his 5-year-old daughter with two short pigtails and a yellow T-shirt, holding the handlebar, delighted.\nBOTTOM RIGHT, today: the DAUGHTER grown up, 25, the same two short braids, a yellow knitted cardigan, stands beside the same bicycle parked on its stand, one hand resting on the saddle, the bicycle is old: faded paint, light rust, faded red cloth, autumn afternoon sun, big persimmon tree full of orange fruit.\nNatural full colour in all four photos, sharp faces, correct hands, correct bicycle anatomy with two wheels, soft daylight, 50mm lens at waist height. All persons are invented and resemble no known person. No text, no dates, no captions, no letters, no logos.",
+   "license": "AI 生成，随本仓库按 MIT 发布"
+  },
+  {
+   "file": "assets/p1.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/src1.jpg"
+   ],
+   "prompt": "保持图1这张照片的人物、衣服、姿势、院子、灰砖墙、暗红色木门、柿子树、光线和构图完全不变。只改一处：镜头稍微退后一点，让自行车前后两个轮子和男人的双脚完整地落在画面里，轮子下面留出一截地面。自行车仍是黑色老式二八大杠，全链罩，棕色皮座，车把前有一盏铜色圆车灯，横梁上绑着红布。照片级写实，没有文字、水印。",
+   "params": {
+    "aspectRatio": "4:3"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   }
+  },
+  {
+   "file": "assets/p2.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/src2.jpg",
+    "assets/src1.jpg"
+   ],
+   "prompt": "保持图1这张照片的两个人物、衣服、姿势、院子、灰砖墙、暗红色木门、柿子树、光线和构图完全不变，只给自行车加上两样东西，照图2 里同一辆车的样子：车把正前方一盏铜色圆形小车灯；横梁（座位和车把之间那根水平的黑色横杠）靠近车把处绑着一条鲜红色布条。前后两个轮子完整，车轮、辐条、脚蹬结构正确。照片级写实，没有文字、水印。",
+   "params": {
+    "aspectRatio": "4:3"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   }
+  },
+  {
+   "file": "assets/p3.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/src3.jpg"
+   ],
+   "prompt": "保持图1这张照片的两个人物、衣服、姿势、自行车、院子、灰砖墙、暗红色木门、柿子树、光线和构图完全不变，重新拍成高清晰度照片：人脸清楚自然，自行车前后两个轮子完整，辐条、链罩、脚蹬结构正确。照片级写实，没有文字、水印。",
+   "params": {
+    "aspectRatio": "4:3"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   }
+  },
+  {
+   "file": "assets/p4.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/src4.jpg"
+   ],
+   "prompt": "保持图1这张照片的院子、灰砖墙、暗红色木门、结满果的柿子树、满地落叶、秋天下午的暖光、旧自行车（褪色的红布条、铜色车灯、有锈的车架）和构图完全不变，只换掉年轻女人的打扮，让她一眼看上去是今天的年轻人：同一张脸，25 岁，黑色齐肩短发自然披着、有一点内扣，穿黄色圆领宽松卫衣、直筒浅蓝牛仔裤、白色厚底运动鞋，戴一块小的智能手表。她一手扶着车座一手扶着车把，看着自行车微笑。没有辫子，没有裙子。照片级写实，没有文字、水印。",
+   "params": {
+    "aspectRatio": "4:3"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   }
+  },
+  {
+   "file": "assets/q1.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/p1.jpg"
+   ],
+   "prompt": "保持图1这张照片里的人物、衣服、姿势、表情、自行车、院子、灰砖墙、暗红色木门、柿子树和光线完全不变，位置和大小也不变。只把画面向下延长成正方形：车轮下面多出一大截空的泥土和旧砖地面，占画面最下面四分之一，那里没有任何东西。自行车前后两个轮子完整。照片级写实，没有文字。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 93,
+    "crop": [
+     0,
+     0,
+     1,
+     0.75
+    ]
+   },
+   "edit": "正方形原图只留上面的 4:3，裁掉多延长的地面和生成服务自带的右下角水印，只拷像素去元数据"
+  },
+  {
+   "file": "assets/q2.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/p2.jpg"
+   ],
+   "prompt": "保持图1这张照片里的人物、衣服、姿势、表情、自行车、院子、灰砖墙、暗红色木门、柿子树和光线完全不变，位置和大小也不变。只把画面向下延长成正方形：车轮下面多出一大截空的泥土和旧砖地面，占画面最下面四分之一，那里没有任何东西。自行车前后两个轮子完整。照片级写实，没有文字。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 93,
+    "crop": [
+     0,
+     0.055,
+     1,
+     0.75
+    ]
+   },
+   "edit": "正方形原图只留上面的 4:3，裁掉多延长的地面和生成服务自带的右下角水印，只拷像素去元数据"
+  },
+  {
+   "file": "assets/q3.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/src3.jpg"
+   ],
+   "prompt": "保持图1这张照片里的人物、衣服、姿势、表情、自行车、院子、灰砖墙、暗红色木门、柿子树和光线完全不变，位置和大小也不变。只把画面向下延长成正方形：车轮下面多出一大截空的泥土和旧砖地面，占画面最下面四分之一，那里没有任何东西。自行车前后两个轮子完整。照片级写实，没有文字。衣服上没有图案。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 93,
+    "crop": [
+     0,
+     0.03,
+     1,
+     0.75
+    ]
+   },
+   "edit": "正方形原图只留上面的 4:3，裁掉多延长的地面和生成服务自带的右下角水印，只拷像素去元数据"
+  },
+  {
+   "file": "assets/q4.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/p4.jpg"
+   ],
+   "prompt": "保持图1这张照片里的人物、衣服、姿势、表情、自行车、院子、灰砖墙、暗红色木门、柿子树和光线完全不变，位置和大小也不变。只把画面向下延长成正方形：车轮下面多出一大截空的泥土和旧砖地面，占画面最下面四分之一，那里没有任何东西。自行车前后两个轮子完整。照片级写实，没有文字。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 93,
+    "crop": [
+     0,
+     0.06,
+     1,
+     0.75
+    ]
+   },
+   "edit": "正方形原图只留上面的 4:3，裁掉多延长的地面和生成服务自带的右下角水印，只拷像素去元数据"
+  },
+  {
+   "file": "assets/v1.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/q1.jpg",
+   "params": {
+    "aspectRatio": "4:3",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。摄像机完全固定不动。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。男人双手扶着车把，慢慢往前推了一小步，轮子转了一点，他低头看了看新车，拨了一下车铃，抬头得意地笑。红布条轻轻晃，树叶微动。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "镜头 AI 生成",
+   "prep": {
+    "w": 1280,
+    "crf": 16
+   }
+  },
+  {
+   "file": "assets/v2.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/q2.jpg",
+   "params": {
+    "aspectRatio": "4:3",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。男人骑着自行车沿着院墙往前骑，两脚踩着脚蹬，两个轮子转动，后座的小男孩搂着他的腰咯咯笑，两条小腿晃着。摄像机在侧面平稳地跟着自行车一起向右平移，车始终完整留在画面中间，背后的灰砖墙、木门和柿子树持续向左移动、慢慢移出画面，露出更长的灰砖墙和胡同，能明显看出车在往前走。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "镜头 AI 生成",
+   "prep": {
+    "w": 1280,
+    "crf": 16
+   }
+  },
+  {
+   "file": "assets/v3.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/q3.jpg",
+   "params": {
+    "aspectRatio": "4:3",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。爸爸骑着自行车沿着院墙往前骑，两脚踩着脚蹬，两个轮子转动，坐在前杠上的小女孩双手扶着车把兴奋地笑，爸爸低头看着她笑。摄像机在侧面平稳地跟着自行车一起向右平移，车始终完整留在画面中间，背后的灰砖墙、木门和柿子树持续向左移动、慢慢移出画面，露出更长的灰砖墙和胡同，能明显看出车在往前走。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "镜头 AI 生成",
+   "prep": {
+    "w": 1280,
+    "crf": 16
+   }
+  },
+  {
+   "file": "assets/v4.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/q4.jpg",
+   "params": {
+    "aspectRatio": "4:3",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。摄像机完全固定不动。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。自行车停着不动。年轻女人用手掌轻轻抚过车座，手指碰了碰褪色的红布条，抬起头看向镜头，微笑。几片落叶慢慢飘下来，树影在地上轻轻晃。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "镜头 AI 生成",
+   "prep": {
+    "w": 1280,
+    "crf": 16
+   }
+  },
+  {
+   "file": "assets/a1.mp3",
+   "kind": "原声",
+   "of": "assets/v1.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。摄像机完全固定不动。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。男人双手扶着车把，慢慢往前推了一小步，轮子转了一点，他低头看了看新车，拨了一下车铃，抬头得意地笑。红布条轻轻晃，树叶微动。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "现场声 随画面 AI 生成"
+  },
+  {
+   "file": "assets/a2.mp3",
+   "kind": "原声",
+   "of": "assets/v2.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。男人骑着自行车沿着院墙往前骑，两脚踩着脚蹬，两个轮子转动，后座的小男孩搂着他的腰咯咯笑，两条小腿晃着。摄像机在侧面平稳地跟着自行车一起向右平移，车始终完整留在画面中间，背后的灰砖墙、木门和柿子树持续向左移动、慢慢移出画面，露出更长的灰砖墙和胡同，能明显看出车在往前走。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "现场声 随画面 AI 生成"
+  },
+  {
+   "file": "assets/a3.mp3",
+   "kind": "原声",
+   "of": "assets/v3.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。爸爸骑着自行车沿着院墙往前骑，两脚踩着脚蹬，两个轮子转动，坐在前杠上的小女孩双手扶着车把兴奋地笑，爸爸低头看着她笑。摄像机在侧面平稳地跟着自行车一起向右平移，车始终完整留在画面中间，背后的灰砖墙、木门和柿子树持续向左移动、慢慢移出画面，露出更长的灰砖墙和胡同，能明显看出车在往前走。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "现场声 随画面 AI 生成"
+  },
+  {
+   "file": "assets/a4.mp3",
+   "kind": "原声",
+   "of": "assets/v4.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "老家庭录像质感的实拍镜头，承接首帧画面，人物长相、衣服、自行车、院子完全保持首帧一致，自行车结构始终正确、两个轮子始终是圆的。摄像机完全固定不动。全程没有人说话，只有院子里的环境声，无音乐、无文字、无字幕、无水印。自行车停着不动。年轻女人用手掌轻轻抚过车座，手指碰了碰褪色的红布条，抬起头看向镜头，微笑。几片落叶慢慢飘下来，树影在地上轻轻晃。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "现场声 随画面 AI 生成"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Letter",
+   "source": "https://opengameart.org/content/letter",
+   "download": "https://opengameart.org/sites/default/files/letter.mp3",
+   "license": "CC0 1.0",
+   "author": "GillesK",
+   "credit": "配乐 GillesK（CC0）",
+   "prep": {
+    "t": 60
+   }
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "edit": "取自本项目「音乐库」，未改动"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+  "en_name": "Hands-on tutorial from real footage",
+  "en_how": "A two-minute first-person recording of making a latte is cut into seven numbered steps: a cream text board carries the step, the tip and the common mistake, the picture is reframed around the hands, the coffee bed is frozen before and after levelling, a magnifier follows the espresso stream, and the real grinder and steam sounds stay in over a CC0 track.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg",
+    "OpenCV"
+  ]
+}

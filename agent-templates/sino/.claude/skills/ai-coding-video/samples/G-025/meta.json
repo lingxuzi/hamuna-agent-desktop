@@ -1,0 +1,9 @@
+{
+  "en_name": "Product relighting & background swap",
+  "en_how": "One generated studio shot of a fictional watch is relit into an aurora glacier and a neon rainy night using the original as reference, and a first/last-frame clip morphs between the two. Skia adds the sweeping light wipe that reveals the new scene, a slow push-in and a color-temperature readout that follows the light.",
+  "tech": [
+    "NumPy",
+    "Skia",
+    "ffmpeg"
+  ]
+}

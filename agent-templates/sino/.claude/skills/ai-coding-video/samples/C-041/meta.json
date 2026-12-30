@@ -1,0 +1,9 @@
+{
+  "en_name": "Formula walkthrough",
+  "en_how": "Canvas draws one, three and eight odd harmonics in turn. The formula, rotating vectors, waveform and synthesized tones share the same frequencies. A dashed square wave shows the target.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

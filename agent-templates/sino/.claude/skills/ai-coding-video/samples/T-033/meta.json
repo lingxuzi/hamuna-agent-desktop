@@ -1,0 +1,9 @@
+{
+  "en_name": "Hands-on product comparison",
+  "en_how": "Two unbranded devices face off in a charcoal studio, one lit champagne gold and one ice blue. Macro crops lead into same-scale thickness sections, then a four-row spec table with bars pulling from the centre, all read from a CSV, and a one-line pick for each device.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

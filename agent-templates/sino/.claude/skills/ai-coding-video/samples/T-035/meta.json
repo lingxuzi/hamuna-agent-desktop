@@ -1,0 +1,5 @@
+{
+  "en_name": "Talking head with knowledge diagrams",
+  "en_how": "Knowledge-account composition combining public-domain NASA expert footage with synchronized dynamic SVG B-roll diagrams (launch G-load ascent curve and 360-degree cosmic radiation shielding cutaway), sound-off-first highlighted captions, live audio bars, and a 3-point closing checklist.",
+  "tech": ["HTML/CSS", "Canvas 2D", "SVG", "Playwright", "ffmpeg"]
+}

@@ -1,0 +1,5 @@
+{
+  "en_name": "Linked multi-chart data update verification",
+  "en_how": "Editorial light-theme data storytelling driven by two simulated CSV snapshots (v1 and v2): renders linked KPI cards, quarterly trend lines, regional ranking bars, and share donuts, documents data scope and missing-value rules, then updates one source cell (East China Q3: 320 -> 465) and animates real-time chart recalculation and rank swap.",
+  "tech": ["HTML/CSS", "SVG", "Playwright", "ffmpeg"]
+}

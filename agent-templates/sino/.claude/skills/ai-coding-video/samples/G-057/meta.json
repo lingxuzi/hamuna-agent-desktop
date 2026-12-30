@@ -1,0 +1,5 @@
+{
+  "en_name": "Product launch: travel tumbler",
+  "en_how": "A 15-second launch spot built from one AI product photo. The cut-out tumbler rises with steam, gets a glint along its steel ring, pushes in on the lid button and drops into a car cup holder, all moved by code. For capacity, coffee fills a drawn glass and the counter hits 450 ml on the very frame it is full. Swiss-grid numbered labels, thin rules and one orange accent; every cut lands on the beat of a CC0 120 BPM track.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频", "NumPy", "SciPy", "Pillow"]
+}

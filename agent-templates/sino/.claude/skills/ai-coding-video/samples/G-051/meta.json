@@ -1,0 +1,6 @@
+{
+  "en_name": "Product launch: straw tumbler (series follow-up)",
+  "en_how": "A 20-second launch spot for a second tumbler that follows the first one's Swiss-grid look and pacing. The AI product photo is cut into two layers (body and straw) so code can push in, pour iced coffee past last model's 450 ml line to 600 ml, flip the straw up and mark the thickness of the handle before the cup lifts off the table; cuts land on the beats of a CC0 lofi track, with matching sound effects.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频", "NumPy", "SciPy", "Pillow"]
+}

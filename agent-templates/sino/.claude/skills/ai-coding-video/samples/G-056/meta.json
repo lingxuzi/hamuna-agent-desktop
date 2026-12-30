@@ -1,0 +1,6 @@
+{
+  "en_name": "Cartoon fire-extinguisher training for new hires",
+  "en_how": "A 28-second onboarding explainer drawn entirely in Canvas 2D as an outlined flat cartoon: an office, a character, an extinguisher with pin, lever, hose and gauge, flickering flames and a deterministic powder spray. Every shot is timed to the per-word timestamps of one synthesized Mandarin narration teaching the four steps (lift, pull, grip, press), with a pre-use checklist, a 119 fallback and a source card at the end; 16:9 and 9:16 are composed separately from the same code.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"]
+}

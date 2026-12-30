@@ -1,0 +1,101 @@
+{
+  "items": [
+    {
+      "file": "assets/asm_wrong.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Locked-off steady Scandinavian studio tabletop close-up training camera. Hands push the matte-black mirrorless camera with its bright anodized crimson-red aluminum quick-release plate flat and horizontally across the top of the black CNC Arca-Swiss ball-head clamp; the crimson plate visibly fails to enter the dovetail groove and perches awkwardly crooked on top of one black clamp jaw lip; the right fingers loosely turn the silver locking knob half a turn, and as the left hand eases grip the camera visibly tilts and slips dangerously sideways down off the edge before the hand catches it. Crystal clear mechanical motion, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（错误平推组装与滑脱演示）"
+    },
+    {
+      "file": "assets/asm_right.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Locked-off steady Scandinavian studio tabletop close-up training camera at the exact same angle. Left hand tilts the matte-black mirrorless camera at a clean 30-degree angle so the beveled edge of its anodized crimson-red quick-release plate hooks directly into the left fixed dovetail groove of the black CNC Arca-Swiss ball-head clamp, then smoothly lays the camera flat until the crimson plate seats completely flush with zero gap inside both black jaws; right hand firmly turns the metallic silver knurled locking knob clockwise until securely tightened. Crystal clear mechanical motion, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（正确 30° 斜卡入槽锁止示范）"
+    },
+    {
+      "file": "assets/asm_check.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Steady bright Scandinavian studio medium training shot. The poised East Asian woman instructor in a crisp white zip-up sporty top stands calmly behind the birch workbench. The matte-black mirrorless camera stays permanently bolted onto the crimson quick-release plate and black tripod ball head with zero separation. Her right hand grips the camera body while her left hand checks the silver locking knob, then she gently lifts the entire tripod-and-camera assembly together as one rigid locked unit and sets it steadily down with a calm closed-mouth smile and nod. No talking, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（讲师成品轻提复检示范）"
+    },
+    {
+      "file": "assets/asm_track.json",
+      "kind": "数据",
+      "title": "三段快装板组装视频的红色快装板逐帧归一化追踪轨迹（用于聚光灯高亮、错误引线与 2.2× 放大镜）",
+      "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/G-047",
+      "license": "MIT（由脚本对 asm_wrong/asm_right/asm_check.mp4 按红阳极氧化色域分割并双向 EMA 平滑导出）",
+      "author": "AI Coding Video",
+      "credit": "逐帧对象追踪数据（自算）"
+    },
+    {
+      "file": "assets/vo.mp3",
+      "kind": "旁白",
+      "model": "speech-2.8-hd",
+      "voice": "Chinese (Mandarin)_Crisp_Girl",
+      "text": "三脚架快装板千万别这样平推硬装，对比标准装法隐患一目了然。慢放可见，平推极易让燕尾边虚搭在夹口上沿，旋钮看似拧紧，其实单侧悬空，机身稍倾就会瞬间滑脱。正确操作仅三步：三十度斜卡入槽、平贴落销、顺时针锁紧并轻提复检，稳固防滑脱。",
+      "params": {
+        "speed": 1.24
+      },
+      "at": 0.35,
+      "dur": 23.364,
+      "lines": [
+        { "t0": 0.08, "t1": 3.28, "phase": "VS",    "text": "三脚架快装板，千万别这样平推硬装，" },
+        { "t0": 3.48, "t1": 6.10, "phase": "VS",    "text": "对比标准装法，隐患一目了然。" },
+        { "t0": 6.40, "t1": 10.55, "phase": "ERR",  "text": "慢放可见，平推极易让燕尾边虚搭在夹口上沿，" },
+        { "t0": 10.82, "t1": 12.02, "phase": "ERR", "text": "旋钮看似拧紧，" },
+        { "t0": 12.22, "t1": 15.55, "phase": "WHY", "text": "其实单侧悬空，机身稍倾就会瞬间滑脱。" },
+        { "t0": 15.82, "t1": 20.10, "phase": "OK",  "text": "正确操作仅三步：30° 斜卡入槽、平贴落销、" },
+        { "t0": 20.12, "t1": 23.20, "phase": "CHK", "text": "顺时针锁紧并轻提复检，稳固防滑脱。" }
+      ],
+      "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+      "credit": "旁白 AI 合成（公开音色）"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Chill lofi inspired",
+      "source": "https://opengameart.org/content/chill-lofi-inspired",
+      "download": "https://opengameart.org/sites/default/files/ChillLofiR.mp3",
+      "license": "CC0 1.0",
+      "author": "omfgdude",
+      "credit": "配乐 omfgdude（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_tick.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "步骤确认提示音 Kenney（CC0）"
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场回放扫风 artisticdude（CC0）"
+    },
+    {
+      "file": "assets/sfx_warn.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "错误警示重音 Kenney（CC0）"
+    }
+  ]
+}

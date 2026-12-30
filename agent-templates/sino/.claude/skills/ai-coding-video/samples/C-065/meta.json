@@ -1,0 +1,10 @@
+{
+  "en_name": "Sci-fi HUD",
+  "en_how": "Counter-rotating tick rings and a radar lock on, the lock-on box opens into a viewfinder around a wireframe planet with a route arc, then a scan line wipes to a cockpit flying through hexagonal gates over a terrain grid.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

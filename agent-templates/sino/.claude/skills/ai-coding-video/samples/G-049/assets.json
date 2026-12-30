@@ -1,0 +1,308 @@
+{
+ "items": [
+  {
+   "file": "assets/k_wide.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "library:character/real-female-a1#portrait",
+    "library:character/real-male-a"
+   ],
+   "prompt": "国产都市电视剧剧照，照片级写实，35mm 电影镜头，浅景深，柔和的清晨暖光。场景：早上的写字楼电梯轿厢内部，拉丝不锈钢墙面，顶部一排暖白色灯带，后墙有一道细细的扶手，干净现代。镜头从电梯门的位置平视拍向轿厢里面，中景，两个人一左一右并排站着，面朝镜头，中间隔开一小段距离。左边是图1里的女生：样貌、深棕色及胸大波浪长发、米白色长袖衬衫、卡其色阔腿西裤完全照图1，双手抱着一个打开的牛皮纸箱，箱子里露出一盆绿萝的叶子和一个木框相框的背面，神情平静，看着前方。右边是图2里的男生：样貌、黑色短发、深灰色西装、米白色圆领内搭完全照图2，一只手拿着一杯外带咖啡，正侧过头偷偷瞄向女生怀里的纸箱，眉头微微皱起，若有所思。两人都在画面中间三分之一附近，左右两边留出电梯墙面。没有任何文字、标志、楼层数字、水印，画面里只有这两个人。",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   },
+   "library_sources": [
+    {
+     "id": "character/real-female-a1#portrait",
+     "version": "v1",
+     "sha256": "1738255919bb6e2a2cd66600aae00ffdf239b425be398498a7f40b5206c41525",
+     "crop": [
+      72,
+      21,
+      478,
+      760
+     ]
+    },
+    {
+     "id": "character/real-male-a",
+     "version": "v1",
+     "sha256": "00204d4d8e9d970b0e152a2d31f4631e07c7cb104ac394acbd02c48e3983a9cb"
+    }
+   ],
+   "edit": "裁掉底部约 11.5%（生成服务自带的右下角水印条），只拷像素去元数据"
+  },
+  {
+   "file": "assets/k_box.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/k_wide.jpg"
+   ],
+   "prompt": "国产都市电视剧剧照，照片级写实，特写镜头，浅景深，清晨暖光，背景是虚化的电梯拉丝不锈钢墙面。纸箱、绿萝、相框和女生的米白色衬衫照图1左边女生怀里的样子。画面中央是一个打开的牛皮纸箱，被一双女生的手抱着（米白色衬衫袖子），只拍到手和胸前，不拍脸。箱子里装着：一小盆绿萝（叶子垂出箱沿），一个木框相框（相框正面朝外，里面是一张模糊的山海风景照，没有人），一个白色马克杯，几本笔记本。纸箱和绿植在画面正中，四周留出虚化背景。没有任何文字、标志。",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   },
+   "edit": "裁掉底部约 11.5%（生成服务自带的右下角水印条），只拷像素去元数据"
+  },
+  {
+   "file": "assets/k_man.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/k_wide.jpg",
+    "library:character/real-male-a"
+   ],
+   "prompt": "国产都市电视剧剧照，照片级写实，35mm 电影镜头，中近景（胸口以上），浅景深，清晨暖光，背景是虚化的写字楼电梯拉丝不锈钢墙面和顶部灯带，和图1是同一部电梯。人物是图1右边的男生：脸、发型、深灰色西装、米白色圆领内搭、手里的外带咖啡杯完全照图1（图2是他的服装参考）。他头转向画面左侧，目光温和而小心地看着画面外左边的人，表情带着同情和一点犹豫，嘴唇微张像是要开口安慰。人物在画面正中，头顶留出一点空间，左右两侧留出虚化背景。画面左边缘前景有一点虚化的牛皮纸箱和绿叶。没有任何文字、标志，画面里只有这一个人。",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   },
+   "edit": "裁掉底部约 11.5%（生成服务自带的右下角水印条），只拷像素去元数据",
+   "library_sources": [
+    {
+     "id": "character/real-male-a",
+     "version": "v1",
+     "sha256": "00204d4d8e9d970b0e152a2d31f4631e07c7cb104ac394acbd02c48e3983a9cb"
+    }
+   ]
+  },
+  {
+   "file": "assets/k_woman.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/k_wide.jpg",
+    "library:character/real-female-a1#portrait"
+   ],
+   "prompt": "国产都市电视剧剧照，照片级写实，35mm 电影镜头，中近景（胸口以上），浅景深，清晨暖光，背景是虚化的写字楼电梯拉丝不锈钢墙面和顶部灯带，和图1是同一部电梯。人物是图1左边的女生：脸、深棕色长卷发、米白色衬衫、耳环完全照图1（图2是她的服装参考）。她怀里抱着牛皮纸箱（只露出箱沿和绿萝叶子），头转向画面右侧，看着画面外右边的人，表情是愣住、有点意外、不太明白对方在说什么。人物在画面正中，头顶留出一点空间，左右两侧留出虚化背景。没有任何文字、标志，画面里只有这一个人。",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   },
+   "edit": "裁掉底部约 11.5%（生成服务自带的右下角水印条），只拷像素去元数据",
+   "library_sources": [
+    {
+     "id": "character/real-female-a1#portrait",
+     "version": "v1",
+     "sha256": "1738255919bb6e2a2cd66600aae00ffdf239b425be398498a7f40b5206c41525",
+     "crop": [
+      72,
+      21,
+      478,
+      760
+     ]
+    }
+   ]
+  },
+  {
+   "file": "assets/k_door.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/k_wide.jpg"
+   ],
+   "prompt": "国产都市电视剧剧照，照片级写实，35mm 电影镜头。从写字楼电梯里面往外拍：画面左右两边是电梯门框的拉丝不锈钢边（和图1同一部电梯），电梯门已经完全打开，门外是明亮的现代公司前台大厅，白墙、绿植、落地窗的晨光。门外正中站着四个穿职业装的年轻同事（两男两女，原创普通人长相，面带热情笑容），中间两人一起双手举着一块横向的空白白色硬纸牌（牌子上什么都没写，纯白，正对镜头，在画面正中，宽度约占画面四分之一），另外两人在鼓掌，其中一人拿着一小束花。画面左下前景是图1左边那个女生的背影和肩膀（深棕色长卷发、米白色衬衫），抱着纸箱，略虚化。主体（白牌子和同事）集中在画面中间，四周留出门框和大厅背景。纸牌上不要有任何字，整张画面没有任何文字、标志。",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   },
+   "edit": "裁掉底部约 11.5%（生成服务自带的右下角水印条），只拷像素去元数据"
+  },
+  {
+   "file": "assets/k_frozen.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/k_wide.jpg"
+   ],
+   "prompt": "国产都市电视剧剧照，照片级写实，35mm 电影镜头，带一点喜剧感。和图1是同一部电梯、同一个机位（从电梯门外平视拍向轿厢里面），电梯门完全打开，门框是拉丝不锈钢。轿厢里只剩图1右边的男生一个人（脸、发型、深灰色西装、米白色圆领内搭、外带咖啡杯完全照图1），左边的女生已经离开了。他站在轿厢正中，中景到膝盖以上，整个人僵住了：身体笔直，眼睛睁大，嘴巴微微张开，表情尴尬又震惊，咖啡杯停在胸前。人物在画面正中，四周留出门框和轿厢墙面。没有任何文字、标志、楼层数字，画面里只有这一个人。",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "剧照 AI 生成",
+   "prep": {
+    "max": 1920,
+    "q": 90
+   },
+   "edit": "裁掉底部约 11.5%（生成服务自带的右下角水印条），只拷像素去元数据"
+  },
+  {
+   "file": "assets/v_wide.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/k_wide.jpg",
+   "params": {
+    "aspectRatio": "16:9",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prompt": "国产都市电视剧实拍镜头，承接首帧画面，人物长相、服装、电梯场景完全保持首帧一致。早上的写字楼电梯在缓缓上升，顶灯轻微闪动。左边抱纸箱的女生平静地看着前方，轻轻调整一下抱箱子的手。右边拿咖啡的男生先偷偷瞄了一眼她怀里的纸箱和绿萝，迅速收回目光看向前方，抿了抿嘴，又忍不住再瞄一眼，眉头微皱、面露同情。两人都不说话。镜头固定机位非常缓慢地推近，35mm 电影质感，只有电梯运行的低沉嗡嗡声，无对白、无音乐、无文字、无字幕、无水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "镜头 AI 生成",
+   "prep": {
+    "w": 1248,
+    "crf": 17
+   }
+  },
+  {
+   "file": "assets/v_man.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/k_man.jpg",
+   "params": {
+    "aspectRatio": "16:9",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prompt": "国产都市电视剧实拍镜头，承接首帧画面，男生长相、发型、深灰色西装完全保持首帧一致。电梯里，他看着画面外左边的女生，先犹豫地吸一口气，然后用温和、小心翼翼、带着安慰语气的年轻男声普通话轻声说：“别难过，下一家会更好。”说完微微点头，露出鼓励的浅笑。咬字清晰，口型与声音严格同步，只有他一个人说话。镜头固定中近景，极缓慢推近，35mm 电影质感浅景深，背景只有轻微电梯嗡嗡声，无音乐、无文字、无字幕、无水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白镜头 AI 生成",
+   "prep": {
+    "w": 1248,
+    "crf": 17
+   }
+  },
+  {
+   "file": "assets/v_woman.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/k_woman.jpg",
+   "params": {
+    "aspectRatio": "16:9",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prompt": "国产都市电视剧实拍镜头，承接首帧画面，女生长相、深棕色长卷发、米白色衬衫完全保持首帧一致。电梯里，她看着画面外右边的男生，先愣了一下，眨了两下眼睛，有点没反应过来，然后礼貌又略带困惑地微笑，用清晰温和的年轻女声普通话说：“我今天第一天上班。”咬字清晰，口型与声音严格同步，只有她一个人说话。镜头固定中近景，极缓慢推近，35mm 电影质感浅景深，背景只有轻微电梯嗡嗡声，无音乐、无文字、无字幕、无水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白镜头 AI 生成",
+   "prep": {
+    "w": 1248,
+    "crf": 17
+   }
+  },
+  {
+   "file": "assets/line_man.mp3",
+   "kind": "原声",
+   "of": "assets/v_man.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "男生对白原声：“别难过，下一家会更好。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 6.6,
+   "prep": {
+    "ss": 0.5,
+    "t": 4.0
+   }
+  },
+  {
+   "file": "assets/line_woman.mp3",
+   "kind": "原声",
+   "of": "assets/v_woman.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "女生对白原声：“我今天第一天上班。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 10.4,
+   "prep": {
+    "ss": 0.3,
+    "t": 4.3
+   }
+  },
+  {
+   "file": "assets/bgm-33-Bossa-Nova.mp3",
+   "kind": "配乐",
+   "title": "Bossa Nova",
+   "source": "https://opengameart.org/content/bossa-nova",
+   "download": "https://opengameart.org/sites/default/files/8bit%20Bossa.mp3",
+   "license": "CC0 1.0",
+   "author": "Joth",
+   "credit": "配乐 Joth（CC0）",
+   "note": "取自音乐库/清单.json，用在 0–14.6 秒电梯里"
+  },
+  {
+   "file": "assets/bgm-11-Winning-the-Race.mp3",
+   "kind": "配乐",
+   "title": "Winning the Race",
+   "source": "https://opengameart.org/content/winning-the-race",
+   "download": "https://opengameart.org/sites/default/files/S31-Winning%20the%20Race.ogg",
+   "license": "CC0 1.0",
+   "author": "section31",
+   "credit": "配乐 section31（CC0）",
+   "note": "取自音乐库/清单.json，用在 14.8–19.6 秒开门迎接"
+  },
+  {
+   "file": "assets/sfx-22-Interface-Sounds-drop-004-ogg.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "note": "取自音乐库/清单.json，用在 19.6 秒切到男生僵住"
+  },
+  {
+   "file": "assets/sfx-20-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "note": "取自音乐库/清单.json，用在 4.4 秒切特写、21.6 秒关门"
+  },
+  {
+   "file": "assets/v_frozen.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "ref": "assets/k_frozen.jpg",
+   "params": {
+    "aspectRatio": "16:9",
+    "duration": 5,
+    "resolution": "720p"
+   },
+   "prep": {
+    "w": 1248,
+    "crf": 17
+   },
+   "prompt": "国产都市喜剧电视剧实拍镜头，承接首帧画面，男生的长相、黑色短发、深灰色西装、米白色圆领内搭、右手拿着的外带咖啡杯完全保持首帧一致，咖啡杯一直拿在胸前不放下。摄像机完全固定不动，不推不摇，电梯门框和轿厢墙面位置始终不变。表演分三步：第0到1秒，他整个人愣住，一动不动，只有轻微呼吸；第1到2.5秒，眼睛慢慢越睁越大，眉毛一点点抬起，嘴微微张着，意识到自己说错话了；第2.5到5秒，嘴角僵硬地往上扯，挤出一个非常尴尬、勉强的假笑，肩膀微微缩了一下，眼神有点慌，笑容僵在脸上。全程不说话，没有对白，只有轻微电梯嗡嗡声，35mm 电影质感，无音乐、无文字、无字幕、无水印。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "镜头 AI 生成"
+  }
+ ],
+ "code_made": {
+  "what": "标题、字幕、牌子上的「欢迎新总监」、电梯门、彩纸由代码画；电梯嗡声、叮声、掌声、关门声由 synth.py 合成；剧情、角色、台词为本样片自编",
+  "source": "本样片自编",
+  "license": "MIT（本仓库编写的虚构数据）"
+ }
+}

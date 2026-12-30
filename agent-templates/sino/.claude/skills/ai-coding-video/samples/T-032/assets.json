@@ -1,0 +1,75 @@
+{
+ "items": [
+  {
+   "file": "assets/metrics_v1.csv",
+   "kind": "数据",
+   "title": "模拟区域季度销量数据 v1（基线版本，千件）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库构造的模拟测试数据集，仅供教学演示）",
+   "author": "AI Coding Video",
+   "credit": "数据 模拟区域销量 v1/v2"
+  },
+  {
+   "file": "assets/metrics_v2.csv",
+   "kind": "数据",
+   "title": "模拟区域季度销量数据 v2（仅修订华东 Q3 单格为 465）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库构造的模拟测试数据集，仅供教学演示）",
+   "author": "AI Coding Video",
+   "credit": "数据 修订复验集 v2"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_News_Anchor",
+   "text": "四张图表由同一份模拟数据表联动算出，统计口径写明缺失值不插值。将华东三季度从三百二十改为四百六十五，总量与榜首立即重算刷新。",
+   "params": {
+    "speed": 1.15
+   },
+   "at": 0.35,
+   "show": {
+    "三百二十": "320",
+    "四百六十五": "465"
+   },
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 12.382,
+   "lines": [
+    {
+     "t0": 0.037,
+     "t1": 3.042,
+     "text": "四张图表由同一份模拟数据表联动算出"
+    },
+    {
+     "t0": 3.042,
+     "t1": 5.825,
+     "text": "统计口径写明缺失值不插值"
+    },
+    {
+     "t0": 5.825,
+     "t1": 9.424,
+     "text": "将华东三季度从 320 改为 465"
+    },
+    {
+     "t0": 9.424,
+     "t1": 11.984,
+     "text": "总量与榜首立即重算刷新"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Progress",
+   "source": "https://opengameart.org/content/progress",
+   "download": "https://opengameart.org/sites/default/files/Progress.mp3",
+   "license": "CC0 1.0",
+   "author": "josepharaoh99",
+   "credit": "配乐 josepharaoh99（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

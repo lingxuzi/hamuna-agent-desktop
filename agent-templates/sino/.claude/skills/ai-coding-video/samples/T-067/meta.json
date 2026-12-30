@@ -1,0 +1,6 @@
+{
+  "en_name": "Three characters act out a new product",
+  "en_how": "Three potted plants on a windowsill play out a short scene about a fictional self-watering pot: a bean sprout asks, a bespectacled monstera answers, a cactus finds fault and says aloud who should not use it. All drawn in Canvas 2D; mouths follow the three synthesized voices, eyes follow whoever is speaking, and a flip pad beside them draws each point as it is said.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"],
+  "extended": true
+}

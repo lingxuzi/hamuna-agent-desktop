@@ -1,0 +1,9 @@
+{
+  "en_name": "Dark tech keynote",
+  "en_how": "A soft sweep crosses the original Render Queue window. Seven violet bars rise on separate notes before the large gradient figure counts up to 10× and holds alongside the caption.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "en_name": "Exam prep app promo as a multiple-choice question",
+  "en_how": "The promo is staged as one multiple-choice question: each option circle expands into a colour-blocked chapter where official App Store screenshots are cropped into tilting phones and lifted cards, with taps, mode switches and a report ring redrawn in code on top. All four options get ticked, then collapse into the app icon and a search bar. Timing follows the synthesized narration.",
+  "extended": true,
+  "tech": ["HTML/CSS", "SVG", "Playwright", "ffmpeg"]
+}

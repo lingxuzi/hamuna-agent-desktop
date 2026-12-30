@@ -1,0 +1,12 @@
+{
+  "en_name": "Cyberpunk neon megacity",
+  "en_how": "A rainy canyon street is generated in code: window grids, seams and grime are computed in the facade shader, walls carry signs, air-conditioners and balconies, a lit train crosses the viaduct and a holographic koi swims between towers. The wet road mirrors the whole street and smears it into vertical streaks. Three shots: aerial descent, low car follow, and a crowd of umbrellas tilting up to the koi.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

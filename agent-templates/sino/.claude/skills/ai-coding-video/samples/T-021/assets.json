@@ -1,0 +1,46 @@
+{
+ "items": [
+  {
+   "file": "assets/orbit.mp4",
+   "kind": "录像",
+   "title": "CC0 大理石半身像（Marble Bust 01）的 Blender 环绕渲染镜头（1280×720，30fps，无声）",
+   "source": "https://polyhaven.com/a/marble_bust_01",
+   "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/marble_bust_01/marble_bust_01_1k.gltf",
+   "license": "CC0 1.0",
+   "author": "Rico Cilliers / Poly Haven（由本仓库 reconstruct.py 渲染）",
+   "credit": "三维模型 Poly Haven（CC0）"
+  },
+  {
+   "file": "assets/cameras.json",
+   "kind": "数据",
+   "title": "环绕镜头 240 帧的相机位姿与空间锚点（由 reconstruct.py 导出）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-021",
+   "license": "MIT（本仓库由 reconstruct.py 生成）",
+   "author": "AI-Coding-Video",
+   "credit": "相机位姿由本仓库脚本生成"
+  },
+  {
+   "file": "assets/cloud.bin",
+   "kind": "数据",
+   "title": "彩色点云（约 90 万点，由 dense.py 从 orbit.mp4 逐帧双目匹配重建）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-021",
+   "license": "CC0 1.0（基于 CC0 模型重建）",
+   "author": "AI-Coding-Video",
+   "credit": "点云由本仓库 dense.py 重建"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Progress",
+   "source": "https://opengameart.org/content/progress",
+   "download": "https://opengameart.org/sites/default/files/Progress.mp3",
+   "license": "CC0 1.0",
+   "author": "josepharaoh99",
+   "credit": "配乐 josepharaoh99（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

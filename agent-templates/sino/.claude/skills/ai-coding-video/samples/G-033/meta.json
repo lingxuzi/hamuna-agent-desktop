@@ -1,0 +1,5 @@
+{
+  "en_name": "Two-person realistic short drama",
+  "en_how": "Two-character realistic short drama anchored by original character reference portraits and a sunrise continuity still: three 5-second native audio-video clips (shot-reverse-shot in a rainy late-night glass meeting room plus a sunrise two-shot dialogue) play 1:1 with their own generated lip-synced speech audio, framed in 2.39:1 cinema letterbox with subtle rain ambience.",
+  "tech": ["HTML/CSS", "Canvas 2D", "Playwright", "ffmpeg"]
+}

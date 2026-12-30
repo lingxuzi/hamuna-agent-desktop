@@ -1,0 +1,10 @@
+{
+  "en_name": "Lifestyle talking head with B-roll",
+  "en_how": "20-second lifestyle knowledge talking-head video ('The 92°C Pour-Over Coffee Rule') pairing two seamlessly last-frame-chained 1080p native lip-synced A-roll clips with three macro B-roll shots, demonstrating semantic cue-driven B-roll matching, four distinct A/B-roll switching patterns (full-screen L-cut cutaway, rounded speaker PiP over macro B-roll, 1:1 split-screen comparison, and smooth return to full A-roll), animated parameter callouts, and kinetic word-by-word dynamic subtitles across 16:9 and 9:16.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

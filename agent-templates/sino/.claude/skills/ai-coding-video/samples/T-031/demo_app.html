@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PulseBoard 2.4</title>
+<!-- 演示页：真实可点的本地小应用，录屏用。动画全走 requestAnimationFrame，逐帧录制时由虚拟时钟推进 -->
+<style>
+@font-face{font-family:UI;src:local("Noto Sans SC")}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#201A33;--sub:#77708C;--line:#ECE8F4;--vio:#6B3DF0;--vio2:#EFE9FF;--hot:#F0533A;--hot2:#FFECE7;--ok:#17A673}
+body{font-family:"Noto Sans SC",sans-serif;background:#fff;color:var(--ink);height:100vh;overflow:hidden;font-variant-numeric:tabular-nums}
+.app{height:100vh;display:grid;grid-template-columns:212px 1fr;grid-template-rows:68px 1fr}
+header{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--vio);display:grid;place-items:center}.logo svg{width:22px}
+header b{font-size:21px;font-weight:900}header i{font-style:normal;font-size:15px;font-weight:700;color:var(--vio);background:var(--vio2);padding:3px 11px;border-radius:99px}
+nav{border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:6px}
+.tab-btn{border:0;background:none;font:700 17px "Noto Sans SC";color:var(--sub);text-align:left;padding:13px 16px;border-radius:12px}
+.tab-btn.on{background:var(--vio);color:#fff}
+main{padding:24px 30px;position:relative}
+.view{display:none}.view.on{display:block}
+h2{font-size:27px;font-weight:900}
+.row{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+button.act{border:0;border-radius:13px;font:900 18px "Noto Sans SC";padding:13px 26px;background:var(--vio);color:#fff}
+button.act.ghost{background:#F1EEF7;color:#A9A2BC}button.act.down{background:#4F27C4}
+.btns{display:flex;gap:12px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:18px}
+.card{border:1px solid var(--line);border-radius:16px;padding:18px 20px}.card span{font-size:15px;color:var(--sub);font-weight:700}.card strong{display:block;font-size:34px;font-weight:900;margin-top:4px}
+.chart{border:1px solid var(--line);border-radius:16px;padding:14px 18px;height:330px}
+.scan{border:1px solid var(--line);border-radius:16px;padding:14px 22px;margin-bottom:16px;display:flex;align-items:center;gap:22px}
+.scan .n{font-size:32px;font-weight:900;min-width:138px}.scan .n small{font-size:16px;color:var(--sub);margin-left:6px}
+.bar{flex:1;height:12px;border-radius:9px;background:#F1EEF7;overflow:hidden}.bar u{display:block;height:100%;width:0;background:var(--vio);border-radius:9px}
+.nodes{display:flex;flex-direction:column;gap:9px}
+.node{display:grid;grid-template-columns:190px 1fr 110px;align-items:center;gap:18px;border:1px solid var(--line);border-radius:14px;padding:0 20px;height:64px}
+.node b{font-size:18px}.node .t{height:14px;border-radius:9px;background:#F5F2FA}.node .t u{display:block;height:100%;width:0;border-radius:9px;background:#C9BAF8}
+.node .v{font-size:23px;font-weight:900;text-align:right}.node .v small{font-size:14px;color:var(--sub);margin-left:3px}
+.node.hot{border-color:var(--hot);background:var(--hot2)}.node.hot .t{background:#FBD5CC}.node.hot .t u{background:var(--hot)}.node.hot .v,.node.hot b,.node.hot .v small{color:var(--hot)}
+.toast{position:absolute;right:30px;bottom:24px;background:var(--ink);color:#fff;border-radius:16px;padding:16px 24px;display:flex;gap:14px;align-items:center;font-size:18px;font-weight:700;opacity:0}
+.toast em{width:28px;height:28px;border-radius:50%;background:var(--ok);display:grid;place-items:center;font-style:normal;font-size:17px}
+@media(max-width:600px){
+ .app{grid-template-columns:1fr;grid-template-rows:58px 1fr 62px}header{grid-column:1;padding:0 18px;gap:10px}header b{font-size:19px}
+ nav{grid-row:3;flex-direction:row;border-right:0;border-top:1px solid var(--line);padding:8px 14px}.tab-btn{flex:1;text-align:center;padding:10px}
+ main{grid-row:2;padding:16px 16px}h2{font-size:24px}.cards{grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.card{padding:12px 14px}.card strong{font-size:27px}.card:nth-child(3){display:none}.chart{height:330px;padding:8px}
+ .view .row{display:block;margin-bottom:12px}.btns{margin-top:12px;gap:10px}.btns .act{flex:1;padding:13px 0;font-size:17px}
+ .scan{padding:10px 16px;gap:14px;margin-bottom:10px}.scan .n{font-size:26px;min-width:100px}.scan .n small{display:none}
+ .nodes{gap:8px}.node{grid-template-columns:1fr 92px;height:62px;padding:0 16px;gap:0 10px;align-content:center}.node b{font-size:17px}.node .t{grid-row:2;height:8px}.node .v{grid-row:1/3;grid-column:2;font-size:24px}
+ .toast{left:16px;right:16px;bottom:14px;font-size:16px;padding:14px 18px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+ <header><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h4l3-8 5 14 3-6h5"/></svg></div><b>PulseBoard</b><i>2.4</i></header>
+ <nav><button class="tab-btn on" data-tab="home">总览</button><button class="tab-btn" data-tab="latency">延迟诊断</button></nav>
+ <main>
+  <section class="view on" id="home">
+   <div class="row"><h2>今日总览</h2></div>
+   <div class="cards"><div class="card"><span>日志</span><strong>24,800</strong></div><div class="card"><span>节点</span><strong>5</strong></div><div class="card"><span>阈值</span><strong>120 ms</strong></div></div>
+   <div class="chart"><svg id="spark" width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 900 300"></svg></div>
+  </section>
+  <section class="view" id="latency">
+   <div class="row"><h2>延迟诊断</h2><div class="btns"><button class="act" id="btn-run-diag">开始巡检</button><button class="act ghost" id="btn-export">导出快照</button></div></div>
+   <div class="scan"><div class="n"><span id="cnt">0</span><small>条</small></div><div class="bar"><u id="pb"></u></div></div>
+   <div class="nodes" id="nodes"></div>
+   <div class="toast" id="toast"><em>✓</em>诊断快照已导出</div>
+  </section>
+ </main>
+</div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],ease=k=>1-Math.pow(1-k,3);
+const anim=(ms,fn,end)=>{const t0=performance.now(),step=()=>{const k=Math.min(1,(performance.now()-t0)/ms);fn(k);k<1?requestAnimationFrame(step):end&&end()};requestAnimationFrame(step)};
+// 离线样本：每个节点的 P95（毫秒）
+const N=[['api-gw-01',38],['auth-02',44],['report-agg-03',142],['search-01',61],['cache-02',12]];
+$('#nodes').innerHTML=N.map(n=>`<div class="node" id="n-${n[0]}"><b>${n[0]}</b><div class="t"><u></u></div><div class="v">–</div></div>`).join('');
+let sp='';for(let i=0;i<=60;i++){const y=205-60*Math.sin(i/7)-28*Math.sin(i/2.3)-(i>38&&i<46?70*Math.sin((i-38)/8*Math.PI):0);sp+=(i?'L':'M')+(i*15)+' '+y.toFixed(1)}
+$('#spark').innerHTML=`<path d="${sp}L900 300L0 300Z" fill="#EFE9FF"/><path d="${sp}" fill="none" stroke="#6B3DF0" stroke-width="5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+$$('.tab-btn').forEach(b=>b.onclick=()=>{$$('.tab-btn').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.tab));const v=$('#'+b.dataset.tab);anim(280,k=>{v.style.opacity=ease(k);v.style.transform=k<1?`translateY(${(1-ease(k))*18}px)`:''})});
+$$('.act').forEach(b=>{b.onmousedown=()=>b.classList.add('down');onmouseup=()=>$$('.act').forEach(x=>x.classList.remove('down'))});
+$('#btn-run-diag').onclick=()=>{
+  $('#btn-run-diag').textContent='巡检中';
+  anim(3300,k=>{$('#cnt').textContent=Math.round(24800*k).toLocaleString('en-US');$('#pb').style.width=k*100+'%';
+    N.forEach((n,i)=>{const q=Math.max(0,Math.min(1,(k-i*.12)/.45)),v=Math.min(n[1],150)*ease(q);const e=$('#n-'+n[0]);e.querySelector('u').style.width=v/150*100+'%';e.querySelector('.v').innerHTML=q?Math.round(v)+'<small>ms</small>':'–'})},
+   ()=>{$('#btn-run-diag').textContent='巡检完成';$('#n-report-agg-03').classList.add('hot');$('#btn-run-diag').classList.add('ghost');$('#btn-export').classList.remove('ghost')});
+};
+$('#btn-export').onclick=()=>{ if($('#btn-export').classList.contains('ghost'))return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(N.map(([node,p95])=>({node,p95})),null,1)],{type:'application/json'}));a.download='pulse-diag.json';a.click();
+  const t=$('#toast');anim(320,k=>{t.style.opacity=ease(k);t.style.transform=`translateY(${(1-ease(k))*24}px)`})};
+</script>
+</body>
+</html>

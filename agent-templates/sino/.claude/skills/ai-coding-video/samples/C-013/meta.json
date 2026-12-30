@@ -1,0 +1,10 @@
+{
+  "en_name": "Shadow puppetry",
+  "en_how": "An articulated shadow puppet follows a butterfly across a backlit cloth stage. Shoulder and elbow rotations drive the fan while a second control rod guides the trailing sleeve. Close-ups reveal cutout floral patterns before the final pose.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

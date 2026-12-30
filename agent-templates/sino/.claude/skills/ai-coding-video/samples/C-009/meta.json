@@ -1,0 +1,9 @@
+{
+  "en_name": "Whiteboard explainer",
+  "en_how": "A floating marker traces four illustrated steps, arranged in a row for landscape and a winding path for portrait. The camera pulls back for the final second to show how 30 frames per second add up to 150 frames.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

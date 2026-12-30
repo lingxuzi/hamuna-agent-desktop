@@ -1,0 +1,10 @@
+{
+  "en_name": "PDF and slide deck course to video",
+  "en_how": "A three-step close reading of NASA's Apollo 11 Mission Report on white graph paper. The original page sits on one side with highlighter strokes on the exact rows; on the other, those numbers fly over and become a timeline with five alarms, same-scale propellant bars and a seconds-remaining gauge, ending in three recap cards.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

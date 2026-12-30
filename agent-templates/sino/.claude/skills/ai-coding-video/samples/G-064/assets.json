@@ -1,0 +1,207 @@
+{
+ "items": [
+  {
+   "file": "assets/sit.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/7596b13099/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：正面坐着"
+  },
+  {
+   "file": "assets/side.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/9496b21975/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：侧面"
+  },
+  {
+   "file": "assets/sofa.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/9166b2196f/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：躺在沙发上"
+  },
+  {
+   "file": "assets/back.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/3766b204f3/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：背影"
+  },
+  {
+   "file": "assets/arena.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/sit.jpg",
+    "assets/sofa.jpg",
+    "assets/back.jpg"
+   ],
+   "params": {
+    "aspectRatio": "4:3"
+   },
+   "prompt": "Photorealistic sports broadcast photograph. The cat is EXACTLY the same real cat as in the reference photos; image 1 gives its pose, face and expression, images 2 and 3 show its other markings. Keep identical markings: white cat, two separate orange-ginger patches on top of the head (one around each ear, reaching down to the eyes) divided by a clean white blaze that runs down to a pink nose, white cheeks and muzzle, pure white chest and body, one orange patch on the outer side of one front leg, one small orange patch on the back near the shoulder, orange ringed tail, grey-green eyes, short fur, slim adult body. The cat sits upright facing the camera exactly as in image 1, chin slightly raised, haughty serious look, front paws together, orange ringed tail lying on the ground to the right. It sits on a big flat thick soft grey-blue gym landing mat placed on a brick-red running track with crisp white lane lines leading to the background, in a huge athletics stadium in the evening, bright floodlights, softly blurred crowd far away as tiny unrecognisable bokeh dots, no visible people or faces. Low camera at cat eye level, the whole cat visible including paws, tail and ears. The cat is horizontally centred, its height is about 55% of the picture height, large empty space on both sides and above, the mat extends wide left and right beyond the cat with room for it to lie down sideways. Warm rim light, realistic fur, sharp cat, shallow depth of field, 50mm. No text, no letters, no numbers, no logos, no watermark, no collar, no clothing.",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "裁掉底部和左右各一条（取景收紧，画面里不留角标），重新存成 4:3；代码把侧腰多出来的一块橘斑、前腿下方的小斑改回白毛，和照片一致"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentle_Youth",
+   "params": {
+    "speed": 1.2,
+    "emotion": "happy"
+   },
+   "text": "总决赛！三号选手，年糕！各就位！预备！躺下了！它躺下了！零点八秒，新纪录！三位评委，全给十分！等等，评委怎么也是它？冠军，年糕！亚军，是正躺着看手机的你！",
+   "show": {
+    "零点八": "0.8",
+    "十分": "10 分"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "dur": 14.916,
+   "edit": "「它躺下了！」一句没用；其余按实际停顿切句，时刻见 sound.py"
+  },
+  {
+   "file": "assets/flop.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0-mini",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "ref": "assets/arena.jpg",
+   "params": {
+    "aspectRatio": "4:3",
+    "duration": 4,
+    "resolution": "720p"
+   },
+   "prep": {
+    "w": 1112,
+    "crf": 16
+   },
+   "prompt": "Locked-off static camera, no zoom, no cut, one continuous real-time shot, photorealistic. The white and orange cat sits perfectly upright and motionless for half a second, eyes open, haughty serious face. Then with zero effort and total calm it tips over sideways toward the left of the picture, all at once like a felled log, front legs still straight, and flops softly onto its side on the thick soft mat, which dents and bounces a little. It ends lying stretched out on its side with its pure white belly toward the camera, head resting on the mat, face toward the camera, legs relaxed, eyes half closed, bored and completely relaxed, and stays lying there. Comfortable and voluntary, like a sleepy pet cat lying down. The coat is almost entirely WHITE: the back, flank, hip, belly and hind legs are plain clean white fur with no patches at all. Orange appears only in these places: two patches on top of the head divided by a white blaze, one patch on one front leg, one small patch at the nape beside the shoulder, and the ringed tail. No new spots appear when it lies down. Pink nose. Normal cat anatomy, four legs, one tail. Stadium background stays the same. No people walking in, no text, no logo.",
+   "edit": "躺下后背部中间多出一块橘斑，照片里没有；用代码逐帧改回白毛，只留靠肩处那一小块"
+  },
+  {
+   "file": "assets/champ.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0-mini",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "ref": "assets/sofa.jpg",
+   "params": {
+    "aspectRatio": "3:4",
+    "duration": 4,
+    "resolution": "720p"
+   },
+   "prep": {
+    "w": 1080,
+    "crf": 19
+   },
+   "prompt": "Locked-off static camera, no zoom, no cut, photorealistic home phone video, one continuous shot. The white and orange cat lies on its side on the grey sofa, sleepy. One ear flicks, then it slowly opens its grey-green eyes wider and looks straight into the camera with a cold, unimpressed, superior stare, holds the stare, then gives one very slow contemptuous blink and lets its eyes sink half closed again. The head stays resting on the sofa, breathing visible in the belly. Markings stay exactly the same: two orange patches on the head divided by a white blaze, pink nose, white body, orange patch on the front leg. Natural cat anatomy. Background unchanged. No people, no hands, no text, no logo."
+  },
+  {
+   "file": "assets/bgm-tense.mp3",
+   "kind": "配乐",
+   "title": "Cinematic percussion loop",
+   "source": "https://opengameart.org/content/cinematic-percussion-loop",
+   "download": "https://opengameart.org/sites/default/files/Cinematic%20percussion%20loop%202.wav",
+   "license": "CC0 1.0",
+   "author": "Marwan Antonios",
+   "credit": "鼓乐 Marwan Antonios（CC0）"
+  },
+  {
+   "file": "assets/bgm-rag.mp3",
+   "kind": "配乐",
+   "title": "Ragtime! Jazz",
+   "source": "https://opengameart.org/content/ragtime-jazz",
+   "download": "https://opengameart.org/sites/default/files/ragtime.mp3",
+   "license": "CC0 1.0",
+   "author": "Tarush Singhal",
+   "credit": "配乐 Tarush Singhal（CC0）"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/static.mp3",
+   "kind": "音效",
+   "title": "Static（ScatterNoise1）",
+   "source": "https://opengameart.org/content/static",
+   "download": "https://opengameart.org/sites/default/files/ScatterNoise1.mp3",
+   "license": "CC0 1.0",
+   "author": "xhunterko",
+   "credit": "音效 xhunterko（CC0）"
+  },
+  {
+   "file": "assets/boom.mp3",
+   "kind": "音效",
+   "title": "Muffled Distant Explosion",
+   "source": "https://opengameart.org/content/muffled-distant-explosion",
+   "download": "https://opengameart.org/sites/default/files/NenadSimic%20-%20Muffled%20Distant%20Explosion.wav",
+   "license": "CC0 1.0",
+   "author": "NenadSimic",
+   "credit": "重音 NenadSimic（CC0）"
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）"
+  },
+  {
+   "file": "assets/switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/O3-cat",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "赛事、选手号、0.80 秒、新纪录、评委打分、冠亚军均为虚构搞笑设定",
+   "title": "比赛设定（虚构）"
+  }
+ ]
+}

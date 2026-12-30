@@ -1,0 +1,11 @@
+{
+  "en_name": "MoviePy beat-synced kinetic cards",
+  "en_how": "The same four title cards retain their left accent stripe, dark dot matrix and diagonal edge. Each beat lasts 1.5 seconds, with a shared clock driving the clip counter, progress bar and percussion.",
+  "tech": [
+    "MoviePy",
+    "Pillow",
+    "NumPy",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

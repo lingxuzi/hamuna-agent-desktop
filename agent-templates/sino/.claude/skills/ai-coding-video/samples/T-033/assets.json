@@ -1,0 +1,108 @@
+{
+ "items": [
+  {
+   "file": "assets/laptop_34.png",
+   "kind": "照片",
+   "title": "轻薄金属笔记本 3/4 视角去底道具图（切自维护者自有四视图道具图 100302_01）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "维护者自有原创无标道具图，随本仓库按 MIT 发布",
+   "author": "AI Coding Video",
+   "credit": "道具图 维护者自有",
+   "edit": "从资产库 prop/laptop 四视图裁出左上 3/4 视角，放大两倍后去掉白底和元数据"
+  },
+  {
+   "file": "assets/laptop_macro.jpg",
+   "kind": "照片",
+   "title": "轻薄金属笔记本键盘转轴微距图（切自 100302_01）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "维护者自有原创无标道具图，随本仓库按 MIT 发布",
+   "author": "AI Coding Video",
+   "edit": "裁出右下微距细节并去元数据"
+  },
+  {
+   "file": "assets/tablet_front.png",
+   "kind": "照片",
+   "title": "深灰平板电脑与手写笔正面去底图（切自维护者自有四视图道具图 100302_06）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "维护者自有原创无标道具图，随本仓库按 MIT 发布",
+   "author": "AI Coding Video",
+   "edit": "裁出左上正面与手写笔并去除纯白底色、去元数据"
+  },
+  {
+   "file": "assets/tablet_macro.jpg",
+   "kind": "照片",
+   "title": "深灰平板镜头与手写笔尖微距图（切自 100302_06）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "维护者自有原创无标道具图，随本仓库按 MIT 发布",
+   "author": "AI Coding Video",
+   "edit": "裁出右下微距细节并去元数据"
+  },
+  {
+   "file": "assets/compare_specs.csv",
+   "kind": "数据",
+   "title": "轻薄本与平板的对比参数（本仓库构造的模拟数据，不是测量结果）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库构造的客观维度演示数据集）",
+   "author": "AI Coding Video",
+   "credit": "参数 模拟数据"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "male-qn-jingying-jingpin",
+   "text": "移动办公选轻薄本还是平板加手写笔？同条件对比厚度五点三毫米对十一点三毫米。轻薄本强在多窗口与续航，平板胜在便携与手绘批注，按场景不盲选。",
+   "params": {
+    "speed": 1.18
+   },
+   "at": 0.35,
+   "show": {
+    "五点三毫米": "5.3 mm",
+    "十一点三毫米": "11.3 mm"
+   },
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 12.878,
+   "lines": [
+    {
+     "t0": 0.036,
+     "t1": 3.146,
+     "text": "移动办公选轻薄本还是平板加手写笔？"
+    },
+    {
+     "t0": 3.146,
+     "t1": 6.436,
+     "text": "同条件对比厚度 5.3 mm 对 11.3 mm"
+    },
+    {
+     "t0": 6.436,
+     "t1": 8.823,
+     "text": "轻薄本强在多窗口与续航"
+    },
+    {
+     "t0": 8.823,
+     "t1": 11.064,
+     "text": "平板胜在便携与手绘批注"
+    },
+    {
+     "t0": 11.064,
+     "t1": 12.511,
+     "text": "按场景不盲选"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Menu Music",
+   "source": "https://opengameart.org/content/menu-music",
+   "download": "https://opengameart.org/sites/default/files/awesomeness.wav",
+   "license": "CC0 1.0",
+   "author": "mrpoly",
+   "credit": "配乐 mrpoly（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

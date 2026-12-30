@@ -189,6 +189,7 @@ import {
   appendOmittedImageNote,
   classifyToolAttachmentPresentation,
   extractToolResultRenderParts,
+  resolveToolResultContentForHistory,
   type ExtractedToolResultAttachment,
 } from './utils/tool-result-attachments';
 import type { ToolAttachment } from '../shared/types/tool-attachment';
@@ -13141,16 +13142,16 @@ async function startStreamingSession(preWarm = false): Promise<void> {
               // below; the remaining text has every base64-ish payload redacted to
               // `[N bytes omitted]`. Session JSONL / SSE only ever carry path refs —
               // the SDK's own transcript (what the model sees) is untouched.
-              const renderParts = extractToolResultRenderParts(toolResultBlock.content);
+              const extractedParts = extractToolResultRenderParts(toolResultBlock.content);
 
-              // For WebSearch/WebFetch, prefer structured tool_use_result data if available
-              // This contains query, results array with titles/urls, etc.
-              // Otherwise use renderParts.text: passes plain strings / JSON through
-              // verbatim, joins non-image blocks, and (finding 2) yields '' for a bare
-              // data-URL string whose bytes were extracted — so base64 never persists.
-              const contentStr = (toolUseResultData && typeof toolUseResultData === 'object')
-                ? JSON.stringify(toolUseResultData)
-                : renderParts.text;
+              // For WebSearch/WebFetch/Bash/Read-text, prefer structured tool_use_result
+              // data (query, results, stdout, file content) — the renderer unwraps it.
+              // Read-on-image is the exception: its tool_use_result repeats the image
+              // bytes already extracted into a disk attachment, so the helper keeps
+              // the base64 out of `tool.result` (see its doc comment).
+              const resolved = resolveToolResultContentForHistory(toolUseResultData, extractedParts);
+              const renderParts = resolved.parts;
+              const contentStr = resolved.content;
 
               const parentToolUseId =
                 childToolToParent.get(toolResultBlock.tool_use_id) ?? sdkMessage.parent_tool_use_id;

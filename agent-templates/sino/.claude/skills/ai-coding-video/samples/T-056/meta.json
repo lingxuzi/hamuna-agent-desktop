@@ -1,0 +1,5 @@
+{
+  "en_name": "Walking up to Canton Tower",
+  "en_how": "Five phone photos become one continuous approach to the tower: only cropping, grading and layering, never upscaled. The tower is cut out so clouds drift and lettering walks out behind it, and shots are joined by a passing tree, a tower-shaped window and a match cut that keeps the tower still while its surroundings change.",
+  "tech": ["Canvas 2D", "WebGL2", "GLSL", "Pillow", "NumPy", "SciPy", "Playwright", "ffmpeg"]
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Impasto oil painting",
+  "en_how": "The same sky and field emerge in broad colour passes, followed by the cypress and sun. Each impasto stroke builds a shadow, body colour and a narrow ridge of light.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Live code execution & debugging",
+  "en_how": "An editor and terminal replay a Python ZeroDivisionError, a two-line guard and four passing tests. Order totals, quantities and return values come from the example cases and captured logs.",
+  "tech": [
+    "HTML/CSS",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

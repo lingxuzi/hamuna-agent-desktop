@@ -1,0 +1,105 @@
+{
+ "items": [
+  {
+   "file": "assets/voyager_updates.json",
+   "kind": "数据",
+   "title": "旅行者一号从 2023 年 11 月到 2024 年 6 月的故障与修复进展",
+   "source": "https://www.jpl.nasa.gov/news/nasas-voyager-1-resumes-sending-engineering-updates-to-earth/",
+   "license": "公共领域（NASA JPL 公开新闻通稿事实整理）",
+   "author": "NASA JPL",
+   "credit": "事实依据 NASA JPL（Public Domain）",
+   "sources": [
+    "https://science.nasa.gov/blogs/voyager/2024/03/15/nasa-engineers-make-progress-toward-understanding-voyager-1-issue/",
+    "https://science.nasa.gov/blogs/voyager/2024/04/04/engineers-pinpoint-cause-of-voyager-1-issue-are-working-on-solution/",
+    "https://www.jpl.nasa.gov/news/nasas-voyager-1-resumes-sending-engineering-updates-to-earth/",
+    "https://www.jpl.nasa.gov/news/voyager-1-returning-science-data-from-all-four-instruments/"
+   ]
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_News_Anchor",
+   "text": "新闻报道出错或进展变化怎么办？初报记录旅行者一号遥测乱码；待官方确认芯片修复后，盖上更新印章保留旧记录并同步更正事实，让追踪全程可查。",
+   "params": {
+    "speed": 1.2
+   },
+   "at": 0,
+   "dur": 12.513,
+   "lines": [
+    {
+     "t0": 0.1,
+     "t1": 2.73,
+     "text": "初报记录旅行者一号遥测乱码"
+    },
+    {
+     "t0": 14.5,
+     "t1": 15.58,
+     "text": "盖上更新印章"
+    },
+    {
+     "t0": 15.61,
+     "t1": 17.93,
+     "text": "保留旧记录并同步更正事实"
+    },
+    {
+     "t0": 18.08,
+     "t1": 19.72,
+     "text": "让追踪全程可查"
+    }
+   ],
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "use": "edit",
+   "cuts": [
+    [
+     2.43,
+     2.75,
+     0
+    ],
+    [
+     7.18,
+     5.33,
+     14.48
+    ]
+   ],
+   "edit_note": "20 秒版保留故障初报与更新记录两段原声。剪去开场设问及旧稿误称修复芯片的一句，中段使用配乐、音效和图解。cuts 为原声起点、时长、成片起点（秒）。"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Insistent: background loop",
+   "source": "https://opengameart.org/content/insistent-background-loop",
+   "download": "https://opengameart.org/sites/default/files/Insistent.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "标注提示音 Kenney（CC0）",
+   "use": "cue"
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "翻页扫风 artisticdude（CC0）",
+   "use": "cue"
+  }
+ ]
+}

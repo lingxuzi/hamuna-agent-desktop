@@ -1,0 +1,102 @@
+{
+ "items": [
+  {
+   "file": "assets/talk.mp4",
+   "kind": "录像",
+   "title": "What Are the Dangers of Going to Space（We Asked a NASA Expert 系列）",
+   "source": "https://images.nasa.gov/details/What%20Are%20the%20Dangers%20of%20Going%20to%20Space",
+   "download": "https://images-assets.nasa.gov/video/What%20Are%20the%20Dangers%20of%20Going%20to%20Space/What%20Are%20the%20Dangers%20of%20Going%20to%20Space~medium.mp4",
+   "license": "公共领域（NASA 制作，美国政府作品）",
+   "author": "NASA",
+   "credit": "口播录像 NASA（PD）",
+   "prep": {
+    "ss": 8.5,
+    "t": 20,
+    "w": 1280,
+    "crf": 25
+   }
+  },
+  {
+   "file": "assets/talk.mp3",
+   "kind": "原声",
+   "title": "NASA 专家原声（第一段：火箭发射风险）",
+   "source": "https://images.nasa.gov/details/What%20Are%20the%20Dangers%20of%20Going%20to%20Space",
+   "download": "https://images-assets.nasa.gov/video/What%20Are%20the%20Dangers%20of%20Going%20to%20Space/What%20Are%20the%20Dangers%20of%20Going%20to%20Space~medium.mp4",
+   "license": "公共领域（NASA 制作，美国政府作品）",
+   "author": "NASA",
+   "prep": {
+    "ss": 8.5,
+    "t": 20
+   },
+   "ss": 0.05,
+   "len": 7.0,
+   "at": 0.4,
+   "lines": [
+    {
+     "t0": 0,
+     "t1": 1.35,
+     "text": "说到载人航天的最大危险"
+    },
+    {
+     "t0": 1.35,
+     "t1": 4.2,
+     "text": "我脑海里第一个画面就是"
+    },
+    {
+     "t0": 4.2,
+     "t1": 7.0,
+     "text": "航天员把自己绑在一枚火箭上"
+    }
+   ],
+   "dur": 20.036
+  },
+  {
+   "file": "assets/talk.mp3",
+   "kind": "原声",
+   "ss": 14.25,
+   "len": 5.35,
+   "at": 7.6,
+   "lines": [
+    {
+     "t0": 0,
+     "t1": 2.55,
+     "text": "进入太空后，我们还必须直面宇宙辐射"
+    },
+    {
+     "t0": 2.55,
+     "t1": 5.35,
+     "text": "高能粒子从四面八方穿透而来"
+    }
+   ],
+   "source": "https://images.nasa.gov/details/What%20Are%20the%20Dangers%20of%20Going%20to%20Space",
+   "download": "https://images-assets.nasa.gov/video/What%20Are%20the%20Dangers%20of%20Going%20to%20Space/What%20Are%20the%20Dangers%20of%20Going%20to%20Space~medium.mp4",
+   "license": "公共领域（NASA 制作，美国政府作品）",
+   "author": "NASA",
+   "title": "NASA 专家原声（第二段：深空全向辐射）"
+  },
+  {
+   "file": "assets/briefing_points.json",
+   "kind": "数据",
+   "title": "与口播逐句同步的知识图解要点与总结卡片数据",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库知识图解结构数据）",
+   "author": "AI Coding Video",
+   "credit": "图解 本仓库同步编排"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Chill lofi inspired",
+   "source": "https://opengameart.org/content/chill-lofi-inspired",
+   "download": "https://opengameart.org/sites/default/files/ChillLofiR_0.mp3",
+   "license": "CC0 1.0",
+   "author": "omfgdude",
+   "credit": "配乐 omfgdude（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0,
+   "gain": 0.78
+  }
+ ]
+}

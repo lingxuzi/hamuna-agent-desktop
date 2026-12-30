@@ -1,0 +1,10 @@
+{
+  "en_name": "Memphis",
+  "en_how": "Clashing geometric blocks with thick black outlines pop in on the beat. A zigzag wipe opens a room where Memphis furniture drops in and squashes, products swap on a pedestal with a new pattern each time, and four pattern panels slam into a closing poster.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

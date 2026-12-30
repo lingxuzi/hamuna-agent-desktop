@@ -1,0 +1,58 @@
+{
+ "items": [
+  {
+   "file": "assets/drinks.csv",
+   "kind": "数据",
+   "title": "72 人喝 7 种饮料的减辣实验：饮料、结果分组、人数、打分间隔",
+   "source": "https://news.psu.edu/story/578794/2019/06/25/research/milk-best-drink-reduce-burn-chili-peppers",
+   "license": "MIT（本仓库按新闻稿的事实自己整理的表，不含原文）",
+   "author": "本仓库整理，事实出自美国宾州州立大学新闻",
+   "credit": "数据 宾州州立大学新闻（2019）",
+   "note": "感受器和诺贝尔奖的说法出自 https://www.nobelprize.org/prizes/medicine/2021/press-release/ ；两处出处都写在片尾"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "note": "取自音乐库 bgm-09-Doodle-menu-like-song.mp3；92 BPM，第 16 拍接回开头铺满全片"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "note": "取自音乐库 sfx-20-Swishes-Sound-Pack-swish-5-wav.mp3；换场时"
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "note": "取自音乐库 sfx-21-Interface-Sounds-select-002-ogg.mp3；文字和小图弹出时"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "note": "取自音乐库 sfx-22-Interface-Sounds-drop-004-ogg.mp3；重点弹出时"
+  }
+ ]
+}

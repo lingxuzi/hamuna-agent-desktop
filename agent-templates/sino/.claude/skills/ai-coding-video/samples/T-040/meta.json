@@ -1,0 +1,9 @@
+{
+  "en_name": "Long interview multi-topic short clips",
+  "en_how": "A long strip of film printed from a public-domain NASA astronaut interview runs across a bright yellow ground with its own waveform along the edge. Scissors cut three complete sentences out of it; each piece drops into its own phone and plays with the original speech, framed by a face track. Every clip gets a different caption style (word-by-word highlight, newspaper headline, handwritten stickers) with a Chinese translation beside it, and the finale plays all three phones together.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

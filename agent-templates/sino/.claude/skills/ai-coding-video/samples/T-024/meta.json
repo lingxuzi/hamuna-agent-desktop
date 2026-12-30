@@ -1,0 +1,10 @@
+{
+  "en_name": "3D document highlighter scan",
+  "en_how": "Two scanned pages of the NASA Systems Engineering Handbook lie tilted in CSS 3D perspective. The camera moves in while a yellow highlighter sweeps the sentences line by line, and Chinese annotation cards rise to explain each excerpt.",
+  "tech": [
+    "HTML/CSS",
+    "Motion",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

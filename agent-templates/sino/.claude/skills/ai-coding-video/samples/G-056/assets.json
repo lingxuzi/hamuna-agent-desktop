@@ -1,0 +1,122 @@
+{
+  "items": [
+    {
+      "file": "assets/vo.mp3",
+      "kind": "语音合成",
+      "model": "speech-2.8-turbo",
+      "voice": "Chinese (Mandarin)_Warm_Girl",
+      "text": "灭火器怎么用？记住四个字：提、拔、握、压。用之前先想清楚：火还小、只烧着一样东西，身后有退路，已经通知别人、报了火警，才用灭火器。提，提起灭火器，到离火三米左右。拔，拔掉保险销。握，一手握压把，一手握喷嘴。压，用力压下，对准火焰根部，左右扫射。拿不准，就离开大楼，打幺幺九。",
+      "show": {
+        "三米": "3 米",
+        "幺幺九": "119"
+      },
+      "params": {
+        "speed": 1.15
+      },
+      "at": 0.4,
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "旁白 AI 合成（公开音色）",
+      "note": "旁白内容全部取自 cases/before-after/E10-extinguisher/inputs/资料.md（国家发展改革委网站、美国消防管理局 USFA、澎湃号·政务三篇资料），未另加事实",
+      "dur": 25.096,
+      "lines": [
+        {
+          "t0": 0.033,
+          "t1": 0.662,
+          "text": "灭火器怎么用？"
+        },
+        {
+          "t0": 0.662,
+          "t1": 4.008,
+          "text": "记住四个字：提、拔、握、压"
+        },
+        {
+          "t0": 4.008,
+          "t1": 7.454,
+          "text": "用之前先想清楚：火还小、只烧着一样东西"
+        },
+        {
+          "t0": 7.454,
+          "t1": 10.071,
+          "text": "身后有退路，已经通知别人、报了火警"
+        },
+        {
+          "t0": 10.071,
+          "t1": 10.931,
+          "text": "才用灭火器"
+        },
+        {
+          "t0": 11.349,
+          "t1": 14.032,
+          "text": "提，提起灭火器，到离火 3 米左右"
+        },
+        {
+          "t0": 14.465,
+          "t1": 15.658,
+          "text": "拔，拔掉保险销"
+        },
+        {
+          "t0": 15.658,
+          "t1": 18.606,
+          "text": "握，一手握压把，一手握喷嘴"
+        },
+        {
+          "t0": 18.606,
+          "t1": 21.388,
+          "text": "压，用力压下，对准火焰根部"
+        },
+        {
+          "t0": 21.388,
+          "t1": 22.283,
+          "text": "左右扫射"
+        },
+        {
+          "t0": 22.283,
+          "t1": 24.701,
+          "text": "拿不准，就离开大楼，打 119"
+        }
+      ],
+      "edit": "合成后用 ffmpeg atempo=1.12 整体提速（音高不变），把旁白从 28.1 秒压到约 25 秒；lines 的时间同比例换算"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Doodle menu like song",
+      "source": "https://opengameart.org/content/doodle-menu-like-song",
+      "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+      "license": "CC0 1.0",
+      "author": "StumpyStrust",
+      "credit": "配乐 StumpyStrust（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场扫风 artisticdude（CC0）"
+    },
+    {
+      "file": "assets/sfx_select.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "提示音 Kenney（CC0）"
+    },
+    {
+      "file": "assets/sfx_drop.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "落点音 Kenney（CC0）"
+    }
+  ]
+}

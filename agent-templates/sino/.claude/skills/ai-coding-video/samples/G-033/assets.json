@@ -1,0 +1,117 @@
+{
+ "items": [
+  {
+   "file": "assets/ref_a.jpg",
+   "kind": "生图",
+   "model": "character-asset",
+   "prompt": "Original realistic character reference portrait for Role A (Lin Qian): young East Asian woman with long dark wavy hair wearing an ivory collared blouse, cropped cleanly from multi-view character sheet as consistency anchor.",
+   "license": "原创数字人角色资产，随本仓库按 MIT 发布",
+   "credit": "角色定妆 原创写实角色资产",
+   "edit": "从原创多视角定妆表裁出正面半身参考图并去掉元数据"
+  },
+  {
+   "file": "assets/ref_b.jpg",
+   "kind": "生图",
+   "model": "character-asset",
+   "prompt": "Original realistic character reference portrait for Role B (Su Lan): woman with long blonde hair wearing a tailored white blazer suit, cropped cleanly from multi-view character sheet as consistency anchor.",
+   "license": "原创数字人角色资产，随本仓库按 MIT 发布",
+   "credit": "角色定妆 原创写实角色资产",
+   "edit": "从原创多视角定妆表裁出正面半身参考图并去掉元数据"
+  },
+  {
+   "file": "assets/scene2_both.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "电影35mm写实剧照：画面左侧是第一张参考图中的黑发米白衬衫女性，右侧是第二张参考图中的金发纯白西装女性，两人保持发色服装与五官完全一致；清晨温暖金色阳光透过高层落地窗洒入现代办公室，两人各端一杯陶瓷热咖啡并肩相视微笑，玻璃桌上打开的笔记本散发微弱绿光，自然浅景深，无任何文字、无标志、无水印",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "首帧剧照 AI 生成（双参考图一致合成）"
+  },
+  {
+   "file": "assets/scene1_a.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（黑长微卷发、米白衬衫）。深夜现代玻璃会议室，窗外细雨城市夜景模糊，冷蓝电脑光映在桌面。她坐在会议桌前朝画面右侧微微蹙眉，用清晰自然的普通话女声口型说：“两点半了，核心集群还在丢包，明早演示怎么办？”语气紧迫真实，口型与说话完全同步，电影35mm写实中近景摄影，固定平稳机位，浅景深，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 音画同生（参考图生视频）"
+  },
+  {
+   "file": "assets/scene1_a.mp3",
+   "kind": "原声",
+   "of": "assets/scene1_a.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（黑长微卷发、米白衬衫）。深夜现代玻璃会议室，她用清晰自然的普通话女声口型说：“两点半了，核心集群还在丢包，明早演示怎么办？”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 0
+  },
+  {
+   "file": "assets/scene1_b.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（金色长发、纯白西装套装）。同一间深夜现代玻璃会议室，窗外细雨夜景，冷暖电影光影与前镜一致。她坐在会议桌前朝画面左侧神情沉着冷静，轻抬手势稳住局面，用清晰自然的普通话女声口型说：“别慌，先切回灰度快照，我带运维稳住流量。”语调坚定从容，口型与说话完全同步，电影35mm写实中近景摄影，人物头部留出充足上方空间，固定平稳机位，浅景深，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 音画同生（参考图生视频）",
+   "edit": "头发偏棕，和场次二的金发对不上；用头发分割蒙版只给头发调色，脸、衣服和背景不动"
+  },
+  {
+   "file": "assets/scene1_b.mp3",
+   "kind": "原声",
+   "of": "assets/scene1_b.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（金色长发、纯白西装套装）。同一间深夜现代玻璃会议室，她用清晰自然的普通话女声口型说：“别慌，先切回灰度快照，我带运维稳住流量。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 5
+  },
+  {
+   "file": "assets/scene2_both.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "清晨温暖金色阳光透过高层落地窗洒入现代办公室，两人端着热咖啡并肩坐着，保持首帧人物发色、服装与场景完全一致。左侧黑发米白衬衫女性微笑着转头，用清晰自然的普通话女声口型说：“天亮了，压测全线飘绿。”右侧金发白西装女性随即神情微凝，用清晰自然的普通话女声口型回答：“但日志里，还有一条异常请求。”自然流畅的口型与眼神互动，电影35mm写实镜头，平稳轻微缓推，无文字无字幕无水印。",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "grok_mode": "first-last-frame"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 音画同生（首帧双人延续）"
+  },
+  {
+   "file": "assets/scene2_both.mp3",
+   "kind": "原声",
+   "of": "assets/scene2_both.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "清晨办公室双人对话原声：“天亮了，压测全线飘绿。”“但日志里，还有一条异常请求。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "对白原声 随画面 AI 生成",
+   "at": 10
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Insistent: background loop",
+   "source": "https://opengameart.org/content/insistent-background-loop",
+   "download": "https://opengameart.org/sites/default/files/Insistent.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

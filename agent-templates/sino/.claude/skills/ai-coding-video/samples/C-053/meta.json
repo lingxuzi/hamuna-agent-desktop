@@ -1,0 +1,10 @@
+{
+  "en_name": "16-bit pixel platformer",
+  "en_how": "A custom pixel fox crosses four floating islands above a sunset harbor. Platforms, crystal pickups, landing dust and chiptune cues use the same jump times. The camera scrolls across multiple parallax layers before a clear flag unfurls.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

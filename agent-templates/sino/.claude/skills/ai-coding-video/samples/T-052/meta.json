@@ -1,0 +1,10 @@
+{
+  "extended": true,
+  "en_name": "Narrated explainer without a presenter",
+  "en_how": "A 40-second knowledge short with no host on camera: one narration line asks how the Artemis II capsule brakes from 35 times the speed of sound to 27 km/h, and every sentence cuts to the matching public-domain NASA footage — plasma outside the cabin window, two drogues, three mains blooming open, a three-way split for the punchline, then splashdown — with sentence-timed captions and a single speed readout.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "en_name": "Cutaway machine to molecules",
+  "en_how": "One continuous dive through a cut-open under-sink water purifier in white, water blue and coral: tap, pump, spiral-wound membrane, a cross-section of the roughly 150 nm polyamide layer, then the tangled polymer network where water molecules thread through gaps and hydrated ions are held back, before pulling out to show pure water and concentrate leaving separately.",
+  "tech": [
+    "Three.js",
+    "SVG",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

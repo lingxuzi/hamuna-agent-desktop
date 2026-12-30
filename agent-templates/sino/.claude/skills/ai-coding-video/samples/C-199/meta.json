@@ -1,0 +1,6 @@
+{
+  "en_name": "Manim mathematical geometry proof",
+  "en_how": "Manim Community Edition draws three linked shots on a dark grid. A point goes once around the unit circle and a dashed projector draws the wave: sine runs right in 16:9, cosine runs down in 9:16. The right triangle from the circle is copied four times into a square; sliding three of them turns the tilted unit square into cos² and sin² squares, which fly out as the identity. A last full turn stacks the two areas, always filling the box to 1. Formulas are LaTeX.",
+  "tech": ["Manim", "Manim CE", "ffmpeg"],
+  "multi_shot": true
+}

@@ -1,0 +1,9 @@
+{
+  "en_name": "Presenter inside a chalkboard diagram",
+  "en_how": "A synthesized presenter is cut out of the clip and stands inside a green chalkboard diagram: paper word tiles of the example sentence hang around the presenter, take on Q/K/V tags, and a thick yellow arc timed to the pointing gesture ties 'it' to 'street'. Weights are marked as illustrative; the caption sits on the cream desk edge with the key term underlined.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Film trailer",
+  "en_how": "Cut from a ridge beacon to a foggy crossing, an engraved countdown, a widening gate and the city lights. Synchronize the amber anamorphic title flare with the last signal.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,192 @@
+{
+ "items": [
+  {
+   "file": "assets/probe.jpg",
+   "kind": "生图",
+   "title": "深空里的探测器",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "新闻杂志社论插画：一架老式深空探测器孤零零地飘在深邃的星空中。探测器造型：一面很大的白色碗状抛物面天线朝向画面左下方，天线背后是银色八角形仪器舱，一根细长的桁架吊杆向右上方伸出，另一侧伸出一根挂着圆柱形电源的短支架。探测器完整、清晰，位于画面正中，只占画面宽度的三分之一，四周留出大片星空：深海军蓝渐变到近黑的天空，细密星点，一条淡淡的暖色星际尘埃光带斜穿背景，天线边缘有一道暖琥珀色的轮廓光。风格：精致的扁平矢量插画与细腻纸面颗粒结合，色块干净，边缘利落，克制、沉静、可信，主色深海军蓝与暖琥珀。画面中没有任何文字、字母、数字、旗帜、标志、徽章和水印，不出现人物。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "插图 AI 生成",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "edit": "生成服务在右下角加了「AI生成」水印：裁掉图片底部 12.5%（1024×1024 → 1024×896），画面上不出现角标"
+  },
+  {
+   "file": "assets/dish.jpg",
+   "kind": "生图",
+   "title": "夜里的深空天线",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "新闻杂志社论插画：夜晚，一座巨大的白色深空通信抛物面天线立在低矮山丘上，碗口仰望星空，略朝向画面右上方。天线完整、清晰，位于画面正中偏下，占画面宽度约一半，上方和两侧留出大片夜空：深海军蓝夜空里有细密星点和一条淡淡的银河，远处地平线是层叠的深色山丘剪影，天线支架上亮着几盏小小的暖黄色灯。天线碗口边缘有一道暖琥珀色的轮廓光。风格：精致的扁平矢量插画与细腻纸面颗粒结合，色块干净，边缘利落，克制、沉静、可信，主色深海军蓝与暖琥珀。画面中没有任何文字、字母、数字、旗帜、标志、徽章和水印，不出现人物。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "插图 AI 生成",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "edit": "生成服务在右下角加了「AI生成」水印：裁掉图片底部 12.5%（1024×1024 → 1024×896），画面上不出现角标"
+  },
+  {
+   "file": "assets/docs.jpg",
+   "kind": "生图",
+   "title": "翻开的旧技术文档",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "新闻杂志社论插画，俯视角：一张深色木质办公桌上摊开一本很厚的泛黄旧技术文档活页夹，纸页上只有手绘的方框连线示意图、表格格线和波形曲线，用抽象线条表示，没有任何可辨认的文字或数字。一只手（只露出手和深蓝色衬衫袖口，看不到人）正捏着纸角翻页。活页夹右边放着一台打开的现代笔记本电脑，屏幕发出冷蓝色的光，屏幕上只有抽象的波形和色块。左上角一盏台灯投下温暖的琥珀色光。活页夹位于画面正中，四周留出桌面背景。风格：精致的扁平矢量插画与细腻纸面颗粒结合，色块干净，边缘利落，克制、沉静、可信，主色深海军蓝与暖琥珀。画面中没有任何文字、字母、数字、标志、品牌和水印，不出现人脸。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "插图 AI 生成",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "edit": "生成服务在右下角加了「AI生成」水印：裁掉图片底部 12.5%（1024×1024 → 1024×896），画面上不出现角标"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_News_Anchor",
+   "text": "旅行者一号，时隔一个多月，又传回了科学数据。十一月十四日起，它不再传数据，只剩载波信号没断。团队参考四十五年前类似故障的文档，把打包数据的计算机调回正常。它在约二百五十九亿公里外，指令飞去要一整天，回信飞回又要一整天。十二月十七日发出指令，十九日收到第一批科学数据。不过机载时钟可能还不同步，计划二〇二七年初修正。",
+   "show": {
+    "旅行者一号": "旅行者1号",
+    "十一月十四日": "11月14日",
+    "四十五年前": "45年前",
+    "二百五十九亿": "259亿",
+    "十二月十七日": "12月17日",
+    "十九日": "19日",
+    "二〇二七年": "2027年"
+   },
+   "params": {
+    "speed": 1.1
+   },
+   "at": 0.35,
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 27.481,
+   "lines": [
+    {
+     "t0": 0,
+     "t1": 1.84,
+     "text": "旅行者 1 号，时隔一个多月"
+    },
+    {
+     "t0": 1.84,
+     "t1": 3.329,
+     "text": "又传回了科学数据"
+    },
+    {
+     "t0": 3.329,
+     "t1": 5.962,
+     "text": "11 月 14 日起，它不再传数据"
+    },
+    {
+     "t0": 5.962,
+     "t1": 7.658,
+     "text": "只剩载波信号没断"
+    },
+    {
+     "t0": 7.658,
+     "t1": 10.533,
+     "text": "团队参考 45 年前类似故障的文档"
+    },
+    {
+     "t0": 10.533,
+     "t1": 12.819,
+     "text": "把打包数据的计算机调回正常"
+    },
+    {
+     "t0": 13.304,
+     "t1": 14.967,
+     "text": "它在约 259 亿公里外"
+    },
+    {
+     "t0": 14.967,
+     "t1": 18.637,
+     "text": "指令飞去要一整天，回信飞回又要一整天"
+    },
+    {
+     "t0": 18.637,
+     "t1": 20.508,
+     "text": "12 月 17 日发出指令"
+    },
+    {
+     "t0": 20.508,
+     "t1": 22.759,
+     "text": "19 日收到第一批科学数据"
+    },
+    {
+     "t0": 23.221,
+     "t1": 25.125,
+     "text": "不过机载时钟可能还不同步"
+    },
+    {
+     "t0": 25.125,
+     "t1": 27.065,
+     "text": "计划 2027 年初修正"
+    }
+   ],
+   "edit": "合成稿 30.9 秒偏长：去掉开头 0.15 秒静音，用 ffmpeg atempo=1.12 整体提速（不变调），逐句时间同比例换算"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "use": "manual",
+   "title": "Background space track",
+   "source": "https://opengameart.org/content/background-space-track",
+   "download": "https://opengameart.org/sites/default/files/MyVeryOwnDeadShip.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "edit": "取自本仓库「音乐库」bgm-39；sound.py 里首尾交叉淡化接成两遍铺满全片"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "use": "manual",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "use": "manual",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "提示音 Kenney（CC0）"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "use": "manual",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "落章音效 Kenney（CC0）"
+  }
+ ],
+ "facts": {
+  "title": "NASA's Voyager 1 Returns Science Data to Earth Again",
+  "date": "2026-12-22",
+  "source": "https://science.nasa.gov/blogs/voyager/2026/12/22/nasas-voyager-1-returns-science-data-to-earth-again/",
+  "note": "片中事实与数字只取自该文（经本仓库「cases/before-after/E6-voyager/inputs/资料.md」整理），片尾注明出处"
+ }
+}

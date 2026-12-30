@@ -1,0 +1,361 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "params": {
+    "speed": 1.08
+   },
+   "text": "对账，报表，周报，PPT，是不是又占了你一整天？来环球青藤，说出工作难题，选岗位，或者搜技能，找到该学的课。财务，人力，建工，教师，都有自己岗位的AI课。想考证？建筑工程，消防安全，财会金融，医药健康，也都能学。从二零零三年起，我们一直做职业教育，累计注册学员超过四千万。环球青藤，聚焦新职业的终身学习平台。",
+   "show": {
+    "二零零三": "2003",
+    "四千万": "4000 万"
+   },
+   "at": 0.1,
+   "gain": 1.0,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 29.806,
+   "lines": [
+    {
+     "t0": 0.18,
+     "t1": 2.8,
+     "text": "对账，报表，周报，PPT"
+    },
+    {
+     "t0": 2.95,
+     "t1": 4.24,
+     "text": "是不是又占了你一整天？"
+    },
+    {
+     "t0": 4.48,
+     "t1": 5.45,
+     "text": "来环球青藤"
+    },
+    {
+     "t0": 5.6,
+     "t1": 6.86,
+     "text": "说出工作难题"
+    },
+    {
+     "t0": 7.0,
+     "t1": 8.8,
+     "text": "选岗位，或者搜技能"
+    },
+    {
+     "t0": 9.0,
+     "t1": 9.82,
+     "text": "找到该学的课"
+    },
+    {
+     "t0": 10.35,
+     "t1": 13.4,
+     "text": "财务，人力，建工，教师"
+    },
+    {
+     "t0": 13.62,
+     "t1": 15.0,
+     "text": "都有自己岗位的 AI 课"
+    },
+    {
+     "t0": 15.3,
+     "t1": 16.46,
+     "text": "想考证？"
+    },
+    {
+     "t0": 16.79,
+     "t1": 18.51,
+     "text": "建筑工程，消防安全"
+    },
+    {
+     "t0": 18.8,
+     "t1": 20.54,
+     "text": "财会金融，医药健康"
+    },
+    {
+     "t0": 20.87,
+     "t1": 21.43,
+     "text": "也都能学"
+    },
+    {
+     "t0": 21.82,
+     "t1": 24.43,
+     "text": "从 2003 年起，我们一直做职业教育"
+    },
+    {
+     "t0": 24.79,
+     "t1": 26.66,
+     "text": "累计注册学员超过 4000 万"
+    },
+    {
+     "t0": 26.94,
+     "t1": 29.5,
+     "text": "环球青藤，聚焦新职业的终身学习平台"
+    }
+   ],
+   "edit": "合成后去掉过长的停顿，再整体加速到 1.05 倍；每句时刻按改后的声音重新量过"
+  },
+  {
+   "file": "assets/logo.svg",
+   "kind": "照片",
+   "source": "https://oss-hqwx-edu24ol.hqwx.com/hqqt/images/logo-01.svg",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "官网页头 Logo 原文件，未改动"
+  },
+  {
+   "file": "assets/site-title.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "首页主标题的网页截图，去掉底色"
+  },
+  {
+   "file": "assets/site-box-wide.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "首页搜索框的网页截图，去掉底色；框里的字是官网示例「每月整理经营数据和做汇报很耗时间」"
+  },
+  {
+   "file": "assets/site-box-narrow.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "同上，把网页里这个框调窄后截图，给竖屏用"
+  },
+  {
+   "file": "assets/site-course-0.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「AI办公」课程卡的网页截图"
+  },
+  {
+   "file": "assets/site-course-1.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「AI写作」课程卡的网页截图"
+  },
+  {
+   "file": "assets/site-course-2.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「数据分析」课程卡的网页截图"
+  },
+  {
+   "file": "assets/site-course-3.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「AI提示词」课程卡的网页截图"
+  },
+  {
+   "file": "assets/icon-role-0.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「财务+AI」的图标"
+  },
+  {
+   "file": "assets/icon-role-1.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「人力+AI」的图标"
+  },
+  {
+   "file": "assets/icon-role-2.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「建工+AI」的图标"
+  },
+  {
+   "file": "assets/icon-role-3.png",
+   "kind": "照片",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "AI 课程地图里「教师+AI」的图标"
+  },
+  {
+   "file": "assets/bgm.mp3",
+   "kind": "配乐",
+   "title": "First Light Particles",
+   "source": "https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track",
+   "download": "https://opengameart.org/sites/default/files/first_light_particles_0.wav",
+   "license": "CC0 1.0",
+   "author": "Yoiyami",
+   "credit": "配乐 Yoiyami（CC0）",
+   "library_file": "音乐库/bgm-58-First-Light-Particles.mp3",
+   "at": 0,
+   "fade": 0.15
+  },
+  {
+   "file": "assets/sfx-swish-a.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-20-Swishes-Sound-Pack-swish-9-wav.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-swish-b.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "library_file": "音乐库/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-bell.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "library_file": "音乐库/sfx-21-Bell-dings-chimes-bell-ding3-wav.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "library_file": "音乐库/sfx-55-Various-paper-sound-effects-Paper-So.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "library_file": "音乐库/sfx-56-10-Book-Page-Flips-book-flip-8-ogg.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3",
+   "use": "sound.py"
+  },
+  {
+   "file": "assets/sfx-switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-61-Interface-Sounds-switch-003-ogg.mp3",
+   "use": "sound.py"
+  }
+ ],
+ "facts": [
+  {
+   "on_screen": "从 2003 年起一直做职业教育",
+   "source": "https://www.hqqt.com/aboutus",
+   "accessed": "2026-12-25",
+   "quote": "我们成立于2003年，是一家专注于资格考证培训和职业技能培训的职业教育公司"
+  },
+  {
+   "on_screen": "累计注册学员超过 4000 万；每个点代表 1 万人（4000 个点）",
+   "source": "https://www.hqqt.com/aboutus",
+   "accessed": "2026-12-25",
+   "quote": "累计注册学员数量超过4000万"
+  },
+  {
+   "on_screen": "建筑工程、消防安全、财会金融、医药健康",
+   "source": "https://www.hqqt.com/aboutus",
+   "accessed": "2026-12-25",
+   "quote": "涵盖建筑工程、消防安全、财会金融、职称考试、医药健康等资格考试"
+  },
+  {
+   "on_screen": "五个阶段的年份和名字",
+   "source": "https://www.hqqt.com/aboutus",
+   "accessed": "2026-12-25",
+   "quote": "初创期 2003-2006、成长期 2007-2014、二次创业期 2015-2018、技能线拓展期 2019-2022、平台模式增长期 2023-至今"
+  },
+  {
+   "on_screen": "聚焦新职业的终身学习平台",
+   "source": "https://www.hqqt.com/aboutus",
+   "accessed": "2026-12-25",
+   "quote": "聚焦新职业的 终身学习平台"
+  },
+  {
+   "on_screen": "说工作难题 / 按岗位探索 / 搜课程技能，对账、报表、周报、PPT，大家正在问",
+   "source": "https://www.hqqt.com/",
+   "accessed": "2026-12-25",
+   "quote": "首页搜索框和「你想先解决哪类工作问题」"
+  },
+  {
+   "on_screen": "各岗位 +AI 的名字和一句介绍、课程门数",
+   "source": "https://www.hqqt.com/ai/technology/map",
+   "accessed": "2026-12-25",
+   "quote": "AI 课程地图「岗位+AI」「AI通用能力」「技能工具」"
+  }
+ ]
+}

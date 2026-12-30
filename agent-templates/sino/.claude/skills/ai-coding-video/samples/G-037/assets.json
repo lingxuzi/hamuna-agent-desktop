@@ -1,0 +1,82 @@
+{
+ "items": [
+  {
+   "file": "assets/recap_stage.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Wide documentary-style photograph of a vibrant modern developer conference keynote auditorium, sleek dark stage with glowing geometric abstract blue-violet light waves on wide screen, silhouetted audience seated attentively with soft warm rim light, crisp 35mm event photography, strictly no text, no letters, no logos, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "会场示意 AI 生成（非真实拍摄）"
+  },
+  {
+   "file": "assets/recap_workshop.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Documentary-style photograph of a sunlit creative coding hackathon workshop room, diverse group of developers and designers collaborating warmly around wooden tables with laptops displaying abstract colorful geometric visuals, natural skylight, crisp editorial photography, strictly no text, no readable words, no logos, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "工作坊示意 AI 生成（非真实拍摄）"
+  },
+  {
+   "file": "assets/recap_demo.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Editorial event photograph of an interactive creative media exhibition booth in a contemporary gallery hall, visitors admiring bright abstract generative motion art displayed on sleek vertical and horizontal monitors, warm ambient gallery lighting, strictly no text, no logos, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "展台示意 AI 生成（非真实拍摄）"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "female-shaonv-jingpin",
+   "text": "十月十八日开放代码影像日开启报名，三大赛道与实战工作坊等你加入！活动落幕，五百位创作者共话生成影像未来。",
+   "params": {
+    "speed": 1.2
+   },
+   "at": 0.15,
+   "dur": 9.36,
+   "lines": [
+    {
+     "t0": 0.0,
+     "t1": 2.988,
+     "text": "10 月 18 日 · 开放代码影像日开启报名！"
+    },
+    {
+     "t0": 2.988,
+     "t1": 5.8,
+     "text": "三大主题赛道 + 实战工作坊火热预约"
+    },
+    {
+     "t0": 5.8,
+     "t1": 9.316,
+     "text": "会后回顾：520 位创作者共创 46 件开源影像作品"
+    }
+   ],
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

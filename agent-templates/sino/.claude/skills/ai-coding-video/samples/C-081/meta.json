@@ -1,0 +1,11 @@
+{
+  "en_name": "Cel-shaded 3D anime",
+  "en_how": "Three-step toon shading, silhouette outlines and cast shadows give the street a cel-shaded look. The camera follows a girl walking uphill past clusters of cherry blossoms and storefronts. Canvas adds petals, the episode title, a quest and a minimap.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

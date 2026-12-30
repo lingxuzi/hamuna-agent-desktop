@@ -1,0 +1,10 @@
+{
+  "en_name": "Signal glitch",
+  "en_how": "A station ident is corrupted on each beat with split RGB channels, torn slices, block ghosts and stretched pixel rows. A portrait is datamoshed out of its leftover blocks, the feed drops to snow and a blue no-signal screen, then reconnects from coarse blocks to full detail.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

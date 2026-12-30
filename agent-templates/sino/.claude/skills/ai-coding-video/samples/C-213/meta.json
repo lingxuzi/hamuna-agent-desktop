@@ -1,0 +1,10 @@
+{
+  "en_name": "Exploded chip and speed comparison",
+  "en_how": "An exploded chip snaps together. A ten-segment chart compares 30 fps and 300 fps for a 300-frame render. The bars collapse into a luminous 10× headline.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

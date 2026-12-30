@@ -1,0 +1,10 @@
+{
+  "en_name": "Music visualiser",
+  "en_how": "One beat table drives four scenes: balls strike a ring of 120 bars, the ring unrolls into a flight over spectrum ridges, the ridges fold into a kaleidoscope, and it shatters into isometric columns that ripple outward on every beat.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,10 @@
+{
+ "en_name": "News correction and ongoing event tracking",
+ "en_how": "Ten illustrated newsroom shots in 20 seconds chart the Voyager 1 data fault, radio travel time, memory diagnosis, code relocation and separate recoveries of engineering and science telemetry. A dated revision log retains the initial report and links each update to NASA and JPL records.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ],
+ "extended": true
+}

@@ -1,0 +1,6 @@
+{
+  "en_name": "Weekly sales recap for a milk tea shop",
+  "en_how": "A weekly sales CSV is read at render time and turned into four shots: a cup filling while the weekly total counts up, a bar race that crowns the best seller, a row of seven cups filled by each day's sales, the busiest one getting a lid and straw, and a product-by-day heat grid, ending on a three-card summary. Everything is computed from the table, so swapping the CSV makes next week's video.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"],
+  "extended": true
+}

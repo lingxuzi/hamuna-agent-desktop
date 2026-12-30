@@ -1,0 +1,10 @@
+{
+  "en_name": "Paper-tower annual report",
+  "en_how": "An open annual report on a cream desk where four quarters of revenue rise as paper towers from their printed footprints; windows light up to the retention rate, the third-quarter tower loses a corner sized to the margin drop, and vermilion bricks refill it as next quarter's plan. All values come from a CSV and follow the narration.",
+  "tech": [
+    "Three.js",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

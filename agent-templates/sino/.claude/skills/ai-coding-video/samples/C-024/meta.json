@@ -1,0 +1,10 @@
+{
+  "en_name": "Art Deco",
+  "en_how": "Symmetric stepped frames, sunbursts and fans in multi-stop gold gradients. Theatre doors open, an elevator dial climbs twelve floors, the doors part on a skyline with searchlights and an airship, and a peacock fan unfolds behind the sign.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

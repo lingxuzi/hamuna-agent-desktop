@@ -1,0 +1,6 @@
+{
+  "extended": true,
+  "en_name": "Homework mistake, seen not told",
+  "en_how": "The wrong sum is lifted off a photo of a worksheet and taped onto squared paper. Paper strips drawn to true proportion let the child notice that the answer is shorter than one of the parts, then both strips are cut into sixths and counted. The film ends back on the photo, where the same method already used in question 4 fixes question 2.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"]
+}

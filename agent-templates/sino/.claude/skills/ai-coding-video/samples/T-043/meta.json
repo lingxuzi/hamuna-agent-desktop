@@ -1,0 +1,10 @@
+{
+ "en_name": "Chalkboard play-along score",
+ "en_how": "A recorded piano loop sets the timing of a scrolling chalk score. A bell carries the sing-along line. Lyrics, beat lights, chord names and piano keys follow the same notes as the score expands from two to four staves and returns to the piano.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ],
+ "extended": true
+}

@@ -1,0 +1,130 @@
+{
+  "items": [
+    {
+      "file": "assets/aroll_p1.mp4",
+      "kind": "生视频",
+      "title": "主口播 A-roll 前半段（0–10s，1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 锚定原创数字人资产生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 10
+      },
+      "prompt": "明亮阳光居家生活知识口播实拍，固定中近景机位。保持首帧白拉链立领运动上衣长发女生形象与原木咖啡吧台背景完全一致。她面向镜头亲切自然微笑，伴随生动放松的讲解手势，用清新明亮有活力的普通话女声口型说：“在家手冲咖啡总觉得发苦？问题八成出在水温！记住九十二度黄金水温，先用热水润湿滤纸，再小水流闷蒸三十秒。”口型与声音完全严格同步，自然生活光影。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "主口播 A-roll 前半段 AI 生成"
+    },
+    {
+      "file": "assets/aroll_p1.mp3",
+      "kind": "原声",
+      "of": "assets/aroll_p1.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "生活知识口播前半段原声：“在家手冲咖啡总觉得发苦？问题八成出在水温！记住九十二度黄金水温，先用热水润湿滤纸，再小水流闷蒸三十秒。”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "主口播前半段原声随画面生成",
+      "at": 0
+    },
+    {
+      "file": "assets/aroll_p2.mp4",
+      "kind": "生视频",
+      "title": "主口播 A-roll 后半段（10–20s，末帧无缝衔接 1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（以前半段末帧作为首帧无缝衔接）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 10
+      },
+      "prompt": "明亮阳光居家生活知识口播实拍，保持首帧白拉链立领运动上衣长发女生形象、固定中近景机位、原木咖啡吧台背景与自然光线完全一致。她无缝延续刚才的状态面向镜头微笑讲解并配合活泼自然的手势，用清新明亮、与前段一致的普通话女声口型说：“等咖啡粉像汉堡一样鼓起来，再按一比十五的粉水比分两段注水，居家也能冲出咖啡馆的干净花果香！”口型与声音完全严格同步，结尾微笑点头收尾。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "主口播 A-roll 后半段 AI 生成"
+    },
+    {
+      "file": "assets/aroll_p2.mp3",
+      "kind": "原声",
+      "of": "assets/aroll_p2.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "生活知识口播后半段原声：“等咖啡粉像汉堡一样鼓起来，再按一比十五的粉水比分两段注水，居家也能冲出咖啡馆的干净花果香！”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "主口播后半段原声随画面生成",
+      "at": 10
+    },
+    {
+      "file": "assets/broll_temp.mp4",
+      "kind": "生视频",
+      "title": "B-roll 辅助影像 01：鹅颈手冲壶蒸汽与测温微距（1080p）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5
+      },
+      "prompt": "阳光居家手冲咖啡微距实拍B-roll，无对白。保持首帧黑色鹅颈手冲壶与原木吧台画面一致，清晨金色逆光中细腻洁白的蒸汽从壶口与水面袅袅升腾，金属温度探针轻微反光，镜头极平稳缓慢微距推进，胶片质感清透温润。无任何文字，无字幕，无水印。",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "手冲测温 B-roll AI 生成"
+    },
+    {
+      "file": "assets/broll_bloom.mp4",
+      "kind": "生视频",
+      "title": "B-roll 辅助影像 02：V60 滤杯手冲注水闷蒸鼓泡微距（1080p）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 6
+      },
+      "prompt": "手冲咖啡闷蒸微距实拍B-roll，无对白。保持首帧45度俯拍白色陶瓷V60滤杯与细水流一致，黑色鹅颈壶以稳定纤细的水柱画小圆缓慢注水，新鲜咖啡粉表面饱满隆起形成绵密金色泡沫汉堡层，细密微气泡缓缓冒出破裂，暖阳浅景深极度治愈。无任何文字，无字幕，无水印。",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "手冲闷蒸 B-roll AI 生成"
+    },
+    {
+      "file": "assets/broll_pour.mp4",
+      "kind": "生视频",
+      "title": "B-roll 辅助影像 03：琥珀色咖啡液滴落玻璃分享壶微距（1080p）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5
+      },
+      "prompt": "手冲咖啡萃取滴落微距实拍B-roll，无对白。保持首帧玻璃滤杯与透明玻璃分享壶构图一致，晶莹琥珀色咖啡液匀速滴落入壶中激起温柔细小的金色涟漪，清晨阳光穿过透明玻璃折射焦糖光泽，镜头平稳微推。无任何文字，无字幕，无水印。",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "咖啡萃取 B-roll AI 生成"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "lofi Compilation: A cup of tea",
+      "source": "https://opengameart.org/content/lofi-compilation",
+      "download": "https://opengameart.org/sites/default/files/A%20cup%20of%20tea_0.mp3",
+      "license": "CC0 1.0",
+      "author": "TAD",
+      "credit": "配乐 TAD（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_tick.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "知识气泡提示音 Kenney（CC0）"
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "画面切换扫风 artisticdude（CC0）"
+    }
+  ]
+}

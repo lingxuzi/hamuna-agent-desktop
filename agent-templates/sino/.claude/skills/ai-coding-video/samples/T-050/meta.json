@@ -1,0 +1,10 @@
+{
+  "en_name": "3D product comparison by action",
+  "en_how": "A bright photo studio: two macro close-ups open the film, then two machines modelled at true scale are compared by action instead of a table: ground-level side view with a second tablet stacked on the first for thickness, windows flying out of the laptop screen for multitasking, two scales for weight, and a stylus marking up a sketch on the tablet.",
+  "tech": [
+    "Three.js",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

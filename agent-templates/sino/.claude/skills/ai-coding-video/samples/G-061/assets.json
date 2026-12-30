@@ -1,0 +1,126 @@
+{
+ "items": [
+  {
+   "file": "assets/set1.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "一份单人套餐，只有三样东西：主角在画面正中偏前，一只大陶碗的葱油鸡腿饭，白米饭上铺着切成厚片的去骨鸡腿肉，鸡皮煎得金黄焦脆、淋着发亮的葱油酱汁，撒满焦香葱段和碧绿葱花；碗边右侧一只小碟，放一颗对半切开的溏心蛋，蛋黄橙红半流心；左后方一小碗清亮的紫菜汤，看得见紫菜和少许蛋花。真实感美食摄影，暖色自然窗光从左后方斜照，暖米色原木桌面，背景干净虚化，色泽饱满有油光，刚出锅的热气，家常小馆的朴素陶瓷餐具，三十度到四十五度俯拍，所有餐具完整入画并集中在画面中间八成范围，四周留一点桌面。画面里没有文字、没有标志、没有人、没有手、没有筷子以外的多余物品，不要多出别的菜。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成",
+   "prep": {
+    "max": 2400,
+    "q": 92
+   },
+   "edit": "成片构图只取图的上部约 89%，去掉右下角服务自带的「AI生成」字样；生成来源记在本清单"
+  },
+  {
+   "file": "assets/set2.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "一份双人套餐：主角在画面正中，一口黑色砂锅装着番茄牛腩锅，红亮浓郁的番茄汤汁微微冒泡，大块牛腩软烂带筋、番茄块软糯，撒少许香菜；左侧一盘清炒时蔬，碧绿油亮的青菜；锅的后方并排正好两碗白米饭；右侧并排正好两杯深红褐色的酸梅汤，透明玻璃杯。米饭一共两碗，酸梅汤一共两杯，不多不少。真实感美食摄影，暖色自然窗光从左后方斜照，暖米色原木桌面，背景干净虚化，色泽饱满有油光，刚出锅的热气，家常小馆的朴素陶瓷餐具，三十度到四十五度俯拍，所有餐具完整入画并集中在画面中间八成范围，四周留一点桌面。画面里没有文字、没有标志、没有人、没有手、没有筷子以外的多余物品，不要多出别的菜。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成",
+   "prep": {
+    "max": 2400,
+    "q": 92
+   },
+   "edit": "成片构图只取图的上部约 89%，去掉右下角服务自带的「AI生成」字样；生成来源记在本清单"
+  },
+  {
+   "file": "assets/set3.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "一份四人套餐：主角在画面正中，一口大号浅色砂锅装着砂锅鱼头，半只大鱼头鱼肉白嫩、煎得微黄，浸在奶白浓汤里，有嫩豆腐、姜片和葱段；左前方一盘小炒黄牛肉，薄片牛肉配红绿小米辣和香芹，锅气十足；右前方一盘碧绿油亮的清炒时蔬；画面后方一排整齐摆着正好四小碗白米饭。米饭一共四碗，不多不少。真实感美食摄影，暖色自然窗光从左后方斜照，暖米色原木桌面，背景干净虚化，色泽饱满有油光，刚出锅的热气，家常小馆的朴素陶瓷餐具，三十度到四十五度俯拍，所有餐具完整入画并集中在画面中间八成范围，四周留一点桌面。画面里没有文字、没有标志、没有人、没有手、没有筷子以外的多余物品，不要多出别的菜。",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成",
+   "prep": {
+    "max": 2400,
+    "q": 92
+   },
+   "edit": "成片构图只取图的上部约 89%，去掉右下角服务自带的「AI生成」字样；生成来源记在本清单"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Bossa Nova",
+   "source": "https://opengameart.org/content/bossa-nova",
+   "download": "https://opengameart.org/sites/default/files/8bit%20Bossa.mp3",
+   "license": "CC0 1.0",
+   "author": "Joth",
+   "credit": "配乐 Joth（CC0）",
+   "library_file": "音乐库/bgm-38-Bossa-Nova.mp3"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "library_file": "音乐库/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-28-Interface-Sounds-drop-004-ogg.mp3"
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "library_file": "音乐库/sfx-21-Bell-dings-chimes-bell-ding3-wav.mp3"
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "library_file": "音乐库/sfx-62-Interface-Sounds-tick-002-ogg.mp3"
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "library_file": "音乐库/sfx-44-Various-paper-sound-effects-Paper-So.mp3"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/N1-menu/inputs",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "价格、日期、规则、店名、地址都照这张表；半价、合计、省多少由表上价格算出",
+   "title": "阿满小馆周末套餐价目表（虚构小店）"
+  }
+ ]
+}

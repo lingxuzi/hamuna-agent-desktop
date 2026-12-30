@@ -1,0 +1,10 @@
+{
+  "en_name": "Baroque chiaroscuro",
+  "en_how": "A wick catches fire. Light catches the reader’s eyelids and beard, the folds of his letter, his fingers and a brass jug. Small shifts in flame shape, dust and reflected light continue as the camera pulls back to show the whole study.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

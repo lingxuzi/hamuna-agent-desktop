@@ -1,0 +1,10 @@
+{
+  "en_name": "Sand animation",
+  "en_how": "Sweep backlit grains through pines, a leaping stag, a wingbeat and a diving whale. Match grains in narrow columns and bend each flight path before re-forming the crescent.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

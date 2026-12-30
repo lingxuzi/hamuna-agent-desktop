@@ -1,0 +1,12 @@
+{
+ "en_name": "Immersive short-drama release trailer",
+ "en_how": "28-second prestige black-and-gold suspense short-drama launch trailer ('The Gilded Gambit') built by fusing multi-character digital human assets, AI-generated 4-cast official posters and cinematic stills, 16 aspect-native Grok 1.5 videos (including a seamless day-to-night outfit morph and three 1:1 lip-synced Mandarin dialogue scenes), and high-craft HTML/SVG/Canvas choreography (live midnight countdown HUD, editorial break-out character cards with SVG relationship webs, cinema subtitle bars, optical razor cuts, and a 2.5D gold-foil poster reveal).",
+ "extended": true,
+ "tech": [
+  "HTML/CSS",
+  "Canvas 2D",
+  "SVG",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

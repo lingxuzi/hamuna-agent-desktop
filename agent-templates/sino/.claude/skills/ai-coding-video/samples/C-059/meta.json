@@ -1,0 +1,11 @@
+{
+  "en_name": "Split screen: runner game + explainer",
+  "en_how": "A Three.js runner navigates a street of colorful shops. One height function drives the two jumps, the coin path and the point on the height–time graph. Each jump reaches 1.2 m after 0.4 seconds.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

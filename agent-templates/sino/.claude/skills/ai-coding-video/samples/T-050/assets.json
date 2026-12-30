@@ -1,0 +1,71 @@
+{
+ "items": [
+  {
+   "file": "assets/compare_specs.csv",
+   "kind": "数据",
+   "title": "轻薄本与平板的对比参数（本仓库构造的模拟数据，不是测量结果）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库构造的客观维度演示数据集）",
+   "author": "AI Coding Video",
+   "credit": "参数 模拟数据"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "male-qn-jingying-jingpin",
+   "text": "移动办公选轻薄本还是平板加手写笔？同条件对比厚度五点三毫米对十一点三毫米。轻薄本强在多窗口与续航，平板胜在便携与手绘批注，按场景不盲选。",
+   "params": {
+    "speed": 1.18
+   },
+   "at": 0.35,
+   "show": {
+    "五点三毫米": "5.3 mm",
+    "十一点三毫米": "11.3 mm"
+   },
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 12.878,
+   "lines": [
+    {
+     "t0": 0.036,
+     "t1": 3.146,
+     "text": "移动办公选轻薄本还是平板加手写笔？"
+    },
+    {
+     "t0": 3.146,
+     "t1": 6.436,
+     "text": "同条件对比厚度 5.3 mm 对 11.3 mm"
+    },
+    {
+     "t0": 6.436,
+     "t1": 8.823,
+     "text": "轻薄本强在多窗口与续航"
+    },
+    {
+     "t0": 8.823,
+     "t1": 11.064,
+     "text": "平板胜在便携与手绘批注"
+    },
+    {
+     "t0": 11.064,
+     "t1": 12.511,
+     "text": "按场景不盲选"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Menu Music",
+   "source": "https://opengameart.org/content/menu-music",
+   "download": "https://opengameart.org/sites/default/files/awesomeness.wav",
+   "license": "CC0 1.0",
+   "author": "mrpoly",
+   "credit": "配乐 mrpoly（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

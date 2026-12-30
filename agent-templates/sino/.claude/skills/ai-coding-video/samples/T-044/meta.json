@@ -1,0 +1,11 @@
+{
+  "en_name": "From floor plan to interior tour",
+  "en_how": "A measured drawing turns into a furnished cutaway. Stereo camera pairs and depth maps from the same Blender model carry us through the living area, dining nook, study and bedroom, then back to the living room after dark. Both formats follow the same musical cues with separate camera framing.",
+  "tech": [
+    "Blender",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "extended": true
+}

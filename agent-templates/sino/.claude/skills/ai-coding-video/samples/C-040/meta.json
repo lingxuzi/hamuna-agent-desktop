@@ -1,0 +1,10 @@
+{
+  "en_name": "Data storytelling",
+  "en_how": "A pencil plots the monthly series on graph paper. A red ring singles out the jump from 220,000 to 380,000 views. The camera pulls back to show the full year, and the closing ratio is calculated from the two highlighted values.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

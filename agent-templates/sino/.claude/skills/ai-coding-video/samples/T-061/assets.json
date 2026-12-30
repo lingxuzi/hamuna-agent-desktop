@@ -1,0 +1,118 @@
+{
+ "items": [
+  {
+   "file": "assets/cup-body.png",
+   "kind": "照片",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/N4-reviews/inputs",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "抠出杯身部分，去掉背景（连同背景右下角的标记）",
+   "title": "拾温随行杯产品图（虚构品牌，AI 生成）",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "电商产品摄影，一只原创设计的 450 毫升随行保温杯，正面平视，立在浅灰白无缝背景前。直筒杯身，哑光雾蓝色喷涂，杯口一圈细的拉丝不锈钢，圆形按压式翻盖，盖子正面有一个小小的奶白色圆形按钮，侧面有一条短的奶白色织带提环。杯身完全干净，没有任何文字、标志、图案。柔和的左侧大面积柔光，右侧自然阴影，边缘清楚，杯子完整居中，占画面高度约七成，四周留白。写实，高清晰度。",
+   "params": {
+    "aspectRatio": "3:4"
+   }
+  },
+  {
+   "file": "assets/cup-lid.png",
+   "kind": "照片",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/N4-reviews/inputs",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "抠出盖顶部分单独成层，用来做开盖动作",
+   "title": "拾温随行杯产品图（虚构品牌，AI 生成）",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "电商产品摄影，一只原创设计的 450 毫升随行保温杯，正面平视，立在浅灰白无缝背景前。直筒杯身，哑光雾蓝色喷涂，杯口一圈细的拉丝不锈钢，圆形按压式翻盖，盖子正面有一个小小的奶白色圆形按钮，侧面有一条短的奶白色织带提环。杯身完全干净，没有任何文字、标志、图案。柔和的左侧大面积柔光，右侧自然阴影，边缘清楚，杯子完整居中，占画面高度约七成，四周留白。写实，高清晰度。",
+   "params": {
+    "aspectRatio": "3:4"
+   }
+  },
+  {
+   "file": "assets/bgm.mp3",
+   "kind": "配乐",
+   "title": "lofi Compilation: A cup of tea",
+   "source": "https://opengameart.org/content/lofi-compilation",
+   "download": "https://opengameart.org/sites/default/files/A%20cup%20of%20tea_0.mp3",
+   "license": "CC0 1.0",
+   "author": "TAD",
+   "credit": "配乐 TAD（CC0）"
+  },
+  {
+   "file": "assets/swish-a.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/swish-b.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/switch.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/page.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）"
+  },
+  {
+   "file": "assets/bell.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "顾客好评原话（虚构）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/N4-reviews/inputs",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "四句话照截图逐字写；头像、昵称、订单号不收"
+  }
+ ]
+}

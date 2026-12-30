@@ -1,0 +1,6 @@
+{
+  "en_name": "American urban realism",
+  "en_how": "Four locked-off shots tell one day: a morning street with a tram, a woman alone by a window, a letter pulled from its envelope, and the block at dusk as windows light up one by one. The room is projected in perspective and the sun direction is solved, so each window pane lands as a hard-edged patch on the back wall, the floor and the sitter at her own depth; everything is painted twice, in shade and in light, and clipped to that patch. Planes are filled with low-contrast broad strokes and a canvas weave.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg"],
+  "multi_shot": true
+}

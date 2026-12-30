@@ -1,0 +1,313 @@
+{
+  "from": "T-007",
+  "name": "新闻资讯解说",
+  "en_name": "News brief",
+  "how": "公共领域照片加公开数据做成电视新闻式解说：40 种分镜（35 种整屏段部件、5 种叠在段上的部件）按分镜表排成一期完整的资讯解说，每个镜头 1.6–2 秒、切在拍上；背景、粒子、镜头、转场、节拍、角标、字幕是贯穿全片的层。切换的是「画面组织」——单图推拉、2.5D 视差分层、多图拼贴分屏，只改一个参数，每个镜头都跟着变。",
+  "en_how": "Public-domain photos plus open data become a TV-style news explainer: 40 shot forms (35 full-frame segment parts and 5 overlays) are laid out on a shot table as a full episode, each shot 1.6–2 s and cut on the beat; backdrop, dust, camera, transitions, beat grid, corner bug and captions are layers across it. What switches is how the pictures are organized (single-image Ken Burns, 2.5D depth-layer parallax, or a multi-image split-screen collage), one parameter that changes every shot.",
+  "switch": [
+    "画面组织",
+    "Layout"
+  ],
+  "full": "16x9",
+  "clip": "16x9",
+  "parts": [
+    [
+      "快讯冷开场",
+      "Breaking cold open",
+      "seg"
+    ],
+    [
+      "头条砸字",
+      "Headline slam",
+      "seg"
+    ],
+    [
+      "今日要点快闪",
+      "Today's points",
+      "seg"
+    ],
+    [
+      "滚动快讯带",
+      "News crawl",
+      "seg"
+    ],
+    [
+      "栏目闪卡",
+      "Chapter card",
+      "seg"
+    ],
+    [
+      "单图加标题",
+      "Photo headline",
+      "seg"
+    ],
+    [
+      "前后对比",
+      "Before / after",
+      "seg"
+    ],
+    [
+      "卫星图放大",
+      "Satellite zoom",
+      "seg"
+    ],
+    [
+      "档案扫描页",
+      "Archive page",
+      "seg"
+    ],
+    [
+      "地图定位",
+      "Map pins",
+      "seg"
+    ],
+    [
+      "带出处的素材框",
+      "Sourced frame",
+      "seg"
+    ],
+    [
+      "分屏",
+      "Split screen",
+      "seg"
+    ],
+    [
+      "图集条",
+      "Photo strip",
+      "seg"
+    ],
+    [
+      "大数字",
+      "Big number",
+      "seg"
+    ],
+    [
+      "柱状图",
+      "Bar chart",
+      "seg"
+    ],
+    [
+      "折线图",
+      "Line chart",
+      "seg"
+    ],
+    [
+      "占比环",
+      "Share ring",
+      "seg"
+    ],
+    [
+      "排名",
+      "Ranking",
+      "seg"
+    ],
+    [
+      "地图热区",
+      "Choropleth",
+      "seg"
+    ],
+    [
+      "翻牌",
+      "Flip board",
+      "seg"
+    ],
+    [
+      "统计表",
+      "Data table",
+      "seg"
+    ],
+    [
+      "增减箭头",
+      "Up / down",
+      "seg"
+    ],
+    [
+      "时间对比",
+      "Then vs now",
+      "seg"
+    ],
+    [
+      "门槛线",
+      "Threshold gauge",
+      "seg"
+    ],
+    [
+      "原句引用",
+      "Quote",
+      "seg"
+    ],
+    [
+      "事件时间线",
+      "Timeline",
+      "seg"
+    ],
+    [
+      "要点清单",
+      "Checklist",
+      "seg"
+    ],
+    [
+      "问答",
+      "Q&A",
+      "seg"
+    ],
+    [
+      "关系图",
+      "Relation map",
+      "seg"
+    ],
+    [
+      "名词解释",
+      "Glossary",
+      "seg"
+    ],
+    [
+      "事实核查",
+      "Fact check",
+      "seg"
+    ],
+    [
+      "两面看",
+      "Pros and cons",
+      "seg"
+    ],
+    [
+      "出处汇总",
+      "Sources",
+      "seg"
+    ],
+    [
+      "延伸阅读",
+      "Further reading",
+      "seg"
+    ],
+    [
+      "片尾",
+      "Closer",
+      "seg"
+    ],
+    [
+      "标注（叠加）",
+      "Bracket note (overlay)",
+      "seg"
+    ],
+    [
+      "圈注（叠加）",
+      "Circle note (overlay)",
+      "seg"
+    ],
+    [
+      "人名条（叠加）",
+      "Name strap (overlay)",
+      "seg"
+    ],
+    [
+      "资料 / 现场标签（叠加）",
+      "File / live tag (overlay)",
+      "seg"
+    ],
+    [
+      "出处角标（叠加）",
+      "Credit (overlay)",
+      "seg"
+    ],
+    [
+      "背景",
+      "Backdrop",
+      "layer"
+    ],
+    [
+      "粒子",
+      "Dust",
+      "layer"
+    ],
+    [
+      "镜头",
+      "Camera",
+      "layer"
+    ],
+    [
+      "转场",
+      "Transitions",
+      "layer"
+    ],
+    [
+      "节拍",
+      "Beat grid",
+      "layer"
+    ],
+    [
+      "角标",
+      "Corner bug",
+      "layer"
+    ],
+    [
+      "字幕",
+      "Captions",
+      "layer"
+    ]
+  ],
+  "variants": [
+    [
+      "kenburns",
+      "单图推拉",
+      "Ken Burns",
+      "kenburns"
+    ],
+    [
+      "parallax",
+      "2.5D 视差分层",
+      "2.5D parallax",
+      "parallax"
+    ],
+    [
+      "collage",
+      "多图拼贴分屏",
+      "Split-screen collage",
+      "collage"
+    ]
+  ],
+ "pitch": ["照片、地图加公开数据，像电视新闻一样把一件事讲清楚。照片怎么摆有三种：单张慢慢推近、前后分层、多张拼在一起。", "Photos, maps and public data explain a story the way TV news does. Photos can be laid out three ways: one slow push-in, layered depth, or a collage."],
+ "shots": [
+  {"part": "coldOpen", "name": "快讯冷开场", "en": "Breaking cold open", "group": "开场", "use": "红条一闪，今天的大事先说", "en_use": "A red bar flashes and the big story comes first", "wall": true},
+  {"part": "slam", "name": "头条砸字", "en": "Headline slam", "group": "开场", "use": "头条拆成几个大字，砸在屏上", "en_use": "The headline in a few huge words", "wall": true},
+  {"part": "crawl", "name": "滚动快讯带", "en": "News crawl", "group": "开场", "use": "几条快讯来回滚动", "en_use": "Short bulletins scroll across the screen", "wall": true},
+  {"part": "chapter", "name": "栏目闪卡", "en": "Chapter card", "group": "开场", "use": "告诉观众讲到第几部分", "en_use": "Tells viewers which part they are in", "wall": true},
+  {"part": "bracket", "name": "标注", "en": "Bracket note", "group": "叠加", "use": "括住照片里的一处，写一句说明", "en_use": "Brackets one spot in a photo with a note", "wall": true, "box": {"kenburns": [0.7, 0.46, 0.23, 0.2], "parallax": [0.7, 0.46, 0.23, 0.2], "collage": [0.5, 0.41, 0.2, 0.18]}},
+  {"part": "compare", "name": "前后对比", "en": "Before / after", "group": "对比", "use": "同一个地方，前后两张照片并排", "en_use": "The same place, two dates, side by side", "wall": true},
+  {"part": "satZoom", "name": "卫星图放大", "en": "Satellite zoom", "group": "画面", "use": "从高空往下，放大到一处", "en_use": "Zooms from high above to one spot", "wall": true},
+  {"part": "mapPin", "name": "地图定位", "en": "Map pins", "group": "画面", "use": "事情发生在哪里，在地图上标出来", "en_use": "Pins where it happened on a map", "wall": true},
+  {"part": "nameplate", "name": "人名条", "en": "Name strap", "group": "叠加", "use": "这是谁、这是哪里，写在下方", "en_use": "Who or where this is, at the bottom", "wall": true, "box": [0.04, 0.58, 0.28, 0.19]},
+  {"part": "archive", "name": "档案扫描页", "en": "Archive page", "group": "画面", "use": "旧报纸、旧文件，把关键句标出来", "en_use": "An old paper with the key line marked", "wall": true},
+  {"part": "split", "name": "分屏", "en": "Split screen", "group": "对比", "use": "两个地方、两张照片一起看", "en_use": "Two places, two photos, one view", "wall": true},
+  {"part": "strip", "name": "图集条", "en": "Photo strip", "group": "画面", "use": "几张照片排成一行", "en_use": "Several photos in a row", "wall": true},
+  {"part": "bigNumber", "name": "大数字", "en": "Big number", "group": "数据", "use": "一个最重要的数，放到最大", "en_use": "The one number that matters, huge", "wall": true},
+  {"part": "bars", "name": "柱状图", "en": "Bar chart", "group": "数据", "use": "几个年份比高低", "en_use": "Compares several years by height", "wall": true},
+  {"part": "line", "name": "折线图", "en": "Line chart", "group": "数据", "use": "看一段时间里涨还是跌", "en_use": "Whether it rises or falls over time", "wall": true},
+  {"part": "heatMap", "name": "地图热区", "en": "Choropleth", "group": "数据", "use": "哪个地区多、哪个地区少", "en_use": "Which regions have more or less", "wall": true},
+  {"part": "ring", "name": "占比环", "en": "Share ring", "group": "数据", "use": "各家分到多少", "en_use": "How big each share is", "wall": true},
+  {"part": "thresholds", "name": "门槛线", "en": "Threshold gauge", "group": "数据", "use": "离警戒线还有多远", "en_use": "How far it is from the warning line", "wall": true},
+  {"part": "quote", "name": "原句引用", "en": "Quote", "group": "讲解", "use": "当事人的原话，一字不改", "en_use": "The exact words of someone involved", "wall": true},
+  {"part": "relation", "name": "关系图", "en": "Relation map", "group": "讲解", "use": "几方之间是什么关系", "en_use": "How the parties are connected", "wall": true},
+  {"part": "timeline", "name": "事件时间线", "en": "Timeline", "group": "讲解", "use": "按年份讲来龙去脉", "en_use": "The story so far, year by year", "wall": true},
+  {"part": "factCheck", "name": "事实核查", "en": "Fact check", "group": "讲解", "use": "网上的说法，盖章说真假", "en_use": "Takes a claim and stamps it true or false", "wall": true},
+  {"part": "proCon", "name": "两面看", "en": "Pros and cons", "group": "对比", "use": "好消息、坏消息各放一边", "en_use": "Good news on one side, bad on the other", "wall": true},
+  {"part": "outro", "name": "片尾", "en": "Closer", "group": "收尾", "use": "台标和今天的几个要点", "en_use": "The logo and today's topics", "wall": true},
+  {"part": "points", "name": "今日要点快闪", "en": "Today's points", "group": "开场", "use": "今天讲哪几件事，快速过一遍", "en_use": "A quick run through today's points"},
+  {"part": "story", "name": "单图加标题", "en": "Photo headline", "group": "画面", "use": "一张现场照片，配一句标题", "en_use": "One photo from the scene with a headline"},
+  {"part": "sourceFrame", "name": "带出处的素材框", "en": "Sourced frame", "group": "画面", "use": "照片装进框里，写明从哪来", "en_use": "A framed photo that says where it came from"},
+  {"part": "rank", "name": "排名", "en": "Ranking", "group": "数据", "use": "最高的几个，从头排下来", "en_use": "The top few, in order"},
+  {"part": "flip", "name": "翻牌", "en": "Flip board", "group": "数据", "use": "数字翻牌，报一个准确的数", "en_use": "Flipping digits for one exact figure"},
+  {"part": "table", "name": "统计表", "en": "Data table", "group": "数据", "use": "几年的数字列成一张表", "en_use": "Several years of figures in one table"},
+  {"part": "delta", "name": "增减箭头", "en": "Up / down", "group": "数据", "use": "每年比上一年多了还是少了", "en_use": "Up or down on the year before"},
+  {"part": "versus", "name": "时间对比", "en": "Then vs now", "group": "对比", "use": "两个时间点的数，直接对着看", "en_use": "Two moments, two numbers, face to face"},
+  {"part": "checklist", "name": "要点清单", "en": "Checklist", "group": "讲解", "use": "接下来要看的几件事", "en_use": "What to watch for next"},
+  {"part": "qa", "name": "问答", "en": "Q&A", "group": "讲解", "use": "观众会问什么，直接回答", "en_use": "Answers the question viewers would ask"},
+  {"part": "glossary", "name": "名词解释", "en": "Glossary", "group": "讲解", "use": "一个生词，配图讲明白", "en_use": "One hard term, explained with a picture"},
+  {"part": "sources", "name": "出处汇总", "en": "Sources", "group": "收尾", "use": "用了哪些资料，最后列清楚", "en_use": "Lists what the story is based on"},
+  {"part": "reading", "name": "延伸阅读", "en": "Further reading", "group": "收尾", "use": "想多了解，去看哪几篇", "en_use": "Where to read more"},
+  {"part": "circle", "name": "圈注", "en": "Circle note", "group": "叠加", "use": "圈出照片或文件里的重点", "en_use": "Circles the key spot in a photo or paper"},
+  {"part": "label", "name": "资料 / 现场标签", "en": "File / live tag", "group": "叠加", "use": "标明是资料画面还是现场画面", "en_use": "Marks file footage or live footage"},
+  {"part": "credit", "name": "出处角标", "en": "Credit", "group": "叠加", "use": "照片是谁拍的，写在角上", "en_use": "Photo credit in the corner"}
+ ]
+}

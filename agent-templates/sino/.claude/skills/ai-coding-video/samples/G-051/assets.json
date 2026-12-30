@@ -1,0 +1,94 @@
+{
+  "items": [
+    {
+      "file": "assets/cup.png",
+      "title": "拾温随行杯·吸管款 杯身抠图",
+      "kind": "生图",
+      "source": "cases/before-after/G3-cup2/inputs/产品图.png（上新素材里的第二款产品图，原图右下角标「AI生成」）",
+      "model": "Doubao-Seedream-4.5",
+      "prompt": "电商产品摄影，一只原创设计的 600 毫升大容量吸管冷饮杯，正面平视，立在浅灰白无缝背景前。直筒杯身比普通随行杯更高更宽，哑光奶杏色喷涂，杯口一圈细的拉丝不锈钢，盖子正面有一个小小的雾蓝色圆形按钮，盖顶一根可翻起的半透明短吸管已经立起，盖子上方有一道粗的拱形同色提手。杯身完全干净，没有任何文字、标志、图案。柔和的左侧大面积柔光，右侧自然阴影，边缘清楚，杯子完整居中，占画面高度约七成，四周留白。写实，高清晰度。",
+      "params": {
+        "aspectRatio": "3:4",
+        "size": "1024×1360"
+      },
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "edit": "用 cutout.py 抠掉背景（含原图右下角的「AI生成」字样，水印不进画面；来源记在本清单），去掉吸管露出盖子的那一段，产品像素没改；画面里由代码推拉、摆动"
+    },
+    {
+      "file": "assets/straw.png",
+      "title": "拾温随行杯·吸管款 吸管抠图",
+      "kind": "生图",
+      "source": "cases/before-after/G3-cup2/inputs/产品图.png（上新素材里的第二款产品图，原图右下角标「AI生成」）",
+      "model": "Doubao-Seedream-4.5",
+      "prompt": "电商产品摄影，一只原创设计的 600 毫升大容量吸管冷饮杯，正面平视，立在浅灰白无缝背景前。直筒杯身比普通随行杯更高更宽，哑光奶杏色喷涂，杯口一圈细的拉丝不锈钢，盖子正面有一个小小的雾蓝色圆形按钮，盖顶一根可翻起的半透明短吸管已经立起，盖子上方有一道粗的拱形同色提手。杯身完全干净，没有任何文字、标志、图案。柔和的左侧大面积柔光，右侧自然阴影，边缘清楚，杯子完整居中，占画面高度约七成，四周留白。写实，高清晰度。",
+      "params": {
+        "aspectRatio": "3:4",
+        "size": "1024×1360"
+      },
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "edit": "用 cutout.py 从同一张产品图里单独切出透明吸管（圆角矩形），场景里绕吸管根部旋转做「一翻」"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Chill lofi inspired",
+      "source": "https://opengameart.org/content/chill-lofi-inspired",
+      "download": "https://opengameart.org/sites/default/files/ChillLofiR_0.mp3",
+      "license": "CC0 1.0",
+      "author": "omfgdude",
+      "credit": "配乐 omfgdude（CC0）",
+      "at": 0,
+      "note": "原曲 15 秒；sound.py 在第 32 拍（12.21 秒）接回第 8 拍续到 20 秒，拍子对齐",
+      "from": "音乐库/bgm-17-Chill-lofi-inspired.mp3"
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场扫风 artisticdude（CC0）",
+      "note": "每个镜头切换前",
+      "from": "音乐库/sfx-20-Swishes-Sound-Pack-swish-5-wav.mp3"
+    },
+    {
+      "file": "assets/sfx_select.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "倒计时滴答 Kenney（CC0）",
+      "note": "计时每跳一小时、液面过 450 线、圈出提手、产品卡逐张出现",
+      "from": "音乐库/sfx-21-Interface-Sounds-select-002-ogg.mp3"
+    },
+    {
+      "file": "assets/sfx_drop.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "重音音效 Kenney（CC0）",
+      "note": "标签弹出：保冷 8 小时以上、新品、多 1/3、一翻、两根手指",
+      "from": "音乐库/sfx-22-Interface-Sounds-drop-004-ogg.mp3"
+    },
+    {
+      "file": "assets/copy.json",
+      "kind": "数据",
+      "title": "画面文字和数字（卖点文案）",
+      "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/G-051",
+      "license": "MIT（本仓库编写的虚构数据）",
+      "note": "来源：cases/before-after/G3-cup2/inputs/卖点表.md；上一款 450 毫升取自 cases/before-after/E2-cup/inputs/卖点表.md；品牌「拾温」为素材里的虚构品牌"
+    }
+  ],
+  "synth": {
+    "what": "冰块碰撞、倒水、吸管咔哒、提手木质轻响、放下闷响",
+    "source": "本样片自编（lib/synth.py 现场合成）",
+    "license": "MIT（本仓库编写的代码合成）"
+  }
+}

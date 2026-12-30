@@ -1,0 +1,10 @@
+{
+  "en_name": "Dual-speaker multicam interview",
+  "en_how": "22-second broadcast-grade two-person studio interview demonstrating real multicam switching (wide 2-shot CAM-A, host close-up CAM-B, guest close-up CAM-C, and dual-speaker split screen), audio-RMS active speaker recognition with live waveform badges, Apple Vision frame-by-frame face tracking driving smooth 9:16 portrait auto-reframing, and dual-color Q&A subtitles with keyword highlights across both 16:9 and 9:16.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

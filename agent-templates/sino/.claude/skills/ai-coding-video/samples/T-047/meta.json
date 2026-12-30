@@ -1,0 +1,11 @@
+{
+  "en_name": "Weekly sales recap for a milk tea shop, with week-over-week change",
+  "en_how": "This week's and last week's sales CSVs are read at render time: a cup fills while the weekly total counts up and a badge says how much it rose or fell versus last week. A bar race crowns the best seller, seven cups filled by each day's sales mark the busiest day, a product-by-day heat grid finds the single best cell, and three summary cards close it. Everything is computed from the tables.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg",
+    "Python 合成音频"
+  ],
+  "extended": true
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Chat drama · Dad, Turn Around",
+  "en_how": "A daughter catches her dad in a little white lie at a train station. Five stills, timed message bubbles and a camera shutter lead to the moment he turns around. The landscape and portrait versions each have their own composition.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

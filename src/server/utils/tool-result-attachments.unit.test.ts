@@ -4,6 +4,7 @@ import {
   appendOmittedImageNote,
   classifyToolAttachmentPresentation,
   extractToolResultRenderParts,
+  resolveToolResultContentForHistory,
 } from './tool-result-attachments';
 
 describe('extractToolResultRenderParts', () => {
@@ -156,5 +157,46 @@ describe('appendOmittedImageNote', () => {
   it('is a no-op when no images were dropped', () => {
     expect(appendOmittedImageNote('done', 0)).toBe('done');
     expect(appendOmittedImageNote('done', -1)).toBe('done');
+  });
+});
+
+describe('resolveToolResultContentForHistory', () => {
+  it('keeps Read-on-image base64 out of tool.result (image lives in attachments)', () => {
+    const payload = {
+      type: 'image',
+      file: { base64: 'aGVsbG8=', type: 'image/png', originalSize: 5 },
+    };
+    const contentParts = extractToolResultRenderParts([
+      { type: 'text', text: 'Read image' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aGVsbG8=' } },
+    ]);
+    const resolved = resolveToolResultContentForHistory(payload, contentParts);
+    expect(resolved.content).toBe('Read image');
+    expect(resolved.content).not.toContain('aGVsbG8=');
+    expect(resolved.parts.attachments).toHaveLength(1);
+    expect(resolved.parts.attachments[0].source).toEqual({ kind: 'base64', data: 'aGVsbG8=' });
+  });
+
+  it('falls back to the payload attachments when content blocks carried no image', () => {
+    const payload = { type: 'image', file: { base64: 'aGVsbG8=', type: 'image/png' } };
+    const resolved = resolveToolResultContentForHistory(payload, { text: '', attachments: [] });
+    expect(resolved.content).toBe('');
+    expect(resolved.parts.attachments).toHaveLength(1);
+  });
+
+  it('keeps structured tool_use_result JSON for Bash / Read-text / WebSearch (unwrapSdkResult contract)', () => {
+    const bash = { stdout: 'hi', stderr: '', interrupted: false };
+    const r1 = resolveToolResultContentForHistory(bash, { text: 'hi', attachments: [] });
+    expect(r1.content).toBe(JSON.stringify(bash));
+
+    const readText = { type: 'text', file: { content: 'file body', filePath: '/a.ts' } };
+    const r2 = resolveToolResultContentForHistory(readText, { text: 'file body', attachments: [] });
+    expect(r2.content).toBe(JSON.stringify(readText));
+  });
+
+  it('uses content-block text for non-object payloads', () => {
+    const parts = { text: 'plain result', attachments: [] };
+    expect(resolveToolResultContentForHistory(undefined, parts)).toEqual({ content: 'plain result', parts });
+    expect(resolveToolResultContentForHistory('raw', parts).content).toBe('plain result');
   });
 });

@@ -1,0 +1,12 @@
+{
+  "en_name": "Motion spring UI cards",
+  "en_how": "Sample Motion springs for dealing and reordering three glass album covers. Neighbours yield independently as the pointer drags the last record to the front. Expand its player and fold the new queue.",
+  "tech": [
+    "Motion",
+    "HTML/CSS",
+    "SVG",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,6 @@
+{
+  "en_name": "Mini drama · The Elevator Mix-up",
+  "en_how": "A 25-second office comedy: in a morning elevator, a man sees a woman's box of belongings and tries to comfort her, only to learn it's her first day as the new director. Four generated clips (two with native lip-synced dialogue, one where he freezes and forces an awkward smile) and two stills of the same two characters are cut together in code, which adds camera moves, sliding elevator doors, the welcome sign text, confetti and subtitles. Landscape and portrait are framed separately from the same sources.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

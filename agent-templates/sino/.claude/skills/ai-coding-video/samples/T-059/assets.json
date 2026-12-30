@@ -1,0 +1,113 @@
+{
+ "items": [
+  {
+   "file": "assets/page.webp",
+   "kind": "照片",
+   "title": "高级经济师全程无忧班商品详情页（长图）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/M5-detail/inputs",
+   "license": "品牌方授权本仓库使用，不另行授权",
+   "edit": "只作为内容依据，画面里没有直接出现；版面和图形由代码重画"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "text": "想考高级经济师，又怕没时间、基础弱？环球青藤全程无忧班，把备考拆成三步：基础打牢，强化集训，考前冲刺。学到哪，班主任一对一督学提醒；卡住了，二十四小时答疑系统帮你解。两个考期学习保障，没通过，还能按要求申请重学。二零二七年高级经济师，上环球青藤 App，了解全程无忧班。",
+   "show": {
+    "二十四小时": "24 小时",
+    "二零二七年": "2027 年",
+    "一对一": "1v1",
+    "两个考期": "2 考期"
+   },
+   "params": {
+    "speed": 1.05
+   },
+   "at": 0.2,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 26.958,
+   "lines": [
+    {
+     "t0": 0.038,
+     "t1": 3.162,
+     "text": "想考高级经济师，又怕没时间、基础弱？"
+    },
+    {
+     "t0": 3.562,
+     "t1": 5.181,
+     "text": "环球青藤全程无忧班"
+    },
+    {
+     "t0": 5.276,
+     "t1": 6.514,
+     "text": "把备考拆成三步"
+    },
+    {
+     "t0": 6.914,
+     "t1": 9.848,
+     "text": "基础打牢，强化集训，考前冲刺"
+    },
+    {
+     "t0": 10.276,
+     "t1": 12.781,
+     "text": "学到哪，班主任 1v1 督学提醒"
+    },
+    {
+     "t0": 13.171,
+     "t1": 16.6,
+     "text": "卡住了，24 小时答疑系统帮你解"
+    },
+    {
+     "t0": 17.057,
+     "t1": 18.162,
+     "text": "2 考期学习保障"
+    },
+    {
+     "t0": 18.543,
+     "t1": 21.067,
+     "text": "没通过，还能按要求申请重学"
+    },
+    {
+     "t0": 21.571,
+     "t1": 23.429,
+     "text": "2027 年高级经济师"
+    },
+    {
+     "t0": 23.59,
+     "t1": 26.857,
+     "text": "上环球青藤 App，了解全程无忧班"
+    }
+   ],
+   "edit": "合成后本地剪短句间停顿、整体加速到 1.05 倍（保持音高），逐句时间按识别结果重排；原句未改"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "First Light Particles",
+   "source": "https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track",
+   "download": "https://opengameart.org/sites/default/files/first_light_particles_0.wav",
+   "license": "CC0 1.0",
+   "author": "Yoiyami",
+   "credit": "配乐 Yoiyami（CC0）",
+   "at": 0
+  }
+ ],
+ "refs": [
+  {
+   "file": "素材/详情页.webp",
+   "kind": "参考",
+   "use": "课程名、阶段时间与课时、服务和学习保障的文字依据，版面重画，原图不进画面",
+   "source": "需求方提供",
+   "license": "品牌方授权本仓库使用，不另行授权"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "use": "画面道具：日程表里的事项、手机上的课时列表和督学消息、答疑对话",
+   "source": "本样片自编",
+   "license": "MIT（本仓库编写的虚构数据）"
+  }
+ ],
+ "note": "日程表上的事项、手机里的督学消息和答疑对话是演示用自编内容，不是 App 的真实界面；详情页里的价格按需求方要求没有放进片子"
+}

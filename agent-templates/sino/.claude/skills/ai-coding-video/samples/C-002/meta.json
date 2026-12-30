@@ -1,0 +1,10 @@
+{
+  "en_name": "Watercolour",
+  "en_how": "Each wash gets noise-warped edges, a dark rim where pigment pools, paper-tooth granulation and two hues bleeding together. A lakeside scene is rinsed off with clear water, a poppy opens petal by petal, then the view pulls back until it sits in a hand-painted map.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

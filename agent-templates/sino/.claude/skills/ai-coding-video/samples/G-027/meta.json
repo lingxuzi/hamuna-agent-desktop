@@ -1,0 +1,9 @@
+{
+  "en_name": "One-take dive into a micro world",
+  "en_how": "A generated first/last-frame clip dives through the surface of a latte into a nebula city. NumPy remaps its time into a slow-fast-slow plunge and averages neighbouring frames for motion blur; Skia adds letterbox bars, a running depth readout and two captions.",
+  "tech": [
+    "NumPy",
+    "Skia",
+    "ffmpeg"
+  ]
+}

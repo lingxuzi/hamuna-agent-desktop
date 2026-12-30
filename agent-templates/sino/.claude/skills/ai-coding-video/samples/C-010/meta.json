@@ -1,0 +1,10 @@
+{
+  "en_name": "Chalkboard",
+  "en_how": "A chalk tip traces a leaf and its veins, then the camera follows inputs and outputs through the diagram. The final frame recaps the photosynthesis reaction. A seeded mask gives the strokes a powdery texture.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

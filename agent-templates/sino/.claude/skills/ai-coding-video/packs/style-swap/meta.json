@@ -1,0 +1,337 @@
+{
+  "from": "G-016",
+  "name": "分镜换画风",
+  "en_name": "Storyboard style swap",
+  "how": "提示词写成「镜头段 + 风格段 + 约束段」：44 种分镜（39 种整屏段部件、5 种叠在段上的部件）按分镜表排成一支面包店早晨的分镜合集，每个镜头 1.8 秒、切在拍上；数据镜头用的是这套图真实的生成记录；背景、粒子、镜头、转场、节拍、角标、字幕是贯穿全片的层。切换的是「画风」——写实摄影、水彩插画、3D 黏土，只换风格段那一行，每个镜头的图和底纹都跟着换。",
+  "en_how": "Prompts are written as shot + style + constraints. 44 shot forms (39 full-frame segment parts and 5 overlays) are laid out on a shot table as a storyboard of one bakery morning, each shot 1.8 s and cut on the beat; the data shots use the real generation log of these images; backdrop, grain, camera, transitions, beat, corner bug and captions are layers across it. What switches is the art style (photo, watercolour, 3D clay): change only the style line and every shot's images and backdrop texture follow.",
+  "switch": [
+    "画风",
+    "Art style"
+  ],
+  "full": "16x9",
+  "clip": "16x9",
+  "parts": [
+    [
+      "生图冷开场",
+      "Denoise cold open",
+      "seg"
+    ],
+    [
+      "砸字",
+      "Word slam",
+      "seg"
+    ],
+    [
+      "快闪图",
+      "Flash cuts",
+      "seg"
+    ],
+    [
+      "提示词字带",
+      "Prompt marquee",
+      "seg"
+    ],
+    [
+      "章节闪卡",
+      "Chapter card",
+      "seg"
+    ],
+    [
+      "整屏镜头加提示词条",
+      "Full shot with prompt strip",
+      "seg"
+    ],
+    [
+      "镜头卡",
+      "Shot card",
+      "seg"
+    ],
+    [
+      "分屏",
+      "Split screen",
+      "seg"
+    ],
+    [
+      "胶片条",
+      "Film strip",
+      "seg"
+    ],
+    [
+      "联系表宫格",
+      "Contact sheet",
+      "seg"
+    ],
+    [
+      "放大镜",
+      "Loupe",
+      "seg"
+    ],
+    [
+      "笔刷显影",
+      "Brush reveal",
+      "seg"
+    ],
+    [
+      "照片堆",
+      "Print stack",
+      "seg"
+    ],
+    [
+      "画风并排",
+      "Style lineup",
+      "seg"
+    ],
+    [
+      "画风滑杆",
+      "Style slider",
+      "seg"
+    ],
+    [
+      "构图取景",
+      "Composition guide",
+      "seg"
+    ],
+    [
+      "大数字",
+      "Big number",
+      "seg"
+    ],
+    [
+      "翻牌",
+      "Flip counter",
+      "seg"
+    ],
+    [
+      "柱状图",
+      "Bar chart",
+      "seg"
+    ],
+    [
+      "落地进度线",
+      "Progress line",
+      "seg"
+    ],
+    [
+      "占比环",
+      "Share ring",
+      "seg"
+    ],
+    [
+      "排名",
+      "Ranking",
+      "seg"
+    ],
+    [
+      "热力格",
+      "Heat grid",
+      "seg"
+    ],
+    [
+      "仪表盘",
+      "Gauge",
+      "seg"
+    ],
+    [
+      "对比",
+      "Versus",
+      "seg"
+    ],
+    [
+      "散点",
+      "Scatter",
+      "seg"
+    ],
+    [
+      "色板",
+      "Palette",
+      "seg"
+    ],
+    [
+      "提示词公式",
+      "Prompt formula",
+      "seg"
+    ],
+    [
+      "风格段引用",
+      "Style quote",
+      "seg"
+    ],
+    [
+      "提示词打字",
+      "Prompt typing",
+      "seg"
+    ],
+    [
+      "名词解释",
+      "Glossary",
+      "seg"
+    ],
+    [
+      "问答翻卡",
+      "Q&A flip card",
+      "seg"
+    ],
+    [
+      "画风对比表",
+      "Style table",
+      "seg"
+    ],
+    [
+      "约束清单",
+      "Checklist",
+      "seg"
+    ],
+    [
+      "提示词结构树",
+      "Prompt tree",
+      "seg"
+    ],
+    [
+      "角色卡",
+      "Character card",
+      "seg"
+    ],
+    [
+      "时间线",
+      "Timeline",
+      "seg"
+    ],
+    [
+      "生成信息",
+      "Credits",
+      "seg"
+    ],
+    [
+      "片尾",
+      "Outro",
+      "seg"
+    ],
+    [
+      "镜头号标签（叠加）",
+      "Shot tag (overlay)",
+      "seg"
+    ],
+    [
+      "取景角（叠加）",
+      "Viewfinder corners (overlay)",
+      "seg"
+    ],
+    [
+      "手绘圈注（叠加）",
+      "Hand-drawn circle (overlay)",
+      "seg"
+    ],
+    [
+      "印章（叠加）",
+      "Stamp (overlay)",
+      "seg"
+    ],
+    [
+      "光标点击（叠加）",
+      "Cursor click (overlay)",
+      "seg"
+    ],
+    [
+      "背景",
+      "Backdrop",
+      "layer"
+    ],
+    [
+      "粒子",
+      "Grain",
+      "layer"
+    ],
+    [
+      "镜头",
+      "Camera",
+      "layer"
+    ],
+    [
+      "转场",
+      "Transitions",
+      "layer"
+    ],
+    [
+      "节拍",
+      "Beat",
+      "layer"
+    ],
+    [
+      "角标",
+      "Corner bug",
+      "layer"
+    ],
+    [
+      "字幕",
+      "Captions",
+      "layer"
+    ]
+  ],
+  "variants": [
+    [
+      "photo",
+      "写实摄影",
+      "Photo",
+      "photo"
+    ],
+    [
+      "watercolor",
+      "水彩插画",
+      "Watercolour",
+      "watercolor"
+    ],
+    [
+      "clay",
+      "3D 黏土",
+      "3D clay",
+      "clay"
+    ]
+  ],
+ "pitch": ["同一套镜头，画风可以整体换：写实摄影、水彩插画、3D 黏土。镜头和节奏不动，只换画面的样子。", "One set of shots, three art styles: photo, watercolor and 3D clay. Shots and pacing stay; only the look changes."],
+ "shots": [
+  {"part": "coldOpen", "name": "生图冷开场", "en": "Denoise cold open", "group": "开场", "use": "画面从模糊到清楚，片名浮出来", "en_use": "The picture clears up as the title appears", "wall": true},
+  {"part": "flash", "name": "快闪图", "en": "Flash cuts", "group": "开场", "use": "几个好看的镜头快速闪过", "en_use": "The best shots flash by", "wall": true},
+  {"part": "marquee", "name": "提示词字带", "en": "Prompt marquee", "group": "开场", "use": "一行行文字滚动，带起节奏", "en_use": "Lines of text scroll past and set the pace", "wall": true},
+  {"part": "chapter", "name": "章节闪卡", "en": "Chapter card", "group": "开场", "use": "告诉观众讲到第几部分", "en_use": "Tells viewers which part they are in", "wall": true},
+  {"part": "shot", "name": "整屏镜头加提示词条", "en": "Full shot with prompt strip", "group": "画面", "use": "一张大画面铺满，下面写一行说明", "en_use": "One full-screen picture with a line below", "wall": true},
+  {"part": "shotCard", "name": "镜头卡", "en": "Shot card", "group": "画面", "use": "一张画面配一张说明卡", "en_use": "One picture with its note card", "wall": true},
+  {"part": "stamp", "name": "印章", "en": "Stamp", "group": "叠加", "use": "盖一个章，说明身份或结论", "en_use": "A stamp for a label or verdict", "wall": true, "box": [0.64, 0.4, 0.18, 0.2]},
+  {"part": "reveal", "name": "笔刷显影", "en": "Brush reveal", "group": "画面", "use": "画面像刷子刷出来一样慢慢出现", "en_use": "The picture is brushed in stroke by stroke", "wall": true},
+  {"part": "circle", "name": "手绘圈注", "en": "Hand-drawn circle", "group": "叠加", "use": "手画一个圈，把重点圈出来", "en_use": "A hand-drawn circle around the key point", "wall": true, "at": 0.8, "box": [0.46, 0.16, 0.36, 0.56]},
+  {"part": "split", "name": "分屏", "en": "Split screen", "group": "对比", "use": "两个镜头左右并排", "en_use": "Two shots side by side", "wall": true},
+  {"part": "filmstrip", "name": "胶片条", "en": "Film strip", "group": "画面", "use": "几个镜头像胶片一样滑过", "en_use": "Shots slide past like film", "wall": true},
+  {"part": "stack", "name": "照片堆", "en": "Print stack", "group": "画面", "use": "照片一张张叠上去，像相册", "en_use": "Prints pile up like an album", "wall": true},
+  {"part": "swap", "name": "画风滑杆", "en": "Style slider", "group": "对比", "use": "中间一条线拉过去，看前后差别", "en_use": "Drag a line across to see the difference", "wall": true},
+  {"part": "lineup", "name": "画风并排", "en": "Style lineup", "group": "对比", "use": "同一个镜头，几种画风并排看", "en_use": "One shot in several art styles", "wall": true},
+  {"part": "character", "name": "角色卡", "en": "Character card", "group": "画面", "use": "介绍一个角色，正面侧面都有", "en_use": "Introduces a character from several angles", "wall": true},
+  {"part": "palColors", "name": "色板", "en": "Palette", "group": "画面", "use": "把画面里的主要颜色取出来", "en_use": "Picks out the main colors of a picture", "wall": true},
+  {"part": "typing", "name": "提示词打字", "en": "Prompt typing", "group": "画面", "use": "一边打字，一边出图", "en_use": "The picture appears as the words are typed", "wall": true, "at": 0.9},
+  {"part": "bigNumber", "name": "大数字", "en": "Big number", "group": "数据", "use": "一个最重要的数，放到最大", "en_use": "The one number that matters, huge", "wall": true, "at": 0.85},
+  {"part": "bars", "name": "柱状图", "en": "Bar chart", "group": "数据", "use": "几个数比高低", "en_use": "Compares a few numbers by height", "wall": true},
+  {"part": "heat", "name": "热力格", "en": "Heat grid", "group": "数据", "use": "用深浅看哪里多、哪里少", "en_use": "Darker or lighter shows more or less", "wall": true},
+  {"part": "ring", "name": "占比环", "en": "Share ring", "group": "数据", "use": "各部分占多少", "en_use": "How much each part takes up", "wall": true},
+  {"part": "qa", "name": "问答翻卡", "en": "Q&A flip card", "group": "讲解", "use": "翻开卡片，回答常见疑问", "en_use": "Turns a card to answer a common question", "wall": true},
+  {"part": "timeline", "name": "时间线", "en": "Timeline", "group": "讲解", "use": "配着小图，按时间讲一天", "en_use": "A day told by the hour with small pictures", "wall": true},
+  {"part": "outro", "name": "片尾", "en": "Outro", "group": "收尾", "use": "片名再出现一次，收住", "en_use": "The title returns and closes the film", "wall": true},
+  {"part": "slam", "name": "砸字", "en": "Word slam", "group": "开场", "use": "几个大字砸在屏上，先抓住人", "en_use": "A few huge words grab attention"},
+  {"part": "grid", "name": "联系表宫格", "en": "Contact sheet", "group": "画面", "use": "一屏看完一组镜头", "en_use": "A whole set of shots on one screen"},
+  {"part": "loupe", "name": "放大镜", "en": "Loupe", "group": "画面", "use": "放大一处，看清质感", "en_use": "Zooms in to show the texture"},
+  {"part": "crop", "name": "构图取景", "en": "Composition guide", "group": "画面", "use": "用格线讲画面怎么摆", "en_use": "Grid lines show how a picture is framed"},
+  {"part": "flip", "name": "翻牌", "en": "Flip counter", "group": "数据", "use": "数字翻牌，报一个准确的数", "en_use": "Flipping digits for one exact figure"},
+  {"part": "progress", "name": "落地进度线", "en": "Progress line", "group": "数据", "use": "数量一点点往上走", "en_use": "The count climbs step by step"},
+  {"part": "rank", "name": "排名", "en": "Ranking", "group": "数据", "use": "最高的几个，从头排下来", "en_use": "The top few, in order"},
+  {"part": "gauge", "name": "仪表盘", "en": "Gauge", "group": "数据", "use": "用掉了多少，还剩多少", "en_use": "How much is used and how much is left"},
+  {"part": "versus", "name": "对比", "en": "Versus", "group": "对比", "use": "两个数直接对着看", "en_use": "Two numbers face to face"},
+  {"part": "scatter", "name": "散点", "en": "Scatter", "group": "数据", "use": "看两件事有没有关系", "en_use": "Whether two things are related"},
+  {"part": "formula", "name": "提示词公式", "en": "Prompt formula", "group": "讲解", "use": "几个部分加在一起，成了什么", "en_use": "How the parts add up to the whole"},
+  {"part": "quote", "name": "风格段引用", "en": "Style quote", "group": "讲解", "use": "把一句关键的话单独放大", "en_use": "One key line on its own"},
+  {"part": "glossary", "name": "名词解释", "en": "Glossary", "group": "讲解", "use": "一个生词，用一句话讲明白", "en_use": "One hard term in one plain sentence"},
+  {"part": "styleTable", "name": "画风对比表", "en": "Style table", "group": "对比", "use": "几种做法逐项对着看", "en_use": "Several approaches compared item by item"},
+  {"part": "checklist", "name": "约束清单", "en": "Checklist", "group": "讲解", "use": "要守的几条规矩，逐条打勾", "en_use": "The rules to follow, ticked one by one"},
+  {"part": "tree", "name": "提示词结构树", "en": "Prompt tree", "group": "讲解", "use": "一件事拆成几层来讲", "en_use": "Breaks one thing into layers"},
+  {"part": "credits", "name": "生成信息", "en": "Credits", "group": "收尾", "use": "这支片子是怎么做的、用了什么", "en_use": "How the film was made and with what"},
+  {"part": "tag", "name": "镜头号标签", "en": "Shot tag", "group": "叠加", "use": "标出这是第几个镜头", "en_use": "Marks the shot number"},
+  {"part": "corners", "name": "取景角", "en": "Viewfinder corners", "group": "叠加", "use": "四个角框住画面，像取景器", "en_use": "Corner marks, like a viewfinder"},
+  {"part": "cursor", "name": "光标点击", "en": "Cursor click", "group": "叠加", "use": "鼠标点一下，告诉观众该看哪里", "en_use": "A mouse click shows where to look"}
+ ]
+}

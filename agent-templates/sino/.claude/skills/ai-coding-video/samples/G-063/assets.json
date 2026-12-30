@@ -1,0 +1,181 @@
+{
+ "items": [
+  {
+   "file": "assets/story.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Character pose sheet, four separate cut-out figures standing in one horizontal row, evenly spaced with wide empty gaps between them, none touching or overlapping, every figure complete from head to toe, including shoes and rackets, none cropped by the image edge. Hand-painted gouache storybook illustration, flat matte colour shapes with a little visible dry-brush and paper-grain texture, soft rounded shapes, no black outlines, warm modern picture-book look, simple faces: small dark oval eyes, tiny nose, rosy cheeks, natural adult body proportions about six heads tall. The same two East Asian adults, about 28 years old, in autumn sportswear. THE WOMAN: high black ponytail tied with a coral ribbon, coral-red long-sleeve sports top, cream pleated sports skirt, white socks and white sneakers. THE MAN: short slightly messy black hair, butter-yellow sweatshirt, navy shorts, white socks and cream sneakers. Figure 1 (far left): the woman, facing left in side three-quarter view, winding up for a badminton smash, right arm with a light badminton racket raised high behind her head, left hand pointing up, one knee bent, eager smile. Figure 2: the same woman, facing left, just after the smash, jumping slightly, racket arm swung fully down in front of her, ponytail flying, mouth open in happy surprise. Figure 3: the man, facing right in three-quarter view, just hit on top of the head: knees buckling, one hand pressed on top of his head, eyes squeezed shut, comical dizzy grin, his racket hanging loosely from the other hand. No shuttlecock drawn. Figure 4 (far right, wider): the woman and the man crouching down face to face, knees bent, looking at each other and smiling shyly, each holding up a plain dark smartphone in one hand, the two phones close together between them. No shuttlecock drawn. Background: one perfectly uniform solid pure chroma green (#00C040) with no gradient, no ground, no shadow, no texture. Nothing in the figures is green. No text, no letters, no logos, no watermark, no frames, no dividing lines. ",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "prep": {}
+  },
+  {
+   "file": "assets/girl_ready.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Character pose sheet, four separate cut-out figures standing in one horizontal row, evenly spaced with wide empty gaps between them, none touching or overlapping, every figure complete from head to toe, including shoes and rackets, none cropped by the image edge. Hand-painted gouache storybook illustration, flat matte colour shapes with a little visible dry-brush and paper-grain texture, soft rounded shapes, no black outlines, warm modern picture-book look, simple faces: small dark oval eyes, tiny nose, rosy cheeks, natural adult body proportions about six heads tall. The same two East Asian adults, about 28 years old, in autumn sportswear. THE WOMAN: high black ponytail tied with a coral ribbon, coral-red long-sleeve sports top, cream pleated sports skirt, white socks and white sneakers. THE MAN: short slightly messy black hair, butter-yellow sweatshirt, navy shorts, white socks and cream sneakers. Figure 1 (far left): the woman, facing left in side three-quarter view, winding up for a badminton smash, right arm with a light badminton racket raised high behind her head, left hand pointing up, one knee bent, eager smile. Figure 2: the same woman, facing left, just after the smash, jumping slightly, racket arm swung fully down in front of her, ponytail flying, mouth open in happy surprise. Figure 3: the man, facing right in three-quarter view, just hit on top of the head: knees buckling, one hand pressed on top of his head, eyes squeezed shut, comical dizzy grin, his racket hanging loosely from the other hand. No shuttlecock drawn. Figure 4 (far right, wider): the woman and the man crouching down face to face, knees bent, looking at each other and smiling shyly, each holding up a plain dark smartphone in one hand, the two phones close together between them. No shuttlecock drawn. Background: one perfectly uniform solid pure chroma green (#00C040) with no gradient, no ground, no shadow, no texture. Nothing in the figures is green. No text, no letters, no logos, no watermark, no frames, no dividing lines. ",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "从 assets/story.png 抠出左起第 1 个人物：去绿底、去绿边、放大 2 倍，未改人物"
+  },
+  {
+   "file": "assets/girl_smash.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Character pose sheet, four separate cut-out figures standing in one horizontal row, evenly spaced with wide empty gaps between them, none touching or overlapping, every figure complete from head to toe, including shoes and rackets, none cropped by the image edge. Hand-painted gouache storybook illustration, flat matte colour shapes with a little visible dry-brush and paper-grain texture, soft rounded shapes, no black outlines, warm modern picture-book look, simple faces: small dark oval eyes, tiny nose, rosy cheeks, natural adult body proportions about six heads tall. The same two East Asian adults, about 28 years old, in autumn sportswear. THE WOMAN: high black ponytail tied with a coral ribbon, coral-red long-sleeve sports top, cream pleated sports skirt, white socks and white sneakers. THE MAN: short slightly messy black hair, butter-yellow sweatshirt, navy shorts, white socks and cream sneakers. Figure 1 (far left): the woman, facing left in side three-quarter view, winding up for a badminton smash, right arm with a light badminton racket raised high behind her head, left hand pointing up, one knee bent, eager smile. Figure 2: the same woman, facing left, just after the smash, jumping slightly, racket arm swung fully down in front of her, ponytail flying, mouth open in happy surprise. Figure 3: the man, facing right in three-quarter view, just hit on top of the head: knees buckling, one hand pressed on top of his head, eyes squeezed shut, comical dizzy grin, his racket hanging loosely from the other hand. No shuttlecock drawn. Figure 4 (far right, wider): the woman and the man crouching down face to face, knees bent, looking at each other and smiling shyly, each holding up a plain dark smartphone in one hand, the two phones close together between them. No shuttlecock drawn. Background: one perfectly uniform solid pure chroma green (#00C040) with no gradient, no ground, no shadow, no texture. Nothing in the figures is green. No text, no letters, no logos, no watermark, no frames, no dividing lines. ",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "从 assets/story.png 抠出第 2 个人物：去绿底、去绿边、放大 2 倍，未改人物"
+  },
+  {
+   "file": "assets/boy_hit.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Character pose sheet, four separate cut-out figures standing in one horizontal row, evenly spaced with wide empty gaps between them, none touching or overlapping, every figure complete from head to toe, including shoes and rackets, none cropped by the image edge. Hand-painted gouache storybook illustration, flat matte colour shapes with a little visible dry-brush and paper-grain texture, soft rounded shapes, no black outlines, warm modern picture-book look, simple faces: small dark oval eyes, tiny nose, rosy cheeks, natural adult body proportions about six heads tall. The same two East Asian adults, about 28 years old, in autumn sportswear. THE WOMAN: high black ponytail tied with a coral ribbon, coral-red long-sleeve sports top, cream pleated sports skirt, white socks and white sneakers. THE MAN: short slightly messy black hair, butter-yellow sweatshirt, navy shorts, white socks and cream sneakers. Figure 1 (far left): the woman, facing left in side three-quarter view, winding up for a badminton smash, right arm with a light badminton racket raised high behind her head, left hand pointing up, one knee bent, eager smile. Figure 2: the same woman, facing left, just after the smash, jumping slightly, racket arm swung fully down in front of her, ponytail flying, mouth open in happy surprise. Figure 3: the man, facing right in three-quarter view, just hit on top of the head: knees buckling, one hand pressed on top of his head, eyes squeezed shut, comical dizzy grin, his racket hanging loosely from the other hand. No shuttlecock drawn. Figure 4 (far right, wider): the woman and the man crouching down face to face, knees bent, looking at each other and smiling shyly, each holding up a plain dark smartphone in one hand, the two phones close together between them. No shuttlecock drawn. Background: one perfectly uniform solid pure chroma green (#00C040) with no gradient, no ground, no shadow, no texture. Nothing in the figures is green. No text, no letters, no logos, no watermark, no frames, no dividing lines. ",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "从 assets/story.png 抠出第 3 个人物：去绿底、去绿边、放大 2 倍，未改人物"
+  },
+  {
+   "file": "assets/girl_phone.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Character pose sheet, four separate cut-out figures standing in one horizontal row, evenly spaced with wide empty gaps between them, none touching or overlapping, every figure complete from head to toe, including shoes and rackets, none cropped by the image edge. Hand-painted gouache storybook illustration, flat matte colour shapes with a little visible dry-brush and paper-grain texture, soft rounded shapes, no black outlines, warm modern picture-book look, simple faces: small dark oval eyes, tiny nose, rosy cheeks, natural adult body proportions about six heads tall. The same two East Asian adults, about 28 years old, in autumn sportswear. THE WOMAN: high black ponytail tied with a coral ribbon, coral-red long-sleeve sports top, cream pleated sports skirt, white socks and white sneakers. THE MAN: short slightly messy black hair, butter-yellow sweatshirt, navy shorts, white socks and cream sneakers. Figure 1 (far left): the woman, facing left in side three-quarter view, winding up for a badminton smash, right arm with a light badminton racket raised high behind her head, left hand pointing up, one knee bent, eager smile. Figure 2: the same woman, facing left, just after the smash, jumping slightly, racket arm swung fully down in front of her, ponytail flying, mouth open in happy surprise. Figure 3: the man, facing right in three-quarter view, just hit on top of the head: knees buckling, one hand pressed on top of his head, eyes squeezed shut, comical dizzy grin, his racket hanging loosely from the other hand. No shuttlecock drawn. Figure 4 (far right, wider): the woman and the man crouching down face to face, knees bent, looking at each other and smiling shyly, each holding up a plain dark smartphone in one hand, the two phones close together between them. No shuttlecock drawn. Background: one perfectly uniform solid pure chroma green (#00C040) with no gradient, no ground, no shadow, no texture. Nothing in the figures is green. No text, no letters, no logos, no watermark, no frames, no dividing lines. ",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "从 assets/story.png 抠出第 4 组里的女生：去绿底、去绿边、放大 2 倍，未改人物"
+  },
+  {
+   "file": "assets/boy_phone.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Character pose sheet, four separate cut-out figures standing in one horizontal row, evenly spaced with wide empty gaps between them, none touching or overlapping, every figure complete from head to toe, including shoes and rackets, none cropped by the image edge. Hand-painted gouache storybook illustration, flat matte colour shapes with a little visible dry-brush and paper-grain texture, soft rounded shapes, no black outlines, warm modern picture-book look, simple faces: small dark oval eyes, tiny nose, rosy cheeks, natural adult body proportions about six heads tall. The same two East Asian adults, about 28 years old, in autumn sportswear. THE WOMAN: high black ponytail tied with a coral ribbon, coral-red long-sleeve sports top, cream pleated sports skirt, white socks and white sneakers. THE MAN: short slightly messy black hair, butter-yellow sweatshirt, navy shorts, white socks and cream sneakers. Figure 1 (far left): the woman, facing left in side three-quarter view, winding up for a badminton smash, right arm with a light badminton racket raised high behind her head, left hand pointing up, one knee bent, eager smile. Figure 2: the same woman, facing left, just after the smash, jumping slightly, racket arm swung fully down in front of her, ponytail flying, mouth open in happy surprise. Figure 3: the man, facing right in three-quarter view, just hit on top of the head: knees buckling, one hand pressed on top of his head, eyes squeezed shut, comical dizzy grin, his racket hanging loosely from the other hand. No shuttlecock drawn. Figure 4 (far right, wider): the woman and the man crouching down face to face, knees bent, looking at each other and smiling shyly, each holding up a plain dark smartphone in one hand, the two phones close together between them. No shuttlecock drawn. Background: one perfectly uniform solid pure chroma green (#00C040) with no gradient, no ground, no shadow, no texture. Nothing in the figures is green. No text, no letters, no logos, no watermark, no frames, no dividing lines. ",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "edit": "从 assets/story.png 抠出第 4 组里的男生：去绿底、去绿边、放大 2 倍，未改人物"
+  },
+  {
+   "file": "assets/bgm.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 0
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 3.2,
+   "gain": 0.6
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 3.95,
+   "gain": 0.5
+  },
+  {
+   "file": "assets/pop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 6.36,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/pop2.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 6.72,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 7.05,
+   "gain": 0.28
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 8.4,
+   "gain": 0.4
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "edit": "取自本项目「音乐库」，未改动",
+   "at": 9.12,
+   "gain": 0.4
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "婚礼时间、地点和两人的事（虚构）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/O2-invite/inputs",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "姓名、日期、时间、地点照材料逐字写"
+  }
+ ]
+}

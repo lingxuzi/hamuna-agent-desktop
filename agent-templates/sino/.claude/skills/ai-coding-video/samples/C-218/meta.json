@@ -1,0 +1,6 @@
+{
+  "en_name": "Phantom traffic jam",
+  "en_how": "36 cars follow the Intelligent Driver Model on a ring road. One light tap on the brake grows into a jam that travels backward. The road rises on a tower woven from every car's trajectory, then the tower unrolls into a space-time diagram. All numbers on screen are computed from the simulation.",
+  "tech": ["Three.js", "WebGL", "Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"],
+  "multi_shot": true
+}

@@ -1,0 +1,10 @@
+{
+  "en_name": "Bauhaus",
+  "en_how": "Only circles, squares and triangles in red, yellow, blue and black. A grid poster snaps together, a ball-and-seesaw machine flings the square at the camera, a dot becomes a line and then a plane, and a wall of quarter-turning tiles closes the piece.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

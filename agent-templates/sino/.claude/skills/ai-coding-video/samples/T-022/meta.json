@@ -1,0 +1,9 @@
+{
+  "en_name": "Text behind the subject",
+  "en_how": "Public-domain training footage is split with a per-frame person mask. A giant title rises between the background and the feathered foreground, so the moving body keeps covering the letters, then the English word switches to a Chinese headline. NumPy prepares the mask and Skia composites the three layers.",
+  "tech": [
+    "NumPy",
+    "Skia",
+    "ffmpeg"
+  ]
+}

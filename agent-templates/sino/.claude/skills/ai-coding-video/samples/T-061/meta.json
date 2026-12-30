@@ -1,0 +1,5 @@
+{
+  "en_name": "Reviews acted out",
+  "en_how": "One product cutout travels through four illustrated scenes, each acting out a real review: hot water still steaming at night, a one-handed press, an upside-down train ride and a snug cup holder. The original wording appears clause by clause as each action happens, and the cup itself carries every transition.",
+  "tech": ["Canvas 2D", "OpenCV", "Playwright", "ffmpeg", "Python 合成音频"]
+}

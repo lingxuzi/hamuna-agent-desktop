@@ -1,0 +1,9 @@
+{
+  "en_name": "Living screencast",
+  "en_how": "A scripted recording follows the original pointer track through five steps. The browser zooms near each click and a separate magnified view uses the same recording to identify the control and final selection.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

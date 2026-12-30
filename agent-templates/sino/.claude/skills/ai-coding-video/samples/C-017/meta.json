@@ -1,0 +1,10 @@
+{
+  "en_name": "Linocut print",
+  "en_how": "Flat red and black with wavy gouge lines and a fixed speckle mask, stepped at 8 fps. A gouge then carves a crane out of a black block ring by ring, a brayer rolls on red ink, and paper is laid and peeled to leave an edition of prints.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

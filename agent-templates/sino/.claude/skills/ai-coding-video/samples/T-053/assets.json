@@ -1,0 +1,111 @@
+{
+ "items": [
+  {
+   "file": "assets/front.png",
+   "kind": "照片",
+   "title": "1948 年台式收音机（Herman 与 Minnie Roundtree 夫妇用过，馆藏号 2012.155.9）：正面",
+   "source": "https://nmaahc.si.edu/object/nmaahc_2012.155.9",
+   "download": "https://ids.si.edu/ids/deliveryService?max=4000&id=NMAAHC-C0BB53FBAE782_4002",
+   "license": "CC0 1.0（史密森尼开放资源）",
+   "author": "史密森尼国家非裔美国人历史文化博物馆",
+   "credit": "照片 史密森尼 NMAAHC（CC0）",
+   "edit": "去掉灰色背景（OpenCV grabCut），缩小后存成透明底 PNG；下沿木板上的品牌刻字用旁边的木纹盖掉（不突出仍在使用的品牌名）"
+  },
+  {
+   "file": "assets/side.png",
+   "kind": "照片",
+   "title": "1948 年台式收音机（Herman 与 Minnie Roundtree 夫妇用过，馆藏号 2012.155.9）：斜侧面",
+   "source": "https://nmaahc.si.edu/object/nmaahc_2012.155.9",
+   "download": "https://ids.si.edu/ids/deliveryService?max=4000&id=NMAAHC-C0BB53FBAE782_4001",
+   "license": "CC0 1.0（史密森尼开放资源）",
+   "author": "史密森尼国家非裔美国人历史文化博物馆",
+   "credit": "照片 史密森尼 NMAAHC（CC0）",
+   "edit": "去掉灰色背景（OpenCV grabCut），缩小后存成透明底 PNG；下沿木板上的品牌刻字用旁边的木纹盖掉（不突出仍在使用的品牌名）"
+  },
+  {
+   "file": "assets/back.png",
+   "kind": "照片",
+   "title": "1948 年台式收音机（Herman 与 Minnie Roundtree 夫妇用过，馆藏号 2012.155.9）：背面，能看到电子管",
+   "source": "https://nmaahc.si.edu/object/nmaahc_2012.155.9",
+   "download": "https://ids.si.edu/ids/deliveryService?max=4000&id=NMAAHC-C0BB53FBAE782_4006",
+   "license": "CC0 1.0（史密森尼开放资源）",
+   "author": "史密森尼国家非裔美国人历史文化博物馆",
+   "credit": "照片 史密森尼 NMAAHC（CC0）",
+   "edit": "去掉灰色背景（OpenCV grabCut），缩小后存成透明底 PNG"
+  },
+  {
+   "file": "assets/dial.jpg",
+   "kind": "照片",
+   "title": "1948 年台式收音机（Herman 与 Minnie Roundtree 夫妇用过，馆藏号 2012.155.9）：刻度盘、旋钮和按键（正面照片的局部）",
+   "source": "https://nmaahc.si.edu/object/nmaahc_2012.155.9",
+   "download": "https://ids.si.edu/ids/deliveryService?max=4000&id=NMAAHC-C0BB53FBAE782_4002",
+   "license": "CC0 1.0（史密森尼开放资源）",
+   "author": "史密森尼国家非裔美国人历史文化博物馆",
+   "credit": "照片 史密森尼 NMAAHC（CC0）",
+   "edit": "从正面照片原图裁出刻度盘一带"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Ragtime! Jazz",
+   "source": "https://opengameart.org/content/ragtime-jazz",
+   "download": "https://opengameart.org/sites/default/files/ragtime.mp3",
+   "license": "CC0 1.0",
+   "author": "Tarush Singhal",
+   "credit": "配乐 Tarush Singhal（CC0）",
+   "prep": {
+    "ss": 0.033,
+    "t": 16
+   },
+   "use": "sound.py",
+   "note": "收到台之前只留中频，像隔着小喇叭听；拉开镜头时放开"
+  },
+  {
+   "file": "assets/static.mp3",
+   "kind": "音效",
+   "title": "Static（ScatterNoise1）",
+   "source": "https://opengameart.org/content/static",
+   "download": "https://opengameart.org/sites/default/files/ScatterNoise1.mp3",
+   "license": "CC0 1.0",
+   "author": "xhunterko",
+   "credit": "音效 xhunterko（CC0）",
+   "prep": {
+    "t": 4
+   },
+   "use": "sound.py",
+   "note": "调台时的沙沙声"
+  },
+  {
+   "file": "assets/click.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "prep": {
+    "member": "Audio/switch_003.ogg",
+    "norm": false
+   },
+   "use": "sound.py",
+   "note": "开机、每次落点"
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）",
+   "prep": {
+    "member": "Audio/tick_002.ogg",
+    "norm": false
+   },
+   "use": "sound.py",
+   "note": "指针换台"
+  }
+ ]
+}

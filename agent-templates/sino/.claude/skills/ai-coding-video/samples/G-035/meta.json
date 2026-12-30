@@ -1,0 +1,9 @@
+{
+  "en_name": "Digital human explainer with knowledge diagram",
+  "en_how": "An original AI presenter with native lip-synced audio opens full screen, then shares a split screen with a lavender diagram panel: a sentence as word tiles, query, key and value cells, weighted arcs from the pronoun to the word it refers to, and illustrative weight bars.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

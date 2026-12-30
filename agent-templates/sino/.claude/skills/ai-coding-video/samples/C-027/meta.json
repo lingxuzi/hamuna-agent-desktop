@@ -1,0 +1,10 @@
+{
+  "en_name": "Collage",
+  "en_how": "Paper scraps slam onto kraft paper on the beat, the page rips down the middle to a halftone portrait growing cut-out flowers, then torn strips cover it with a layered paper landscape where a train rolls by and a ticket gets postmarked.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

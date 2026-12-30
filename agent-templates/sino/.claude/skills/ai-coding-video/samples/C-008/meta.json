@@ -1,0 +1,10 @@
+{
+  "en_name": "One-line drawing",
+  "en_how": "One continuous stroke draws a cabin, trees, two walkers and a kite. The camera follows the pencil through five sections of the line, then pulls back to reveal the finished illustration.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

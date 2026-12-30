@@ -1,0 +1,10 @@
+{
+  "en_name": "Research report and policy doc to video",
+  "en_how": "An animated two-page report highlights supporting text, magnifies the source cells for the change from 28% to 34%, and links the revised figure to its scope and limitations.",
+  "tech": [
+    "HTML/CSS",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

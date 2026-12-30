@@ -1,0 +1,18 @@
+{"brief": {"for": "刚开始做饭的大学生", "gain": "知道为什么高原上煮面要更久", "line": "水开了不等于够热",
+           "from": "以为水开了就是 100 度", "block": "气压看不见，没感觉", "to": "说得出高原上煮面为什么要更久",
+           "sec": 30, "lang": "zh", "voice": true, "must": ["高原煮面的例子"], "avoid": ["化学公式"]},
+ "ar": "16:9", "status": "草稿",
+ "unify": {"pack": null, "palette": "从品牌色 #2F6FEB 推", "fonts": "思源黑体粗、细两档",
+           "subs": "底部安全区内，白字带深色描边", "trans": "横推、溶解", "music": "轻快的电子铺底，数字出现时一声提示音",
+           "voice": {"model": "kokoro-v1.1-zh", "voice": "zm_010", "speed": 0.95}},
+ "segments": [
+  {"seg": "P1", "title": "冷开场", "content": "锅里的水开了，面却煮不熟", "sec": 8, "lead": "T", "typical": true,
+   "uses": [{"what": "锅里沸水的录像", "class": "T", "materials": ["录像"]},
+            {"what": "大字砸进来", "ref": "C-036"}], "note": "测试夹具"},
+  {"seg": "P2", "title": "沸点跟着气压走", "content": "海平面 100 °C，海拔越高沸点越低", "sec": 12, "lead": "C",
+   "uses": [{"what": "海拔和沸点的折线", "ref": "C-038"}], "note": "测试夹具",
+   "shots": [{"what": "中景：海边一锅水冒泡，温度计停在 100", "class": "C", "vo": 1},
+             {"what": "折线从海平面爬到 4000 米，停在 87", "ref": "C-038", "vo": 2, "cut": "溶解"}]},
+  {"seg": "P3", "title": "怎么办", "content": "高原上煮面多煮几分钟，或用高压锅", "sec": 10, "lead": "C",
+   "uses": [{"what": "要点卡逐条出", "ref": "C-038"}, {"what": "高压锅的示意图", "class": "C"}], "note": "测试夹具"}
+ ]}

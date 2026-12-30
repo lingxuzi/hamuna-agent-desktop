@@ -1,0 +1,12 @@
+{
+  "en_name": "HyperFrames poster-to-player reveal",
+  "en_how": "A browser preview becomes a player. GSAP moves the sun, birds and four SVG ridges along a scrubber, then the same composition reflows into landscape and portrait outputs side by side or stacked. Both videos render with HyperFrames CLI.",
+  "tech": [
+    "HyperFrames",
+    "HTML/CSS",
+    "SVG",
+    "GSAP",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

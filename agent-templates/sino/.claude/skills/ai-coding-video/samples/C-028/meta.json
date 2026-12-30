@@ -1,0 +1,10 @@
+{
+  "en_name": "Claymation",
+  "en_how": "Sculpt three lumps into the pink character on twos and threes. Cut to a spotted egg cracking, peel away both halves and time the chick’s first hop to its new friend.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

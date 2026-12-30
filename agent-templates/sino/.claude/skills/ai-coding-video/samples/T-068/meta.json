@@ -1,0 +1,11 @@
+{
+  "en_name": "A product that knits itself",
+  "en_how": "A single thread flies in from off screen, sketches a loose shoe in the air, then tightens into a knitted upper stitch by stitch; the sole slides in, the shoe takes one step, squashes and springs back, and the brand name lands. Real loop geometry in Three.js, one displacement field bends sole, upper and laces together. The brand and the shoe are fictional; music and sound effects are CC0.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "extended": true
+}

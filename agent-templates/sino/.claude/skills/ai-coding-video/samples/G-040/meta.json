@@ -1,0 +1,12 @@
+{
+  "en_name": "Film & drama ending credits with theme song",
+  "en_how": "32-second prestige film/drama ending-credits sequence ('The Gilded Gambit') pairing an open-license CC BY 3.0 vocal theme song ('Stay (for this Moment)') and 10 aspect-native 1080p slow-motion epilogue videos with data-driven code choreography: a single structured JSON credits manifest drives the full-bleed breathing title & live audio-spectrum song card, golden-ratio split-screen principal cast lockups, velvet-masked dual-column sub-pixel rolling credits crawl alongside a PiP memory reel and real-time synced bilingual lyrics, and a full-bleed dawn horizon end card across both 16:9 and 9:16.",
+  "extended": true,
+  "tech": [
+    "HTML/CSS",
+    "Canvas 2D",
+    "SVG",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

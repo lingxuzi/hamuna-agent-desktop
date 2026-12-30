@@ -1,0 +1,5 @@
+{
+  "en_name": "Original 2D anime continuity narrative",
+  "en_how": "Original cel-shaded 2D anime continuity sequence starting from a generated character turnaround design sheet and chaining into wide seaside stairs, a dynamic reference-to-video footbridge leap with subtle SVG speed lines, and a golden sunset close-up with drifting petals and wind-chime SFX.",
+  "tech": ["HTML/CSS", "Canvas 2D", "SVG", "Playwright", "ffmpeg"]
+}

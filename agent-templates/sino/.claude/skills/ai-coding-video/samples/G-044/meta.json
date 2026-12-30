@@ -1,0 +1,10 @@
+{
+  "en_name": "Enterprise brand commercial from website",
+  "en_how": "21.2-second corporate brand TVC built directly from live hqwx.com (Global Qingteng / formerly Global Education Online) web UI captures fused with 4 cinematic AI footage scenes, emerald-and-blue brand VI design, animated YunSishu 7.0 product callouts, live 8-pillar course matrix highlight sweep, TVC fast-cut pacing, and executive Mandarin narration across 16:9 and 9:16.",
+  "extended": true,
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

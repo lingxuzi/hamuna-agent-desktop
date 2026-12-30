@@ -1,0 +1,10 @@
+{
+  "en_name": "Flat science explainer",
+  "en_how": "Saturated gradients and rounded flat shapes with rim light, crescent shade and 45-degree long shadows. One continuous zoom through circular portholes: planet, dewdrop, microbes, water molecules, with a scale ruler that slides along.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

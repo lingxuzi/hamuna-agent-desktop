@@ -1,0 +1,10 @@
+{
+ "en_name": "Fictional brand positioning & scene film",
+ "en_how": "6-shot corporate brand film for an original clean-tech brand (Qinglan Energy): golden-hour microgrid drone opening with Swiss display typography, live SVG power telemetry HUD, solid-state battery lab callouts and 1.4x macro cut, dusk zero-carbon waterfront charging hub metrics, and clean brand lockup.",
+ "tech": [
+  "HTML/CSS",
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

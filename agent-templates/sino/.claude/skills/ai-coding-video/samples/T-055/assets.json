@@ -1,0 +1,355 @@
+{
+ "items": [
+  {
+   "file": "assets/hero.mp4",
+   "kind": "录像",
+   "title": "拉花的最后几秒",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/hero.mp3",
+   "kind": "原声",
+   "title": "拉花的最后几秒（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s1.mp4",
+   "kind": "录像",
+   "title": "用勺子称咖啡豆",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/s1.mp3",
+   "kind": "原声",
+   "title": "用勺子称咖啡豆（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s2a.mp4",
+   "kind": "录像",
+   "title": "把豆子倒进磨豆机",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/s2a.mp3",
+   "kind": "原声",
+   "title": "把豆子倒进磨豆机（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s2b.mp4",
+   "kind": "录像",
+   "title": "磨豆机在磨",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/s2b.mp3",
+   "kind": "原声",
+   "title": "磨豆机在磨（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s3a.mp4",
+   "kind": "录像",
+   "title": "粉杯扣着手柄翻过来",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/s3a.mp3",
+   "kind": "原声",
+   "title": "粉杯扣着手柄翻过来（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s3b.mp4",
+   "kind": "录像",
+   "title": "用布粉器转几圈",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/s3b.mp3",
+   "kind": "原声",
+   "title": "用布粉器转几圈（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s4a.mp4",
+   "kind": "录像",
+   "title": "用压粉锤压粉",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/s4a.mp3",
+   "kind": "原声",
+   "title": "用压粉锤压粉（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s4b.mp4",
+   "kind": "录像",
+   "title": "盖上一张圆滤纸",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/s4b.mp3",
+   "kind": "原声",
+   "title": "盖上一张圆滤纸（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s5a.mp4",
+   "kind": "录像",
+   "title": "把手柄扣上咖啡机",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/s5a.mp3",
+   "kind": "原声",
+   "title": "把手柄扣上咖啡机（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s5b.mp4",
+   "kind": "录像",
+   "title": "把杯子放到出水口下",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/s5b.mp3",
+   "kind": "原声",
+   "title": "把杯子放到出水口下（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s5c.mp4",
+   "kind": "录像",
+   "title": "空放蒸汽",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/s5c.mp3",
+   "kind": "原声",
+   "title": "空放蒸汽（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s6a.mp4",
+   "kind": "录像",
+   "title": "打奶，咖啡开始流出",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/s6a.mp3",
+   "kind": "原声",
+   "title": "打奶，咖啡开始流出（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s6b.mp4",
+   "kind": "录像",
+   "title": "打奶，咖啡继续流",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/s6b.mp3",
+   "kind": "原声",
+   "title": "打奶，咖啡继续流（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s6c.mp4",
+   "kind": "录像",
+   "title": "用布擦蒸汽喷管",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/s6c.mp3",
+   "kind": "原声",
+   "title": "用布擦蒸汽喷管（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/s7.mp4",
+   "kind": "录像",
+   "title": "倒奶拉花到成品",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）"
+  },
+  {
+   "file": "assets/s7.mp3",
+   "kind": "原声",
+   "title": "倒奶拉花到成品（现场声）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "use": "sound.py",
+   "edit": "从同一段录像里截出，去掉元数据"
+  },
+  {
+   "file": "assets/cmp0.mp4",
+   "kind": "录像",
+   "title": "布粉前的粉面",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/cmp1.mp4",
+   "kind": "录像",
+   "title": "布粉后的粉面",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-055",
+   "license": "CC0 1.0",
+   "author": "维护者自摄",
+   "credit": "实拍 维护者自摄（CC0）",
+   "edit": "从手机竖拍原片剪出要用的一段，轻降噪、统一调色，去掉元数据（含拍摄时间）；磨豆机底座上的二维码贴纸逐帧模糊"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "lofi Compilation: A cup of tea",
+   "source": "https://opengameart.org/content/lofi-compilation",
+   "download": "https://opengameart.org/sites/default/files/A%20cup%20of%20tea_0.mp3",
+   "license": "CC0 1.0",
+   "author": "TAD",
+   "credit": "配乐 TAD（CC0）",
+   "prep": {
+    "ss": 13.78,
+    "t": 47
+   },
+   "use": "sound.py",
+   "note": "70 BPM；机器响的时候让低"
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #ffffff; color: #111827; font-family: "PingFang SC", "Noto Sans SC", -apple-system, sans-serif; width: 900px; }
+  .page { width: 900px; height: 1200px; padding: 62px 68px; position: relative; background: #fffdf9; border: 1px solid #e5e7eb; display: flex; flex-direction: column; justify-content: space-between; }
+  .top-rule { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 2px solid #0f172a; font-size: 13px; color: #475569; letter-spacing: 0.08em; }
+  .tag { font-weight: 800; color: #0f172a; }
+  h1 { font-size: 36px; line-height: 1.25; font-weight: 900; color: #0f172a; margin-top: 28px; }
+  .sub { font-size: 17px; color: #475569; margin-top: 12px; line-height: 1.55; }
+  .meta-row { display: flex; gap: 28px; margin-top: 22px; padding: 14px 18px; background: #f1f5f9; border-left: 4px solid #2563eb; font-size: 14px; color: #334155; }
+  h2 { font-size: 21px; font-weight: 800; color: #0f172a; margin-top: 32px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  h2 span { font-size: 13px; background: #0f172a; color: #fff; padding: 3px 9px; border-radius: 4px; }
+  p { font-size: 16px; line-height: 1.8; color: #1e293b; margin-bottom: 14px; }
+  .key-box { margin: 18px 0; padding: 20px 24px; background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 10px; }
+  .key-box .lbl { font-size: 13px; font-weight: 800; color: #1d4ed8; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .key-box .val { font-size: 19px; font-weight: 800; color: #0f172a; line-height: 1.55; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0 22px; font-size: 15px; }
+  th { background: #0f172a; color: #fff; text-align: left; padding: 12px 14px; font-weight: 700; }
+  td { padding: 12px 14px; border-bottom: 1px solid #cbd5e1; color: #1e293b; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .hl-row td { background: #fef9c3 !important; font-weight: 800; color: #0f172a; }
+  .bars { display: flex; flex-direction: column; gap: 14px; margin: 18px 0; }
+  .bar-row { display: flex; align-items: center; gap: 14px; }
+  .bar-lbl { width: 170px; font-size: 14px; font-weight: 700; color: #334155; }
+  .bar-track { flex: 1; height: 22px; background: #e2e8f0; border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #0ea5e9); border-radius: 6px; }
+  .bar-num { width: 64px; text-align: right; font-weight: 800; font-size: 15px; color: #0f172a; }
+  .limit { padding: 16px 20px; background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 8px; font-size: 14px; color: #475569; line-height: 1.65; }
+  .foot { display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid #cbd5e1; font-size: 13px; color: #64748b; }
+</style>
+</head>
+<body>
+<div id="p1" class="page">
+  <div>
+    <div class="top-rule"><span class="tag">OPEN RESEARCH BRIEF · 2026-Q4</span><span>DOC ID: ORB-2026-012 · v1.1</span></div>
+    <h1>2026 企业工程交付效能与自动化审查基线报告</h1>
+    <div class="sub">基于 42 个脱敏模拟研发团队的季度流水线日志，评估自动化代码审查、灰度门禁与文档同步机制对交付质量的实际影响。</div>
+    <div class="meta-row">
+      <div><strong>样本口径：</strong>42 个模拟研发团队 / 12 个月</div>
+      <div><strong>发布版本：</strong>v1.1（已复核表 3-1）</div>
+      <div><strong>许可：</strong>MIT Open Demo</div>
+    </div>
+    <h2><span>§ 1.1</span> 摘要与核心结论</h2>
+    <p>随着 AI 辅助编码进入日常研发，代码生成吞吐量显著上升，但评审积压与配置漂移成为新的线上事故主因。本简报对引入自动化静态门禁与结构化灰度检查的团队进行了为期四个季度的跟踪对照。</p>
+    <div class="key-box">
+      <div class="lbl">核心发现（P.1 §1.1 关键结论句）</div>
+      <div class="val">引入自动化 Diff 门禁与 5% 灰度基线的研发团队，季度生产变更回滚率平均下降 34%，中位故障恢复时长缩短至 11 分钟。</div>
+    </div>
+    <h2><span>§ 1.2</span> 评审与交付流程观察</h2>
+    <p>在传统人工抽检模式下，超过 61% 的回滚事件源于「文档规范与线上配置脱节」。当团队把制度条目结构化为机器可读的检查清单（JSON/YAML）后，变更前的策略冲突可在提交阶段即时拦截，不再遗留至深夜发布窗口。</p>
+    <p>值得注意的是，单纯提升代码产出速率而不配套自动化验证门禁的对照组，其季度线上缺陷率反而上升了 14%。效率红利只有在验证闭环同步升级时才会转化为真实交付收益。</p>
+  </div>
+  <div class="foot"><span>AI Coding Video · 开放研究简报示例（脱敏模拟数据）</span><span>Page 1 / 2</span></div>
+</div>
+
+<div id="p2" class="page">
+  <div>
+    <div class="top-rule"><span class="tag">OPEN RESEARCH BRIEF · 2026-Q4</span><span>SECTION 3 · EVIDENCE & REVISION</span></div>
+    <h2><span>§ 3.1</span> 表 3-1：自动化门禁前后核心交付指标对照（v1.1 修订核验）</h2>
+    <table>
+      <thead><tr><th>指标项</th><th>基线期 (v1.0)</th><th>门禁期 (v1.1 复核)</th><th>变化幅度</th></tr></thead>
+      <tbody>
+        <tr><td>单次发布中位耗时</td><td>48 分钟</td><td>31 分钟</td><td>-35.4%</td></tr>
+        <tr class="hl-row"><td>季度生产变更回滚率（修订项）</td><td>6.8%（初稿 -28%）</td><td>4.5%（复核 -34%）</td><td>-34.0% ★</td></tr>
+        <tr><td>中位故障恢复时长 (MTTR)</td><td>29 分钟</td><td>11 分钟</td><td>-62.1%</td></tr>
+        <tr><td>配置漂移拦截覆盖率</td><td>41%</td><td>96%</td><td>+55 pt</td></tr>
+      </tbody>
+    </table>
+    <h2><span>§ 3.2</span> 各阶段缺陷拦截占比</h2>
+    <div class="bars">
+      <div class="bar-row"><div class="bar-lbl">提交前静态门禁</div><div class="bar-track"><div class="bar-fill" style="width:74%"></div></div><div class="bar-num">74%</div></div>
+      <div class="bar-row"><div class="bar-lbl">5% 灰度观测窗</div><div class="bar-track"><div class="bar-fill" style="width:21%"></div></div><div class="bar-num">21%</div></div>
+      <div class="bar-row"><div class="bar-lbl">全量后告警兜底</div><div class="bar-track"><div class="bar-fill" style="width:5%;background:#f59e0b"></div></div><div class="bar-num">5%</div></div>
+    </div>
+    <h2><span>§ 3.3</span> 修订记录与适用边界（局限声明）</h2>
+    <div class="limit">
+      <strong>修订说明（v1.0 → v1.1）：</strong>初稿剔除两个跨季度大促窗口后得出回滚率下降 28%；复核纳入完整 12 个月样本并统一统计口径后，修订为 <strong>34%</strong>，视频中对应高亮数字与总结卡同步刷新。<br/>
+      <strong>局限边界：</strong>本报告为教学与方法论演示用的模拟基线数据，不构成具体企业 SLA 承诺；高合规金融/医疗生产环境须叠加人工双签审批。
+    </div>
+  </div>
+  <div class="foot"><span>AI Coding Video · 开放研究简报示例（脱敏模拟数据）</span><span>Page 2 / 2</span></div>
+</div>
+</body>
+</html>

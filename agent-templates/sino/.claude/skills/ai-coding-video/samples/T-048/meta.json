@@ -1,0 +1,6 @@
+{
+  "en_name": "Why milk beats water after chili",
+  "en_how": "A 23-second sticker-style explainer with thick outlines and a flaming baby chili as host. Capsaicin molecules fly into a membrane and pop the TRPV1 channel open; 72 little people count up while the chili sips seven drinks in a row beside a ticking stopwatch; the winners then line up on a podium. Drinks, groups and head count are read from a small CSV made from the university news release, the protein explanation is stamped as a hypothesis, and the sources close the film.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

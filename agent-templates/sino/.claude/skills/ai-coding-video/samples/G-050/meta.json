@@ -1,0 +1,6 @@
+{
+  "en_name": "Paper plane: original anime short film",
+  "en_how": "A 25-second original Japanese-anime short: a girl on a school rooftop at summer dusk throws a paper plane carrying a note, and it drifts over the sports ground, a railway crossing and a seaside town before landing on another windowsill. Square AI-generated background paintings and one image-to-video throw shot are cropped separately for 16:9 and 9:16 with slow camera moves, while the paper plane itself is a code-drawn 3D folded mesh with cel shading, wind trails, ground shadow and spline flight paths; blinking crossing lamps, sea glints, gulls and dust motes keep every shot alive.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

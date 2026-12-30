@@ -1,0 +1,91 @@
+{
+ "items": [
+  {
+   "file": "assets/ro_diagram.svg",
+   "kind": "生图",
+   "model": "AI 助手手写 SVG",
+   "prompt": "三个线条图标排成一行：水泵、装着纯水的杯子、带三粒盐离子的浓水排走箭头；深蓝粗线、水蓝填充、珊瑚色圆点，透明底，不含文字。",
+   "license": "AI 助手编写的原创矢量素材，随本仓库按 MIT 发布",
+   "credit": "矢量 原创手写 SVG"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "text": "自来水怎样变成纯净水？水泵加压，把水推向反渗透膜。这层膜只有约一百五十纳米厚，没有筛网那样的圆孔。水分子能从缝隙里挤过去，大部分溶解盐被挡下，随浓水排走。",
+   "params": {
+    "speed": 1.15
+   },
+   "at": 0.35,
+   "show": {
+    "一百五十纳米": "150 纳米"
+   },
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 14.289,
+   "lines": [
+    {
+     "t0": 0.037,
+     "t1": 1.707,
+     "text": "自来水怎样变成纯净水？"
+    },
+    {
+     "t0": 1.707,
+     "t1": 4.786,
+     "text": "水泵加压，把水推向反渗透膜"
+    },
+    {
+     "t0": 4.786,
+     "t1": 7.272,
+     "text": "这层膜只有约 150 纳米厚"
+    },
+    {
+     "t0": 7.272,
+     "t1": 8.83,
+     "text": "没有筛网那样的圆孔"
+    },
+    {
+     "t0": 8.83,
+     "t1": 10.945,
+     "text": "水分子能从缝隙里挤过去"
+    },
+    {
+     "t0": 10.945,
+     "t1": 12.763,
+     "text": "大部分溶解盐被挡下"
+    },
+    {
+     "t0": 12.763,
+     "t1": 13.913,
+     "text": "随浓水排走"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ],
+ "sources": [
+  {
+   "fact": "聚酰胺活性层约 150 纳米厚，水走的是亚纳米级、彼此连通的空隙，不是固定的圆孔",
+   "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10104469",
+   "title": "Wang 等，Science Advances，2023"
+  },
+  {
+   "fact": "加压克服渗透压把水推过膜，被截下的盐随浓水排走",
+   "source": "https://extensionpubs.unl.edu/publication/g1490/na/html/view",
+   "title": "内布拉斯加大学推广部 G1490"
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "items": [
+  {
+   "file": "assets/track.mp4",
+   "kind": "录像",
+   "title": "NASA Artemis I 夜间火箭升空追踪实拍",
+   "source": "https://images.nasa.gov/details/KSC-20221116-MH-AJN01-0001-Artemis_I_Isolated_Launch_Views-3314595",
+   "license": "公共领域（NASA 影像）",
+   "author": "NASA / Kennedy Space Center",
+   "credit": "录像 NASA"
+  },
+  {
+   "file": "assets/track.json",
+   "kind": "数据",
+   "title": "尾焰亮区的逐帧平滑坐标（NumPy 检测，1280 × 720）",
+   "source": "https://images.nasa.gov/details/KSC-20221116-MH-AJN01-0001-Artemis_I_Isolated_Launch_Views-3314595",
+   "license": "公共领域（衍生追踪数据）",
+   "author": "本仓库 render_skia.py 计算",
+   "credit": "追踪 本仓库计算（NumPy）"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Progress",
+   "source": "https://opengameart.org/content/progress",
+   "download": "https://opengameart.org/sites/default/files/Progress.mp3",
+   "license": "CC0 1.0",
+   "author": "josepharaoh99",
+   "credit": "配乐 josepharaoh99（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "标注提示音 Kenney（CC0）",
+   "use": "cue"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+  "en_name": "Desktop journey",
+  "en_how": "A Three.js desk in raking morning light: five app screens are thick paper cards whose contents stand up - a date flap flips, chat bubbles pop into steps, a record spins, paper houses rise, a tick is stamped. A courier built from about 260 rounded voxels hops card to card on a 120 BPM beat with squash and stretch while one unbroken camera chases him, then lifts to show the whole desk; window bars and leaves cast real shadows.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

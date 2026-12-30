@@ -1,0 +1,10 @@
+{
+  "en_name": "Demoscene",
+  "en_how": "Four classic demo effects computed in a low-resolution buffer: an XOR tunnel with copper bars, a bouncing translucent solid over a checkerboard, a rotozoomer with twisters, and pixel fire with a dot sphere morphing into a torus.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,12 @@
+{
+  "en_name": "Sports broadcast package",
+  "en_how": "A real 3D stadium in Three.js: a striped pitch, two tiers with thousands of instanced fans, sweeping searchlights and players rebuilt every frame from a skeleton with two-bone IK. Four shots cut by the broadcast itself: a flight down into the bowl, the striker's run and shot from behind, a diagonal goal wipe into a slow-motion replay from behind the net (the net bulges around the ball, a glowing trail and a speed tag), then the celebration beside a stats card whose numbers roll and bars fill. The score bug, live badge and ticker stay on in Canvas 2D; everything is a function of t.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

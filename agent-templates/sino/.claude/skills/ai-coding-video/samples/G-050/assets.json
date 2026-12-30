@@ -1,0 +1,171 @@
+{
+ "items": [
+  {
+   "file": "assets/roof.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "Style: Japanese animated feature film still, hand-painted anime background art with soft gouache texture, clean cel-shaded character with fine lineart, cinematic summer evening light, warm golden-hour sun low on the horizon, glowing orange-pink sky with towering cumulonimbus clouds lit from the side, soft volumetric light rays, subtle lens bloom, rich saturated but gentle palette. Square composition, medium-wide shot on the flat concrete rooftop of a seaside high school at summer dusk. In the exact center stands an original teenage high-school girl (about 16): shoulder-length straight black hair with a slight inward curl at the ends and wispy side bangs, a small pale-blue star-shaped hair clip on the left side, large dark-brown eyes, white short-sleeve sailor school uniform with a navy-blue collar trimmed with one white stripe and a coral-red ribbon tie, navy-blue pleated knee-length skirt, white socks, brown loafers. She stands beside a green chain-link safety fence, seen from a three-quarter back-side angle facing right toward the sunset, her right hand raised near her shoulder holding a folded white paper airplane made from a sheet of lined notebook paper. Her hair and the ribbon tie flutter gently in the breeze. Beyond the fence far below: a small town of tiled roofs, a railway line and a shimmering sea under the low sun. Warm rim light outlines her hair and shoulders. Generous sky above and rooftop floor below so the frame can be cropped to both wide and tall formats. Strictly no text, no letters, no signs with writing, no logos, no watermark, no real people, no extra characters.",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "天台定妆帧 AI 生成",
+   "edit": "原图 1024×1024：右下角服务商自动加的「AI生成」角标用旁边的画面克隆覆盖；Lanczos 放大到 2048×2048 并轻微锐化（一次性的处理脚本和原图没有留存，以仓库里这份成品为准；要重做就照提示词重新生图，再裁掉或盖掉角标）"
+  },
+  {
+   "file": "assets/close.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "references": [
+    "assets/roof.jpg"
+   ],
+   "params": {
+    "aspectRatio": "1:1",
+    "size": "2K",
+    "watermark": false
+   },
+   "prompt": "Use the girl in the reference image as the exact same character: same face, same shoulder-length black hair with inward curl and wispy side bangs, same pale-blue star hair clip on the left, same white sailor uniform with navy collar and coral-red ribbon tie. Style: Japanese animated feature film still, hand-painted anime background art with soft gouache texture, clean cel-shaded character with fine lineart, cinematic summer evening light, warm golden-hour sun low on the horizon, glowing orange-pink sky with towering cumulonimbus clouds lit from the side, soft volumetric light rays, subtle lens bloom, rich saturated but gentle palette. Square composition, emotional close-up (head and shoulders) of her in the exact center, three-quarter profile facing right, looking up into the sunset sky after letting something go, a soft relieved smile with slightly shy eyes, a faint blush. Wind blows strands of her hair across her cheek. Strong warm backlight from the sun behind her creates a glowing golden rim on her hair and a soft lens flare at upper right; out-of-focus orange sky and cumulonimbus clouds behind. Leave plenty of soft sky around her head for cropping. Strictly no text, no letters, no signs with writing, no logos, no watermark, no real people, no extra characters.",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "近景 AI 生成（参考天台定妆帧）",
+   "edit": "原图 1024×1024：右下角服务商自动加的「AI生成」角标用旁边的画面克隆覆盖；Lanczos 放大到 2048×2048 并轻微锐化（一次性的处理脚本和原图没有留存，以仓库里这份成品为准；要重做就照提示词重新生图，再裁掉或盖掉角标）"
+  },
+  {
+   "file": "assets/ground.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "Style: Japanese animated feature film still, hand-painted anime background art with soft gouache texture, clean cel-shaded character with fine lineart, cinematic summer evening light, warm golden-hour sun low on the horizon, glowing orange-pink sky with towering cumulonimbus clouds lit from the side, soft volumetric light rays, subtle lens bloom, rich saturated but gentle palette. Square composition, high-angle bird's-eye view looking down at an empty school sports ground at summer dusk: a reddish-brown oval running track with white lane lines curving through the center of the frame, a green grass field inside it, two white soccer goals, a row of cherry trees in full summer leaf along one edge, a low white school building corner at the bottom. Everything casts very long soft shadows to one side from the low golden sun, the grass glows warm green-gold. Calm, nostalgic, empty, no people. Strictly no text, no letters, no signs with writing, no logos, no watermark, no real people, no extra characters.",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "操场 AI 生成",
+   "edit": "原图 1024×1024：右下角服务商自动加的「AI生成」角标用旁边的画面克隆覆盖；Lanczos 放大到 2048×2048 并轻微锐化（一次性的处理脚本和原图没有留存，以仓库里这份成品为准；要重做就照提示词重新生图，再裁掉或盖掉角标）"
+  },
+  {
+   "file": "assets/ground_dusk.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "操场（傍晚重打光）AI 生成后代码调色",
+   "from": "assets/ground.jpg",
+   "prompt": "Style: Japanese animated feature film still, hand-painted anime background art with soft gouache texture, clean cel-shaded character with fine lineart, cinematic summer evening light, warm golden-hour sun low on the horizon, glowing orange-pink sky with towering cumulonimbus clouds lit from the side, soft volumetric light rays, subtle lens bloom, rich saturated but gentle palette. Square composition, high-angle bird's-eye view looking down at an empty school sports ground at summer dusk: a reddish-brown oval running track with white lane lines curving through the center of the frame, a green grass field inside it, two white soccer goals, a row of cherry trees in full summer leaf along one edge, a low white school building corner at the bottom. Everything casts very long soft shadows to one side from the low golden sun, the grass glows warm green-gold. Calm, nostalgic, empty, no people. Strictly no text, no letters, no signs with writing, no logos, no watermark, no real people, no extra characters.",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "edit": "v2 改片：用 assets/ground.jpg 按像素重打光，构图不变——亮度映射到晚霞色（紫影—玫瑰橙—琥珀金）、从左上太阳方向斜射的明暗、按背离太阳方向把暗部拉长成长影子并压冷紫色、太阳方向加粉橙光雾（一次性的调色脚本没有留存，以仓库里这份成品为准）。原计划参考原图重新生图，因服务当日生图额度用满未生成"
+  },
+  {
+   "file": "assets/rail.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "Style: Japanese animated feature film still, hand-painted anime background art with soft gouache texture, clean cel-shaded character with fine lineart, cinematic summer evening light, warm golden-hour sun low on the horizon, glowing orange-pink sky with towering cumulonimbus clouds lit from the side, soft volumetric light rays, subtle lens bloom, rich saturated but gentle palette. Square composition, eye-level view of a single-track local railway line running from the foreground straight into the distance at the center, through tall summer grass and wildflowers on a gentle embankment. On the left a railway crossing with a black-and-yellow striped barrier pole raised up and a crossing signal post with two round red lamps (plain, no writing). Wooden utility poles carry overhead wires that sweep across the big glowing sunset sky with cumulonimbus clouds; dragonflies in the air; the steel rails reflect bright orange light. No train, no people. Strictly no text, no letters, no signs with writing, no logos, no watermark, no real people, no extra characters.",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "电车轨道 AI 生成",
+   "edit": "原图 1024×1024：右下角服务商自动加的「AI生成」角标用旁边的画面克隆覆盖；远处铁轨上多出的一个小人同样克隆覆盖；Lanczos 放大到 2048×2048 并轻微锐化（一次性的处理脚本和原图没有留存，以仓库里这份成品为准；要重做就照提示词重新生图，再裁掉或盖掉角标）"
+  },
+  {
+   "file": "assets/town.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "Style: Japanese animated feature film still, hand-painted anime background art with soft gouache texture, clean cel-shaded character with fine lineart, cinematic summer evening light, warm golden-hour sun low on the horizon, glowing orange-pink sky with towering cumulonimbus clouds lit from the side, soft volumetric light rays, subtle lens bloom, rich saturated but gentle palette. Square composition, sweeping view of a small Japanese-style seaside town on a hillside at summer sunset: clusters of houses with blue-grey and terracotta tiled roofs stepping down narrow sloping lanes to a little harbor with a breakwater and a white lighthouse and a few small fishing boats. The calm sea fills the middle of the frame with a brilliant golden path of sunlight reflected from the low sun on the horizon; big pink-gold cumulonimbus clouds and a few seagulls above. Rich detail, warm windows starting to light up, no people. Strictly no text, no letters, no signs with writing, no logos, no watermark, no real people, no extra characters.",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "海边小镇 AI 生成",
+   "edit": "原图 1024×1024：右下角服务商自动加的「AI生成」角标用旁边的画面克隆覆盖；Lanczos 放大到 2048×2048 并轻微锐化（一次性的处理脚本和原图没有留存，以仓库里这份成品为准；要重做就照提示词重新生图，再裁掉或盖掉角标）"
+  },
+  {
+   "file": "assets/window.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "1:1"
+   },
+   "prompt": "Style: Japanese animated feature film still, hand-painted anime background art with soft gouache texture, clean cel-shaded character with fine lineart, cinematic summer evening light, warm golden-hour sun low on the horizon, glowing orange-pink sky with towering cumulonimbus clouds lit from the side, soft volumetric light rays, subtle lens bloom, rich saturated but gentle palette. Light has turned to late dusk magic hour: the sky is a soft gradient from peach near the horizon to lavender and deep blue above, with the first star. Square composition, exterior straight-on view of an open wooden window on the upper floor of an old seaside house, the window frame in the center of the frame. A sheer white curtain drifts outward in the breeze; a small glass wind chime hangs from the top of the frame; a little potted morning-glory plant sits at the left end of the wide painted wooden windowsill, the right two thirds of the sill is empty and clean. Warm yellow lamplight glows from inside the room (a desk with books and a lamp partly visible, nobody in the room). Weathered clapboard wall with climbing ivy around the window. No people. Strictly no text, no letters, no signs with writing, no logos, no watermark, no real people, no extra characters.",
+   "prep": {
+    "max": 2048,
+    "q": 92
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "窗台 AI 生成",
+   "edit": "原图 1024×1024：右下角服务商自动加的「AI生成」角标用旁边的画面克隆覆盖；Lanczos 放大到 2048×2048 并轻微锐化（一次性的处理脚本和原图没有留存，以仓库里这份成品为准；要重做就照提示词重新生图，再裁掉或盖掉角标）"
+  },
+  {
+   "file": "assets/throw.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0",
+   "ref": "assets/roof.jpg",
+   "params": {
+    "aspectRatio": "1:1",
+    "duration": 5,
+    "resolution": "1080p"
+   },
+   "prompt": "2D hand-painted Japanese anime feature film shot, keep the first frame's art style, lighting and the girl exactly the same (shoulder-length black hair with pale-blue star hair clip, white sailor uniform with navy collar and coral-red ribbon tie, navy pleated skirt). Action: on the school rooftop at summer sunset, the girl gently lifts the white paper airplane, pulls her arm back a little, then throws it forward over the chain-link fence; the paper airplane leaves her hand and glides smoothly away to the right toward the glowing sun and the seaside town, getting smaller. Her hair, skirt and ribbon flutter in the warm evening wind, she watches it fly. Camera: static with a very slow gentle push-in. Smooth, calm, natural anime motion, consistent character, no morphing. No text, no subtitles, no logo, no watermark, no other people.",
+   "prep": {
+    "w": 1440
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "天台掷飞机动画 AI 生成（首帧为天台定妆帧）"
+  },
+  {
+   "file": "assets/music-letter.mp3",
+   "kind": "配乐",
+   "title": "Letter",
+   "source": "https://opengameart.org/content/letter",
+   "download": "https://opengameart.org/sites/default/files/letter.mp3",
+   "license": "CC0 1.0",
+   "author": "GillesK",
+   "credit": "配乐 GillesK（CC0）",
+   "from": "音乐库/bgm-30-Letter.mp3",
+   "use": "配乐：0–11.726 秒原样，之后从 0.418 秒处接回再放一遍（同一段旋律重复处），铺满 25 秒"
+  },
+  {
+   "file": "assets/sfx-swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "from": "音乐库/sfx-20-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "use": "2.25 秒纸飞机出手"
+  },
+  {
+   "file": "assets/sfx-drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "from": "音乐库/sfx-22-Interface-Sounds-drop-004-ogg.mp3",
+   "use": "21.6 秒纸飞机落到窗台"
+  }
+ ]
+}

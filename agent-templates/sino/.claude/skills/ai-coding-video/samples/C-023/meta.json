@@ -1,0 +1,10 @@
+{
+  "en_name": "Gold mosaic",
+  "en_how": "Gold tiles fly in and form a swimming fish. The camera dives into its eye, where bevelled stones are set ring by ring in mortar, then thousands of small tiles flip over into a sea mural that animates tile by tile as a fish leaps past the sun.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

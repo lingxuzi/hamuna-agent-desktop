@@ -1,0 +1,150 @@
+{
+  "items": [
+    {
+      "file": "assets/cam_a_open.mp4",
+      "kind": "生视频",
+      "title": "A 机位双人全景演播室建立与倾听反应镜头（1080p）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 锚定两位原创数字人资产生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5
+      },
+      "prompt": "高端演播室双人访谈实拍，纯静音画面无对白。保持首帧两位嘉宾形象、服装、胡桃木格栅演播室和双桌面电容麦完全一致。左侧米白衬衫主持人微笑看向右侧白西装嘉宾并自然轻轻点头致意，右侧嘉宾从容微笑颔首回应，双人互动默契自然，镜头极平稳微微推进，浅景深温暖演播室光影。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "双人全景演播室 A 机位 AI 生成"
+    },
+    {
+      "file": "assets/cam_b_q1.mp4",
+      "kind": "生视频",
+      "title": "B 机位主持人中近景提问 Q1（1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 对齐 A 机光影生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 5
+      },
+      "prompt": "高端演播室单机位中近景访谈实拍。保持首帧米白衬衫女主持人形象、桌面麦克风与暖木演播室背景完全一致。她面向画面右侧自然交流，神情专注充满启发感，用清晰知性明快的普通话女声口型说：“AI工具越来越强，团队最容易踩的坑是什么？”口型与人声毫秒级严格同步，镜头稳重。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "主持人 B 机位 Q1 画面 AI 生成"
+    },
+    {
+      "file": "assets/cam_b_q1.mp3",
+      "kind": "原声",
+      "of": "assets/cam_b_q1.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "主持人提问 Q1 原声：“AI工具越来越强，团队更容易踩的坑是什么？”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "主持人 Q1 原声随画面生成",
+      "at": 1.45
+    },
+    {
+      "file": "assets/cam_c_a1.mp4",
+      "kind": "生视频",
+      "title": "C 机位嘉宾中近景深度回答 A1（1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 对齐 A 机光影生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 7
+      },
+      "prompt": "高端演播室单机位中近景访谈实拍。保持首帧浅金长发纯白西装女专家形象、桌面麦克风与暖木演播室背景完全一致。她面向画面左侧沉稳自信地回应，用清晰从容、音色略低沉有权威感的普通话女声口型说：“把旧流程直接套上AI。真正提效的团队，会先重写分工，把重复交付彻底自动化。”口型与人声毫秒级严格同步，镜头稳重。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "嘉宾 C 机位 A1 画面 AI 生成"
+    },
+    {
+      "file": "assets/cam_c_a1.mp3",
+      "kind": "原声",
+      "of": "assets/cam_c_a1.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "嘉宾回答 A1 原声：“把旧流程直接套上AI。真正提效的团队，会先重写分工，把重复交付彻底自动化。”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "嘉宾 A1 原声随画面生成",
+      "at": 6.1
+    },
+    {
+      "file": "assets/cam_b_q2.mp4",
+      "kind": "生视频",
+      "title": "B 机位主持人追问 Q2（1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 对齐 A 机光影生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 4
+      },
+      "prompt": "高端演播室单机位中近景访谈实拍。保持首帧米白衬衫女主持人形象、桌面麦克风与演播室背景完全一致。她微微前倾紧扣话题追问，用清晰知性明快的普通话女声口型说：“那普通人现在最该先练哪一项？”口型与人声严格同步，镜头稳重。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "主持人 B 机位 Q2 画面 AI 生成"
+    },
+    {
+      "file": "assets/cam_b_q2.mp3",
+      "kind": "原声",
+      "of": "assets/cam_b_q2.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "主持人追问 Q2 原声：“那普通人现在最该先练哪一项？”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "主持人 Q2 原声随画面生成",
+      "at": 13.1
+    },
+    {
+      "file": "assets/cam_c_a2.mp4",
+      "kind": "生视频",
+      "title": "C 机位嘉宾金句总结 A2（1080p 音画同生）",
+      "model": "grok-imagine-video-1.5（首帧由 gpt-image-2.5-flare 对齐 A 机光影生成）",
+      "params": {
+        "mode": "first-last-frame",
+        "aspect_ratio": "16:9",
+        "resolution": "1080p",
+        "duration": 6
+      },
+      "prompt": "高端演播室单机位中近景访谈实拍。保持首帧浅金长发纯白西装女专家形象、桌面麦克风与暖木演播室背景完全一致。她面向画面左侧笃定微笑输出金句并轻轻颔首收尾，用清晰从容有洞察力的普通话女声口型说：“练拆解问题的能力。谁能把需求讲清楚，谁就能指挥十倍算力。”口型与人声严格同步，镜头稳重。无任何文字，无字幕，无水印。",
+      "license": "原创数字人角色资产锚定 + AI 生成，随本仓库按 MIT 发布",
+      "credit": "嘉宾 C 机位 A2 画面 AI 生成"
+    },
+    {
+      "file": "assets/cam_c_a2.mp3",
+      "kind": "原声",
+      "of": "assets/cam_c_a2.mp4",
+      "model": "grok-imagine-video-1.5",
+      "prompt": "嘉宾总结 A2 原声：“练拆解问题的能力。谁能把需求讲清楚，谁就能指挥十倍算力。”",
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "credit": "嘉宾 A2 原声随画面生成",
+      "at": 16.2
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Chill lofi inspired",
+      "source": "https://opengameart.org/content/chill-lofi-inspired",
+      "download": "https://opengameart.org/sites/default/files/ChillLofiR_0.mp3",
+      "license": "CC0 1.0",
+      "author": "omfgdude",
+      "credit": "配乐 omfgdude（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_tick.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "机位切换提示音 Kenney（CC0）"
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场扫风 artisticdude（CC0）"
+    }
+  ]
+}

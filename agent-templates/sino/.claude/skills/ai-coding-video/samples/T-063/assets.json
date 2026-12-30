@@ -1,0 +1,215 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "text": "周一晚上，店关门了，人还走不了。五个人盘三个小时，先抄在纸上，再录进表格。禾里生鲜，十二家店，以前每个周一都是这样。叶菜、豆制品临期了没人知道，第二天早上才发现，只能扔。用上库小满，不再每周盘全店。系统每天挑出最容易坏的六十种，店员开店前，扫码先盘这些。快到期的，自动提醒店长，当天打折，或者调去别的店。上线前后，每店每周盘点，从三小时到四十分钟。报损率，从百分之八点六，到百分之五点一。他们的运营负责人说：以前周一晚上最怕接到店里的电话，现在十点前我就能下班。你们店的周一晚上，几点能下班？",
+   "params": {
+    "speed": 1.12
+   },
+   "at": 0.3,
+   "source": "语音合成（公开音色）",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 41.604,
+   "lines": [
+    {
+     "t0": 0.035,
+     "t1": 2.602,
+     "text": "周一晚上，店关门了，人还走不了"
+    },
+    {
+     "t0": 3.018,
+     "t1": 5.31,
+     "text": "{5 个人}盘 {3 个小时}，先抄在纸上"
+    },
+    {
+     "t0": 5.531,
+     "t1": 6.398,
+     "text": "再录进表格"
+    },
+    {
+     "t0": 6.602,
+     "t1": 10.504,
+     "text": "禾里生鲜，{12 家店}，以前每个周一都是这样"
+    },
+    {
+     "t0": 10.947,
+     "t1": 12.788,
+     "text": "叶菜、豆制品临期了没人知道"
+    },
+    {
+     "t0": 13.168,
+     "t1": 14.903,
+     "text": "第二天早上才发现，只能扔"
+    },
+    {
+     "t0": 15.212,
+     "t1": 17.487,
+     "text": "用上{库小满}，不再每周盘全店"
+    },
+    {
+     "t0": 17.85,
+     "t1": 19.646,
+     "text": "系统每天挑出最容易坏的 {60 种}"
+    },
+    {
+     "t0": 19.735,
+     "t1": 22.451,
+     "text": "店员开店前，扫码先盘这些"
+    },
+    {
+     "t0": 22.814,
+     "t1": 24.602,
+     "text": "快到期的，自动提醒店长"
+    },
+    {
+     "t0": 24.823,
+     "t1": 26.575,
+     "text": "当天打折，或者调去别的店"
+    },
+    {
+     "t0": 26.947,
+     "t1": 30.637,
+     "text": "上线前后，每店每周盘点：3 小时 → {40 分钟}"
+    },
+    {
+     "t0": 31.027,
+     "t1": 33.743,
+     "text": "报损率：8.6% → {5.1%}"
+    },
+    {
+     "t0": 34.0,
+     "t1": 35.177,
+     "text": "他们的运营负责人说"
+    },
+    {
+     "t0": 35.558,
+     "t1": 37.531,
+     "text": "“以前周一晚上最怕接到店里的电话，"
+    },
+    {
+     "t0": 37.929,
+     "t1": 39.381,
+     "text": "现在{十点前}我就能下班。”"
+    },
+    {
+     "t0": 39.69,
+     "t1": 41.372,
+     "text": "你们店的周一晚上，{几点能下班？}"
+    }
+   ],
+   "edit": "合成后剪短 4 处过长的停顿，整体提速到 1.13 倍；逐句时间按停顿位置重新对过；字幕里 {} 内的字标色"
+  },
+  {
+   "file": "assets/bgm-64-lofi-Compilation-A-cup-of-tea.mp3",
+   "kind": "配乐",
+   "title": "lofi Compilation: A cup of tea",
+   "source": "https://opengameart.org/content/lofi-compilation",
+   "download": "https://opengameart.org/sites/default/files/A%20cup%20of%20tea_0.mp3",
+   "license": "CC0 1.0",
+   "author": "TAD",
+   "credit": "配乐 TAD（CC0）",
+   "at": 0,
+   "gain": 1
+  },
+  {
+   "file": "assets/sfx-21-Bell-dings-chimes-bell-ding3-wav.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）"
+  },
+  {
+   "file": "assets/sfx-28-Interface-Sounds-drop-004-ogg.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/sfx-44-Various-paper-sound-effects-Paper-So.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）"
+  },
+  {
+   "file": "assets/sfx-45-Interface-Sounds-tick-002-ogg.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/sfx-58-10-Book-Page-Flips-book-flip-8-ogg.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）"
+  },
+  {
+   "file": "assets/sfx-62-Interface-Sounds-switch-003-ogg.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/sfx-23-Swishes-Sound-Pack-swish-5-wav.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/sfx-24-Interface-Sounds-select-002-ogg.mp3",
+   "kind": "音效",
+   "use": "cue",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "title": "客户项目复盘里可对外的数字（虚构客户和产品）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/O4-case/inputs",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "note": "菜名、挂钟指针、货架陈列、街区样子和人物是示意，本样片自编；带单位的数字全部照复盘写"
+  }
+ ]
+}

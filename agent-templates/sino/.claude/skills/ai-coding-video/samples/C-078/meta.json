@@ -1,0 +1,12 @@
+{
+  "en_name": "Voxel world",
+  "en_how": "A lakeside village of uniform cubes is generated on a voxel grid; only exposed faces are meshed and each corner gets ambient occlusion from its neighbours. The lake mirrors the whole scene in real time, a waterfall scrolls cube by cube, and three camera positions each get their own light: misty dawn, blue hour with lanterns, and rain with ripples.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

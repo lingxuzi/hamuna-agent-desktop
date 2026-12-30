@@ -1,0 +1,11 @@
+{
+  "en_name": "Low-poly isometric island",
+  "en_how": "An orthographic isometric camera looks at an island that grows ring by ring from bevelled hexagonal tiles. Mountain, woods, houses, windmill, fields, sheep, lighthouse and sailing boat are flat-shaded primitives without textures; each drops in with a squash-and-settle and plays one note. Sea facets are coloured by distance to shore, and the scene ends at dusk with the lighthouse lit.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,11 @@
+{
+  "en_name": "Pixar-style 3D animation",
+  "en_how": "On a snowy night a dozing teapot is woken by a shivering teacup, tilts back in anticipation, pours it full, and lets it lean in. Neither has a face: the spout is the gaze, the lid does the startle, the cup talks by tilting and hopping. Glazed clay, knitted cosy, porcelain, book cloth and varnished wood each have their own material; every move is keyed as anticipation, action, follow-through with volume-preserving squash.",
+  "tech": [
+    "WebGL2",
+    "GLSL",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

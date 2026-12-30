@@ -1,0 +1,61 @@
+{
+ "items": [
+  {
+   "file": "assets/layout.json",
+   "kind": "数据",
+   "title": "03 户型的墙体、开口、阳台与功能分区",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "author": "AI Coding Video",
+   "license": "MIT（本仓库原创部分）",
+   "credit": "按委托人提供的户型图量读并重绘，保留画面左右关系。原图未收录，原图权利归其权利人，层高与软装为方案假设。"
+  },
+  {
+   "file": "assets/cameras.json",
+   "kind": "数据",
+   "title": "俯视投影、房间定位与剪辑点",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "author": "AI Coding Video",
+   "license": "MIT（本仓库原创部分）",
+   "credit": "根据空间位置和曲目节拍编排。"
+  },
+  {
+   "file": "assets/home.blend",
+   "kind": "三维模型",
+   "title": "栖光 · 含材质、家具与灯光的整屋模型",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "author": "AI Coding Video",
+   "license": "MIT（本仓库原创部分）",
+   "credit": "由 build_house.py 根据 layout.json 在 Blender 中建模，无外部贴图。"
+  },
+  {
+   "file": "assets/furnished.png",
+   "kind": "三维模型",
+   "title": "全屋正交俯视渲染",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "author": "AI Coding Video",
+   "license": "MIT（本仓库原创部分）",
+   "credit": "同一模型移除天花和远景后的 Cycles 正交投影。"
+  },
+  {
+   "file": "assets/interiors.mp4",
+   "kind": "录像",
+   "title": "栖光 · 五段三维漫游镜头",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "author": "AI Coding Video",
+   "license": "MIT（本仓库原创部分）",
+   "credit": "由 build_house.py 渲染两端视角和深度图，经 stereo.cpp 与 motion.py 生成相机运动。"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Chill lofi inspired",
+   "source": "https://opengameart.org/content/chill-lofi-inspired",
+   "download": "https://opengameart.org/sites/default/files/ChillLofiR_0.mp3",
+   "license": "CC0 1.0",
+   "author": "omfgdude",
+   "credit": "配乐 omfgdude（CC0）",
+   "at": 0,
+   "edit": "按 79 BPM 延展八拍，交叉淡化后剪为 20 秒。"
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "en_name": "Historical first-person selfie vlog",
+ "en_how": "An original fictional Tang-dynasty artisan films herself: the picture is exactly what the phone's front camera sees, generated separately for landscape and portrait from matching first frames. Code adds the show on top: word-by-word captions synced to the synthesized voice, comments that stack up inside the frame, a like counter that breaks ten thousand on cue, and drifting hearts.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

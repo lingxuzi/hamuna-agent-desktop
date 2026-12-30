@@ -1,0 +1,89 @@
+{
+ "items": [
+  {
+   "file": "assets/avatar_ref.jpg",
+   "library": "character/real-female-b2#portrait",
+   "kind": "生图",
+   "model": "asset-library",
+   "prompt": "【角色】写实女B2：年轻女性，浅金色及腰长直发、中分；白色西装套装：单排扣西装外套、内搭白色吊带、高腰阔腿西裤；白色平底鞋。照片级写实，真实皮肤质感。",
+   "license": "维护者自行生成，授权本仓库公开收录并用于样片制作。",
+   "credit": "资产库 · 写实女B2",
+   "library_sources": [
+    {
+     "id": "character/real-female-b2#portrait",
+     "version": "v1",
+     "sha256": "ca7cf8b4a81319056a97265767506524011a5581e9750fed3c3af6a563aa51be",
+     "crop": [
+      14,
+      10,
+      376,
+      728
+     ]
+    }
+   ],
+   "edit": "从资产库母版按 portrait 预设裁出正面半身，存成 JPG 并去掉元数据；母版的原始生成模型和参数库里没有记录，不推测"
+  },
+  {
+   "file": "assets/avatar_p1.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持人物形象<IMAGE_0>完全一致（金发、纯白西装套装），现代明亮极简科技演播室虚化浅灰蓝背景，固定中近景机位，半身居中出镜。她面向正前方镜头亲切自信地微笑，伴随克制优雅的讲解手势，用清晰自然的普通话女声口型说：“大模型如何抓准句子重点？自注意力机制会为每个词生成查询、键和值三个向量。”口型与说话完全同步，专业影棚柔和主光，无文字无字幕无水印。",
+   "params": {
+    "duration": 8,
+    "aspect_ratio": "16:9",
+    "grok_mode": "reference-to-video"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "数字人口播前半段 AI 音画同生（参考图生视频）"
+  },
+  {
+   "file": "assets/avatar_p1.mp3",
+   "kind": "原声",
+   "of": "assets/avatar_p1.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "数字人口播前半段原声：“大模型如何抓准句子重点？自注意力机制会为每个词生成查询、键和值三个向量。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "讲解原声 随画面 AI 生成",
+   "at": 0
+  },
+  {
+   "file": "assets/avatar_p2.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "保持首帧人物形象（金发、纯白西装套装）、固定机位与明亮科技演播室背景完全一致。她继续面向镜头自然微笑讲解并配合优雅手势，用清晰自然的普通话女声口型说：“再用点积加权把高分连线锁定到街道，瞬间完成语义消歧。本讲师由人工智能数字人合成。”口型与说话完全同步，动作连贯自然，无文字无字幕无水印。",
+   "params": {
+    "duration": 7,
+    "aspect_ratio": "16:9",
+    "grok_mode": "first-last-frame"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "数字人口播后半段 AI 音画同生（末帧无缝衔接）",
+   "edit": "画面只用前 4.8 秒，剪掉末尾自述合成的一句"
+  },
+  {
+   "file": "assets/avatar_p2.mp3",
+   "kind": "原声",
+   "of": "assets/avatar_p2.mp4",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "数字人口播后半段原声：“再用点积加权把高分连线锁定到街道，瞬间完成语义消歧。本讲师由人工智能数字人合成。”",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "讲解原声 随画面 AI 生成",
+   "at": 8,
+   "edit": "只留前 4.72 秒，剪掉末尾自述合成的一句"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Menu Music",
+   "source": "https://opengameart.org/content/menu-music",
+   "download": "https://opengameart.org/sites/default/files/awesomeness.wav",
+   "license": "CC0 1.0",
+   "author": "mrpoly",
+   "credit": "配乐 mrpoly（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

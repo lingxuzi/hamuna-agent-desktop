@@ -1,0 +1,5 @@
+{
+  "en_name": "Shuttlecock wedding invitation",
+  "en_how": "One generated gouache pose sheet is keyed into five character sprites; code dresses the same two faces in hand-drawn wedding clothes and paints every backdrop. A single shuttlecock flies through all shots, from the badminton court where they met to a lakeside lawn, where badminton scoreboard plates flip to the wedding times and the invitation holds for about five seconds.",
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

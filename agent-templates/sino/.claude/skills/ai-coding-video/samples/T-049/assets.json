@@ -1,0 +1,73 @@
+{
+ "items": [
+  {
+   "file": "assets/quarterly_ops.csv",
+   "kind": "数据",
+   "title": "星云智造 2025 年度季度经营与项目进度（模拟教学数据）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库构造的模拟企业经营数据，仅供教学演示）",
+   "author": "AI Coding Video",
+   "credit": "数据 模拟企业经营集（MIT）"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Reliable_Executive",
+   "text": "星云智造模拟年度经营汇报：全年营收九千八百万，留存升至百分之九十六点四。三季度交付成本拉低毛利至二十九点四。下季度聚焦降本与智算收尾。",
+   "params": {
+    "speed": 1.15
+   },
+   "at": 0.35,
+   "show": {
+    "二零二五年": "2025 年",
+    "九千八百万": "9,800 万",
+    "百分之九十六点四": "96.4%",
+    "二十九点四": "29.4%"
+   },
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 13.453,
+   "lines": [
+    {
+     "t0": 0.037,
+     "t1": 2.041,
+     "text": "星云智造模拟年度经营汇报"
+    },
+    {
+     "t0": 2.041,
+     "t1": 3.673,
+     "text": "全年营收 9,800 万"
+    },
+    {
+     "t0": 3.673,
+     "t1": 5.714,
+     "text": "留存升至 96.4%"
+    },
+    {
+     "t0": 5.714,
+     "t1": 10.166,
+     "text": "三季度交付成本拉低毛利至 29.4%"
+    },
+    {
+     "t0": 10.166,
+     "t1": 13.097,
+     "text": "下季度聚焦降本与智算收尾"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Progress",
+   "source": "https://opengameart.org/content/progress",
+   "download": "https://opengameart.org/sites/default/files/Progress.mp3",
+   "license": "CC0 1.0",
+   "author": "josepharaoh99",
+   "credit": "配乐 josepharaoh99（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

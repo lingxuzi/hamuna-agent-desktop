@@ -1,0 +1,103 @@
+{
+ "items": [
+  {
+   "file": "assets/report_p1.jpg",
+   "kind": "照片",
+   "title": "开放研究简报第 1 页扫描图（ORB-2026-012 p.1）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-037",
+   "license": "MIT（本仓库开放研究简报排版页面渲染）",
+   "author": "AI Coding Video",
+   "credit": "文档扫描页 本仓库研究简报（MIT）"
+  },
+  {
+   "file": "assets/report_p2.jpg",
+   "kind": "照片",
+   "title": "开放研究简报第 2 页扫描图（ORB-2026-012 p.2 表 3-1）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-037",
+   "license": "MIT（本仓库开放研究简报排版页面渲染）",
+   "author": "AI Coding Video",
+   "credit": "文档扫描页 本仓库研究简报（MIT）"
+  },
+  {
+   "file": "assets/report_meta.json",
+   "kind": "数据",
+   "title": "文档页码坐标、高亮区域与 v1.0→v1.1 修订元数据",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-037",
+   "license": "MIT（本仓库自动提取坐标与模拟修订数据）",
+   "author": "AI Coding Video",
+   "credit": "数据 文档坐标与修订记录"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Reliable_Executive",
+   "text": "研究文档如何直接转成可核验视频？先高亮第一页核心结论，再翻页锁定第二页表三之一依据；当原文指标修订为百分之三十四，画面标注自动同步更新。",
+   "params": {
+    "speed": 1.2
+   },
+   "at": 0.35,
+   "dur": 11.833,
+   "lines": [
+    {
+     "t0": 0.0,
+     "t1": 2.649,
+     "text": "研究文档如何直接转成可核验视频？"
+    },
+    {
+     "t0": 2.649,
+     "t1": 6.182,
+     "text": "先高亮 p.1 核心结论，再翻页定位 p.2 表 3-1"
+    },
+    {
+     "t0": 6.182,
+     "t1": 9.184,
+     "text": "原文修订 v1.0 → v1.1（28% → 34%）"
+    },
+    {
+     "t0": 9.184,
+     "t1": 11.833,
+     "text": "画面标注与结论卡自动同步，附适用边界"
+    }
+   ],
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Insistent: background loop",
+   "source": "https://opengameart.org/content/insistent-background-loop",
+   "download": "https://opengameart.org/sites/default/files/Insistent.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "标注提示音 Kenney（CC0）",
+   "use": "cue"
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "翻页扫风 artisticdude（CC0）",
+   "use": "cue"
+  }
+ ]
+}

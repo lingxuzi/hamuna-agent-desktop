@@ -1,0 +1,10 @@
+{
+  "en_name": "Chat bubble & AI assistant story",
+  "en_how": "A chat window built in HTML/CSS plays out one conversation with a growth-analysis assistant. Motion springs each bubble in, the tool-call chip changes from querying to done, a structured card reports the two key figures, and the follow-up request ends in a confirmation reply. Every state is computed from time.",
+  "tech": [
+    "HTML/CSS",
+    "Motion",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

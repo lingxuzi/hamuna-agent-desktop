@@ -1,0 +1,10 @@
+{
+  "en_name": "1930s rubber-hose cartoon",
+  "en_how": "Jointless hose limbs squash and bounce on the beat at 12 drawings a second. A title card irises into Mr Alarm Clock strutting past living houses, a lamppost wipes to a bin-drum band, and a ringing close-up irises out on a wink.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

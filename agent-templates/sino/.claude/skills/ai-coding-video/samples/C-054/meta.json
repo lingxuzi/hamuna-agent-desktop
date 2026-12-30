@@ -1,0 +1,10 @@
+{
+  "en_name": "16-bit pixel RPG",
+  "en_how": "Cross a timber bridge, open a chest and collect a star. Match the loot to the spell used in battle, then animate the experience overflow, level and HP increase on a separate results screen.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,12 @@
+{
+  "en_name": "HyperFrames HTML composition launch",
+  "en_how": "The film shows a web page turning into footage. Code is typed line by line and each finished line drops one more layer into the preview: sky and sun, hills and lake, a steam train on a viaduct, pines, the title. The preview then fills the frame, tilts into 3D and separates into its real HTML, CSS and SVG layers above a GSAP timeline with a moving playhead; dozens of stills from the same scene roll past as film strips while a counter runs to 300, and the scene keeps playing inside the giant digits as the render command completes. One HTML file holds everything; a single paused GSAP timeline drives the clock and HyperFrames CLI seeks it frame by frame. Landscape and portrait have their own layouts.",
+  "tech": [
+    "HyperFrames",
+    "HTML/CSS",
+    "SVG",
+    "GSAP",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -53,6 +53,10 @@ const readOpsRules = () =>
 // 2026-12-28 起整包引入 `agent-templates/sino/.claude/skills/wallstreet-explainer/`，保留原
 // LICENSE / VERSION `2.7.2-hamuna.1`；`video_oral` 口播讲解的渲染链路，方法论文档在
 // `ops-produce/references/oral-explainer.md`）。
+// `ai-coding-video`（上游 GitHub https://github.com/Chans-gh/AI-Coding-Video，MIT，v0.53.0；
+// 2026-12-30 起整包引入 `agent-templates/sino/.claude/skills/ai-coding-video/`，保留原 LICENSE +
+// VERSION；`video_clip` 第二引擎：356 风格库 + 本地 Kokoro 旁白 + 代码合成配乐，匹配脚本
+// `ops-produce/references/match-video-style.mjs` 按选题自动选风格，`G192`）。
 // **新增上游时，要么在这里登记，要么别搬** ——
 // 出处行写了个没人认识的名字，半年后同样不知道跟谁同步。
 //
@@ -7153,5 +7157,56 @@ describe('G191 video_clip / video_oral 按体裁（topic.contentType）路由画
     expect(produce).toContain('体裁不只定文字骨架，也定画面语言（G191）');
     expect(produce).toContain('先读 `topic.contentType`（老选题按 `angle` / `note` 推）查 §0.3「按体裁定画面语言」表');
     expect(produce).toContain('查 `oral-explainer.md` §2.2 体裁表定**场景锚点**');
+  });
+});
+
+
+describe('G192 移植 AI-Coding-Video 为 video_clip 第二引擎 + 按选题自动匹配风格（2026-12-30）', () => {
+  const channels = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+  const claude = readFileSync(join(process.cwd(), 'agent-templates/sino/CLAUDE.md'), 'utf8');
+  const skillDir = join(SKILLS_ROOT, 'ai-coding-video');
+  const matcher = join(SKILLS_ROOT, 'ops-produce/references/match-video-style.mjs');
+
+  it('ai-coding-video skill 整包在模板里（SKILL.md / data / tools / LICENSE / VERSION）', () => {
+    expect(existsSync(join(skillDir, 'SKILL.md'))).toBe(true);
+    expect(existsSync(join(skillDir, 'LICENSE'))).toBe(true);
+    expect(readFileSync(join(skillDir, 'VERSION'), 'utf8').trim()).toBe('0.53.0');
+    expect(existsSync(join(skillDir, 'data/styles.json'))).toBe(true);
+    expect(existsSync(join(skillDir, 'data/by-use.json'))).toBe(true);
+    expect(existsSync(join(skillDir, 'data/by-material.json'))).toBe(true);
+    expect(existsSync(join(skillDir, 'samples/tools/voice.py'))).toBe(true);
+    expect(existsSync(join(skillDir, 'samples/tools/film.py'))).toBe(true);
+    expect(existsSync(join(skillDir, 'samples/tools/adapters/kokoro.py'))).toBe(true);
+    expect(existsSync(join(skillDir, 'samples/lib/synth.py'))).toBe(true);
+    expect(existsSync(matcher)).toBe(true);
+  });
+
+  it('generation-channels §0.5 描述 ai-coding-video 引擎（匹配脚本 / Kokoro / film.py / 不 npm i / 不混用）', () => {
+    expect(channels).toContain('### 0.5 video_clip 第二引擎：ai-coding-video（G192）');
+    expect(channels).toContain('match-video-style.mjs');
+    expect(channels).toContain('**一支片只走一个引擎，不混用**');
+    expect(channels).toContain('samples/tools/adapters/kokoro.py');
+    expect(channels).toContain('tools/film.py ../videos/<短名> --typical');
+    expect(channels).toContain('tools/film.py ../videos/<短名> all -j 2');
+    expect(channels).toContain('tools/film.py ../videos/<短名> --join');
+    expect(channels).toContain('不 pip install、不 npm i');
+    expect(channels).toContain('整片零积分');
+    expect(channels).toContain('drama_skit` / `product_seeding` 退出 3');
+    expect(channels).toContain('ai-coding-video（随模板带的 skill）');
+  });
+
+  it('ops-produce SKILL 的 video_clip 按匹配脚本结果分引擎出片', () => {
+    expect(produce).toContain('match-video-style.mjs --topic <topic.json> --id <topicId>');
+    expect(produce).toContain("engine: 'ai-coding-video'");
+    expect(produce).toContain("engine: 'huashu'");
+    expect(produce).toContain('film.py all -j 2');
+    expect(produce).toContain('一支片只走一个引擎，不混用');
+    expect(produce).toContain('`engine`（`\'ai-coding-video\'` | `\'huashu\'`');
+  });
+
+  it('sino CLAUDE.md 登记 ai-coding-video skill 与通道说明', () => {
+    expect(claude).toContain('ai-coding-video/');
+    expect(claude).toContain('match-video-style.mjs');
   });
 });

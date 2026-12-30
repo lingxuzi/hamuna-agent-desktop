@@ -1,0 +1,10 @@
+{
+  "en_name": "1980s cel animation",
+  "en_how": "Two-tone cel shading with a highlight line over parallax city layers: a night chase, a tracking-glitch cut to the driver under sweeping street lights, a tachometer panel, a tunnel run on speed lines, then dawn by the sea. Limited animation at 8 fps under a VHS overlay.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

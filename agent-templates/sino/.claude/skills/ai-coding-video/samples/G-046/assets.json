@@ -1,0 +1,108 @@
+{
+  "items": [
+    {
+      "file": "assets/sop_s1.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Steady documentary store SOP training camera locked on the sunlit oak espresso bar. The barista smoothly rotates the walnut-and-steel coffee distributor clockwise across the fine dark-roast espresso grounds inside the 58mm stainless portafilter resting on the black digital scale, then cleanly lifts the distributor upward to reveal a perfectly level uniform coffee bed. Natural morning cafe light, crisp focus on portafilter and scale, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（门店 SOP 第 1 步称粉布粉）"
+    },
+    {
+      "file": "assets/sop_s2.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Steady documentary store SOP training camera locked at counter level. The barista maintains a straight vertical forearm and presses the heavy gleaming stainless-steel tamper firmly straight down and completely level into the 58mm portafilter resting flat on the black silicone tamping mat, gives a slight crisp polishing quarter-turn, and smoothly lifts the tamper straight up showing a perfectly compressed flat espresso puck. No text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（门店 SOP 第 2 步水平压粉）"
+    },
+    {
+      "file": "assets/sop_s3.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Steady documentary store SOP training close-up camera beside the brushed chrome commercial espresso machine. Two glossy golden-caramel tiger-striped espresso streams pour steadily and smoothly from the locked-in dual-spout portafilter into the white ceramic cup on the black scale tray as rich golden crema rises evenly inside the cup, while the barista watches intently with subtle natural blinking and poised hand near the brew lever. No text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（门店 SOP 第 3 步恒压萃取）"
+    },
+    {
+      "file": "assets/sop_s4.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Steady documentary store SOP training medium close-up at the oak espresso bar. The barista tilts the stainless-steel milk pitcher with smooth practiced wrist control, pouring velvety glossy white microfoam steadily into the golden espresso cup to blossom a crisp rosetta heart latte art pattern, then cleanly raises the pitcher to finish the pour with a warm professional smile. No text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（门店 SOP 第 4 步奶泡拉花）"
+    },
+    {
+      "file": "assets/sop_track.json",
+      "kind": "数据",
+      "title": "四段咖啡门店操作视频的逐帧归一化目标追踪轨迹（粉碗/压粉锤/萃取液流/拉花杯口）",
+      "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/G-046",
+      "license": "MIT（由脚本对 sop_s1..s4.mp4 执行归一化互相关 NCC 逐帧追踪并平滑导出）",
+      "author": "AI Coding Video",
+      "credit": "逐帧对象追踪数据（自算）"
+    },
+    {
+      "file": "assets/vo.mp3",
+      "kind": "旁白",
+      "model": "speech-2.8-hd",
+      "voice": "Chinese (Mandarin)_Warm_Girl",
+      "text": "精品咖啡标准出品四步流程。第一步，精准称粉十八点五克并布粉均匀；第二步，十五公斤恒力水平压粉，粉面零倾斜；第三步，扣柄九巴恒压萃取，稳出黄金油脂；第四步，六十度绵密奶泡融合出品。四项核查全部达标，准予出品。",
+      "params": {
+        "speed": 1.18
+      },
+      "at": 0.35,
+      "dur": 20.268,
+      "lines": [
+        { "t0": 0.10, "t1": 2.75, "step": 0, "text": "精品咖啡标准出品四步流程。" },
+        { "t0": 3.00, "t1": 6.40, "step": 1, "text": "精准称粉 18.5g，布粉均匀平整；" },
+        { "t0": 6.90, "t1": 10.45, "step": 2, "text": "15kg 恒力水平压粉，粉面零倾斜；" },
+        { "t0": 10.95, "t1": 14.38, "step": 3, "text": "扣柄 9 Bar 恒压萃取，稳出黄金油脂；" },
+        { "t0": 14.90, "t1": 17.65, "step": 4, "text": "60℃ 绵密奶泡融合，拉花出品。" },
+        { "t0": 18.02, "t1": 20.15, "step": 5, "text": "四项核查全部达标，准予出品。" }
+      ],
+      "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+      "credit": "旁白 AI 合成（公开音色）"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "lofi Compilation: A cup of tea",
+      "source": "https://opengameart.org/content/lofi-compilation-a-cup-of-tea",
+      "download": "https://opengameart.org/sites/default/files/a_cup_of_tea.mp3",
+      "license": "CC0 1.0",
+      "author": "TAD",
+      "credit": "配乐 TAD（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_tick.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "核查勾选提示音 Kenney（CC0）"
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "步骤切换扫风 artisticdude（CC0）"
+    },
+    {
+      "file": "assets/sfx_pass.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "质检通关定音 Kenney（CC0）"
+    }
+  ]
+}

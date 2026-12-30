@@ -1,0 +1,11 @@
+{
+  "en_name": "Terminal / ASCII CRT",
+  "en_how": "The whole frame is a grid of monospace characters. A spinning donut renders, the terminal scrolls to an ASCII cat that blinks and flicks its tail, the phosphor turns amber for a flight through a character valley, and glyph rain settles into a greeting before the CRT switches off.",
+  "tech": [
+    "终端字符",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

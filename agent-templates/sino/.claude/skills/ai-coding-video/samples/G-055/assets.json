@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "file": "assets/river.jpg",
+      "kind": "生图",
+      "title": "开场：春日清晨的河滨公园",
+      "model": "Doubao-Seedream-4.5",
+      "prompt": "春天清晨的城市河滨公园全景，宽阔平静的河面映着柔和的晨光和淡蓝天空，河岸两边是新绿的垂柳和盛开的樱花树，粉白花瓣飘落在水面上，一条石板步道沿着河岸延伸，远处有一座低矮的老石拱桥，淡淡的晨雾；河岸草地上整齐排着几顶米白色帆布小摊棚和木质小推车，几位行人在远处散步（很小的远景背影）。清新淡雅的电影胶片质感，柔和自然光，低饱和奶油色调，主色是嫩绿、樱花粉、奶白与浅咖啡色，空气通透；正方形构图，主体放在画面正中，四周留出足够的天空、水面或背景，方便裁成横屏和竖屏。画面里没有任何文字、招牌、标签、Logo、商标、水印，没有可辨认的人脸。",
+      "params": {
+        "aspectRatio": "1:1"
+      },
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "edit": "生成服务在右下角自动加了「AI生成」水印：裁掉底部 10%（crop [0,0,1,0.9]）去掉水印；原图 1024×1024 偏小，用 Lanczos 放大到 2048 宽并轻度锐化（Pillow），方便 1080p 横竖两版裁切"
+    },
+    {
+      "file": "assets/pour.jpg",
+      "kind": "生图",
+      "title": "手冲咖啡特写",
+      "model": "Doubao-Seedream-4.5",
+      "prompt": "河边木质咖啡小推车的台面上，手冲咖啡特写：一只手（只露出手和亚麻衬衫袖口）握着细长嘴的铜色手冲壶，向玻璃滤杯里缓缓注入一道细细的热水，滤杯里的咖啡粉鼓起，热气轻轻升起；台面上放着白色陶瓷杯、一小袋牛皮纸包装的咖啡豆和一枝樱花；背景是浅景深虚化的春日河面、垂柳和樱花，柔和的逆光在热气和水流上勾出亮边。清新淡雅的电影胶片质感，柔和自然光，低饱和奶油色调，主色是嫩绿、樱花粉、奶白与浅咖啡色，空气通透；正方形构图，主体放在画面正中，四周留出足够的天空、水面或背景，方便裁成横屏和竖屏。画面里没有任何文字、招牌、标签、Logo、商标、水印，没有可辨认的人脸。",
+      "params": {
+        "aspectRatio": "1:1"
+      },
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "edit": "生成服务在右下角自动加了「AI生成」水印：裁掉底部 10%（crop [0,0,1,0.9]）去掉水印；原图 1024×1024 偏小，用 Lanczos 放大到 2048 宽并轻度锐化（Pillow），方便 1080p 横竖两版裁切"
+    },
+    {
+      "file": "assets/market.jpg",
+      "kind": "生图",
+      "title": "河边旧物集市",
+      "model": "Doubao-Seedream-4.5",
+      "prompt": "春日午后河边的旧物集市摊位，铺着亚麻布的旧木桌上摆满复古小物：搪瓷杯、黄铜手摇磨豆机、旧胶片相机、几摞旧书、一台小唱片机和几张黑胶唱片、玻璃瓶里插着干花和新鲜的小野花；阳光透过柳枝在桌面洒下斑驳光影；背景虚化处是河岸的垂柳、樱花和几顶米白帆布摊棚，有几位逛集市的人（远景、背影、看不清脸）。清新淡雅的电影胶片质感，柔和自然光，低饱和奶油色调，主色是嫩绿、樱花粉、奶白与浅咖啡色，空气通透；正方形构图，主体放在画面正中，四周留出足够的天空、水面或背景，方便裁成横屏和竖屏。画面里没有任何文字、招牌、标签、Logo、商标、水印，没有可辨认的人脸。",
+      "params": {
+        "aspectRatio": "1:1"
+      },
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "edit": "生成服务在右下角自动加了「AI生成」水印：裁掉底部 10%（crop [0,0,1,0.9]）去掉水印；原图 1024×1024 偏小，用 Lanczos 放大到 2048 宽并轻度锐化（Pillow），方便 1080p 横竖两版裁切"
+    },
+    {
+      "file": "assets/concert.jpg",
+      "kind": "生图",
+      "title": "傍晚河边音乐会",
+      "model": "Doubao-Seedream-4.5",
+      "prompt": "春天傍晚河边草坪上的小型露天音乐会，天空是温柔的晚霞，粉橘渐变到淡紫，河面倒映晚霞和灯光；一个低矮的木质小舞台上，一位抱着木吉他的乐手坐在高脚凳上弹奏（侧身剪影，看不清脸），柳树之间挂着一串串暖黄色的小灯泡；前景草地上三三两两的人坐在野餐垫上听歌，手里捧着咖啡杯（背影剪影）。清新淡雅的电影胶片质感，柔和自然光，低饱和奶油色调，主色是嫩绿、樱花粉、奶白与浅咖啡色，空气通透；正方形构图，主体放在画面正中，四周留出足够的天空、水面或背景，方便裁成横屏和竖屏。画面里没有任何文字、招牌、标签、Logo、商标、水印，没有可辨认的人脸。",
+      "params": {
+        "aspectRatio": "1:1"
+      },
+      "license": "AI 生成，随本仓库按 MIT 发布",
+      "edit": "生成服务在右下角自动加了「AI生成」水印：裁掉底部 10%（crop [0,0,1,0.9]）去掉水印；原图 1024×1024 偏小，用 Lanczos 放大到 2048 宽并轻度锐化（Pillow），方便 1080p 横竖两版裁切"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Bossa Nova",
+      "source": "https://opengameart.org/content/bossa-nova",
+      "download": "https://opengameart.org/sites/default/files/8bit%20Bossa.mp3",
+      "license": "CC0 1.0",
+      "author": "Joth",
+      "credit": "配乐 Joth（CC0）",
+      "edit": "取自本项目「音乐库」（bgm-33-Bossa-Nova.mp3），原样拷入"
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场扫风 artisticdude（CC0）",
+      "edit": "取自本项目「音乐库」（sfx-20-Swishes-Sound-Pack-swish-5-wav.mp3），原样拷入"
+    },
+    {
+      "file": "assets/sfx_drop.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "重音音效 Kenney（CC0）",
+      "edit": "取自本项目「音乐库」（sfx-22-Interface-Sounds-drop-004-ogg.mp3），原样拷入"
+    },
+    {
+      "file": "assets/sfx_select.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "倒计时滴答 Kenney（CC0）",
+      "edit": "取自本项目「音乐库」（sfx-21-Interface-Sounds-select-002-ogg.mp3），原样拷入"
+    },
+    {
+      "file": "assets/info.json",
+      "kind": "数据",
+      "title": "河岸咖啡节活动信息（照「cases/before-after/E9-coffeefest/inputs/活动信息.md」整理）",
+      "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/G-055",
+      "license": "MIT（本仓库编写的虚构数据）"
+    }
+  ]
+}

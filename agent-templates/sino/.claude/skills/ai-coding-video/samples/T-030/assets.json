@@ -1,0 +1,102 @@
+{
+ "items": [
+  {
+   "file": "assets/demo_calc.py",
+   "kind": "数据",
+   "title": "实跑待修 Python 脚本（触发 ZeroDivisionError 的原始版本）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库真实可运行教学代码）",
+   "author": "AI Coding Video",
+   "credit": "脚本 本仓库实跑代码"
+  },
+  {
+   "file": "assets/demo_calc_fixed.py",
+   "kind": "数据",
+   "title": "实跑修复版 Python 脚本（加入零值保护后通过全部测试）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本仓库真实可运行教学代码）",
+   "author": "AI Coding Video",
+   "credit": "脚本 修复复验版本"
+  },
+  {
+   "file": "assets/run_log.json",
+   "kind": "数据",
+   "title": "真实终端执行捕获记录（修复前报错与修复后复跑输出）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video",
+   "license": "MIT（本地真实运行命令捕获输出）",
+   "author": "AI Coding Video",
+   "credit": "日志 真实终端捕获"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "male-qn-jingying-jingpin",
+   "text": "计算订单均价时，空批次会在第四行触发除零异常。在除法前加上零值保护，四组测试全部通过。终端日志与代码逐行对应。",
+   "params": {
+    "speed": 1.15
+   },
+   "at": 0.35,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "dur": 11.233,
+   "lines": [
+    {
+     "t0": 0.037,
+     "t1": 3.859,
+     "text": "计算订单均价时，空批次会在第四行触发除零异常"
+    },
+    {
+     "t0": 3.859,
+     "t1": 6.307,
+     "text": "在除法前加上零值保护"
+    },
+    {
+     "t0": 6.307,
+     "t1": 8.348,
+     "text": "四组测试全部通过"
+    },
+    {
+     "t0": 8.348,
+     "t1": 10.871,
+     "text": "终端日志与代码逐行对应"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Insistent: background loop",
+   "source": "https://opengameart.org/content/insistent-background-loop",
+   "download": "https://opengameart.org/sites/default/files/Insistent.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "标注提示音 Kenney（CC0）",
+   "use": "cue"
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "翻页扫风 artisticdude（CC0）",
+   "use": "cue"
+  }
+ ]
+}

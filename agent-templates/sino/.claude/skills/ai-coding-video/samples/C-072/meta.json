@@ -1,0 +1,12 @@
+{
+  "en_name": "Exploded view / cutaway",
+  "en_how": "A cylindrical smart speaker is modelled entirely in code: bevelled parts, woven grille, copper voice coil and a populated circuit board. Eight layers spring apart along the vertical axis with leader-line labels projected from 3D, the camera dives to the board, then everything closes along the same path and the light ring comes on. A shared post pass adds ambient occlusion and depth of field.",
+  "tech": [
+    "Three.js",
+    "WebGL",
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

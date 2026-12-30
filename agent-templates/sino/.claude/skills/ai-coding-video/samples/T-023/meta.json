@@ -1,0 +1,9 @@
+{
+  "en_name": "Tracked object call-out",
+  "en_how": "NASA launch footage with the plume tip tracked frame by frame. Skia pins a reticle and a leader line to the smoothed coordinates and shows live position, on-screen speed, a speed curve and a dial that draws the path so far. Every number comes from the tracking file.",
+  "tech": [
+    "NumPy",
+    "Skia",
+    "ffmpeg"
+  ]
+}

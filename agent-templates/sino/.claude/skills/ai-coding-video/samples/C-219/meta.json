@@ -1,0 +1,11 @@
+{
+  "en_name": "Little monster at the bus stop",
+  "en_how": "A fluffy monster hops to a bus stop at dusk, sighs when the street lamp flickers on, and kicks a pebble that bounces off the sign onto its head. Thunder cracks, rain flattens its fur, and only then do headlights sweep in; it climbs aboard soaked and waves from the window. Fur, rain, faces and lights are all computed from t on a Canvas 2D.",
+  "tech": [
+    "Canvas 2D",
+    "Python 合成音频",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

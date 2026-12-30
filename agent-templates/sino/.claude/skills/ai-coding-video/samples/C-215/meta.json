@@ -1,0 +1,11 @@
+{
+  "en_name": "MoviePy kinetic type posters",
+  "en_how": "Six one-second cuts make each verb move differently. Split letters, a diagonal cut, bass pulses, type trails, aspect-ratio switches and a final burst share a six-part progress bar. MoviePy exports the Pillow frames against a synthesized 120 BPM beat.",
+  "tech": [
+    "MoviePy",
+    "Pillow",
+    "NumPy",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}

@@ -1,0 +1,163 @@
+{
+  "items": [
+    {
+      "file": "assets/hqwx_banner.jpg",
+      "kind": "照片",
+      "title": "环球青藤官网（hqwx.com）品牌升级横幅与 23 周年导航栏实采图",
+      "source": "https://www.hqwx.com/",
+      "license": "官网公开页面实采截图，仅作企业品牌宣传片案例演示",
+      "author": "环球青藤（hqwx.com）",
+      "credit": "官网实采 hqwx.com 品牌升级顶栏"
+    },
+    {
+      "file": "assets/hqwx_pillars.jpg",
+      "kind": "照片",
+      "title": "环球青藤官网五大战略入口实采图（AI学习/职业技能/就业技能/团企合作/品牌故事）",
+      "source": "https://www.hqwx.com/",
+      "license": "官网公开页面实采截图，仅作企业品牌宣传片案例演示",
+      "author": "环球青藤（hqwx.com）",
+      "credit": "官网实采 hqwx.com 战略板块"
+    },
+    {
+      "file": "assets/hqwx_yun.jpg",
+      "kind": "照片",
+      "title": "环球青藤官网四大智慧学习产品带实采图（AI学习/图书/云私塾 7.0/题库）",
+      "source": "https://www.hqwx.com/",
+      "license": "官网公开页面实采截图，仅作企业品牌宣传片案例演示",
+      "author": "环球青藤（hqwx.com）",
+      "credit": "官网实采 hqwx.com 学习产品矩阵"
+    },
+    {
+      "file": "assets/hqwx_yun_card.jpg",
+      "kind": "照片",
+      "title": "环球青藤自研「云私塾 7.0」核心产品卡片特写实采图",
+      "source": "https://www.hqwx.com/",
+      "license": "官网公开页面实采截图，仅作企业品牌宣传片案例演示",
+      "author": "环球青藤（hqwx.com）",
+      "credit": "官网实采 云私塾 7.0 产品卡片"
+    },
+    {
+      "file": "assets/hqwx_menu.jpg",
+      "kind": "照片",
+      "title": "环球青藤官网八大课程类目导航菜单实采图",
+      "source": "https://www.hqwx.com/",
+      "license": "官网公开页面实采截图，仅作企业品牌宣传片案例演示",
+      "author": "环球青藤（hqwx.com）",
+      "credit": "官网实采 hqwx.com 课程类目"
+    },
+    {
+      "file": "assets/tvc_arch.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Smooth cinematic camera dolly right and slow push-in along the skybridge as the structural engineer looks out over the cable-stayed bridge at sunrise, warm golden dawn clouds drifting across the sky, commercial brand film aesthetic, crisp 1080p, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（建工实景开篇）"
+    },
+    {
+      "file": "assets/tvc_ai_tech.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Smooth slow orbital push-in around the young Asian woman AI specialist in a tailored grey blazer in a modern glass tech studio, typing gracefully on keyboard and glancing confidently at glowing emerald-and-blue analytics monitors with subtle animated curves, clean corporate commercial lighting, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（AI 科技研发场景）"
+    },
+    {
+      "file": "assets/tvc_learn.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Gentle cinematic push-in on the focused young Asian woman at a warm evening study desk with a glowing desk lamp, turning a notebook page smoothly and nodding subtly with an inspired smile while studying on her laptop, soft bokeh city lights outside window, commercial film quality, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（学习者成长场景）"
+    },
+    {
+      "file": "assets/tvc_future.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Epic wide aerial drone glide moving steadily forward over the modern Chinese metropolis skyline at golden sunrise, emerald glass towers catching warm sun flares, soft clouds drifting past skyscrapers, inspiring corporate TVC finale shot, smooth cinematic motion, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（日出城市航拍终章）"
+    },
+    {
+      "file": "assets/vo.mp3",
+      "kind": "旁白",
+      "model": "speech-2.8-hd",
+      "voice": "Chinese (Mandarin)_Reliable_Executive",
+      "text": "二十三年深耕职教，环球网校正式焕新升级为环球青藤。面向大模型时代，自研云私塾七点零智慧平台，横跨建工、财会、AI科技与医药健康全领域；以科技赋能每一位奋斗者，AI越强，越要成长。",
+      "params": {
+        "speed": 1.12
+      },
+      "at": 0.8,
+      "dur": 17.64,
+      "lines": [
+        {
+          "t0": 0.04,
+          "t1": 1.18,
+          "text": "二十三年深耕职教，"
+        },
+        {
+          "t0": 1.18,
+          "t1": 4.9,
+          "text": "环球网校正式焕新升级为环球青藤。"
+        },
+        {
+          "t0": 5.2,
+          "t1": 6.15,
+          "text": "面向大模型时代，"
+        },
+        {
+          "t0": 6.15,
+          "t1": 8.5,
+          "text": "自研云私塾 7.0 智慧平台，"
+        },
+        {
+          "t0": 8.5,
+          "t1": 13.2,
+          "text": "横跨建工、财会、AI 科技与医药健康全领域；"
+        },
+        {
+          "t0": 13.2,
+          "t1": 15.25,
+          "text": "以科技赋能每一位奋斗者，"
+        },
+        {
+          "t0": 15.25,
+          "t1": 17.42,
+          "text": "AI 越强，越要成长。"
+        }
+      ],
+      "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+      "credit": "旁白 AI 合成（公开音色）"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Letter",
+      "source": "https://opengameart.org/content/letter",
+      "download": "https://opengameart.org/sites/default/files/letter.mp3",
+      "license": "CC0 1.0",
+      "author": "GillesK",
+      "credit": "配乐 GillesK（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场扫风 artisticdude（CC0）"
+    },
+    {
+      "file": "assets/sfx_slam.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "标版重音 Kenney（CC0）"
+    }
+  ]
+}

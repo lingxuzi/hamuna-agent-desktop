@@ -1,0 +1,102 @@
+{
+  "items": [
+    {
+      "file": "assets/ev_stage.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Dynamic sweeping crane shot rising and pushing forward inside the packed 2000-seat tech summit auditorium, dramatic cyan and electric blue volumetric spotlights sweeping through atmospheric haze across the giant curved LED stage, silhouetted audience energized, high-energy event aftermovie, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（主会场全景灯光）"
+    },
+    {
+      "file": "assets/ev_keynote.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Cinematic medium-wide tracking shot smoothly gliding left to right across the keynote stage as the confident woman speaker in a crisp white tailored suit holds a handheld microphone and makes expressive open-hand presentation gestures under dramatic blue and warm stage beams, charismatic summit highlight, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（主旨演讲高光）"
+    },
+    {
+      "file": "assets/ev_booth.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Energetic low-angle gimbal tracking shot gliding forward through the futuristic AI and robotics exhibition hall, articulated robotic arm moving smoothly with glowing blue accents, visitors admiring interactive displays in soft bokeh, sleek tech expo highlight reel, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（AI 机械臂展区）"
+    },
+    {
+      "file": "assets/ev_host.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Smooth backward steadicam tracking shot following the poised Asian woman in a sleek black sleeveless dress walking confidently down the sunlit modern convention atrium, smiling warmly and gesturing toward the bustling exhibition booths behind her, crisp depth of field, vibrant event recap vibe, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（现场走播探馆）"
+    },
+    {
+      "file": "assets/ev_panel.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Smooth horizontal cinema dolly across the fireside summit panel stage as the poised Asian woman in an ivory silk blouse smiles warmly, listens attentively, and gestures thoughtfully in discussion with fellow panelists, warm amber and cool cyan theatrical rim lights, high-end conference film, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（圆桌思想交锋）"
+    },
+    {
+      "file": "assets/ev_crowd.mp4",
+      "kind": "生视频",
+      "model": "grok-imagine-video-1.5 (first-last-frame from gpt-image-2.5-flare keyframe)",
+      "prompt": "Exhilarating wide elevated camera pan over an enthusiastic conference crowd standing, clapping, and cheering during the grand finale as shimmering golden confetti and warm stage spotlights cascade through the air, celebratory summit aftermovie climax, no text, no watermark.",
+      "license": "AI 生成视频，随本仓库按 MIT 发布",
+      "credit": "视频 AI 生成（压轴欢呼礼花）"
+    },
+    {
+      "file": "assets/highlights.json",
+      "kind": "数据",
+      "title": "6 路活动素材运动能量高光窗口与 133.78 BPM 真实节拍网格",
+      "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/G-045",
+      "license": "MIT（由脚本自动提取视频帧间运动能量与音频拍点生成）",
+      "author": "AI Coding Video",
+      "credit": "数据 高光筛选与节拍分析"
+    },
+    {
+      "file": "assets/music.mp3",
+      "kind": "配乐",
+      "title": "Awake! (Megawall-10)",
+      "source": "https://opengameart.org/content/awake-megawall-10",
+      "download": "https://opengameart.org/sites/default/files/awake10_megaWall.mp3",
+      "license": "CC0 1.0",
+      "author": "cynicmusic",
+      "credit": "配乐 cynicmusic（CC0）",
+      "at": 0
+    },
+    {
+      "file": "assets/sfx_swish.mp3",
+      "kind": "音效",
+      "title": "Swishes Sound Pack：swish-5.wav",
+      "source": "https://opengameart.org/content/swishes-sound-pack",
+      "download": "https://opengameart.org/sites/default/files/swishes.zip",
+      "license": "CC0 1.0",
+      "author": "artisticdude",
+      "credit": "转场扫风 artisticdude（CC0）"
+    },
+    {
+      "file": "assets/sfx_slam.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：drop_004.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "重拍冲击 Kenney（CC0）"
+    },
+    {
+      "file": "assets/sfx_tick.mp3",
+      "kind": "音效",
+      "title": "Interface Sounds：select_002.ogg",
+      "source": "https://opengameart.org/content/interface-sounds",
+      "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+      "license": "CC0 1.0",
+      "author": "Kenney (www.kenney.nl)",
+      "credit": "素材锁定提示音 Kenney（CC0）"
+    }
+  ]
+}

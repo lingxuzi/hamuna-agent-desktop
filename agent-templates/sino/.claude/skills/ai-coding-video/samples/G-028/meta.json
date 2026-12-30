@@ -1,0 +1,9 @@
+{
+ "en_name": "Street photo to claymation",
+ "en_how": "A generated coastal street photo is remodelled as a real plasticine set with the same composition, then animated. Clay lumps spread from the tram in 12 fps steps with a thick pressed rim until the whole photo has turned to clay; the tram drives off, the barriers lift and the clay people wave. The clay footage is held at 12 fps for a hand-shot stop-motion rhythm.",
+ "tech": [
+  "Canvas 2D",
+  "Playwright",
+  "ffmpeg"
+ ]
+}

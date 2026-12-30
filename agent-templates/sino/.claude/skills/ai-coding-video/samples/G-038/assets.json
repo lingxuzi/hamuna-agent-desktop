@@ -1,0 +1,93 @@
+{
+ "items": [
+  {
+   "file": "assets/style_paper.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "prompt": "Exquisite handcrafted layered cut-paper diorama illustration in warm cream, sage green, terracotta, and sky-blue textured cardstock: cross-section of a lush urban rain garden beside a city sidewalk, cut-paper raindrops falling onto layered green native plants, porous pebble soil bed, and glowing turquoise underground clean water flow, soft studio shadows showing real paper depth, tactile miniature craft art, strictly no text, no numbers, no labels, no watermark.",
+   "params": {
+    "aspect_ratio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "纸艺画风 AI 生成"
+  },
+  {
+   "file": "assets/style_cinema.mp4",
+   "kind": "生视频",
+   "model": "grok-imagine-video-1.5",
+   "prompt": "Cinematic sunlit architectural documentary shot moving slowly forward along a lush modern urban rain garden bioswale beside a clean stone city sidewalk after a fresh spring shower, crystal raindrops glistening on green ferns and irises, clear rainwater gently trickling into smooth river pebbles, natural shallow depth of field, 35mm film aesthetic, strictly no text, no logos, no watermark.",
+   "params": {
+    "duration": 5,
+    "aspect_ratio": "16:9",
+    "grok_mode": "text-to-video"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "写实影像画风 AI 生成"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Gentleman",
+   "text": "雨落在城市，流进雨水花园。植物让它慢下来，土壤让它渗下去。美国地质调查局连测四年，四座花园都留住了九成六以上的雨雪水。同一滴雨，三种画法。",
+   "params": {
+    "speed": 1.12
+   },
+   "at": 0.35,
+   "license": "AI 合成（公开音色），随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "show": {
+    "九成六": "96% "
+   },
+   "dur": 14.367,
+   "lines": [
+    {
+     "t0": 0.038,
+     "t1": 2.324,
+     "text": "雨落在城市，流进雨水花园"
+    },
+    {
+     "t0": 2.324,
+     "t1": 5.829,
+     "text": "植物让它慢下来，土壤让它渗下去"
+    },
+    {
+     "t0": 5.829,
+     "t1": 8.152,
+     "text": "美国地质调查局连测四年"
+    },
+    {
+     "t0": 8.152,
+     "t1": 11.467,
+     "text": "四座花园都留住了 96% 以上的雨雪水"
+    },
+    {
+     "t0": 11.467,
+     "t1": 13.943,
+     "text": "同一滴雨，三种画法"
+    }
+   ]
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ],
+ "sources": [
+  {
+   "fact": "麦迪逊四座雨水花园，2004–2007 水文年：三座留住 100%、黏土草坪那座留住 96% 的雨雪水",
+   "source": "https://pubs.usgs.gov/sir/2010/5077/",
+   "title": "USGS Scientific Investigations Report 2010-5077"
+  }
+ ]
+}

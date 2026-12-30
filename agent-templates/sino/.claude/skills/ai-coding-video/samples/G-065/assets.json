@@ -1,0 +1,243 @@
+{
+ "items": [
+  {
+   "file": "assets/sit.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/7596b13099/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：正面坐着；门口那只"
+  },
+  {
+   "file": "assets/side.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/9496b21975/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：侧面；墙上画框里那张"
+  },
+  {
+   "file": "assets/sofa.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/9166b2196f/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：躺在沙发上；沙发上那只"
+  },
+  {
+   "file": "assets/back.jpg",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/3766b204f3/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "橘白猫照片：背影；窗台上那只"
+  },
+  {
+   "file": "assets/sit-cut.png",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/7596b13099/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "从 sit.jpg 抠出的猫",
+   "edit": "去掉背景，清掉轮廓上的灰线，按房间光线调了色温和明暗；尾巴在原照片里被裁断，沿大腿边缘去掉（见 prep_cats.py）；没有补画"
+  },
+  {
+   "file": "assets/sofa-cut.png",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/9166b2196f/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "从 sofa.jpg 抠出的猫",
+   "edit": "去掉背景，清掉轮廓上的灰线，按房间光线调了色温和明暗；右耳尖在原照片里被裁平，收成圆的（见 prep_cats.py）；没有补画"
+  },
+  {
+   "file": "assets/back-cut.png",
+   "kind": "照片",
+   "source": "https://wordpress.org/photos/photo/3766b204f3/",
+   "license": "CC0 1.0",
+   "author": "fabianuq",
+   "credit": "照片 fabianuq（CC0）",
+   "title": "从 back.jpg 抠出的猫",
+   "edit": "去掉背景，清掉轮廓上的灰线和绿边，按房间光线调了色温和明暗；原照片没拍到底边，藏在窗台的藤窝里（见 prep_cats.py）；没有补画"
+  },
+  {
+   "file": "assets/room.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "prompt": "Photorealistic interior photograph, warm lived-in modern Chinese apartment, cream walls, oak wood floor, soft morning sunlight, muted sage green and terracotta accents, 35mm lens, eye level, sharp details, natural colours. Wide straight-on view of the whole living room, the camera is level and the back wall is parallel to the picture. LEFT third: a large window with a deep low oak window sill, a round empty wicker cat basket standing on the sill. CENTRE: a big warm grey fabric sofa with a chunky knitted cream blanket heaped at its left end, the rest of the seat is free. RIGHT third: an oak front door standing half open to a bright hallway, a round brown jute doormat on the floor in front of it, a coat hook and an umbrella beside it. Lots of calm empty space, slightly lonely mood. The room is completely empty: no people, no animals, no pets, no photos or paintings of animals. No text, no letters, no logos, no watermark.",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "title": "空房间（窗台、沙发、门口、画框）",
+   "edit": "本地用 Real-ESRGAN（BSD-3）放大 3 倍，镜头推近时不糊；画面里不取右下角；画框里原来的画由代码换成虚线和猫照片"
+  },
+  {
+   "file": "assets/home.jpg",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "params": {
+    "aspectRatio": "4:3",
+    "imageSize": "4K"
+   },
+   "prompt": "Photorealistic photograph, early evening. A cosy apartment entrance seen from the dim stair landing outside, camera low at about 40 cm above the floor, looking straight at a sage green front door that stands wide open. Golden warm light pours out of the home onto a plain round brown jute doormat lying on the landing exactly in the horizontal centre of the picture. Through the open door a softly blurred warm hallway: a pair of slippers, a wooden shoe bench, a lamp, a small unlabelled ceramic bowl on the floor. The doormat is EMPTY, a large clear empty space above the mat in the middle of the door opening. Quiet, welcoming, waiting mood. Everything important is in the middle third of the picture, plain walls at both sides, plain empty floor at the bottom. No people, no animals, no pictures of animals, no text, no letters, no numbers, no door sign, no logo.",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "title": "傍晚的家门口（最后一圈虚线）",
+   "edit": "本地用 Real-ESRGAN（BSD-3）放大 2.5 倍；画面里不取右下角"
+  },
+  {
+   "file": "assets/throw.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "ref": "assets/room.jpg",
+   "prompt": "（从 assets/room.jpg 里抠出的同一条毯子，没有另外生成）",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "title": "毯子",
+   "edit": "叠在沙发上，盖住照片左边被裁断的猫身子（见 prep_cats.py）"
+  },
+  {
+   "file": "assets/bed-back.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "ref": "assets/room.jpg",
+   "prompt": "（藤编纹理取自 assets/room.jpg 里的藤窝，形状由代码画，没有另外生成）",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "title": "窗台上的浅口藤窝：后半圈和垫子",
+   "edit": "盖住背影照片没拍到的底边（见 prep_cats.py）"
+  },
+  {
+   "file": "assets/bed-front.png",
+   "kind": "生图",
+   "model": "Doubao-Seedream-4.5",
+   "ref": "assets/room.jpg",
+   "prompt": "（藤编纹理取自 assets/room.jpg 里的藤窝，形状由代码画，没有另外生成）",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "title": "窗台上的浅口藤窝：前半圈",
+   "edit": "盖住背影照片没拍到的底边（见 prep_cats.py）"
+  },
+  {
+   "file": "assets/outlines.json",
+   "kind": "数据",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/O3-cat",
+   "license": "MIT（本仓库编写）",
+   "title": "虚线轮廓：从三张抠图的边缘算出来"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "语音合成",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Cute_Spirit",
+   "params": {
+    "speed": 1.05
+   },
+   "text": "你家，是不是缺了点什么？沙发上，缺一个陪你睡午觉的。窗台上，缺一个替你看风景的。门口，缺一个等你下班的。我叫年糕，两岁，亲人，会用猫砂。别的我都准备好了，就差，你家了。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "dur": 23.327,
+   "lines": [
+    {
+     "t0": 0.041,
+     "t1": 2.601,
+     "text": "你家，是不是缺了点什么？"
+    },
+    {
+     "t0": 2.601,
+     "t1": 6.136,
+     "text": "沙发上，缺一个陪你睡午觉的"
+    },
+    {
+     "t0": 6.136,
+     "t1": 9.834,
+     "text": "窗台上，缺一个替你看风景的"
+    },
+    {
+     "t0": 9.834,
+     "t1": 13.288,
+     "text": "门口，缺一个等你下班的"
+    },
+    {
+     "t0": 14.073,
+     "t1": 18.136,
+     "text": "我叫年糕，两岁，亲人，会用猫砂"
+    },
+    {
+     "t0": 18.136,
+     "t1": 21.468,
+     "text": "别的我都准备好了，就差"
+    },
+    {
+     "t0": 21.468,
+     "t1": 22.728,
+     "text": "你家了"
+    }
+   ],
+   "at": 0.5
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Meadow Thoughts",
+   "source": "https://opengameart.org/content/meadow-thoughts",
+   "download": "https://opengameart.org/sites/default/files/Meadow%20Thoughts.ogg",
+   "license": "CC0 1.0",
+   "author": "Écrivain",
+   "credit": "配乐 Écrivain（CC0）",
+   "prep": {
+    "t": 15
+   }
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）"
+  },
+  {
+   "file": "scene.js",
+   "kind": "数据",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/O3-cat",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "title": "猫的自我介绍（虚构）",
+   "note": "名字「年糕」沿用 G-064；年龄、性格、习惯和待领养的经历都是虚构的，和照片里的猫、照片作者无关"
+  }
+ ]
+}

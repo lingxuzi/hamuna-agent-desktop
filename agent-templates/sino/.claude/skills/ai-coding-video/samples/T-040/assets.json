@@ -1,0 +1,50 @@
+{
+ "items": [
+  {
+   "file": "assets/talk.mp4",
+   "kind": "录像",
+   "title": "Bob Behnken shares thoughts of the future prior to SpaceX Demo-2 mission（54 秒访谈长素材）",
+   "source": "https://images.nasa.gov/details/jsc2020m000133_Bob_Behnken_shares_thoughts_of_the_future_prior_to_SpaceX_Demo-2_mission",
+   "download": "https://images-assets.nasa.gov/video/jsc2020m000133_Bob_Behnken_shares_thoughts_of_the_future_prior_to_SpaceX_Demo-2_mission/jsc2020m000133_Bob_Behnken_shares_thoughts_of_the_future_prior_to_SpaceX_Demo-2_mission~medium.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA / Johnson Space Center",
+   "credit": "录像 NASA"
+  },
+  {
+   "file": "assets/talk.mp3",
+   "kind": "原声",
+   "title": "同一段 54 秒 NASA 访谈原声",
+   "source": "https://images.nasa.gov/details/jsc2020m000133_Bob_Behnken_shares_thoughts_of_the_future_prior_to_SpaceX_Demo-2_mission",
+   "download": "https://images-assets.nasa.gov/video/jsc2020m000133_Bob_Behnken_shares_thoughts_of_the_future_prior_to_SpaceX_Demo-2_mission/jsc2020m000133_Bob_Behnken_shares_thoughts_of_the_future_prior_to_SpaceX_Demo-2_mission~medium.mp4",
+   "license": "公共领域（NASA 拍摄，美国政府作品）",
+   "author": "NASA / Johnson Space Center",
+   "credit": "原声 NASA",
+   "at": 0,
+   "gain": 0,
+   "dur": 54.047
+  },
+  {
+   "file": "assets/clips.json",
+   "kind": "数据",
+   "title": "三段完整句子的切点、双语逐字稿、逐词时间（按音量推算）、人脸轨迹和音量曲线",
+   "source": "https://images.nasa.gov/details/jsc2020m000133_Bob_Behnken_shares_thoughts_of_the_future_prior_to_SpaceX_Demo-2_mission",
+   "license": "公共领域（基于 NASA 原片转录整理）",
+   "author": "AI Coding Video",
+   "credit": "转录与切片索引 本仓库整理"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Another space background track",
+   "source": "https://opengameart.org/content/another-space-background-track",
+   "download": "https://opengameart.org/sites/default/files/ObservingTheStar.ogg",
+   "license": "CC0 1.0",
+   "author": "yd",
+   "credit": "配乐 yd（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  }
+ ]
+}

@@ -1,0 +1,572 @@
+{
+ "note": "格式 5 交接用的样式查表（storyboard.md「定样式」）：看什么的主角 → 部件，最大的字放顶档。顶档约 76 px 以上（标题镜头、大数字、翻牌），中档 32–60 px，小字档 30 px 以下（眉题、出处、刻度、单位）；横竖版按 1080 短边算，不自己挑字号。照片怎么上屏由画面组织 v 决定，不在这里选。motion 的秒数是每格时长，乘节奏的倍数。",
+ "lead": {
+  "一个数": {
+   "part": [
+    "bigNumber",
+    "flip"
+   ]
+  },
+  "两数对比": {
+   "part": [
+    "versus",
+    "compare"
+   ]
+  },
+  "走势": {
+   "part": [
+    "line",
+    "delta"
+   ]
+  },
+  "构成": {
+   "part": [
+    "ring",
+    "heatMap"
+   ]
+  },
+  "排名": {
+   "part": [
+    "rank",
+    "bars"
+   ]
+  },
+  "表格": {
+   "part": [
+    "table"
+   ]
+  },
+  "流程": {
+   "part": [
+    "timeline"
+   ]
+  },
+  "清单": {
+   "part": [
+    "checklist",
+    "points"
+   ]
+  },
+  "一句话": {
+   "part": [
+    "quote",
+    "slam"
+   ]
+  },
+  "问答": {
+   "part": [
+    "qa",
+    "factCheck"
+   ]
+  },
+  "地图": {
+   "part": [
+    "mapPin",
+    "heatMap",
+    "satZoom"
+   ]
+  },
+  "实物": {
+   "part": [
+    "story",
+    "strip"
+   ]
+  },
+  "场景": {
+   "part": [
+    "story",
+    "split"
+   ]
+  },
+  "人": {
+   "part": [
+    "sourceFrame"
+   ],
+   "note": "照片放进带出处的素材框，over 叠人名条 nameplate 写名字和身份"
+  },
+  "界面": {
+   "instead": [
+    "sourceFrame"
+   ],
+   "note": "没有画界面的部件：录屏或截图当照片放进素材框，tag 写「资料」"
+  }
+ },
+ "sizes": {
+  "coldOpen": {
+   "top": [
+    "flag"
+   ],
+   "mid": [
+    "line"
+   ],
+   "small": [
+    "en",
+    "sub"
+   ]
+  },
+  "slam": {
+   "top": [
+    "words"
+   ],
+   "mid": [
+    "sub"
+   ],
+   "small": []
+  },
+  "points": {
+   "top": [
+    "items"
+   ],
+   "mid": [],
+   "small": [
+    "kicker"
+   ]
+  },
+  "crawl": {
+   "top": [
+    "rows"
+   ],
+   "mid": [],
+   "small": []
+  },
+  "chapter": {
+   "top": [
+    "title"
+   ],
+   "mid": [],
+   "small": [
+    "en"
+   ]
+  },
+  "story": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "sub"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "compare": {
+   "top": [
+    "labels"
+   ],
+   "mid": [],
+   "small": []
+  },
+  "satZoom": {
+   "top": [
+    "zoom"
+   ],
+   "mid": [
+    "title"
+   ],
+   "small": [
+    "kicker",
+    "info"
+   ]
+  },
+  "archive": {
+   "top": [
+    "date"
+   ],
+   "mid": [
+    "title"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "mapPin": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "pins.label"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "sourceFrame": {
+   "top": [
+    "caption"
+   ],
+   "mid": [],
+   "small": [
+    "src",
+    "place",
+    "tag"
+   ]
+  },
+  "split": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "labels"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "strip": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "labels"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "bigNumber": {
+   "top": [
+    "to",
+    "unit"
+   ],
+   "mid": [
+    "title",
+    "label"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "bars": {
+   "top": [
+    "bars.v"
+   ],
+   "mid": [
+    "title"
+   ],
+   "small": [
+    "kicker",
+    "bars.label",
+    "unit"
+   ]
+  },
+  "line": {
+   "top": [
+    "big.value",
+    "big.unit"
+   ],
+   "mid": [
+    "title",
+    "big.label"
+   ],
+   "small": [
+    "xticks",
+    "yticks",
+    "marks.label"
+   ]
+  },
+  "ring": {
+   "top": [
+    "items.v"
+   ],
+   "mid": [
+    "title",
+    "items.label"
+   ],
+   "small": [
+    "kicker",
+    "unit"
+   ]
+  },
+  "rank": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "items.label",
+    "items.v"
+   ],
+   "small": [
+    "kicker",
+    "unit"
+   ]
+  },
+  "heatMap": {
+   "top": [
+    "values"
+   ],
+   "mid": [
+    "title"
+   ],
+   "small": [
+    "kicker",
+    "unit"
+   ]
+  },
+  "flip": {
+   "top": [
+    "value"
+   ],
+   "mid": [
+    "title",
+    "unit",
+    "label"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "table": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "rows"
+   ],
+   "small": [
+    "kicker",
+    "cols"
+   ]
+  },
+  "delta": {
+   "top": [
+    "items.v"
+   ],
+   "mid": [
+    "title"
+   ],
+   "small": [
+    "kicker",
+    "items.label",
+    "items.note",
+    "unit"
+   ]
+  },
+  "versus": {
+   "top": [
+    "a.v",
+    "b.v"
+   ],
+   "mid": [
+    "title",
+    "a.label",
+    "b.label",
+    "diff"
+   ],
+   "small": [
+    "kicker",
+    "a.note",
+    "b.note",
+    "unit"
+   ]
+  },
+  "thresholds": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "levels.v",
+    "levels.label"
+   ],
+   "small": [
+    "kicker",
+    "unit"
+   ]
+  },
+  "quote": {
+   "top": [
+    "text"
+   ],
+   "mid": [
+    "who"
+   ],
+   "small": [
+    "en"
+   ]
+  },
+  "timeline": {
+   "top": [
+    "items.y"
+   ],
+   "mid": [
+    "title",
+    "items.text"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "checklist": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "items"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "qa": {
+   "top": [
+    "q"
+   ],
+   "mid": [
+    "a"
+   ],
+   "small": []
+  },
+  "relation": {
+   "top": [
+    "title",
+    "center"
+   ],
+   "mid": [
+    "nodes.label"
+   ],
+   "small": [
+    "kicker",
+    "sub",
+    "nodes.sub"
+   ]
+  },
+  "glossary": {
+   "top": [
+    "term"
+   ],
+   "mid": [
+    "def"
+   ],
+   "small": [
+    "kicker",
+    "en",
+    "line"
+   ]
+  },
+  "factCheck": {
+   "top": [
+    "claim",
+    "verdict"
+   ],
+   "mid": [
+    "fact"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "proCon": {
+   "top": [],
+   "mid": [
+    "left.title",
+    "right.title",
+    "left.items",
+    "right.items"
+   ],
+   "small": []
+  },
+  "sources": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "items"
+   ],
+   "small": [
+    "kicker"
+   ]
+  },
+  "reading": {
+   "top": [
+    "title"
+   ],
+   "mid": [
+    "items.title"
+   ],
+   "small": [
+    "kicker",
+    "items.k",
+    "items.url"
+   ]
+  },
+  "outro": {
+   "top": [
+    "show"
+   ],
+   "mid": [
+    "bye",
+    "recap"
+   ],
+   "small": [
+    "en",
+    "sub"
+   ]
+  },
+  "bracket": {
+   "top": [],
+   "mid": [
+    "label"
+   ],
+   "small": []
+  },
+  "circle": {
+   "top": [],
+   "mid": [
+    "label"
+   ],
+   "small": []
+  },
+  "nameplate": {
+   "top": [],
+   "mid": [
+    "name"
+   ],
+   "small": [
+    "role"
+   ]
+  },
+  "label": {
+   "top": [],
+   "mid": [
+    "text"
+   ],
+   "small": []
+  },
+  "credit": {
+   "top": [],
+   "mid": [],
+   "small": [
+    "text"
+   ]
+  }
+ },
+ "motion": {
+  "tension": {
+   "1": {
+    "min": 5,
+    "max": 9,
+    "pop": false
+   },
+   "2": {
+    "min": 3,
+    "max": 6,
+    "pop": true
+   },
+   "3": {
+    "min": 2,
+    "max": 3.5,
+    "pop": true
+   }
+  },
+  "pace": {
+   "快": 0.8,
+   "中": 1,
+   "慢": 1.25
+  },
+  "mood": {
+   "紧": "多图拼贴 collage，转场 bar、flash、tiles，开场用 slam、points 踩拍",
+   "松": "单图推拉 kenburns，转场 fade、push，镜头多停半拍",
+   "稳": "单图推拉 kenburns，少用叠加，转场 fade、bar，不用 slam、crawl",
+   "扬": "2.5D 视差 parallax，转场 zoom、doors，大数字、翻牌数到位时停一拍"
+  }
+ }
+}

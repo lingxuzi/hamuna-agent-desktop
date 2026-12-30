@@ -1,0 +1,9 @@
+{
+  "en_name": "Classified dossier",
+  "en_how": "Layered Canvas textures form a wood desk, a folder and a port map. Typewritten lines, redactions, pencil marks, a map pin and a final stamp share a timed sequence with layouts for each orientation.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ]
+}

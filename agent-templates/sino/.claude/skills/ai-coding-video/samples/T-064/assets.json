@@ -1,0 +1,114 @@
+{
+ "items": [
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Sincere_Adult",
+   "text": "送货车右转，电动车直行。急刹！只差不到半米。倒回去，坐进驾驶室。后视镜里，还看得见骑车人。车头一偏，人不见了。黄色这一片，就是被车身挡住的地方，他在里面走了大约一秒。再换到骑车人这边。眼前只有一面白墙，看不到司机的脸。你看不到他，他也看不到你。如果司机早一秒刹车，中间能空出两米多。换个位置看，才知道差在哪。",
+   "params": {
+    "speed": 1.08
+   },
+   "at": 0.4,
+   "source": "语音合成（公开音色）",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "旁白 AI 合成（公开音色）",
+   "dur": 28.516,
+   "lines": [
+    {
+     "t0": 0.1,
+     "t1": 2.3,
+     "text": "送货车右转，电动车直行"
+    },
+    {
+     "t0": 2.85,
+     "t1": 3.6,
+     "text": "急刹！"
+    },
+    {
+     "t0": 3.96,
+     "t1": 4.95,
+     "text": "只差不到半米"
+    },
+    {
+     "t0": 5.17,
+     "t1": 7.0,
+     "text": "倒回去，坐进驾驶室"
+    },
+    {
+     "t0": 7.02,
+     "t1": 9.38,
+     "text": "后视镜里，还看得见骑车人"
+    },
+    {
+     "t0": 9.4,
+     "t1": 11.48,
+     "text": "车头一偏，人不见了"
+    },
+    {
+     "t0": 11.5,
+     "t1": 14.52,
+     "text": "黄色这一片，就是被车身挡住的地方"
+    },
+    {
+     "t0": 14.54,
+     "t1": 16.2,
+     "text": "他在里面走了大约一秒"
+    },
+    {
+     "t0": 16.22,
+     "t1": 17.78,
+     "text": "再换到骑车人这边"
+    },
+    {
+     "t0": 17.8,
+     "t1": 20.8,
+     "text": "眼前只有一面白墙，看不到司机的脸"
+    },
+    {
+     "t0": 20.82,
+     "t1": 23.05,
+     "text": "你看不到他，他也看不到你"
+    },
+    {
+     "t0": 23.07,
+     "t1": 24.77,
+     "text": "如果司机早一秒刹车"
+    },
+    {
+     "t0": 24.79,
+     "t1": 26.34,
+     "text": "中间能空出两米多"
+    },
+    {
+     "t0": 26.36,
+     "t1": 28.45,
+     "text": "换个位置看，才知道差在哪"
+    }
+   ],
+   "edit": "合成后把 10 处停顿剪短到 0.45 秒，再整体加速到 1.06 倍；字幕时刻同步换算"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Unsolved Investigation",
+   "source": "https://opengameart.org/content/unsolved-investigation",
+   "download": "https://opengameart.org/sites/default/files/Unsolved-Investigation-isaiah658_0.ogg",
+   "license": "CC0 1.0",
+   "author": "isaiah658",
+   "credit": "配乐 isaiah658（CC0）",
+   "note": "调查片气氛的低沉铺底",
+   "prep": {
+    "t": 40
+   }
+  },
+  {
+   "file": "assets/site.json",
+   "kind": "数据",
+   "title": "虚构路口的尺寸、两辆车的行进线、车身板件、后视镜范围和刹车条件",
+   "license": "本仓库自编，按 MIT 发布；数据是虚构的",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/blob/main/samples/T-064/assets/site.json",
+   "credit": ""
+  }
+ ]
+}

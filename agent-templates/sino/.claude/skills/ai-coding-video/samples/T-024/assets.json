@@ -1,0 +1,64 @@
+{
+ "items": [
+  {
+   "file": "assets/p16.jpg",
+   "kind": "照片",
+   "title": "NASA Systems Engineering Handbook Rev 2 第 16 页（第 2.0 节正文）",
+   "source": "https://ntrs.nasa.gov/citations/20170001761",
+   "license": "公共领域（NASA 技术报告 NTRS）",
+   "author": "NASA",
+   "credit": "文献 NASA"
+  },
+  {
+   "file": "assets/p19.jpg",
+   "kind": "照片",
+   "title": "NASA Systems Engineering Handbook Rev 2 第 19 页（背景衬页）",
+   "source": "https://ntrs.nasa.gov/citations/20170001761",
+   "license": "公共领域（NASA 技术报告 NTRS）",
+   "author": "NASA",
+   "credit": "文献 NASA"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Unsolved Investigation",
+   "source": "https://opengameart.org/content/unsolved-investigation",
+   "download": "https://opengameart.org/sites/default/files/Unsolved-Investigation-isaiah658_0.ogg",
+   "license": "CC0 1.0",
+   "author": "isaiah658",
+   "credit": "配乐 isaiah658（CC0）",
+   "note": "调查片气氛的低沉铺底",
+   "prep": {
+    "t": 9
+   }
+  },
+  {
+   "file": "assets/stroke.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）",
+   "note": "荧光笔划过纸面",
+   "prep": {
+    "member": "WAV/Paper Sound - 3.wav"
+   }
+  },
+  {
+   "file": "assets/flip.mp3",
+   "kind": "音效",
+   "title": "10 Book Page Flips：book_flip.8.ogg",
+   "source": "https://opengameart.org/content/10-book-page-flips",
+   "download": "https://opengameart.org/sites/default/files/book_flips_-_starninjas.zip",
+   "license": "CC0 1.0",
+   "author": "StarNinjas",
+   "credit": "翻页声 StarNinjas（CC0）",
+   "note": "批注卡弹出",
+   "prep": {
+    "member": "book_flip.8.ogg"
+   }
+  }
+ ]
+}

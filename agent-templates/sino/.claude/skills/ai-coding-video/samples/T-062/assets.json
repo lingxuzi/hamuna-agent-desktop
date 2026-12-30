@@ -1,0 +1,197 @@
+{
+ "items": [
+  {
+   "file": "assets/paper.jpg",
+   "kind": "照片",
+   "title": "五年级分数加减法练习纸（虚构，本仓库用代码排版的照片）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/cases/before-after/O1-mistake/inputs",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "edit": "整条裁掉上方的标题和个人信息栏，只留题目部分；底部桌面镜像补出 180 像素；去掉元数据"
+  },
+  {
+   "file": "assets/vo.mp3",
+   "kind": "旁白",
+   "model": "speech-2.8-turbo",
+   "voice": "Chinese (Mandarin)_Warm_Girl",
+   "params": {
+    "speed": 1.0
+   },
+   "text": "看第二题，我们画一长条。涂上二分之一，正好半条。再接上三分之一，肯定比半条多。你写的是五分之二，放在下面比一比。咦，连半条都不到。加了一块，怎么反而少了？你是上面加上面，下面加下面。可这两块不一样大，不能放在一起数。那就切成一样大。都按六份来切，二分之一是三块，三分之一是两块。合起来五块，就是六分之五。看第四题，你先把四分之一变成八分之二，再加。这个办法，你早就会了。第二题，也这样改。",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "at": 0,
+   "dur": 41.19,
+   "lines": [
+    {
+     "t0": 0.3,
+     "t1": 2.207,
+     "text": "看第二题，我们画一长条"
+    },
+    {
+     "t0": 2.607,
+     "t1": 4.756,
+     "text": "涂上二分之一，正好半条"
+    },
+    {
+     "t0": 5.156,
+     "t1": 7.623,
+     "text": "再接上三分之一，肯定比半条多"
+    },
+    {
+     "t0": 8.173,
+     "t1": 11.127,
+     "text": "你写的是五分之二，放在下面比一比"
+    },
+    {
+     "t0": 11.727,
+     "t1": 13.39,
+     "text": "咦，连半条都不到"
+    },
+    {
+     "t0": 14.24,
+     "t1": 16.231,
+     "text": "加了一块，怎么反而少了？"
+    },
+    {
+     "t0": 17.531,
+     "t1": 19.783,
+     "text": "你是上面加上面，下面加下面"
+    },
+    {
+     "t0": 20.283,
+     "t1": 22.956,
+     "text": "可这两块不一样大，不能放在一起数"
+    },
+    {
+     "t0": 23.456,
+     "t1": 24.531,
+     "text": "那就切成一样大"
+    },
+    {
+     "t0": 25.331,
+     "t1": 29.368,
+     "text": "都按六份来切，二分之一是三块，三分之一是两块"
+    },
+    {
+     "t0": 29.768,
+     "t1": 31.908,
+     "text": "合起来五块，就是六分之五"
+    },
+    {
+     "t0": 33.158,
+     "t1": 36.971,
+     "text": "看第四题，你先把四分之一变成八分之二，再加"
+    },
+    {
+     "t0": 37.421,
+     "t1": 38.964,
+     "text": "这个办法，你早就会了"
+    },
+    {
+     "t0": 39.414,
+     "t1": 40.89,
+     "text": "第二题，也这样改"
+    }
+   ],
+   "cues": {
+    "half": 2.84,
+    "isHalf": 4.055,
+    "third": 5.446,
+    "more": 6.661,
+    "two5": 8.491,
+    "below": 9.949,
+    "yi": 11.727,
+    "notHalf": 12.409,
+    "added": 14.24,
+    "less": 15.315,
+    "top": 17.708,
+    "bottom": 18.783,
+    "diff": 20.666,
+    "nocount": 21.835,
+    "cut": 23.521,
+    "six": 25.331,
+    "three": 26.789,
+    "two": 28.228,
+    "five": 29.768,
+    "ans": 31.011,
+    "q4": 33.196,
+    "a": 34.317,
+    "b": 35.252,
+    "plus": 36.467,
+    "know": 37.421,
+    "q2": 39.414
+   },
+   "edit": "按句切开，提速 1.07 倍，重新安排句间停顿（retime.py）",
+   "source": "语音合成（公开音色）"
+  },
+  {
+   "file": "assets/bgm.mp3",
+   "kind": "配乐",
+   "title": "lofi Compilation: A cup of tea",
+   "source": "https://opengameart.org/content/lofi-compilation",
+   "download": "https://opengameart.org/sites/default/files/A%20cup%20of%20tea_0.mp3",
+   "license": "CC0 1.0",
+   "author": "TAD",
+   "credit": "配乐 TAD（CC0）"
+  },
+  {
+   "file": "assets/paper.mp3",
+   "kind": "音效",
+   "title": "Various paper sound effects：Paper Sound - 3.wav",
+   "source": "https://opengameart.org/content/various-paper-sound-effects",
+   "download": "https://opengameart.org/sites/default/files/sounds_6.zip",
+   "license": "CC0 1.0",
+   "author": "Luckius",
+   "credit": "纸声 Luckius（CC0）"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-9.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：tick_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/snip.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：switch_003.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "音效 Kenney（CC0）"
+  },
+  {
+   "file": "assets/ding.mp3",
+   "kind": "音效",
+   "title": "Bell dings/chimes：bell_ding3.wav",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "download": "https://opengameart.org/sites/default/files/bell_ding3.wav",
+   "license": "CC0 1.0",
+   "author": "PWL",
+   "credit": "铃音 PWL（CC0）"
+  }
+ ]
+}

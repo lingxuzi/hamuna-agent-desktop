@@ -1,0 +1,6 @@
+{
+  "en_name": "Neighbourhood bookstore year in review",
+  "en_how": "A 25-second year-end recap for a small corner bookstore, drawn entirely in Canvas 2D: a dark-green storefront with warm lights and a ginger cat asleep on the counter opens and closes the film. In between, each figure is read from a CSV and drawn as its own picture — a day grid, a bookshelf of spines with picture books in proportion, a crowd of member icons, a story circle of adults and children filling up seat by seat with the cat listening nearby and a book-swap shelf — while the numbers count up on the beat of a looped CC0 lo-fi track.",
+  "extended": true,
+  "tech": ["Canvas 2D", "Playwright", "ffmpeg", "Python 合成音频"]
+}

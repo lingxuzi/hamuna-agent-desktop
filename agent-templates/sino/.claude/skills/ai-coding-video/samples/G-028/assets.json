@@ -1,0 +1,88 @@
+{
+ "items": [
+  {
+   "file": "assets/real_street.jpg",
+   "kind": "生图",
+   "model": "gemini-3.1-flash-image-preview",
+   "prompt": "Elevated isometric street photography of a cozy coastal railway crossing corner at golden hour dusk with a vintage mint-green commuter tram and warm corner cafe",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/clay_street.jpg",
+   "kind": "生图",
+   "model": "gpt-image-2.5-flare",
+   "prompt": "Rebuild this exact scene as a real handmade plasticine stop-motion set photographed on a tabletop. Keep the same camera angle, layout and position of every object: tram, level crossing barriers, corner cafe, lamp posts, sea and sunset. Everything is sculpted from soft matte modelling clay: chunky rounded simplified shapes, visible fingerprints and thumb dents, tool marks, slightly uneven hand-rolled edges, seams where pieces of clay are pressed together. The sea is made of overlapping rolled strips of blue and orange clay with ridges, clouds are pinched lumps of clay stuck on a painted backdrop, the sun is a flat clay disc, trees are clusters of small orange clay balls, cobblestones are individually pressed clay pebbles, bricks are small clay slabs. People are cute stubby clay figures with big round heads, dot eyes and no necks. The tram is a chubby mint-green clay toy with thick clay window frames. No printed lettering anywhere, signs are blank clay plates. Soft studio lighting, shallow macro depth of field, bright saturated candy colours. Absolutely not photorealistic buildings or people",
+   "params": {
+    "aspectRatio": "16:9"
+   },
+   "ref": "assets/real_street.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成"
+  },
+  {
+   "file": "assets/clay_anim.mp4",
+   "kind": "生视频",
+   "model": "Doubao-Seedance-2.0-mini",
+   "prompt": "Handmade plasticine stop-motion animation, locked-off camera, the picture stays exactly like the first frame in material and style. The chubby mint-green clay tram rolls forward along the rails toward the lower left and passes through the crossing, its clay wheels turning. The two red-and-white barriers then swing up. The clay figures wave their arms and turn their heads to follow the tram, the cafe customers lift their cups, little clay boats bob on the rolling clay waves, clay clouds shift sideways in small steps. Slightly jerky frame-by-frame stop-motion movement, fingerprints flicker on the clay surfaces. Everything stays made of clay, no morphing, no camera movement, no text",
+   "params": {
+    "aspectRatio": "16:9",
+    "duration": 7,
+    "resolution": "720p"
+   },
+   "ref": "assets/clay_street.jpg",
+   "license": "AI 生成，随本仓库按 MIT 发布",
+   "credit": "画面 AI 生成",
+   "prep": {
+    "crf": 17
+   }
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Doodle menu like song",
+   "source": "https://opengameart.org/content/doodle-menu-like-song",
+   "download": "https://opengameart.org/sites/default/files/doodle_0.mp3",
+   "license": "CC0 1.0",
+   "author": "StumpyStrust",
+   "credit": "配乐 StumpyStrust（CC0）",
+   "prep": {
+    "t": 15
+   },
+   "at": 0
+  },
+  {
+   "file": "assets/sfx_swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）"
+  },
+  {
+   "file": "assets/sfx_tick.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "倒计时滴答 Kenney（CC0）"
+  },
+  {
+   "file": "assets/sfx_slam.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）"
+  }
+ ]
+}

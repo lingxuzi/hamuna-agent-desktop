@@ -1,0 +1,58 @@
+{
+ "items": [
+  {
+   "file": "assets/第50周销量.csv",
+   "kind": "数据",
+   "title": "半糖日记奶茶店第 50 周销量（5 款 × 7 天，单位：杯）",
+   "source": "https://github.com/Chans-gh/AI-Coding-Video/tree/main/samples/T-046",
+   "license": "MIT（本仓库编写的虚构数据）",
+   "author": "本仓库",
+   "credit": "数据 本样片自编",
+   "note": "奶茶店和销量都是虚构的，用来演示。每周换表：把新表放进 assets/，改这里的 file（文件名里写「第N周」，片头周数从文件名读）"
+  },
+  {
+   "file": "assets/music.mp3",
+   "kind": "配乐",
+   "title": "Bossa Nova",
+   "source": "https://opengameart.org/content/bossa-nova",
+   "download": "https://opengameart.org/sites/default/files/8bit%20Bossa.mp3",
+   "license": "CC0 1.0",
+   "author": "Joth",
+   "credit": "配乐 Joth（CC0）",
+   "note": "取自音乐库 bgm-33-Bossa-Nova.mp3（15 秒）；sound.py 在第 16 拍处接回开头循环一次铺满全片"
+  },
+  {
+   "file": "assets/swish.mp3",
+   "kind": "音效",
+   "title": "Swishes Sound Pack：swish-5.wav",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "download": "https://opengameart.org/sites/default/files/swishes.zip",
+   "license": "CC0 1.0",
+   "author": "artisticdude",
+   "credit": "转场扫风 artisticdude（CC0）",
+   "note": "取自音乐库 sfx-20；换分镜时放"
+  },
+  {
+   "file": "assets/select.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：select_002.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "提示音 Kenney（CC0）",
+   "note": "取自音乐库 sfx-21；每根横条长到头、每张小结卡片弹出时放"
+  },
+  {
+   "file": "assets/drop.mp3",
+   "kind": "音效",
+   "title": "Interface Sounds：drop_004.ogg",
+   "source": "https://opengameart.org/content/interface-sounds",
+   "download": "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip",
+   "license": "CC0 1.0",
+   "author": "Kenney (www.kenney.nl)",
+   "credit": "重音音效 Kenney（CC0）",
+   "note": "取自音乐库 sfx-22；总数落定、冠军和最忙一天点亮时放"
+  }
+ ]
+}

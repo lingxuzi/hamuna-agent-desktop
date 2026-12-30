@@ -1,0 +1,10 @@
+{
+  "en_name": "Stained glass",
+  "en_how": "A light band sweeps jewel-coloured panes with thick leading. Loose shards then fly together into a kingfisher panel that lights piece by piece, the camera pulls back until it is the centre of a rose window, and its colours fall across the cathedral floor.",
+  "tech": [
+    "Canvas 2D",
+    "Playwright",
+    "ffmpeg"
+  ],
+  "multi_shot": true
+}
