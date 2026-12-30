@@ -30,8 +30,10 @@ import { modelAliasEnvChangesForModel, resolveSessionModelAliases } from './util
 import { resolveEffectiveResumeAt } from './utils/rewind-anchor';
 import { buildForkUuidRemap, remapStoredSdkUuids } from './utils/fork-remap';
 import {
+  decideCommandLifecycleAction,
   decideInFlightCancelSettlement,
   shouldDropInFlightAfterLateInterruptReceipt,
+  shouldSurfaceInFlightAtAssistantTurnStart,
   terminalEventMatchesInFlight,
   type InFlightAsyncCancelResult,
   type InterruptReceipt,
@@ -274,6 +276,7 @@ import {
   cancelPromotedItemWithSettlement,
   clearPromotedItem,
   clearInFlightSlot as queueClearInFlightSlot,
+  clearInFlightSlotIfMatches,
   clearPendingMidTurn,
   dequeueMessage,
   drainQueuedItems,
@@ -824,7 +827,7 @@ const warnedUnknownSystemSubtypes = new Set<string>();
 const KNOWN_MESSAGE_TYPES = new Set([
   'assistant', 'user', 'result', 'system', 'stream_event', 'rate_limit_event',
   'auth_status', 'tool_progress', 'tool_use_summary', 'prompt_suggestion',
-  'conversation_reset',
+  'conversation_reset', 'command_lifecycle',
 ]);
 const warnedUnknownMessageTypes = new Set<string>();
 type PostInterruptTurnEndOutcome = 'result-claimed' | 'session-ended';
@@ -965,7 +968,10 @@ async function settleInFlightQueueItemCancelled(
   if (sourceItem?.id === queueId) await notifyQueuedTurnStopped(sourceItem);
   if (settlement.removePendingRequest) removePendingOutputOwnerByQueueId(queueId);
   if (settlement.clearSlot) {
-    clearInFlightSlot();
+    // Only clear if the slot still belongs to this item — a concurrent
+    // surface/consume may already have freed it and promoted the next item;
+    // an unconditional clear would wipe that new item's slot.
+    clearInFlightSlotIfMatches(queueId);
     applyDeferredRestartIfNeeded();
   }
   if (settlement.broadcastCancelled) broadcast('queue:cancelled', { queueId });
@@ -1075,57 +1081,73 @@ type SurfaceInFlightOptions = {
   schedulePersist?: boolean;
 };
 
+// queueIds whose surfaceInFlightQueueItem is mid-flight (it awaits plans +
+// persist before clearing the slot). Without this, two independent triggers
+// for the same item (command_lifecycle 'started' + assistant-turn-start
+// fallback, which can both fire before either reaches clearInFlightSlot)
+// would append two user bubbles and double-clear.
+let inFlightSurfaceInProgressId: string | null = null;
+
 async function surfaceInFlightQueueItem(
   queueId: string,
   meta: InFlightMetadata | null,
   options: SurfaceInFlightOptions,
 ): Promise<void> {
-  await prepareSessionPlansForUserTurn({ clearStale: false });
-
-  const userMessage: MessageWire = {
-    id: allocateMessageId(),
-    role: 'user',
-    content: meta?.messageText ?? '',
-    timestamp: new Date().toISOString(),
-    attachments: meta?.attachments,
-    sdkUuid: options.sdkUuid,
-    metadata: meta?.source ? { source: meta.source } : undefined,
-  };
-  appendMessage(userMessage);
-  if (options.sdkUuid) {
-    addCurrentSessionUuid(options.sdkUuid);
-    addLiveSessionUuid(options.sdkUuid);
+  if (inFlightSurfaceInProgressId === queueId) {
+    console.log(`[agent] surfaceInFlightQueueItem skipped — ${queueId} already being surfaced (${options.reason})`);
+    return;
   }
+  inFlightSurfaceInProgressId = queueId;
+  try {
+    await prepareSessionPlansForUserTurn({ clearStale: false });
 
-  if (options.awaitPersist) {
-    await persistMessagesToStorageAndCommitPreparedFirstUserTurn(userMessage.content as string);
-  } else if (options.schedulePersist) {
-    void persistMessagesToStorageAndCommitPreparedFirstUserTurn(userMessage.content as string)
-      .catch(err => console.error('[agent] persistMessagesToStorage failed:', err));
+    const userMessage: MessageWire = {
+      id: allocateMessageId(),
+      role: 'user',
+      content: meta?.messageText ?? '',
+      timestamp: new Date().toISOString(),
+      attachments: meta?.attachments,
+      sdkUuid: options.sdkUuid,
+      metadata: meta?.source ? { source: meta.source } : undefined,
+    };
+    appendMessage(userMessage);
+    if (options.sdkUuid) {
+      addCurrentSessionUuid(options.sdkUuid);
+      addLiveSessionUuid(options.sdkUuid);
+    }
+
+    if (options.awaitPersist) {
+      await persistMessagesToStorageAndCommitPreparedFirstUserTurn(userMessage.content as string);
+    } else if (options.schedulePersist) {
+      void persistMessagesToStorageAndCommitPreparedFirstUserTurn(userMessage.content as string)
+        .catch(err => console.error('[agent] persistMessagesToStorage failed:', err));
+    }
+
+    // PRD 0.2.14 — desktop → IM mirror (queued replay / confirmed boundary path).
+    if (meta?.source === 'desktop') {
+      fireDesktopUserMirror(userMessage.content as string, meta.mirrorImages);
+    }
+
+    console.log(`[agent] In-flight queue item ${queueId} surfaced via queue:started (${options.reason})`);
+    broadcast('queue:started', {
+      queueId,
+      sessionId,
+      ...(options.midTurnBreak ? { midTurnBreak: true } : {}),
+      userMessage: {
+        id: userMessage.id,
+        role: userMessage.role,
+        content: userMessage.content,
+        timestamp: userMessage.timestamp,
+        attachments: userMessage.attachments,
+      },
+    });
+
+    clearInFlightSlot();
+    applyDeferredRestartIfNeeded();
+    promoteNextFromPending();
+  } finally {
+    if (inFlightSurfaceInProgressId === queueId) inFlightSurfaceInProgressId = null;
   }
-
-  // PRD 0.2.14 — desktop → IM mirror (queued replay / confirmed boundary path).
-  if (meta?.source === 'desktop') {
-    fireDesktopUserMirror(userMessage.content as string, meta.mirrorImages);
-  }
-
-  console.log(`[agent] In-flight queue item ${queueId} surfaced via queue:started (${options.reason})`);
-  broadcast('queue:started', {
-    queueId,
-    sessionId,
-    ...(options.midTurnBreak ? { midTurnBreak: true } : {}),
-    userMessage: {
-      id: userMessage.id,
-      role: userMessage.role,
-      content: userMessage.content,
-      timestamp: userMessage.timestamp,
-      attachments: userMessage.attachments,
-    },
-  });
-
-  clearInFlightSlot();
-  applyDeferredRestartIfNeeded();
-  promoteNextFromPending();
 }
 
 function terminalEventAppliesToCurrentInFlight(): boolean {
@@ -1788,7 +1810,12 @@ function wakeGenerator(item: MessageQueueItem | null): void {
 
 /** generator 等待下一条消息（事件驱动，无轮询） */
 function waitForMessage(): Promise<MessageQueueItem | null> {
-  return lifecycleWaitForMessage(dequeueMessage);
+  // onParked: promoteNextFromPending skips when the generator is mid-admission
+  // (no parked resolver) — without this flush that skip was terminal and the
+  // pending steering message sat forever. Re-run promotion the instant the
+  // generator parks; if pending has an item, wakeGenerator resolves this
+  // promise with it synchronously.
+  return lifecycleWaitForMessage(dequeueMessage, promoteNextFromPending);
 }
 
 /** 当前回合是否仍在进行中 */
@@ -1909,7 +1936,10 @@ function promoteNextFromPending(): void {
     return;
   }
   if (!lifecycleState.messageResolver) {
-    console.log('[agent] Promote skipped — generator not parked; pending stays for recovery generator');
+    // Generator is mid-admission (busy awaiting plans/prewarm/barrier).
+    // waitForMessage's onParked hook re-runs this function the moment it
+    // parks, so the pending item is promoted then, not stranded.
+    console.log('[agent] Promote deferred — generator not parked yet; will promote on park (waitForMessage onParked)');
     return;
   }
   const pending = shiftPendingMidTurn()!;
@@ -2042,45 +2072,78 @@ function schedulePostTerminalQueueDrain(reason: 'complete' | 'stopped' | 'error'
 }
 
 /**
- * (v0.2.12) Handle SDKUserMessageReplay for our in-flight queued_command.
+ * Handle a CLI `command_lifecycle` frame for our in-flight queued command
+ * (`{command_uuid, state}` — CLI-side command queue bookkeeping, not yet in
+ * the 0.3.201 sdk.d.ts union).
  *
- * CLI emits this event when it drains a queued_command attachment from
- * its commandQueue mid-turn (claude-code/src/QueryEngine.ts:880). The
- * event carries `attachment.source_uuid` (which we set as the SDKUserMessage
- * uuid on yield) so we can match the replay back to queueState.inFlightToCliId.
+ * Why this replaces the old SDKUserMessageReplay handler: the CLI emits the
+ * replay frame (isReplay=true, uuid=our queueId) BOTH when it really drains
+ * the queued command into the model AND when it skips it as a duplicate ACK —
+ * byte-identical, and the real scenario's replay arrives ~26ms BEFORE the
+ * `started` frame. So replay cannot prove consumption. `state === 'started'`
+ * can: it fires exactly when the command is drained into a turn.
  *
- * Receiving this means AI's NEXT API call will include the queued_command
- * as a user-role attachment in its context — i.e. the message has crossed
- * the confirmed-consumption boundary. Time to:
+ * Consumed (started) → surface the user bubble + clear the slot + promote next:
  *   1. Push it into transcriptState.messages[] (now visible in chat history)
  *   2. Persist + broadcast queue:started so frontend renders the bubble
  *      inline with the streaming assistant content (midTurnBreak split)
  *   3. Clear queueState.inFlightToCliId and promote the next pending item, which
  *      yields it to CLI for the next mid-turn drain
+ * Dedup-ack (completed with no started) → same slot release, but logged as
+ * skipped-not-consumed (see decideCommandLifecycleAction).
  */
-async function handleQueuedCommandReplay(
-  sdkMessage: { uuid?: string }
+async function handleCommandLifecycle(
+  sdkMessage: { command_uuid?: string; state?: string },
 ): Promise<void> {
   const queueId = getInFlightQueueId();
-  if (!queueId) return; // defensive — caller already matched
+  const action = decideCommandLifecycleAction({
+    commandUuid: sdkMessage.command_uuid,
+    state: sdkMessage.state,
+    inFlightQueueId: queueId,
+  });
+  if (action === 'none' || !queueId) {
+    if (queueId && sdkMessage.command_uuid === queueId) {
+      console.log(`[agent] command_lifecycle ${sdkMessage.state ?? '?'} for in-flight ${queueId} — no action`);
+    }
+    return;
+  }
   const meta = getInFlightMetadata();
   if (!meta) {
-    console.warn(`[agent] queued_command replay arrived but queueState.inFlightMetadata is null, queueId=${queueId}`);
+    console.warn(`[agent] command_lifecycle ${sdkMessage.state} arrived but queueState.inFlightMetadata is null, queueId=${queueId}`);
   }
-  console.log(`[agent] queued_command replay consumed by AI: queueId=${queueId}`);
+  if (action === 'consume') {
+    console.log(`[agent] command_lifecycle started — CLI drained queued command into a turn: queueId=${queueId}`);
+    await surfaceInFlightQueueItem(queueId, meta, {
+      sdkUuid: sdkMessage.command_uuid,
+      midTurnBreak: true,
+      reason: 'command_lifecycle started consumed by AI',
+      awaitPersist: true,
+    });
+    return;
+  }
+  // dedup-ack: the CLI answered `completed` without ever emitting `started`
+  // (its duplicate-skip / control-response / malformed-frame path). The
+  // message was NOT drained into a turn, but the slot must still be released
+  // or pending steering deadlocks behind it. Surface it like a consumed item
+  // (we never surfaced this queueId before — the slot was still held), log
+  // the distinction so logs/stats don't claim consumption.
+  console.warn(`[agent] command_lifecycle completed without started — CLI skipped queued command as duplicate: queueId=${queueId}`);
   await surfaceInFlightQueueItem(queueId, meta, {
-    sdkUuid: sdkMessage.uuid,
+    sdkUuid: sdkMessage.command_uuid,
     midTurnBreak: true,
-    reason: 'SDKUserMessageReplay consumed by AI',
+    reason: 'command_lifecycle completed without started (duplicate-ack)',
     awaitPersist: true,
   });
 }
 
 function maybeSurfaceInFlightAtAssistantTurnStart(reason: string): void {
-  if (isStreamingMessage) return;
   const queueId = getInFlightQueueId();
-  if (!queueId) return;
-  if (queueState.awaitingAssistantStartAckQueueId !== queueId) return;
+  if (!shouldSurfaceInFlightAtAssistantTurnStart({
+    isStreaming: isStreamingMessage,
+    hasAssistantMessage: isAssistantMessagePresent(),
+    awaitingAckQueueId: queueState.awaitingAssistantStartAckQueueId,
+    inFlightQueueId: queueId,
+  }) || !queueId) return;
   const meta = getInFlightMetadata();
   void surfaceInFlightQueueItem(queueId, meta, {
     sdkUuid: queueId,
@@ -12947,7 +13010,14 @@ async function startStreamingSession(preWarm = false): Promise<void> {
         // and promote the next pending item.
         const isReplay = (sdkMessage as { isReplay?: boolean }).isReplay === true;
         if (isReplay && sdkMessage.uuid && sdkMessage.uuid === queueState.inFlightToCliId) {
-          await handleQueuedCommandReplay(sdkMessage);
+          // Replay for our in-flight queued command is byte-identical whether
+          // the CLI really drained it into the model or skipped it as a
+          // duplicate ACK — it fires BEFORE command_lifecycle `started` on the
+          // real-consume path too. So it is NOT the consumption signal; the
+          // `command_lifecycle` branch below owns surface + slot release.
+          // Swallow it here so it doesn't fall into the generic replay uuid
+          // binding path (would bind an unrelated unbound user message).
+          console.log(`[agent] queued command replay echo for in-flight item ${sdkMessage.uuid} — awaiting command_lifecycle confirmation`);
           continue;
         }
         if (isReplay) {
@@ -13318,6 +13388,12 @@ async function startStreamingSession(preWarm = false): Promise<void> {
             }
           }
         }
+      } else if ((sdkMessage as { type: string }).type === 'command_lifecycle') {
+        // CLI command-lifecycle frames (not in the 0.3.201 sdk.d.ts union yet —
+        // verified on the bundled CLI binary): {command_uuid, state}. `started`
+        // is the only reliable "the AI really consumed our queued command"
+        // signal; see decideCommandLifecycleAction.
+        await handleCommandLifecycle(sdkMessage as unknown as { command_uuid?: string; state?: string });
       } else if (sdkMessage.type === 'result') {
         builtinTurnLifecycle.handleSdkResult(sdkMessage as BuiltinSdkResultMessage);
       } else if (!KNOWN_MESSAGE_TYPES.has(sdkMessage.type) && !warnedUnknownMessageTypes.has(sdkMessage.type)) {

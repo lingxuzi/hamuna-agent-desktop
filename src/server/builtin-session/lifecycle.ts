@@ -508,11 +508,21 @@ export function wakeGenerator(item: MessageQueueItem | null): void {
   resolve(item);
 }
 
-export function waitForMessage(dequeue: () => MessageQueueItem | undefined): Promise<MessageQueueItem | null> {
+export function waitForMessage(
+  dequeue: () => MessageQueueItem | undefined,
+  onParked?: () => void,
+): Promise<MessageQueueItem | null> {
   if (abortRequested) return Promise.resolve(null);
   const queued = dequeue();
   if (queued) return Promise.resolve(queued);
-  return new Promise(resolve => { messageResolver = resolve; });
+  return new Promise(resolve => {
+    messageResolver = resolve;
+    // Runs synchronously once the generator is parked with a live resolver.
+    // Lets the owner flush work that was deferred because the generator was
+    // busy (e.g. promoteNextFromPending skipping mid-admission) — the wake it
+    // issues here resolves this very promise before the executor returns.
+    onParked?.();
+  });
 }
 
 export function resetControlPlaneState(): void {

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  decideCommandLifecycleAction,
   decideInFlightActionOnResult,
   decideInFlightCancelSettlement,
+  shouldSurfaceInFlightAtAssistantTurnStart,
   shouldDropInFlightAfterLateInterruptReceipt,
   terminalEventMatchesInFlight,
 } from './inflight-terminal';
@@ -169,5 +171,68 @@ describe('stop-means-stop vs force-send', () => {
     for (const result of ['not-cancelled', 'unavailable', 'error'] as const) {
       expect(decideInFlightCancelSettlement(result).broadcastCancelled).toBe(false);
     }
+  });
+});
+
+describe('shouldSurfaceInFlightAtAssistantTurnStart (awaiting-ack slot rescue)', () => {
+  const base = { awaitingAckQueueId: 'q1', inFlightQueueId: 'q1' };
+
+  it('CLI started a fresh turn autonomously (not streaming, assistant msg reused) → surface', () => {
+    expect(shouldSurfaceInFlightAtAssistantTurnStart({
+      ...base, isStreaming: false, hasAssistantMessage: true,
+    })).toBe(true);
+  });
+
+  it('admission race: generator set streaming=true before the previous result landed, no assistant yet → surface', () => {
+    // The bug: the old guard `if (isStreamingMessage) return;` bailed here, the
+    // awaiting-ack slot leaked, and every later steering message deadlocked.
+    expect(shouldSurfaceInFlightAtAssistantTurnStart({
+      ...base, isStreaming: true, hasAssistantMessage: false,
+    })).toBe(true);
+  });
+
+  it('mid-turn: streaming with an assistant message already present → do not surface', () => {
+    expect(shouldSurfaceInFlightAtAssistantTurnStart({
+      ...base, isStreaming: true, hasAssistantMessage: true,
+    })).toBe(false);
+  });
+
+  it('no awaiting-ack for the current slot → never surfaces', () => {
+    expect(shouldSurfaceInFlightAtAssistantTurnStart({
+      isStreaming: false, hasAssistantMessage: false,
+      awaitingAckQueueId: null, inFlightQueueId: 'q1',
+    })).toBe(false);
+    expect(shouldSurfaceInFlightAtAssistantTurnStart({
+      isStreaming: false, hasAssistantMessage: false,
+      awaitingAckQueueId: 'q1', inFlightQueueId: null,
+    })).toBe(false);
+  });
+});
+
+describe('decideCommandLifecycleAction (replay ≠ consumption)', () => {
+  it('started for the in-flight command is the real consumption signal', () => {
+    expect(decideCommandLifecycleAction({
+      commandUuid: 'q1', state: 'started', inFlightQueueId: 'q1',
+    })).toBe('consume');
+  });
+
+  it('completed without started is a duplicate-ack — must still release the slot', () => {
+    expect(decideCommandLifecycleAction({
+      commandUuid: 'q1', state: 'completed', inFlightQueueId: 'q1',
+    })).toBe('dedup-ack');
+  });
+
+  it('ignores queued / cancelled / discarded and foreign uuids', () => {
+    for (const state of ['queued', 'cancelled', 'discarded', undefined]) {
+      expect(decideCommandLifecycleAction({
+        commandUuid: 'q1', state, inFlightQueueId: 'q1',
+      })).toBe('none');
+    }
+    expect(decideCommandLifecycleAction({
+      commandUuid: 'other', state: 'started', inFlightQueueId: 'q1',
+    })).toBe('none');
+    expect(decideCommandLifecycleAction({
+      commandUuid: 'q1', state: 'started', inFlightQueueId: null,
+    })).toBe('none');
   });
 });

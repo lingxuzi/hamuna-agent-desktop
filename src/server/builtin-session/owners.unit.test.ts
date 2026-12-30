@@ -145,6 +145,31 @@ describe('builtin-session owners', () => {
     expect(isAbortRequested()).toBe(false);
   });
 
+  it('waitForMessage onParked fires only when the generator actually parks and can resolve it synchronously', async () => {
+    // 漏洞①: promoteNextFromPending skips while the generator is mid-admission.
+    // The onParked flush is how that skipped promotion gets re-run.
+    const onParked = vi.fn();
+    // Dequeue has an item → never parks → onParked must not fire.
+    await expect(waitForMessage(() => queueItem('ready'), onParked)).resolves.toMatchObject({ id: 'ready' });
+    expect(onParked).not.toHaveBeenCalled();
+
+    // Abort requested → resolves null without parking → onParked must not fire.
+    requestAbort();
+    await expect(waitForMessage(() => undefined, onParked)).resolves.toBeNull();
+    expect(onParked).not.toHaveBeenCalled();
+    clearAbortFlag();
+
+    // Parks: onParked fires synchronously and a wake inside it resolves the same promise.
+    const flushed = vi.fn();
+    const pending = waitForMessage(() => undefined, () => {
+      flushed();
+      wakeGenerator(queueItem('promoted'));
+    });
+    expect(flushed).toHaveBeenCalledTimes(1);
+    expect(hasMessageResolver()).toBe(false);
+    await expect(pending).resolves.toMatchObject({ id: 'promoted' });
+  });
+
   it('keeps Query-rebuild waiters isolated from messages and releases on owner exit', async () => {
     const query = { close: vi.fn() } as never;
     setQuerySession(query);

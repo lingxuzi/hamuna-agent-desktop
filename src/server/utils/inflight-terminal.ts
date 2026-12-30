@@ -105,3 +105,52 @@ export function shouldDropInFlightAfterLateInterruptReceipt(opts: {
     && opts.currentQueueId === opts.interruptTargetQueueId
     && !opts.stillQueued.has(opts.interruptTargetQueueId);
 }
+
+/**
+ * Should the assistant-turn-start fallback surface the preserved in-flight
+ * item? That fallback exists for "CLI drained a queued async message at a turn
+ * boundary without emitting SDKUserMessageReplay" — the first assistant content
+ * of the NEW turn is the observable signal.
+ *
+ * `isStreamingMessage` alone is NOT a valid "we're still inside the previous
+ * turn" proxy: the generator sets it true at admission *before* the previous
+ * turn's `result` lands, and terminal cleanup clears it while preserving the
+ * awaiting-ack slot. In that interleaving streaming=true + no assistant message
+ * of this turn yet = exactly the new-turn first frame we must catch. Only
+ * "streaming AND an assistant message already present" means we're mid-turn.
+ */
+export function shouldSurfaceInFlightAtAssistantTurnStart(opts: {
+  isStreaming: boolean;
+  hasAssistantMessage: boolean;
+  awaitingAckQueueId: string | null;
+  inFlightQueueId: string | null;
+}): boolean {
+  if (opts.isStreaming && opts.hasAssistantMessage) return false;
+  if (!opts.inFlightQueueId) return false;
+  return opts.awaitingAckQueueId === opts.inFlightQueueId;
+}
+
+/**
+ * What a CLI `command_lifecycle` frame means for our in-flight queued command.
+ *
+ * The CLI's SDKUserMessageReplay frame is byte-identical whether the command
+ * was genuinely drained into a turn or skipped as a duplicate ACK — so replay
+ * cannot be the consumption signal. `command_lifecycle.state === 'started'` is:
+ * the CLI emits it exactly when the command is drained for the model.
+ *
+ * `completed` with no preceding `started` (the CLI's duplicate-skip /
+ * control-response / malformed-frame path goes straight to `completed`) still
+ * releases the slot as `dedup-ack` so pending work isn't deadlocked behind it.
+ */
+export type CommandLifecycleAction = 'none' | 'consume' | 'dedup-ack';
+
+export function decideCommandLifecycleAction(opts: {
+  commandUuid: string | undefined;
+  state: string | undefined;
+  inFlightQueueId: string | null;
+}): CommandLifecycleAction {
+  if (!opts.inFlightQueueId || opts.commandUuid !== opts.inFlightQueueId) return 'none';
+  if (opts.state === 'started') return 'consume';
+  if (opts.state === 'completed') return 'dedup-ack';
+  return 'none';
+}
