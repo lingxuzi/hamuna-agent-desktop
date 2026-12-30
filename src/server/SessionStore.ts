@@ -34,6 +34,7 @@ import { withFileLock } from './utils/file-lock';
 import { countNonEmptyJsonlLines } from './utils/jsonl-line-count';
 import { elapsedMs, emitPerfTrace, nowMs } from './utils/perf-trace';
 import { normalizeSessionRuntimeIdentity } from './utils/session-runtime-identity';
+import { createGlobalUsageSessionScan, foldUsageStatsRow } from './utils/usage-stats';
 
 const HAMUNA_DIR = join(homedir(), '.hamuna');
 const SESSIONS_FILE = join(HAMUNA_DIR, 'sessions.json');
@@ -811,6 +812,56 @@ export function getSessionDataFromMetadata(metadata: SessionMetadata): SessionDa
         ...metadata,
         messages,
     };
+}
+
+/**
+ * Fold every in-range row of a session's JSONL into a global-usage scan
+ * WITHOUT materializing the (often multi-MB) `content` blobs — see
+ * `utils/usage-stats.ts#foldUsageStatsRow`. Equivalent to
+ * `aggregateGlobalUsageStats([getSessionDataFromMetadata(metadata)], cutoff)`
+ * for the one session, but reads ~0.1% of the bytes as JSON.
+ */
+export function foldGlobalUsageStatsFromMetadata(
+    scan: ReturnType<typeof createGlobalUsageSessionScan>,
+    metadata: SessionMetadata,
+): void {
+    const sessionId = metadata.id;
+    const jsonlPath = getSessionFilePath(sessionId);
+    const legacyPath = getLegacySessionFilePath(sessionId);
+
+    scan.begin();
+    if (existsSync(jsonlPath)) {
+        try {
+            const buf = readFileSync(jsonlPath);
+            let start = 0;
+            while (start < buf.length) {
+                let end = buf.indexOf(0x0a, start);
+                if (end < 0) end = buf.length;
+                if (end > start && !isBlankSlice(buf, start, end)) {
+                    foldUsageStatsRow(scan, buf, start, end, metadata.origin, metadata.providerId);
+                }
+                start = end + 1;
+            }
+        } catch (error) {
+            console.error('[SessionStore] Failed to scan JSONL for global stats:', error);
+        }
+    } else if (existsSync(legacyPath)) {
+        // Legacy JSON sessions are migrated lazily; reuse the normal reader so
+        // the same stats are produced as the old aggregate path did.
+        for (const message of migrateToJsonl(sessionId)) {
+            const buf = Buffer.from(JSON.stringify(message), 'utf8');
+            foldUsageStatsRow(scan, buf, 0, buf.length, metadata.origin, metadata.providerId);
+        }
+    }
+    scan.end();
+}
+
+function isBlankSlice(buf: Buffer, start: number, end: number): boolean {
+    for (let i = start; i < end; i++) {
+        const c = buf[i];
+        if (c !== 0x20 && c !== 0x09 && c !== 0x0d) return false;
+    }
+    return true;
 }
 
 /**

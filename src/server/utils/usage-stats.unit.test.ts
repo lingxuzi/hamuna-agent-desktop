@@ -5,6 +5,8 @@ import {
   addMessageUsageToByModel,
   aggregateGlobalUsageStats,
   buildSessionDetailedUsageStats,
+  createGlobalUsageSessionScan,
+  foldUsageStatsRow,
   type UsageByModel,
 } from './usage-stats';
 
@@ -149,6 +151,63 @@ describe('aggregateGlobalUsageStats', () => {
       humanQueryCount: 1,
     });
     expect(stats.daily[0]).toMatchObject({ turnCount: 2, humanQueryCount: 1 });
+  });
+});
+
+describe('createGlobalUsageSessionScan (JSONL byte scan)', () => {
+  const cutoff = Date.parse('2026-07-10T00:00:00.000Z');
+
+  function scanLines(lines: string[], origin: SessionData['origin'], providerId?: string) {
+    const scan = createGlobalUsageSessionScan(cutoff);
+    const buf = Buffer.from(lines.join('\n') + '\n', 'utf8');
+    scan.begin();
+    for (const line of lines) {
+      const start = buf.indexOf(Buffer.from(line, 'utf8'));
+      if (start < 0) throw new Error('line not found in buffer');
+      foldUsageStatsRow(scan, buf, start, start + Buffer.byteLength(line), origin, providerId);
+    }
+    scan.end();
+    return scan.finish();
+  }
+
+  it('equals aggregateGlobalUsageStats for serializer-ordered assistant rows, huge content, and fallback rows', () => {
+    const huge = 'x'.repeat(200_000);
+    const messages = [
+      message('u1', 'user', 'first question', '2026-07-11T00:00:00.000Z'),
+      message('a1', 'assistant', huge, '2026-07-11T00:00:01.000Z', {
+        usage: { inputTokens: 100, outputTokens: 20, model: 'model-a', providerId: 'p1', modelUsage: { 'model-a': { inputTokens: 100, outputTokens: 20 } } },
+        toolCount: 3,
+        durationMs: 1200,
+      }),
+      // Content itself contains the literal "usage" token — must not fool the byte search.
+      message('a2', 'assistant', 'mentions "usage" and {"usage":{"inputTokens":999}} in text', '2026-07-11T00:00:02.000Z', {
+        usage: { inputTokens: 10, outputTokens: 2, model: 'model-a' },
+      }),
+      // Outside the cutoff window — must not count.
+      message('u2', 'user', 'old question', '2026-07-01T00:00:00.000Z'),
+      message('a3', 'assistant', 'old answer', '2026-07-01T00:00:01.000Z', {
+        usage: { inputTokens: 5, outputTokens: 1, model: 'model-a' },
+      }),
+      // User row that isn't tiny-prefix-shaped — exercises the full JSON.parse fallback.
+      message('u3', 'user', 'second question', '2026-07-12T00:00:00.000Z', { attachments: [{ id: 'a1', name: 'a.png', mimeType: 'image/png', path: 'a.png' }] }),
+      message('a4', 'assistant', 'second answer', '2026-07-12T00:00:01.000Z', {
+        usage: { inputTokens: 7, outputTokens: 3, model: 'model-b' },
+      }),
+    ];
+    const origin: SessionData['origin'] = { kind: 'desktop', surface: 'launcher_input' };
+
+    const expected = aggregateGlobalUsageStats([session('s1', messages, { origin, providerId: 'session-provider' })], cutoff);
+
+    // Real JSONL rows are JSON.stringify of each message; the assistant row key
+    // order (content before usage) matches what the serializer emits.
+    const assistantLines = [...messages]
+      .map((msg) => {
+        const { id, role, content, timestamp, ...rest } = msg;
+        return JSON.stringify({ id, role, content, timestamp, ...rest });
+      });
+    const actual = scanLines(assistantLines, origin, 'session-provider');
+
+    expect(actual).toEqual(expected);
   });
 });
 

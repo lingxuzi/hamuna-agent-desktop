@@ -71,7 +71,7 @@ import { fetchWithGeneralProxy } from './utils/cancellation';
 import { startOAuthMaintenanceForSidecarRole } from './mcp-oauth';
 import { parseSidecarRole, type SidecarRole } from './sidecar-role';
 import {
-  aggregateGlobalUsageStats,
+  createGlobalUsageSessionScan,
   buildSessionDetailedUsageStats,
 } from './utils/usage-stats';
 import { toClientSessionMetadata } from './utils/session-metadata-wire';
@@ -715,9 +715,9 @@ import { getBundledTopLevelResourcePath } from './utils/runtime';
 import {
   createSession,
   deleteSession,
+  foldGlobalUsageStatsFromMetadata,
   getAllSessionMetadata,
   getSessionData,
-  getSessionDataFromMetadata,
   getSessionMetadata,
   getSessionsByAgentDir,
   isHistoryVisibleSession,
@@ -3806,11 +3806,15 @@ async function main() {
           const now = Date.now();
           const rangeDays = range === '7d' ? 7 : range === '30d' ? 30 : 60;
           const cutoff = now - rangeDays * 86400_000;
-          const sessions = allSessions.flatMap((session) => {
-            if (!isHistoryVisibleSession(session)) return [];
-            return [getSessionDataFromMetadata(session)];
-          });
-          const stats = aggregateGlobalUsageStats(sessions, cutoff);
+          // Scan JSONL rows in place instead of materializing every message
+          // (assistant rows hold multi-MB screenshots): see
+          // SessionStore#foldGlobalUsageStatsFromMetadata.
+          const scan = createGlobalUsageSessionScan(cutoff);
+          for (const session of allSessions) {
+            if (!isHistoryVisibleSession(session)) continue;
+            foldGlobalUsageStatsFromMetadata(scan, session);
+          }
+          const stats = scan.finish();
 
           return jsonResponse({
             success: true,
