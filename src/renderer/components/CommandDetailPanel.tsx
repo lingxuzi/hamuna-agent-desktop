@@ -7,7 +7,7 @@
  * falls back to global API when not in Tab context (GlobalSkillsPanel).
  */
 import { Save, FolderOpen, Loader2, Trash2, Edit2, X } from 'lucide-react';
-import { useCallback, useEffect, useState, useImperativeHandle, forwardRef, useRef, useMemo } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState, useImperativeHandle, forwardRef, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { apiGetJson as globalApiGet, apiPutJson as globalApiPut, apiDelete as globalApiDelete, apiPostJson as globalApiPost } from '@/api/apiFetch';
@@ -16,7 +16,7 @@ import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
 import { useToast } from '@/components/Toast';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Markdown from '@/components/Markdown';
-import MonacoEditor from '@/components/MonacoEditor';
+const MonacoEditor = lazy(() => import('@/components/MonacoEditor'));
 import type { CommandFrontmatter, CommandDetail } from '../../shared/skillsTypes';
 import { sanitizeFolderName } from '../../shared/utils';
 import { shortenPathForDisplay } from '@/utils/pathDetection';
@@ -448,12 +448,12 @@ const CommandDetailPanel = forwardRef<CommandDetailPanelRef, CommandDetailPanelP
                                 style={{ height: 'max(300px, calc(100vh - 420px))' }}
                             >
                                 {isEditing ? (
-                                    <MonacoEditor
+                                    <Suspense fallback={<div className="h-full w-full" />}><MonacoEditor
                                         value={body}
                                         onChange={setBody}
                                         language="markdown"
                                         autoFocus={focusField === 'body'}
-                                    />
+                                    /></Suspense>
                                 ) : (
                                     <div className="h-full overflow-auto p-4">
                                         {body ? (

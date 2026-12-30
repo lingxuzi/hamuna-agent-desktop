@@ -6,7 +6,7 @@
  * falls back to global API when not in Tab context (GlobalAgentsPanel).
  */
 import { Loader2, ChevronDown, ChevronUp, Trash2, Edit2, X, Check, Plus } from 'lucide-react';
-import { useCallback, useEffect, useState, useImperativeHandle, forwardRef, useRef, useMemo } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState, useImperativeHandle, forwardRef, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { load as yamlLoad, dump as yamlDump } from 'js-yaml';
@@ -18,7 +18,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import CustomSelect from '@/components/CustomSelect';
 import type { SelectOption } from '@/components/CustomSelect';
 import Markdown from '@/components/Markdown';
-import MonacoEditor from '@/components/MonacoEditor';
+const MonacoEditor = lazy(() => import('@/components/MonacoEditor'));
 import { Popover } from '@/components/ui/Popover';
 import type { AgentFrontmatter, AgentDetail } from '../../shared/agentTypes';
 import { sanitizeFolderName } from '../../shared/utils';
@@ -702,12 +702,12 @@ const AgentDetailPanel = forwardRef<AgentDetailPanelRef, AgentDetailPanelProps>(
                     <div>
                         <label className="mb-1 block text-sm font-medium text-[var(--ink-muted)]">{t('agentSettings.agentDetail.systemPrompt')}</label>
                         <div className="overflow-hidden rounded-lg border border-[var(--line)]" style={{ height: '300px' }}>
-                            <MonacoEditor
+                            <Suspense fallback={<div className="h-full w-full" />}><MonacoEditor
                                 value={body}
                                 onChange={setBody}
                                 language="markdown"
                                 autoFocus={focusField === 'body'}
-                            />
+                            /></Suspense>
                         </div>
                     </div>
 

@@ -5,7 +5,7 @@
  * Uses Tab-scoped API when in Tab context, falls back to global API otherwise.
  */
 import { Save, Edit2, X, Plus, FileText, AlertCircle, Loader2, Trash2, Sparkles, FolderArchive } from 'lucide-react';
-import { useCallback, useEffect, useState, useImperativeHandle, forwardRef, useMemo, useRef } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState, useImperativeHandle, forwardRef, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { apiGetJson as globalApiGet, apiPostJson as globalApiPost, apiPutJson as globalApiPut, apiDelete as globalApiDelete } from '@/api/apiFetch';
@@ -13,7 +13,7 @@ import { useTabApiOptional } from '@/context/TabContext';
 import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
 import { useToast } from '@/components/Toast';
 import Markdown from '@/components/Markdown';
-import MonacoEditor from '@/components/MonacoEditor';
+const MonacoEditor = lazy(() => import('@/components/MonacoEditor'));
 import ConfirmDialog from '@/components/ConfirmDialog';
 import TemplateApplyDialog from '@/components/TemplateApplyDialog';
 
@@ -651,11 +651,11 @@ const SystemPromptsPanel = forwardRef<SystemPromptsPanelRef, SystemPromptsPanelP
                         )
                     ) : isEditing ? (
                         <div className="h-full bg-[var(--paper)]">
-                            <MonacoEditor
+                            <Suspense fallback={<div className="h-full w-full" />}><MonacoEditor
                                 value={editContent}
                                 onChange={setEditContent}
                                 language="markdown"
-                            />
+                            /></Suspense>
                         </div>
                     ) : (
                         <div className="h-full overflow-auto bg-[var(--paper-elevated)] p-6">

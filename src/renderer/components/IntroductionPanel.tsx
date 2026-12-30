@@ -6,13 +6,13 @@
  * Pattern follows SystemPromptsPanel (preview/edit toggle, isEditing guard, MonacoEditor).
  */
 import { Save, Edit2, X, FileText, Loader2, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, useImperativeHandle, forwardRef, useRef } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useImperativeHandle, forwardRef, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 
 import { useToast } from '@/components/Toast';
 import Markdown from '@/components/Markdown';
-import MonacoEditor from '@/components/MonacoEditor';
+const MonacoEditor = lazy(() => import('@/components/MonacoEditor'));
 import ConfirmDialog from '@/components/ConfirmDialog';
 
 interface IntroductionPanelProps {
@@ -235,11 +235,11 @@ const IntroductionPanel = forwardRef<IntroductionPanelRef, IntroductionPanelProp
             </div>
           ) : isEditing ? (
             <div className="h-full bg-[var(--paper)]">
-              <MonacoEditor
+              <Suspense fallback={<div className="h-full w-full" />}><MonacoEditor
                 value={editContent}
                 onChange={setEditContent}
                 language="markdown"
-              />
+              /></Suspense>
             </div>
           ) : (
             <div className="h-full overflow-auto bg-[var(--paper-elevated)] p-6">
