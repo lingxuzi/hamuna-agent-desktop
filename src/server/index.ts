@@ -2161,6 +2161,8 @@ async function routeAdminApi(pathname: string, payload: Record<string, unknown>)
     key?: string;
   });
   if (route === 'video-canvas/task') return await api.handleVideoCanvasTask(payload as { id?: number });
+  // 视频并发上限队列：名额满时 generate 返回排队凭据，CLI 轮询这里拿到真实任务。
+  if (route === 'video-canvas/queue') return await api.handleVideoCanvasQueue(payload as { ticket?: unknown; cancel?: unknown });
 
   // 视频拼接 —— 分镜生成是 N 个独立文件，成片要接起来。媒体中心不给拼接，
   // 这一步在本机用随包 ffmpeg 做（`media/concat`，见 admin-api handleMediaConcat）。

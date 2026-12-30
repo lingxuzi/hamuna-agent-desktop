@@ -619,6 +619,8 @@ hamuna vc download 456 --out ./out               # 只下产物
 - `--model <key>` 不传就用设置里选中的模型；`vc models --kind image|video` 看可选项。
 - `--param k=v` 透传模型参数（数字串会转 number），可重复。
 - `--key <id>` 幂等键；重试同一次生成要复用同一个 key，否则重复扣积分。
+- **视频同时最多 2 个在跑**：再多提交不会报错，命令打「排队中（第 N 位）」等名额，前一个结束
+  就自动提交并拿到 task id。`--timeout` 管等待上限（超时取消排队、不扣积分）。图片不排队。
 - `--wait` 等到终态再返回，`--interval <sec>`（默认 5）/ `--timeout <sec>`（默认 600）。
 - **stdout 只有 task id（以及产物 URL / 本地路径）**，进度和 credits 走 stderr，可直接喂给脚本。
 - **退出码 2 = 任务失败/取消/过期**。不要盲目重发 —— 会再扣一次积分。

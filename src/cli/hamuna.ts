@@ -836,6 +836,56 @@ async function finishVideoCanvasJob(
   return { ...result, data: next };
 }
 
+/**
+ * 视频提交进了 Sidecar 的本地队列（同时在跑超过 2 个时）：轮询票据直到真正提交。
+ *
+ * 超时要显式 cancel —— 不取消的话，命令已经报失败，Sidecar 之后轮到它还会照常
+ * 提交扣积分。
+ */
+async function waitVideoCanvasQueue(
+  result: Record<string, unknown>,
+  flags: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const data = (result.data ?? {}) as Record<string, unknown>;
+  const ticket = String(data.ticket ?? '');
+  if (!ticket) return result;
+  const timeoutSec = Math.max(1, Number(flags.timeout ?? 600) || 600);
+  const started = Date.now();
+  let lastLine = '';
+  for (;;) {
+    const res = await callApi('video-canvas/queue', { ticket });
+    if (!res.success) return res;
+    const st = (res.data ?? {}) as Record<string, unknown>;
+    const state = String(st.state ?? '');
+    if (state === 'done') {
+      return { ...result, data: (st.result ?? {}) as Record<string, unknown> };
+    }
+    if (state === 'failed' || state === 'cancelled' || state === 'expired') {
+      return {
+        success: false,
+        error: String(st.error ?? '排队已失效（后台重启过），请重跑同一条命令；相同的 --key 不会重复扣积分。'),
+      };
+    }
+    const pos = Number(st.position ?? 0);
+    const running = Array.isArray(st.runningTaskIds) ? (st.runningTaskIds as number[]) : [];
+    const line =
+      `排队中${pos > 0 ? `（第 ${pos} 位）` : ''}` +
+      (running.length > 0 ? `；在跑的视频任务 ${running.map((id) => `#${id}`).join(' ')}` : '');
+    if (line !== lastLine) {
+      console.error(line);
+      lastLine = line;
+    }
+    if (Date.now() - started > timeoutSec * 1000) {
+      await callApi('video-canvas/queue', { ticket, cancel: true });
+      return {
+        success: false,
+        error: `排队超过 ${timeoutSec}s 还没轮到，已取消（没有提交任务、没有扣积分）。稍后重跑同一条命令即可。`,
+      };
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Output formatting
 // ---------------------------------------------------------------------------
@@ -6272,6 +6322,10 @@ async function main(): Promise<void> {
     // 生成任务的 --wait / --out 是多次往返 + 落盘，printResult 只负责显示。
     // 放在这里轮询，CLI 是普通进程，sleep 不妨碍任何人。
     if ((group === 'video-canvas' || group === 'vc') && result.success) {
+      // 视频超过并发上限时进 Sidecar 本地队列：先等队列真正提交拿到任务 id。
+      if (result.data && (result.data as Record<string, unknown>).queued === true) {
+        result = await waitVideoCanvasQueue(result, flags);
+      }
       result = await finishVideoCanvasJob(action, result, flags);
       // 任务跑完了但结果不是 succeeded —— 退出码 2，调用方才分得出
       // 「提交成功」和「生成了但失败」。模型 / 连接类错误走 1。

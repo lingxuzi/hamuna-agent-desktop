@@ -633,98 +633,212 @@ export interface VideoCanvasTaskDetail {
  * 媒体中心同时最多跑几个视频生成任务。
  *
  * 所有走媒体中心的视频提交（video_aigc、video_oral 的口播视频……）都从
- * `createVideoCanvasTask` 出去，闸只设在这里：每个 skill 文档里各写一遍
+ * `createVideoCanvasTask` 出去，限制只设在这里：每个 skill 文档里各写一遍
  * 「最多同时 2 个」必然漂移，而超发会撞平台并发（429 藏在 202 响应里）、
  * 让排队和积分都失控。
  */
 export const MAX_ACTIVE_VIDEO_TASKS = 2;
 
-/**
- * 纯函数：给当前进行中的任务，判断这次视频提交能不能放行。返回 null = 放行。
- *
- * 只数 `kind === 'video'`：图片任务不占视频并发，共用同一个上限会把出图和出片
- * 互相卡死。
- */
-export function activeVideoLimitError(active: VideoCanvasTask[]): string | null {
-  const running = active.filter((t) => t.kind === 'video');
-  if (running.length < MAX_ACTIVE_VIDEO_TASKS) return null;
-  const refs = running.map((t) => `#${t.id}（${t.status}）`).join('、');
-  return (
-    `媒体中心已有 ${running.length} 个视频任务在进行中（同时最多 ${MAX_ACTIVE_VIDEO_TASKS} 个）：${refs}。\n` +
-    `等其中至少一个结束后再提交（用 \`hamuna vc poll <taskId> --wait\` 等，别重发已提交的 --key）。`
-  );
+/** 等空位的轮询间隔：平台 active 列表有秒级延迟，查太勤没意义。 */
+const VIDEO_QUEUE_POLL_MS = 5_000;
+/** 终态排队项保留时长：CLI 取走结果后即可丢弃。 */
+const VIDEO_QUEUE_TTL_MS = 10 * 60_000;
+
+/** 视频提交进了本地队列（名额满时）：CLI 拿票据轮询 `video-canvas/queue`。 */
+export interface VideoCanvasQueuedResult {
+  queued: true;
+  ticket: string;
+  position: number;
+}
+
+export type VideoQueueState = 'waiting' | 'done' | 'failed' | 'cancelled' | 'expired';
+
+export interface VideoQueueStatus {
+  state: VideoQueueState;
+  /** waiting 时：含自己在内还要等几个。 */
+  position?: number;
+  /** waiting 时：最近一次检查看到的在跑视频任务 id。 */
+  runningTaskIds?: number[];
+  /** done 时：真正提交后拿到的平台任务。 */
+  result?: VideoCanvasCreateResult;
+  error?: string;
+}
+
+interface VideoQueueEntry {
+  ticket: string;
+  createdAt: number;
+  state: 'waiting' | 'submitting' | 'done' | 'failed' | 'cancelled';
+  submit: () => Promise<VideoCanvasCreateResult>;
+  result?: VideoCanvasCreateResult;
+  error?: string;
+}
+
+export interface VideoSubmitQueueDeps {
+  listActive: () => Promise<VideoCanvasTask[]>;
+  maxActive?: number;
+  pollMs?: number;
+}
+
+export interface VideoSubmitQueue {
+  enqueue(submit: () => Promise<VideoCanvasCreateResult>): { ticket: string; position: number };
+  status(ticket: string): VideoQueueStatus;
+  cancel(ticket: string): boolean;
+  /** 手动推一轮（测试用；生产由内部定时器驱动）。 */
+  pump(): Promise<void>;
 }
 
 /**
- * 把「查进行中数量 + POST 提交」串行化。
+ * 本地视频提交队列：最多 `maxActive` 个视频在跑，超出的按 FIFO 排队，
+ * 有空位时自动提交下一个。
  *
- * 不做的话两个并发 `hamuna vc` 会同时在计数为 1 时读到「还能再提一个」，双双
- * 放行变成 3 个 —— 恰好是这道闸要拦的场景。只串行视频提交；图片提交不排队。
+ * 为什么在 Sidecar 里排队而不是让 CLI 自己重试：多个 `hamuna vc` 是多个独立
+ * 进程，没有一个共享的「谁占了名额」的地方，只能靠这里的单进程泵串行化。
+ * 每轮最多提交一个，下一轮再重新问平台 active 列表（平台对刚提交的任务
+ * 有秒级可见延迟，一轮提两个会自己骗自己）。
  */
-let videoSubmitTail: Promise<unknown> = Promise.resolve();
-function serializeVideoSubmit<T>(fn: () => Promise<T>): Promise<T> {
-  const run = videoSubmitTail.then(fn, fn);
-  videoSubmitTail = run.catch(() => undefined);
-  return run;
+export function createVideoSubmitQueue(deps: VideoSubmitQueueDeps): VideoSubmitQueue {
+  const maxActive = deps.maxActive ?? MAX_ACTIVE_VIDEO_TASKS;
+  const pollMs = deps.pollMs ?? VIDEO_QUEUE_POLL_MS;
+  const queue: VideoQueueEntry[] = [];
+  const tickets = new Map<string, VideoQueueEntry>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pumping = false;
+  let seq = 0;
+  let lastRunningIds: number[] = [];
+
+  function prune(): void {
+    const cutoff = Date.now() - VIDEO_QUEUE_TTL_MS;
+    for (const [ticket, entry] of tickets) {
+      if (entry.createdAt < cutoff && entry.state !== 'waiting' && entry.state !== 'submitting') {
+        tickets.delete(ticket);
+      }
+    }
+  }
+
+  function schedule(ms: number): void {
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      void pump();
+    }, ms);
+    (timer as { unref?: () => void }).unref?.();
+  }
+
+  async function pump(): Promise<void> {
+    if (pumping) return;
+    pumping = true;
+    try {
+      while (queue.length > 0 && queue[0]!.state !== 'waiting') queue.shift();
+      if (queue.length === 0) return;
+      let active: VideoCanvasTask[];
+      try {
+        active = await deps.listActive();
+      } catch (err) {
+        // 查不到进行中任务时不猜名额：排队项直接失败并说明原因，CLI 立刻报错，
+        // 而不是无限「排队中」。
+        const error =
+          `查询媒体中心进行中任务失败，没有提交（无法确认并发名额）：` +
+          `${err instanceof Error ? err.message : String(err)}`;
+        for (const entry of queue) {
+          if (entry.state === 'waiting') {
+            entry.state = 'failed';
+            entry.error = error;
+          }
+        }
+        queue.length = 0;
+        return;
+      }
+      // 只数 kind === 'video'：图片任务不占视频并发，共用同一个上限会把出图和
+      // 出片互相卡死。
+      lastRunningIds = active.filter((t) => t.kind === 'video').map((t) => t.id);
+      if (lastRunningIds.length >= maxActive) return;
+      const next = queue.shift()!;
+      next.state = 'submitting';
+      try {
+        next.result = await next.submit();
+        next.state = 'done';
+      } catch (err) {
+        next.state = 'failed';
+        next.error = err instanceof Error ? err.message : String(err);
+      }
+    } finally {
+      pumping = false;
+      if (queue.some((e) => e.state === 'waiting')) schedule(pollMs);
+    }
+  }
+
+  return {
+    enqueue(submit) {
+      prune();
+      seq += 1;
+      const ticket = `q${Date.now().toString(36)}-${seq}`;
+      const entry: VideoQueueEntry = { ticket, createdAt: Date.now(), state: 'waiting', submit };
+      tickets.set(ticket, entry);
+      queue.push(entry);
+      schedule(0);
+      return { ticket, position: queue.filter((e) => e.state === 'waiting').length };
+    },
+    status(ticket) {
+      prune();
+      const entry = tickets.get(ticket);
+      if (!entry) return { state: 'expired' };
+      switch (entry.state) {
+        case 'done':
+          return { state: 'done', result: entry.result };
+        case 'failed':
+          return { state: 'failed', error: entry.error ?? '提交失败' };
+        case 'cancelled':
+          return { state: 'cancelled' };
+        case 'submitting':
+          return { state: 'waiting', position: 0, runningTaskIds: lastRunningIds };
+        case 'waiting': {
+          const waiting = queue.filter((e) => e.state === 'waiting');
+          return {
+            state: 'waiting',
+            position: waiting.indexOf(entry) + 1,
+            runningTaskIds: lastRunningIds,
+          };
+        }
+      }
+    },
+    cancel(ticket) {
+      const entry = tickets.get(ticket);
+      if (!entry || entry.state !== 'waiting') return false;
+      entry.state = 'cancelled';
+      return true;
+    },
+    pump,
+  };
 }
 
-/**
- * 提交一次生成。
- *
- * `modelId` 为空时用「设置 → 生成通道」里选中的那个 —— 选模型只落盘不读的话，
- * 用户选了 A 而这里跑了 B，界面上完全看不出来。
- */
-export async function createVideoCanvasTask(req: {
+const videoSubmitQueue = createVideoSubmitQueue({
+  listActive: listActiveTasks,
+  maxActive: MAX_ACTIVE_VIDEO_TASKS,
+  pollMs: VIDEO_QUEUE_POLL_MS,
+});
+
+/** 排队凭据的当前状态（CLI 轮询用）。 */
+export function getVideoQueueStatus(ticket: string): VideoQueueStatus {
+  return videoSubmitQueue.status(ticket);
+}
+
+/** 取消还在排队的提交（CLI 等待超时时调，避免命令已失败却随后偷偷提交）。 */
+export function cancelVideoQueueTicket(ticket: string): boolean {
+  return videoSubmitQueue.cancel(ticket);
+}
+
+/** 真正向平台 POST 一次生成并解析结果。队列轮到它时才调用。 */
+async function postGenerationTask(args: {
   kind: VideoCanvasKind;
-  op: VideoCanvasOp;
-  prompt: string;
-  modelId?: string | null;
-  images?: number[];
-  params?: Record<string, unknown>;
-  idempotencyKey?: string;
+  model: string;
+  input: Record<string, unknown>;
+  key: string;
 }): Promise<VideoCanvasCreateResult> {
-  const model = (req.modelId ?? '').trim() || (await getSelectedModel(req.kind));
-  if (!model) {
-    throw new Error(
-      `没指定模型，设置 → 生成通道 里也没选。\n` +
-        `用 --model <key>（\`hamuna vc models --kind ${req.kind}\` 看可选项），` +
-        `或先在 App 里选一个。`,
-    );
-  }
-
-  const params = req.params ?? {};
-  if (Object.keys(params).length > 0) {
-    const models = await listVideoCanvasModels(req.kind);
-    const paramError = generateParamError(params, models.find((m) => m.key === model));
-    if (paramError) throw new Error(paramError);
-  }
-
-  const input: Record<string, unknown> = { prompt: req.prompt, op: req.op };
-  if (req.images?.length) input.images = req.images;
-  Object.assign(input, params);
-
-  // 同一个键重发返回同一个任务、只冻结一次积分。平台列宽 128，内部还会拼
-  // `#<序号>` 后缀，所以主动截到 120 —— 超长报错跟真正原因看不出关系。
-  const key = String(
-    req.idempotencyKey?.trim() || `hamuna-${req.kind}-${req.op}-${model}-${Date.now()}`,
-  ).slice(0, 120);
-
-  const data = (req.kind === 'video'
-    ? await serializeVideoSubmit(async () => {
-        // 查不到进行中任务时抛错而不是放行：放行等于上限在平台抖动时失效。
-        const limitError = activeVideoLimitError(await listActiveTasks());
-        if (limitError) throw new Error(limitError);
-        return callApi('/api/v1/generation-tasks', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-          body: JSON.stringify({ kind: req.kind, model_id: model, input }),
-        });
-      })
-    : await callApi('/api/v1/generation-tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-        body: JSON.stringify({ kind: req.kind, model_id: model, input }),
-      })) as {
+  const data = (await callApi('/api/v1/generation-tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': args.key },
+    body: JSON.stringify({ kind: args.kind, model_id: args.model, input: args.input }),
+  })) as {
     items?: Array<{
       node_id?: unknown;
       error?: { status?: unknown; message?: unknown } | null;
@@ -753,7 +867,59 @@ export async function createVideoCanvasTask(req: {
   if (tasks.length === 0 && failures.length === 0) {
     throw new Error('video-canvas 接受了请求，但没有返回任何任务');
   }
-  return { modelId: model, idempotencyKey: key, tasks, failures };
+  return { modelId: args.model, idempotencyKey: args.key, tasks, failures };
+}
+
+/**
+ * 提交一次生成。
+ *
+ * `modelId` 为空时用「设置 → 生成通道」里选中的那个 —— 选模型只落盘不读的话，
+ * 用户选了 A 而这里跑了 B，界面上完全看不出来。
+ *
+ * 视频任务不直接 POST，而是进本地队列（同时最多 `MAX_ACTIVE_VIDEO_TASKS` 个在跑）：
+ * 名额满时返回票据而不是报错，队列泵有空位就自动提交，CLI 轮询票据拿到结果。
+ */
+export async function createVideoCanvasTask(req: {
+  kind: VideoCanvasKind;
+  op: VideoCanvasOp;
+  prompt: string;
+  modelId?: string | null;
+  images?: number[];
+  params?: Record<string, unknown>;
+  idempotencyKey?: string;
+}): Promise<VideoCanvasCreateResult | VideoCanvasQueuedResult> {
+  const model = (req.modelId ?? '').trim() || (await getSelectedModel(req.kind));
+  if (!model) {
+    throw new Error(
+      `没指定模型，设置 → 生成通道 里也没选。\n` +
+        `用 --model <key>（\`hamuna vc models --kind ${req.kind}\` 看可选项），` +
+        `或先在 App 里选一个。`,
+    );
+  }
+
+  const params = req.params ?? {};
+  if (Object.keys(params).length > 0) {
+    const models = await listVideoCanvasModels(req.kind);
+    const paramError = generateParamError(params, models.find((m) => m.key === model));
+    if (paramError) throw new Error(paramError);
+  }
+
+  const input: Record<string, unknown> = { prompt: req.prompt, op: req.op };
+  if (req.images?.length) input.images = req.images;
+  Object.assign(input, params);
+
+  // 同一个键重发返回同一个任务、只冻结一次积分。平台列宽 128，内部还会拼
+  // `#<序号>` 后缀，所以主动截到 120 —— 超长报错跟真正原因看不出关系。
+  const key = String(
+    req.idempotencyKey?.trim() || `hamuna-${req.kind}-${req.op}-${model}-${Date.now()}`,
+  ).slice(0, 120);
+
+  const submit = () => postGenerationTask({ kind: req.kind, model, input, key });
+  if (req.kind === 'video') {
+    const { ticket, position } = videoSubmitQueue.enqueue(submit);
+    return { queued: true, ticket, position };
+  }
+  return submit();
 }
 
 /** 一次生成任务的状态与产物。CLI 的 `--wait` / `--out` 都读这一份。 */

@@ -9,9 +9,10 @@
  * `mergeRecent` 是那条规则的唯一落点，这里钉住三件事：时间倒序、截断在
  * 合并之后（不是每 kind 截断）、无画面项被丢弃。
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { activeVideoLimitError, generateInputError, generateParamError, mergeRecent, resolveAssetUrl } from './video-canvas';
+import { createVideoSubmitQueue, generateInputError, generateParamError, mergeRecent, resolveAssetUrl } from './video-canvas';
+import type { VideoCanvasCreateResult } from './video-canvas';
 import type { VideoCanvasAsset, VideoCanvasTask } from '../shared/videoCanvasMedia';
 
 function asset(id: number, kind: VideoCanvasAsset['kind'], createdAt: string): VideoCanvasAsset {
@@ -242,35 +243,115 @@ describe('generateInputError', () => {
     })).toBeNull();
   });
 });
-describe('activeVideoLimitError', () => {
-  function task(id: number, kind: VideoCanvasTask['kind'], status: VideoCanvasTask['status']): VideoCanvasTask {
+describe('createVideoSubmitQueue', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function task(id: number, kind: VideoCanvasTask['kind'], status: VideoCanvasTask['status'] = 'running'): VideoCanvasTask {
     return {
       id, taskRef: `t${id}`, kind, modelId: 'm', status,
       progress: null, credits: 0, createdAt: '2026-12-30T00:00:00Z',
     };
   }
+  function created(id: number): VideoCanvasCreateResult {
+    return {
+      modelId: 'm',
+      idempotencyKey: `k${id}`,
+      tasks: [{ id, status: 'pending', credits: 1 }],
+      failures: [],
+    };
+  }
 
-  it('放行进行中视频少于 2 个时', () => {
-    expect(activeVideoLimitError([])).toBeNull();
-    expect(activeVideoLimitError([task(1, 'video', 'running')])).toBeNull();
+  it('名额空闲时立即提交并返回任务', async () => {
+    vi.useFakeTimers();
+    const queue = createVideoSubmitQueue({ listActive: async () => [], pollMs: 1000 });
+    const { ticket } = queue.enqueue(async () => created(11));
+    await queue.pump();
+    expect(queue.status(ticket)).toMatchObject({ state: 'done', result: { tasks: [{ id: 11 }] } });
   });
 
-  it('视频到 2 个时拒绝并带上在跑的任务 id 和状态', () => {
-    const err = activeVideoLimitError([
-      task(1, 'video', 'running'),
-      task(2, 'video', 'pending'),
-    ]);
-    expect(err).toContain('#1（running）');
-    expect(err).toContain('#2（pending）');
-    expect(err).toContain('同时最多 2 个');
+  it('2 个视频在跑时排队不提交，返回位置与在跑任务 id', async () => {
+    vi.useFakeTimers();
+    const queue = createVideoSubmitQueue({
+      listActive: async () => [task(1, 'video'), task(2, 'video')],
+      pollMs: 1000,
+    });
+    let submitted = 0;
+    const { ticket } = queue.enqueue(async () => { submitted += 1; return created(11); });
+    await queue.pump();
+    expect(submitted).toBe(0);
+    const st = queue.status(ticket);
+    expect(st.state).toBe('waiting');
+    expect(st.position).toBe(1);
+    expect(st.runningTaskIds).toEqual([1, 2]);
   });
 
-  it('图片任务不占视频并发名额', () => {
-    expect(activeVideoLimitError([
-      task(1, 'image', 'running'),
-      task(2, 'image', 'running'),
-      task(3, 'image', 'running'),
-      task(4, 'video', 'running'),
-    ])).toBeNull();
+  it('空出名额后自动提交', async () => {
+    vi.useFakeTimers();
+    let active = [task(1, 'video'), task(2, 'video')];
+    const queue = createVideoSubmitQueue({ listActive: async () => active, pollMs: 1000 });
+    const { ticket } = queue.enqueue(async () => created(11));
+    await queue.pump();
+    expect(queue.status(ticket).state).toBe('waiting');
+    active = [task(1, 'video')];
+    await queue.pump();
+    expect(queue.status(ticket)).toMatchObject({ state: 'done', result: { tasks: [{ id: 11 }] } });
+  });
+
+  it('按 FIFO 排队，且一轮只提交一个（防平台 active 列表延迟导致超发）', async () => {
+    vi.useFakeTimers();
+    const queue = createVideoSubmitQueue({ listActive: async () => [], pollMs: 1000 });
+    const order: number[] = [];
+    const first = queue.enqueue(async () => { order.push(1); return created(1); });
+    const second = queue.enqueue(async () => { order.push(2); return created(2); });
+    expect(second.position).toBe(2);
+    await queue.pump();
+    expect(order).toEqual([1]);
+    await queue.pump();
+    expect(order).toEqual([1, 2]);
+    expect(queue.status(first.ticket).state).toBe('done');
+    expect(queue.status(second.ticket).state).toBe('done');
+  });
+
+  it('图片任务不占视频并发名额', async () => {
+    vi.useFakeTimers();
+    const queue = createVideoSubmitQueue({
+      listActive: async () => [task(1, 'image'), task(2, 'image'), task(3, 'image')],
+      pollMs: 1000,
+    });
+    const { ticket } = queue.enqueue(async () => created(11));
+    await queue.pump();
+    expect(queue.status(ticket).state).toBe('done');
+  });
+
+  it('查不到进行中任务时排队项失败、不提交', async () => {
+    vi.useFakeTimers();
+    const queue = createVideoSubmitQueue({
+      listActive: async () => { throw new Error('platform down'); },
+      pollMs: 1000,
+    });
+    let submitted = 0;
+    const { ticket } = queue.enqueue(async () => { submitted += 1; return created(11); });
+    await queue.pump();
+    expect(submitted).toBe(0);
+    const st = queue.status(ticket);
+    expect(st.state).toBe('failed');
+    expect(st.error).toContain('platform down');
+  });
+
+  it('取消排队后不会再提交；未知票据返回 expired', async () => {
+    vi.useFakeTimers();
+    const queue = createVideoSubmitQueue({
+      listActive: async () => [task(1, 'video'), task(2, 'video')],
+      pollMs: 1000,
+    });
+    let submitted = 0;
+    const { ticket } = queue.enqueue(async () => { submitted += 1; return created(11); });
+    expect(queue.cancel(ticket)).toBe(true);
+    expect(queue.status(ticket).state).toBe('cancelled');
+    await queue.pump();
+    expect(submitted).toBe(0);
+    expect(queue.status('nope').state).toBe('expired');
   });
 });

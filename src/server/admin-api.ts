@@ -1060,6 +1060,20 @@ export async function handleVideoCanvasGenerate(payload: {
   }
 }
 
+export async function handleVideoCanvasQueue(payload: { ticket?: unknown; cancel?: unknown }): Promise<AdminResponse> {
+  const ticket = typeof payload.ticket === 'string' ? payload.ticket.trim() : '';
+  if (!ticket) return { success: false, error: '缺排队凭据 ticket' };
+  try {
+    const { getVideoQueueStatus, cancelVideoQueueTicket } = await import('./video-canvas');
+    if (payload.cancel === true) {
+      return { success: true, data: { cancelled: cancelVideoQueueTicket(ticket) } };
+    }
+    return { success: true, data: getVideoQueueStatus(ticket) };
+  } catch (err) {
+    return { success: false, error: `video-canvas queue failed: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
 export async function handleVideoCanvasTask(payload: { id?: unknown }): Promise<AdminResponse> {
   const id = Number(payload.id);
   if (!Number.isInteger(id) || id <= 0) {
@@ -2603,10 +2617,11 @@ text), --image <id> (repeatable, the id 'upload' printed), --model <key>
 --timeout <sec>, --out <dir>.
 
 Video concurrency cap: at most 2 video tasks may be active at once (all video
-generation through the media center — 视频生成 / 口播视频 / 短剧镜头 …). A third
-submission is rejected with the ids of the running tasks; wait for one to
-finish ("hamuna vc poll <id> --wait") before submitting the next. Image tasks
-do not count against this cap.
+generation through the media center — 视频生成 / 口播视频 / 短剧镜头 …). Extra
+submissions are not rejected: they wait in a local queue inside the app and are
+submitted automatically as soon as a running video task finishes ("排队中…" on
+stderr while waiting). Image tasks do not count against this cap and are not
+queued.
 
 stdout carries the task id (and later the output URLs / file paths);
 progress and credits go to stderr. Exit 2 = the task reached a failed
