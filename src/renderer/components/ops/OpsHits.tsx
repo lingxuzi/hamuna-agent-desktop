@@ -53,18 +53,9 @@ function metric(value: number | null, locale: string): string {
   return value === null ? '—' : new Intl.NumberFormat(locale).format(value);
 }
 
-/** 卡片墙上的紧凑数字（过万写「3.4万」，英文用 K/M）：墙上只判量级，精确值留给详情页。
- *  窄屏双列下一格只有 ~40px 宽，完整写「128,000」一定溢出。 */
-function cardMetric(value: number | null, locale: string): string {
-  if (value === null) return '—';
-  if (value < 10000) return new Intl.NumberFormat(locale).format(value);
-  if (locale.startsWith('zh')) {
-    const wan = value / 10000;
-    const rounded = wan >= 100 ? Math.round(wan).toString() : wan.toFixed(1).replace(/\.0$/, '');
-    return `${rounded}万`;
-  }
-  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
-}
+/** 卡片墙与详情共用同一个数字写法：千分位原值。
+ *  以前卡墙单独把过万写成「1万」、不过万写「5,633」，同一墙上两种刻度混着读
+ *  没法直接比大小。数字格已有 ellipsis，窄格会自己收尾而不是撑破卡片。 */
 
 /** 详情形态：已标的 `contentType` 优先；没标时按有没有镜头 / 图文四块推断。 */
 function resolvedKind(hit: OpsHit): 'image_text' | 'video' {
@@ -492,21 +483,21 @@ export function OpsHits({ hits, benchmarks, onDelete, onAnalyze }: OpsHitsProps)
                             <Heart aria-hidden="true" />
                             <span>{t('ops.hit.likes')}</span>
                           </small>
-                          <b>{cardMetric(hit.likes, locale)}</b>
+                          <b>{metric(hit.likes, locale)}</b>
                         </span>
                         <span title={t('ops.hit.saves')}>
                           <small>
                             <Star aria-hidden="true" />
                             <span>{t('ops.hit.saves')}</span>
                           </small>
-                          <b>{cardMetric(hit.saves, locale)}</b>
+                          <b>{metric(hit.saves, locale)}</b>
                         </span>
                         <span title={t('ops.hit.comments')}>
                           <small>
                             <MessageSquare aria-hidden="true" />
                             <span>{t('ops.hit.comments')}</span>
                           </small>
-                          <b>{cardMetric(hit.comments, locale)}</b>
+                          <b>{metric(hit.comments, locale)}</b>
                         </span>
                       </div>
                     </div>

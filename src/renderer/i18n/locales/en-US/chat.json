@@ -1317,7 +1317,7 @@
       "schedule": {
         "thisWeek": "Due this week",
         "pending": "Unscheduled",
-        "emptyDays": "Open days"
+        "emptyDays": "Open slots"
       },
       "review": {
         "views": "Total views",
@@ -1417,7 +1417,8 @@
         "today": "Today",
         "subNote": "Pick one from Assets to fill an open day",
         "quotaNote": "Scheduled this week",
-        "quotaCount": "{{n}}"
+        "quotaCount": "{{n}}",
+        "quotaCountLimit": "{{n}} / {{limit}}"
       },
       "review": {
         "title": "Top performers",
@@ -1691,6 +1692,7 @@
       "noOutput": "Nothing recorded at this step.",
       "noRunTitle": "Ops runs",
       "axisHint": "What each run looked at and produced",
+      "axisHintScroll": "What each run looked at · scroll sideways for more rounds",
       "axisCount": "{{count}} runs",
       "ledger": {
         "topic": "Topic pool",

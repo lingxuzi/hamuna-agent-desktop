@@ -80,7 +80,8 @@ export function OpsDistCard({
   // 见 `ops-derive.ts::distTotal` 的注释。
   const total = view.dist.reduce((sum, bar) => sum + bar.value, 0);
   if (view.domain === 'schedule') {
-    const max = Math.max(1, ...view.dist.map((bar) => bar.value));
+    // 条宽的分母：有上限就对着上限画（「1 / 3 条」这根条还没满），没上限就
+    // 对着榜上最高那条画（只比相对多少）。上限来自方向里写的节奏原文。
     return (
       <OpsCard
         title={t(`ops.dist.${view.domain}.title`)}
@@ -90,17 +91,26 @@ export function OpsDistCard({
         {view.dist.length === 0 ? (
           <p className="empty step-empty">{t('ops.pool.schedule.empty')}</p>
         ) : (
-          view.dist.map((bar) => (
-            <div className="quota-row" key={`${bar.kind}:${bar.key}`}>
-              <div className="quota-top">
-                <span>{distLabel(bar, t)}</span>
-                <span>{t('ops.pool.schedule.quotaCount', { n: bar.value })}</span>
+          view.dist.map((bar) => {
+            const limit = bar.limit ?? null;
+            const scale = limit !== null ? limit : Math.max(1, ...view.dist.map((b) => b.value));
+            const width = Math.min(100, Math.round((bar.value / scale) * 100));
+            return (
+              <div className="quota-row" key={`${bar.kind}:${bar.key}`}>
+                <div className="quota-top">
+                  <span>{distLabel(bar, t)}</span>
+                  <span>
+                    {limit !== null
+                      ? t('ops.pool.schedule.quotaCountLimit', { n: bar.value, limit })
+                      : t('ops.pool.schedule.quotaCount', { n: bar.value })}
+                  </span>
+                </div>
+                <div className="qbar">
+                  <i style={{ width: `${width}%` }} />
+                </div>
               </div>
-              <div className="qbar">
-                <i style={{ width: `${Math.round((bar.value / max) * 100)}%` }} />
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </OpsCard>
     );
@@ -510,7 +520,18 @@ function renderRows(
                   <span>{clockTime(entry.at, locale)}</span>
                 </div>
                 <div className="day-item-title" title={entry.title}>
-                  {entry.title}
+                  {/* 按「·」切成词组段：CJK 没有词边界，直接排会在词中间断
+                      （「露营天幕怎 / 么选」）。段是 nowrap 的 inline-block，
+                      换行只发生在段与段之间。 */}
+                  {entry.title
+                    .split(/\s*·\s*/)
+                    .filter(Boolean)
+                    .map((seg, i) => (
+                      <span className="day-item-seg" key={i}>
+                        {i > 0 ? ' · ' : ''}
+                        {seg}
+                      </span>
+                    ))}
                 </div>
               </div>
             ))}

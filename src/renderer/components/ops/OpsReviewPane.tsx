@@ -7,7 +7,7 @@
  *
  * 只做呈现：聚合、占比、互动率、趋势序列全部由 `deriveReviewView` 给出。
  */
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 
@@ -20,6 +20,7 @@ import type { OpsRule } from '../../../shared/ops';
 import { ruleFreshness } from '../../../shared/ops-freshness';
 import type { SocialPlatformId } from '../../../shared/socialPlatforms';
 import OpsReviewBoard from './OpsReviewBoard';
+import { OpsListMore, useOpsListPage } from './OpsListTools';
 import { FocusBar, PbBadge, WorkStrip } from './OpsBits';
 import {
   formatInteger,
@@ -103,6 +104,10 @@ export default function OpsReviewPane({
   const now = new Date();
   const freshRules = rules.filter((r) => ruleFreshness(r, now).freshness !== 'stale');
   const staleRules = rules.filter((r) => ruleFreshness(r, now).freshness === 'stale');
+  // 建议列和过期清单都可能十几条长，只靠滚到页底看不到还有多少。每次露出 4 条，
+  // 底部「展开更多」按剩余数追加。resetKey 用规则 id 串：规则集一变就回第一页。
+  const freshPaged = useOpsListPage(freshRules, 4, freshRules.map((r) => r.id).join('|'));
+  const stalePaged = useOpsListPage(staleRules, 4, staleRules.map((r) => r.id).join('|'));
 
   const leadPct = view.dark.kind === 'review' ? view.dark.leadPct : null;
 
@@ -180,7 +185,7 @@ export default function OpsReviewPane({
                     {t(view.staleRules > 0 ? 'ops.advice.emptyStale' : 'ops.advice.empty')}
                   </p>
                 ) : (
-                  freshRules.map((rule) => (
+                  freshPaged.visible.map((rule) => (
                     <div
                       className="advice-item"
                       key={rule.id}
@@ -224,6 +229,7 @@ export default function OpsReviewPane({
                   ))
                 )}
               </div>
+              <OpsListMore remaining={freshPaged.remaining} onMore={freshPaged.more} />
             </div>
             {staleRules.length > 0 && (
               <div className="sheet">
@@ -235,7 +241,7 @@ export default function OpsReviewPane({
                   {t('ops.advice.staleNote', { n: staleRules.length })}
                 </p>
                 <div className="advice-list advice-list-stale">
-                  {staleRules.map((rule) => (
+                  {stalePaged.visible.map((rule) => (
                     <div className="advice-item" key={rule.id} data-basis="expired">
                       <div className="advice-top">
                         <div className="advice-meta">
@@ -259,6 +265,7 @@ export default function OpsReviewPane({
                     </div>
                   ))}
                 </div>
+                <OpsListMore remaining={stalePaged.remaining} onMore={stalePaged.more} />
               </div>
             )}
           </div>
@@ -453,9 +460,20 @@ function ReviewPoolSheet({
 }) {
   const { t, i18n } = useTranslation('chat');
   const locale = i18n.language;
-  const rows = scope ? scope.top : view.pool;
+  const allRows = scope ? scope.top : view.pool;
   const count = scope ? scope.count : view.lead.published;
   const word = viewsWord(t, scope?.platform ?? null);
+  // 表现榜原来一次画全量（30 条 = 一整屏的行）。露出 12 条 + 展开更多，与
+  // 台账列表同一页大小；切平台（resetKey）回第一页。
+  const paged = useOpsListPage(allRows, 12, scope ? scope.platform : 'all');
+  const listRef = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    el.style.scrollBehavior = 'auto';
+    el.scrollTop = 0;
+    el.style.scrollBehavior = '';
+  }, [paged.visible.length]);
 
   return (
     <div className="sheet">
@@ -472,11 +490,12 @@ function ReviewPoolSheet({
           <span className="sub-note">{word}</span>
         )}
       </div>
-      {rows.length === 0 ? (
+      {allRows.length === 0 ? (
         <p className="step-empty">{t('ops.review.pool.empty')}</p>
       ) : (
-        <ul className="row-list">
-          {rows.map((row, i) => (
+        <>
+          <ul className="row-list" ref={listRef}>
+            {paged.visible.map((row, i) => (
             <li className="rl-row review-row" key={row.reviewId}>
               <span className="rank-num">{i + 1}</span>
               <PbBadge platform={row.platform} />
@@ -507,8 +526,10 @@ function ReviewPoolSheet({
                 </button>
               </div>
             </li>
-          ))}
-        </ul>
+            ))}
+          </ul>
+          <OpsListMore remaining={paged.remaining} onMore={paged.more} />
+        </>
       )}
     </div>
   );

@@ -12,6 +12,7 @@ import {
   deriveTopicView,
   latestUnfinishedRun,
   distTotal,
+  parseWeeklyCadence,
 } from './ops-derive';
 import type { OpsRun } from './ops';
 
@@ -105,6 +106,28 @@ function rule(patch: Partial<OpsRule> & Pick<OpsRule, 'id'>): OpsRule {
     basis: 'verified',
     evidence: '',
     createdAt: '2026-11-01T09:00:00',
+    ...patch,
+  };
+}
+
+function directionRow(
+  patch: Partial<OpsDirection> & Pick<OpsDirection, 'id' | 'platform'>,
+): OpsDirection {
+  return {
+    brief: '',
+    positioning: '',
+    audience: '',
+    pillars: [],
+    goal: '',
+    cadence: '',
+    contentTypes: [],
+    status: 'draft',
+    proposal: null,
+    createdAt: '2026-11-01T09:00:00',
+    updatedAt: '2026-11-01T09:00:00',
+    finalizedAt: null,
+    lastTouchedBy: null,
+    dispatchedAt: null,
     ...patch,
   };
 }
@@ -583,6 +606,41 @@ describe('排期域派生', () => {
       kind: 'schedule',
       gapDate: null,
     });
+  });
+});
+
+describe('账号方向节奏里的每周上限', () => {
+  it('只认明确条数写法；读不出返回 null，不猜', () => {
+    expect(parseWeeklyCadence('每周 3 条，周二 / 四 / 六')).toBe(3);
+    expect(parseWeeklyCadence('每周 4 篇')).toBe(4);
+    expect(parseWeeklyCadence('一周两条')).toBe(2);
+    expect(parseWeeklyCadence('2 条/周')).toBe(2);
+    expect(parseWeeklyCadence('每周十条')).toBe(10);
+    expect(parseWeeklyCadence('有空就发')).toBeNull();
+    expect(parseWeeklyCadence('每周发')).toBeNull();
+    expect(parseWeeklyCadence('')).toBeNull();
+  });
+
+  it('排期分布按 active 方向的节奏带上限；非 active 不带', () => {
+    const s = state({
+      directions: [
+        {
+          ...directionRow({ id: 'd1', platform: 'xiaohongshu', cadence: '每周 3 条' }),
+          status: 'active',
+        },
+        {
+          ...directionRow({ id: 'd2', platform: 'douyin', cadence: '每周 2 条' }),
+          status: 'draft',
+        },
+      ],
+      assets: [
+        asset({ id: 's1', status: 'ready', platform: 'xiaohongshu', scheduledAt: '2026-11-14T08:00:00' }),
+        asset({ id: 's2', status: 'ready', platform: 'douyin', scheduledAt: '2026-11-14T09:00:00' }),
+      ],
+    });
+    const bars = deriveScheduleView(s, NOW).dist;
+    expect(bars.find((b) => b.key === 'xiaohongshu')).toMatchObject({ value: 1, limit: 3 });
+    expect(bars.find((b) => b.key === 'douyin')).toMatchObject({ value: 1, limit: null });
   });
 });
 

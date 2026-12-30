@@ -1317,7 +1317,7 @@
       "schedule": {
         "thisWeek": "本周待发",
         "pending": "待排期",
-        "emptyDays": "空缺日"
+        "emptyDays": "空档日"
       },
       "review": {
         "views": "总播放",
@@ -1417,7 +1417,8 @@
         "today": "今天",
         "subNote": "从「素材」里挑一条补上还没排的日子",
         "quotaNote": "本周已排",
-        "quotaCount": "{{n}} 条"
+        "quotaCount": "{{n}} 条",
+        "quotaCountLimit": "{{n}} / {{limit}} 条"
       },
       "review": {
         "title": "表现最好的内容",
@@ -1691,6 +1692,7 @@
       "noOutput": "这一段还没记下产出。",
       "noRunTitle": "运营轮次",
       "axisHint": "每一轮看过的热点与对标，以及这一轮产出了什么",
+      "axisHintScroll": "每一轮看过的热点与对标 · 左右滑动看更多轮",
       "axisCount": "共 {{count}} 轮",
       "ledger": {
         "topic": "看选题池",

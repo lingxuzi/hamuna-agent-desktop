@@ -77,7 +77,7 @@
   --ops-wash: color-mix(in srgb, var(--accent-warm) 26%, transparent);
   --ops-dark: var(--button-dark-bg);
   --ops-dark-text: var(--button-dark-text);
-  --ops-dark-dim: color-mix(in srgb, var(--button-dark-text) 72%, transparent);
+  --ops-dark-dim: color-mix(in srgb, var(--button-dark-text) 84%, transparent);
 
   /* 麦田语言的语义层：形状与间距写死，颜色一律从 App 主题 token 派生。
      其它 Theme（absolutely / codex / linear / sage …）各有自己的 --paper，
@@ -431,6 +431,15 @@
    27px），而设计稿 `.grid` 没有任何行模板，行高只由内容决定。这与上面
    `.ops-body` 里 `align-content: start` 的意图（「别把网格拉满」）也是同一个
    结论 —— 之前写 `1fr` 自己打了自己的脸。 */
+/* 左栏 hero 不允许横向撑破；右栏分布卡按内容高贴顶。
+   右栏卡在 `align-items` 默认 stretch 的网格里会被左栏的列表拉成同高，下面留一
+   整块空白 —— 它不是「跟左栏等高」的对称板，是独立一张小卡，`align-self: start`
+   让它停在自己的内容高度。（左列两栏的排版是 1:1 的设计稿骨架，这里只收右栏。） */
+.ops-body[data-ops-domain='topic'] .ops-c-bars,
+.ops-body[data-ops-domain='asset'] .ops-c-bars,
+.ops-body[data-ops-domain='schedule'] .ops-c-bars {
+  align-self: start;
+}
 .ops-body[data-ops-domain='topic'],
 .ops-body[data-ops-domain='asset'],
 .ops-body[data-ops-domain='schedule'] {
@@ -621,6 +630,10 @@
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
+  /* 下划线与后面的正文之间多留半字气口：390 宽下「露营装备选题 6：天幕怎么选」
+     的尾笔几乎贴着「最该先做」，两个词组读成一句。inline 元素的 padding
+     不进行高，只把水平距离推开。 */
+  padding-right: 3px;
 }
 /* 三个指标：等分栅格 + 竖分隔线。dd 在上、dt 在下（设计稿如此）—— 数字是
    主角，标签是补注。 */
@@ -791,6 +804,9 @@
   font-size: 12px;
   line-height: 1.5;
   color: var(--ink-muted);
+  /* 要点句末不许只剩一两个字孤在最后一行（「…避免互相压量。」→「量。」）。
+     pretty 会让浏览器把换行提前到上一个词组边界。 */
+  text-wrap: pretty;
 }
 /* 圆点必须是 5×5 的定死方块：只靠通用 `.ops-notes .dot`（6×6、无 flex:none）
   会被 flex 行压扁成 4.7×6 这种非方块。 */
@@ -3728,6 +3744,25 @@ a.ops-clue-linked:hover {
 .ops-clues .ops-thumb::after {
   display: none;
 }
+/* 线索副行 + 状态胶囊同一行：胶囊是这条线索的状态，就近跟着身份行走。
+   副行文字比其它列表的 small 实一档 —— 谁 / 哪来 / 想干什么 是这行的读点，
+   淡成辅助色后跟背景糊在一起。 */
+.ops-clue-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 1px;
+}
+.ops-clue-sub small {
+  margin-top: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--ink-secondary);
+}
+.ops-clue-sub .ops-clue-status {
+  flex: none;
+}
 
 /* 爆款作品页：与线索页同一形状 —— 标题与说明在页面背景上，卡片墙直接铺在画布上
    （不再套一层大白卡，消除「标题进框 + 卡中卡」）；详情各区块各自是卡。 */
@@ -3938,14 +3973,11 @@ a.ops-clue-linked:hover {
   font-size: 18px;
   font-weight: 600;
   overflow-wrap: anywhere;
-  color: var(--ink);
+  color: var(--ink-secondary);
   background: var(--ops-inset);
-  background-image: linear-gradient(135deg, color-mix(in srgb, var(--ops-accent-bg) 55%, transparent), transparent);
 }
-.ops-hit-cover-fallback[data-platform='douyin'] { background: color-mix(in srgb, var(--ops-data) 18%, var(--ops-card)); color: var(--ink); }
-.ops-hit-cover-fallback[data-platform='xiaohongshu'] { background: color-mix(in srgb, var(--accent-warm) 20%, var(--ops-card)); color: var(--ink); }
-.ops-hit-cover-fallback[data-platform='weixin-channels'] { background: color-mix(in srgb, var(--ink-secondary) 16%, var(--ops-card)); color: var(--ink); }
-.ops-hit-cover-fallback[data-platform='bilibili'] { background: color-mix(in srgb, var(--accent-sky) 20%, var(--ops-card)); color: var(--ink); }
+/* 泡底是同一块中性灰占位，不再按平台染粉 / 橙 / 蓝 —— 同面墙上缺封面的卡片
+   应该长得一样，颜色在这里不承担「是哪条」的信息（平台在卡体里）。 */
 .ops-hit-cover-fallback.small { font-size: 14px; padding: 8px; }
 .ops-hit-card-plat svg { width: 12px; height: 12px; flex: none; }
 .ops-hit-state {
@@ -7585,6 +7617,30 @@ a.ops-clue-linked:hover {
   color: var(--ink);
 }
 
+/* 1100 就把辅助入口收进「⋯」：970–1100 这一档顶栏还是单行，但五颗域胶囊 +
+   媒体中心 / 设置 + 四颗辅助入口 + 关闭一起排会顶到最后一颗（轮次卡被视口右缘
+   裁切）。阈值比换行断点（960）早一档，单行宽度里把工具区先收窄。 */
+@container (max-width: 1100px) {
+  .ops-aux-inline {
+    display: none;
+  }
+  .ops-aux-menu {
+    display: flex;
+  }
+  .ops-aux-cur {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--paper-inset, var(--ops-inset));
+    color: var(--ink-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+}
+
 @container (max-width: 960px) {
   .ops-top {
     flex-wrap: wrap;
@@ -7634,23 +7690,14 @@ a.ops-clue-linked:hover {
     padding: 0 8px;
     font-size: 12px;
   }
-  .ops-aux-inline {
+}
+
+/* ≤460：媒体中心 / 设置收进「⋯」菜单（菜单项由 OpsPanel 按同阈值实测宽度渲染），
+   顶栏只剩 品牌 + 当前视图标签 + 更多 + 关闭，四颗都有足够点击面。 */
+@container (max-width: 460px) {
+  .ops-tools .ops-tool-btn,
+  .ops-tools .ops-tool-sep {
     display: none;
-  }
-  .ops-aux-menu {
-    display: flex;
-  }
-  .ops-aux-cur {
-    display: inline-flex;
-    align-items: center;
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 6px;
-    background: var(--paper-inset, var(--ops-inset));
-    color: var(--ink-secondary);
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
   }
 }
 
@@ -7851,6 +7898,7 @@ a.ops-clue-linked:hover {
   cursor: pointer; box-shadow: var(--theme-shadow-sm);
   opacity: 0; transition: opacity 120ms ease;
 }
+.ops-runs-pane .tickets-wrap.ops-scrollable .tk-scroll { opacity: 0.6; }
 .ops-runs-pane .tickets-wrap:hover .tk-scroll,
 .ops-runs-pane .tk-scroll:focus-visible { opacity: 1; }
 .ops-runs-pane .tk-scroll.prev { left: -8px; }
@@ -7954,7 +8002,8 @@ a.ops-clue-linked:hover {
 }
 @container (max-width: 640px) {
   .ops-runs-pane .runs-axis { padding: 0 0 8px; }
-  .ops-runs-pane .axis-hint { display: none; }
+  .ops-runs-pane .axis-hd { flex-wrap: wrap; }
+  .ops-runs-pane .axis-hint { display: block; white-space: normal; }
   .ops-runs-pane .tickets { padding-right: 0; }
   .ops-runs-pane .tk { width: 252px; min-height: 84px; }
   .ops-runs-pane .tk-wire { width: 16px; }
@@ -8108,7 +8157,7 @@ a.ops-clue-linked:hover {
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--button-dark-text) 72%, transparent);
+  color: color-mix(in srgb, var(--button-dark-text) 86%, transparent);
 }
 .ops-body[data-ops-pane='domains'] .ops-next .big {
   font-size: 18px;
@@ -8119,11 +8168,11 @@ a.ops-clue-linked:hover {
 .ops-body[data-ops-pane='domains'] .ops-next .name {
   font-size: 14px;
   line-height: 1.5;
-  color: color-mix(in srgb, var(--button-dark-text) 82%, transparent);
+  color: color-mix(in srgb, var(--button-dark-text) 92%, transparent);
 }
 .ops-body[data-ops-pane='domains'] .ops-next .foot {
   font-size: 12px;
-  color: color-mix(in srgb, var(--button-dark-text) 68%, transparent);
+  color: color-mix(in srgb, var(--button-dark-text) 82%, transparent);
 }
 .ops-body[data-ops-pane='domains'] .ops-next .ops-more {
   align-self: flex-start;
@@ -8263,6 +8312,11 @@ a.ops-clue-linked:hover {
   font-size: 12px;
   color: var(--ink-muted);
 }
+/* 线索副行是这行的读点（谁 / 哪来 / 想干什么），跟着状态胶囊同一层，
+   不被上面这组笼统的 muted 拉淡。写在这组之后，按加载顺序持续生效。 */
+.ops-body[data-ops-pane='clues'] .ops-list-row .ops-clue-sub small {
+  color: var(--ink-secondary);
+}
 .ops-body[data-ops-pane='accounts'] .ops-lg,
 .ops-body[data-ops-pane='clues'] .ops-lg,
 .ops-body[data-ops-pane='hits'] .ops-lg {
@@ -8300,6 +8354,7 @@ a.ops-clue-linked:hover {
 .ops .day-hd small { font-weight: 400; color: var(--ink-muted); font-size: 12px; }
 .ops .day-item { background: var(--paper-elevated); border-radius: var(--theme-radius-sm); padding: 6px; box-shadow: 0 0 0 1px var(--line); font-size: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ops .day-item-title { font-weight: 500; color: var(--ink); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ops .day-item-seg { display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ops .day-time { font-size: 12px; color: var(--ink-muted); display: flex; align-items: center; gap: 4px; }
 .ops .day-time .ops-lg { --ops-lg-size: 20px; font-size: 12px; }
 .ops .day-col.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--paper)); }

@@ -18,7 +18,7 @@
 // 下方左侧说明纸票（看了什么 / 结论 / 卡在哪 / 要点）+ 右侧五段轨（每段产出成行，
 // 带画幅徽章和平台徽标）。
 
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Clock, ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 
@@ -105,8 +105,21 @@ export function OpsRuns({ state, now, onOpenLedger, onEdit, onStartTopic, onDele
   const { t, i18n } = useTranslation('chat');
   const [pickedId, setPickedId] = useState<string | null>(null);
   const stripRef = useRef<HTMLDivElement>(null);
-
+  // 30 轮横轴在窄面板里一屏只放得下 1–3 张，其余只能靠横滚。箭头原来只在
+  // 悬停时浮现、≤640 直接 display:none，用户看不出「后面还有」。实测溢出后
+  // 常显淡箭头并在标题旁提示可横滑。
   const views = useMemo(() => deriveRunViewList(state, now), [state, now]);
+  const runKey = views.map((v) => v.run.id).join(',');
+  const [scrollable, setScrollable] = useState(false);
+  useLayoutEffect(() => {
+    const el = stripRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => setScrollable(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [runKey]);
 
   const benchmarkName = useMemo(() => {
     const map = new Map<string, string>();
@@ -229,9 +242,11 @@ export function OpsRuns({ state, now, onOpenLedger, onEdit, onStartTopic, onDele
             {t('ops.run.title')}
             <span className="axis-count">{t('ops.run.axisCount', { count: views.length })}</span>
           </div>
-          <div className="axis-hint">{t('ops.run.axisHint')}</div>
+          <div className="axis-hint">
+            {scrollable ? t('ops.run.axisHintScroll') : t('ops.run.axisHint')}
+          </div>
         </div>
-        <div className="tickets-wrap">
+        <div className={`tickets-wrap ${scrollable ? 'ops-scrollable' : ''}`}>
           <div
             className="tickets"
             ref={stripRef}

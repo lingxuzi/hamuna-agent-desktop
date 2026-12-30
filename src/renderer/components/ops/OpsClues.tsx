@@ -193,11 +193,24 @@ export function OpsClues({ workspace, clues, assets, benchmarks, onDelete }: Ops
                     {/* 副行是这条线索的身份：谁 · 哪来的 · 想干什么。关联作品
                         另起一行 —— 混进同一句「·」串里，读的人分不清「成片」
                         是素材名还是标签。 */}
-                    <small>
-                      {[author, platformLabel(t, clue.platform), t(`ops.clue.intent.${clue.intent}`)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
+                    <span className="ops-clue-sub">
+                      <small>
+                        {[author, platformLabel(t, clue.platform), t(`ops.clue.intent.${clue.intent}`)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </small>
+                      {/* 状态胶囊贴着线索自己的身份行：放在行最右时它跟评论之间隔着一整片
+                          空白，眼睛要横跨半屏才把「这条 / 什么状态」配起来。它是这条
+                          线索的状态，不是整行的尾部操作。 */}
+                      <button
+                        type="button"
+                        className={`ops-chip ${CLUE_TONE[clue.status]} ops-clue-status`}
+                        onClick={() => void setStatus(clue, next)}
+                        title={t('ops.clue.statusNext', { status: t(`ops.clue.status.${next}`) })}
+                      >
+                        {t(`ops.clue.status.${clue.status}`)}
+                      </button>
+                    </span>
                     {/* 获客线索点得回原文（`sourceUrl`）；没有地址就只有一行文字。 */}
                     {linked &&
                       (clue.sourceUrl ? (
@@ -212,14 +225,6 @@ export function OpsClues({ workspace, clues, assets, benchmarks, onDelete }: Ops
                         <span className="ops-clue-linked muted">{linked}</span>
                       ))}
                   </span>
-                  <button
-                    type="button"
-                    className={`ops-chip ${CLUE_TONE[clue.status]} ops-clue-status`}
-                    onClick={() => void setStatus(clue, next)}
-                    title={t('ops.clue.statusNext', { status: t(`ops.clue.status.${next}`) })}
-                  >
-                    {t(`ops.clue.status.${clue.status}`)}
-                  </button>
                   <button
                     type="button"
                     className="row-edit"

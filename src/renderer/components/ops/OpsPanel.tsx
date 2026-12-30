@@ -222,7 +222,36 @@ export default function OpsPanel({
   /** 复盘页按平台筛选（点平台卡切换；`null` = 全部平台）。 */
   const [reviewPlatform, setReviewPlatform] = useState<SocialPlatformId | null>(null);
   const auxBtnRef = useRef<HTMLButtonElement>(null);
-  const auxActive = auxEntries.some(([target]) => pane === target);
+  /**
+   * ≤460 时「媒体中心 / 设置」也收进「⋯」菜单：390 宽下两颗工具按钮跟品牌、
+   * 更多、关闭挤同一行，每颗点击目标只有 ~50px，`×` 贴着「设置」经常误触。
+   * 用 ResizeObserver 实测面板宽，菜单项只在窄时才出现在 DOM 里（宽时两颗
+   * 按钮本来就平铺可见，菜单里再摆一份是重复控制）。
+   */
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (typeof width === 'number') setNarrow(width <= 460);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const narrowTools: [OpsPane, string][] = [
+    ['media', 'ops.media.title'],
+    ['settings', 'ops.settings.open'],
+  ];
+  const auxLabelKey =
+    auxEntries.find(([target]) => pane === target)?.[1] ??
+    (narrow && pane === 'media'
+      ? 'ops.media.title'
+      : narrow && pane === 'settings'
+        ? 'ops.settings.open'
+        : null);
+  const auxActive = auxLabelKey !== null;
 
   const notify = useCallback(
     (message: string) => {
@@ -447,6 +476,7 @@ export default function OpsPanel({
       className={`ops ops-pop ${unfolded ? 'ops-pop-open' : ''} ${
         loginPlatform ? 'ops-takeover-mode' : ''
       }`}
+      ref={rootRef}
     >
       <header className="ops-top">
         {/* 接管中：面板整个让给浏览器，只留一个「返回」出口。 */}
@@ -525,9 +555,7 @@ export default function OpsPanel({
                 胶囊回答「现在看哪一块」，工具区回答「面板本身怎么配」。 */}
             <div className="ops-tools">
               {auxActive && (
-                <span className="ops-aux-cur">
-                  {t(auxEntries.find(([target]) => pane === target)?.[1] ?? 'ops.aux.more')}
-                </span>
+                <span className="ops-aux-cur">{t(auxLabelKey ?? 'ops.aux.more')}</span>
               )}
               {inWizard ? (
                 <button
@@ -593,6 +621,26 @@ export default function OpsPanel({
                         className="ops-aux-pop"
                         style={{ minWidth: 140 }}
                       >
+                        {narrow &&
+                          narrowTools.map(([target, labelKey]) => {
+                            const active = pane === target;
+                            return (
+                              <button
+                                key={target}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={active}
+                                className="ops-aux-item"
+                                onClick={() => {
+                                  setAuxOpen(false);
+                                  setPane(target);
+                                }}
+                              >
+                                <Check size={14} aria-hidden="true" />
+                                {t(labelKey)}
+                              </button>
+                            );
+                          })}
                         {auxEntries.map(([target, labelKey]) => {
                           const active = pane === target;
                           return (

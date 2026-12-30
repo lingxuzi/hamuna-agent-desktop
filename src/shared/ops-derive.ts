@@ -53,6 +53,41 @@ export interface OpsDistBar {
   value: number;
   /** 0–100，占**全部**的份额。 */
   pct: number;
+  /**
+   * 本周上限（分母）。只有排期的平台分布有：来自该平台账号方向里的节奏原文
+   * （「每周 3 条」）。`null` = 方向还没定或节奏里没写条数 —— 界面只报实数，
+   * 不编一个上限出来。
+   */
+  limit?: number | null;
+}
+
+/**
+ * 从账号方向的节奏原文里读「每周几条」。
+ *
+ * `cadence` 是人 / Agent 写的自由文本（「每周 3 条，周二 / 四 / 六」），不是
+ * 结构化字段，所以只认两种明确写法：带「每……周 + N + 条」或「N 条/周」。
+ * 读不出来就返回 `null`，绝不猜 —— 猜错的上限会让读者以为「1/3 已满」。
+ */
+export function parseWeeklyCadence(text: string): number | null {
+  const CN: Record<string, number> = {
+    一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10,
+  };
+  const toNum = (raw: string): number | null => {
+    if (/^\d+$/.test(raw)) return Number(raw);
+    return CN[raw] ?? null;
+  };
+  const patterns = [
+    /(?:每周|每星期|每礼拜|一周|周)\s*([0-9]+|[一二两三四五六七八九十])\s*(?:条|篇|期|个)/,
+    /([0-9]+|[一二两三四五六七八九十])\s*(?:条|篇|期|个)\s*[/／]\s*(?:周|星期)/,
+  ];
+  for (const re of patterns) {
+    const m = text.match(re);
+    if (m) {
+      const n = toNum(m[1]);
+      if (n !== null && n > 0) return n;
+    }
+  }
+  return null;
 }
 
 export interface OpsTopicRow {
@@ -945,6 +980,14 @@ export function deriveScheduleView(state: OpsState, now: Date): OpsScheduleView 
 
   const pendingSchedule = state.assets.filter((a) => assetSlot(a) === 'pending').length;
 
+  // 每个平台的本周上限来自它 active 方向的节奏原文。没有方向的平台不设上限。
+  const limits = new Map<string, number>();
+  for (const d of state.directions) {
+    if (d.status !== 'active') continue;
+    const limit = parseWeeklyCadence(d.cadence);
+    if (limit !== null) limits.set(d.platform, limit);
+  }
+
   return {
     domain: 'schedule',
     metrics: [
@@ -961,7 +1004,7 @@ export function deriveScheduleView(state: OpsState, now: Date): OpsScheduleView 
         (a) => a.platform,
         () => 1,
       ),
-    ),
+    ).map((bar) => ({ ...bar, limit: limits.get(bar.key) ?? null })),
     dark: {
       kind: 'schedule',
       assetId: next?.asset.id ?? null,
