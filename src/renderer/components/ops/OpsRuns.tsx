@@ -63,6 +63,42 @@ export interface OpsRunsProps {
   onDeleteRun?: (run: OpsRun) => void;
 }
 
+/**
+ * 说明纸票里的一个可折叠段。宽版（容器 > 640px）由 CSS 藏掉标题、整段摊开，
+ * 窄版才收成点开式。
+ *
+ * 之前用的是原生 `<details>`：宽版把 `<summary>` 设成 `display: none` 后，
+ * 闭合的 details 照样被浏览器把内容一起藏掉 —— 整张左纸票只剩一圈空白卡。
+ * 所以要自己管开合，不能指望 `<details>`。
+ */
+function OpsFold({
+  foldKey,
+  title,
+  on,
+  onToggle,
+  children,
+}: {
+  foldKey: string;
+  title: string;
+  on: boolean;
+  onToggle: (key: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`ops-mfold${on ? ' on' : ''}`} key={foldKey}>
+      <button
+        type="button"
+        className="mfold-sum"
+        aria-pressed={on}
+        onClick={() => onToggle(foldKey)}
+      >
+        {title}
+      </button>
+      <div className="fold-body">{children}</div>
+    </div>
+  );
+}
+
 /** 这一轮走到哪一段（五段轨道用）。没产出选题 = 第 0 段都没到。 */
 function reachedIndex(reached: OpsRunStep | null): number {
   return reached ? OPS_RUN_STEPS.indexOf(reached) : -1;
@@ -110,6 +146,15 @@ export function OpsRuns({ state, now, onOpenLedger, onEdit, onStartTopic, onDele
   // 常显淡箭头并在标题旁提示可横滑。
   const views = useMemo(() => deriveRunViewList(state, now), [state, now]);
   const runKey = views.map((v) => v.run.id).join(',');
+  // 宽版整页摊开说明纸票（CSS 隐藏标题），窄版才收成点开式 —— 开合状态只给窄版用。
+  const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(() => new Set());
+  const toggoleFold = (key: string) =>
+    setOpenFolds((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   const [scrollable, setScrollable] = useState(false);
   useLayoutEffect(() => {
     const el = stripRef.current;
@@ -369,36 +414,42 @@ export function OpsRuns({ state, now, onOpenLedger, onEdit, onStartTopic, onDele
 
       <div className="runs-cols">
         <aside className="left-sheet">
-          <details className="ops-mfold" key={`${active.run.id}-src`}>
-            <summary>{`▸ ${t('ops.run.inputsTitle')}（${active.run.sources.length}）`}</summary>
-            <div className="fold-body">
-              <h4 className="sec-lab">
-                <span>{t('ops.run.inputsTitle')}</span>
-                <span>{t('ops.run.srcCount', { count: active.run.sources.length })}</span>
-              </h4>
-              {srcHtml}
-            </div>
-          </details>
+          <OpsFold
+            foldKey={`${active.run.id}-src`}
+            title={`▸ ${t('ops.run.inputsTitle')}（${active.run.sources.length}）`}
+            on={openFolds.has(`${active.run.id}-src`)}
+            onToggle={toggoleFold}
+          >
+            <h4 className="sec-lab">
+              <span>{t('ops.run.inputsTitle')}</span>
+              <span>{t('ops.run.srcCount', { count: active.run.sources.length })}</span>
+            </h4>
+            {srcHtml}
+          </OpsFold>
 
-          <details className="ops-mfold" key={`${active.run.id}-concl`}>
-            <summary>{`▸ ${t('ops.run.conclusion')}`}</summary>
-            <div className="fold-body">
-              <h4 className="sec-lab">
-                <span>{t('ops.run.conclusion')}</span>
-              </h4>
-              {conclHtml}
-            </div>
-          </details>
+          <OpsFold
+            foldKey={`${active.run.id}-concl`}
+            title={`▸ ${t('ops.run.conclusion')}`}
+            on={openFolds.has(`${active.run.id}-concl`)}
+            onToggle={toggoleFold}
+          >
+            <h4 className="sec-lab">
+              <span>{t('ops.run.conclusion')}</span>
+            </h4>
+            {conclHtml}
+          </OpsFold>
 
-          <details className="ops-mfold" key={`${active.run.id}-notes`}>
-            <summary>{`▸ ${notesLabel}`}</summary>
-            <div className="fold-body">
-              <h4 className="sec-lab">
-                <span>{notesLabel}</span>
-              </h4>
-              {notesHtml}
-            </div>
-          </details>
+          <OpsFold
+            foldKey={`${active.run.id}-notes`}
+            title={`▸ ${notesLabel}`}
+            on={openFolds.has(`${active.run.id}-notes`)}
+            onToggle={toggoleFold}
+          >
+            <h4 className="sec-lab">
+              <span>{notesLabel}</span>
+            </h4>
+            {notesHtml}
+          </OpsFold>
 
           {active.run.blockedOn && (
             <div className="blocked-card">

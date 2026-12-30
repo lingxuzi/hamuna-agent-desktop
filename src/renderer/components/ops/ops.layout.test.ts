@@ -85,6 +85,28 @@ describe('ops.css — 轨道可缩', () => {
   }
 });
 
+describe('ops.css — 轮次左纸票的开合段', () => {
+  // 2026-12 实战：左纸票的三个「看了什么 / 这一轮的结论 / 要点」用了原生 <details>，
+  // 宽版把 <summary> 设成 display:none 想整段摊开 —— 但闭合的 details 由浏览器
+  // 把内容整块藏掉（不看子元素算出来的 display），左列就只剩一张空白卡。
+  // 现在开合由 .on class 自己管。两条断言锁成因：不许再有 summary 选择器，
+  // 也不许把段退回原生 details。
+  it('宽版藏的是 .mfold-sum 按钮，不是原生 summary', () => {
+    expect(/\.ops-mfold\s*>\s*summary\b/.test(css)).toBe(false);
+    expect(/\.ops-runs-pane \.ops-mfold > \.mfold-sum \{ display: none; \}/.test(css)).toBe(true);
+  });
+
+  it('OpsRuns.tsx 不再用原生 details 做可折叠段', () => {
+    const src = readFileSync(
+      join(process.cwd(), 'src/renderer/components/ops/OpsRuns.tsx'),
+      'utf8',
+    )
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
+    expect(/<\/?details\b/.test(src)).toBe(false);
+  });
+});
+
 describe('ops.css — 注释闭合', () => {
   // 2026-12 实战：`.ops-acc-b` 前遗留了一句没写 `*/` 的注释，CSS 注释不嵌套，
   // 它一路吞到下一段注释的 `*/` 才闭合 —— `.ops-acc-b` 的 display:flex 整条
