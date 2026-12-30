@@ -11,13 +11,20 @@
 // 「值得跟进」是人的判断，Agent 不替人标 —— 它连自己采到的线索是不是需求都
 // 还不知道。获客线索离开 `new` 之后也不再按时间清 —— 人已经判过了。
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
 
 import type { OpsAsset, OpsBenchmark, OpsClue, OpsClueStatus } from '../../../shared/ops';
 import { platformLabel } from './opsFormat';
 import { opsErrorMessage, opsUpsert } from './opsWrite';
+import {
+  OPS_LIST_PAGE,
+  OpsListMore,
+  OpsListTools,
+  opsListMatches,
+  useOpsListPage,
+} from './OpsListTools';
 import { useToastOptional } from '@/components/Toast';
 import { ExternalLink } from '@/components/ExternalLink';
 import { ExternalLink as ExternalLinkIcon } from 'lucide-react';
@@ -74,6 +81,30 @@ export function OpsClues({ workspace, clues, assets, benchmarks, onDelete }: Ops
     [clues],
   );
 
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | OpsClueStatus>('all');
+  const statusCounts = useMemo(
+    () => ({
+      new: clues.filter((c) => c.status === 'new').length,
+      qualified: clues.filter((c) => c.status === 'qualified').length,
+      archived: clues.filter((c) => c.status === 'archived').length,
+    }),
+    [clues],
+  );
+  const filtered = useMemo(
+    () =>
+      clues.filter((clue) => {
+        if (statusFilter !== 'all' && clue.status !== statusFilter) return false;
+        return opsListMatches(`${clue.authorName} ${clue.content}`, query);
+      }),
+    [clues, statusFilter, query],
+  );
+  const paged = useOpsListPage(
+    filtered,
+    OPS_LIST_PAGE,
+    `${query}|${statusFilter}`,
+  );
+
   const setStatus = useCallback(
     async (clue: OpsClue, status: OpsClueStatus) => {
       try {
@@ -94,11 +125,39 @@ export function OpsClues({ workspace, clues, assets, benchmarks, onDelete }: Ops
       </div>
       <p className="ops-acc-scope">{t('ops.clue.scopeHint')}</p>
 
+      {clues.length > 0 && (
+        <OpsListTools
+          query={query}
+          onQuery={setQuery}
+          searchPlaceholder={t('ops.clue.searchPlaceholder')}
+          filters={[
+            { key: 'all', label: t('ops.list.all'), count: clues.length },
+            { key: 'new', label: t('ops.clue.status.new'), count: statusCounts.new },
+            {
+              key: 'qualified',
+              label: t('ops.clue.status.qualified'),
+              count: statusCounts.qualified,
+            },
+            {
+              key: 'archived',
+              label: t('ops.clue.status.archived'),
+              count: statusCounts.archived,
+            },
+          ]}
+          activeFilter={statusFilter}
+          onFilter={setStatusFilter}
+          filterLabel={t('ops.list.filterLabel')}
+          shown={paged.visible.length}
+          total={clues.length}
+        />
+      )}
       {clues.length === 0 ? (
         <p className="ops-empty">{t('ops.clue.empty')}</p>
+      ) : filtered.length === 0 ? (
+        <p className="ops-empty">{t('ops.list.noMatch')}</p>
       ) : (
         <ol className="ops-list ops-clues">
-          {clues.map((clue) => {
+          {paged.visible.map((clue) => {
             const next = NEXT_STATUS[clue.status];
             const author = clue.authorName.trim() || t('ops.clue.noAuthor');
             // 两行两件事：第一行是评论本身，第二行是它从哪来。
@@ -175,6 +234,9 @@ export function OpsClues({ workspace, clues, assets, benchmarks, onDelete }: Ops
             );
           })}
         </ol>
+      )}
+      {clues.length > 0 && (
+        <OpsListMore remaining={paged.remaining} onMore={paged.more} />
       )}
     </section>
   );

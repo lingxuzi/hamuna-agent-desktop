@@ -549,6 +549,41 @@ describe('排期域派生', () => {
     expect(saturday?.assets.map((a) => a.id)).toEqual(['a4']);
     expect(view.pool.find((d) => d.date === '2026-11-09')?.empty).toBe(true);
   });
+
+  it('暗卡补档日跳过已过去的空日，指向今天及以后第一个空日', () => {
+    // 本周一（11-09）就空着，但今天已是周五（11-13）：暗卡按钮不能写
+    // 「补 11/09 的空档」——那天已经过去了。
+    expect(view.dark).toMatchObject({
+      kind: 'schedule',
+      gapDate: '2026-11-13',
+    });
+  });
+
+  it('空日全在过去时不出补档 CTA', () => {
+    // 周日 11-15 当天只有这一天有排期，之前的空日都已经过去。
+    const sunday = new Date(2026, 10, 15, 10, 0, 0);
+    const s = state({
+      assets: [
+        asset({
+          id: 'a1',
+          status: 'ready',
+          scheduledAt: '2026-11-15T08:00:00',
+        }),
+      ],
+    });
+    expect(deriveScheduleView(s, sunday).dark).toMatchObject({
+      kind: 'schedule',
+      gapDate: null,
+    });
+  });
+
+  it('空台账不催补档', () => {
+    const now = new Date(2026, 10, 13, 10, 0, 0);
+    expect(deriveScheduleView(state(), now).dark).toMatchObject({
+      kind: 'schedule',
+      gapDate: null,
+    });
+  });
 });
 
 describe('复盘域派生', () => {

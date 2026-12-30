@@ -1,7 +1,10 @@
 import { Pencil } from 'lucide-react';
 import { RatioChip } from './OpsBits';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OPS_LIST_PAGE, OpsListMore, OpsListTools, opsListMatches, useOpsListPage } from './OpsListTools';
 
+import { pickTargetGapDate } from '../../../shared/ops-derive';
 import type {
   OpsAssetRow,
   OpsAssetView,
@@ -9,7 +12,9 @@ import type {
   OpsReviewPlatform,
   OpsReviewRow,
   OpsReviewView,
+  OpsScheduleDay,
   OpsScheduleView,
+  OpsTopicRow,
   OpsTopicView,
 } from '../../../shared/ops-derive';
 import {
@@ -256,8 +261,49 @@ export function OpsPoolCard({
 }) {
   const { t, i18n } = useTranslation('chat');
   const head = `ops.pool.${view.domain}`;
-  const rows =
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const searchable = view.domain === 'topic' || view.domain === 'asset';
+  const allRows =
     view.domain === 'review' && reviewScope ? reviewScope.top : view.pool;
+  // 搜索 + 状态筛选只给台账列表（选题 / 素材）；复盘是榜前 5、排期是日历，不筛。
+  let matched: ReadonlyArray<
+    OpsTopicRow | OpsAssetRow | OpsScheduleDay | OpsReviewRow
+  > = allRows;
+  if (view.domain === 'topic') {
+    matched = view.pool.filter(
+      (r) =>
+        (statusFilter === 'all' || r.status === statusFilter) &&
+        opsListMatches(`${r.title} ${r.sub}`, query),
+    );
+  } else if (view.domain === 'asset') {
+    matched = view.pool.filter(
+      (r) =>
+        (statusFilter === 'all' || r.state === statusFilter) &&
+        opsListMatches(r.title, query),
+    );
+  }
+  const paged = useOpsListPage(
+    matched,
+    OPS_LIST_PAGE,
+    `${query}|${statusFilter}`,
+  );
+  const rows = searchable ? paged.visible : allRows;
+  const filters =
+    view.domain === 'topic'
+      ? [
+          { key: 'all', label: t('ops.list.all') },
+          { key: 'idea', label: t('ops.topic.status.idea') },
+          { key: 'planned', label: t('ops.topic.status.planned') },
+        ]
+      : view.domain === 'asset'
+        ? [
+            { key: 'all', label: t('ops.list.all') },
+            { key: 'due', label: t('ops.row.due') },
+            { key: 'unscheduled', label: t('ops.row.waiting') },
+            { key: 'scheduled', label: t('ops.row.scheduled') },
+          ]
+        : undefined;
   const title =
     view.domain === 'review' && reviewScope ? (
       <>
@@ -294,11 +340,28 @@ export function OpsPoolCard({
       }
       className={`ops-c-top ${className ?? ''}`}
     >
+      {searchable && allRows.length > 0 && (
+        <OpsListTools
+          query={query}
+          onQuery={setQuery}
+          searchPlaceholder={t(`ops.list.search.${view.domain}`)}
+          filters={filters}
+          activeFilter={statusFilter}
+          onFilter={setStatusFilter}
+          filterLabel={t('ops.list.filterLabel')}
+          shown={rows.length}
+          total={allRows.length}
+        />
+      )}
       {rows.length === 0 ? (
-        <p className="ops-empty">{t(`${head}.empty`)}</p>
+        <p className="ops-empty">
+          {searchable && allRows.length > 0
+            ? t('ops.list.noMatch')
+            : t(`${head}.empty`)}
+        </p>
       ) : (
         <ol className="ops-list">
-          {renderRows(view, t, i18n.language, {
+          {renderRows(view, rows, t, i18n.language, {
             onEditTopic,
             onEditAsset,
             onStartTopic,
@@ -307,12 +370,16 @@ export function OpsPoolCard({
           })}
         </ol>
       )}
+      {searchable && (
+        <OpsListMore remaining={paged.remaining} onMore={paged.more} />
+      )}
     </OpsCard>
   );
 }
 
 function renderRows(
   view: OpsTopicView | OpsAssetView | OpsScheduleView | OpsReviewView,
+  rows: ReadonlyArray<OpsTopicRow | OpsAssetRow | OpsScheduleDay | OpsReviewRow>,
   t: (key: string, options?: Record<string, unknown>) => string,
   locale: string,
   handlers: {
@@ -325,7 +392,7 @@ function renderRows(
 ): React.ReactNode[] {
   switch (view.domain) {
     case 'topic':
-      return view.pool.map((row) => (
+      return (rows as OpsTopicView['pool']).map((row) => (
         <li key={row.id}>
           <RowShell onEdit={handlers.onEditTopic ? () => handlers.onEditTopic?.(row.id) : undefined}>
             <RatioChip aspect={row.formAspect} form={row.form} />
@@ -373,7 +440,7 @@ function renderRows(
         </li>
       ));
     case 'asset':
-      return view.pool.map((row) => {
+      return (rows as OpsAssetView['pool']).map((row) => {
         const sub = assetRowSub(row, t);
         return (
           <li key={row.id}>
@@ -404,14 +471,14 @@ function renderRows(
       const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
         d.getDate(),
       ).padStart(2, '0')}`;
-      const targetGap =
-        view.pool.find((day) => day.empty && day.date >= todayKey) ??
-        view.pool.find((day) => day.empty);
+      // 与暗卡 CTA（`deriveScheduleView.gapDate`）同一规则：今天及以后第一个空日。
+      const targetGap = pickTargetGapDate(view.pool, todayKey);
       const cols = view.pool.map((day) => {
         const items = day.assets;
         const isToday = day.date === todayKey;
         const isPast = day.date < todayKey;
-        const isTarget = targetGap !== undefined && day.empty && day.date === targetGap.date;
+        const isTarget =
+          targetGap !== null && day.empty && day.date === targetGap;
         const cls = [
           'day-col',
           items.length === 0 ? 'gap' : '',

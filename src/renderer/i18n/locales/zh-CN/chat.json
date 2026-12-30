@@ -1444,6 +1444,7 @@
       "start": "开工",
       "directionPending": "修订：{{reason}}",
       "due": "该收尾",
+      "scheduled": "已排期",
       "scheduledOn": "已排 {{date}}",
       "waiting": "待排期",
       "idleWaiting": "做完 {{days}} 天还没排",
@@ -1498,7 +1499,7 @@
     },
     "dark": {
       "emptyWhen": "暂无",
-      "emptyName": "这一域还没有可看的内容",
+      "emptyName": "还没有可看的内容",
       "idleDays": "已滞留 {{days}} 天",
       "expand": "展开全文",
       "collapse": "收起",
@@ -1509,7 +1510,8 @@
         "top": "最该收尾"
       },
       "schedule": {
-        "top": "下一条"
+        "top": "下一条",
+        "emptyName": "本周还没有排好的内容"
       },
       "review": {
         "top": "领跑优势",
@@ -1736,7 +1738,8 @@
         "new": "刚采到",
         "qualified": "值得跟进",
         "archived": "已归档"
-      }
+      },
+      "searchPlaceholder": "搜评论或作者"
     },
     "hit": {
       "open": "爆款",
@@ -1788,7 +1791,11 @@
       "colVoice": "口播 / 台词",
       "voiceoverTitle": "完整口播稿",
       "moreAnalysis": "总体拆解与文案分析",
-      "analyzePrompt": "请按 ops-benchmark-analysis skill「用户在爆款详情点「让 AI 拆解 / 重新拆解」时」拆解这一条爆款，不要新开 run、不要生成选题：hitId={{id}}，platform={{platform}}，benchmarkId={{benchmarkId}}，workUrl={{workUrl}}，标题「{{title}}」。图文回写 content-type=image_text、cover-url、image 和图文四块（--cover-design-file / --page-design-file / --text-content-file / --why-it-works-file）；视频下载原片用 video-storyboard 跑 analyze → 核对切点 → storyboard.csv → validate 0 error，把全量镜头逐行用 --shot 回写，并用 --voiceover-file 回写完整口播稿（无烧录字幕用 hamuna media transcribe 并注明未校对），同时写 --content-type video 和 --cover-url。拆完回读确认字段已落库，并删除 hamuna_files/temp/benchv/ 下的原片/帧/原图。"
+      "analyzePrompt": "请按 ops-benchmark-analysis skill「用户在爆款详情点「让 AI 拆解 / 重新拆解」时」拆解这一条爆款，不要新开 run、不要生成选题：hitId={{id}}，platform={{platform}}，benchmarkId={{benchmarkId}}，workUrl={{workUrl}}，标题「{{title}}」。图文回写 content-type=image_text、cover-url、image 和图文四块（--cover-design-file / --page-design-file / --text-content-file / --why-it-works-file）；视频下载原片用 video-storyboard 跑 analyze → 核对切点 → storyboard.csv → validate 0 error，把全量镜头逐行用 --shot 回写，并用 --voiceover-file 回写完整口播稿（无烧录字幕用 hamuna media transcribe 并注明未校对），同时写 --content-type video 和 --cover-url。拆完回读确认字段已落库，并删除 hamuna_files/temp/benchv/ 下的原片/帧/原图。",
+      "searchPlaceholder": "搜标题或账号",
+      "sortLatest": "最新发布",
+      "sortLikes": "点赞最多",
+      "sortLabel": "排序"
     },
     "material": {
       "open": "物料库",
@@ -1963,7 +1970,7 @@
       "connectCta": "连接平台",
       "emptyTitle": "还没有生成记录",
       "emptyDesc": "连接已就绪。等 Agent 生成第一个作品，这里会自动出现最近作品和产出统计。",
-      "readFailed": "读取平台数据失败：{{reason}}",
+      "readFailed": "读取平台数据失败，请稍后重试。",
       "progress": "{{value}}%",
       "waiting": "等待中",
       "legendLow": "少",
@@ -1986,7 +1993,8 @@
         "failed": "失败",
         "canceled": "已取消",
         "expired": "已超时"
-      }
+      },
+      "retry": "重试"
     },
     "settings": {
       "open": "设置",
@@ -2085,6 +2093,23 @@
       },
       "advice": {
         "written": "已写进规则"
+      }
+    },
+    "list": {
+      "all": "全部",
+      "filterLabel": "按状态筛选",
+      "count": "显示 {{shown}} / {{total}} 条",
+      "noMatch": "没有符合条件的条目。",
+      "more": "再看 {{count}} 条",
+      "search": {
+        "topic": "搜选题标题或内容",
+        "asset": "搜素材标题"
+      }
+    },
+    "topic": {
+      "status": {
+        "idea": "未开工",
+        "planned": "开工中"
       }
     }
   }

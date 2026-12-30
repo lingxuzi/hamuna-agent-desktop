@@ -112,6 +112,17 @@ export interface OpsScheduleDay {
   empty: boolean;
 }
 
+/**
+ * 本周「该补的那个空档日」：今天及以后第一个空日；没有就 `null`。
+ *
+ * 不能退回去取更早的空日 —— 暗卡按钮写「补 12/28 的空档」，12/28 早已过去，
+ * 点进去新建一条也排不到那天（改排今天，按钮文字就成了假话）。
+ * 日历高亮（OpsCards）与暗卡 CTA（deriveScheduleView）共用本规则。
+ */
+export function pickTargetGapDate(days: readonly OpsScheduleDay[], todayKey: string): string | null {
+  return days.find((day) => day.empty && day.date >= todayKey)?.date ?? null;
+}
+
 export interface OpsReviewRow {
   reviewId: string;
   assetId: string;
@@ -163,7 +174,7 @@ export type OpsDarkCard =
       title: string | null;
       platform: SocialPlatformId | null;
       at: string | null;
-      /** 本周第一个空档日（`YYYY-MM-DD`）。有值 = 焦点卡的按钮是「补这天的空档」。 */
+      /** 本周今天及以后第一个空档日（`YYYY-MM-DD`），规则见 `pickTargetGapDate`。有值 = 焦点卡的按钮是「补这天的空档」；`null` = 不出补档按钮。 */
       gapDate: string | null;
     }
   | {
@@ -957,7 +968,8 @@ export function deriveScheduleView(state: OpsState, now: Date): OpsScheduleView 
       title: next?.asset.title ?? null,
       platform: next?.asset.platform ?? null,
       at: next?.asset.scheduledAt ?? null,
-      gapDate: days.find((d) => d.empty)?.date ?? null,
+      // 空台账（一条素材都没有）不催补档：整个日历都是空的，「补某一天」没有意义。
+      gapDate: state.assets.length === 0 ? null : pickTargetGapDate(days, localDateKey(now)),
     },
   };
 }

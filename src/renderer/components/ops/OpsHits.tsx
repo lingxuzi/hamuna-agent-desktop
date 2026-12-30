@@ -29,6 +29,13 @@ import type { SocialPlatformId } from '../../../shared/socialPlatforms';
 import { SOCIAL_PLATFORMS } from '../../../shared/socialPlatforms';
 import { platformLabel } from './opsFormat';
 import { openExternal } from '@/utils/openExternal';
+import {
+  OPS_LIST_PAGE,
+  OpsListMore,
+  OpsListTools,
+  opsListMatches,
+  useOpsListPage,
+} from './OpsListTools';
 
 export interface OpsHitsProps {
   /** 台账里的全部爆款作品。 */
@@ -105,6 +112,8 @@ export function OpsHits({ hits, benchmarks, onDelete, onAnalyze }: OpsHitsProps)
   const locale = i18n.language;
 
   const [platform, setPlatform] = useState<'all' | SocialPlatformId>('all');
+  const [sortBy, setSortBy] = useState<'latest' | 'likes'>('latest');
+  const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [brokenCovers, setBrokenCovers] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -136,9 +145,22 @@ export function OpsHits({ hits, benchmarks, onDelete, onAnalyze }: OpsHitsProps)
   );
 
   const filtered = useMemo(() => {
-    const list = activePlatform === 'all' ? hits : hits.filter((h) => h.platform === activePlatform);
-    return [...list].sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
-  }, [hits, activePlatform]);
+    const list = hits.filter(
+      (h) =>
+        (activePlatform === 'all' || h.platform === activePlatform) &&
+        opsListMatches(`${h.title} ${benchmarkName.get(h.benchmarkId) ?? ''}`, query),
+    );
+    return [...list].sort((a, b) =>
+      sortBy === 'likes'
+        ? (b.likes ?? -1) - (a.likes ?? -1)
+        : (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0),
+    );
+  }, [hits, activePlatform, sortBy, query, benchmarkName]);
+  const paged = useOpsListPage(
+    filtered,
+    OPS_LIST_PAGE,
+    `${activePlatform}|${sortBy}|${query}`,
+  );
 
   if (selected) {
     const kind = resolvedKind(selected);
@@ -395,8 +417,26 @@ export function OpsHits({ hits, benchmarks, onDelete, onAnalyze }: OpsHitsProps)
             ))}
           </div>
 
+          <OpsListTools
+            query={query}
+            onQuery={setQuery}
+            searchPlaceholder={t('ops.hit.searchPlaceholder')}
+            filters={[
+              { key: 'latest', label: t('ops.hit.sortLatest') },
+              { key: 'likes', label: t('ops.hit.sortLikes') },
+            ]}
+            activeFilter={sortBy}
+            onFilter={setSortBy}
+            filterLabel={t('ops.hit.sortLabel')}
+            shown={paged.visible.length}
+            total={filtered.length}
+          />
+
+          {filtered.length === 0 ? (
+            <p className="ops-empty">{t('ops.list.noMatch')}</p>
+          ) : (
           <div className="ops-hit-wall">
-            {filtered.map((hit) => {
+            {paged.visible.map((hit) => {
               const kind = resolvedKind(hit);
               const ready = hasBreakdown(hit, kind);
               return (
@@ -484,6 +524,8 @@ export function OpsHits({ hits, benchmarks, onDelete, onAnalyze }: OpsHitsProps)
               );
             })}
           </div>
+          )}
+          <OpsListMore remaining={paged.remaining} onMore={paged.more} />
         </>
       )}
     </section>

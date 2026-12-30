@@ -1444,6 +1444,7 @@
       "start": "Start",
       "directionPending": "Revision: {{reason}}",
       "due": "Wrap up",
+      "scheduled": "Scheduled",
       "scheduledOn": "Scheduled {{date}}",
       "waiting": "Unscheduled",
       "idleWaiting": "Done {{days}}d ago, unscheduled",
@@ -1498,7 +1499,7 @@
     },
     "dark": {
       "emptyWhen": "—",
-      "emptyName": "Nothing to show in this domain yet",
+      "emptyName": "Nothing to show here yet",
       "idleDays": "idle {{days}}d",
       "expand": "Show full text",
       "collapse": "Show less",
@@ -1509,7 +1510,8 @@
         "top": "Most stalled"
       },
       "schedule": {
-        "top": "Next up"
+        "top": "Next up",
+        "emptyName": "Nothing scheduled this week yet"
       },
       "review": {
         "top": "Lead",
@@ -1736,7 +1738,8 @@
         "new": "New",
         "qualified": "Worth following up",
         "archived": "Archived"
-      }
+      },
+      "searchPlaceholder": "Search comment or author"
     },
     "hit": {
       "open": "Viral",
@@ -1788,7 +1791,11 @@
       "colVoice": "Voiceover / line",
       "voiceoverTitle": "Full voiceover script",
       "moreAnalysis": "Overall breakdown & copy analysis",
-      "analyzePrompt": "Follow ops-benchmark-analysis SKILL.md section 「用户在爆款详情点「让 AI 拆解 / 重新拆解」时」 to analyze this single hit. Do NOT create a new run or new topics: hitId={{id}}, platform={{platform}}, benchmarkId={{benchmarkId}}, workUrl={{workUrl}}, title \"{{title}}\". For image_text write back content-type=image_text, cover-url, images and the four breakdown files. For video download the original video, run video-storyboard analyze -> verify cuts -> storyboard.csv -> validate (0 errors), write ALL shots via repeated --shot JSON, and write --voiceover-file (prefer burned-in subtitles, else hamuna media transcribe marked unverified), plus --content-type video and --cover-url. Verify via ops list hit afterwards, and delete downloaded originals/frames/images under hamuna_files/temp/benchv/."
+      "analyzePrompt": "Follow ops-benchmark-analysis SKILL.md section 「用户在爆款详情点「让 AI 拆解 / 重新拆解」时」 to analyze this single hit. Do NOT create a new run or new topics: hitId={{id}}, platform={{platform}}, benchmarkId={{benchmarkId}}, workUrl={{workUrl}}, title \"{{title}}\". For image_text write back content-type=image_text, cover-url, images and the four breakdown files. For video download the original video, run video-storyboard analyze -> verify cuts -> storyboard.csv -> validate (0 errors), write ALL shots via repeated --shot JSON, and write --voiceover-file (prefer burned-in subtitles, else hamuna media transcribe marked unverified), plus --content-type video and --cover-url. Verify via ops list hit afterwards, and delete downloaded originals/frames/images under hamuna_files/temp/benchv/.",
+      "searchPlaceholder": "Search title or account",
+      "sortLatest": "Newest",
+      "sortLikes": "Most liked",
+      "sortLabel": "Sort"
     },
     "material": {
       "open": "Materials",
@@ -1963,7 +1970,7 @@
       "connectCta": "Connect",
       "emptyTitle": "No generation history yet",
       "emptyDesc": "You're connected. Your first generated work will show up here automatically, along with output stats.",
-      "readFailed": "Could not read platform data: {{reason}}",
+      "readFailed": "Could not read platform data. Please try again.",
       "progress": "{{value}}%",
       "waiting": "Waiting",
       "legendLow": "Less",
@@ -1986,7 +1993,8 @@
         "failed": "Failed",
         "canceled": "Canceled",
         "expired": "Expired"
-      }
+      },
+      "retry": "Retry"
     },
     "settings": {
       "open": "Settings",
@@ -2085,6 +2093,23 @@
       },
       "advice": {
         "written": "Written into rules"
+      }
+    },
+    "list": {
+      "all": "All",
+      "filterLabel": "Filter by status",
+      "count": "Showing {{shown}} of {{total}}",
+      "noMatch": "Nothing matches these filters.",
+      "more": "Show {{count}} more",
+      "search": {
+        "topic": "Search topic title or note",
+        "asset": "Search asset title"
+      }
+    },
+    "topic": {
+      "status": {
+        "idea": "Not started",
+        "planned": "In progress"
       }
     }
   }

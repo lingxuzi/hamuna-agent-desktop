@@ -235,6 +235,24 @@ describe('OpsMediaCenter', () => {
 
     await waitFor(() => expect(screen.getByText(/读取平台数据失败/)).toBeInTheDocument());
     expect(screen.getByText('1,234')).toBeInTheDocument();
+    // 内部错误原文（HTTP 码 / 网关名）不出给用户；给的是人话 + 重试入口。
+    expect(document.body.textContent).not.toContain('HTTP 502');
+    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+  });
+
+  it('does not label a failed task as 等待中', async () => {
+    route(CONNECTED, {
+      tasks: {
+        success: true,
+        data: [
+          { id: 6, taskRef: '6', kind: 'video', modelId: 'agens-video', status: 'failed', progress: null, credits: 60, createdAt: '2026-11-29T10:30:00Z' },
+        ],
+      },
+    });
+    render(<OpsMediaCenter />);
+
+    expect(await screen.findByText('失败')).toBeInTheDocument();
+    expect(screen.queryByText('等待中')).not.toBeInTheDocument();
   });
 
   // 余额是决定「能不能生成」的那个数字，必须一眼可见，且能直接去充值。

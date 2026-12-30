@@ -1470,7 +1470,7 @@ function darkParts(
     // 空卡不写「暂无」：上面那个脉动圆点配一句「暂无」，像在等一个会出现的值。
     when: '',
     big: '—',
-    name: t('ops.dark.emptyName'),
+    name: dark.kind === 'schedule' ? t('ops.dark.schedule.emptyName') : t('ops.dark.emptyName'),
     foot: '',
   };
 

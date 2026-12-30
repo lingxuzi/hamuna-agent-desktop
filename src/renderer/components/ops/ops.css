@@ -437,18 +437,23 @@
   grid-template-areas:
     'hero dark'
     'pool dist';
-  grid-template-rows: auto auto;
+  /* 第一行（hero + 暗卡）用 `max-content` 而不是 `auto`：`.ops-body` 是定高
+     滚动容器，内容比视口高时没有剩余空间给 auto 轨道增长，轨道停在 base size
+     （左卡 hero 只有 60px 高）→ 右卡 `.ops-next` 被 stretch 到 60px，多出的
+     内容（提议标题 / 补档按钮 / 时间）全部被裁掉（方向页 1440 实测 146 → 60）。
+     max-content 取两张卡的自然高度较高者，暗卡多高行就多高。 */
+  grid-template-rows: max-content auto;
 }
 /* 复盘域：三行 —— 结论（Hero / 领跑优势）、图表 + 建议、榜单 + 分布。
    图表与建议同行等高（两者要下沿齐平，折线才跟着建议卡长高）。
-   三行都是 `auto`：理由同上一节，`1fr` 会把视口余高灌进最后一行。 */
+   首行同上一节用 `max-content`；其余是 `auto`：`1fr` 会把视口余高灌进最后一行。 */
 .ops-body[data-ops-domain='review'] {
   grid-template-areas:
     'hero dark'
     'board board'
     'chart adv'
     'pool dist';
-  grid-template-rows: auto auto auto auto;
+  grid-template-rows: max-content auto auto auto;
 }
 /* 方向域：「账号方向」与「定稿进度」并列一行，「对标账号」通栏收尾 ——
    设计稿就是这个形状。定稿进度每行摆平台名 / 状态 / 谁 / 时间四栏，右栏
@@ -460,8 +465,9 @@
     'hero dark'
     'pool dist'
     'bench bench';
-  /* 中间行也必须是 `auto`：`1fr` 会把视口余高灌进这一行，卡片被纵向撑开。 */
-  grid-template-rows: auto auto auto;
+  /* 首行 `max-content`（理由同 topic/asset/schedule）；中间行也必须是 `auto`：
+     `1fr` 会把视口余高灌进这一行，卡片被纵向撑开。 */
+  grid-template-rows: max-content auto auto;
 }
 /* 账号 / 线索 / 物料库 / 媒体中心 / 设置是单栏全宽，不参与 bento。
    **不 stretch**：设计稿里这些页的卡是 `.body` 里的普通块，按内容长
@@ -2074,15 +2080,11 @@
 .ops-next {
   /* 列向弹性盒：卡片被同行垫高时，脚注靠 margin-top:auto 沉底。 */
   position: relative;
-  /* 光斑用 clip-path 裁，不用 overflow:hidden。overflow:hidden 会让卡片变成
-     scroll container，它在块轴的 min-content 贡献塌成 0（只剩 padding），于是
-     `auto` 网格行只按左边的 hero 定高，卡片比 hero 高时内容被压扁（方向页
-     焦点卡 197 → 193，按钮 32 → 30.5）。clip-path 同样裁圆角，但不改变
-     min-content 贡献。 */
+  /* 光斑与圆角全交给 clip-path 裁：overflow: clip 在 grid `auto` 行 + flex 子内容
+     下仍会把卡的 min-content 贡献钳成 0，方向页同一行的左卡（60px 高）定死行高，
+     右卡被裁成只剩一行平台名（1440 实测 scrollHeight 146 / clientHeight 60）。
+     clip-path 不参与布局，裁得掉光斑又不改变贡献。 */
   clip-path: inset(0 round var(--theme-radius-lg));
-  /* 装饰光斑 right:-60px 会把 .ops-body 的可滚动宽度撑出 40px；overflow:clip
-     裁掉它且不像 hidden 那样创建 scroll container，保留子项 min-content 贡献。 */
-  overflow: clip;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -5744,6 +5746,8 @@ a.ops-clue-linked:hover {
 }
 .ops-media-intro .ops-acts {
   margin-top: 10px;
+  /* `.ops-acts` 的 margin-left:auto 在 grid 居中容器里会把按钮推出中线。 */
+  margin-left: 0;
 }
 
 /* 账本带：余额 + 四格统计 + 刷新。 */
@@ -5880,6 +5884,10 @@ a.ops-clue-linked:hover {
 }
 .ops-media-error {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   margin: 0;
   font-size: 12px;
   line-height: 1.5;
@@ -6005,16 +6013,19 @@ a.ops-clue-linked:hover {
   line-height: 1.4;
   color: var(--ink);
 }
-.ops-media-seg {
+/* 分段控件（媒体中心作品类型 / 台账列表筛选 / 爆款排序共用）。 */
+.ops-seg {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
   padding: 2px;
   border-radius: 999px;
   background: var(--paper-inset);
 }
-.ops-media-seg button {
+.ops-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   height: 24px;
   padding: 0 10px;
   border: 0;
@@ -6031,12 +6042,76 @@ a.ops-clue-linked:hover {
     background var(--ops-dur) var(--ops-ease),
     color var(--ops-dur) var(--ops-ease);
 }
-.ops-media-seg button:hover {
+.ops-seg button:hover {
   color: var(--ink-secondary);
 }
-.ops-media-seg button[aria-pressed='true'] {
+.ops-seg button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--paper);
+}
+.ops-seg button small {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.ops-media-seg {
+  margin-left: auto;
+}
+
+/* 列表工具条：搜索 + 分段筛选 + 计数（线索 / 爆款 / 选题 / 素材共用）。
+   搜索框 32px 高，分段按钮 28px + 上下各 2px padding = 32px，并排同高。 */
+.ops-list-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ops-search {
+  position: relative;
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 280px;
+  display: flex;
+  align-items: center;
+}
+.ops-search > svg {
+  position: absolute;
+  left: 9px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+.ops-search .ops-input {
+  height: 32px;
+  padding: 0 10px 0 29px;
+}
+.ops-list-seg {
+  flex: none;
+}
+.ops-list-seg button {
+  height: 28px;
+}
+.ops-list-count {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ops-list-more {
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+}
+@container (max-width: 520px) {
+  .ops-search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .ops-list-count {
+    margin-left: 0;
+  }
 }
 .ops-media-wall-grid {
   flex: 1;
@@ -6997,6 +7072,19 @@ a.ops-clue-linked:hover {
      藏起来等于没有入口。设计稿同处 `.row .edit { opacity: 1 }`。 */
   .ops-list-row.editable .row-edit {
     opacity: 1;
+  }
+  /* 选题行右侧（开工 / 标签 / 热度）整行换到标题下方：不换行时 336px 行宽被
+     chip + 徽章 + 开工 + 两枚 tag + 热度占满，`.t` 被压成 0 宽，标题完全消失。
+     预留 36px（28 编辑钮 + 8 间距）让编辑钮与右侧动作同行。 */
+  /* 选择器多带一层 `.ops`：文件末尾的 `.ops .ops-row-side { flex:none }` 同为
+     两类选择器但写在后面，不带 `.ops` 会被它覆盖。 */
+  .ops .ops-list-row:has(> .ops-row-side) {
+    flex-wrap: wrap;
+  }
+  .ops .ops-list-row > .ops-row-side {
+    flex: 1 1 calc(100% - 36px);
+    justify-content: flex-start;
+    gap: 6px;
   }
 }
 

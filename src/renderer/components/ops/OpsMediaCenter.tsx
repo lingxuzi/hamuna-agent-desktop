@@ -135,6 +135,16 @@ export default function OpsMediaCenter() {
     void vc.refreshCredits();
   }, [media, vc]);
 
+  // 读失败只说「没读到 + 重试」，不把 HTTP 码 / 网关名 / 内部路径印给用户。
+  const errorBanner = media.error && (
+    <p className="ops-media-error" role="alert">
+      <span>{t('ops.media.readFailed')}</span>
+      <button type="button" className="ops-act sm" onClick={refreshAll}>
+        {t('ops.media.retry')}
+      </button>
+    </p>
+  );
+
   if (!vc.connected) {
     return (
       <section className="ops-card ops-media-intro">
@@ -231,15 +241,16 @@ export default function OpsMediaCenter() {
     return (
       <div className="ops-media" ref={rootRef}>
         {ledger}
-        {media.error && (
-          <p className="ops-media-error">{t('ops.media.readFailed', { reason: media.error })}</p>
+        {errorBanner}
+        {/* 读失败时不能同时说「还没有作品」—— 那是「没读到」，不是「没有」。 */}
+        {!media.error && (
+          <section className="ops-card ops-media-empty-card">
+            <div className="ops-card-head">
+              <h2>{t('ops.media.emptyTitle')}</h2>
+            </div>
+            <p className="ops-empty">{t('ops.media.emptyDesc')}</p>
+          </section>
         )}
-        <section className="ops-card ops-media-empty-card">
-          <div className="ops-card-head">
-            <h2>{t('ops.media.emptyTitle')}</h2>
-          </div>
-          <p className="ops-empty">{t('ops.media.emptyDesc')}</p>
-        </section>
       </div>
     );
   }
@@ -339,9 +350,7 @@ export default function OpsMediaCenter() {
   return (
     <div className="ops-media" ref={rootRef}>
       {ledger}
-      {media.error && (
-        <p className="ops-media-error">{t('ops.media.readFailed', { reason: media.error })}</p>
-      )}
+      {errorBanner}
 
       {tasks.length > 0 && (
         <section className="ops-media-running" aria-label={t('ops.media.running', { count: tasks.length })}>
@@ -365,9 +374,13 @@ export default function OpsMediaCenter() {
                   )}
                 </span>
                 <span className="ops-media-task-pct">
-                  {task.progress === null
-                    ? t('ops.media.waiting')
-                    : t('ops.media.progress', { value: task.progress })}
+                  {task.status === 'failed' ||
+                  task.status === 'canceled' ||
+                  task.status === 'expired'
+                    ? null
+                    : task.progress === null
+                      ? t('ops.media.waiting')
+                      : t('ops.media.progress', { value: task.progress })}
                 </span>
               </li>
             ))}
@@ -375,12 +388,14 @@ export default function OpsMediaCenter() {
         </section>
       )}
 
+      {/* 读失败且一条旧数据都没有：只留账本与错误条，别摆一张空白的「最近作品」卡。 */}
+      {(!media.error || assets.length > 0 || tasks.length > 0) && (
       <div className="ops-media-layout">
         <section className="ops-media-wall" aria-label={t('ops.media.recent')}>
           <div className="ops-media-wall-head">
             <h3>{t('ops.media.recent')}</h3>
             <div
-              className="ops-media-seg"
+              className="ops-seg ops-media-seg"
               role="group"
               aria-label={t('ops.media.filterLabel')}
             >
@@ -397,7 +412,9 @@ export default function OpsMediaCenter() {
             </div>
           </div>
           {filteredAssets.length === 0 ? (
-            <p className="ops-empty">{t('ops.media.filterEmpty')}</p>
+            media.error ? null : (
+              <p className="ops-empty">{t('ops.media.filterEmpty')}</p>
+            )
           ) : (
             <div className="ops-media-wall-grid">
               {filteredAssets.map((asset) => (
@@ -451,6 +468,7 @@ export default function OpsMediaCenter() {
           {heat}
         </aside>
       </div>
+      )}
     </div>
   );
 }
