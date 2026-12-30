@@ -7093,3 +7093,65 @@ describe('G189 用户另开新工作先 AskUserQuestion：继续上一轮还是�
     expect(opsRule).toContain('无人值守从不新开 run');
   });
 });
+
+describe('G191 video_clip / video_oral 按体裁（topic.contentType）路由画风、画面语言与声音（2026-12-30）', () => {
+  const channels = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/generation-channels.md'), 'utf8');
+  const oralDoc = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/oral-explainer.md'), 'utf8');
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+
+  it('generation-channels §0.3 有体裁路由表（8 体裁 → 语法 / theme / 主角）与材料路由表', () => {
+    expect(channels).toContain('**先按体裁定画面语言（`topic.contentType`）**');
+    for (const genre of [
+      '`oral_explainer` 口播讲解',
+      '`avoid_pitfalls` 避坑清单',
+      '`tutorial` 干货教程',
+      '`news_explainer` 热点解读',
+      '`vlog_story` 日常纪实',
+      '`list_roundup` 盘点合集',
+      '`qa_opinion` 观点问答',
+      '`review_compare` 测评对比',
+    ]) {
+      expect(channels).toContain(genre);
+    }
+    for (const theme of ['`navy`', '`paper`', '`poster`', '`snow`', '`wood`', '`bauhaus`']) {
+      expect(channels).toContain(theme);
+    }
+    expect(channels).toContain('**再看手里有什么（材料优先于题材）**');
+    expect(channels).toContain('`drama_skit` / `product_seeding` 是商业体裁，走 `video_aigc`');
+    expect(channels).toContain('一张真产品画面都没有 → 停下报人');
+  });
+
+  it('generation-channels §0.3 有混用与统一硬规则（一套 theme / 最多 2 种语法 / 一格节奏）', () => {
+    expect(channels).toContain('**一片最多 2 种语法，一套 `theme` 色板管到最后一帧**');
+    expect(channels).toContain('**一格一句、口播单句 ≤40 字、一格 4–5 秒、最长 6 秒**');
+    expect(channels).toContain('开头 3 秒给具体画面');
+    expect(channels).toContain('文字主导的镜头 ≤30%');
+    expect(channels).toContain('不许每镜匀速慢推');
+  });
+
+  it('oral-explainer §2.2 有体裁表（房间 / 场景族 / 她 vs 证据 / bgmMood）', () => {
+    expect(oralDoc).toContain('### 2.2 按体裁定画面与声音（`topic.contentType`）');
+    expect(oralDoc).toContain('| `oral_explainer` 口播讲解 |');
+    expect(oralDoc).toContain('| `news_explainer` 热点解读 |');
+    expect(oralDoc).toContain('| `tutorial` 干货教程 |');
+    expect(oralDoc).toContain('| `avoid_pitfalls` 避坑清单 |');
+    expect(oralDoc).toContain('| `list_roundup` 盘点合集 |');
+    expect(oralDoc).toContain('| `qa_opinion` 观点问答 |');
+    expect(oralDoc).toContain('| `vlog_story` 日常纪实 |');
+    expect(oralDoc).toContain('| `review_compare` 测评对比 |');
+    expect(oralDoc).toContain('**竖屏（9:16，vpro）按体裁选组件**');
+    expect(oralDoc).toContain('vp-words');
+    expect(oralDoc).toContain('vp-newspile');
+    expect(oralDoc).toContain('vp-versus');
+    expect(oralDoc).toContain('开头 4 秒只做一件事');
+    expect(oralDoc).toContain('撞击全片 ≤2–3 次');
+    expect(oralDoc).toContain("照 §2.2 体裁表");
+    expect(oralDoc).not.toContain('财经 / 算账 / 商业机制 → 书房或私人办公室');
+  });
+
+  it('ops-produce SKILL 把 contentType 路由写进体裁骨架与两步 brief', () => {
+    expect(produce).toContain('体裁不只定文字骨架，也定画面语言（G191）');
+    expect(produce).toContain('先读 `topic.contentType`（老选题按 `angle` / `note` 推）查 §0.3「按体裁定画面语言」表');
+    expect(produce).toContain('查 `oral-explainer.md` §2.2 体裁表定**场景锚点**');
+  });
+});

@@ -55,11 +55,8 @@ wallstreet-explainer 的**真人口播模式**（`references/presenter.md`、`ki
 1. **按句子切段**：把 `## 口播` 切成每段 **5–12 秒**（按 6 字/秒估 ≈ 30–72 字）。每段对应一个
    视频任务，段与段首尾相接不重不漏。
 2. **先定「她在哪个房间里讲」（场景锚点，硬要求）**：口播不是白底证件照，**必须有贴合选题的真实生活 / 工作场景**。
-   按题材选一间具体的房间并写进场景锚点（写到看得见陈设的程度，不写「室内」「演播室背景」这种空词）：
-   - 财经 / 算账 / 商业机制 → 书房或私人办公室（木质书架与几本书脊、桌面一盏暖光台灯、桌角咖啡杯或笔记本，浅景深虚化）；
-   - 科技 / 数码 / AI → 居家工作台或书房一角（显示器或机械键盘虚影、置物架、暖白环境光）；
-   - 生活 / 消费 / 家居 → 客厅一角或厨房操作台旁（沙发 / 原木柜 / 绿植，自然窗光）；
-   - 新闻 / 热点解读 → 编辑部工位或简约书房（背景书架 + 一台亮着的电脑屏幕虚化）。
+   按 `topic.contentType`（老选题按题材推）在 **§2.2 体裁表**里选一间具体的房间并写进场景锚点
+   （写到看得见陈设的程度，不写「室内」「演播室背景」这种空词）。
    **硬禁**：纯白色背景、无缝白棚 / 灰棚、纯绿幕 / 纯蓝幕、无任何陈设的纯色墙（模型默认爱出白底影棚，必须在 prompt 里点名「背景是一间真实布置的房间，不是纯白或纯色背景」压住它），也不要 AI 电影感幻想场景（熔炉 / 神殿 / 霓虹赛博城，见上游 `lessons.md`）。
    **给画布留挂东西的位置（头肩两侧留空）**：wallstreet-explainer 会把照片 / 价签挂在**她头两侧、肩膀以上的墙上**（见 `presenter.md`），
    所以锚点里写清「头肩两侧留空，窗户 / 书架 / 挂画避开她头部两侧与肩膀上方」，人坐 / 站在房间正中、腰部以上入画、双手可见，
@@ -88,6 +85,48 @@ wallstreet-explainer 的**真人口播模式**（`references/presenter.md`、`ki
    那一段再拼；同音字（识别错、口播没说错）不算。**对不上不许往下渲。**
 7. **失败与额度**：生成超时 / 无音轨 / 台词对不上 → 照 `generation-channels.md` 错误处理表，
    最多自动重试一次，之后写 `failed` + `--note` 报人。生成花了多少积分写进 `direction.md`。
+
+### 2.2 按体裁定画面与声音（`topic.contentType`）
+
+同一支口播，讲财经账、讲教程步骤、讲热点、讲观点，画面重点不一样。开工前读 `topic.contentType`
+（老选题没有就按 `angle` / `note` 推一个，不回填台账），按下表定四样：**房间（场景锚点）、
+画布主打场景族、她 vs 证据的分量、`bgmMood`**。画的货色本身固定（深蓝织物舞台 + 金数字 + 品牌色换光），
+变的是「房间里挂什么、她在画面里占多重、声音什么调」—— 场景名照 `kit/README.md` 分组与 `kit/VERTICAL.md` 组件表。
+
+| 体裁 | 房间（场景锚点） | 画布主打场景族 | 她 vs 证据 | `bgmMood` |
+|---|---|---|---|---|
+| `oral_explainer` 口播讲解 | 书房 / 私人办公室（木质书架与书脊、暖光台灯、桌角咖啡杯，浅景深虚化） | 数和钱 `number` `equation` `change` `chart` `bars` + 关系 `flow` `chain` | 她和画布轮换；关键数字换世界 `swap` | 沉稳有推进 |
+| `news_explainer` 热点解读 | 编辑部工位 / 简约书房（背景书架 + 一台亮着的电脑屏幕虚化） | 证据 `article` `desk` `headlines` `footage` `popup` + `timeline` | 证据镜多用 `host:'window'` / `pip`，她始终在画里 | 紧凑新闻感 |
+| `tutorial` 干货教程 | 书桌 / 居家工作台（笔记本、便签、台灯） | 流程 `flow` `timeline` + 证据 `device` `headlines` | 证据为主，她用 `pip` 圆窗跟讲 | 轻快明快 |
+| `avoid_pitfalls` 避坑清单 | 客厅一角 / 居家（沙发、原木柜、绿植，自然窗光） | 逐条 `cards3d` `ranking` `compare` + 人 `quote` | 她为主；每坑挂一张后果图在墙上 `items` | 轻快有节奏 |
+| `list_roundup` 盘点合集 | 客厅 / 书房（陈设简洁） | `ranking` `cards3d` `stats` + `quote` | 她为主，逐条挂东西 | 轻快有节奏 |
+| `qa_opinion` 观点问答 | 客厅卧谈角 / 阳台（沙发、暖灯、窗） | `statement` `quote` `cards3d` + `flow` | 她为主；开头先把问题打出来 | 安静钢琴 / 温暖 |
+| `vlog_story` 日常纪实 | 家里 / 厨房操作台旁 / 餐桌（窗光、生活痕迹） | 真画面 `footage` `montage` `frames` + `timeline` | 真画面优先；她在房间里讲 `host` | 温暖原声 |
+| `review_compare` 测评对比 | 书房 / 工作台（桌面能摆东西） | `compare` `versus` `bars` `frames` | 对比镜头为主，两个东西并排 | 利落中性 |
+| 科技 / 数码 / AI 题材 | 居家工作台或书房一角（显示器 / 机械键盘虚影、置物架、暖白环境光） | 关系 `network` `flow` `board` + 证据 `device` | 图形演关系，真画面演产品 | 现代极简电子 |
+| 健康 / 运动 | 客厅或阳台一角（瑜伽垫、绿植、自然窗光） | `chain` `flow` `timeline` + `stats` | 她为主，示意图挂墙 | 清爽轻快 |
+| 历史 / 文化 / 书评 | 书房（旧书、暖光、地图 / 宣纸） | `timeline` `map` `profile` `article` | 证据 + 时间线为主 | 沉稳弦乐 / 纪录片感 |
+
+（`drama_skit` / `product_seeding` 是商业体裁，走 `video_aigc`，不是这一档。）
+
+**竖屏（9:16，vpro）按体裁选组件**（`kit/VERTICAL.md` 组件表；新片默认 `vp-` 组件，一组件一两次、
+相邻两镜进场不重复；默认一个主色取自口播画面 + 3 伴色，`pick_accent.py` 抽色，不默认金色）：
+
+| 体裁 | 主打组件 |
+|---|---|
+| 口播讲解 | `vp-words`（重音词）、`vp-chain`（因果）、`vp-verdict`（结论，只用一次） |
+| 热点解读 | `vp-newspile`、`vp-paper`（原文刷黄）、`vp-quote` / `vp-person` |
+| 避坑清单 | `vp-list`（`mark:'no'`）、`vp-versus`、`vp-verdict` |
+| 盘点合集 | `vp-rank`、`vp-number`、`vp-list` |
+| 测评对比 | `vp-versus`、`vp-bars`、`vp-share` |
+| 教程 | `vp-list`（`mark:'ok'`）、`vp-timeline`、`vp-photo` |
+| 日常纪实 | `vp-photo`、`vp-timeline`、`vp-words` |
+| 观点问答 | `vp-ask`、`vp-verdict`、`vp-quote` |
+
+**节奏**（`references/presenter.md` + skill 镜头表规矩）：开头 4 秒只做一件事（把最反常的那个数 / 词
+砸出来，不是片名）；一段最多一种大动作；她的样子只在段落门上换；音效约 30 个 / 分钟、撞击全片 ≤2–3 次；
+`bgmMood` 从表里取，写进 plan 给发布 / 混音用。画面素材要真 —— 图形只演钱和关系；镜头的场景族与她的
+出镜比例照本节表排，顺序照 `content-formats.md` 的体裁骨架（画面把骨架里每句话翻成「她 + 一个画面事件」）。
 
 ## 三、交给 wallstreet-explainer（真人口播模式）
 
@@ -130,7 +169,8 @@ W=$A/film
 7. **写 `$W/film.js`**：`FB.init → KIT.use → await KIT_HOST.use(K,{faceY: 讲解人脸中心在原片里的 y})
    → K.film([...])`。每一镜写 `says`，时刻挂在字上（`'@s01:黄金'`）不写死秒数；开头 0.5 秒内开口、
    第一帧就有东西。画面素材要真（新闻原文截图、官方画面、当事人实拍），图形只演钱和关系；
-   `kit/assets/ph/` 的占位图正式片一张都不能留。每一镜「手法」先列 2–3 个候选再写选中 / 淘汰理由
+   `kit/assets/ph/` 的占位图正式片一张都不能留。每一镜的场景族与她的出镜比例照 §2.2 体裁表排；
+   每一镜「手法」先列 2–3 个候选再写选中 / 淘汰理由
    （`references/paired-examples.md`）；文字出现 / 换词按 `references/text-effects.md`，对象交接按
    `references/grammar.md`（三问：旧对象退到哪、谁接管、什么留下）。
 8. **自检与 720p**：
@@ -173,8 +213,9 @@ W=$A/film
 | 站 7 成片 | `render.mjs --video --h 1080` + `mix.py` + mux | 1080p 只渲一次；产物 `final.mp4` |
 
 - plan 的 `steps`：`script`（口播全文，逐字 = `copy.md ## 口播`）、`scenes[]`（可空元素，≥1）、
-  `hostSource`（`'material'` | `'generated'`）、`styleRationale`（为什么用这一档画布 / 选了哪些场景）、
-  `bgmMood?`、`estimatedDurationSec`。验证走 `verify-copy-sync.mjs`（与 `video_clip` 同口径）。
+  `hostSource`（`'material'` | `'generated'`）、`styleRationale`（按 `topic.contentType` 选了什么房间 /
+  场景族 / 她在画面的分量、淘汰了哪个候选）、
+  `bgmMood?`（照 §2.2 体裁表的调子写）、`estimatedDurationSec`。验证走 `verify-copy-sync.mjs`（与 `video_clip` 同口径）。
 - 英文 / 日文口播：`host_timeline.py` 的 `PUN` 与对齐按上游默认中文；非中文口播先做 5 秒小样验对齐，
   对不上停下报人。
 
