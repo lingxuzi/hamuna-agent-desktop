@@ -35,6 +35,11 @@ import { countNonEmptyJsonlLines } from './utils/jsonl-line-count';
 import { elapsedMs, emitPerfTrace, nowMs } from './utils/perf-trace';
 import { normalizeSessionRuntimeIdentity } from './utils/session-runtime-identity';
 import { createGlobalUsageSessionScan, foldUsageStatsRow } from './utils/usage-stats';
+import { stripLegacyInlineImageToolResults } from './utils/tool-result-attachments';
+
+// Only rows big enough to carry an inline base64 image can be legacy-bloated;
+// keeps normal session reads on the zero-copy path.
+const LEGACY_INLINE_MEDIA_LINE_MIN_CHARS = 100_000;
 
 const HAMUNA_DIR = join(homedir(), '.hamuna');
 const SESSIONS_FILE = join(HAMUNA_DIR, 'sessions.json');
@@ -421,17 +426,32 @@ function readMessagesFromJsonl(filePath: string): SessionMessage[] {
     }
 
     try {
-        const content = readFileSync(filePath, 'utf-8');
-        const lines = content.split('\n').filter(line => line.trim());
+        // Read as bytes: decoding a 64MB legacy session to a JS string costs
+        // ~200ms on its own, and its giant lines get rewritten (stripped)
+        // before decode anyway. See stripLegacyInlineImageToolResults.
+        const buf = readFileSync(filePath);
         const messages: SessionMessage[] = [];
+        let start = 0;
+        let lineNumber = 0;
 
-        for (let i = 0; i < lines.length; i++) {
-            try {
-                messages.push(JSON.parse(lines[i]) as SessionMessage);
-            } catch (lineError) {
-                // Skip corrupted lines but continue processing
-                console.warn(`[SessionStore] Skipping corrupted line ${i + 1}:`, lineError);
+        while (start < buf.length) {
+            let end = buf.indexOf(0x0a, start);
+            if (end < 0) end = buf.length;
+            lineNumber++;
+            if (end > start && !isBlankSlice(buf, start, end)) {
+                const raw = buf.subarray(start, end);
+                try {
+                    const lineBuf = raw.length >= LEGACY_INLINE_MEDIA_LINE_MIN_CHARS
+                        ? stripLegacyInlineImageToolResults(raw)
+                        : raw;
+                    messages.push(JSON.parse(lineBuf.toString('utf8')) as SessionMessage);
+                } catch (lineError) {
+                    // Skip corrupted lines but continue processing
+                    console.warn(`[SessionStore] Skipping corrupted line ${lineNumber}:`, lineError);
+                }
             }
+            if (end >= buf.length) break;
+            start = end + 1;
         }
 
         return messages;

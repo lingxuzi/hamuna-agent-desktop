@@ -5,6 +5,7 @@ import {
   classifyToolAttachmentPresentation,
   extractToolResultRenderParts,
   resolveToolResultContentForHistory,
+  stripLegacyInlineImageToolResults,
 } from './tool-result-attachments';
 
 describe('extractToolResultRenderParts', () => {
@@ -198,5 +199,39 @@ describe('resolveToolResultContentForHistory', () => {
     const parts = { text: 'plain result', attachments: [] };
     expect(resolveToolResultContentForHistory(undefined, parts)).toEqual({ content: 'plain result', parts });
     expect(resolveToolResultContentForHistory('raw', parts).content).toBe('plain result');
+  });
+});
+
+describe('stripLegacyInlineImageToolResults', () => {
+  function jsonlLine(result: string): string {
+    const content = JSON.stringify([{
+      type: 'tool_use',
+      tool: { id: 't1', name: 'Read', result, attachments: [{ kind: 'image' }] },
+    }]);
+    return JSON.stringify({ id: 'a1', role: 'assistant', content });
+  }
+
+  it('empties a legacy Read-on-image base64 tool.result without touching other fields', () => {
+    const base64 = 'A'.repeat(64);
+    const legacyResult = JSON.stringify({
+      type: 'image',
+      file: { base64, type: 'image/png', originalSize: 48 },
+    });
+    const line = jsonlLine(legacyResult);
+
+    const stripped = stripLegacyInlineImageToolResults(Buffer.from(line, 'utf8')).toString('utf8');
+    expect(stripped).not.toContain(base64);
+    const parsed = JSON.parse(stripped);
+    const blocks = JSON.parse(parsed.content);
+    expect(blocks[0].tool.result).toBe('');
+    expect(blocks[0].tool.attachments).toEqual([{ kind: 'image' }]);
+    expect(parsed.id).toBe('a1');
+  });
+
+  it('leaves text tool results and non-matching lines untouched', () => {
+    const textLine = Buffer.from(jsonlLine(JSON.stringify({ stdout: 'hi "quoted" \\ path' })), 'utf8');
+    expect(stripLegacyInlineImageToolResults(textLine)).toBe(textLine);
+    const plain = Buffer.from(JSON.stringify({ id: 'u1', role: 'user', content: 'hello' }), 'utf8');
+    expect(stripLegacyInlineImageToolResults(plain)).toBe(plain);
   });
 });

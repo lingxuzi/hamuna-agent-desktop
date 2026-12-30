@@ -350,3 +350,63 @@ export function resolveToolResultContentForHistory(
   }
   return { content: JSON.stringify(toolUseResultData), parts: contentParts };
 }
+
+/**
+ * Raw-JSONL forms of a persisted assistant row's `tool.result` for the legacy
+ * Read-on-image shape (`tool.result = JSON.stringify({type:'image',file:{base64}})`).
+ * `assistant.content` is itself a JSON-encoded string inside the JSONL line,
+ * hence the doubled escaping: `\"result\":\"` at line level, `\\\"type\\\"`
+ * inside the value. Base64 has no backslashes, so a backslash run followed by
+ * `"` of length ≡ 1 (mod 4) is the unescaped (value-terminating) quote.
+ */
+const LEGACY_IMAGE_RESULT_KEY = Buffer.from(String.raw`\"result\":\"`, 'latin1');
+const LEGACY_IMAGE_RESULT_VALUE_START = Buffer.from(String.raw`{\\\"type\\\":\\\"image\\\"`, 'latin1');
+/** Content-level `""` (raw `\"\"`) — matches what the fixed writer persists. */
+const LEGACY_IMAGE_RESULT_EMPTY = Buffer.from(String.raw`\"\"`, 'latin1');
+
+/**
+ * Strip duplicated image base64 from pre-fix JSONL rows BEFORE decoding/parsing.
+ *
+ * Sessions written before the Read-on-image fix froze a ~0.5-1MB base64 copy
+ * into every `tool.result` (plus the disk attachment). Parsing such a row
+ * materializes ~60MB of dead strings, and decoding the whole 64MB UTF-8 file
+ * to a JS string alone costs ~200ms; the renderer already renders those images
+ * from `tool.attachments`. Rewriting the value on the raw bytes avoids both.
+ * Returns the input buffer itself when nothing matched.
+ */
+export function stripLegacyInlineImageToolResults(rawLine: Buffer): Buffer {
+  let from = 0;
+  let prev = 0;
+  let parts: Buffer[] | null = null;
+  while (true) {
+    const hit = rawLine.indexOf(LEGACY_IMAGE_RESULT_KEY, from);
+    if (hit < 0) break;
+    const valueStart = hit + LEGACY_IMAGE_RESULT_KEY.length;
+    if (!rawLine.subarray(valueStart, valueStart + LEGACY_IMAGE_RESULT_VALUE_START.length)
+      .equals(LEGACY_IMAGE_RESULT_VALUE_START)) {
+      from = valueStart;
+      continue;
+    }
+    let i = valueStart;
+    let end = -1;
+    while (i < rawLine.length) {
+      const q = rawLine.indexOf(0x22, i);
+      if (q < 0) break;
+      let backslashes = 0;
+      for (let k = q - 1; k >= 0 && rawLine[k] === 0x5c; k--) backslashes++;
+      if (backslashes % 4 === 1) {
+        end = q + 1;
+        break;
+      }
+      i = q + 1;
+    }
+    if (end < 0) break;
+    parts ??= [];
+    parts.push(rawLine.subarray(prev, valueStart - 2), LEGACY_IMAGE_RESULT_EMPTY);
+    prev = end;
+    from = end;
+  }
+  if (!parts) return rawLine;
+  parts.push(rawLine.subarray(prev));
+  return Buffer.concat(parts);
+}
