@@ -76,4 +76,20 @@ describe('useAgentStatuses', () => {
     expect(screen.getByTestId('name')).toHaveTextContent('new');
     expect(screen.getByTestId('loading')).toHaveTextContent('false');
   });
+
+  it('shares one poller across mounted consumers (N chat tabs → 1 invoke)', async () => {
+    invokeMock.mockResolvedValue(status('shared'));
+
+    render(
+      <>
+        <Probe />
+        <Probe />
+        <Probe />
+      </>,
+    );
+
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getAllByTestId('name')).toHaveLength(3));
+    expect(screen.getAllByTestId('name').every((el) => el.textContent === 'shared')).toBe(true);
+  });
 });
