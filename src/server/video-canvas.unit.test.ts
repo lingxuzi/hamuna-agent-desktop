@@ -11,8 +11,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { generateInputError, generateParamError, mergeRecent, resolveAssetUrl } from './video-canvas';
-import type { VideoCanvasAsset } from '../shared/videoCanvasMedia';
+import { activeVideoLimitError, generateInputError, generateParamError, mergeRecent, resolveAssetUrl } from './video-canvas';
+import type { VideoCanvasAsset, VideoCanvasTask } from '../shared/videoCanvasMedia';
 
 function asset(id: number, kind: VideoCanvasAsset['kind'], createdAt: string): VideoCanvasAsset {
   return {
@@ -240,5 +240,37 @@ describe('generateInputError', () => {
     expect(generateInputError({
       ...base, op: 'i2i', images: [1], prompt: '图 1：产品正面',
     })).toBeNull();
+  });
+});
+describe('activeVideoLimitError', () => {
+  function task(id: number, kind: VideoCanvasTask['kind'], status: VideoCanvasTask['status']): VideoCanvasTask {
+    return {
+      id, taskRef: `t${id}`, kind, modelId: 'm', status,
+      progress: null, credits: 0, createdAt: '2026-12-30T00:00:00Z',
+    };
+  }
+
+  it('放行进行中视频少于 2 个时', () => {
+    expect(activeVideoLimitError([])).toBeNull();
+    expect(activeVideoLimitError([task(1, 'video', 'running')])).toBeNull();
+  });
+
+  it('视频到 2 个时拒绝并带上在跑的任务 id 和状态', () => {
+    const err = activeVideoLimitError([
+      task(1, 'video', 'running'),
+      task(2, 'video', 'pending'),
+    ]);
+    expect(err).toContain('#1（running）');
+    expect(err).toContain('#2（pending）');
+    expect(err).toContain('同时最多 2 个');
+  });
+
+  it('图片任务不占视频并发名额', () => {
+    expect(activeVideoLimitError([
+      task(1, 'image', 'running'),
+      task(2, 'image', 'running'),
+      task(3, 'image', 'running'),
+      task(4, 'video', 'running'),
+    ])).toBeNull();
   });
 });

@@ -2602,6 +2602,12 @@ text), --image <id> (repeatable, the id 'upload' printed), --model <key>
 --param k=v (repeatable), --key <idempotency-key>, --wait, --interval <sec>,
 --timeout <sec>, --out <dir>.
 
+Video concurrency cap: at most 2 video tasks may be active at once (all video
+generation through the media center — 视频生成 / 口播视频 / 短剧镜头 …). A third
+submission is rejected with the ids of the running tasks; wait for one to
+finish ("hamuna vc poll <id> --wait") before submitting the next. Image tasks
+do not count against this cap.
+
 stdout carries the task id (and later the output URLs / file paths);
 progress and credits go to stderr. Exit 2 = the task reached a failed
 terminal state; don't resubmit blindly — resubmitting spends credits again.`,

@@ -630,6 +630,45 @@ export interface VideoCanvasTaskDetail {
 }
 
 /**
+ * 媒体中心同时最多跑几个视频生成任务。
+ *
+ * 所有走媒体中心的视频提交（video_aigc、video_oral 的口播视频……）都从
+ * `createVideoCanvasTask` 出去，闸只设在这里：每个 skill 文档里各写一遍
+ * 「最多同时 2 个」必然漂移，而超发会撞平台并发（429 藏在 202 响应里）、
+ * 让排队和积分都失控。
+ */
+export const MAX_ACTIVE_VIDEO_TASKS = 2;
+
+/**
+ * 纯函数：给当前进行中的任务，判断这次视频提交能不能放行。返回 null = 放行。
+ *
+ * 只数 `kind === 'video'`：图片任务不占视频并发，共用同一个上限会把出图和出片
+ * 互相卡死。
+ */
+export function activeVideoLimitError(active: VideoCanvasTask[]): string | null {
+  const running = active.filter((t) => t.kind === 'video');
+  if (running.length < MAX_ACTIVE_VIDEO_TASKS) return null;
+  const refs = running.map((t) => `#${t.id}（${t.status}）`).join('、');
+  return (
+    `媒体中心已有 ${running.length} 个视频任务在进行中（同时最多 ${MAX_ACTIVE_VIDEO_TASKS} 个）：${refs}。\n` +
+    `等其中至少一个结束后再提交（用 \`hamuna vc poll <taskId> --wait\` 等，别重发已提交的 --key）。`
+  );
+}
+
+/**
+ * 把「查进行中数量 + POST 提交」串行化。
+ *
+ * 不做的话两个并发 `hamuna vc` 会同时在计数为 1 时读到「还能再提一个」，双双
+ * 放行变成 3 个 —— 恰好是这道闸要拦的场景。只串行视频提交；图片提交不排队。
+ */
+let videoSubmitTail: Promise<unknown> = Promise.resolve();
+function serializeVideoSubmit<T>(fn: () => Promise<T>): Promise<T> {
+  const run = videoSubmitTail.then(fn, fn);
+  videoSubmitTail = run.catch(() => undefined);
+  return run;
+}
+
+/**
  * 提交一次生成。
  *
  * `modelId` 为空时用「设置 → 生成通道」里选中的那个 —— 选模型只落盘不读的话，
@@ -670,11 +709,22 @@ export async function createVideoCanvasTask(req: {
     req.idempotencyKey?.trim() || `hamuna-${req.kind}-${req.op}-${model}-${Date.now()}`,
   ).slice(0, 120);
 
-  const data = (await callApi('/api/v1/generation-tasks', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
-    body: JSON.stringify({ kind: req.kind, model_id: model, input }),
-  })) as {
+  const data = (req.kind === 'video'
+    ? await serializeVideoSubmit(async () => {
+        // 查不到进行中任务时抛错而不是放行：放行等于上限在平台抖动时失效。
+        const limitError = activeVideoLimitError(await listActiveTasks());
+        if (limitError) throw new Error(limitError);
+        return callApi('/api/v1/generation-tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+          body: JSON.stringify({ kind: req.kind, model_id: model, input }),
+        });
+      })
+    : await callApi('/api/v1/generation-tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        body: JSON.stringify({ kind: req.kind, model_id: model, input }),
+      })) as {
     items?: Array<{
       node_id?: unknown;
       error?: { status?: unknown; message?: unknown } | null;
