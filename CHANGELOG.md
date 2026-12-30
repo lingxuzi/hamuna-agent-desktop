@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 通用设置新增「Claude Code 系统预设」开关（默认开启）；`hamuna browser` 沉淀并复用网页操作规则，失效后自动重新探索覆盖；`hamuna vc` 提交生成前按模型参数表校验 `--param`（未知参数不再静默丢弃）；`hamuna media --help` 补齐。
 
 ### Fixed
+- 运营面板「轮次」详情在宽屏下左列变成空白卡：三段（看了什么 / 这一轮的结论 / 要点·复盘）原用原生 `<details>`，宽版把 `<summary>` 设成 `display:none` 想整段摊开，但闭包的 details 浏览器会把内容一起藏掉。改用 `OpsFold` 自管开合（`.on` class + `aria-pressed`），宽版藏的是 `.mfold-sum` 按钮，窄版折叠照旧；`ops.layout.test.ts` 加护栏锁住这两个成因。
 - 运营面板评审剩余项：1024–960 宽顶栏断层（aux 收进「⋯」阈值提到 1100，390 宽把媒体中心 / 设置也收进菜单）；线索行状态胶囊移进副文案同行并按层提对比度；排期配额卡按 active 方向节奏显示「已排 / 每周上限」（`parseWeeklyCadence` 读自由文本，读不出不猜）；爆款无封面占位统一中性色，点赞数全用千分位；排期周历标题按 · 分段不词中断行，要点 `text-wrap: pretty`，「空缺日」改「空档日」；深色焦点卡次级文字提对比度；右栏分布卡 `align-self: start`；轮次轴量出溢出自显横滚提示与箭头，复盘 / 榜单分页（4 / 12 一页）+「再看 N 条」。
 - 豆包网页版起草（G178 fallback）先点页面「帮我写作」进入写作模式（输入框切成 ProseMirror contenteditable）再发 brief：`doubao-draft.mjs` 新增 `writeModeProbeExpr` / `writeEntryExpr` / `ensureWriteMode`，写作模式输入框回退探测 ProseMirror；原对话 resume 时点击不新开会话，找不到入口或切换超时退出 7 提示看现场。
 - 千问网页版仍在思考 / 生成时被 180s `--timeout` 判死、主 Agent 当「千问不可访问」fallback 豆包：`qwen-draft.mjs` 改按网页状态判断（会话状态机 + 最后一条助手消息的 `done` / `thinkingActive` / `error` 标记），网页显示在思考就继续等（`--gen-timeout` 默认 900s 兜底），页面 `error` 才立即失败；退出 7 的 stdout JSON 带 `kind` —— 只有 `unavailable` 才可 fallback 豆包，`generation-timeout`（到上限仍在思考 / 生成）不算不可访问、不许 fallback，用更大 `--gen-timeout` 重跑；`doubao-draft.mjs` 同步 `--gen-timeout` 与 `kind`，文档回退口径同步。
