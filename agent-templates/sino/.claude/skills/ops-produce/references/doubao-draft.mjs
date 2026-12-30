@@ -46,7 +46,8 @@
 // 拦下 { ok:false, kind, problems:[…] } —— kind="generation-timeout" 表示豆包已收到 brief 并在
 // 思考 / 生成、只是等到 --gen-timeout 还没出完（不是不可访问）；kind="login-required" 是未登录
 // （登录页 / 登录按钮）：停下等用户在内置 webview 登录豆包，**不许回退直写**；
-// kind="unavailable" 是验证码 / 打不开 / 没输入框 / 没开始生成。
+// kind="human-verification" 是真人验证（交互停下等人、只有自动运营定时任务换下一站）；
+// kind="unavailable" 是打不开 / 没输入框 / 没开始生成。
 // 退出码与 qwen-draft.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 验证码（不许当草稿用）；2 = 用法错。
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -57,8 +58,10 @@ import {
   BlockError,
   EXIT_BLOCK,
   KIND_GENERATION_TIMEOUT,
+  KIND_HUMAN_VERIFICATION,
   KIND_LOGIN_REQUIRED,
   assertLoggedIn,
+  humanVerificationStopsForHuman,
   defaultBrowser,
   die,
   evalJson,
@@ -305,7 +308,12 @@ function probeState(browser, opts) {
 
 function assertNoCaptcha(browser, stage) {
   const value = evalJson(browser, captchaProbeExpr());
-  if (value?.captcha === true) throw new Error(`${CAPTCHA_HINT}（${stage}）`);
+  if (value?.captcha === true) {
+    // 交互会话：真人验证停下等人（human-verification，不许回退直写）；
+    // 只有 sino-auto-run 定时任务才当「不可访问」去回退原链路。
+    const kind = humanVerificationStopsForHuman() ? KIND_HUMAN_VERIFICATION : KIND_UNAVAILABLE;
+    throw new BlockError(`${CAPTCHA_HINT}（${stage}）`, kind);
+  }
 }
 
 function probeModel(browser) {

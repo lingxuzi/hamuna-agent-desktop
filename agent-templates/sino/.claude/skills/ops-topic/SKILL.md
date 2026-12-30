@@ -138,7 +138,8 @@ node .claude/skills/ops-produce/references/qwen-draft.mjs \
 `qwen-draft.mjs` 退出 7 先看 stdout JSON 的 `kind`（脚本按千问网页状态判断，不靠过期时间猜）：
 
 - `kind: "login-required"`（未登录：打开后跳到登录页 / 页面有登录按钮）→ **停下等用户登录，不 fallback**：不跑豆包 fallback、不换站、不回退原六步。把 `problems` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报；有人在当前会话就直接告诉用户「千问未登录，请先在 App 内置 webview 打开 https://chat.qwen.ai/ 登录，登录后告诉我」并停下等用户登录（无人值守轮次没有人可登录：停在这一步，把卡点写进当天 memory 与轮次汇报，等下一轮有人登录再跑）。
-- `kind: "unavailable"`（非登录类不可访问：未选中模型 / 真人验证 / 找不到输入框 / 没开始生成 / 页面明确报错等）或退出 2 / `hamuna browser` 不可用 = 千问不可访问：把 `problems` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在当前会话告知一次），然后**先用同一份 `memory/topics/<runId>.qwen-brief.md` 跑豆包网页版 fallback**：
+- `kind: "human-verification"`（真人验证 / 验证码 / 滑块）→ **停下等人**：在 App 内置 webview 手动完成验证后重跑，不切豆包、不回退原六步（`problems` 写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报）；**唯一例外**是定时任务自动运营（`sino-auto-run` 定时任务里脚本把真人验证当 `unavailable`，才走豆包 fallback）。
+- 其余 `kind: "unavailable"`（非登录、非真人验证的不可访问：未选中模型 / 找不到输入框 / 没开始生成 / 页面明确报错等）或退出 2 / `hamuna browser` 不可用 = 千问不可访问：把 `problems` 原样写进当天 `memory/YYYY-MM-DD.md` 与轮次汇报（有人在当前会话告知一次），然后**先用同一份 `memory/topics/<runId>.qwen-brief.md` 跑豆包网页版 fallback**：
 - `kind: "generation-timeout"` 是千问网页仍在思考 / 生成（会话状态机 / 最后一条助手消息显示 thinking 未完成）、只是到 `--gen-timeout`（默认 900s）上限还没出完——**不算不可访问、不许 fallback 豆包**，把 `problems` 写进当天 memory 与轮次汇报后用更大的 `--gen-timeout` 重跑（不要加 `--resume`，那会把 brief 当修改意见再发一遍）。
 
 ```bash
@@ -149,7 +150,7 @@ node .claude/skills/ops-produce/references/doubao-draft.mjs \
   --workspace ~/.hamuna/projects/sino
 ```
 
-豆包成功（退出 0）→ `memory/topics/<runId>.doubao-draft.md` 就是本轮千问结果的替代：第 3 步的取结果 / 核对编造 / 机器闸门 / 落台账全部照旧（只是把 `qwen-draft.md` 换成 `doubao-draft.md`）；同一 run 重出时写 `memory/topics/<runId>.qwen-revise.md` 用同一个 `--session` 加 `--resume`。**豆包退出 7 同样先看 `kind`**：`kind: "login-required"` → **停下等用户在内置 webview 打开 https://www.doubao.com/chat/ 登录豆包，不 fallback 原六步**（把 `problems` 写进 memory 与轮次汇报，登录后重跑）；`kind: "generation-timeout"` 同样不 fallback；**豆包也不可访问（`kind: "unavailable"` / 退出 2 / 命令不可用）** → 才按下面的六步原链路自己完成选题，并把两次 `problems` 都记进 memory 与轮次汇报；非登录类失败时无人值守同样先尝试千问 → 豆包，两次都失败才回退。真实网页若卡在真人验证码（千问 `访问验证` / 豆包验证码）同样退出 7，不代解验证码。
+豆包成功（退出 0）→ `memory/topics/<runId>.doubao-draft.md` 就是本轮千问结果的替代：第 3 步的取结果 / 核对编造 / 机器闸门 / 落台账全部照旧（只是把 `qwen-draft.md` 换成 `doubao-draft.md`）；同一 run 重出时写 `memory/topics/<runId>.qwen-revise.md` 用同一个 `--session` 加 `--resume`。**豆包退出 7 同样先看 `kind`**：`kind: "login-required"` → **停下等用户在内置 webview 打开 https://www.doubao.com/chat/ 登录豆包，不 fallback 原六步**（把 `problems` 写进 memory 与轮次汇报，登录后重跑）；`kind: "human-verification"` 交互同样停下等人（`sino-auto-run` 定时任务除外）、不 fallback 原六步；`kind: "generation-timeout"` 同样不 fallback；**豆包也不可访问（`kind: "unavailable"` / 退出 2 / 命令不可用）** → 才按下面的六步原链路自己完成选题，并把两次 `problems` 都记进 memory 与轮次汇报；非登录类失败时无人值守同样先尝试千问 → 豆包，两次都失败才回退。真实网页若卡在真人验证码（千问 `访问验证` / 豆包验证码）同样退出 7（`kind: "human-verification"`）：交互会话停下等人在 App 内置 webview 手动完成验证后重跑，不代解验证码；只有定时任务自动运营（`sino-auto-run`）才当 `unavailable` 走 fallback。
 
 ### 规则读侧：`active` 是依据，`proposed` 只是灵感
 
@@ -687,7 +688,7 @@ hamuna ops add topic \
 
 ## 不要做
 
-- **不要跳过千问直接自己定选题。** 默认把全部已收集数据发给千问网页版让千问给结果（G177）；`kind: "login-required"`（未登录 / 登录页 / 登录按钮）→ 停下等用户登录，不许 fallback 豆包、不许回退原六步（豆包也是 `login-required` 时同样停下等登录、不回退）；非登录类不可访问（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）先 fallback 豆包网页版（G178，`doubao-draft.mjs`，同一份 brief），豆包也不可访问才回退原六步，并把两次原因都写进当天 memory 与轮次汇报。`kind: "generation-timeout"`（千问网页仍在思考 / 生成、到 `--gen-timeout` 上限还没出完）不算不可访问，不许 fallback 豆包，写 memory 汇报后用更大的 `--gen-timeout` 重跑。也不许自己先选好再让千问复述。
+- **不要跳过千问直接自己定选题。** 默认把全部已收集数据发给千问网页版让千问给结果（G177）；`kind: "login-required"`（未登录 / 登录页 / 登录按钮）→ 停下等用户登录，不许 fallback 豆包、不许回退原六步（豆包也是 `login-required` 时同样停下等登录、不回退）；`kind: "human-verification"`（真人验证 / 验证码 / 滑块）→ 停下等人（在 App 内置 webview 手动完成验证后重跑），不许 fallback 豆包、不许回退原六步——唯一例外是定时任务自动运营（`sino-auto-run` 定时任务里脚本把真人验证当 `unavailable`，才走豆包 fallback）；其余非登录类不可访问（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）先 fallback 豆包网页版（G178，`doubao-draft.mjs`，同一份 brief），豆包也不可访问才回退原六步，并把两次原因都写进当天 memory 与轮次汇报。`kind: "generation-timeout"`（千问网页仍在思考 / 生成、到 `--gen-timeout` 上限还没出完）不算不可访问，不许 fallback 豆包，写 memory 汇报后用更大的 `--gen-timeout` 重跑。也不许自己先选好再让千问复述。
 - **不要自己另写扫榜流程。** 热榜采集、阶段判断、关联度打分 / 风险初判属于 `ops-signal`；但**每轮开工必须跑一次 `ops-signal`**（G173）—— 那是拉输入，不是「本 skill 扫榜」。
 - **不要拿常识题凑数。** 写不出「观众真信的常识 + 有依据的反转 + 边界」就换角度或换方向；无证据的反转、稻草人、个例当规律都不算反常识。
 - **不要拿空讲道理的题凑数。** 手里拿不出实测 / 数据 / 步骤 / 踩坑 / 一手资料这类具体交付物，就别硬推；补材料、换角度或换方向。

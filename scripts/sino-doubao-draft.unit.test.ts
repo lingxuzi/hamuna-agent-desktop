@@ -28,6 +28,11 @@ const exprIdx = args.indexOf('--expr');
 const expr = exprIdx >= 0 ? args[exprIdx + 1] : '';
 const log = process.env.SINO_FAKE_LOG;
 if (log) appendFileSync(log, JSON.stringify(args) + '\\n');
+if (args[0] === 'cron' && action === 'status') {
+  const name = process.env.SINO_FAKE_CRON_TASK || null;
+  console.log(JSON.stringify({ success: true, data: { currentTask: name ? { taskId: 'cron_x', taskName: name, canExit: false } : null } }));
+  process.exit(0);
+}
 const homeUrl = 'https://www.doubao.com/chat/';
 const readUrl = () => {
   let current = process.env.SINO_FAKE_URL || homeUrl;
@@ -345,10 +350,40 @@ describe('doubao-draft.mjs（G178 豆包网页版起草原料：千问不可访�
       },
     );
     expect(res.status).toBe(7);
-    const problems = JSON.parse(res.stdout).problems.join('\n');
+    const json = JSON.parse(res.stdout);
+    expect(json.kind).toBe('human-verification');
+    const problems = json.problems.join('\n');
     expect(problems).toContain('豆包页面出现真人验证');
     expect(problems).toContain('不代解验证码');
     expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('G190：真人验证在 sino-auto-run 定时任务里算 unavailable（回退原链路），交互会话停下等人', () => {
+    const s = setup();
+    const auto = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      {
+        SINO_FAKE_CAPTCHA: '1',
+        SINO_FAKE_STATES: JSON.stringify([{ generating: false, count: 1, text: LONG }]),
+        SINO_FAKE_CRON_TASK: 'sino-auto-run',
+      },
+    );
+    expect(auto.status).toBe(7);
+    expect(JSON.parse(auto.stdout).kind).toBe('unavailable');
+
+    const s2 = setup();
+    const other = run(
+      s2,
+      ['--brief-file', s2.briefFile, '--out', s2.outFile],
+      {
+        SINO_FAKE_CAPTCHA: '1',
+        SINO_FAKE_STATES: JSON.stringify([{ generating: false, count: 1, text: LONG }]),
+        SINO_FAKE_CRON_TASK: 'sino-daily-review',
+      },
+    );
+    expect(other.status).toBe(7);
+    expect(JSON.parse(other.stdout).kind).toBe('human-verification');
   });
 
   it('找不到输入框 → 拦下退出 7 并提示 --input-selector', () => {

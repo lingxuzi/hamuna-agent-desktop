@@ -23,7 +23,9 @@
 // 助手消息的 done / thinking / 报错标记），不靠超时猜：网页仍在思考就一直等（--gen-timeout 兜底），
 // 到上限仍是 generation-timeout（kind 字段），**不算不可访问，不许 fallback 豆包**；
 // kind=login-required（未登录 / 登录页 / 登录按钮）**不许 fallback**，停下等用户登录；
-// 只有 kind=unavailable（验证码 / 打不开 / 没输入框 / 没开始生成 / 页面报错）才可 fallback。
+// 真人验证（滑块）是 kind=human-verification：交互会话停下等人拖滑块（不 fallback，G190），
+// 只有定时任务自动运营（HAMUNA_SINO_AUTO_RUN=1）才换豆包；kind=unavailable（打不开 / 没输入框 /
+// 没开始生成 / 页面报错）才可 fallback。
 //
 // 会话（G175）：千问网页版是对话——同一份稿子的初稿和后续修改必须留在同一个千问 session 里。
 //   --session <文件> 默认**新建**一个千问对话（先打开首页，不沿用旧对话），成功后把对话地址写进
@@ -54,7 +56,8 @@
 // 拦下 { ok:false, kind, problems:[…] } —— kind="generation-timeout" 表示千问已收到 brief 并在
 // 思考 / 生成、只是等到 --gen-timeout 还没出完（不是不可访问，不许 fallback 豆包，重跑加大预算）；
 // kind="login-required" 是未登录（登录页 / 登录按钮）：停下等用户在 App 内置 webview 登录千问，
-// **不许 fallback**；kind="unavailable" 才是真的不可访问（验证码 / 打不开 / 没输入框 / 没开始生成）。
+// **不许 fallback**；kind="human-verification" 是真人验证：交互停下等人、只有自动运营定时任务换豆包；
+// kind="unavailable" 才是真的不可访问（打不开 / 没输入框 / 没开始生成）。
 // 退出码与 keyword-check.mjs / direction-check.mjs 同构：0 = 已取回；7 = 没取到 / 未登录 / 没选中模型（不许当草稿用）；2 = 用法错。
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -65,8 +68,10 @@ import {
   BlockError,
   EXIT_BLOCK,
   KIND_GENERATION_TIMEOUT,
+  KIND_HUMAN_VERIFICATION,
   KIND_LOGIN_REQUIRED,
   assertLoggedIn as assertLoggedInCommon,
+  humanVerificationStopsForHuman,
   defaultBrowser,
   die,
   evalJson,
@@ -523,7 +528,12 @@ function probeReply(browser, opts) {
 
 function assertNoCaptcha(browser, stage) {
   const value = evalJson(browser, captchaProbeExpr());
-  if (value?.captcha === true) throw new Error(`${CAPTCHA_HINT}（${stage}）`);
+  if (value?.captcha === true) {
+    // 交互会话：真人验证停下等人（human-verification，不许 fallback）；
+    // 只有 sino-auto-run 定时任务才当「不可访问」去换豆包（unavailable）。
+    const kind = humanVerificationStopsForHuman() ? KIND_HUMAN_VERIFICATION : KIND_UNAVAILABLE;
+    throw new BlockError(`${CAPTCHA_HINT}（${stage}）`, kind);
+  }
 }
 
 function assertLoggedIn(browser, stage) {

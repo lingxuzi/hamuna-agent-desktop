@@ -5595,7 +5595,67 @@ describe('G188 千问 / 豆包未登录（login-required）停下等用户登录
     expect(topic).toContain('停下等用户在内置 webview 打开 https://www.doubao.com/chat/ 登录豆包，不 fallback 原六步');
     expect(claude).toContain('不许 fallback 豆包、不许回退原六步');
     expect(opsRule).toContain('不许 fallback');
-    expect(opsRule).toContain('豆包 `login-required` 同样停下等登录、不回退');
+    expect(opsRule).toContain('豆包 `login-required` 同样停下等登录');
+  });
+});
+
+describe('G190 真人验证（human-verification）停下等人，只有 sino-auto-run 定时任务才 fallback 豆包（2026-12-30）', () => {
+  const qwen = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/qwen-draft.mjs'), 'utf8');
+  const doubao = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/doubao-draft.mjs'), 'utf8');
+  const common = readFileSync(join(SKILLS_ROOT, 'ops-produce/references/draft-common.mjs'), 'utf8');
+  const produce = readFileSync(join(SKILLS_ROOT, 'ops-produce/SKILL.md'), 'utf8');
+  const topic = readFileSync(join(SKILLS_ROOT, 'ops-topic/SKILL.md'), 'utf8');
+  const claude = readSinoClaude();
+  const opsRule = readFileSync(join(SKILLS_ROOT, '../rules/05-OPS.md'), 'utf8');
+  const writingSpec = readFileSync(
+    join(SKILLS_ROOT, 'ops-produce/references/qwen-writing-spec.md'),
+    'utf8',
+  );
+  const topicSpec = readFileSync(
+    join(SKILLS_ROOT, 'ops-topic/references/qwen-topic-spec.md'),
+    'utf8',
+  );
+  const adminApi = readFileSync(join(process.cwd(), 'src/server/admin-api.ts'), 'utf8');
+
+  it('draft-common 独立 KIND_HUMAN_VERIFICATION + AUTO_RUN_TASK_NAME，isAutoRun 走只读 cron status 而不是会请求退出的 cron exit', () => {
+    expect(common).toContain("export const KIND_HUMAN_VERIFICATION = 'human-verification';");
+    expect(common).toContain("export const AUTO_RUN_TASK_NAME = 'sino-auto-run';");
+    expect(common).toContain("spawnSync('hamuna', ['cron', 'status', '--json']");
+    expect(common).not.toContain("['cron', 'exit'");
+    expect(common).toContain('data?.success === true && data?.data?.currentTask?.taskName === AUTO_RUN_TASK_NAME');
+    expect(common).toContain('return !isAutoRun();');
+  });
+
+  it('两个脚本验证码分支：交互会话 human-verification 停下，sino-auto-run 定时任务仍按 unavailable fallback', () => {
+    for (const body of [qwen, doubao]) {
+      expect(body).toContain('humanVerificationStopsForHuman() ? KIND_HUMAN_VERIFICATION : KIND_UNAVAILABLE');
+    }
+  });
+
+  it('cron status 响应带只读 currentTask（taskId + taskName），脚本据此判是不是 sino-auto-run', () => {
+    expect(adminApi).toContain('getCronTaskContext()');
+    expect(adminApi).toContain('.currentTask = ctx.taskId');
+    expect(adminApi).toContain('taskName = tasks.find((t) => t.id === ctx.taskId)?.name ?? null');
+  });
+
+  it('文档统一：human-verification 停下等人不 fallback，唯一例外是定时任务自动运营 sino-auto-run', () => {
+    for (const [name, body] of [
+      ['ops-produce/SKILL.md', produce],
+      ['ops-topic/SKILL.md', topic],
+      ['CLAUDE.md', claude],
+      ['05-OPS.md', opsRule],
+      ['qwen-writing-spec.md', writingSpec],
+      ['qwen-topic-spec.md', topicSpec],
+    ] as const) {
+      expect(body, name).toContain('human-verification');
+      expect(body, name).toContain('sino-auto-run');
+    }
+    expect(topic).toContain('在 App 内置 webview 手动完成验证后重跑，不切豆包、不回退原六步');
+    expect(produce).toContain('在 App 内置 webview 手动完成验证后重跑），不 fallback**——唯一例外是定时任务自动运营（`sino-auto-run`');
+    expect(claude).toContain('`kind: "human-verification"`（真人验证 / 验证码 / 滑块）→ 停下等人**：在 App 内置 webview 手动完成验证后重跑，**不切豆包、不直写**');
+    expect(opsRule).toContain('`human-verification`（真人验证 / 验证码 / 滑块）→ **停下等人**');
+    expect(topicSpec).toContain('`human-verification`（真人验证 / 验证码 / 滑块）→ 交互会话停下等人');
+    expect(writingSpec).toContain('`human-verification`（真人验证 / 验证码 / 滑块）→ 交互会话停下等人');
   });
 });
 
@@ -6672,8 +6732,8 @@ describe('G177 选题敲定默认走千问网页版：全部已收集数据发�
     expect(claude).toContain('memory/topics/<runId>.qwen-brief.md');
     expect(claude).toContain('memory/topics/<runId>.qwen-draft.md');
     expect(claude).toContain('memory/topics/<runId>.qwen-session.json');
-    expect(claude).toContain('只有 `kind: "unavailable"`（非登录类不可访问：未选中模型 / 真人验证 / 找不到输入框 / 没开始生成 / 页面明确报错等）才算千问不可访问（退出 2 / `hamuna browser` 不可用同）→ 先用同一份 brief 跑 `doubao-draft.mjs` fallback 豆包网页版（G178）');
-    expect(claude).toContain('豆包也不可访问（`kind: "unavailable"` / 退出 2 / 不可用；豆包 `kind: "login-required"` 同样停下等用户打开 https://www.doubao.com/chat/ 登录豆包、不许回退原六步）才回退原六步由主 Agent 自己推演');
+    expect(claude).toContain('其余 `kind: "unavailable"`（非登录、非真人验证的不可访问：未选中模型 / 找不到输入框 / 没开始生成 / 页面明确报错等）才算千问不可访问（退出 2 / `hamuna browser` 不可用同）→ 先用同一份 brief 跑 `doubao-draft.mjs` fallback 豆包网页版（G178）');
+    expect(claude).toContain('豆包也不可访问（`kind: "unavailable"` / 退出 2 / 不可用；豆包 `kind: "login-required"` 同样停下等用户打开 https://www.doubao.com/chat/ 登录豆包、`kind: "human-verification"` 交互同样停下等人（`sino-auto-run` 定时任务除外）、不许回退原六步）才回退原六步由主 Agent 自己推演');
     expect(opsRule).toContain('选题敲定默认先走千问网页版（G177）');
   });
 
@@ -6749,10 +6809,10 @@ describe('G178 千问不可访问 fallback 豆包网页版：同一份 brief 跑
     expect(produce).toContain('.doubao-session-script.json');
     expect(produce).toContain('请先在内置 webview 打开 https://www.doubao.com/chat/ 登录豆包');
     expect(produce).toContain('**回退路径（两级）**');
-    expect(produce).toContain('千问不可访问（非登录类 `unavailable` / 退出 2 / `hamuna browser` 不可用）→ 先 fallback 豆包网页版（G178，同一份 brief 跑 `doubao-draft.mjs`，同 CLI 合同）');
+    expect(produce).toContain('其余千问不可访问（非登录、非真人验证的 `unavailable` / 退出 2 / `hamuna browser` 不可用）→ 先 fallback 豆包网页版（G178，同一份 brief 跑 `doubao-draft.mjs`，同 CLI 合同）');
     expect(produce).toContain('豆包也不可访问才回退原 G167 链路直接写');
     expect(produce).toContain('**豆包也不可访问（`kind: "unavailable"` / 退出 2 / 命令不可用）**');
-    expect(claude).toContain('**非登录类失败（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）= 千问不可访问**：把原因写进当天 memory 与轮次汇报（有人在场时告知一次），**先 fallback 豆包网页版（G178）**：同一份 brief 跑');
+    expect(claude).toContain('**其余非登录类失败（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）= 千问不可访问**：把原因写进当天 memory 与轮次汇报（有人在场时告知一次），**先 fallback 豆包网页版（G178）**：同一份 brief 跑');
     expect(claude).toContain('doubao-draft.mjs --brief-file <brief>');
     expect(claude).toContain('draft-doubao-script.md|draft-doubao-oral.md');
     expect(claude).toContain('**豆包也不可访问（`kind: "unavailable"` / 退出 2 / `hamuna browser` 不可用）才不带 draft 路径按 brief 直接委派**');

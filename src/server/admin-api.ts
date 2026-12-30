@@ -4008,6 +4008,25 @@ export async function handleCronStatus(payload: { workspacePath?: string }): Pro
     const { scope, hint } = buildCronScope(workspacePath, explicit);
     wrapped.scope = scope;
     wrapped.hint = hint;
+    // 当前 Sidecar 的 cron 运行上下文（只读）：脚本（qwen-draft.mjs / doubao-draft.mjs）
+    // 用它判这一跑在哪个定时任务里 —— G190：真人验证只有 `sino-auto-run` 定时任务才换豆包，
+    // 交互会话停下等人。挂在 `cron status` 而不是 `cron exit` 上，因为 exit 会真的请求退出。
+    const ctx = getCronTaskContext();
+    let taskName: string | null = null;
+    if (ctx.taskId) {
+      try {
+        const listResp = await managementApi(`/api/cron/list${qs}`);
+        const tasks = (listResp.tasks as Array<{ id?: string; name?: string }> | undefined) ?? [];
+        taskName = tasks.find((t) => t.id === ctx.taskId)?.name ?? null;
+      } catch {
+        taskName = null;
+      }
+    }
+    if (wrapped.data && typeof wrapped.data === 'object') {
+      (wrapped.data as Record<string, unknown>).currentTask = ctx.taskId
+        ? { taskId: ctx.taskId, taskName, canExit: ctx.canExit }
+        : null;
+    }
   }
   return wrapped;
 }

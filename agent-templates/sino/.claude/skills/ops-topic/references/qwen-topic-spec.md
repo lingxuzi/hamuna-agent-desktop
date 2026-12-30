@@ -5,7 +5,7 @@
 > **用途**：`ops-topic` 每轮把扫到的全部数据拼成 `memory/topics/<runId>.qwen-brief.md` 时，把本文**原文**贴在 brief 最前面，后面接本轮全部已收集数据（定位 / 方向 / 热点简报 / 对标 / 规则 / 知识库 / 选题库 / 模板 / SKU / 关键词与痛点搜索）。
 > **千问给结果**：主 Agent 不自己先选一遍再让千问复述；候选池、方向归并、五道硬门、七维打分、自我批判、Top 3（自动运营 Top 1）都以千问的返回为准，下游只跑机器闸门校验并落台账。
 > **同一轮次会话（G175 同口径）**：每个 `runId` 用一个新 session 文件、不带 `--resume`；同一 run 里用户提修改意见或机器闸门没过需要重出时，在同一 session 文件上加 `--resume` 补发修改意见，不重贴全部数据。
-> **千问不可访问时的 fallback（G178）**：同一份 brief（含本文规范原文）原样发给豆包网页版（`doubao-draft.mjs`）；本文的规范要求对豆包同样适用。`qwen-draft.mjs` 退出 7 先看 stdout JSON 的 `kind`：`login-required`（未登录 / 登录页 / 登录按钮）→ 停下等用户登录，不许 fallback 豆包、不许回退原六步；只有 `unavailable`（非登录类不可访问）才算不可访问、才 fallback 豆包（豆包 `login-required` 同样停下等登录、不回退）；`generation-timeout` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，用更大的 `--gen-timeout` 重跑。
+> **千问不可访问时的 fallback（G178）**：同一份 brief（含本文规范原文）原样发给豆包网页版（`doubao-draft.mjs`）；本文的规范要求对豆包同样适用。`qwen-draft.mjs` 退出 7 先看 stdout JSON 的 `kind`：`login-required`（未登录 / 登录页 / 登录按钮）→ 停下等用户登录，不许 fallback 豆包、不许回退原六步；`human-verification`（真人验证 / 验证码 / 滑块）→ 交互会话停下等人（在 App 内置 webview 手动完成验证后重跑），不许 fallback 豆包、不许回退原六步——唯一例外是定时任务自动运营（`sino-auto-run` 任务跑时脚本把真人验证当 `unavailable`，才 fallback 豆包）；其余 `unavailable`（非登录、非真人验证的不可访问）才 fallback 豆包（豆包 `login-required` / `human-verification` 同样停下等登录 / 等人、不回退）；`generation-timeout` 是千问网页仍在思考 / 生成、到 `--gen-timeout`（默认 900s）上限还没出完，不算不可访问、不许 fallback 豆包，用更大的 `--gen-timeout` 重跑。
 
 ## 你的角色
 

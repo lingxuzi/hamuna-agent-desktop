@@ -28,6 +28,11 @@ const exprIdx = args.indexOf('--expr');
 const expr = exprIdx >= 0 ? args[exprIdx + 1] : '';
 const log = process.env.SINO_FAKE_LOG;
 if (log) appendFileSync(log, JSON.stringify(args) + '\\n');
+if (args[0] === 'cron' && action === 'status') {
+  const name = process.env.SINO_FAKE_CRON_TASK || null;
+  console.log(JSON.stringify({ success: true, data: { currentTask: name ? { taskId: 'cron_x', taskName: name, canExit: false } : null } }));
+  process.exit(0);
+}
 if (action === 'open') {
   if (process.env.SINO_FAKE_URL_FILE) writeFileSync(process.env.SINO_FAKE_URL_FILE, args[2] || '');
   console.log('✓ opened ' + (args[2] || ''));
@@ -467,9 +472,43 @@ describe('qwen-draft.mjs（G172 千问网页版起草原料）', () => {
       },
     );
     expect(res.status).toBe(7);
-    const problems = JSON.parse(res.stdout).problems.join('\n');
+    const json = JSON.parse(res.stdout);
+    expect(json.kind).toBe('human-verification');
+    const problems = json.problems.join('\n');
     expect(problems).toContain('千问页面出现真人验证');
     expect(problems).toContain('不代解验证码');
+    expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('G190：真人验证只在 sino-auto-run 定时任务里算 unavailable（去换豆包），交互会话仍是 human-verification', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      {
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: LONG }]),
+        SINO_FAKE_CAPTCHA: '1',
+        SINO_FAKE_CRON_TASK: 'sino-auto-run',
+      },
+    );
+    expect(res.status).toBe(7);
+    expect(JSON.parse(res.stdout).kind).toBe('unavailable');
+    expect(existsSync(s.outFile)).toBe(false);
+  });
+
+  it('G190：其它定时任务（非 sino-auto-run）的真人验证也停下等人', () => {
+    const s = setup();
+    const res = run(
+      s,
+      ['--brief-file', s.briefFile, '--out', s.outFile],
+      {
+        SINO_FAKE_REPLIES: JSON.stringify([{ text: LONG }]),
+        SINO_FAKE_CAPTCHA: '1',
+        SINO_FAKE_CRON_TASK: 'sino-daily-review',
+      },
+    );
+    expect(res.status).toBe(7);
+    expect(JSON.parse(res.stdout).kind).toBe('human-verification');
     expect(existsSync(s.outFile)).toBe(false);
   });
 
