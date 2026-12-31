@@ -68,3 +68,22 @@ describe('getSessionPageDataAsync tail pagination', () => {
     expect(full).toMatchObject({ totalCount: 30, hasMoreBefore: false });
   });
 });
+
+describe('readMessagesFromJsonlAsync streaming', () => {
+  it('parses lines that span 1MB chunks, blank lines, and a trailing line without newline', async () => {
+    const file = join(home, '.hamuna', 'sessions', 'streaming-session.jsonl');
+    const big = 'x'.repeat(2_500_000);
+    const lines = [
+      JSON.stringify({ ...msg('a'), content: big }),
+      '',
+      JSON.stringify(msg('b')),
+      JSON.stringify(msg('c')),
+    ];
+    // Last line deliberately has no trailing newline.
+    writeFileSync(file, lines.join('\n'), 'utf-8');
+
+    const messages = await store.readMessagesFromJsonlAsync(file, 'streaming-session');
+    expect(messages.map(m => m.id)).toEqual(['a', 'b', 'c']);
+    expect(messages[0].content.length).toBe(2_500_000);
+  });
+});

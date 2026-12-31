@@ -548,34 +548,69 @@ async function readWholeFileIntoBuffer(filePath: string): Promise<Buffer> {
  * whole sidecar event loop during `GET /sessions/:id`; yield between lines
  * once the budget is spent so concurrent requests keep flowing.
  */
+const JSONL_STREAM_CHUNK_BYTES = 1024 * 1024;
+
 export async function readMessagesFromJsonlAsync(filePath: string, sessionId?: string): Promise<SessionMessage[]> {
     if (!existsSync(filePath)) {
         return [];
     }
 
+    let handle: Awaited<ReturnType<typeof open>> | undefined;
     try {
-        const buf = await readWholeFileIntoBuffer(filePath);
+        // Stream the file in fixed chunks instead of reading all of it into
+        // one buffer: a 66MB session JSONL used to keep both the whole-file
+        // Buffer and every parsed message alive at the same time during
+        // sidecar boot. Peak memory is now one chunk + the current line.
+        handle = await open(filePath, 'r');
+        const { size } = await handle.stat();
         const messages: SessionMessage[] = [];
-        let start = 0;
         let lineNumber = 0;
         let nonEmptyLines = 0;
         let lastYieldAt = performance.now();
+        let carryParts: Buffer[] = [];
 
-        while (start < buf.length) {
-            let end = buf.indexOf(0x0a, start);
-            if (end < 0) end = buf.length;
+        const consumeLine = async (tail: Buffer): Promise<void> => {
+            let lineBuf: Buffer;
+            if (carryParts.length === 0) {
+                lineBuf = tail;
+            } else {
+                if (tail.length > 0) carryParts.push(tail);
+                lineBuf = Buffer.concat(carryParts);
+                carryParts = [];
+            }
             lineNumber++;
-            if (end > start && !isBlankSlice(buf, start, end)) {
+            if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length)) {
                 nonEmptyLines++;
-                const message = parseJsonlMessageLine(buf.subarray(start, end), lineNumber);
+                const message = parseJsonlMessageLine(lineBuf, lineNumber);
                 if (message) messages.push(message);
             }
-            if (end >= buf.length) break;
-            start = end + 1;
             if (performance.now() - lastYieldAt >= JSONL_READ_YIELD_BUDGET_MS) {
                 await yieldJsonlRead();
                 lastYieldAt = performance.now();
             }
+        };
+
+        let pos = 0;
+        while (pos < size) {
+            const want = Math.min(JSONL_STREAM_CHUNK_BYTES, size - pos);
+            const chunk = Buffer.allocUnsafe(want);
+            const { bytesRead } = await handle.read(chunk, 0, want, pos);
+            if (bytesRead <= 0) break;
+            pos += bytesRead;
+            const view = bytesRead === want ? chunk : chunk.subarray(0, bytesRead);
+            let start = 0;
+            while (true) {
+                const nl = view.indexOf(0x0a, start);
+                if (nl < 0) {
+                    if (start < view.length) carryParts.push(view.subarray(start));
+                    break;
+                }
+                await consumeLine(view.subarray(start, nl));
+                start = nl + 1;
+            }
+        }
+        if (carryParts.length > 0) {
+            await consumeLine(Buffer.alloc(0));
         }
 
         // Same seeding as the sync reader: this read already counted the
@@ -585,6 +620,8 @@ export async function readMessagesFromJsonlAsync(filePath: string, sessionId?: s
     } catch (error) {
         console.error('[SessionStore] Failed to read JSONL file:', error);
         return [];
+    } finally {
+        await handle?.close().catch(() => {});
     }
 }
 
