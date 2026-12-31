@@ -5338,14 +5338,24 @@ fn run_runtime_detection() -> HashMap<String, RuntimeDetectionResult> {
         },
     );
 
-    // Claude Code CLI
-    results.insert("claude-code".to_string(), detect_cli("claude"));
-
-    // Codex CLI
-    results.insert("codex".to_string(), detect_cli("codex"));
-
-    // Gemini CLI (v0.1.66)
-    results.insert("gemini".to_string(), detect_cli("gemini"));
+    // Probe all three CLIs concurrently: each spawns `<cli> --version` (tens to
+    // hundreds of ms for the JS CLIs) and they're independent, so serial probing
+    // summed three process startups into the Launcher/Chat/Settings mount wait
+    // (runtime/detect_done p50 ~160ms). Scoped threads keep stdlib-only and join
+    // before returning.
+    let [claude, codex, gemini] = std::thread::scope(|scope| {
+        ["claude", "codex", "gemini"].map(|name| {
+            let handle = scope.spawn(move || detect_cli(name));
+            handle.join().unwrap_or(RuntimeDetectionResult {
+                installed: false,
+                version: None,
+                path: None,
+            })
+        })
+    });
+    results.insert("claude-code".to_string(), claude);
+    results.insert("codex".to_string(), codex);
+    results.insert("gemini".to_string(), gemini);
 
     results
 }
