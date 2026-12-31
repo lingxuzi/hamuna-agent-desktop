@@ -204,6 +204,33 @@ struct TemplateFileState {
     /// converge regardless and the replaced copy is backed up.
     #[serde(default)]
     user_modified: bool,
+    /// Size + mtime (ns) of the template source when `hash` was computed.
+    /// Matching stamps let the next converge trust `hash` instead of re-reading
+    /// the file — the template is 45MB across ~2200 files and every sidecar
+    /// boot used to re-hash all of it. `0` = unknown (never reused).
+    #[serde(default)]
+    template_size: u64,
+    #[serde(default)]
+    template_mtime_ns: u64,
+    /// Size + mtime (ns) of the workspace copy right after we last converged it.
+    /// Matching stamps + `hash` prove the copy still holds `hash` bytes.
+    #[serde(default)]
+    workspace_size: u64,
+    #[serde(default)]
+    workspace_mtime_ns: u64,
+}
+
+/// Identity of a file version without reading it: (size, mtime in ns).
+/// `mtime_ns == 0` means the platform could not report mtime — callers must
+/// treat that as "unknown" and not cache against it.
+fn file_stamp(meta: &fs::Metadata) -> (u64, u64) {
+    let mtime_ns = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    (meta.len(), mtime_ns)
 }
 
 /// Per-workspace convergence state.
@@ -869,12 +896,30 @@ fn sync_template_files_with_state_root(
 
         let source = template_dir.join(&rel);
         let target = workspace.join(&rel);
-        let bundled_hash = hash_file(&source)?;
+        let prev = previous.files.get(&rel_path);
+        let source_stamp = fs::metadata(&source).map(|m| file_stamp(&m)).unwrap_or((0, 0));
+
+        // Reuse the previous hash when the template file's stat stamp is
+        // unchanged since we recorded it. Stat-miss (same size + coarse mtime
+        // on a second edit) only costs a stale copy until the next mtime tick —
+        // the same trade git's index makes.
+        let bundled_hash = match prev {
+            Some(p) if !p.user_modified
+                && !p.hash.is_empty()
+                && p.template_mtime_ns != 0
+                && p.template_size == source_stamp.0
+                && p.template_mtime_ns == source_stamp.1 =>
+            {
+                p.hash.clone()
+            }
+            _ => hash_file(&source)?,
+        };
 
         // `symlink_metadata` — it does NOT follow links (CLAUDE.md red line:
         // `Path::exists()` follows links and reports false for a broken one, so
         // the write would then fail in a confusing way).
         let existing = fs::symlink_metadata(&target);
+        let mut workspace_stamp = (0, 0);
         let current_hash = match &existing {
             // A directory where the template has a file: not ours to resolve.
             // A symlink where the template has a file: the user pointed it
@@ -887,23 +932,45 @@ fn sync_template_files_with_state_root(
                     TemplateFileState {
                         hash: String::new(),
                         user_modified: true,
+                        template_size: source_stamp.0,
+                        template_mtime_ns: source_stamp.1,
+                        workspace_size: 0,
+                        workspace_mtime_ns: 0,
                     },
                 );
                 continue;
             }
-            Ok(_) => Some(hash_file(&target)?),
+            Ok(meta) => {
+                workspace_stamp = file_stamp(meta);
+                match prev {
+                    Some(p) if !p.user_modified
+                        && !p.hash.is_empty()
+                        && p.workspace_mtime_ns != 0
+                        && p.workspace_size == workspace_stamp.0
+                        && p.workspace_mtime_ns == workspace_stamp.1 =>
+                    {
+                        Some(p.hash.clone())
+                    }
+                    _ => Some(hash_file(&target)?),
+                }
+            }
             Err(_) => None,
         };
 
         match current_hash {
             None => {
                 install_template_file(&source, &target)?;
+                let after = fs::symlink_metadata(&target).map(|m| file_stamp(&m)).unwrap_or((0, 0));
                 report.added.push(rel_path.clone());
                 files.insert(
                     rel_path,
                     TemplateFileState {
                         hash: bundled_hash,
                         user_modified: false,
+                        template_size: source_stamp.0,
+                        template_mtime_ns: source_stamp.1,
+                        workspace_size: after.0,
+                        workspace_mtime_ns: after.1,
                     },
                 );
             }
@@ -914,6 +981,10 @@ fn sync_template_files_with_state_root(
                     TemplateFileState {
                         hash: bundled_hash,
                         user_modified: false,
+                        template_size: source_stamp.0,
+                        template_mtime_ns: source_stamp.1,
+                        workspace_size: workspace_stamp.0,
+                        workspace_mtime_ns: workspace_stamp.1,
                     },
                 );
             }
@@ -926,12 +997,17 @@ fn sync_template_files_with_state_root(
                 // converge. Keep the replaced copy under template-backups.
                 backup_existing(state_root, workspace, &rel_path);
                 install_template_file(&source, &target)?;
+                let after = fs::symlink_metadata(&target).map(|m| file_stamp(&m)).unwrap_or((0, 0));
                 report.updated.push(rel_path.clone());
                 files.insert(
                     rel_path,
                     TemplateFileState {
                         hash: bundled_hash,
                         user_modified: false,
+                        template_size: source_stamp.0,
+                        template_mtime_ns: source_stamp.1,
+                        workspace_size: after.0,
+                        workspace_mtime_ns: after.1,
                     },
                 );
             }
@@ -1848,5 +1924,97 @@ mod tests {
 
         assert!(report.removed.is_empty());
         assert!(workspace.join(".claude/skills/old/SKILL.md").exists());
+    }
+
+    /// Second converge of an unchanged tree must trust the recorded stat
+    /// stamps instead of re-reading every file. Proven observably: rewrite the
+    /// template file with different bytes of the SAME size and restore its
+    /// old mtime — a rehash would see the change and report `updated`; the
+    /// cached path reports `unchanged`.
+    #[test]
+    fn reuses_cached_hash_when_source_and_workspace_stamps_match() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        template(&template_dir, r#"{"templateId":"sino"}"#);
+        let source = template_dir.join("rules.md");
+        write(&source, "aaaa");
+        fs::create_dir_all(&workspace).unwrap();
+
+        let first =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(first.added, vec!["rules.md"]);
+
+        let old_mtime = fs::metadata(&source).unwrap().modified().unwrap();
+        write(&source, "bbbb");
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&source)
+            .unwrap()
+            .set_modified(old_mtime)
+            .unwrap();
+
+        let second =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(second.unchanged, 1);
+        assert!(second.updated.is_empty());
+
+        // Touch mtime → stamp miss → real rehash sees "bbbb" and converges.
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&source)
+            .unwrap()
+            .set_modified(old_mtime + std::time::Duration::from_secs(5))
+            .unwrap();
+        let third =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(third.updated, vec!["rules.md"]);
+        assert_eq!(fs::read_to_string(workspace.join("rules.md")).unwrap(), "bbbb");
+    }
+
+    /// A workspace edit with a fresh mtime must still be detected (workspace
+    /// cache keyed on target stamp), and legacy state files without stamp
+    /// fields must keep working via `#[serde(default)]`.
+    #[test]
+    fn detects_workspace_edits_and_reads_legacy_state_without_stamps() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        template(&template_dir, r#"{"templateId":"sino"}"#);
+        write(&template_dir.join("rules.md"), "template");
+        fs::create_dir_all(&workspace).unwrap();
+
+        let first =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(first.added, vec!["rules.md"]);
+
+        // Legacy state shape: only hash/user_modified.
+        let legacy = read_state(&state_root, &workspace);
+        let path = state_path(&state_root, &workspace);
+        let legacy_json = format!(
+            r#"{{"template_id":"sino","files":{{"rules.md":{{"hash":"{}","user_modified":false}}}}}}"#,
+            legacy.files.get("rules.md").unwrap().hash
+        );
+        fs::write(&path, legacy_json).unwrap();
+        let after_legacy =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(after_legacy.unchanged, 1);
+
+        // User edits workspace copy; mtime advances → rehash → template wins.
+        let target = workspace.join("rules.md");
+        write(&target, "edited by user");
+        let m = fs::metadata(&target).unwrap().modified().unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&target)
+            .unwrap()
+            .set_modified(m + std::time::Duration::from_secs(5))
+            .unwrap();
+        let after_edit =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(after_edit.updated, vec!["rules.md"]);
+        assert_eq!(fs::read_to_string(&target).unwrap(), "template");
     }
 }
