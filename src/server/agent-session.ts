@@ -151,6 +151,7 @@ import {
   getDefaultEnabledPluginIdsForWorkspace,
 } from './plugins/store';
 import { initLogger, appendLog, getLogLines as getLogLinesFromLogger } from './AgentLogger';
+import { isLevelEnabled } from './logLevel';
 import { setAmbientLogContext, clearAmbientLogContextField } from './logger-context';
 import { beginTurn as beginTurnAbort, endTurn as endTurnAbort, abortTurn as abortTurnAbort } from './utils/turn-abort';
 import type { CancelReason } from './utils/cancellation';
@@ -7630,6 +7631,7 @@ function formatAssistantContent(content: unknown): string {
  * Append log line and broadcast to frontend
  */
 function appendLogLine(line: string): void {
+  if (!isLevelEnabled('info')) return;
   appendLog(line);
   broadcast('chat:log', line);
 }
@@ -12439,7 +12441,8 @@ async function startStreamingSession(preWarm = false): Promise<void> {
       //   result       — full JSON dump, long strings truncated to 100 chars
       //   rate_limit   — key fields (was previously silenced)
       //   others       — compact one-line summary
-      if (sdkMessage.type !== 'stream_event') {
+      const sdkInfoLogging = isLevelEnabled('info');
+      if (sdkInfoLogging && sdkMessage.type !== 'stream_event') {
         const msg = sdkMessage as Record<string, unknown>;
 
         if (sdkMessage.type === 'system' && msg.subtype === 'init') {
@@ -12480,18 +12483,25 @@ async function startStreamingSession(preWarm = false): Promise<void> {
           streamEventTokenTotal = outTok;
         }
       } else {
-        try {
-          const line = `${localTimestamp()} ${logStringify(sdkMessage)}`;
-          appendLogLine(line);
-        } catch (error) {
-          console.log('[agent][sdk] (unserializable)', error);
+        // Legacy per-message log line (deep JSON.stringify + per-session log
+        // file + chat:log SSE). Release floor drops info, so skip the whole
+        // cost; the unified log already suppresses those lines too.
+        if (sdkInfoLogging) {
+          try {
+            const line = `${localTimestamp()} ${logStringify(sdkMessage)}`;
+            appendLogLine(line);
+          } catch (error) {
+            console.log('[agent][sdk] (unserializable)', error);
+          }
+          // On turn-end (`result`), emit the stream_event aggregate so log
+          // consumers see "this turn streamed N deltas" without the per-token
+          // spam. Reset counters for the next turn.
+          if (sdkMessage.type === 'result' && streamEventDeltaCount > 0) {
+            const summary = `${localTimestamp()} [stream_event_summary] deltas=${streamEventDeltaCount} output_tokens=${streamEventTokenTotal}`;
+            try { appendLogLine(summary); } catch { /* logger errors are non-fatal */ }
+          }
         }
-        // On turn-end (`result`), emit the stream_event aggregate so log
-        // consumers see "this turn streamed N deltas" without the per-token
-        // spam. Reset counters for the next turn.
         if (sdkMessage.type === 'result' && streamEventDeltaCount > 0) {
-          const summary = `${localTimestamp()} [stream_event_summary] deltas=${streamEventDeltaCount} output_tokens=${streamEventTokenTotal}`;
-          try { appendLogLine(summary); } catch { /* logger errors are non-fatal */ }
           streamEventDeltaCount = 0;
           streamEventTokenTotal = 0;
         }
