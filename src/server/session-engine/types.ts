@@ -272,6 +272,8 @@ export type SessionEngineLiveOverlay = {
   liveSessionState?: string;
   inMemoryMessages?: SessionMessage[];
   pendingInteractiveRequests?: SessionEnginePendingInteractiveRequest[];
+  /** True when `inMemoryMessages` mirrors the full persisted transcript (disk read can be skipped). */
+  transcriptComplete?: boolean;
 };
 
 export type CapabilityOperationResult = {

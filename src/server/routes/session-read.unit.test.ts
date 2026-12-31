@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     getLiveSessionOverlay: vi.fn<() => Record<string, unknown>>(() => ({ isActive: false })),
   },
   getSessionData: vi.fn(),
+  getSessionMetadata: vi.fn<() => Record<string, unknown> | null>(() => null),
   isHistoryVisibleSession: vi.fn(() => true),
   pendingSessionWatchCount: vi.fn(() => 1),
   registerPendingSessionWatch: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('../session-engine', () => ({
 
 vi.mock('../SessionStore', () => ({
   getSessionDataAsync: mocks.getSessionData,
+  getSessionMetadata: mocks.getSessionMetadata,
   isHistoryVisibleSession: mocks.isHistoryVisibleSession,
 }));
 
@@ -48,6 +50,7 @@ describe('handleSessionReadRoute', () => {
     mocks.engine.getLatestAssistantResult.mockReturnValue({ sessionId: 'sid', latestResult: 'latest answer' });
     mocks.engine.getLiveSessionOverlay.mockReturnValue({ isActive: false });
     mocks.getSessionData.mockReturnValue(null);
+    mocks.getSessionMetadata.mockReturnValue(null);
     mocks.isHistoryVisibleSession.mockReturnValue(true);
     mocks.pendingSessionWatchCount.mockReturnValue(1);
   });
@@ -185,6 +188,81 @@ describe('handleSessionReadRoute', () => {
       .toBe('hello from newer memory');
     expect(body.session).toMatchObject({
       liveStreamingMessage: { id: 'live', content: 'typing' },
+    });
+  });
+
+  it('skips the JSONL read when the active builtin sidecar holds the complete transcript', async () => {
+    mocks.getSessionMetadata.mockReturnValue({
+      id: 'sid',
+      runtime: 'builtin',
+      workspacePath: '/tmp/workspace',
+      title: 'Memory backed',
+      providerEnvJson: '{"secret":"value"}',
+    });
+    mocks.engine.getLiveSessionOverlay.mockReturnValue({
+      isActive: true,
+      runtime: 'builtin',
+      transcriptComplete: true,
+      snapshotRevision: 9,
+      liveSessionState: 'idle',
+      pendingInteractiveRequests: [],
+      liveStreamingMessage: null,
+      inMemoryMessages: [
+        { id: 'm1', role: 'user', content: 'from memory', timestamp: '2026-01-01T00:00:00.000Z' },
+      ],
+    });
+
+    const response = await handleSessionReadRoute(
+      '/sessions/sid',
+      new Request('http://local/sessions/sid?limit=10'),
+      new URL('http://local/sessions/sid?limit=10'),
+    );
+
+    expect(response?.status).toBe(200);
+    expect(mocks.getSessionData).not.toHaveBeenCalled();
+    expect(mocks.isHistoryVisibleSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'sid' }));
+    expect(await readJson(response as Response)).toMatchObject({
+      success: true,
+      session: {
+        id: 'sid',
+        workspacePath: '/tmp/workspace',
+        title: 'Memory backed',
+        providerEnvJson: '[redacted]',
+        snapshotRevision: 9,
+        totalCount: 1,
+        messages: [{ id: 'm1', content: 'from memory' }],
+      },
+    });
+  });
+
+  it('falls back to the disk reader when the active overlay transcript is not complete', async () => {
+    mocks.getSessionData.mockReturnValue({
+      id: 'sid',
+      runtime: 'builtin',
+      messages: [{ id: 'disk-1', role: 'user', content: 'from disk', timestamp: '2026-01-01T00:00:00.000Z' }],
+    });
+    mocks.engine.getLiveSessionOverlay.mockReturnValue({
+      isActive: true,
+      runtime: 'builtin',
+      transcriptComplete: false,
+      snapshotRevision: 3,
+      liveSessionState: 'idle',
+      pendingInteractiveRequests: [],
+      liveStreamingMessage: null,
+      inMemoryMessages: [],
+    });
+
+    const response = await handleSessionReadRoute(
+      '/sessions/sid',
+      new Request('http://local/sessions/sid?limit=10'),
+      new URL('http://local/sessions/sid?limit=10'),
+    );
+
+    expect(response?.status).toBe(200);
+    expect(mocks.getSessionData).toHaveBeenCalledWith('sid');
+    expect(await readJson(response as Response)).toMatchObject({
+      success: true,
+      session: { totalCount: 1, messages: [{ id: 'disk-1', content: 'from disk' }] },
     });
   });
 

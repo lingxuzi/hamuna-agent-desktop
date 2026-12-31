@@ -1,5 +1,5 @@
 import { getSessionEngine } from '../session-engine';
-import { getSessionDataAsync, isHistoryVisibleSession } from '../SessionStore';
+import { getSessionDataAsync, getSessionMetadata, isHistoryVisibleSession } from '../SessionStore';
 import { pendingSessionWatchCount, registerPendingSessionWatch } from '../inbox/watch-registry';
 import {
   shrinkSessionMessageForClient,
@@ -124,8 +124,14 @@ async function handleSessionWatchRegister(request: Request): Promise<Response> {
 
 async function handleSessionDetails(sessionId: string, url: URL): Promise<Response> {
   const engine = getSessionEngine();
-  const session = await getSessionDataAsync(sessionId);
   const overlay = engine.getLiveSessionOverlay(sessionId);
+  // When the active builtin sidecar already loaded the full JSONL transcript into memory,
+  // its inMemoryMessages is a superset of disk — skip the multi-MB re-read/re-parse.
+  const memoryTranscriptAvailable = overlay.isActive && overlay.transcriptComplete === true;
+  const metadata = memoryTranscriptAvailable ? getSessionMetadata(sessionId) : null;
+  const session = memoryTranscriptAvailable
+    ? (metadata ? { ...metadata, messages: overlay.inMemoryMessages ?? [] } : null)
+    : await getSessionDataAsync(sessionId);
 
   if (!session) {
     if (overlay.isActive) {
@@ -158,7 +164,9 @@ async function handleSessionDetails(sessionId: string, url: URL): Promise<Respon
     return jsonResponse({ success: false, error: 'Session not found.' }, 404);
   }
 
-  const mergedMessages = mergeActiveOverlayMessages(session.messages, overlay.inMemoryMessages);
+  const mergedMessages = memoryTranscriptAvailable
+    ? (overlay.inMemoryMessages ?? [])
+    : mergeActiveOverlayMessages(session.messages, overlay.inMemoryMessages);
   const { messages, totalCount, hasMoreBefore } = paginateMessages(mergedMessages, url);
   const liveStreamingMessage = overlay.liveStreamingMessage
     ? shrinkSessionMessageForClient(overlay.liveStreamingMessage)

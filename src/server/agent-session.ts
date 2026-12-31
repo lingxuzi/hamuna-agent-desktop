@@ -1438,6 +1438,10 @@ const imTextBlockIndices = new Set<number>();
 
 const childToolToParent: Map<string, string> = new Map();
 let sessionId = randomUUID();
+// Which session's complete persisted transcript is mirrored in transcriptState.messages.
+// Set only after a full disk load (or when the session provably has no disk rows).
+// REST /sessions/:id uses this to skip re-reading the JSONL; null => fall back to disk.
+let transcriptLoadedForSessionId: string | null = null;
 // 跨 provider 历史边界后要用的全新 SDK transcript id。
 //
 // 边界只否定了「旧 SDK transcript 能否续写」，没有否定 app Session 身份。
@@ -7684,6 +7688,7 @@ export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
   liveStreamingMessage: SessionMessage | null;
   liveSessionState: SessionState;
   pendingInteractiveRequests: ReturnType<typeof getPendingInteractiveRequests>;
+  transcriptComplete: boolean;
 } | null {
   if (targetSessionId !== sessionId) return null;
   flushPendingLiveEvents();
@@ -7698,6 +7703,7 @@ export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
     liveStreamingMessage,
     liveSessionState: sessionState,
     pendingInteractiveRequests: getPendingInteractiveRequests(),
+    transcriptComplete: transcriptLoadedForSessionId === sessionId,
   });
 }
 
@@ -7753,6 +7759,7 @@ function clearMessageState(): void {
   clearLiveSessionUuids();
   isStreamingMessage = false;
   setMessageSequence(0);
+  transcriptLoadedForSessionId = null;
   configClearDeferredRestart();
   // Reset browser tool tracking for new session
   setBrowserToolUsed(false);
@@ -7918,6 +7925,7 @@ export async function resetSession(): Promise<void> {
 
   // 3. Generate new session ID (don't persist yet - wait for first message)
   setCurrentSessionId(randomUUID());
+  transcriptLoadedForSessionId = sessionId;
   hasInitialPrompt = false; // Reset so first message creates a new session in SessionStore
   resetSessionMaterializationState({ allowLazySessionMaterialization: true });
 
@@ -8001,6 +8009,7 @@ export async function clearSessionContext(targetSessionId: string): Promise<void
 
     // Drop resume bindings on disk before anything can probe them back.
     await clearPersistedTranscript(targetSessionId);
+    transcriptLoadedForSessionId = targetSessionId;
     await updateSessionMetadata(targetSessionId, {
       sdkSessionId: undefined,
       unifiedSession: undefined,
@@ -8212,6 +8221,12 @@ export async function initializeAgent(
 	    loadTranscriptFromSessionMessages(sessionData.messages);
 	    console.log(`[agent] initializeAgent: loaded ${sessionData.messages.length} existing transcriptState.messages, transcriptState.messageSequence=${transcriptState.messageSequence}`);
 	  }
+	  // Metadata existed but the JSONL vanished/unreadable => in-memory is not authoritative;
+	  // keep flag null so REST falls back to its disk reader.
+	  if (sessionData) transcriptLoadedForSessionId = sessionId;
+  } else {
+	  // Fresh session id (no metadata on disk) => empty memory is the complete transcript.
+	  transcriptLoadedForSessionId = sessionId;
   }
 
   // Initialize logger for new session (lazy file creation)
@@ -8412,6 +8427,7 @@ export async function switchToSession(targetSessionId: string): Promise<boolean>
 	    loadTranscriptFromSessionMessages(sessionData.messages);
 	    console.log(`[agent] switchToSession: loaded ${sessionData.messages.length} existing transcriptState.messages`);
 	  }
+	  if (sessionData) transcriptLoadedForSessionId = sessionId;
 
   // Set sessionRegistered based on whether the SDK can actually resume this
   // session. Metadata-only sessions must start fresh with the same sessionId.
