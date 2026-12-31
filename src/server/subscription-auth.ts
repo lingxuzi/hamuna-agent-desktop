@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import { homedir } from 'os';
 import { join } from 'path';
-import { query, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { loadAgentSdk } from './utils/agent-sdk-loader';
 import { buildClaudeSessionEnv, resolveClaudeCodeCli, type ProviderEnv } from './agent-session';
 import { ensureDirSync } from './utils/fs-utils';
 import { parseClaudeOAuthCallbackInput } from './subscription-auth-parser';
@@ -227,6 +228,7 @@ export async function startSubscriptionLogin(): Promise<SubscriptionLoginState> 
     const cwd = join(homedir(), '.hamuna', 'projects');
     ensureDirSync(cwd);
     const officialSubscriptionProvider: ProviderEnv = { providerId: SUBSCRIPTION_PROVIDER_ID };
+    const { query } = await loadAgentSdk();
     const authQuery = query({
       prompt: parkedPrompt(),
       options: {

@@ -3,7 +3,8 @@ import { homedir } from 'os';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { createRequire } from 'module';
-import { query, getSessionMessages as sdkGetSessionMessages, forkSession as sdkForkSession, deleteSession as sdkDeleteSession, type Query, type SDKUserMessage, type AgentDefinition, type HookInput, type HookJSONOutput, type PreToolUseHookInput, type PostToolUseHookInput, type PermissionRequestHookInput, type SlashCommand as SdkSlashCommand } from '@anthropic-ai/claude-agent-sdk';
+import type { Query, SDKUserMessage, AgentDefinition, HookInput, HookJSONOutput, PreToolUseHookInput, PostToolUseHookInput, PermissionRequestHookInput, SlashCommand as SdkSlashCommand } from '@anthropic-ai/claude-agent-sdk';
+import { loadAgentSdk } from './utils/agent-sdk-loader';
 import {
   decideBackgroundAgentPermission,
   isBackgroundAgentToolRequest,
@@ -149,7 +150,12 @@ import type { CancelReason } from './utils/cancellation';
 import { localTimestamp } from '../shared/logTime';
 import { trackServer } from './analytics';
 import { getCurrentRuntimeType, isExternalRuntime } from './runtimes/factory';
-import { decideBuiltinSessionResume } from './utils/builtin-session-resume';
+import { decideBuiltinSessionResume, type SdkTranscriptProbe } from './utils/builtin-session-resume';
+
+type AgentSdkModule = Awaited<ReturnType<typeof loadAgentSdk>>;
+type SdkSessionMessage = Awaited<ReturnType<AgentSdkModule['getSessionMessages']>>;
+const probeSdkTranscriptViaLoad: SdkTranscriptProbe = (sid, options) =>
+  loadAgentSdk().then(({ getSessionMessages }) => getSessionMessages(sid, options));
 import {
   clearPendingDesktopMaterialization,
   getPendingDesktopMaterialization,
@@ -7205,7 +7211,8 @@ function probeForkPersistenceIfReady(resultMessage: BuiltinSdkResultMessage): vo
   const sdkSid = meta?.sdkSessionId;
   const probeDir = agentDir;
   if (!meta?.forkFrom || !sdkSid) return;
-  sdkGetSessionMessages(sdkSid, { dir: probeDir, limit: 1 })
+  loadAgentSdk()
+    .then(({ getSessionMessages }) => getSessionMessages(sdkSid, { dir: probeDir, limit: 1 }))
     .then(found => {
       if (found.length === 0) return;
       const fresh = getSessionMetadata(sessionId);
@@ -8148,7 +8155,7 @@ export async function initializeAgent(
         meta,
         currentRuntime: currentRuntimeType,
         agentDir: nextAgentDir,
-        probeSdkTranscript: sdkGetSessionMessages,
+        probeSdkTranscript: probeSdkTranscriptViaLoad,
       });
       if (resumeDecision.shouldResume) {
         sessionRegistered = true;
@@ -8413,7 +8420,7 @@ export async function switchToSession(targetSessionId: string): Promise<boolean>
     meta: sessionMeta,
     currentRuntime: getCurrentRuntimeType(),
     agentDir: targetAgentDir,
-    probeSdkTranscript: sdkGetSessionMessages,
+    probeSdkTranscript: probeSdkTranscriptViaLoad,
   });
   if (resumeDecision.shouldResume) {
     sessionRegistered = true;
@@ -9786,7 +9793,8 @@ export async function getHistoricalSessionMessages(
   limit?: number,
   offset?: number,
 ): Promise<Array<{ type: string; uuid: string; session_id: string; message: unknown }>> {
-  const historicalMessages = await sdkGetSessionMessages(sdkSessionId, {
+  const { getSessionMessages } = await loadAgentSdk();
+  const historicalMessages = await getSessionMessages(sdkSessionId, {
     ...(dir ? { dir } : {}),
     ...(limit !== undefined ? { limit } : {}),
     ...(offset !== undefined ? { offset } : {}),
@@ -10557,6 +10565,7 @@ async function tryEagerFork(opts: {
 }): Promise<{ ok: true; newSid: string; remapped: SessionMessage[] } | { ok: false; reason: string }> {
   const { sourceSdkSid, anchorUuid, dir, forkedMessages } = opts;
   const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+  const { getSessionMessages, forkSession, deleteSession } = await loadAgentSdk();
 
   // Flush gate ①: never eager-fork while the source session is BUSY (turn in flight /
   // streaming / queued / mid-turn buffered) — its tail may be mid-write. Use isSessionBusy()
@@ -10567,9 +10576,9 @@ async function tryEagerFork(opts: {
 
   // Flush gate ②: the anchor must already be flushed into the source SDK transcript; reuse
   // that transcript (sliced to the anchor) as the LHS of the remap.
-  let srcSdk: Awaited<ReturnType<typeof sdkGetSessionMessages>>;
+  let srcSdk: SdkSessionMessage;
   try {
-    srcSdk = await sdkGetSessionMessages(sourceSdkSid, { dir });
+    srcSdk = await getSessionMessages(sourceSdkSid, { dir });
   } catch (e) {
     return { ok: false, reason: `source getSessionMessages failed: ${errMsg(e)}` };
   }
@@ -10587,7 +10596,7 @@ async function tryEagerFork(opts: {
   // Eager SDK fork (copies + remaps uuids into a new session file under `dir`).
   let newSid: string;
   try {
-    const res = await sdkForkSession(sourceSdkSid, { upToMessageId: anchorUuid, dir });
+    const res = await forkSession(sourceSdkSid, { upToMessageId: anchorUuid, dir });
     newSid = res.sessionId;
   } catch (e) {
     return { ok: false, reason: `sdkForkSession failed: ${errMsg(e)}` };
@@ -10597,7 +10606,7 @@ async function tryEagerFork(opts: {
   // Guard `newSid !== sourceSdkSid` so cleanup can NEVER touch the source (defensive).
   const fail = async (reason: string): Promise<{ ok: false; reason: string }> => {
     if (newSid !== sourceSdkSid) {
-      try { await sdkDeleteSession(newSid, { dir }); } catch { /* orphan cleanup is best-effort */ }
+      try { await deleteSession(newSid, { dir }); } catch { /* orphan cleanup is best-effort */ }
     }
     return { ok: false, reason };
   };
@@ -10608,9 +10617,9 @@ async function tryEagerFork(opts: {
     return fail(`fork id collides with an existing HamunaAgent session: ${newSid}`);
   }
 
-  let forkSdk: Awaited<ReturnType<typeof sdkGetSessionMessages>>;
+  let forkSdk: SdkSessionMessage;
   try {
-    forkSdk = await sdkGetSessionMessages(newSid, { dir });
+    forkSdk = await getSessionMessages(newSid, { dir });
   } catch (e) {
     return fail(`fork getSessionMessages failed: ${errMsg(e)}`);
   }
@@ -10739,7 +10748,7 @@ export async function forkSession(assistantMessageId: string): Promise<{
         } catch (persistErr) {
           // Persist threw AFTER the SDK fork file was created — clean up the orphan SDK
           // transcript so we don't leak it, then let the outer catch surface the failure.
-          try { await sdkDeleteSession(eager.newSid, { dir: currentAgentDir }); } catch { /* best-effort */ }
+          try { await (await loadAgentSdk()).deleteSession(eager.newSid, { dir: currentAgentDir }); } catch { /* best-effort */ }
           // Restore the parent's persist cursor/cache on this exit too, so EVERY path out of the
           // eager block leaves the invariant uniform — defensive against a future SessionStore
           // writer that touches these module globals (harmless today, asymmetric otherwise).
@@ -11026,7 +11035,8 @@ async function startStreamingSession(preWarm = false): Promise<void> {
       const sdkSidProbe = forkMeta.sdkSessionId ?? sessionId;
       let alreadyPersisted = false;
       try {
-        const probe = await sdkGetSessionMessages(sdkSidProbe, {
+        const { getSessionMessages } = await loadAgentSdk();
+        const probe = await getSessionMessages(sdkSidProbe, {
           dir: agentDir,
           limit: 1,
         });
@@ -11967,6 +11977,7 @@ async function startStreamingSession(preWarm = false): Promise<void> {
       throw new Error('STARTUP_ABORTED_BY_STOP');
     }
 
+    const { query } = await loadAgentSdk();
     try {
       activeQuery = query({
         prompt: promptGen,

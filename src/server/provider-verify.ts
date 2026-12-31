@@ -8,7 +8,7 @@ import { homedir } from 'os';
 import { basename, join } from 'path';
 import { existsSync, readFileSync } from 'fs';
 import { execFileSync, execSync } from 'child_process';
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { loadAgentSdk } from './utils/agent-sdk-loader';
 import { resolveClaudeCodeCli, buildClaudeSessionEnv, startOneShotBridge, getSidecarPort, type ProviderEnv } from './agent-session';
 import { applyProviderContextWindowSuffix } from './utils/model-capabilities';
 import { ensureDirSync } from './utils/fs-utils';
@@ -232,6 +232,7 @@ async function verifyViaSdk(
       ? { type: 'adaptive' as const }
       : { type: 'disabled' as const };
 
+    const { query } = await loadAgentSdk();
     const testQuery = query({
       prompt: simplePrompt(),
       options: {
@@ -521,6 +522,7 @@ export async function fetchSdkSupportedModels(): Promise<Array<{ value: string; 
     providerId: SUBSCRIPTION_PROVIDER_ID,
   });
 
+  const { query } = await loadAgentSdk();
   const testQuery = query({
     prompt: '1+1=',
     options: {
