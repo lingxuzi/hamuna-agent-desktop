@@ -81,6 +81,30 @@ function isWithinInlineByteLimit(value: string): boolean {
     && utf8Size(value) <= CLIENT_MESSAGE_INLINE_MAX_BYTES;
 }
 
+// Every UTF-16 code unit in a JSON string value serializes to at least one
+// UTF-8 byte (non-ASCII and escaped characters only add bytes). So if the total
+// string length inside a parsed block array already exceeds the inline cap, the
+// JSON serialization is provably over-cap and we can skip building the
+// multi-MB string just to measure it.
+function hasStringLengthExceeding(value: unknown, limit: number): boolean {
+  let total = 0;
+  const stack: unknown[] = [value];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (typeof current === 'string') {
+      total += current.length;
+      if (total > limit) return true;
+    } else if (Array.isArray(current)) {
+      for (let i = 0; i < current.length; i++) stack.push(current[i]);
+    } else if (current && typeof current === 'object') {
+      for (const entry of Object.values(current)) {
+        stack.push(entry);
+      }
+    }
+  }
+  return false;
+}
+
 function sliceUtf8(value: string, maxBytes: number, fromEnd = false): string {
   if (maxBytes <= 0 || value.length === 0) return '';
   // Single bounded walk from the cut edge. Binary-searching code-unit lengths
@@ -561,17 +585,21 @@ export async function shrinkSessionMessagesForClientAsync(
  * this is the shape-preserving sibling for the replay path.
  */
 export function shrinkReplayContentForClient(content: string | unknown[]): string | unknown[] {
-  let serialized: string;
-  try {
-    serialized = typeof content === 'string' ? content : JSON.stringify(content);
-  } catch {
-    return content; // un-serializable (shouldn't happen for stored content) — leave as-is
-  }
-  if (isWithinInlineByteLimit(serialized)) return content;
-
   if (Array.isArray(content)) {
     // In-memory replay content is already a block array; shrink it directly
-    // instead of round-tripping through stringify+parse.
+    // instead of round-tripping through stringify+parse. Only serialize when the
+    // string-length lower bound does not already prove the payload over cap —
+    // JSON.stringify on a multi-MB block array allocates a huge string and costs
+    // ~100ms per SSE connect just to decide that it needs shrinking anyway.
+    let serialized: string | null = null;
+    if (!hasStringLengthExceeding(content, CLIENT_MESSAGE_INLINE_MAX_BYTES)) {
+      try {
+        serialized = JSON.stringify(content);
+      } catch {
+        return content; // un-serializable (shouldn't happen for stored content) — leave as-is
+      }
+      if (isWithinInlineByteLimit(serialized)) return content;
+    }
     const blocks = isStructuredBlockArray(content) ? content : null;
     if (blocks) {
       const shrunk = shrinkStructuredBlocksForClient(blocks);
@@ -582,9 +610,40 @@ export function shrinkReplayContentForClient(content: string | unknown[]): strin
         } catch { /* fall through to plain preview */ }
       }
     }
+    if (serialized === null) {
+      try {
+        serialized = JSON.stringify(content);
+      } catch {
+        return content;
+      }
+    }
     return shrinkPlainContentForClient(serialized, utf8Size(serialized));
   }
 
+  if (isWithinInlineByteLimit(content)) return content;
+
   // Plain string content (or structured-as-string): mirror shrinkSessionMessageForClient.
   return shrinkStructuredContentForClient(content) ?? shrinkPlainContentForClient(content, utf8Size(content));
+}
+
+/**
+ * Serialize an in-memory content block array into the REST wire string shape
+ * (`SessionMessage.content`), shrinking oversized structured blocks directly
+ * from the parsed array. Equivalent to
+ * `shrinkSessionMessageForClient({ content: JSON.stringify(blocks) }).content`
+ * without building + reparsing a multi-MB interim string.
+ */
+export function serializeStructuredBlocksForClient(blocks: unknown[]): string {
+  if (!hasStringLengthExceeding(blocks, CLIENT_MESSAGE_INLINE_MAX_BYTES)) {
+    const serialized = JSON.stringify(blocks);
+    if (isWithinInlineByteLimit(serialized)) return serialized;
+  }
+
+  if (isStructuredBlockArray(blocks)) {
+    const shrunk = shrinkStructuredBlocksForClient(blocks);
+    if (shrunk !== null) return shrunk;
+  }
+
+  const serialized = JSON.stringify(blocks);
+  return shrinkPlainContentForClient(serialized, utf8Size(serialized));
 }

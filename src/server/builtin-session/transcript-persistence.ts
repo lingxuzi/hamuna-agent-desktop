@@ -63,10 +63,12 @@ export function stripPlaywrightResults(content: ContentBlock[]): ContentBlock[] 
   });
 }
 
-export function messageWireToSessionMessage(msg: MessageWire): SessionMessage {
-  const contentForDisk = typeof msg.content === 'string'
-    ? msg.content
-    : JSON.stringify(stripPlaywrightResults(msg.content));
+export function messageWireToSessionMessage(msg: MessageWire, precomputedContent?: string): SessionMessage {
+  const contentForDisk = precomputedContent ?? (
+    typeof msg.content === 'string'
+      ? msg.content
+      : JSON.stringify(stripPlaywrightResults(msg.content))
+  );
   const isAssistant = msg.role === 'assistant';
   return {
     id: msg.id,
@@ -174,7 +176,7 @@ export async function persistTranscriptNow(options: {
   }
 
   const tail = transcriptState.messages.slice(transcriptState.lastPersistedIndex, boundedTargetCount);
-  const tailMapped = tail.map(messageWireToSessionMessage);
+  const tailMapped = tail.map(message => messageWireToSessionMessage(message));
   const sessionMessages = transcriptState.persistedSessionMessageCache
     .slice(0, transcriptState.lastPersistedIndex)
     .concat(tailMapped);

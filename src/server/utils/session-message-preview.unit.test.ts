@@ -9,6 +9,7 @@ import {
   shrinkSessionMessagesForClient,
   shrinkSessionMessagesForClientAsync,
   shrinkReplayContentForClient,
+  serializeStructuredBlocksForClient,
 } from './session-message-preview';
 import type { SessionMessage } from '../types/session';
 import {
@@ -304,6 +305,16 @@ describe('session-message-preview', () => {
       // An omission marker block is present so the user knows content was dropped.
       const arr = out as Array<{ type: string; text?: string }>;
       expect(arr.some(b => b.type === 'text' && (b.text ?? '').includes('blocks omitted'))).toBe(true);
+    });
+
+    it('serializeStructuredBlocksForClient matches the string shrink path for oversized blocks', () => {
+      const blocks = Array.from({ length: 400 }, (_, i) => ({
+        type: 'tool_use',
+        tool: { id: `call_${i}`, name: 'Bash', result: 'output-'.repeat(2000), isLoading: false },
+      }));
+      const expected = shrinkSessionMessageForClient(msg(JSON.stringify(blocks))).content;
+      const actual = serializeStructuredBlocksForClient(blocks);
+      expect(actual).toBe(expected);
     });
 
     it('shrinks oversized plain string content to a bounded preview string', () => {

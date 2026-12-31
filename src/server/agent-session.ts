@@ -128,7 +128,7 @@ import {
   type SessionActivityTurnFacts,
 } from './session-core/session-activity-policy';
 import { extractAssistantTextFromStoredContent } from './inbox/latest-result';
-import { resolveVisibleUserTurnText } from './utils/session-message-preview';
+import { resolveVisibleUserTurnText, serializeStructuredBlocksForClient } from './utils/session-message-preview';
 import {
   createMaterializedSessionMetadata,
   isLiveFollowScenario,
@@ -426,6 +426,7 @@ import {
   scheduleTranscriptPersist,
   sessionMessageToMessageWire,
   snapshotTranscriptPersistenceState,
+  stripPlaywrightResults,
   truncateTranscriptPersistenceForRewind,
 } from './builtin-session/transcript-persistence';
 import { createBuiltinTurnLifecycle, type BuiltinSdkResultMessage } from './builtin-session/turn-lifecycle';
@@ -7701,7 +7702,12 @@ export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
   if (targetSessionId !== sessionId) return null;
   flushPendingLiveEvents();
   const streamingAssistantId = getStreamingAssistantId();
-  const messages = transcriptState.messages.map(messageWireToSessionMessage).map(cloneSnapshotMessage);
+  const messages = transcriptState.messages.map(message => {
+    const content = Array.isArray(message.content)
+      ? serializeStructuredBlocksForClient(stripPlaywrightResults(message.content))
+      : message.content;
+    return cloneSnapshotMessage(messageWireToSessionMessage(message, content));
+  });
   const liveStreamingMessage = streamingAssistantId
     ? messages.find(message => message.id === streamingAssistantId) ?? null
     : null;
@@ -10735,7 +10741,7 @@ export async function forkSession(assistantMessageId: string): Promise<{
     // path re-stamps them to the fork's new uuids before persisting).
     const forkedMessages: SessionMessage[] = messageSource
       .slice(0, targetIndex + 1)
-      .map(messageWireToSessionMessage);
+      .map(message => messageWireToSessionMessage(message));
 
     // Pattern 3 §3.2.4 — fix #2 (forkSession parent cursor). Snapshot the parent's persist
     // cursor + cache before invoking SessionStore writers for the FORKED session; restore
