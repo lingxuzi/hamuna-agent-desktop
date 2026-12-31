@@ -7682,6 +7682,14 @@ export function getMessages(): MessageWire[] {
   return transcriptState.messages;
 }
 
+function cloneSnapshotMessage(message: SessionMessage): SessionMessage {
+  return {
+    ...message,
+    metadata: message.metadata ? structuredClone(message.metadata) : message.metadata,
+    usage: message.usage ? structuredClone(message.usage) : message.usage,
+  };
+}
+
 export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
   snapshotRevision: number;
   inMemoryMessages: SessionMessage[];
@@ -7693,18 +7701,22 @@ export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
   if (targetSessionId !== sessionId) return null;
   flushPendingLiveEvents();
   const streamingAssistantId = getStreamingAssistantId();
-  const messages = transcriptState.messages.map(messageWireToSessionMessage);
+  const messages = transcriptState.messages.map(messageWireToSessionMessage).map(cloneSnapshotMessage);
   const liveStreamingMessage = streamingAssistantId
     ? messages.find(message => message.id === streamingAssistantId) ?? null
     : null;
-  return structuredClone({
+  // Previous code structuredClone'd the whole snapshot. Strings (multi-MB
+  // content) are immutable and messageWireToSessionMessage already returns fresh
+  // message + attachment objects; only metadata/usage are shared references.
+  // Deep-cloning 64MB of content strings cost 100–400ms per REST open.
+  return {
     snapshotRevision: getBuiltinLiveRevision(),
     inMemoryMessages: messages.filter(message => message.id !== streamingAssistantId),
     liveStreamingMessage,
     liveSessionState: sessionState,
-    pendingInteractiveRequests: getPendingInteractiveRequests(),
+    pendingInteractiveRequests: structuredClone(getPendingInteractiveRequests()),
     transcriptComplete: transcriptLoadedForSessionId === sessionId,
-  });
+  };
 }
 
 // Last agent error — captured from SDK error events for heartbeat error reporting.
