@@ -87,3 +87,21 @@ describe('readMessagesFromJsonlAsync streaming', () => {
     expect(messages[0].content.length).toBe(2_500_000);
   });
 });
+
+describe('getSessionMessagesSinceAsync tail scan', () => {
+  it('returns only messages after the baseline and reports a lost baseline', async () => {
+    const { id, ids } = await seedSession(40);
+
+    const middle = await store.getSessionMessagesSinceAsync(id, 'm10');
+    expect(middle?.baselineFound).toBe(true);
+    expect(middle?.messages.map(m => m.id)).toEqual(ids.slice(11));
+
+    const atEnd = await store.getSessionMessagesSinceAsync(id, 'm39');
+    expect(atEnd).toMatchObject({ baselineFound: true, messages: [] });
+
+    const missing = await store.getSessionMessagesSinceAsync(id, 'nope');
+    expect(missing).toMatchObject({ baselineFound: false, messages: [] });
+
+    await expect(store.getSessionMessagesSinceAsync('unknown-session-id', 'm0')).resolves.toBeNull();
+  });
+});

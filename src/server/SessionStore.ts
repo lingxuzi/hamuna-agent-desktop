@@ -780,6 +780,60 @@ export async function getSessionPageDataAsync(
     }
 }
 
+/**
+ * Tail-only sibling of getSessionDataAsync for GET /sessions/:id/since/:lastMessageId.
+ * The endpoint only needs messages after a known baseline id, usually the last
+ * message of a foreground tab (so 0..a few cron-appended lines at EOF). Walking
+ * backwards and stopping at the baseline avoids parsing every multi-MB legacy
+ * line in a 60MB session just to return two tail messages.
+ */
+export async function getSessionMessagesSinceAsync(
+    sessionId: string,
+    lastMessageId: string,
+): Promise<{ metadata: SessionMetadata; baselineFound: boolean; messages: SessionMessage[] } | null> {
+    const metadata = getSessionMetadata(sessionId);
+    if (!metadata) return null;
+    const jsonlPath = getSessionFilePath(sessionId);
+    if (!existsSync(jsonlPath)) {
+        // Legacy JSON (or no message file yet): rare path, keep full semantics.
+        const session = await getSessionDataFromMetadataAsync(metadata);
+        const idx = session.messages.findIndex(message => message.id === lastMessageId);
+        if (idx === -1) return { metadata, baselineFound: false, messages: [] };
+        return { metadata, baselineFound: true, messages: session.messages.slice(idx + 1) };
+    }
+
+    const handle = await open(jsonlPath, 'r');
+    try {
+        const { size } = await handle.stat();
+        const tailRanges: JsonlLineRange[] = [];
+        let baselineFound = false;
+        for await (const range of iterateJsonlLinesBackward(handle, size)) {
+            let id = extractJsonIdFromPrefix(await readRangeBytes(handle, range.start, range.end, JSONL_ID_PREFIX_BYTES));
+            if (id === undefined) {
+                const parsed = parseJsonlMessageLine(await readRangeBytes(handle, range.start, range.end), 0);
+                id = parsed?.id;
+            }
+            if (id === lastMessageId) {
+                baselineFound = true;
+                break;
+            }
+            tailRanges.push(range);
+        }
+        if (!baselineFound) {
+            return { metadata, baselineFound: false, messages: [] };
+        }
+        const messages: SessionMessage[] = [];
+        for (let i = tailRanges.length - 1; i >= 0; i--) {
+            const range = tailRanges[i];
+            const parsed = parseJsonlMessageLine(await readRangeBytes(handle, range.start, range.end), 0);
+            if (parsed) messages.push(parsed);
+        }
+        return { metadata, baselineFound: true, messages };
+    } finally {
+        await handle.close();
+    }
+}
+
 function readMessagesFromLegacyJson(filePath: string): SessionMessage[] {
     if (!existsSync(filePath)) {
         return [];

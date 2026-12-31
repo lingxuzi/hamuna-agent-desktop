@@ -4734,7 +4734,7 @@ export default function TabProvider({
                 try {
                     const resp = await apiGetJson<{
                         success: boolean;
-                        fromIndex: number;
+                        baselineFound: boolean;
                         messages: Array<{
                             id: string;
                             role: 'user' | 'assistant';
@@ -4751,7 +4751,7 @@ export default function TabProvider({
                     // Server couldn't locate our baseline (rewind / compaction /
                     // JSONL rewrite). Fall back to a full reload — still better
                     // than stale data.
-                    if (resp.fromIndex === -1) {
+                    if (!resp.baselineFound) {
                         console.log(`[TabProvider ${tabId}] Cron complete, baseline lost, full reload`);
                         loadSessionRef.current(internalSessionId);
                         return;

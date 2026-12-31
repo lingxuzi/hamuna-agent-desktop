@@ -718,6 +718,7 @@ import {
   foldGlobalUsageStatsFromMetadataAsync,
   getAllSessionMetadata,
   getSessionDataAsync,
+  getSessionMessagesSinceAsync,
   getSessionMetadata,
   getSessionsByAgentDir,
   isHistoryVisibleSession,
@@ -4032,25 +4033,24 @@ async function main() {
         const sessionId = decodeURIComponent(match[1]);
         const lastMessageId = decodeURIComponent(match[2]);
 
-        const session = await getSessionDataAsync(sessionId);
-        if (!session) {
+        const since = await getSessionMessagesSinceAsync(sessionId, lastMessageId);
+        if (!since) {
           return jsonResponse({ success: false, error: 'Session not found.' }, 404);
         }
-        if (!isHistoryVisibleSession(session)) {
+        if (!isHistoryVisibleSession(since.metadata)) {
           return jsonResponse({ success: false, error: 'Session not found.' }, 404);
         }
 
-        const idx = session.messages.findIndex(m => m.id === lastMessageId);
-        // idx === -1 signals "caller's baseline is gone" (session was rewound,
-        // compacted, or otherwise rewritten). Caller falls back to full reload.
-        if (idx === -1) {
-          return jsonResponse({ success: true, fromIndex: -1, messages: [] });
+        // baselineFound === false signals "caller's baseline is gone" (session was
+        // rewound, compacted, or otherwise rewritten). Caller falls back to full reload.
+        if (!since.baselineFound) {
+          return jsonResponse({ success: true, baselineFound: false, messages: [] });
         }
 
-        const tail = await shrinkSessionMessagesForClientAsync(session.messages.slice(idx + 1));
+        const tail = await shrinkSessionMessagesForClientAsync(since.messages);
         // Same metadata-only shape as GET /sessions/:id (P0) — previews are
         // resolved via the hamuna:// custom protocol on the client.
-        return jsonResponse({ success: true, fromIndex: idx, messages: tail });
+        return jsonResponse({ success: true, baselineFound: true, messages: tail });
       }
 
       // GET /sessions/:id/stats - Get detailed session statistics
