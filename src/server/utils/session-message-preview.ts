@@ -86,6 +86,10 @@ function isWithinInlineByteLimit(value: string): boolean {
 // string length inside a parsed block array already exceeds the inline cap, the
 // JSON serialization is provably over-cap and we can skip building the
 // multi-MB string just to measure it.
+export function isStructuredContentProvablyOverInlineCap(value: unknown): boolean {
+  return hasStringLengthExceeding(value, CLIENT_MESSAGE_INLINE_MAX_BYTES);
+}
+
 function hasStringLengthExceeding(value: unknown, limit: number): boolean {
   let total = 0;
   const stack: unknown[] = [value];

@@ -79,6 +79,7 @@ import {
 } from '../SessionStore';
 import { getLatestAssistantResultFromMessages, NO_TEXT_RESPONSE } from '../inbox/latest-result';
 import { shrinkReplayContentForClient } from '../utils/session-message-preview';
+import { getCachedClientPreview, setCachedClientPreview } from '../builtin-session/client-preview-cache';
 
 function waitForDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
   if (timeoutMs <= 0) return Promise.resolve(null);
@@ -166,10 +167,39 @@ function getBuiltinWorkspacePath(): string | null {
 }
 
 function messageWireToReplayMessage(message: MessageWire): SessionEngineReplayMessage {
-  const strippedContent = typeof message.content !== 'string'
-    ? stripPlaywrightResults(message.content)
-    : message.content;
-  const content = shrinkReplayContentForClient(strippedContent);
+  let content: string | unknown[];
+  if (typeof message.content === 'string') {
+    content = shrinkReplayContentForClient(message.content);
+  } else {
+    const cachedReplay = getCachedClientPreview(message, 'replay');
+    const cachedSerialized = cachedReplay === undefined
+      ? getCachedClientPreview(message, 'serialized')
+      : undefined;
+    if (cachedReplay !== undefined) {
+      content = cachedReplay;
+    } else if (typeof cachedSerialized === 'string') {
+      try {
+        const parsed = JSON.parse(cachedSerialized) as unknown;
+        if (Array.isArray(parsed)) {
+          content = parsed;
+          setCachedClientPreview(message, { replay: parsed });
+        } else {
+          content = shrinkReplayContentForClient(stripPlaywrightResults(message.content));
+        }
+      } catch {
+        content = shrinkReplayContentForClient(stripPlaywrightResults(message.content));
+      }
+    } else {
+      const strippedContent = stripPlaywrightResults(message.content);
+      content = shrinkReplayContentForClient(strippedContent);
+      if (content !== strippedContent || typeof content === 'string') {
+        setCachedClientPreview(message, {
+          serialized: typeof content === 'string' ? content : JSON.stringify(content),
+          replay: content,
+        });
+      }
+    }
+  }
   return {
     id: message.id,
     role: message.role,

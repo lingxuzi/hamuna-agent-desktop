@@ -128,7 +128,12 @@ import {
   type SessionActivityTurnFacts,
 } from './session-core/session-activity-policy';
 import { extractAssistantTextFromStoredContent } from './inbox/latest-result';
-import { resolveVisibleUserTurnText, serializeStructuredBlocksForClient } from './utils/session-message-preview';
+import {
+  isStructuredContentProvablyOverInlineCap,
+  resolveVisibleUserTurnText,
+  serializeStructuredBlocksForClient,
+} from './utils/session-message-preview';
+import { getCachedClientPreview, setCachedClientPreview } from './builtin-session/client-preview-cache';
 import {
   createMaterializedSessionMetadata,
   isLiveFollowScenario,
@@ -7703,9 +7708,22 @@ export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
   flushPendingLiveEvents();
   const streamingAssistantId = getStreamingAssistantId();
   const messages = transcriptState.messages.map(message => {
-    const content = Array.isArray(message.content)
-      ? serializeStructuredBlocksForClient(stripPlaywrightResults(message.content))
-      : message.content;
+    let content: string;
+    if (typeof message.content === 'string') {
+      content = message.content;
+    } else {
+      const cacheable = message.id !== streamingAssistantId;
+      const cached = cacheable ? getCachedClientPreview(message, 'serialized') : undefined;
+      if (typeof cached === 'string') {
+        content = cached;
+      } else {
+        const stripped = stripPlaywrightResults(message.content);
+        content = serializeStructuredBlocksForClient(stripped);
+        if (cacheable && isStructuredContentProvablyOverInlineCap(stripped)) {
+          setCachedClientPreview(message, { serialized: content });
+        }
+      }
+    }
     return cloneSnapshotMessage(messageWireToSessionMessage(message, content));
   });
   const liveStreamingMessage = streamingAssistantId
