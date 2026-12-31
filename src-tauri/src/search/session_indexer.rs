@@ -1,8 +1,9 @@
 //! Session index — reads sessions.json + JSONL files, builds/queries Tantivy index.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex as StdMutex;
 
@@ -527,7 +528,8 @@ impl SessionIndex {
                 next_offset = line_end_offset;
                 continue;
             }
-            let msg: serde_json::Value = match serde_json::from_str(line) {
+            let stripped = strip_legacy_inline_image_tool_results(line);
+            let msg: serde_json::Value = match serde_json::from_str(stripped.as_ref()) {
                 Ok(v) => v,
                 Err(e) => {
                     // A complete (newline-terminated) line that fails to parse
@@ -987,43 +989,127 @@ fn index_single_session(
         ))
         .map_err(|e| format!("Failed to add title doc: {}", e))?;
 
-    // Read and index JSONL messages
+    // Read and index JSONL messages line-by-line (BufReader avoids holding the
+    // whole file in memory at once; legacy rows are stripped before parsing).
     let jsonl_path = sessions_dir.join(format!("{}.jsonl", session_id));
-    if jsonl_path.exists() {
-        if let Ok(content) = fs::read_to_string(&jsonl_path) {
-            for line in content.lines() {
-                let line = line.trim();
-                if line.is_empty() {
+    if let Ok(file) = File::open(&jsonl_path) {
+        let mut reader = BufReader::new(file);
+        let mut raw = Vec::new();
+        loop {
+            raw.clear();
+            match reader.read_until(b'\n', &mut raw) {
+                Ok(0) => break,
+                Ok(_) => {}
+                Err(_) => break,
+            }
+            let Ok(line) = std::str::from_utf8(&raw) else {
+                continue;
+            };
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let stripped = strip_legacy_inline_image_tool_results(line);
+            if let Ok(msg) = serde_json::from_str::<serde_json::Value>(&stripped) {
+                let role = msg.get("role").and_then(|v| v.as_str()).unwrap_or("");
+                let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                let timestamp = msg.get("timestamp").and_then(|v| v.as_str()).unwrap_or("");
+                let text = extract_text_content(&msg);
+
+                if text.is_empty() {
                     continue;
                 }
-                if let Ok(msg) = serde_json::from_str::<serde_json::Value>(line) {
-                    let role = msg.get("role").and_then(|v| v.as_str()).unwrap_or("");
-                    let msg_id = msg.get("id").and_then(|v| v.as_str()).unwrap_or("");
-                    let timestamp = msg.get("timestamp").and_then(|v| v.as_str()).unwrap_or("");
-                    let text = extract_text_content(&msg);
 
-                    if text.is_empty() {
-                        continue;
-                    }
-
-                    let _ = writer.add_document(doc!(
-                        f.session_id => session_id,
-                        f.message_id => msg_id,
-                        f.agent_dir => agent_dir,
-                        f.role => role,
-                        f.title => title,
-                        f.content => text.as_str(),
-                        f.timestamp => timestamp,
-                        f.last_active_at => last_active_at,
-                        f.source => source,
-                        f.message_count => message_count,
-                    ));
-                }
+                let _ = writer.add_document(doc!(
+                    f.session_id => session_id,
+                    f.message_id => msg_id,
+                    f.agent_dir => agent_dir,
+                    f.role => role,
+                    f.title => title,
+                    f.content => text.as_str(),
+                    f.timestamp => timestamp,
+                    f.last_active_at => last_active_at,
+                    f.source => source,
+                    f.message_count => message_count,
+                ));
             }
         }
     }
 
     Ok(())
+}
+
+/// Lines shorter than this cannot carry the legacy Read-on-image base64 bloat
+/// (those payloads were ~0.5–1MB); skip the scan on ordinary rows.
+const LEGACY_INLINE_MEDIA_LINE_MIN_BYTES: usize = 100_000;
+
+/// Raw-JSONL forms of a persisted assistant row's `tool.result` for the legacy
+/// Read-on-image shape (`tool.result = JSON.stringify({type:'image',file:{base64}})`),
+/// mirroring the TypeScript `stripLegacyInlineImageToolResults` in
+/// `src/server/utils/tool-result-attachments.ts`. `assistant.content` is itself
+/// a JSON-encoded string inside the JSONL line, hence the doubled escaping.
+/// Base64 contains no backslashes, so a backslash run followed by `"` of
+/// length ≡ 1 (mod 4) is the unescaped (value-terminating) quote.
+const LEGACY_IMAGE_RESULT_KEY: &str = r#"\"result\":\""#;
+const LEGACY_IMAGE_RESULT_VALUE_START: &str = r#"{\\\"type\\\":\\\"image\\\""#;
+const LEGACY_IMAGE_RESULT_EMPTY: &str = r#"\"\""#;
+
+/// Strip duplicated image base64 from pre-fix JSONL rows BEFORE parsing.
+///
+/// Sessions written before the Read-on-image fix froze a ~0.5–1MB base64 copy
+/// into every `tool.result` (plus the disk attachment). The indexer only needs
+/// the visible `text` blocks; parsing a 66MB row into `serde_json::Value`
+/// materialized ~58MB of dead base64 strings on every full index. Replacing
+/// the value with `""` at the raw string level keeps the same extracted text.
+/// Returns the input unchanged (`Cow::Borrowed`) when nothing matched.
+fn strip_legacy_inline_image_tool_results(line: &str) -> Cow<'_, str> {
+    if line.len() < LEGACY_INLINE_MEDIA_LINE_MIN_BYTES {
+        return Cow::Borrowed(line);
+    }
+    let bytes = line.as_bytes();
+    let mut out: Option<String> = None;
+    let mut from = 0usize;
+    let mut prev = 0usize;
+    while let Some(rel) = line[from..].find(LEGACY_IMAGE_RESULT_KEY) {
+        let hit = from + rel;
+        let value_start = hit + LEGACY_IMAGE_RESULT_KEY.len();
+        if !bytes[value_start..].starts_with(LEGACY_IMAGE_RESULT_VALUE_START.as_bytes()) {
+            from = value_start;
+            continue;
+        }
+        let mut i = value_start;
+        let mut end = None;
+        while i < bytes.len() {
+            let Some(rel_q) = bytes[i..].iter().position(|&b| b == b'"') else {
+                break;
+            };
+            let q = i + rel_q;
+            let mut backslashes = 0usize;
+            let mut k = q;
+            while k > 0 && bytes[k - 1] == b'\\' {
+                backslashes += 1;
+                k -= 1;
+            }
+            if backslashes % 4 == 1 {
+                end = Some(q + 1);
+                break;
+            }
+            i = q + 1;
+        }
+        let Some(end) = end else { break };
+        let buf = out.get_or_insert_with(|| String::with_capacity(line.len()));
+        buf.push_str(&line[prev..value_start - 2]);
+        buf.push_str(LEGACY_IMAGE_RESULT_EMPTY);
+        prev = end;
+        from = end;
+    }
+    match out {
+        None => Cow::Borrowed(line),
+        Some(mut buf) => {
+            buf.push_str(&line[prev..]);
+            Cow::Owned(buf)
+        }
+    }
 }
 
 /// Extract text content from a session message JSON.
@@ -1349,6 +1435,50 @@ mod tests {
         });
 
         assert_eq!(extract_text_content(&msg), "Find the release notes");
+    }
+
+    #[test]
+    fn strip_legacy_inline_image_tool_result_before_parse() {
+        let base64 = "A".repeat(120_000);
+        // Key order matters: the legacy writer's JSON.stringify put `type` first.
+        let legacy_result = format!(
+            r#"{{"type":"image","file":{{"base64":"{}","type":"image/png","originalSize":48}}}}"#,
+            base64
+        );
+        let content = json!([
+            { "type": "text", "text": "Read image" },
+            { "type": "tool_use", "tool": {
+                "id": "t1", "name": "Read", "result": legacy_result,
+                "attachments": [{ "kind": "image" }]
+            }}
+        ])
+        .to_string();
+        let line = json!({ "id": "a1", "role": "assistant", "content": content }).to_string();
+        assert!(line.len() >= LEGACY_INLINE_MEDIA_LINE_MIN_BYTES);
+
+        let stripped = strip_legacy_inline_image_tool_results(&line);
+        assert!(!stripped.contains(&base64));
+        let msg: serde_json::Value = serde_json::from_str(&stripped).unwrap();
+        assert_eq!(extract_text_content(&msg), "Read image");
+        let blocks: Vec<serde_json::Value> =
+            serde_json::from_str(msg["content"].as_str().unwrap()).unwrap();
+        assert_eq!(blocks[1]["tool"]["result"], "");
+        assert_eq!(blocks[1]["tool"]["attachments"], json!([{ "kind": "image" }]));
+        assert_eq!(msg["id"], "a1");
+    }
+
+    #[test]
+    fn strip_leaves_short_and_non_matching_lines_borrowed() {
+        let line = format!("{}\n", json!({ "id": "u1", "role": "user", "content": "hello" }));
+        assert!(matches!(
+            strip_legacy_inline_image_tool_results(&line),
+            Cow::Borrowed(_)
+        ));
+        let big = json!({ "id": "u2", "role": "user", "content": "x".repeat(120_000) }).to_string();
+        assert!(matches!(
+            strip_legacy_inline_image_tool_results(&big),
+            Cow::Borrowed(_)
+        ));
     }
 
     #[test]
