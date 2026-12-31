@@ -235,6 +235,38 @@ describe('transcript-persistence owner', () => {
     expect(transcriptState.lastPersistedIndex).toBe(1);
   });
 
+  it('rides terminal context usage along with preview and activity in one write', async () => {
+    appendMessage({
+      id: '0',
+      role: 'user',
+      content: 'usage turn',
+      timestamp: '2026-07-14T10:00:00.000Z',
+    });
+    const usage = {
+      contextTokens: 1200,
+      contextWindow: 512000,
+      usedPercent: 0.23,
+      source: 'builtin' as const,
+      windowSource: 'default' as const,
+      model: 'claude-test',
+    };
+
+    await persistTranscriptNow({
+      sessionId: 'session-1',
+      lastActiveAt: '2026-07-14T10:00:01.000Z',
+      contextUsage: usage,
+    });
+
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-1', expect.any(Array), {
+      metadataPatch: {
+        lastMessagePreview: 'usage turn',
+        lastActiveAt: '2026-07-14T10:00:01.000Z',
+        lastContextUsage: usage,
+      },
+    });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
+  });
+
   it('lets prepared-session materialization own the metadata commit', async () => {
     appendMessage({
       id: '0',
@@ -283,6 +315,26 @@ describe('transcript-persistence owner', () => {
     expect(saveSessionMessages).not.toHaveBeenCalled();
     expect(updateSessionMetadata).toHaveBeenCalledWith('session-1', {
       lastActiveAt: terminalAt,
+    });
+  });
+
+  it('persists terminal context usage without rewriting an unchanged transcript', async () => {
+    loadTranscriptFromSessionMessages([
+      { id: '0', role: 'user', content: 'already durable', timestamp: '2026-07-14T10:00:00.000Z' },
+    ]);
+    const usage = {
+      contextTokens: 900,
+      contextWindow: 512000,
+      usedPercent: 0.18,
+      source: 'builtin' as const,
+      windowSource: 'default' as const,
+    };
+
+    await persistTranscriptNow({ sessionId: 'session-1', contextUsage: usage });
+
+    expect(saveSessionMessages).not.toHaveBeenCalled();
+    expect(updateSessionMetadata).toHaveBeenCalledWith('session-1', {
+      lastContextUsage: usage,
     });
   });
 

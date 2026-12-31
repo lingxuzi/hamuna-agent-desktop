@@ -9,6 +9,7 @@ import { deriveReloadResumeAnchor } from '../utils/rewind-anchor';
 import { findTurnUsageStampIndex } from '../utils/sdk-turn-outcome';
 import { seedBridgeThoughtSignatures } from '../bridge-cache';
 import type { BuiltinTurnUsage, ContentBlock, MessageWire } from './types';
+import type { ContextUsage } from '../../shared/types/context-usage';
 import {
   addCurrentSessionUuid,
   appendMessage,
@@ -42,6 +43,12 @@ export type ScheduleTranscriptPersistOptions = {
   targetMessageCount?: number;
   lastActiveAt?: string;
   metadataDisposition?: 'update' | 'skip';
+  /**
+   * Terminal context-usage snapshot computed at turn end. Carried in the same
+   * sessions.json write as the transcript so broadcastBuiltinContextUsage never
+   * needs a second metadata write for the fast (per-call usage) path.
+   */
+  contextUsage?: ContextUsage;
   /**
    * Rewind may truncate the in-memory transcript to a prefix the cursor already
    * equals (notably 0). The cursor alone cannot tell "disk already matches" from
@@ -132,6 +139,7 @@ export function scheduleTranscriptPersist(options: ScheduleTranscriptPersistOpti
       targetMessageCount,
       lastActiveAt: options.lastActiveAt,
       metadataDisposition: options.metadataDisposition,
+      contextUsage: options.contextUsage,
       forceRewrite: options.forceRewrite,
     });
   });
@@ -149,6 +157,7 @@ export async function persistTranscriptNow(options: {
   targetMessageCount?: number;
   lastActiveAt?: string;
   metadataDisposition?: 'update' | 'skip';
+  contextUsage?: ContextUsage;
   forceRewrite?: boolean;
 }): Promise<void> {
   if (transcriptState.lastPersistedIndex > transcriptState.messages.length) {
@@ -162,9 +171,12 @@ export async function persistTranscriptNow(options: {
   const targetMessageCount = options.targetMessageCount ?? transcriptState.messages.length;
   const boundedTargetCount = Math.min(targetMessageCount, transcriptState.messages.length);
   if (!options.forceRewrite && transcriptState.lastPersistedIndex >= boundedTargetCount) {
-    if (options.lastActiveAt && options.metadataDisposition !== 'skip') {
+    if (options.metadataDisposition !== 'skip' && (options.lastActiveAt || options.contextUsage)) {
       try {
-        await updateSessionMetadata(options.sessionId, { lastActiveAt: options.lastActiveAt });
+        await updateSessionMetadata(options.sessionId, {
+          ...(options.lastActiveAt ? { lastActiveAt: options.lastActiveAt } : {}),
+          ...(options.contextUsage ? { lastContextUsage: options.contextUsage } : {}),
+        });
       } catch (error) {
         console.error('[agent-session] failed to persist transcript metadata:', error);
       }
@@ -186,6 +198,7 @@ export async function persistTranscriptNow(options: {
     ? undefined
     : {
       ...(options.lastActiveAt ? { lastActiveAt: options.lastActiveAt } : {}),
+      ...(options.contextUsage ? { lastContextUsage: options.contextUsage } : {}),
       lastMessagePreview: resolveLastVisibleTurnPreview(sessionMessages).preview,
     };
 

@@ -17,6 +17,7 @@ import {
 import { isSdkMissingResumeMessageError } from '../session-core/resume-error-recovery';
 import { decideInFlightActionOnResult } from '../utils/inflight-terminal';
 import type { InFlightMetadata, ProviderEnv, TurnProviderAnalytics } from './types';
+import type { ContextUsage } from '../../shared/types/context-usage';
 import {
   getCurrentTurnText,
   getCurrentTurnInboxMeta,
@@ -124,7 +125,13 @@ export type BuiltinTurnLifecycleDeps = {
   clearCronTaskContext: () => void;
   hasQueuedOrInFlightWork: () => boolean;
   setSessionState: (state: 'idle' | 'starting' | 'running' | 'error') => void;
-  persistTranscript: (targetMessageCount?: number, lastActiveAt?: string) => Promise<void>;
+  persistTranscript: (
+    targetMessageCount?: number,
+    lastActiveAt?: string,
+    contextUsage?: ContextUsage,
+  ) => Promise<void>;
+  /** Synchronous turn-end context-usage snapshot from per-call usage; null when unavailable. */
+  snapshotTerminalContextUsage: () => ContextUsage | null;
   snapshotTrace: () => BuiltinTurnTraceSnapshot | null;
   emitTrace: (
     phase: string,
@@ -136,7 +143,7 @@ export type BuiltinTurnLifecycleDeps = {
   nowMs: () => number;
   elapsedMs: (start: number) => number;
   broadcast: (event: string, data: unknown) => void;
-  broadcastBuiltinContextUsage: () => Promise<void>;
+  broadcastBuiltinContextUsage: (precomputedUsage?: ContextUsage | null) => Promise<void>;
   getCurrentTransientProviderRetryAttempt: () => number;
   scheduleTransientProviderRetry: (
     decision: Extract<TransientProviderTextRetryDecision, { retry: true }>,
@@ -173,7 +180,7 @@ export type BuiltinTurnLifecycle = {
   completeTurn: (
     durationMs?: number,
     terminalError?: string,
-    afterPersist?: () => void,
+    afterPersist?: (terminalContextUsage: ContextUsage | null) => void,
     terminalKind?: 'complete' | 'cancelled',
   ) => void;
   stopTurn: () => SessionCompletionTerminal | null;
@@ -223,7 +230,7 @@ export function createBuiltinTurnLifecycle(deps: BuiltinTurnLifecycleDeps): Buil
   const completeTurn = (
     durationMs?: number,
     terminalError?: string,
-    afterPersist?: () => void,
+    afterPersist?: (terminalContextUsage: ContextUsage | null) => void,
     terminalKind: 'complete' | 'cancelled' = 'complete',
   ): void => {
     deps.setStreamingMessage(false);
@@ -297,7 +304,15 @@ export function createBuiltinTurnLifecycle(deps: BuiltinTurnLifecycleDeps): Buil
     const persistTraceStarted = deps.nowMs();
     const persistTraceToolCount = turnToolCount;
     const persistTraceMessageCount = getMessages().length;
-    lastTurnEndPersist = deps.persistTranscript(undefined, terminalActivityAt(terminalOutcome))
+    // Capture the context-usage fast path BEFORE the async persist chain: it
+    // rides in the same sessions.json write, and the post-persist broadcast
+    // only needs the snapshot (no second metadata write for normal providers).
+    const terminalContextUsage = deps.snapshotTerminalContextUsage();
+    lastTurnEndPersist = deps.persistTranscript(
+      undefined,
+      terminalActivityAt(terminalOutcome),
+      terminalContextUsage ?? undefined,
+    )
       .then(() => {
         deps.emitTrace('persist_done', {
           durationMs: deps.elapsedMs(persistTraceStarted),
@@ -319,7 +334,7 @@ export function createBuiltinTurnLifecycle(deps: BuiltinTurnLifecycleDeps): Buil
         throw err;
       });
     if (afterPersist) {
-      lastTurnEndPersist = lastTurnEndPersist.then(() => afterPersist());
+      lastTurnEndPersist = lastTurnEndPersist.then(() => afterPersist(terminalContextUsage));
     }
     lastTurnEndPersist = lastTurnEndPersist.finally(() => {
       commonTerminalCleanup(terminalKind === 'cancelled' ? 'stopped' : 'complete');
@@ -695,7 +710,7 @@ export function createBuiltinTurnLifecycle(deps: BuiltinTurnLifecycleDeps): Buil
       completeTurn(
         durationMs,
         terminalError,
-        () => {
+        (terminalContextUsage) => {
           if (isAbortResult) {
             const completionTerminal = recordCompletionTerminal('stopped');
             deps.broadcast(
@@ -709,7 +724,7 @@ export function createBuiltinTurnLifecycle(deps: BuiltinTurnLifecycleDeps): Buil
               'chat:message-complete',
               withSessionCompletionTerminal(completionEvent, completionTerminal),
             );
-            void deps.broadcastBuiltinContextUsage();
+            void deps.broadcastBuiltinContextUsage(terminalContextUsage);
           }
         },
         isAbortResult ? 'cancelled' : 'complete',

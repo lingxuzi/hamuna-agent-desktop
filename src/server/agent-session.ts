@@ -206,6 +206,7 @@ import {
   type ExtractedToolResultAttachment,
 } from './utils/tool-result-attachments';
 import type { ToolAttachment } from '../shared/types/tool-attachment';
+import type { ContextUsage } from '../shared/types/context-usage';
 import { imEventBus, type ImEventType } from './utils/im-event-bus';
 import { imRequestRegistry } from './utils/im-request-registry';
 import { buildImCancelledPayload, buildImErrorPayload } from './utils/im-terminal-payload';
@@ -2433,7 +2434,42 @@ function resetTurnUsage(): void {
  * 仅当模型 id 为空时才回落 SDK 控制面。**不**用 `ModelUsage.contextWindow` 覆盖
  * registry 命中的模型（对 bridge 的第三方 builtin 模型只回 200K 默认，与 auto-compact 实际窗口失配）。
  */
-async function broadcastBuiltinContextUsage(): Promise<void> {
+/**
+ * 快速路径的 context-usage 快照：只从 turn 末的 per-call usage 计算，绝不 await
+ * SDK 控制请求。返回 null 表示 per-call 缺失（部分兼容供应商），由
+ * broadcastBuiltinContextUsage 在 persist 之后走 SDK /context 回落路径。
+ *
+ * 在 turn 终态时同步调用，值与稍后 broadcast 时一致；把快照随 transcript 的
+ * metadataPatch 一次落盘，省掉每 turn 第二次 sessions.json 写盘。
+ */
+function snapshotBuiltinContextUsageFastPath(): ContextUsage | null {
+  const occupiedFromPerCall = resolveContextOccupancyTokens(turnState.latestMainAssistantUsage);
+  if (occupiedFromPerCall === null) return null;
+  const currentProviderId = getSessionProviderId() ?? SUBSCRIPTION_PROVIDER_ID;
+  const providerScopedLookup = (model?: string | null) =>
+    lookupProviderModelContextLength(model, currentProviderId);
+  const snapshotModel = chooseBuiltinContextUsageModel({
+    sdkResultModel: turnState.currentTurnUsage.model,
+    configuredModel: configState.currentModel,
+    lookupWindow: providerScopedLookup,
+  });
+  return computeContextUsage({
+    occupiedTokens: occupiedFromPerCall,
+    runtimeWindow: null,
+    source: 'builtin',
+    model: snapshotModel,
+    lookupWindow: providerScopedLookup,
+  });
+}
+
+async function broadcastBuiltinContextUsage(precomputedUsage?: ContextUsage | null): Promise<void> {
+  // Fast path: the turn's terminal persist already wrote this snapshot into
+  // sessions.json in the same write as the transcript; only the live broadcast
+  // remains, so skip both the recompute and the extra metadata write.
+  if (precomputedUsage) {
+    broadcast('chat:context-usage', { ...precomputedUsage, sessionId });
+    return;
+  }
   // **同步捕获** turn-末 state，再进入可能 await 的回落分支。`broadcastBuiltinContextUsage()`
   // 现在以 `void` 形式从 result 处理器 fire-and-forget；如果不抓快照，await 期间下一轮的
   // `resetTurnUsage()` 可能把 `turnState.currentTurnUsage.model`/`sessionId` 改掉，给本轮的 broadcast/
@@ -4892,7 +4928,7 @@ async function persistMessagesToStorage(
   targetMessageCount = transcriptState.messages.length,
   lastActiveAt?: string,
   metadataDisposition: 'update' | 'skip' = 'update',
-  options?: { forceRewrite?: boolean },
+  options?: { forceRewrite?: boolean; contextUsage?: ContextUsage },
 ): Promise<void> {
   return scheduleTranscriptPersist({
     sessionId,
@@ -4900,6 +4936,7 @@ async function persistMessagesToStorage(
     targetMessageCount,
     lastActiveAt,
     metadataDisposition,
+    contextUsage: options?.contextUsage,
     forceRewrite: options?.forceRewrite,
   });
 }
@@ -7183,7 +7220,14 @@ const builtinTurnLifecycle = createBuiltinTurnLifecycle({
   clearCronTaskContext,
   hasQueuedOrInFlightWork,
   setSessionState,
-  persistTranscript: persistMessagesToStorage,
+  persistTranscript: (targetMessageCount, lastActiveAt, contextUsage) =>
+    persistMessagesToStorage(
+      targetMessageCount,
+      lastActiveAt,
+      'update',
+      contextUsage ? { contextUsage } : undefined,
+    ),
+  snapshotTerminalContextUsage: snapshotBuiltinContextUsageFastPath,
   snapshotTrace: snapshotBuiltinTurnTrace,
   emitTrace: emitBuiltinTurnTrace,
   emitFirstDeltaTrace: emitBuiltinFirstDeltaTrace,

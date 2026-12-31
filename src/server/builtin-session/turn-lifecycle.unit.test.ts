@@ -95,6 +95,7 @@ function makeDeps(overrides: Partial<BuiltinTurnLifecycleDeps> = {}) {
     hasQueuedOrInFlightWork: () => false,
     setSessionState: vi.fn(),
     persistTranscript: vi.fn(async () => undefined),
+    snapshotTerminalContextUsage: () => null,
     snapshotTrace: () => null,
     emitTrace: vi.fn(),
     emitFirstDeltaTrace: vi.fn(),
@@ -133,6 +134,41 @@ describe('turn-lifecycle owner', () => {
     resetTranscriptForTest();
     resetTurnForTest();
     resetQueueForTest();
+  });
+
+  it('carries the terminal context-usage snapshot into persist and the post-persist broadcast', async () => {
+    const usage = {
+      contextTokens: 1000,
+      contextWindow: 512000,
+      usedPercent: 0.2,
+      source: 'builtin' as const,
+      windowSource: 'default' as const,
+      model: 'claude-test',
+    };
+    const persist = deferred();
+    const { deps } = makeDeps({
+      persistTranscript: vi.fn(() => persist.promise),
+      snapshotTerminalContextUsage: () => usage,
+    });
+    const lifecycle = createBuiltinTurnLifecycle(deps);
+    appendMessage({
+      id: '1',
+      role: 'assistant',
+      content: 'hello',
+      timestamp: '2026-06-21T00:00:00.000Z',
+    });
+    markCurrentTurnHasOutput();
+
+    lifecycle.handleSdkResult(makeResult({ result: 'hello' }));
+
+    expect(deps.persistTranscript).toHaveBeenCalledWith(undefined, undefined, usage);
+    expect(deps.broadcastBuiltinContextUsage).not.toHaveBeenCalled();
+
+    persist.resolve();
+    await persist.promise;
+    await lifecycle.getLastTurnEndPersist();
+
+    expect(deps.broadcastBuiltinContextUsage).toHaveBeenCalledWith(usage);
   });
 
   it('broadcasts successful result, persists, then fires title hook after persist settles', async () => {
@@ -182,7 +218,7 @@ describe('turn-lifecycle owner', () => {
     expect(onTerminal).not.toHaveBeenCalled();
     expect(deps.firePostTurnTitleHook).not.toHaveBeenCalled();
     expect(deps.setSessionState).not.toHaveBeenCalled();
-    expect(deps.persistTranscript).toHaveBeenCalledWith(undefined, expect.any(String));
+    expect(deps.persistTranscript).toHaveBeenCalledWith(undefined, expect.any(String), undefined);
 
     persist.resolve();
     await persist.promise;
