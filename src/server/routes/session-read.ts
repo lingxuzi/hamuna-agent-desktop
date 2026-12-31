@@ -6,6 +6,7 @@ import {
   shrinkSessionMessagesForClientAsync,
 } from '../utils/session-message-preview';
 import { toClientSessionMetadata } from '../utils/session-metadata-wire';
+import { paginateMessageList } from '../utils/session-message-pagination';
 import type { SessionMessage, SessionMetadata } from '../types/session';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -34,31 +35,28 @@ function paginateMessages(
   url: URL,
 ): { messages: SessionMessage[]; totalCount: number; hasMoreBefore: boolean } {
   const rawLimit = parseInt(url.searchParams.get('limit') ?? '0', 10);
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : 0;
+  return paginateMessageList(messages, rawLimit, url.searchParams.get('before'));
+}
+
+function readPageRequest(url: URL): { limit?: number; before?: string } | undefined {
+  const rawLimit = parseInt(url.searchParams.get('limit') ?? '0', 10);
+  if (!Number.isFinite(rawLimit) || rawLimit <= 0) return undefined;
   const before = url.searchParams.get('before');
+  return before ? { limit: rawLimit, before } : { limit: rawLimit };
+}
 
-  const totalCount = messages.length;
-  let paginatedMessages = messages;
-  let hasMoreBefore = false;
-
-  if (limit > 0) {
-    if (before) {
-      const beforeIdx = messages.findIndex(message => message.id === before);
-      if (beforeIdx < 0) {
-        paginatedMessages = [];
-      } else {
-        const start = Math.max(0, beforeIdx - limit);
-        paginatedMessages = messages.slice(start, beforeIdx);
-        hasMoreBefore = start > 0;
-      }
-    } else {
-      const start = Math.max(0, totalCount - limit);
-      paginatedMessages = messages.slice(start);
-      hasMoreBefore = start > 0;
-    }
+function resolveOverlayPage(
+  overlay: { inMemoryMessages?: SessionMessage[]; totalCount?: number; hasMoreBefore?: boolean },
+  url: URL,
+): { messages: SessionMessage[]; totalCount: number; hasMoreBefore: boolean } {
+  if (typeof overlay.totalCount === 'number') {
+    return {
+      messages: overlay.inMemoryMessages ?? [],
+      totalCount: overlay.totalCount,
+      hasMoreBefore: overlay.hasMoreBefore ?? false,
+    };
   }
-
-  return { messages: paginatedMessages, totalCount, hasMoreBefore };
+  return paginateMessages(overlay.inMemoryMessages ?? [], url);
 }
 
 async function handleSessionWatchRegister(request: Request): Promise<Response> {
@@ -124,7 +122,8 @@ async function handleSessionWatchRegister(request: Request): Promise<Response> {
 
 async function handleSessionDetails(sessionId: string, url: URL): Promise<Response> {
   const engine = getSessionEngine();
-  const overlay = engine.getLiveSessionOverlay(sessionId);
+  const page = readPageRequest(url);
+  const overlay = engine.getLiveSessionOverlay(sessionId, page ? { page } : undefined);
   // When the active builtin sidecar already loaded the full JSONL transcript into memory,
   // its inMemoryMessages is a superset of disk — skip the multi-MB re-read/re-parse.
   const memoryTranscriptAvailable = overlay.isActive && overlay.transcriptComplete === true;
@@ -135,10 +134,7 @@ async function handleSessionDetails(sessionId: string, url: URL): Promise<Respon
 
   if (!session) {
     if (overlay.isActive) {
-      const { messages, totalCount, hasMoreBefore } = paginateMessages(
-        overlay.inMemoryMessages ?? [],
-        url,
-      );
+      const { messages, totalCount, hasMoreBefore } = resolveOverlayPage(overlay, url);
       return jsonResponse({
         success: true,
         session: {
@@ -164,10 +160,9 @@ async function handleSessionDetails(sessionId: string, url: URL): Promise<Respon
     return jsonResponse({ success: false, error: 'Session not found.' }, 404);
   }
 
-  const mergedMessages = memoryTranscriptAvailable
-    ? (overlay.inMemoryMessages ?? [])
-    : mergeActiveOverlayMessages(session.messages, overlay.inMemoryMessages);
-  const { messages, totalCount, hasMoreBefore } = paginateMessages(mergedMessages, url);
+  const { messages, totalCount, hasMoreBefore } = memoryTranscriptAvailable
+    ? resolveOverlayPage(overlay, url)
+    : paginateMessages(mergeActiveOverlayMessages(session.messages, overlay.inMemoryMessages), url);
   const liveStreamingMessage = overlay.liveStreamingMessage
     ? shrinkSessionMessageForClient(overlay.liveStreamingMessage)
     : null;

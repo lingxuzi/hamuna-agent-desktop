@@ -191,6 +191,51 @@ describe('handleSessionReadRoute', () => {
     });
   });
 
+  it('uses the pre-paginated overlay window without re-slicing it', async () => {
+    mocks.getSessionMetadata.mockReturnValue({
+      id: 'sid',
+      runtime: 'builtin',
+      messages: [],
+    });
+    mocks.engine.getLiveSessionOverlay.mockReturnValueOnce({
+      isActive: true,
+      runtime: 'builtin',
+      transcriptComplete: true,
+      snapshotRevision: 5,
+      liveSessionState: 'idle',
+      pendingInteractiveRequests: [],
+      liveStreamingMessage: null,
+      inMemoryMessages: [
+        { id: 'm9', role: 'user', content: 'nine', timestamp: '2026-01-01T00:00:00.000Z' },
+        { id: 'm10', role: 'assistant', content: 'ten', timestamp: '2026-01-01T00:00:01.000Z' },
+      ],
+      totalCount: 10,
+      hasMoreBefore: true,
+    });
+
+    const response = await handleSessionReadRoute(
+      '/sessions/sid',
+      new Request('http://local/sessions/sid?limit=2&before=m11'),
+      new URL('http://local/sessions/sid?limit=2&before=m11'),
+    );
+
+    expect(mocks.engine.getLiveSessionOverlay).toHaveBeenCalledWith('sid', {
+      page: { limit: 2, before: 'm11' },
+    });
+    expect(await readJson(response as Response)).toMatchObject({
+      success: true,
+      session: {
+        totalCount: 10,
+        hasMoreBefore: true,
+        messages: [
+          expect.objectContaining({ id: 'm9', content: 'nine' }),
+          expect.objectContaining({ id: 'm10', content: 'ten' }),
+        ],
+      },
+    });
+    expect(mocks.getSessionData).not.toHaveBeenCalled();
+  });
+
   it('skips the JSONL read when the active builtin sidecar holds the complete transcript', async () => {
     mocks.getSessionMetadata.mockReturnValue({
       id: 'sid',

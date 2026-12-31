@@ -264,6 +264,15 @@ export type SessionEngineMaterializePendingResult = {
   status?: number;
 };
 
+export type SessionEngineLiveOverlayPage = {
+  limit?: number;
+  before?: string;
+};
+
+export type SessionEngineLiveOverlayOptions = {
+  page?: SessionEngineLiveOverlayPage;
+};
+
 export type SessionEngineLiveOverlay = {
   isActive: boolean;
   runtime?: RuntimeType;
@@ -274,6 +283,12 @@ export type SessionEngineLiveOverlay = {
   pendingInteractiveRequests?: SessionEnginePendingInteractiveRequest[];
   /** True when `inMemoryMessages` mirrors the full persisted transcript (disk read can be skipped). */
   transcriptComplete?: boolean;
+  /**
+   * Set only when the adapter itself sliced `inMemoryMessages` to `options.page`
+   * before serializing. When present the route must not paginate again.
+   */
+  totalCount?: number;
+  hasMoreBefore?: boolean;
 };
 
 export type CapabilityOperationResult = {
@@ -315,7 +330,7 @@ export interface SessionEngine {
   getSessionCompletionTerminal(): SessionCompletionTerminal | null;
   hasQueuedTurnOwnedBy(owner: TurnOwner): boolean;
   getHeldImConfigSnapshot(): SessionEngineHeldImConfigSnapshot;
-  getLiveSessionOverlay(sessionId: string): SessionEngineLiveOverlay;
+  getLiveSessionOverlay(sessionId: string, options?: SessionEngineLiveOverlayOptions): SessionEngineLiveOverlay;
   sendDesktopMessage(request: DesktopMessageRequest): Promise<DesktopAdmissionResult>;
   enqueueImMessage(request: ImMessageRequest): Promise<ImAdmissionResult>;
   cancelImRequest(requestId: string, reason?: string): Promise<ImCancelResult>;

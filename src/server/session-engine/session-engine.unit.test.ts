@@ -96,7 +96,7 @@ const mocks = vi.hoisted(() => {
         : state.builtinTurnIdentity
     )),
     getAgentState: vi.fn<() => Record<string, unknown>>(() => ({ sessionState: 'idle', agentDir: '/workspace' })),
-    getBuiltinLiveSessionSnapshot: vi.fn<() => Record<string, unknown> | null>(() => null),
+    getBuiltinLiveSessionSnapshot: vi.fn<(sessionId: string, page?: { limit?: number; before?: string }) => Record<string, unknown> | null>(() => null),
     getAgents: vi.fn(() => ({ helper: { name: 'helper' } })),
     getLastBuiltinAssistantText: vi.fn(() => 'builtin latest'),
     getMcpServers: vi.fn(() => [{ id: 'fs' }]),
@@ -665,6 +665,23 @@ describe('session-engine selector and adapters', () => {
       liveStreamingMessage: null,
       liveSessionState: 'running',
     });
+
+    mocks.getBuiltinLiveSessionSnapshot.mockReturnValueOnce({
+      snapshotRevision: 9,
+      inMemoryMessages: [],
+      liveStreamingMessage: null,
+      liveSessionState: 'idle',
+      pendingInteractiveRequests: [],
+      transcriptComplete: true,
+      totalCount: 500,
+      hasMoreBefore: true,
+    });
+    expect(engine.getLiveSessionOverlay('builtin-session', { page: { limit: 80 } })).toMatchObject({
+      transcriptComplete: true,
+      totalCount: 500,
+      hasMoreBefore: true,
+    });
+    expect(mocks.getBuiltinLiveSessionSnapshot).toHaveBeenLastCalledWith('builtin-session', { limit: 80 });
   });
 
   it('skips replay message serialization when the client restores history over REST', async () => {

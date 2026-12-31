@@ -134,6 +134,7 @@ import {
   serializeStructuredBlocksForClient,
 } from './utils/session-message-preview';
 import { getCachedClientPreview, setCachedClientPreview } from './utils/client-preview-cache';
+import { paginateMessageList } from './utils/session-message-pagination';
 import {
   createMaterializedSessionMetadata,
   isLiveFollowScenario,
@@ -7698,38 +7699,60 @@ function cloneSnapshotMessage(message: SessionMessage): SessionMessage {
   };
 }
 
-export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
+function serializeSnapshotMessage(message: MessageWire, streamingAssistantId: string | null | undefined): SessionMessage {
+  let content: string;
+  if (typeof message.content === 'string') {
+    content = message.content;
+  } else {
+    const cacheable = message.id !== streamingAssistantId;
+    const cached = cacheable ? getCachedClientPreview(message, 'serialized') : undefined;
+    if (typeof cached === 'string') {
+      content = cached;
+    } else {
+      const stripped = stripPlaywrightResults(message.content);
+      content = serializeStructuredBlocksForClient(stripped);
+      if (cacheable && isStructuredContentProvablyOverInlineCap(stripped)) {
+        setCachedClientPreview(message, { serialized: content });
+      }
+    }
+  }
+  return cloneSnapshotMessage(messageWireToSessionMessage(message, content));
+}
+
+export function getBuiltinLiveSessionSnapshot(
+  targetSessionId: string,
+  page?: { limit?: number; before?: string },
+): {
   snapshotRevision: number;
   inMemoryMessages: SessionMessage[];
   liveStreamingMessage: SessionMessage | null;
   liveSessionState: SessionState;
   pendingInteractiveRequests: ReturnType<typeof getPendingInteractiveRequests>;
   transcriptComplete: boolean;
+  totalCount?: number;
+  hasMoreBefore?: boolean;
 } | null {
   if (targetSessionId !== sessionId) return null;
   flushPendingLiveEvents();
   const streamingAssistantId = getStreamingAssistantId();
-  const messages = transcriptState.messages.map(message => {
-    let content: string;
-    if (typeof message.content === 'string') {
-      content = message.content;
-    } else {
-      const cacheable = message.id !== streamingAssistantId;
-      const cached = cacheable ? getCachedClientPreview(message, 'serialized') : undefined;
-      if (typeof cached === 'string') {
-        content = cached;
-      } else {
-        const stripped = stripPlaywrightResults(message.content);
-        content = serializeStructuredBlocksForClient(stripped);
-        if (cacheable && isStructuredContentProvablyOverInlineCap(stripped)) {
-          setCachedClientPreview(message, { serialized: content });
-        }
-      }
-    }
-    return cloneSnapshotMessage(messageWireToSessionMessage(message, content));
-  });
-  const liveStreamingMessage = streamingAssistantId
-    ? messages.find(message => message.id === streamingAssistantId) ?? null
+  const transcriptComplete = transcriptLoadedForSessionId === sessionId;
+  const rawMessages = transcriptState.messages;
+  const rawNonStreaming = streamingAssistantId
+    ? rawMessages.filter(message => message.id !== streamingAssistantId)
+    : rawMessages;
+  // Only the active sidecar's complete transcript is authoritative for the REST
+  // page. When it is incomplete the route merges with disk and paginates the
+  // merged list itself, so it still needs every in-memory message.
+  const paged = transcriptComplete && page?.limit
+    ? paginateMessageList(rawNonStreaming, page.limit, page.before)
+    : null;
+  const rawPage = paged ? paged.messages : rawNonStreaming;
+  const messages = rawPage.map(message => serializeSnapshotMessage(message, streamingAssistantId));
+  const rawStreaming = streamingAssistantId
+    ? rawMessages.find(message => message.id === streamingAssistantId) ?? null
+    : null;
+  const liveStreamingMessage = rawStreaming
+    ? serializeSnapshotMessage(rawStreaming, streamingAssistantId)
     : null;
   // Previous code structuredClone'd the whole snapshot. Strings (multi-MB
   // content) are immutable and messageWireToSessionMessage already returns fresh
@@ -7737,11 +7760,12 @@ export function getBuiltinLiveSessionSnapshot(targetSessionId: string): {
   // Deep-cloning 64MB of content strings cost 100–400ms per REST open.
   return {
     snapshotRevision: getBuiltinLiveRevision(),
-    inMemoryMessages: messages.filter(message => message.id !== streamingAssistantId),
+    inMemoryMessages: messages,
     liveStreamingMessage,
     liveSessionState: sessionState,
     pendingInteractiveRequests: structuredClone(getPendingInteractiveRequests()),
-    transcriptComplete: transcriptLoadedForSessionId === sessionId,
+    transcriptComplete,
+    ...(paged ? { totalCount: paged.totalCount, hasMoreBefore: paged.hasMoreBefore } : {}),
   };
 }
 
