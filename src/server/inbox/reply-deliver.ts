@@ -18,7 +18,7 @@ import { randomUUID } from 'crypto';
 import { cancellableFetch } from '../utils/cancellation';
 import { sanitizeInboxLabel } from './sanitize-label';
 import { deriveSessionLabel } from './derive-label';
-import { getSessionMetadata, getSessionData } from '../SessionStore';
+import { getFirstUserMessageContent, getSessionMetadata } from '../SessionStore';
 import type { InboxTurnMeta, PendingInboxMessage, DeliverOutcome } from './types';
 
 /// Optional payload pieces to combine into reply text. Caller (turn-end hook)
@@ -52,20 +52,7 @@ export function buildReplyBody(payload: ReplyPayload): string {
 }
 
 function getFirstUserMessageText(sessionId: string): string {
-  try {
-    const data = getSessionData(sessionId);
-    if (!data) return '';
-    for (const msg of data.messages) {
-      if (msg.role === 'user') {
-        const content = msg.content;
-        if (typeof content === 'string') return content;
-        return '';
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return '';
+  return getFirstUserMessageContent(sessionId);
 }
 
 /// Main entry: push a reply back to caller.

@@ -74,7 +74,7 @@ import type { DispatchGuard, TurnTerminalOutcome } from '../session-core/turn-qu
 import {
   ensureRegisteredAgentSessionOrigin,
   getPersistedSessionOrigin,
-  getSessionData,
+  getLatestAssistantMessage,
   getSessionMetadata,
 } from '../SessionStore';
 import { getLatestAssistantResultFromMessages, NO_TEXT_RESPONSE } from '../inbox/latest-result';
@@ -151,10 +151,8 @@ function providerEnvForRouteRequest(request: {
 function getLatestBuiltinResult(): string {
   let latestResult = getLastBuiltinAssistantText();
   if (!latestResult.trim()) {
-    const data = getSessionData(getSessionId());
-    latestResult = data
-      ? getLatestAssistantResultFromMessages(data.messages)
-      : NO_TEXT_RESPONSE;
+    const latestAssistant = getLatestAssistantMessage(getSessionId());
+    latestResult = getLatestAssistantResultFromMessages(latestAssistant ? [latestAssistant] : []);
   }
   return latestResult.trim() || NO_TEXT_RESPONSE;
 }

@@ -88,6 +88,72 @@ describe('readMessagesFromJsonlAsync streaming', () => {
   });
 });
 
+describe('JSONL point reads (head/tail)', () => {
+  it('finds the first user message from the head even when an earlier line spans chunks', async () => {
+    const created = await store.createSession('/tmp/workspace-point', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    const lines = [
+      JSON.stringify({ ...msg('assistant-0'), role: 'assistant', content: 'a'.repeat(200_000) }),
+      '',
+      JSON.stringify({ ...msg('user-1'), role: 'user', content: 'first real ask' }),
+      JSON.stringify({ ...msg('user-2'), role: 'user', content: 'second ask' }),
+    ];
+    writeFileSync(file, `${lines.join('\n')}\n`, 'utf8');
+
+    expect(store.getFirstUserMessageContent(created.id)).toBe('first real ask');
+    expect(store.sessionHasUserMessages(created.id)).toBe(true);
+  });
+
+  it('returns empty / false when there is no user message', async () => {
+    const created = await store.createSession('/tmp/workspace-point', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    writeFileSync(
+      file,
+      `${JSON.stringify({ ...msg('a1'), role: 'assistant', content: 'only assistant' })}\n`,
+      'utf8',
+    );
+
+    expect(store.getFirstUserMessageContent(created.id)).toBe('');
+    expect(store.sessionHasUserMessages(created.id)).toBe(false);
+    expect(store.getLatestAssistantMessage(created.id)?.id).toBe('a1');
+  });
+
+  it('finds the latest assistant message from the tail across multi-chunk lines without trailing newline', async () => {
+    const created = await store.createSession('/tmp/workspace-point', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    const lines = [
+      JSON.stringify({ ...msg('a1'), role: 'assistant', content: 'old answer' }),
+      JSON.stringify({ ...msg('u1'), role: 'user', content: 'z'.repeat(200_000) }),
+      JSON.stringify({ ...msg('a2'), role: 'assistant', content: 'latest answer' }),
+      JSON.stringify({ ...msg('u2'), role: 'user', content: 'trailing user' }),
+    ];
+    writeFileSync(file, lines.join('\n'), 'utf8');
+
+    expect(store.getLatestAssistantMessage(created.id)).toMatchObject({
+      id: 'a2',
+      content: 'latest answer',
+    });
+  });
+
+  it('falls back to the legacy JSON file when no JSONL exists', async () => {
+    const created = await store.createSession('/tmp/workspace-point', undefined);
+    const legacyFile = join(home, '.hamuna', 'sessions', `${created.id}.json`);
+    writeFileSync(
+      legacyFile,
+      JSON.stringify({
+        messages: [
+          { ...msg('u1'), role: 'user', content: 'legacy ask' },
+          { ...msg('a1'), role: 'assistant', content: 'legacy answer' },
+        ],
+      }),
+      'utf8',
+    );
+
+    expect(store.getFirstUserMessageContent(created.id)).toBe('legacy ask');
+    expect(store.getLatestAssistantMessage(created.id)?.content).toBe('legacy answer');
+  });
+});
+
 describe('getSessionMessagesSinceAsync tail scan', () => {
   it('returns only messages after the baseline and reports a lost baseline', async () => {
     const { id, ids } = await seedSession(40);

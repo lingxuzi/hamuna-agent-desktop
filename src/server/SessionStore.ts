@@ -14,7 +14,7 @@
  * - Concurrent safety: append is atomic on most filesystems
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, appendFileSync, statSync, renameSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, appendFileSync, statSync, renameSync, closeSync, fstatSync, openSync, readSync } from 'fs';
 import { open } from 'fs/promises';
 import { homedir } from 'os';
 import { join } from 'path';
@@ -846,17 +846,206 @@ function readMessagesFromLegacyJson(filePath: string): SessionMessage[] {
         : [];
 }
 
-export function sessionHasUserMessages(sessionId: string): boolean {
-    const jsonlPath = getSessionFilePath(sessionId);
-    if (existsSync(jsonlPath)) {
-        const content = readFileSync(jsonlPath, 'utf-8');
-        const lines = content.split('\n').filter(line => line.trim());
-        for (const line of lines) {
-            const msg = JSON.parse(line) as { role?: unknown };
-            if (msg.role === 'user') {
-                return true;
+const JSONL_POINT_READ_CHUNK_BYTES = 64 * 1024;
+
+function readRangeBytesSync(fd: number, start: number, end: number, maxBytes = end - start): Buffer {
+    const length = Math.min(end - start, maxBytes);
+    if (length <= 0) return Buffer.alloc(0);
+    const buf = Buffer.allocUnsafe(length);
+    const bytesRead = readSync(fd, buf, 0, length, start);
+    return buf.subarray(0, bytesRead);
+}
+
+function rangeHasNonWhitespaceSync(fd: number, start: number, end: number): boolean {
+    const head = readRangeBytesSync(fd, start, end, 64);
+    for (let i = 0; i < head.length; i++) {
+        const c = head[i];
+        if (c !== 0x20 && c !== 0x09 && c !== 0x0d) return true;
+    }
+    if (end - start <= head.length) return false;
+    let offset = start + head.length;
+    while (offset < end) {
+        const next = readRangeBytesSync(fd, offset, end, JSONL_POINT_READ_CHUNK_BYTES);
+        if (next.length === 0) break;
+        for (let i = 0; i < next.length; i++) {
+            const c = next[i];
+            if (c !== 0x20 && c !== 0x09 && c !== 0x0d) return true;
+        }
+        offset += next.length;
+    }
+    return false;
+}
+
+/**
+ * Walk a JSONL file from the head, parsing one line at a time, and stop at the
+ * first message matching `predicate`. Unlike `readMessagesFromJsonl` this never
+ * reads past the answer: a "first user message" lookup on a 60MB legacy session
+ * used to read + decode the whole file and JSON.parse every line.
+ */
+function findFirstJsonlMessageSync(
+    jsonlPath: string,
+    predicate: (message: SessionMessage) => boolean,
+    options?: { strictCorruptLines?: boolean },
+): SessionMessage | null {
+    const strictCorruptLines = options?.strictCorruptLines === true;
+    const evaluateLine = (lineBuf: Buffer, lineNumber: number): SessionMessage | null => {
+        if (strictCorruptLines) {
+            // Visibility callers historically let JSON.parse throw on a corrupt
+            // line so the caller can keep the session visible instead of
+            // mistaking a damaged file for an empty draft.
+            const message = JSON.parse(lineBuf.toString('utf8')) as SessionMessage;
+            return predicate(message) ? message : null;
+        }
+        const message = parseJsonlMessageLine(lineBuf, lineNumber);
+        return message && predicate(message) ? message : null;
+    };
+    let fd: number | undefined;
+    try {
+        fd = openSync(jsonlPath, 'r');
+        const chunk = Buffer.allocUnsafe(JSONL_POINT_READ_CHUNK_BYTES);
+        let carryParts: Buffer[] = [];
+        let lineNumber = 0;
+        let pos = 0;
+        while (true) {
+            const bytesRead = readSync(fd, chunk, 0, chunk.length, pos);
+            if (bytesRead <= 0) break;
+            pos += bytesRead;
+            const view = bytesRead === chunk.length ? chunk : chunk.subarray(0, bytesRead);
+            let start = 0;
+            while (true) {
+                const nl = view.indexOf(0x0a, start);
+                if (nl < 0) {
+                    // The chunk buffer is reused, so carry parts must be copied.
+                    if (start < view.length) carryParts.push(Buffer.from(view.subarray(start)));
+                    break;
+                }
+                let lineBuf = view.subarray(start, nl);
+                if (carryParts.length > 0) {
+                    if (lineBuf.length > 0) carryParts.push(Buffer.from(lineBuf));
+                    lineBuf = Buffer.concat(carryParts);
+                    carryParts = [];
+                }
+                lineNumber++;
+                if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length)) {
+                    const message = evaluateLine(lineBuf, lineNumber);
+                    if (message) return message;
+                }
+                start = nl + 1;
             }
         }
+        if (carryParts.length > 0) {
+            const lineBuf = Buffer.concat(carryParts);
+            lineNumber++;
+            if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length)) {
+                const message = evaluateLine(lineBuf, lineNumber);
+                if (message) return message;
+            }
+        }
+        return null;
+    } catch (error) {
+        if (strictCorruptLines) throw error;
+        console.error('[SessionStore] Failed to scan JSONL file:', error);
+        return null;
+    } finally {
+        if (fd !== undefined) {
+            try { closeSync(fd); } catch { /* ignore close failure */ }
+        }
+    }
+}
+
+/**
+ * Walk a JSONL file backwards from EOF and stop at the newest message matching
+ * `predicate`. The old "latest assistant result" fallback called
+ * `getSessionData`, which read and parsed the whole transcript (tens of MB)
+ * just to return the last assistant line.
+ */
+function findLastJsonlMessageSync(
+    jsonlPath: string,
+    predicate: (message: SessionMessage) => boolean,
+): SessionMessage | null {
+    let fd: number | undefined;
+    try {
+        fd = openSync(jsonlPath, 'r');
+        const fileSize = fstatSync(fd).size;
+        const chunk = Buffer.allocUnsafe(JSONL_POINT_READ_CHUNK_BYTES);
+        const tryRange = (start: number, end: number): SessionMessage | null => {
+            if (end <= start || !rangeHasNonWhitespaceSync(fd as number, start, end)) return null;
+            const message = parseJsonlMessageLine(readRangeBytesSync(fd as number, start, end), 0);
+            return message && predicate(message) ? message : null;
+        };
+        let pendingEnd = fileSize;
+        let pos = fileSize;
+        while (pos > 0) {
+            const chunkStart = Math.max(0, pos - JSONL_POINT_READ_CHUNK_BYTES);
+            const length = pos - chunkStart;
+            const bytesRead = readSync(fd, chunk, 0, length, chunkStart);
+            for (let i = bytesRead - 1; i >= 0; i--) {
+                if (chunk[i] !== 0x0a) continue;
+                const lineStart = chunkStart + i + 1;
+                if (pendingEnd > lineStart) {
+                    const message = tryRange(lineStart, pendingEnd);
+                    if (message) return message;
+                }
+                pendingEnd = chunkStart + i;
+            }
+            pos = chunkStart;
+        }
+        if (pendingEnd > 0) {
+            const message = tryRange(0, pendingEnd);
+            if (message) return message;
+        }
+        return null;
+    } catch (error) {
+        console.error('[SessionStore] Failed to tail-scan JSONL file:', error);
+        return null;
+    } finally {
+        if (fd !== undefined) {
+            try { closeSync(fd); } catch { /* ignore close failure */ }
+        }
+    }
+}
+
+/**
+ * First user message content for a session, read from the head of the JSONL
+ * instead of loading the whole transcript. The three inbox label helpers
+ * (watch / admin / reply-deliver) each used `getSessionData` for this.
+ */
+export function getFirstUserMessageContent(sessionId: string): string {
+    if (!getSessionMetadata(sessionId)) return '';
+    const jsonlPath = getSessionFilePath(sessionId);
+    if (existsSync(jsonlPath)) {
+        return findFirstJsonlMessageSync(jsonlPath, message => message.role === 'user')?.content ?? '';
+    }
+    return readMessagesFromLegacyJson(getLegacySessionFilePath(sessionId))
+        .find(message => message.role === 'user')?.content ?? '';
+}
+
+/**
+ * Last assistant message (by position in the transcript) for a session, read
+ * from the tail of the JSONL instead of loading the whole transcript. Callers
+ * feed the returned message to `getLatestAssistantResultFromMessages`, which
+ * only ever inspects the newest assistant message.
+ */
+export function getLatestAssistantMessage(sessionId: string): SessionMessage | null {
+    if (!getSessionMetadata(sessionId)) return null;
+    const jsonlPath = getSessionFilePath(sessionId);
+    if (existsSync(jsonlPath)) {
+        return findLastJsonlMessageSync(jsonlPath, message => message.role === 'assistant');
+    }
+    const legacy = readMessagesFromLegacyJson(getLegacySessionFilePath(sessionId));
+    for (let i = legacy.length - 1; i >= 0; i--) {
+        if (legacy[i].role === 'assistant') return legacy[i];
+    }
+    return null;
+}
+
+export function sessionHasUserMessages(sessionId: string): boolean {
+    const jsonlPath = getSessionFilePath(sessionId);
+    if (
+        existsSync(jsonlPath)
+        && findFirstJsonlMessageSync(jsonlPath, message => message.role === 'user', { strictCorruptLines: true }) !== null
+    ) {
+        return true;
     }
 
     const legacyPath = getLegacySessionFilePath(sessionId);

@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { getSessionData, getSessionMetadata } from '../SessionStore';
+import { getFirstUserMessageContent, getLatestAssistantMessage, getSessionMetadata } from '../SessionStore';
 import type { SessionMetadata } from '../types/session';
 import { cancellableFetch } from '../utils/cancellation';
 import { deriveSessionLabel } from './derive-label';
@@ -39,30 +39,17 @@ interface ManagementWatchApiResponse {
   error?: string;
 }
 
-function getFirstUserMessageText(sessionId: string): string {
-  try {
-    const data = getSessionData(sessionId);
-    if (!data) return '';
-    for (const msg of data.messages) {
-      if (msg.role === 'user') return msg.content;
-    }
-  } catch {
-    // ignore metadata fallback failures
-  }
-  return '';
-}
-
 function deriveLabel(sessionId: string, meta: SessionMetadata | null): string {
   const raw = deriveSessionLabel(
     meta,
-    meta ? getFirstUserMessageText(sessionId) : undefined,
+    meta ? getFirstUserMessageContent(sessionId) : undefined,
   );
   return sanitizeInboxLabel(raw);
 }
 
 function latestResultForSession(sessionId: string): string {
-  const data = getSessionData(sessionId);
-  return data ? getLatestAssistantResultFromMessages(data.messages) : '(no text response)';
+  const latestAssistant = getLatestAssistantMessage(sessionId);
+  return getLatestAssistantResultFromMessages(latestAssistant ? [latestAssistant] : []);
 }
 
 function buildWatchEventPrompt(params: {

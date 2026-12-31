@@ -13,7 +13,7 @@ import { randomUUID } from 'crypto';
 import { cancellableFetch } from '../utils/cancellation';
 import { sanitizeInboxLabel } from './sanitize-label';
 import { deriveSessionLabel } from './derive-label';
-import { getSessionMetadata, getSessionData } from '../SessionStore';
+import { getFirstUserMessageContent, getSessionMetadata } from '../SessionStore';
 import type { PendingInboxMessage, DeliverOutcome } from './types';
 import type { SessionMetadata } from '../types/session';
 
@@ -44,20 +44,7 @@ export interface AdminInboxResponse {
 /// First user message extractor for unnamed desktop sessions in derive-label.
 /// Empty string when not derivable (will fall back to "桌面对话").
 function getFirstUserMessageText(sessionId: string): string {
-  try {
-    const data = getSessionData(sessionId);
-    if (!data) return '';
-    for (const msg of data.messages) {
-      if (msg.role === 'user') {
-        const content = msg.content;
-        if (typeof content === 'string') return content;
-        return '';
-      }
-    }
-  } catch {
-    // Don't fail derive-label over storage hiccups
-  }
-  return '';
+  return getFirstUserMessageContent(sessionId);
 }
 
 /// Build the PendingInboxMessage envelope (kind=Request) from admin API input.

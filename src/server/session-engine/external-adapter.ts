@@ -69,7 +69,7 @@ import { getEffectiveOfficialToolIdsForSession } from '../utils/admin-config';
 import {
   ensureRegisteredAgentSessionOrigin,
   getPersistedSessionOrigin,
-  getSessionData,
+  getLatestAssistantMessage,
   getSessionMetadata,
   updateSessionMetadata,
 } from '../SessionStore';
@@ -117,10 +117,8 @@ function getLatestExternalResult(): string {
   const runtimeSessionId = getRuntimeSessionId();
   let latestResult = getLastExternalAssistantText();
   if (!latestResult.trim()) {
-    const data = runtimeSessionId ? getSessionData(runtimeSessionId) : null;
-    latestResult = data
-      ? getLatestAssistantResultFromMessages(data.messages)
-      : NO_TEXT_RESPONSE;
+    const latestAssistant = runtimeSessionId ? getLatestAssistantMessage(runtimeSessionId) : null;
+    latestResult = getLatestAssistantResultFromMessages(latestAssistant ? [latestAssistant] : []);
   }
   return latestResult.trim() || NO_TEXT_RESPONSE;
 }
