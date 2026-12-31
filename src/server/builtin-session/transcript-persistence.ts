@@ -178,8 +178,21 @@ export async function persistTranscriptNow(options: {
     .slice(0, transcriptState.lastPersistedIndex)
     .concat(tailMapped);
 
+  // Commit preview / recency in the SAME sessions.json write as the message
+  // stats. A separate updateSessionMetadata after saveSessionMessages meant two
+  // full sessions.json read-modify-writes per turn (and a window where the
+  // preview lagged the durable JSONL).
+  const metadataPatch = options.metadataDisposition === 'skip'
+    ? undefined
+    : {
+      ...(options.lastActiveAt ? { lastActiveAt: options.lastActiveAt } : {}),
+      lastMessagePreview: resolveLastVisibleTurnPreview(sessionMessages).preview,
+    };
+
   assertSaveSessionMessagesOk(
-    await saveSessionMessages(options.sessionId, sessionMessages),
+    metadataPatch
+      ? await saveSessionMessages(options.sessionId, sessionMessages, { metadataPatch })
+      : await saveSessionMessages(options.sessionId, sessionMessages),
     options.sessionId,
   );
 
@@ -188,18 +201,6 @@ export async function persistTranscriptNow(options: {
     appendPersistedSessionMessage(message);
   }
   setLastPersistedIndex(boundedTargetCount);
-
-  if (options.metadataDisposition === 'skip') return;
-  const { preview: lastMessagePreview } =
-    resolveLastVisibleTurnPreview(sessionMessages);
-  try {
-    await updateSessionMetadata(options.sessionId, {
-      ...(options.lastActiveAt ? { lastActiveAt: options.lastActiveAt } : {}),
-      lastMessagePreview,
-    });
-  } catch (error) {
-    console.error('[agent-session] failed to persist transcript metadata:', error);
-  }
 }
 
 export async function clearPersistedTranscript(sessionId: string): Promise<void> {

@@ -1181,12 +1181,59 @@ export type SaveSessionMessagesResult =
     | { ok: false; reason: 'shrink-refused'; count: number; existingCount: number }
     | { ok: false; reason: 'write-error'; count: number; error: string };
 
+export type SaveSessionMessagesMetaPatch = Partial<Pick<SessionMetadata,
+    | 'title'
+    | 'lastActiveAt'
+    | 'sdkSessionId'
+    | 'unifiedSession'
+    | 'stats'
+    | 'cronTaskId'
+    | 'source'
+    | 'origin'
+    | 'favorite'
+    | 'lastMessagePreview'
+    | 'titleSource'
+    | 'titleGenAttempts'
+    | 'runtime'
+    | 'runtimeSource'
+    | 'runtimeSessionId'
+    | 'runtimeUsageTotals'
+    | 'lastContextUsage'
+    | 'model'
+    | 'reasoningEffort'
+    | 'permissionMode'
+    | 'mcpEnabledServers'
+    | 'enabledPluginIds'
+    | 'enabledOfficialToolIds'
+    | 'providerId'
+    | 'providerRoute'
+    | 'providerExecutionIdentity'
+    | 'providerRouteRepairedAt'
+    | 'providerEnvJson'
+    | 'configSnapshotAt'
+    | 'materializationState'
+    | 'materializationSourceSessionId'
+    | 'pendingContinueAfterAbort'
+>>;
+
 export async function saveSessionMessages(
     sessionId: string,
     messages: SessionMessage[],
-    opts?: { allowShrink?: boolean },
+    opts?: {
+        allowShrink?: boolean;
+        /**
+         * Session-level metadata (lastMessagePreview / lastActiveAt / runtime usage)
+         * committed inside the SAME sessions.json read-modify-write as the message
+         * stats. Persisting transcript and then calling updateSessionMetadata forced a
+         * second full parse + pretty-print + tmp-write + rename of sessions.json on
+         * every turn (100ms+ under disk stall), and a crash between the two left the
+         * preview/recency stale relative to the JSONL it describes.
+         */
+        metadataPatch?: SaveSessionMessagesMetaPatch;
+    },
 ): Promise<SaveSessionMessagesResult> {
     const allowShrink = opts?.allowShrink ?? true;
+    const metadataPatch = opts?.metadataPatch;
     ensureStorageDir();
 
     const filePath = getSessionFilePath(sessionId);
@@ -1261,10 +1308,11 @@ export async function saveSessionMessages(
                     const index = all.findIndex(s => s.id === sessionId);
                     if (index < 0) return;
                     const session = all[index];
-                    if (index >= 0) {
-                        all[index] = { ...session, stats: fullStats };
-                        atomicWriteSessionsFile(JSON.stringify(all, null, 2));
-                    }
+                    const patched = metadataPatch
+                        ? mergeSessionMetadataPatch(session, metadataPatch)
+                        : session;
+                    all[index] = { ...patched, stats: fullStats };
+                    atomicWriteSessionsFile(JSON.stringify(all, null, 2));
                 });
                 return { ok: true, action: 'rewritten', count: messages.length, totalCount: messages.length };
             }
@@ -1320,13 +1368,25 @@ export async function saveSessionMessages(
 
                     // Write directly (we already hold the lock — don't call saveSessionMetadata which would deadlock)
                     if (index >= 0) {
-                        all[index] = { ...session, stats: updatedStats };
+                        const patched = metadataPatch
+                            ? mergeSessionMetadataPatch(session, metadataPatch)
+                            : session;
+                        all[index] = { ...patched, stats: updatedStats };
                         atomicWriteSessionsFile(JSON.stringify(all, null, 2));
                     }
                 });
                 return { ok: true, action: 'appended', count: newMessages.length, totalCount: messages.length };
             }
 
+            if (metadataPatch) {
+                await withSessionsLock(async () => {
+                    const all = readSessionsIndexForWrite();
+                    const index = all.findIndex(s => s.id === sessionId);
+                    if (index < 0) return;
+                    all[index] = mergeSessionMetadataPatch(all[index], metadataPatch);
+                    atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+                });
+            }
             return { ok: true, action: 'noop', count: 0, totalCount: messages.length };
         });
     } catch (error) {
@@ -1347,6 +1407,14 @@ export async function saveSessionMessages(
  * /sessions/:id endpoint can persist model / permissionMode / MCP / provider
  * onto an existing session without replaying the full SessionMetadata blob.
  */
+function mergeSessionMetadataPatch(session: SessionMetadata, patch: SaveSessionMessagesMetaPatch): SessionMetadata {
+    const normalized = { ...patch };
+    if (normalized.lastActiveAt !== undefined) {
+        normalized.lastActiveAt = monotonicLastActiveAt(session.lastActiveAt, normalized.lastActiveAt);
+    }
+    return { ...session, ...normalized };
+}
+
 function monotonicLastActiveAt(current: string, incoming: string): string {
     const incomingMs = Date.parse(incoming);
     const currentMs = Date.parse(current);
@@ -1360,40 +1428,7 @@ function monotonicLastActiveAt(current: string, incoming: string): string {
 
 export async function updateSessionMetadata(
     sessionId: string,
-    updates: Partial<Pick<SessionMetadata,
-        | 'title'
-        | 'lastActiveAt'
-        | 'sdkSessionId'
-        | 'unifiedSession'
-        | 'stats'
-        | 'cronTaskId'
-        | 'source'
-        | 'origin'
-        | 'favorite'
-        | 'lastMessagePreview'
-        | 'titleSource'
-        | 'titleGenAttempts'
-        | 'runtime'
-        | 'runtimeSource'
-        | 'runtimeSessionId'
-        | 'runtimeUsageTotals'
-        | 'lastContextUsage'
-        | 'model'
-        | 'reasoningEffort'
-        | 'permissionMode'
-        | 'mcpEnabledServers'
-        | 'enabledPluginIds'
-        | 'enabledOfficialToolIds'
-        | 'providerId'
-        | 'providerRoute'
-        | 'providerExecutionIdentity'
-        | 'providerRouteRepairedAt'
-        | 'providerEnvJson'
-        | 'configSnapshotAt'
-        | 'materializationState'
-        | 'materializationSourceSessionId'
-        | 'pendingContinueAfterAbort'
-    >>,
+    updates: SaveSessionMessagesMetaPatch,
     /**
      * Optional compare-and-set guard evaluated INSIDE the lock against the
      * freshly-read current metadata. When it returns false the write is skipped
@@ -1429,12 +1464,7 @@ export async function updateSessionMetadata(
             // CAS guard failed against the in-lock snapshot — skip the write.
             return;
         }
-        const current = all[idx];
-        const patch = { ...updates };
-        if (patch.lastActiveAt !== undefined) {
-            patch.lastActiveAt = monotonicLastActiveAt(current.lastActiveAt, patch.lastActiveAt);
-        }
-        const updated: SessionMetadata = { ...current, ...patch };
+        const updated = mergeSessionMetadataPatch(all[idx], updates);
         all[idx] = updated;
         try {
             atomicWriteSessionsFile(JSON.stringify(all, null, 2));

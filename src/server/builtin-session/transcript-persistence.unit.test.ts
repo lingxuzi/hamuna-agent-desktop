@@ -175,9 +175,10 @@ describe('transcript-persistence owner', () => {
 
     await persistTranscriptNow({ sessionId: 'session-1' });
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-1', {
-      lastMessagePreview: 'old human question',
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-1', expect.any(Array), {
+      metadataPatch: { lastMessagePreview: 'old human question' },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('updates preview without owning recency when persisting human input', async () => {
@@ -190,9 +191,10 @@ describe('transcript-persistence owner', () => {
 
     await persistTranscriptNow({ sessionId: 'session-1' });
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-1', {
-      lastMessagePreview: 'new human question',
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-1', expect.any(Array), {
+      metadataPatch: { lastMessagePreview: 'new human question' },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('merges lifecycle activity into the same transcript metadata commit', async () => {
@@ -206,27 +208,30 @@ describe('transcript-persistence owner', () => {
 
     await persistTranscriptNow({ sessionId: 'session-1', lastActiveAt: activityAt });
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-1', {
-      lastMessagePreview: 'accepted turn',
-      lastActiveAt: activityAt,
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-1', expect.any(Array), {
+      metadataPatch: {
+        lastMessagePreview: 'accepted turn',
+        lastActiveAt: activityAt,
+      },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
-  it('keeps a durable transcript successful when its metadata patch fails', async () => {
+  it('commits preview and activity in the same sessions.json write as the transcript', async () => {
     appendMessage({
       id: '0',
       role: 'user',
       content: 'guarded turn',
       timestamp: '2026-07-14T10:00:00.000Z',
     });
-    vi.mocked(updateSessionMetadata).mockRejectedValueOnce(new Error('metadata unavailable'));
 
-    await expect(persistTranscriptNow({
+    await persistTranscriptNow({
       sessionId: 'session-1',
       lastActiveAt: '2026-07-14T10:00:01.000Z',
-    })).resolves.toBeUndefined();
+    });
 
     expect(saveSessionMessages).toHaveBeenCalledOnce();
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
     expect(transcriptState.lastPersistedIndex).toBe(1);
   });
 
@@ -244,7 +249,7 @@ describe('transcript-persistence owner', () => {
       metadataDisposition: 'skip',
     });
 
-    expect(saveSessionMessages).toHaveBeenCalledOnce();
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-1', expect.any(Array));
     expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
@@ -298,9 +303,10 @@ describe('transcript-persistence owner', () => {
 
     await persistTranscriptNow({ sessionId: 'session-1' });
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-1', {
-      lastMessagePreview: undefined,
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-1', expect.any(Array), {
+      metadataPatch: { lastMessagePreview: undefined },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('stamps turn usage onto the trailing unpersisted assistant only once', () => {

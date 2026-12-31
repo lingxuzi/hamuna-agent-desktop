@@ -145,20 +145,18 @@ export async function persistExternalUserMessageAppend(
   metadataDisposition: 'update' | 'skip' = 'update',
 ): Promise<{ lastMessagePreview?: string }> {
   const { preview: lastMessagePreview } = resolveLastVisibleTurnPreview(allSessionMessages);
-  const saveResult = await saveSessionMessages(sessionId, allSessionMessages, { allowShrink: false });
-  assertExternalSessionMessagesPersisted(saveResult, failureContext);
-
-  if (metadataDisposition === 'skip') return { lastMessagePreview };
-  try {
-    await updateSessionMetadata(sessionId, {
+  // Preview/recency rides the same sessions.json write as the message stats
+  // (one read-modify-write per user message instead of two).
+  const metadataPatch = metadataDisposition === 'skip'
+    ? undefined
+    : {
       lastMessagePreview,
       ...(lastActiveAt ? { lastActiveAt } : {}),
-    });
-  } catch (error) {
-    // The transcript is already durable and may already be entering the
-    // runtime. A metadata-only failure must not roll back or duplicate it.
-    console.warn('[external-session] failed to update user preview metadata:', error);
-  }
+    };
+  const saveResult = metadataPatch
+    ? await saveSessionMessages(sessionId, allSessionMessages, { allowShrink: false, metadataPatch })
+    : await saveSessionMessages(sessionId, allSessionMessages, { allowShrink: false });
+  assertExternalSessionMessagesPersisted(saveResult, failureContext);
   return { lastMessagePreview };
 }
 
@@ -252,7 +250,18 @@ export async function appendAndPersistExternalAssistantTurn(
   }
 
   try {
-    const saveResult = await saveSessionMessages(input.sessionId, allSessionMessages, { allowShrink: false });
+    const { preview: lastMessagePreview } =
+      resolveLastVisibleTurnPreview(allSessionMessages);
+    // One sessions.json write for stats + preview + runtime usage + recency.
+    const saveResult = await saveSessionMessages(input.sessionId, allSessionMessages, {
+      allowShrink: false,
+      metadataPatch: {
+        lastMessagePreview,
+        runtimeUsageTotals: lastPersistedRuntimeUsageTotals ?? undefined,
+        ...(input.contextUsage ? { lastContextUsage: input.contextUsage } : {}),
+        ...(input.lastActiveAt ? { lastActiveAt: input.lastActiveAt } : {}),
+      },
+    });
     if (!saveResult.ok) {
       if (input.lastActiveAt) {
         try {
@@ -269,14 +278,6 @@ export async function appendAndPersistExternalAssistantTurn(
       };
     }
 
-    const { preview: lastMessagePreview } =
-      resolveLastVisibleTurnPreview(allSessionMessages);
-    await updateSessionMetadata(input.sessionId, {
-      lastMessagePreview,
-      runtimeUsageTotals: lastPersistedRuntimeUsageTotals ?? undefined,
-      ...(input.contextUsage ? { lastContextUsage: input.contextUsage } : {}),
-      ...(input.lastActiveAt ? { lastActiveAt: input.lastActiveAt } : {}),
-    });
     return { ok: true, messageCount: allSessionMessages.length, appendedAssistant };
   } catch (err) {
     return {

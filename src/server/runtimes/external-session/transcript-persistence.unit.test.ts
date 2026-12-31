@@ -72,9 +72,11 @@ describe('external transcript persistence owner', () => {
 
     await persistExternalUserMessageAppend('session-a', 'human-query', 'persist human query');
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-a', {
-      lastMessagePreview: 'human-query',
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-a', expect.any(Array), {
+      allowShrink: false,
+      metadataPatch: { lastMessagePreview: 'human-query' },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('merges admission activity into the existing user preview metadata commit', async () => {
@@ -88,10 +90,14 @@ describe('external transcript persistence owner', () => {
       admittedAt,
     );
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-a', {
-      lastMessagePreview: 'accepted-turn',
-      lastActiveAt: admittedAt,
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-a', expect.any(Array), {
+      allowShrink: false,
+      metadataPatch: {
+        lastMessagePreview: 'accepted-turn',
+        lastActiveAt: admittedAt,
+      },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('returns the preview without a second metadata commit for prepared sessions', async () => {
@@ -106,7 +112,7 @@ describe('external transcript persistence owner', () => {
     );
 
     expect(result).toEqual({ lastMessagePreview: 'first-prepared-turn' });
-    expect(saveSessionMessages).toHaveBeenCalledOnce();
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-a', expect.any(Array), { allowShrink: false });
     expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
@@ -127,9 +133,11 @@ describe('external transcript persistence owner', () => {
 
     await persistExternalUserMessageAppend('session-a', 'image-query', 'persist image query');
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-a', {
-      lastMessagePreview: undefined,
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-a', expect.any(Array), {
+      allowShrink: false,
+      metadataPatch: { lastMessagePreview: undefined },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('does not refresh recency for a persisted memory-update dispatch row', async () => {
@@ -148,9 +156,11 @@ describe('external transcript persistence owner', () => {
       'persist memory dispatch',
     );
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-a', {
-      lastMessagePreview: 'old-human',
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-a', expect.any(Array), {
+      allowShrink: false,
+      metadataPatch: { lastMessagePreview: 'old-human' },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('does not refresh recency for an assistant maintenance result but preserves usage metadata', async () => {
@@ -174,11 +184,15 @@ describe('external transcript persistence owner', () => {
       contextUsage,
     });
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-a', {
-      lastMessagePreview: 'old-human',
-      runtimeUsageTotals,
-      lastContextUsage: contextUsage,
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-a', expect.any(Array), {
+      allowShrink: false,
+      metadataPatch: {
+        lastMessagePreview: 'old-human',
+        runtimeUsageTotals,
+        lastContextUsage: contextUsage,
+      },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 
   it('merges terminal activity into the assistant result metadata commit', async () => {
@@ -195,10 +209,14 @@ describe('external transcript persistence owner', () => {
       lastActiveAt: terminalAt,
     });
 
-    expect(updateSessionMetadata).toHaveBeenCalledWith('session-a', {
-      lastMessagePreview: 'accepted-turn',
-      runtimeUsageTotals: undefined,
-      lastActiveAt: terminalAt,
+    expect(saveSessionMessages).toHaveBeenCalledWith('session-a', expect.any(Array), {
+      allowShrink: false,
+      metadataPatch: {
+        lastMessagePreview: 'accepted-turn',
+        runtimeUsageTotals: undefined,
+        lastActiveAt: terminalAt,
+      },
     });
+    expect(updateSessionMetadata).not.toHaveBeenCalled();
   });
 });
