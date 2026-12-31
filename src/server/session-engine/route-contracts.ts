@@ -63,7 +63,7 @@ export const SESSION_ENGINE_ROUTE_CONTRACTS: SessionEngineRouteContract[] = [
   {
     path: '/chat/stream',
     method: 'GET',
-    engineMethod: 'getStreamReplaySnapshot',
+    engineMethod: 'getStreamReplaySnapshotAsync',
     responseKeys: ['chat:init', 'chat:message-replay', 'chat:logs', 'chat:system-init'],
     failureStatuses: [],
     behavior: 'Initial SSE replay comes from the active engine snapshot; SSE disconnect remains non-cancelling.',

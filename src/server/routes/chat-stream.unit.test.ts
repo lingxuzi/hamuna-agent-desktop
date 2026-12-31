@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   engine: {
-    getStreamReplaySnapshot: vi.fn(() => ({
+    getStreamReplaySnapshotAsync: vi.fn(async () => ({
       initState: { sessionState: 'idle' },
       replayMessages: [
         { id: 'm1', role: 'user', content: 'hello', timestamp: '2026-01-01T00:00:00.000Z' },
@@ -60,6 +60,38 @@ describe('handleChatStreamRoute', () => {
       { event: 'chat:system-init', data: { info: { model: 'claude' } } },
       { event: 'chat:permission-request', data: { requestId: 'perm-1' } },
     ]);
+  });
+
+  it('builds the replay snapshot before registering the SSE client', async () => {
+    // Snapshot building yields between large messages; a client registered
+    // first would receive live broadcasts interleaved with its cold replay.
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    mocks.engine.getStreamReplaySnapshotAsync.mockImplementationOnce(async () => {
+      await gate;
+      return {
+        initState: { sessionState: 'idle' },
+        replayMessages: [],
+        systemInitPayload: { info: { model: 'claude' } },
+        pendingInteractiveRequests: [],
+      };
+    });
+    const createSseClient = vi.fn(() => ({
+      client: { send: vi.fn() },
+      response: new Response('stream'),
+    }));
+
+    const pending = handleChatStreamRoute(
+      '/chat/stream',
+      new Request('http://local/chat/stream'),
+      { createSseClient, getLogLines: () => [] },
+    );
+    await Promise.resolve();
+    expect(createSseClient).not.toHaveBeenCalled();
+
+    release();
+    await pending;
+    expect(createSseClient).toHaveBeenCalledTimes(1);
   });
 
   it('ignores non-stream paths', async () => {

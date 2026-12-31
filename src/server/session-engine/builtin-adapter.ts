@@ -66,6 +66,7 @@ import type {
   InjectedTurnRequest,
   InjectedTurnResult,
   SessionEngineReplayMessage,
+  SessionEngineStreamReplaySnapshot,
   SessionEngine,
 } from './types';
 import { decideBuiltinInjectedTurnResult } from '../session-core/turn-result-policy';
@@ -183,6 +184,45 @@ function messageWireToReplayMessage(message: MessageWire): SessionEngineReplayMe
   };
 }
 
+const REPLAY_SHRINK_YIELD_BUDGET_MS = 8;
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+async function buildBuiltinStreamReplaySnapshotAsync(): Promise<SessionEngineStreamReplaySnapshot> {
+  const streamingId = getStreamingAssistantId();
+  const source = getMessages().filter(message => !(streamingId && message.id === streamingId));
+  // Shrinking a large persisted turn is CPU-bound (~20ms for a multi-MB
+  // message: JSON parse + pretty stringify of structured blocks). Mapping the
+  // whole transcript in one synchronous pass blocked the sidecar event loop
+  // for ~100ms on a big session's SSE connect, stalling every other request
+  // in flight. Yield between messages once the budget is spent so the loop
+  // stays responsive. No SSE client exists yet at this point — the response
+  // is only returned after the snapshot is complete — so live events cannot
+  // interleave with the replay.
+  const replayMessages: SessionEngineReplayMessage[] = [];
+  // A busy session may emit SSE turn events while we yield; keep the snapshot
+  // atomic in that case so the client is registered before in-flight turn
+  // events can fire. Idle (cold-restore) opens are the slow case this targets.
+  const canYield = !streamingId && !isSessionBusy();
+  let lastYieldAt = performance.now();
+  for (const message of source) {
+    replayMessages.push(messageWireToReplayMessage(message));
+    if (canYield && performance.now() - lastYieldAt >= REPLAY_SHRINK_YIELD_BUDGET_MS) {
+      await yieldToEventLoop();
+      lastYieldAt = performance.now();
+    }
+  }
+  const systemInitInfo = getSystemInitInfo();
+  return {
+    initState: getAgentState(),
+    replayMessages,
+    systemInitPayload: systemInitInfo ? { info: systemInitInfo } : undefined,
+    pendingInteractiveRequests: getPendingInteractiveRequests(),
+  };
+}
+
 export function createBuiltinSessionEngine(): SessionEngine {
   return {
     kind: 'builtin',
@@ -226,6 +266,8 @@ export function createBuiltinSessionEngine(): SessionEngine {
         pendingInteractiveRequests: getPendingInteractiveRequests(),
       };
     },
+
+    getStreamReplaySnapshotAsync: buildBuiltinStreamReplaySnapshotAsync,
 
     getSessionConfigSnapshot() {
       const model = getSessionModel();

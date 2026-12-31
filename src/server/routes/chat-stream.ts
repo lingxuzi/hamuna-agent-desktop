@@ -18,9 +18,15 @@ export async function handleChatStreamRoute(
     return null;
   }
 
+  // Build the replay snapshot BEFORE creating/registering the SSE client:
+  // snapshot building yields to the event loop between large messages, and an
+  // already-registered client would receive live broadcasts interleaved with
+  // (or before) its cold-history replay. Awaiting first keeps replay strictly
+  // ordered; the response is still not returned until the snapshot is ready.
+  const snapshot = await getSessionEngine().getStreamReplaySnapshotAsync();
+
   // No onClose turn-interrupt: SSE disconnect is not a cancellation authority.
   const { client, response } = deps.createSseClient(() => {});
-  const snapshot = getSessionEngine().getStreamReplaySnapshot();
   client.send('chat:init', snapshot.initState);
 
   for (const message of snapshot.replayMessages) {

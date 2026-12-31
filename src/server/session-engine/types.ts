@@ -295,6 +295,8 @@ export interface SessionEngine {
   getLiveSessionState(): SessionEngineLiveState;
   getLatestAssistantResult(): SessionEngineLatestResult;
   getStreamReplaySnapshot(): SessionEngineStreamReplaySnapshot;
+  /** Event-loop-friendly snapshot for live SSE connects; same payload as the sync method. */
+  getStreamReplaySnapshotAsync(): Promise<SessionEngineStreamReplaySnapshot>;
   getSessionConfigSnapshot(): SessionEngineConfigSnapshot;
   getCurrentSessionContext(): SessionEngineCurrentContext;
   getSessionOrigin(sessionId: string): SessionOrigin | undefined;

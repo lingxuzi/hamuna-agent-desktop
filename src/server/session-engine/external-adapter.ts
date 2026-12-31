@@ -60,6 +60,7 @@ import type {
   ImMessageRequest,
   InjectedTurnRequest,
   InjectedTurnResult,
+  SessionEngineStreamReplaySnapshot,
   SessionEngine,
 } from './types';
 import { decideExternalInjectedTurnResult } from '../session-core/turn-result-policy';
@@ -161,6 +162,16 @@ function buildExternalFreezeSnapshotPatch(): ExternalFreezeSnapshotPatch {
   return patch;
 }
 
+function buildExternalStreamReplaySnapshot(): SessionEngineStreamReplaySnapshot {
+  const systemInitPayload = getExternalSystemInitPayload();
+  return {
+    initState: { ...getAgentState(), sessionState: getExternalSessionState() },
+    replayMessages: [],
+    systemInitPayload: systemInitPayload ?? undefined,
+    pendingInteractiveRequests: getExternalPendingInteractiveRequests(),
+  };
+}
+
 export function createExternalSessionEngine(): SessionEngine {
   return {
     kind: 'external',
@@ -195,13 +206,13 @@ export function createExternalSessionEngine(): SessionEngine {
     },
 
     getStreamReplaySnapshot() {
-      const systemInitPayload = getExternalSystemInitPayload();
-      return {
-        initState: { ...getAgentState(), sessionState: getExternalSessionState() },
-        replayMessages: [],
-        systemInitPayload: systemInitPayload ?? undefined,
-        pendingInteractiveRequests: getExternalPendingInteractiveRequests(),
-      };
+      return buildExternalStreamReplaySnapshot();
+    },
+
+    async getStreamReplaySnapshotAsync() {
+      // External replay carries no history (the renderer restores from the
+      // runtime's own transcript), so there is nothing CPU-heavy to chunk.
+      return buildExternalStreamReplaySnapshot();
     },
 
     getSessionConfigSnapshot() {
