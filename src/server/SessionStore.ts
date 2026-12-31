@@ -14,8 +14,8 @@
  * - Concurrent safety: append is atomic on most filesystems
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, appendFileSync, statSync, renameSync, closeSync, fstatSync, openSync, readSync } from 'fs';
-import { open } from 'fs/promises';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, statSync, renameSync, closeSync, fstatSync, openSync, readSync } from 'fs';
+import { appendFile, open, writeFile } from 'fs/promises';
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -1577,7 +1577,10 @@ export async function appendSessionMessage(sessionId: string, message: SessionMe
             }
             const line = JSON.stringify(message) + '\n';
             const start = nowMs();
-            appendFileSync(filePath, line, 'utf-8');
+            // Async write: a single assistant message can carry multi-MB
+            // inline media, and appendFileSync blocked the sidecar event loop
+            // for the whole disk write (25ms+ measured on an 8.9MB line).
+            await appendFile(filePath, line, 'utf-8');
             emitPerfTrace({
                 trace: 'storage_io',
                 phase: 'session_jsonl_append',
@@ -1725,7 +1728,7 @@ export async function saveSessionMessages(
                 console.log(`[SessionStore] Intentional truncation: messages.length=${messages.length} < existingCount=${existingCount}, rewriting JSONL for session ${sessionId}`);
                 const fullContent = messages.map(msg => JSON.stringify(msg)).join('\n') + (messages.length > 0 ? '\n' : '');
                 const rewriteStart = nowMs();
-                writeFileSync(filePath, fullContent, 'utf-8');
+                await writeFile(filePath, fullContent, 'utf-8');
                 emitPerfTrace({
                     trace: 'storage_io',
                     phase: 'session_jsonl_rewrite',
@@ -1760,7 +1763,7 @@ export async function saveSessionMessages(
                 // Append to JSONL file under the per-session lock acquired above.
                 const linesToAppend = newMessages.map(msg => JSON.stringify(msg)).join('\n') + '\n';
                 const appendStart = nowMs();
-                appendFileSync(filePath, linesToAppend, 'utf-8');
+                await appendFile(filePath, linesToAppend, 'utf-8');
                 emitPerfTrace({
                     trace: 'storage_io',
                     phase: 'session_jsonl_append',
