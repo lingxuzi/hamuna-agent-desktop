@@ -877,28 +877,14 @@ function rangeHasNonWhitespaceSync(fd: number, start: number, end: number): bool
 }
 
 /**
- * Walk a JSONL file from the head, parsing one line at a time, and stop at the
- * first message matching `predicate`. Unlike `readMessagesFromJsonl` this never
- * reads past the answer: a "first user message" lookup on a 60MB legacy session
- * used to read + decode the whole file and JSON.parse every line.
+ * Walk a JSONL file from the head, yielding each non-blank line buffer, and
+ * stop as soon as `visit` returns true. Reads in fixed chunks so a caller can
+ * stop at the first answer without materializing the whole transcript.
  */
-function findFirstJsonlMessageSync(
+function scanJsonlLinesFromHeadSync(
     jsonlPath: string,
-    predicate: (message: SessionMessage) => boolean,
-    options?: { strictCorruptLines?: boolean },
-): SessionMessage | null {
-    const strictCorruptLines = options?.strictCorruptLines === true;
-    const evaluateLine = (lineBuf: Buffer, lineNumber: number): SessionMessage | null => {
-        if (strictCorruptLines) {
-            // Visibility callers historically let JSON.parse throw on a corrupt
-            // line so the caller can keep the session visible instead of
-            // mistaking a damaged file for an empty draft.
-            const message = JSON.parse(lineBuf.toString('utf8')) as SessionMessage;
-            return predicate(message) ? message : null;
-        }
-        const message = parseJsonlMessageLine(lineBuf, lineNumber);
-        return message && predicate(message) ? message : null;
-    };
+    visit: (lineBuf: Buffer, lineNumber: number) => boolean,
+): void {
     let fd: number | undefined;
     try {
         fd = openSync(jsonlPath, 'r');
@@ -912,6 +898,7 @@ function findFirstJsonlMessageSync(
             pos += bytesRead;
             const view = bytesRead === chunk.length ? chunk : chunk.subarray(0, bytesRead);
             let start = 0;
+            let stop = false;
             while (true) {
                 const nl = view.indexOf(0x0a, start);
                 if (nl < 0) {
@@ -926,30 +913,58 @@ function findFirstJsonlMessageSync(
                     carryParts = [];
                 }
                 lineNumber++;
-                if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length)) {
-                    const message = evaluateLine(lineBuf, lineNumber);
-                    if (message) return message;
+                if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length) && visit(lineBuf, lineNumber)) {
+                    stop = true;
+                    break;
                 }
                 start = nl + 1;
             }
+            if (stop) break;
         }
         if (carryParts.length > 0) {
             const lineBuf = Buffer.concat(carryParts);
             lineNumber++;
-            if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length)) {
-                const message = evaluateLine(lineBuf, lineNumber);
-                if (message) return message;
-            }
+            if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length)) visit(lineBuf, lineNumber);
         }
-        return null;
-    } catch (error) {
-        if (strictCorruptLines) throw error;
-        console.error('[SessionStore] Failed to scan JSONL file:', error);
-        return null;
     } finally {
         if (fd !== undefined) {
             try { closeSync(fd); } catch { /* ignore close failure */ }
         }
+    }
+}
+
+/**
+ * Walk a JSONL file from the head, parsing one line at a time, and stop at the
+ * first message matching `predicate`. Unlike `readMessagesFromJsonl` this never
+ * reads past the answer: a "first user message" lookup on a 60MB legacy session
+ * used to read + decode the whole file and JSON.parse every line.
+ */
+function findFirstJsonlMessageSync(
+    jsonlPath: string,
+    predicate: (message: SessionMessage) => boolean,
+    options?: { strictCorruptLines?: boolean },
+): SessionMessage | null {
+    const strictCorruptLines = options?.strictCorruptLines === true;
+    let found: SessionMessage | null = null;
+    try {
+        scanJsonlLinesFromHeadSync(jsonlPath, (lineBuf, lineNumber) => {
+            const message = strictCorruptLines
+                // Visibility callers historically let JSON.parse throw on a
+                // corrupt line so the caller can keep the session visible
+                // instead of mistaking a damaged file for an empty draft.
+                ? (JSON.parse(lineBuf.toString('utf8')) as SessionMessage)
+                : parseJsonlMessageLine(lineBuf, lineNumber);
+            if (message && predicate(message)) {
+                found = message;
+                return true;
+            }
+            return false;
+        });
+        return found;
+    } catch (error) {
+        if (strictCorruptLines) throw error;
+        console.error('[SessionStore] Failed to scan JSONL file:', error);
+        return null;
     }
 }
 
@@ -1037,6 +1052,39 @@ export function getLatestAssistantMessage(sessionId: string): SessionMessage | n
         if (legacy[i].role === 'assistant') return legacy[i];
     }
     return null;
+}
+
+/**
+ * Message ids for a session in transcript order, without JSON.parsing the
+ * multi-MB content lines. A typical line starts with {"id":"..."}, so the id is
+ * read from a 512-byte prefix; lines whose id sits elsewhere fall back to a
+ * full parse. Used by the external-runtime restore check, which only compares
+ * disk ids against the in-memory transcript and used to call getSessionData
+ * (full synchronous read + parse of every line).
+ */
+export function getSessionMessageIds(sessionId: string): string[] {
+    if (!getSessionMetadata(sessionId)) return [];
+    const jsonlPath = getSessionFilePath(sessionId);
+    if (!existsSync(jsonlPath)) {
+        const legacyPath = getLegacySessionFilePath(sessionId);
+        return existsSync(legacyPath) ? migrateToJsonl(sessionId).map(message => message.id) : [];
+    }
+    const ids: string[] = [];
+    try {
+        scanJsonlLinesFromHeadSync(jsonlPath, (lineBuf, lineNumber) => {
+            const prefixId = extractJsonIdFromPrefix(lineBuf.subarray(0, JSONL_ID_PREFIX_BYTES));
+            if (prefixId !== undefined) {
+                ids.push(prefixId);
+                return false;
+            }
+            const message = parseJsonlMessageLine(lineBuf, lineNumber);
+            if (message?.id) ids.push(message.id);
+            return false;
+        });
+    } catch (error) {
+        console.error('[SessionStore] Failed to scan JSONL message ids:', error);
+    }
+    return ids;
 }
 
 export function sessionHasUserMessages(sessionId: string): boolean {

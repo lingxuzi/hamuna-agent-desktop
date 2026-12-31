@@ -63,8 +63,8 @@ import {
   saveSessionMetadata,
   updateSessionMetadata,
   getSessionMetadata,
-  getSessionData,
   getSessionDataAsync,
+  getSessionMessageIds,
 } from '../SessionStore';
 import { firePostTurnTitleHook, firePostTurnKnowledgeHook } from '../turn-hooks';
 import {
@@ -1904,12 +1904,12 @@ export function getExternalSessionId(): string {
 export function isExternalSessionStateRestoredFor(sessionId: string): boolean {
   if (getExternalLifecycleSessionId() !== sessionId) return false;
   if (getExternalTranscriptSessionId() !== sessionId) return false;
-  const diskMessages = getSessionData(sessionId)?.messages ?? [];
+  const diskIds = getSessionMessageIds(sessionId);
   const memoryMessages = getExternalSessionMessagesSnapshot();
-  if (memoryMessages.length < diskMessages.length) return false;
-  const diskMatchesMemoryPrefix = diskMessages.every((message, index) => memoryMessages[index]?.id === message.id);
+  if (memoryMessages.length < diskIds.length) return false;
+  const diskMatchesMemoryPrefix = diskIds.every((id, index) => memoryMessages[index]?.id === id);
   if (!diskMatchesMemoryPrefix) return false;
-  if (memoryMessages.length === diskMessages.length) return true;
+  if (memoryMessages.length === diskIds.length) return true;
 
   // A longer in-memory transcript is valid only while the target session owns an
   // active/finalizing turn whose tail has not landed in SessionStore yet. Idle

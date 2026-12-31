@@ -135,6 +135,25 @@ describe('JSONL point reads (head/tail)', () => {
     });
   });
 
+  it('lists transcript ids from prefixes and falls back to full parse when id is not first', async () => {
+    const created = await store.createSession('/tmp/workspace-point', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    const lines = [
+      JSON.stringify({ ...msg('a1'), role: 'assistant', content: 'x'.repeat(200_000) }),
+      JSON.stringify({ ...msg('u1'), role: 'user', content: 'hi' }),
+      JSON.stringify({
+        role: 'assistant',
+        content: 'id sits later',
+        id: 'a2',
+        timestamp: '2026-01-01T00:00:01.000Z',
+      }),
+    ];
+    writeFileSync(file, `${lines.join('\n')}\n`, 'utf8');
+
+    expect(store.getSessionMessageIds(created.id)).toEqual(['a1', 'u1', 'a2']);
+    expect(store.getSessionMessageIds('unknown-session-id')).toEqual([]);
+  });
+
   it('falls back to the legacy JSON file when no JSONL exists', async () => {
     const created = await store.createSession('/tmp/workspace-point', undefined);
     const legacyFile = join(home, '.hamuna', 'sessions', `${created.id}.json`);
