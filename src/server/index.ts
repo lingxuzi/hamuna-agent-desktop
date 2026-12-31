@@ -717,7 +717,6 @@ import {
   deleteSession,
   foldGlobalUsageStatsFromMetadataAsync,
   getAllSessionMetadata,
-  getSessionData,
   getSessionDataAsync,
   getSessionMetadata,
   getSessionsByAgentDir,
@@ -1960,11 +1959,11 @@ function isGenericSessionTitle(title: string | undefined): boolean {
   return trimmed === '' || trimmed === 'New Chat' || trimmed === 'New Tab';
 }
 
-function normalizeSessionListPreview(meta: SessionMetadata): SessionMetadata {
+async function normalizeSessionListPreview(meta: SessionMetadata): Promise<SessionMetadata> {
   if (!isGenericSessionTitle(meta.title)) return meta;
   if (!meta.runtime || meta.runtime === 'builtin') return meta;
 
-  const data = getSessionData(meta.id);
+  const data = await getSessionDataAsync(meta.id);
   const resolved = data
     ? resolveLastVisibleTurnPreview(data.messages)
     : { found: false as const };
@@ -3840,10 +3839,11 @@ async function main() {
             ? getSessionsByAgentDir(agentDirParam)
             : getAllSessionMetadata();
           // Apply the shared client projection (credential redaction + wire stats names).
-          const safeSessions = sessions
-            .filter(isHistoryVisibleSession)
-            .map(normalizeSessionListPreview)
-            .map(toClientSessionMetadata);
+          const safeSessions = (await Promise.all(
+            sessions
+              .filter(isHistoryVisibleSession)
+              .map(normalizeSessionListPreview),
+          )).map(toClientSessionMetadata);
           return jsonResponse({ success: true, sessions: safeSessions });
         } catch (error) {
           console.error('[sessions] Error in GET /sessions:', error);
