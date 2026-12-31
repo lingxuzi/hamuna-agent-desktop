@@ -100,6 +100,9 @@ function formatBytes(bytes: number): string {
 }
 
 function truncateStringForHistory(value: string, maxBytes: number): string {
+  // A UTF-16 code unit encodes to at most 3 UTF-8 bytes (a surrogate pair is
+  // 2 units → 4 bytes), so this upper bound proves "fits" without a scan.
+  if (value.length * 3 <= maxBytes) return value;
   const size = utf8Size(value);
   if (size <= maxBytes) return value;
 
@@ -240,16 +243,38 @@ function shrinkJsonValueForHistory(value: unknown, maxStringBytes: number, maxAr
   return output;
 }
 
-function shrinkJsonStringForHistory(value: string, maxStringBytes: number, maxArrayItems: number, rawStringBytes: number): string {
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return JSON.stringify(shrinkJsonValueForHistory(parsed, maxStringBytes, maxArrayItems), null, 2);
-  } catch {
+const PARSE_FAILED = Symbol('parse-failed');
+
+function shrinkJsonStringForHistory(
+  value: string,
+  maxStringBytes: number,
+  maxArrayItems: number,
+  rawStringBytes: number,
+  parsedCache: Map<string, unknown>,
+): string {
+  // Parsing a tool result string is the expensive part of a shrink pass, and
+  // the progressive limit passes all revisit the same strings. Parse once per
+  // string for the whole call and reuse the tree across passes.
+  let parsed = parsedCache.get(value);
+  if (parsed === undefined && !parsedCache.has(value)) {
+    try {
+      parsed = JSON.parse(value) as unknown;
+    } catch {
+      parsed = PARSE_FAILED;
+    }
+    parsedCache.set(value, parsed);
+  }
+  if (parsed === PARSE_FAILED) {
     return truncateStringForHistory(value, rawStringBytes);
   }
+  return JSON.stringify(shrinkJsonValueForHistory(parsed, maxStringBytes, maxArrayItems), null, 2);
 }
 
-function shrinkToolForHistory(tool: Record<string, unknown>, limits: StructuredShrinkLimits): Record<string, unknown> {
+function shrinkToolForHistory(
+  tool: Record<string, unknown>,
+  limits: StructuredShrinkLimits,
+  parsedCache: Map<string, unknown>,
+): Record<string, unknown> {
   const output: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(tool)) {
@@ -263,7 +288,13 @@ function shrinkToolForHistory(tool: Record<string, unknown>, limits: StructuredS
 
     if (key === 'result' || key === 'inputJson') {
       output[key] = typeof value === 'string'
-        ? shrinkJsonStringForHistory(value, limits.toolStringBytes, limits.jsonArrayItems, limits.rawToolStringBytes)
+        ? shrinkJsonStringForHistory(
+          value,
+          limits.toolStringBytes,
+          limits.jsonArrayItems,
+          limits.rawToolStringBytes,
+          parsedCache,
+        )
         : shrinkJsonValueForHistory(value, limits.toolStringBytes, limits.jsonArrayItems);
       continue;
     }
@@ -288,6 +319,7 @@ function shrinkToolForHistory(tool: Record<string, unknown>, limits: StructuredS
 function shrinkStructuredBlocksForHistory(
   blocks: Record<string, unknown>[],
   limits: StructuredShrinkLimits,
+  parsedCache: Map<string, unknown>,
 ): Record<string, unknown>[] {
   return blocks.map((block) => {
     const output: Record<string, unknown> = { ...block };
@@ -299,7 +331,7 @@ function shrinkStructuredBlocksForHistory(
       output.thinking = truncateStringForHistory(output.thinking, limits.thinkingBytes);
     }
     if (isRecord(output.tool)) {
-      output.tool = shrinkToolForHistory(output.tool, limits);
+      output.tool = shrinkToolForHistory(output.tool, limits, parsedCache);
     }
 
     return output;
@@ -310,12 +342,27 @@ function shrinkStructuredContentForClient(content: string): string | null {
   const blocks = parseStructuredBlocks(content);
   if (!blocks) return null;
 
-  for (const limits of STRUCTURED_SHRINK_PASSES) {
-    const shrunk = JSON.stringify(shrinkStructuredBlocksForHistory(blocks, limits));
+  // Output shrinks monotonically as the limits tighten, so binary-search the
+  // earliest (largest-content) pass that fits under the inline cap rather than
+  // walking 0→1→2→3. Large turns used to pay all 4 walks (~130ms of the
+  // cold-restore replay shrink); the search caps at 3 walks and usually takes 2.
+  const parsedCache = new Map<string, unknown>();
+  let lo = 0;
+  let hi = STRUCTURED_SHRINK_PASSES.length - 1;
+  let best: string | null = null;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const shrunk = JSON.stringify(
+      shrinkStructuredBlocksForHistory(blocks, STRUCTURED_SHRINK_PASSES[mid], parsedCache),
+    );
     if (utf8Size(shrunk) <= CLIENT_MESSAGE_INLINE_MAX_BYTES) {
-      return shrunk;
+      best = shrunk;
+      hi = mid - 1;
+    } else {
+      lo = mid + 1;
     }
   }
+  if (best !== null) return best;
 
   const minimalBlocks = blocks.map((block) => {
     const output: Record<string, unknown> = { type: block.type };

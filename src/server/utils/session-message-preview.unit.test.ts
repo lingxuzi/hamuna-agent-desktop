@@ -311,6 +311,25 @@ describe('session-message-preview', () => {
       expect(out as string).toContain('too large for inline display');
       expect(Buffer.byteLength(out as string, 'utf8')).toBeLessThan(CLIENT_MESSAGE_INLINE_MAX_BYTES);
     });
+
+    it('cuts oversized plain content on UTF-8 boundaries without emitting replacement chars', () => {
+      // Head cut (24KB) lands inside a 3-byte CJK char; tail cut (8KB) lands
+      // inside a 4-byte emoji surrogate pair. The byte-boundary backoff must
+      // avoid emitting U+FFFD on either end.
+      const big = `x${'中'.repeat(CLIENT_MESSAGE_INLINE_MAX_BYTES)}${'😀'.repeat(CLIENT_MESSAGE_INLINE_MAX_BYTES / 2)}y`;
+      const out = shrinkReplayContentForClient(big) as string;
+      expect(out).toContain('too large for inline display');
+      expect(out).not.toContain('�');
+      expect(Buffer.byteLength(out, 'utf8')).toBeLessThan(CLIENT_MESSAGE_INLINE_MAX_BYTES);
+      expect(out.endsWith('y')).toBe(true);
+    });
+
+    it('shrinkSessionMessageForClient also cuts UTF-8 boundaries cleanly', () => {
+      const content = `a${'字'.repeat(CLIENT_MESSAGE_INLINE_MAX_BYTES / 2 + 7)}`;
+      const out = shrinkSessionMessageForClient({ ...msg(content) });
+      expect(out.content).not.toContain('�');
+      expect(Buffer.byteLength(out.content, 'utf8')).toBeLessThanOrEqual(CLIENT_MESSAGE_INLINE_MAX_BYTES + 512);
+    });
   });
 
   it('keeps heartbeat and memory-update system reminders out of previews', () => {
