@@ -700,7 +700,7 @@ describe('session-engine selector and adapters', () => {
     });
   });
 
-  it('exposes external read, config, and restore surfaces behind the external adapter', () => {
+  it('exposes external read, config, and restore surfaces behind the external adapter', async () => {
     mocks.state.useExternal = true;
     mocks.getCurrentBoundSessionId.mockReturnValueOnce('bound-session');
     mocks.getExternalLiveSessionSnapshot.mockReturnValueOnce({
@@ -770,7 +770,7 @@ describe('session-engine selector and adapters', () => {
     });
     expect(mocks.getExternalLiveSessionSnapshot).toHaveBeenCalledWith('external-session', { limit: 20, before: 'm22' });
 
-    expect(engine.restoreInitialSession('sid-restored', '/workspace')).toBe(true);
+    await expect(engine.restoreInitialSession('sid-restored', '/workspace')).resolves.toBe(true);
     expect(mocks.restoreExternalSessionState).toHaveBeenCalledWith('sid-restored', '/workspace', { type: 'desktop' });
   });
 

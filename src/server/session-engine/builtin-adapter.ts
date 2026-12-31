@@ -738,7 +738,7 @@ export function createBuiltinSessionEngine(): SessionEngine {
       return { success: false, error: 'Pre-warm is only for external runtimes' };
     },
 
-    restoreInitialSession() {
+    async restoreInitialSession() {
       return false;
     },
 

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../SessionStore', () => ({
   getSessionMetadata: vi.fn(() => mocks.metadata),
   getSessionData: vi.fn(() => mocks.data),
+  getSessionDataAsync: vi.fn(async () => mocks.data),
   saveSessionMetadata: vi.fn(),
   saveSessionMessages: vi.fn(),
   updateSessionMetadata: vi.fn(),
@@ -24,7 +25,7 @@ import {
 const originalRuntime = process.env.HAMUNA_RUNTIME;
 
 describe('external runtime config snapshot guard', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     process.env.HAMUNA_RUNTIME = 'codex';
     mocks.data = { messages: [] };
@@ -37,7 +38,7 @@ describe('external runtime config snapshot guard', () => {
       permissionMode: 'full-auto',
       reasoningEffort: 'high',
     };
-    restoreExternalSessionState('snapshot-session', '/workspace', { type: 'desktop' });
+    await restoreExternalSessionState('snapshot-session', '/workspace', { type: 'desktop' });
   });
 
   afterEach(() => {

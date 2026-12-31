@@ -375,7 +375,7 @@ export interface SessionEngine {
     model?: string;
     permissionMode?: string;
   }): Promise<Record<string, unknown>>;
-  restoreInitialSession(sessionId: string, workspacePath: string): boolean;
+  restoreInitialSession(sessionId: string, workspacePath: string): Promise<boolean>;
   respondPermission(
     requestId: string,
     decision: 'deny' | 'allow_once' | 'always_allow',

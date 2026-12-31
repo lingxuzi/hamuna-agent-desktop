@@ -668,7 +668,7 @@ export function createExternalSessionEngine(): SessionEngine {
             console.warn(`[session-engine] external materialize: failed to preserve runtimeSessionId for ${result.sessionId}`);
           }
         }
-        restoreExternalSessionState(result.sessionId, request.workspacePath, { type: 'desktop' });
+        await restoreExternalSessionState(result.sessionId, request.workspacePath, { type: 'desktop' });
       }
       return result;
     },
@@ -696,8 +696,8 @@ export function createExternalSessionEngine(): SessionEngine {
       });
     },
 
-    restoreInitialSession(sessionId, workspacePath) {
-      restoreExternalSessionState(sessionId, workspacePath, { type: 'desktop' });
+    async restoreInitialSession(sessionId, workspacePath) {
+      await restoreExternalSessionState(sessionId, workspacePath, { type: 'desktop' });
       return true;
     },
 
@@ -782,7 +782,7 @@ export function createExternalSessionEngine(): SessionEngine {
       if (hasExternalRuntimeProcess()) {
         await stopExternalSession();
       }
-      restoreExternalSessionState(sessionId, workspacePath, { type: 'desktop' });
+      await restoreExternalSessionState(sessionId, workspacePath, { type: 'desktop' });
       return { success: true, sessionId };
     },
 
@@ -803,7 +803,7 @@ export function createExternalSessionEngine(): SessionEngine {
       await resetSession();
       const newSessionId = getSessionId();
       if (newSessionId) {
-        restoreExternalSessionState(newSessionId, workspacePath, { type: 'desktop' });
+        await restoreExternalSessionState(newSessionId, workspacePath, { type: 'desktop' });
       }
       return { success: true, sessionId: newSessionId };
     },
@@ -826,7 +826,7 @@ export function createExternalSessionEngine(): SessionEngine {
       await materializeCurrentSessionMetadataForPublishedReset();
       const newSessionId = getSessionId();
       if (newSessionId) {
-        restoreExternalSessionState(newSessionId, workspacePath, { type: 'desktop' });
+        await restoreExternalSessionState(newSessionId, workspacePath, { type: 'desktop' });
       }
       return { success: true, sessionId: newSessionId };
     },

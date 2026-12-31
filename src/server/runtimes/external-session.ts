@@ -64,6 +64,7 @@ import {
   updateSessionMetadata,
   getSessionMetadata,
   getSessionData,
+  getSessionDataAsync,
 } from '../SessionStore';
 import { firePostTurnTitleHook, firePostTurnKnowledgeHook } from '../turn-hooks';
 import {
@@ -1547,11 +1548,11 @@ export function setRuntimeSessionId(id: string): void {
  * Called from index.ts when an external runtime session is reopened from history.
  * Sets lastRuntimeSessionId so sendExternalMessage uses resume instead of new session.
  */
-export function restoreExternalSessionState(
+export async function restoreExternalSessionState(
   sessionId: string,
   workspacePath: string,
   scenario: InteractionScenario,
-): void {
+): Promise<void> {
   // If switching to a different session, reset all accumulated state to prevent contamination
   if (sessionId !== getExternalLifecycleSessionId()) {
     resetModuleState();
@@ -1565,7 +1566,7 @@ export function restoreExternalSessionState(
   // 2. CC session (no runtimeSessionId, but has runtime + messages) → sessionId (CC uses our ID)
   // 3. Brand new session (no messages, or no metadata) → empty string → sendExternalMessage hits Case 1 (fresh start)
   const meta = getSessionMetadata(sessionId);
-  const data = getSessionData(sessionId);
+  const data = await getSessionDataAsync(sessionId);
   const hasExistingMessages = !!(data?.messages?.length);
   const currentRuntimeType = getCurrentRuntimeType();
 
@@ -1658,7 +1659,7 @@ export async function clearExternalSessionContext(
     lastContextUsage: undefined,
     lastMessagePreview: undefined,
   });
-  restoreExternalSessionState(sessionId, workspacePath, scenario);
+  await restoreExternalSessionState(sessionId, workspacePath, scenario);
 }
 
 // Pattern B — `setExternalImStreamCallback` removed. The /api/im/chat handler

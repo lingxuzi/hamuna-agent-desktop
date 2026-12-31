@@ -10275,7 +10275,7 @@ description: >
           currentInitPhase = 'external-runtime-restore';
           setDeferredInitPhase(currentInitPhase);
           initPhaseStarted = nowMs();
-          startupEngine.restoreInitialSession(initialSessionId, currentAgentDir);
+          await startupEngine.restoreInitialSession(initialSessionId, currentAgentDir);
           emitDeferredPhaseDone('external-runtime-restore');
         }
       }
