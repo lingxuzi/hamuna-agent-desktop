@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { localTimestamp } from '../shared/logTime';
+import { isLevelEnabled } from './logLevel';
 import { isLiveRevisionEnvelope, type LiveRevisionEnvelope } from '../shared/liveRevision';
 
 type SseClient = {
@@ -551,13 +552,19 @@ function flushAllCoalesced(): void {
 
 function broadcastImmediate(event: string, data: unknown): void {
   const eventPayload = isLiveRevisionEnvelope(data) ? data.payload : data;
-  if (AGGREGATED_EVENTS.has(event)) {
-    recordStreamingLog(event, eventPayload);
-  } else {
-    flushStreamingLogsForBoundary(event, eventPayload);
-  }
-  if (!SILENT_EVENTS.has(event) && !AGGREGATED_EVENTS.has(event)) {
-    console.log(`[sse] ${event} -> ${summarizePayload(event, eventPayload)}`);
+  // The [sse] log line and streaming aggregates exist only for console.log
+  // (info level). Building summarizePayload — a deep clone of every event
+  // payload plus JSON.stringify — before the logger drops the line is pure
+  // per-event waste in release builds (floor warn), so gate the whole block.
+  if (isLevelEnabled('info')) {
+    if (AGGREGATED_EVENTS.has(event)) {
+      recordStreamingLog(event, eventPayload);
+    } else {
+      flushStreamingLogsForBoundary(event, eventPayload);
+    }
+    if (!SILENT_EVENTS.has(event) && !AGGREGATED_EVENTS.has(event)) {
+      console.log(`[sse] ${event} -> ${summarizePayload(event, eventPayload)}`);
+    }
   }
   // Update last-value cache for stateful events
   if (CACHED_EVENTS.has(event)) {
