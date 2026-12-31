@@ -6,6 +6,8 @@ import {
   resolveLastVisibleTurnPreview,
   resolveVisibleUserTurnText,
   shrinkSessionMessageForClient,
+  shrinkSessionMessagesForClient,
+  shrinkSessionMessagesForClientAsync,
   shrinkReplayContentForClient,
 } from './session-message-preview';
 import type { SessionMessage } from '../types/session';
@@ -330,6 +332,14 @@ describe('session-message-preview', () => {
       expect(out.content).not.toContain('�');
       expect(Buffer.byteLength(out.content, 'utf8')).toBeLessThanOrEqual(CLIENT_MESSAGE_INLINE_MAX_BYTES + 512);
     });
+  });
+
+  it('shrinkSessionMessagesForClientAsync matches the sync shrinker', async () => {
+    const big = msg(`x${'中'.repeat(CLIENT_MESSAGE_INLINE_MAX_BYTES)}`);
+    const small = { ...msg('small'), id: 'm2' };
+    await expect(shrinkSessionMessagesForClientAsync([big, small])).resolves.toEqual(
+      shrinkSessionMessagesForClient([big, small]),
+    );
   });
 
   it('keeps heartbeat and memory-update system reminders out of previews', () => {

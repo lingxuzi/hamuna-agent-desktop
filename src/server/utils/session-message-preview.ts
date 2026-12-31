@@ -469,6 +469,29 @@ export function shrinkSessionMessagesForClient(messages: SessionMessage[]): Sess
   return messages.map(shrinkSessionMessageForClient);
 }
 
+const SHRINK_YIELD_BUDGET_MS = 8;
+
+/**
+ * Async, event-loop-friendly sibling of `shrinkSessionMessagesForClient`.
+ * Shrinking a multi-MB persisted turn is CPU-bound (JSON parse + pretty
+ * stringify); yield between messages once the budget is spent so the sidecar
+ * event loop stays responsive during `GET /sessions/:id`.
+ */
+export async function shrinkSessionMessagesForClientAsync(
+  messages: SessionMessage[],
+): Promise<SessionMessage[]> {
+  const output: SessionMessage[] = [];
+  let lastYieldAt = performance.now();
+  for (const message of messages) {
+    output.push(shrinkSessionMessageForClient(message));
+    if (performance.now() - lastYieldAt >= SHRINK_YIELD_BUDGET_MS) {
+      await new Promise((resolve) => setImmediate(resolve));
+      lastYieldAt = performance.now();
+    }
+  }
+  return output;
+}
+
 /**
  * Shrink a `/chat/stream` replay message's `content` to the same
  * CLIENT_MESSAGE_INLINE_MAX_BYTES the REST `/sessions/:id` path enforces, while

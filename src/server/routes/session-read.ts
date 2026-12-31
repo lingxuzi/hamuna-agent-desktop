@@ -1,9 +1,9 @@
 import { getSessionEngine } from '../session-engine';
-import { getSessionData, isHistoryVisibleSession } from '../SessionStore';
+import { getSessionDataAsync, isHistoryVisibleSession } from '../SessionStore';
 import { pendingSessionWatchCount, registerPendingSessionWatch } from '../inbox/watch-registry';
 import {
   shrinkSessionMessageForClient,
-  shrinkSessionMessagesForClient,
+  shrinkSessionMessagesForClientAsync,
 } from '../utils/session-message-preview';
 import { toClientSessionMetadata } from '../utils/session-metadata-wire';
 import type { SessionMessage, SessionMetadata } from '../types/session';
@@ -122,9 +122,9 @@ async function handleSessionWatchRegister(request: Request): Promise<Response> {
   });
 }
 
-function handleSessionDetails(sessionId: string, url: URL): Response {
+async function handleSessionDetails(sessionId: string, url: URL): Promise<Response> {
   const engine = getSessionEngine();
-  const session = getSessionData(sessionId);
+  const session = await getSessionDataAsync(sessionId);
   const overlay = engine.getLiveSessionOverlay(sessionId);
 
   if (!session) {
@@ -138,7 +138,7 @@ function handleSessionDetails(sessionId: string, url: URL): Response {
         session: {
           id: sessionId,
           runtime: overlay.runtime ?? engine.getRuntimeIdentity().runtime,
-          messages: shrinkSessionMessagesForClient(messages),
+          messages: await shrinkSessionMessagesForClientAsync(messages),
           snapshotRevision: overlay.snapshotRevision ?? 0,
           liveStreamingMessage: overlay.liveStreamingMessage
             ? shrinkSessionMessageForClient(overlay.liveStreamingMessage)
@@ -170,7 +170,7 @@ function handleSessionDetails(sessionId: string, url: URL): Response {
     snapshotRevision: overlay.snapshotRevision ?? 0,
     liveSessionState: overlay.liveSessionState,
     pendingInteractiveRequests: overlay.pendingInteractiveRequests ?? [],
-    messages: shrinkSessionMessagesForClient(messages),
+    messages: await shrinkSessionMessagesForClientAsync(messages),
     totalCount,
     hasMoreBefore,
   };
@@ -214,7 +214,7 @@ export async function handleSessionReadRoute(
     if (!sessionId) {
       return jsonResponse({ success: false, error: 'Session ID required.' }, 400);
     }
-    return handleSessionDetails(sessionId, url);
+    return await handleSessionDetails(sessionId, url);
   }
 
   return null;

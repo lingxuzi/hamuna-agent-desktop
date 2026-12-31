@@ -15,6 +15,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, appendFileSync, statSync, renameSync } from 'fs';
+import { readFile } from 'fs/promises';
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -420,6 +421,19 @@ function countLinesFromFile(filePath: string): number {
  * Read messages from JSONL file with per-line error tolerance
  * Corrupted lines are skipped to prevent data loss
  */
+function parseJsonlMessageLine(raw: Buffer, lineNumber: number): SessionMessage | null {
+    try {
+        const lineBuf = raw.length >= LEGACY_INLINE_MEDIA_LINE_MIN_CHARS
+            ? stripLegacyInlineImageToolResults(raw)
+            : raw;
+        return JSON.parse(lineBuf.toString('utf8')) as SessionMessage;
+    } catch (lineError) {
+        // Skip corrupted lines but continue processing
+        console.warn(`[SessionStore] Skipping corrupted line ${lineNumber}:`, lineError);
+        return null;
+    }
+}
+
 function readMessagesFromJsonl(filePath: string): SessionMessage[] {
     if (!existsSync(filePath)) {
         return [];
@@ -439,19 +453,58 @@ function readMessagesFromJsonl(filePath: string): SessionMessage[] {
             if (end < 0) end = buf.length;
             lineNumber++;
             if (end > start && !isBlankSlice(buf, start, end)) {
-                const raw = buf.subarray(start, end);
-                try {
-                    const lineBuf = raw.length >= LEGACY_INLINE_MEDIA_LINE_MIN_CHARS
-                        ? stripLegacyInlineImageToolResults(raw)
-                        : raw;
-                    messages.push(JSON.parse(lineBuf.toString('utf8')) as SessionMessage);
-                } catch (lineError) {
-                    // Skip corrupted lines but continue processing
-                    console.warn(`[SessionStore] Skipping corrupted line ${lineNumber}:`, lineError);
-                }
+                const message = parseJsonlMessageLine(buf.subarray(start, end), lineNumber);
+                if (message) messages.push(message);
             }
             if (end >= buf.length) break;
             start = end + 1;
+        }
+
+        return messages;
+    } catch (error) {
+        console.error('[SessionStore] Failed to read JSONL file:', error);
+        return [];
+    }
+}
+
+const JSONL_READ_YIELD_BUDGET_MS = 8;
+
+function yieldJsonlRead(): Promise<void> {
+    return new Promise((resolve) => setImmediate(resolve));
+}
+
+/**
+ * Async, event-loop-friendly sibling of `readMessagesFromJsonl`. Parsing a
+ * multi-MB JSONL session is CPU-bound (~100ms for 63MB) and used to block the
+ * whole sidecar event loop during `GET /sessions/:id`; yield between lines
+ * once the budget is spent so concurrent requests keep flowing.
+ */
+export async function readMessagesFromJsonlAsync(filePath: string): Promise<SessionMessage[]> {
+    if (!existsSync(filePath)) {
+        return [];
+    }
+
+    try {
+        const buf = await readFile(filePath);
+        const messages: SessionMessage[] = [];
+        let start = 0;
+        let lineNumber = 0;
+        let lastYieldAt = performance.now();
+
+        while (start < buf.length) {
+            let end = buf.indexOf(0x0a, start);
+            if (end < 0) end = buf.length;
+            lineNumber++;
+            if (end > start && !isBlankSlice(buf, start, end)) {
+                const message = parseJsonlMessageLine(buf.subarray(start, end), lineNumber);
+                if (message) messages.push(message);
+            }
+            if (end >= buf.length) break;
+            start = end + 1;
+            if (performance.now() - lastYieldAt >= JSONL_READ_YIELD_BUDGET_MS) {
+                await yieldJsonlRead();
+                lastYieldAt = performance.now();
+            }
         }
 
         return messages;
@@ -825,6 +878,34 @@ export function getSessionDataFromMetadata(metadata: SessionMetadata): SessionDa
     }
     // Check for legacy JSON file and migrate
     else if (existsSync(legacyPath)) {
+        messages = migrateToJsonl(sessionId);
+    }
+
+    return {
+        ...metadata,
+        messages,
+    };
+}
+
+/** Async sibling of `getSessionData` — see `readMessagesFromJsonlAsync`. */
+export async function getSessionDataAsync(sessionId: string): Promise<SessionData | null> {
+    const metadata = getSessionMetadata(sessionId);
+    if (!metadata) {
+        return null;
+    }
+    return getSessionDataFromMetadataAsync(metadata);
+}
+
+/** Async sibling of `getSessionDataFromMetadata` — see `readMessagesFromJsonlAsync`. */
+export async function getSessionDataFromMetadataAsync(metadata: SessionMetadata): Promise<SessionData> {
+    const sessionId = metadata.id;
+    const jsonlPath = getSessionFilePath(sessionId);
+    const legacyPath = getLegacySessionFilePath(sessionId);
+
+    let messages: SessionMessage[] = [];
+    if (existsSync(jsonlPath)) {
+        messages = await readMessagesFromJsonlAsync(jsonlPath);
+    } else if (existsSync(legacyPath)) {
         messages = migrateToJsonl(sessionId);
     }
 

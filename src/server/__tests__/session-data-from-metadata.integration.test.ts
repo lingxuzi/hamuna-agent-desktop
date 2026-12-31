@@ -51,4 +51,18 @@ describe('SessionStore bulk-read path', () => {
 
     writeFileSync(sessionsPath, persistedIndex, 'utf-8');
   });
+
+  it('getSessionDataAsync returns the same messages as the sync reader', async () => {
+    const metadata = await store.createSession('/tmp/async-read-workspace');
+    const messages = [
+      { id: 'a1', role: 'user' as const, content: 'first', timestamp: '2026-07-17T00:00:00.000Z' },
+      { id: 'a2', role: 'assistant' as const, content: 'second', timestamp: '2026-07-17T00:00:01.000Z' },
+    ];
+    expect((await store.saveSessionMessages(metadata.id, messages)).ok).toBe(true);
+
+    const sync = store.getSessionData(metadata.id);
+    const asyncResult = await store.getSessionDataAsync(metadata.id);
+    expect(asyncResult).toEqual(sync);
+    expect(asyncResult?.messages).toEqual(messages);
+  });
 });

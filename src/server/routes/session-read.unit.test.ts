@@ -19,7 +19,7 @@ vi.mock('../session-engine', () => ({
 }));
 
 vi.mock('../SessionStore', () => ({
-  getSessionData: mocks.getSessionData,
+  getSessionDataAsync: mocks.getSessionData,
   isHistoryVisibleSession: mocks.isHistoryVisibleSession,
 }));
 
@@ -30,7 +30,7 @@ vi.mock('../inbox/watch-registry', () => ({
 
 vi.mock('../utils/session-message-preview', () => ({
   shrinkSessionMessageForClient: (message: unknown) => message,
-  shrinkSessionMessagesForClient: (messages: unknown) => messages,
+  shrinkSessionMessagesForClientAsync: async (messages: unknown) => messages,
 }));
 
 import { handleSessionReadRoute } from './session-read';
