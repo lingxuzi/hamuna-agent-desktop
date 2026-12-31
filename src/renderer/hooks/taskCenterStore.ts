@@ -232,6 +232,7 @@ let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let intervalTimer: ReturnType<typeof setInterval> | null = null;
 const refreshTimers: Record<string, ReturnType<typeof setTimeout> | null> = {};
 let cleanupTauriListeners: (() => void) | null = null;
+let cleanupVisibilityRefresh: (() => void) | null = null;
 let lastFullFetchAt = 0;
 
 // per-scope request sequence (latest-wins) — protects against out-of-order async
@@ -594,8 +595,32 @@ function ensureStarted(): void {
     if (started) return;
     started = true;
     registerTauriListeners();
+    registerVisibilityRefresh();
     void fetchData(0); // initial load (once; subsequent subscribers get warm data)
-    intervalTimer = setInterval(() => { void fetchData(0, true); }, BACKGROUND_REFRESH_INTERVAL_MS);
+    intervalTimer = setInterval(() => {
+        // Hidden window (minimized / behind other apps): nobody can see the
+        // result of the 7-way refresh, so skip it. catch-up happens in
+        // registerVisibilityRefresh when the window comes back.
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+        void fetchData(0, true);
+    }, BACKGROUND_REFRESH_INTERVAL_MS);
+}
+
+// The tick above pauses while the document is hidden; when it becomes visible
+// again, refresh immediately only if the last full fetch is already stale —
+// a quick alt-tab shouldn't trigger a fetch that the 60s tick would skip anyway.
+function registerVisibilityRefresh(): void {
+    if (cleanupVisibilityRefresh || typeof document === 'undefined') return;
+    const onVisibilityChange = () => {
+        if (document.visibilityState !== 'visible') return;
+        if (Date.now() - lastFullFetchAt < BACKGROUND_REFRESH_INTERVAL_MS) return;
+        void fetchData(0, true);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    cleanupVisibilityRefresh = () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        cleanupVisibilityRefresh = null;
+    };
 }
 
 function maybeStop(): void {
@@ -606,6 +631,7 @@ function maybeStop(): void {
     lifecycleGen++; // invalidate any in-flight fetch so it won't apply state or schedule a retry after stop
     cleanupTauriListeners?.();
     cleanupTauriListeners = null;
+    cleanupVisibilityRefresh?.();
     if (intervalTimer) { clearInterval(intervalTimer); intervalTimer = null; }
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
     for (const k of Object.keys(refreshTimers)) {
@@ -639,6 +665,7 @@ export function __resetTaskCenterStoreForTest(): void {
     seq = 0;
     cleanupTauriListeners?.();
     cleanupTauriListeners = null;
+    cleanupVisibilityRefresh?.();
     if (intervalTimer) { clearInterval(intervalTimer); intervalTimer = null; }
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
     for (const k of Object.keys(refreshTimers)) {

@@ -281,3 +281,42 @@ describe('actions.setSessionFavorite', () => {
         expect(!!getSnapshot().sessions[0]?.favorite).toBe(false);
     });
 });
+
+describe('background refresh visibility gating', () => {
+    it('skips the 60s refresh while hidden and catches up on visible only when stale', async () => {
+        vi.useFakeTimers();
+        const fakeDocument = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
+        fakeDocument.visibilityState = 'hidden';
+        const originalDocument = (globalThis as { document?: unknown }).document;
+        (globalThis as { document?: unknown }).document = fakeDocument;
+        const unsubscribe = subscribe(() => undefined);
+        try {
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sessionClientMocks.getSessions).toHaveBeenCalledTimes(1); // initial load runs
+
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(sessionClientMocks.getSessions).toHaveBeenCalledTimes(1); // hidden → tick skipped
+
+            fakeDocument.visibilityState = 'visible';
+            fakeDocument.dispatchEvent(new Event('visibilitychange'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sessionClientMocks.getSessions).toHaveBeenCalledTimes(2); // stale → immediate catch-up
+
+            // A quick hide/show that isn't stale must not refetch.
+            fakeDocument.visibilityState = 'hidden';
+            fakeDocument.dispatchEvent(new Event('visibilitychange'));
+            fakeDocument.visibilityState = 'visible';
+            fakeDocument.dispatchEvent(new Event('visibilitychange'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sessionClientMocks.getSessions).toHaveBeenCalledTimes(2);
+
+            // Visible window keeps the regular 60s cadence.
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(sessionClientMocks.getSessions).toHaveBeenCalledTimes(3);
+        } finally {
+            unsubscribe();
+            (globalThis as { document?: unknown }).document = originalDocument;
+            vi.useRealTimers();
+        }
+    });
+});
