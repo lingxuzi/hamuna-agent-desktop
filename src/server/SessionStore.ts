@@ -32,7 +32,7 @@ import { stripBom } from '../shared/utils';
 import { workspacePathsEqual } from '../shared/workspacePath';
 import { ensureDirSync } from './utils/fs-utils';
 import { withFileLock } from './utils/file-lock';
-import { countNonEmptyJsonlLines } from './utils/jsonl-line-count';
+import { countNonEmptyJsonlLinesAsync } from './utils/jsonl-line-count';
 import { elapsedMs, emitPerfTrace, nowMs } from './utils/perf-trace';
 import { normalizeSessionRuntimeIdentity } from './utils/session-runtime-identity';
 import { createGlobalUsageSessionScan, foldUsageStatsRow } from './utils/usage-stats';
@@ -85,7 +85,7 @@ function dedupeSessionMetadata(sessions: SessionMetadata[]): SessionMetadata[] {
 /**
  * Get cached line count, reading from file only on cache miss
  */
-function getCachedLineCount(sessionId: string, filePath: string): number {
+async function getCachedLineCount(sessionId: string, filePath: string): Promise<number> {
     const cached = lineCountCache.get(sessionId);
     if (cached !== undefined) {
         emitPerfTrace({
@@ -97,9 +97,9 @@ function getCachedLineCount(sessionId: string, filePath: string): number {
         });
         return cached;
     }
-    // Cold start: read from file
+    // Cold start: scan the file without blocking the event loop.
     const start = nowMs();
-    const count = countLinesFromFile(filePath);
+    const count = await countNonEmptyJsonlLinesAsync(filePath);
     let sizeBytes: number | undefined;
     try {
         sizeBytes = existsSync(filePath) ? statSync(filePath).size : 0;
@@ -455,13 +455,6 @@ function getLegacySessionFilePath(sessionId: string): string {
         throw new Error(`[SessionStore] Invalid session ID: ${sessionId}`);
     }
     return join(SESSIONS_DIR, `${sessionId}.json`);
-}
-
-/**
- * Count lines in a JSONL file by reading the file (internal, use getCachedLineCount for performance)
- */
-function countLinesFromFile(filePath: string): number {
-    return countNonEmptyJsonlLines(filePath);
 }
 
 /**
@@ -1229,11 +1222,11 @@ export async function saveSessionMessages(
             let existingCount = 0;
 
             if (existsSync(filePath)) {
-                existingCount = getCachedLineCount(sessionId, filePath);
+                existingCount = await getCachedLineCount(sessionId, filePath);
             } else if (existsSync(legacyPath)) {
                 // Migrate first, then get count from new file
                 migrateToJsonl(sessionId);
-                existingCount = getCachedLineCount(sessionId, filePath);
+                existingCount = await getCachedLineCount(sessionId, filePath);
             }
 
             // Detect shrink: in-memory messages are fewer than what's on disk.

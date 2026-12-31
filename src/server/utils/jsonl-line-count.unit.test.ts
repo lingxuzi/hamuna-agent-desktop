@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { countNonEmptyJsonlLines } from './jsonl-line-count';
+import { countNonEmptyJsonlLines, countNonEmptyJsonlLinesAsync } from './jsonl-line-count';
 
 let scratch: string | null = null;
 
@@ -52,5 +52,19 @@ describe('countNonEmptyJsonlLines', () => {
 
   it('returns 0 for a missing file', () => {
     expect(countNonEmptyJsonlLines(join(tmpdir(), 'missing-hamuna-jsonl-count.jsonl'))).toBe(0);
+  });
+});
+
+describe('countNonEmptyJsonlLinesAsync', () => {
+  it('matches the sync counter across buffer boundaries', async () => {
+    const content = `${'x'.repeat(7)}\n   \n${'y'.repeat(6)}\ny\n`;
+    const file = tempFile(content);
+    expect(await countNonEmptyJsonlLinesAsync(file, 4)).toBe(countNonEmptyJsonlLines(file, 4));
+    expect(await countNonEmptyJsonlLinesAsync(file, 4)).toBe(3);
+  });
+
+  it('returns 0 for empty and missing files', async () => {
+    expect(await countNonEmptyJsonlLinesAsync(tempFile(''))).toBe(0);
+    expect(await countNonEmptyJsonlLinesAsync(join(tmpdir(), 'missing-hamuna-jsonl-count.jsonl'))).toBe(0);
   });
 });
