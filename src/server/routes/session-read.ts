@@ -1,5 +1,5 @@
 import { getSessionEngine } from '../session-engine';
-import { getSessionDataAsync, getSessionMetadata, isHistoryVisibleSession } from '../SessionStore';
+import { getSessionDataAsync, getSessionMetadata, getSessionPageDataAsync, isHistoryVisibleSession } from '../SessionStore';
 import { pendingSessionWatchCount, registerPendingSessionWatch } from '../inbox/watch-registry';
 import {
   shrinkSessionMessageForClient,
@@ -38,7 +38,7 @@ function paginateMessages(
   return paginateMessageList(messages, rawLimit, url.searchParams.get('before'));
 }
 
-function readPageRequest(url: URL): { limit?: number; before?: string } | undefined {
+function readPageRequest(url: URL): { limit: number; before?: string } | undefined {
   const rawLimit = parseInt(url.searchParams.get('limit') ?? '0', 10);
   if (!Number.isFinite(rawLimit) || rawLimit <= 0) return undefined;
   const before = url.searchParams.get('before');
@@ -128,9 +128,15 @@ async function handleSessionDetails(sessionId: string, url: URL): Promise<Respon
   // its inMemoryMessages is a superset of disk — skip the multi-MB re-read/re-parse.
   const memoryTranscriptAvailable = overlay.isActive && overlay.transcriptComplete === true;
   const metadata = memoryTranscriptAvailable ? getSessionMetadata(sessionId) : null;
-  const session = memoryTranscriptAvailable
+  let session = memoryTranscriptAvailable
     ? (metadata ? { ...metadata, messages: overlay.inMemoryMessages ?? [] } : null)
-    : await getSessionDataAsync(sessionId);
+    : null;
+  let fastPage: Awaited<ReturnType<typeof getSessionPageDataAsync>> = null;
+  if (!session && page && !overlay.inMemoryMessages?.length) {
+    fastPage = await getSessionPageDataAsync(sessionId, page);
+    if (fastPage) session = { ...fastPage.metadata, messages: [] };
+  }
+  if (!session) session = await getSessionDataAsync(sessionId);
 
   if (!session) {
     if (overlay.isActive) {
@@ -162,7 +168,9 @@ async function handleSessionDetails(sessionId: string, url: URL): Promise<Respon
 
   const { messages, totalCount, hasMoreBefore } = memoryTranscriptAvailable
     ? resolveOverlayPage(overlay, url)
-    : paginateMessages(mergeActiveOverlayMessages(session.messages, overlay.inMemoryMessages), url);
+    : fastPage
+      ? { messages: fastPage.messages, totalCount: fastPage.totalCount, hasMoreBefore: fastPage.hasMoreBefore }
+      : paginateMessages(mergeActiveOverlayMessages(session.messages, overlay.inMemoryMessages), url);
   const liveStreamingMessage = overlay.liveStreamingMessage
     ? shrinkSessionMessageForClient(overlay.liveStreamingMessage)
     : null;

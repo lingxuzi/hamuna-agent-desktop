@@ -1,0 +1,70 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+type SessionStoreModule = typeof import('../SessionStore');
+
+let home: string;
+let store: SessionStoreModule;
+let originalHome: string | undefined;
+
+beforeAll(async () => {
+  home = mkdtempSync(join(tmpdir(), 'hamuna-session-page-'));
+  originalHome = process.env.HOME;
+  process.env.HOME = home;
+  vi.resetModules();
+  store = await import('../SessionStore');
+});
+
+afterAll(() => {
+  process.env.HOME = originalHome;
+  rmSync(home, { recursive: true, force: true });
+});
+
+function msg(id: string): import('../types/session').SessionMessage {
+  return {
+    id,
+    role: 'user',
+    content: `message ${id}`,
+    timestamp: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+async function seedSession(messageCount: number): Promise<{ id: string; ids: string[] }> {
+  const created = await store.createSession('/tmp/workspace-page', undefined);
+  const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+  const ids = Array.from({ length: messageCount }, (_, i) => `m${i}`);
+  const lines = ids.map((id, i) => `${JSON.stringify(msg(id))}${i % 17 === 0 ? '\n' : ''}`);
+  writeFileSync(file, `${lines.join('\n')}\n`, 'utf-8');
+  return { id: created.id, ids };
+}
+
+describe('getSessionPageDataAsync tail pagination', () => {
+  it('matches paginateMessageList semantics for the last page and before pages', async () => {
+    const { id, ids } = await seedSession(250);
+
+    const lastPage = await store.getSessionPageDataAsync(id, { limit: 100 });
+    expect(lastPage?.messages.map(m => m.id)).toEqual(ids.slice(150));
+    expect(lastPage).toMatchObject({ totalCount: 250, hasMoreBefore: true });
+
+    const middlePage = await store.getSessionPageDataAsync(id, { limit: 100, before: 'm150' });
+    expect(middlePage?.messages.map(m => m.id)).toEqual(ids.slice(50, 150));
+    expect(middlePage).toMatchObject({ totalCount: 250, hasMoreBefore: true });
+
+    const firstPage = await store.getSessionPageDataAsync(id, { limit: 100, before: 'm50' });
+    expect(firstPage?.messages.map(m => m.id)).toEqual(ids.slice(0, 50));
+    expect(firstPage).toMatchObject({ totalCount: 250, hasMoreBefore: false });
+  });
+
+  it('returns an empty page when before is unknown and the full page when limit exceeds count', async () => {
+    const { id, ids } = await seedSession(30);
+
+    const missing = await store.getSessionPageDataAsync(id, { limit: 10, before: 'nope' });
+    expect(missing).toMatchObject({ messages: [], totalCount: 30, hasMoreBefore: false });
+
+    const full = await store.getSessionPageDataAsync(id, { limit: 100 });
+    expect(full?.messages.map(m => m.id)).toEqual(ids);
+    expect(full).toMatchObject({ totalCount: 30, hasMoreBefore: false });
+  });
+});

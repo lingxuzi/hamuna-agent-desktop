@@ -37,6 +37,7 @@ import { elapsedMs, emitPerfTrace, nowMs } from './utils/perf-trace';
 import { normalizeSessionRuntimeIdentity } from './utils/session-runtime-identity';
 import { createGlobalUsageSessionScan, foldUsageStatsRow } from './utils/usage-stats';
 import { stripLegacyInlineImageToolResults } from './utils/tool-result-attachments';
+import { normalizeSessionMessagePageLimit } from './utils/session-message-pagination';
 
 // Only rows big enough to carry an inline base64 image can be legacy-bloated;
 // keeps normal session reads on the zero-copy path.
@@ -584,6 +585,161 @@ export async function readMessagesFromJsonlAsync(filePath: string, sessionId?: s
     } catch (error) {
         console.error('[SessionStore] Failed to read JSONL file:', error);
         return [];
+    }
+}
+
+const JSONL_TAIL_CHUNK_BYTES = 64 * 1024;
+const JSONL_ID_PREFIX_BYTES = 512;
+
+type JsonlLineRange = { start: number; end: number };
+
+function rangeHasNonWhitespace(buf: Buffer): boolean {
+    for (let i = 0; i < buf.length; i++) {
+        const c = buf[i];
+        if (c !== 0x20 && c !== 0x09 && c !== 0x0d) return true;
+    }
+    return false;
+}
+
+async function readRangeBytes(
+    handle: Awaited<ReturnType<typeof open>>,
+    start: number,
+    end: number,
+    maxBytes = end - start,
+): Promise<Buffer> {
+    const length = Math.min(end - start, maxBytes);
+    if (length <= 0) return Buffer.alloc(0);
+    const buf = Buffer.allocUnsafe(length);
+    const { bytesRead } = await handle.read(buf, 0, length, start);
+    return buf.subarray(0, bytesRead);
+}
+
+async function rangeHasNonWhitespaceInFile(
+    handle: Awaited<ReturnType<typeof open>>,
+    start: number,
+    end: number,
+): Promise<boolean> {
+    const head = await readRangeBytes(handle, start, end, 64);
+    if (rangeHasNonWhitespace(head)) return true;
+    if (end - start <= head.length) return false;
+    let offset = start + head.length;
+    while (offset < end) {
+        const next = await readRangeBytes(handle, offset, end, JSONL_TAIL_CHUNK_BYTES);
+        if (next.length === 0) break;
+        if (rangeHasNonWhitespace(next)) return true;
+        offset += next.length;
+    }
+    return false;
+}
+
+/**
+ * Walk the JSONL file backwards from EOF, yielding byte ranges of non-empty
+ * lines newest-first. Reads in fixed chunks so paging through a 60MB session
+ * never materializes the whole file buffer.
+ */
+async function* iterateJsonlLinesBackward(
+    handle: Awaited<ReturnType<typeof open>>,
+    fileSize: number,
+): AsyncGenerator<JsonlLineRange> {
+    let pendingEnd = fileSize;
+    let pos = fileSize;
+    const chunk = Buffer.allocUnsafe(JSONL_TAIL_CHUNK_BYTES);
+    while (pos > 0) {
+        const chunkStart = Math.max(0, pos - JSONL_TAIL_CHUNK_BYTES);
+        const length = pos - chunkStart;
+        const { bytesRead } = await handle.read(chunk, 0, length, chunkStart);
+        for (let i = bytesRead - 1; i >= 0; i--) {
+            if (chunk[i] !== 0x0a) continue;
+            const lineStart = chunkStart + i + 1;
+            if (pendingEnd > lineStart && await rangeHasNonWhitespaceInFile(handle, lineStart, pendingEnd)) {
+                yield { start: lineStart, end: pendingEnd };
+            }
+            pendingEnd = chunkStart + i;
+        }
+        pos = chunkStart;
+    }
+    if (pendingEnd > 0 && await rangeHasNonWhitespaceInFile(handle, 0, pendingEnd)) {
+        yield { start: 0, end: pendingEnd };
+    }
+}
+
+function extractJsonIdFromPrefix(prefix: Buffer): string | undefined {
+    const head = prefix.toString('utf8');
+    const match = /^\s*\{\s*"id"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(head);
+    if (!match) return undefined;
+    try {
+        return JSON.parse(`"${match[1]}"`) as string;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Tail-readable sibling of `getSessionDataAsync` for paged `GET /sessions/:id`
+ * requests on an inactive session. The old path parsed the entire JSONL (a
+ * 63MB legacy session costs ~230ms CPU + a full-file buffer + all message
+ * objects in memory) just to keep the last page. This counts non-empty lines
+ * with the streaming scanner, then reads/parses only the lines the page needs.
+ *
+ * `totalCount` is the non-empty line count (a corrupt line that the full
+ * reader would skip is counted here); the page itself still parses via
+ * `parseJsonlMessageLine`, so corrupt lines inside the page are dropped.
+ */
+export async function getSessionPageDataAsync(
+    sessionId: string,
+    page: { limit: number; before?: string },
+): Promise<{
+    metadata: SessionMetadata;
+    messages: SessionMessage[];
+    totalCount: number;
+    hasMoreBefore: boolean;
+} | null> {
+    const limit = normalizeSessionMessagePageLimit(page.limit);
+    if (limit <= 0) return null;
+    const metadata = getSessionMetadata(sessionId);
+    if (!metadata) return null;
+    const jsonlPath = getSessionFilePath(sessionId);
+    if (!existsSync(jsonlPath)) return null;
+
+    const totalCount = await getCachedLineCount(sessionId, jsonlPath);
+    const fileSize = statSync(jsonlPath).size;
+    const handle = await open(jsonlPath, 'r');
+    try {
+        const ranges: JsonlLineRange[] = [];
+        let matchedBefore = page.before === undefined;
+        let hasMoreBefore = false;
+
+        for await (const range of iterateJsonlLinesBackward(handle, fileSize)) {
+            if (!matchedBefore) {
+                let id = extractJsonIdFromPrefix(await readRangeBytes(handle, range.start, range.end, JSONL_ID_PREFIX_BYTES));
+                if (id === undefined) {
+                    const parsed = parseJsonlMessageLine(await readRangeBytes(handle, range.start, range.end), 0);
+                    id = parsed?.id;
+                }
+                if (id === page.before) matchedBefore = true;
+                continue;
+            }
+            if (ranges.length < limit) {
+                ranges.push(range);
+                continue;
+            }
+            hasMoreBefore = true;
+            break;
+        }
+
+        if (!matchedBefore) {
+            return { metadata, messages: [], totalCount, hasMoreBefore: false };
+        }
+
+        const messages: SessionMessage[] = [];
+        for (let i = ranges.length - 1; i >= 0; i--) {
+            const range = ranges[i];
+            const parsed = parseJsonlMessageLine(await readRangeBytes(handle, range.start, range.end), i + 1);
+            if (parsed) messages.push(parsed);
+        }
+        return { metadata, messages, totalCount, hasMoreBefore };
+    } finally {
+        await handle.close();
     }
 }
 

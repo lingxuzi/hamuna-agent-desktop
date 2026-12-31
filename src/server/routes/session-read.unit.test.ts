@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     getLiveSessionOverlay: vi.fn<() => Record<string, unknown>>(() => ({ isActive: false })),
   },
   getSessionData: vi.fn(),
+  getSessionPageData: vi.fn<() => Promise<Record<string, unknown> | null>>(async () => null),
   getSessionMetadata: vi.fn<() => Record<string, unknown> | null>(() => null),
   isHistoryVisibleSession: vi.fn(() => true),
   pendingSessionWatchCount: vi.fn(() => 1),
@@ -21,6 +22,7 @@ vi.mock('../session-engine', () => ({
 
 vi.mock('../SessionStore', () => ({
   getSessionDataAsync: mocks.getSessionData,
+  getSessionPageDataAsync: mocks.getSessionPageData,
   getSessionMetadata: mocks.getSessionMetadata,
   isHistoryVisibleSession: mocks.isHistoryVisibleSession,
 }));
@@ -50,6 +52,7 @@ describe('handleSessionReadRoute', () => {
     mocks.engine.getLatestAssistantResult.mockReturnValue({ sessionId: 'sid', latestResult: 'latest answer' });
     mocks.engine.getLiveSessionOverlay.mockReturnValue({ isActive: false });
     mocks.getSessionData.mockReturnValue(null);
+    mocks.getSessionPageData.mockResolvedValue(null);
     mocks.getSessionMetadata.mockReturnValue(null);
     mocks.isHistoryVisibleSession.mockReturnValue(true);
     mocks.pendingSessionWatchCount.mockReturnValue(1);
