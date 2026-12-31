@@ -1,4 +1,4 @@
-import type { MessageWire } from './types';
+import type { MessageWire } from '../builtin-session/types';
 
 type ClientPreviewCacheEntry = {
   content: unknown;

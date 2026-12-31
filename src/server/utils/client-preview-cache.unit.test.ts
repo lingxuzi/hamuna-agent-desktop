@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MessageWire } from './types';
+import type { MessageWire } from '../builtin-session/types';
 import { getCachedClientPreview, setCachedClientPreview } from './client-preview-cache';
 
 function wire(content: MessageWire['content']): MessageWire {

@@ -79,7 +79,7 @@ import {
 } from '../SessionStore';
 import { getLatestAssistantResultFromMessages, NO_TEXT_RESPONSE } from '../inbox/latest-result';
 import { shrinkReplayContentForClient } from '../utils/session-message-preview';
-import { getCachedClientPreview, setCachedClientPreview } from '../builtin-session/client-preview-cache';
+import { getCachedClientPreview, setCachedClientPreview } from '../utils/client-preview-cache';
 
 function waitForDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
   if (timeoutMs <= 0) return Promise.resolve(null);

@@ -133,7 +133,7 @@ import {
   resolveVisibleUserTurnText,
   serializeStructuredBlocksForClient,
 } from './utils/session-message-preview';
-import { getCachedClientPreview, setCachedClientPreview } from './builtin-session/client-preview-cache';
+import { getCachedClientPreview, setCachedClientPreview } from './utils/client-preview-cache';
 import {
   createMaterializedSessionMetadata,
   isLiveFollowScenario,
