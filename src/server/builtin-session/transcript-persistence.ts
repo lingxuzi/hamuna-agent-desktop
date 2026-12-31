@@ -14,6 +14,8 @@ import {
   appendMessage,
   appendPersistedSessionMessage,
   clearPersistedSessionMessageCache,
+  deferWireContentParse,
+  getDeferredWireContent,
   deletePersistChain,
   getMessages,
   removeMessageAt,
@@ -90,21 +92,11 @@ export function messageWireToSessionMessage(msg: MessageWire, precomputedContent
 }
 
 export function sessionMessageToMessageWire(storedMsg: SessionMessage): MessageWire {
-  let parsedContent: string | ContentBlock[] = storedMsg.content;
-  if (storedMsg.content.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(storedMsg.content);
-      if (Array.isArray(parsed)) {
-        parsedContent = parsed as ContentBlock[];
-      }
-    } catch {
-      // Keep as string if parse fails.
-    }
-  }
-  return {
+  const rawContent = storedMsg.content;
+  const wire: MessageWire = {
     id: storedMsg.id,
     role: storedMsg.role,
-    content: parsedContent,
+    content: rawContent,
     timestamp: storedMsg.timestamp,
     sdkUuid: storedMsg.sdkUuid,
     attachments: storedMsg.attachments?.map((att) => ({
@@ -119,6 +111,11 @@ export function sessionMessageToMessageWire(storedMsg: SessionMessage): MessageW
     toolCount: storedMsg.toolCount,
     durationMs: storedMsg.durationMs,
   };
+  // History rows are parsed on first read instead of eagerly (see
+  // transcript.ts deferWireContentParse). JSON.stringify and equality checks
+  // read `content` directly and therefore see the parsed blocks.
+  if (typeof rawContent === 'string') deferWireContentParse(wire, rawContent);
+  return wire;
 }
 
 export function scheduleTranscriptPersist(options: ScheduleTranscriptPersistOptions): Promise<void> {
@@ -331,6 +328,12 @@ function assertSaveSessionMessagesOk(result: SaveSessionMessagesResult, sessionI
 function seedThoughtSignatureCacheFromTranscript(): void {
   const thoughtSigEntries: Array<{ id: string; thought_signature: string }> = [];
   for (const msg of transcriptState.messages) {
+    // Lazily-loaded history keeps its raw JSON string. Skip parsing rows whose
+    // raw text cannot carry a thought_signature — this is the one startup scan
+    // that still needs block contents, and forcing every message to parse here
+    // would undo deferWireContentParse.
+    const deferredRaw = getDeferredWireContent(msg);
+    if (deferredRaw !== undefined && !deferredRaw.includes('thought_signature')) continue;
     if (Array.isArray(msg.content)) {
       for (const block of msg.content) {
         if (block.type === 'tool_use' && block.tool?.thought_signature) {

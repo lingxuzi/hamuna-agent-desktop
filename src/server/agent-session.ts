@@ -130,6 +130,7 @@ import {
 import { extractAssistantTextFromStoredContent } from './inbox/latest-result';
 import {
   isStructuredContentProvablyOverInlineCap,
+  isWithinInlineByteLimit,
   resolveVisibleUserTurnText,
   serializeStructuredBlocksForClient,
 } from './utils/session-message-preview';
@@ -414,6 +415,7 @@ import {
   clearMessages,
   deleteCurrentSessionUuid,
   deleteLiveSessionUuid,
+  getDeferredWireContent,
   getLastAssistantMessageId,
   setMessageSequence,
   setPendingReloadAnchor,
@@ -7701,6 +7703,15 @@ function cloneSnapshotMessage(message: SessionMessage): SessionMessage {
 
 function serializeSnapshotMessage(message: MessageWire, streamingAssistantId: string | null | undefined): SessionMessage {
   let content: string;
+  // Deferred history rows: the persisted string IS the canonical client
+  // serialization (Playwright results were stripped at persist time). Small
+  // ones can be sent verbatim, avoiding a JSON.parse + JSON.stringify round
+  // trip of up to CLIENT_MESSAGE_INLINE_MAX_BYTES. Larger ones fall through
+  // and get parsed so the inline-cap shrinker can truncate them.
+  const deferredRaw = getDeferredWireContent(message);
+  if (deferredRaw !== undefined && isWithinInlineByteLimit(deferredRaw) && !deferredRaw.includes('mcp__playwright__')) {
+    return cloneSnapshotMessage(messageWireToSessionMessage(message, deferredRaw));
+  }
   if (typeof message.content === 'string') {
     content = message.content;
   } else {

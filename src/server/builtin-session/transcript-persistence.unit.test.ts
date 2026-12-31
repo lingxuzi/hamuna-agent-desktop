@@ -119,6 +119,41 @@ describe('transcript-persistence owner', () => {
     expect(snapshot.currentSessionUuids.has('a1')).toBe(true);
   });
 
+  it('defers JSON.parse of loaded structured content until first read', () => {
+    const raw = JSON.stringify([{ type: 'text', text: 'hi' }, { type: 'text', text: 'there' }]);
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    try {
+      loadTranscriptFromSessionMessages([
+        { id: '0', role: 'user', content: 'hello', timestamp: '2026-06-21T00:00:00.000Z' },
+        { id: '1', role: 'assistant', content: raw, timestamp: '2026-06-21T00:00:01.000Z' },
+      ]);
+      expect(parseSpy.mock.calls.some(call => call[0] === raw)).toBe(false);
+
+      const content = snapshotTranscript().messages[1].content;
+      expect(content).toEqual([{ type: 'text', text: 'hi' }, { type: 'text', text: 'there' }]);
+      expect(parseSpy.mock.calls.some(call => call[0] === raw)).toBe(true);
+      // First read installs a plain data property so later reads never parse again.
+      const descriptor = Object.getOwnPropertyDescriptor(snapshotTranscript().messages[1], 'content');
+      expect(descriptor?.value).toEqual([{ type: 'text', text: 'hi' }, { type: 'text', text: 'there' }]);
+      expect(descriptor?.get).toBeUndefined();
+    } finally {
+      parseSpy.mockRestore();
+    }
+  });
+
+  it('skips thought-signature seeding of deferred content that cannot contain one', () => {
+    const raw = JSON.stringify([{ type: 'text', text: 'plain answer' }]);
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    try {
+      loadTranscriptFromSessionMessages([
+        { id: '0', role: 'assistant', content: raw, timestamp: '2026-06-21T00:00:01.000Z' },
+      ]);
+      expect(parseSpy.mock.calls.some(call => call[0] === raw)).toBe(false);
+    } finally {
+      parseSpy.mockRestore();
+    }
+  });
+
   it('does not refresh session recency when the newly persisted turn is maintenance-only', async () => {
     loadTranscriptFromSessionMessages([
       { id: '0', role: 'user', content: 'old human question', timestamp: '2026-01-01T00:00:00.000Z' },

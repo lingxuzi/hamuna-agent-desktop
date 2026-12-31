@@ -76,7 +76,7 @@ function utf8Size(value: string): number {
 // UTF-8 bytes >= UTF-16 code units, so `length > cap` proves over-cap without
 // scanning multi-MB content. Only strings short enough to possibly fit pay the
 // exact Buffer.byteLength scan (<=256KB).
-function isWithinInlineByteLimit(value: string): boolean {
+export function isWithinInlineByteLimit(value: string): boolean {
   return value.length <= CLIENT_MESSAGE_INLINE_MAX_BYTES
     && utf8Size(value) <= CLIENT_MESSAGE_INLINE_MAX_BYTES;
 }

@@ -66,6 +66,64 @@ export function getLastAssistantMessageId(): string | null {
   return null;
 }
 
+/**
+ * History-loaded messages keep their persisted string content until someone
+ * actually reads `content`. In the largest live session 4 of 25 messages hold
+ * ~55MB of JSON text; eagerly JSON.parse-ing all of them during sidecar
+ * resume blocked boot (sdk-init max 3.2s) and inflated RSS.
+ *
+ * First read: parse once, then replace the accessor with a plain data property
+ * so every later read is a normal property lookup with no WeakMap overhead.
+ * Assignment: also becomes a plain data property, dropping any parse state.
+ */
+export function parseWireContentString(raw: string): MessageWire['content'] {
+  if (!raw.startsWith('[')) return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as MessageWire['content']) : raw;
+  } catch {
+    return raw;
+  }
+}
+
+const deferredRawContentByWire = new WeakMap<MessageWire, string>();
+
+/**
+ * Return the still-unparsed JSON string content for a lazily loaded message,
+ * or undefined when the content is already materialized. Callers that only
+ * need to know whether a message *might* contain something can substring-check
+ * the raw string and skip parsing entirely.
+ */
+export function getDeferredWireContent(message: MessageWire): string | undefined {
+  return deferredRawContentByWire.get(message);
+}
+
+export function deferWireContentParse(message: MessageWire, raw: string): void {
+  if (!raw.startsWith('[')) return;
+  deferredRawContentByWire.set(message, raw);
+  const install = (target: MessageWire, value: MessageWire['content']) => {
+    deferredRawContentByWire.delete(target);
+    Object.defineProperty(target, 'content', {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value,
+    });
+  };
+  Object.defineProperty(message, 'content', {
+    configurable: true,
+    enumerable: true,
+    get(this: MessageWire): MessageWire['content'] {
+      const parsed = parseWireContentString(raw);
+      install(this, parsed);
+      return parsed;
+    },
+    set(this: MessageWire, value: MessageWire['content']) {
+      install(this, value);
+    },
+  });
+}
+
 export function appendMessage(message: MessageWire): void {
   messages.push(message);
 }
