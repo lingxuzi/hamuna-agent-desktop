@@ -332,6 +332,28 @@ describe('session-message-preview', () => {
       expect(out.content).not.toContain('�');
       expect(Buffer.byteLength(out.content, 'utf8')).toBeLessThanOrEqual(CLIENT_MESSAGE_INLINE_MAX_BYTES + 512);
     });
+
+    it('never leaves a lone surrogate at the cut boundary', () => {
+      const hasLoneSurrogate = (s: string): boolean => {
+        for (let i = 0; i < s.length; i++) {
+          const code = s.charCodeAt(i);
+          if (code >= 0xd800 && code <= 0xdbff) {
+            const next = s.charCodeAt(i + 1);
+            if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+            i++;
+          } else if (code >= 0xdc00 && code <= 0xdfff) {
+            return true;
+          }
+        }
+        return false;
+      };
+      // 24573 ASCII bytes + emoji lands the 24KB head cut with 3 bytes left,
+      // where a lone high surrogate would fit the byte budget if split.
+      const content = `${'a'.repeat(24 * 1024 - 3)}😀${'中'.repeat(100_000)}`;
+      const out = shrinkSessionMessageForClient(msg(content));
+      expect(hasLoneSurrogate(out.content)).toBe(false);
+      expect(out.content).toContain('--- Beginning ---');
+    });
   });
 
   it('shrinkSessionMessagesForClientAsync matches the sync shrinker', async () => {
