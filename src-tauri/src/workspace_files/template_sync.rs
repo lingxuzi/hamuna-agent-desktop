@@ -194,7 +194,7 @@ impl TemplateManifest {
 }
 
 /// Per-file bookkeeping: what we wrote, and whether the user has taken over.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 struct TemplateFileState {
     /// sha256 of the content we last wrote.
     hash: String,
@@ -234,7 +234,7 @@ fn file_stamp(meta: &fs::Metadata) -> (u64, u64) {
 }
 
 /// Per-workspace convergence state.
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 struct TemplateSyncState {
     #[serde(default)]
     template_id: String,
@@ -350,7 +350,9 @@ fn write_state(
         fs::create_dir_all(parent)
             .map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
     }
-    let raw = serde_json::to_string_pretty(state)
+    // Compact: the only reader is read_state above. Pretty-printing doubled the
+    // size (400KB → 190KB for sino) and paid an extra serialize on every boot.
+    let raw = serde_json::to_string(state)
         .map_err(|e| format!("Cannot serialize template state: {e}"))?;
     write_atomic(&path, raw.as_bytes())
 }
@@ -1035,14 +1037,17 @@ fn sync_template_files_with_state_root(
         prune_empty_parents(workspace, rel_path);
     }
 
-    write_state(
-        state_root,
-        workspace,
-        &TemplateSyncState {
-            template_id: manifest.template_id.clone(),
-            files,
-        },
-    )?;
+    // Every sidecar boot converges before spawn, and a clean converge (the
+    // common case) produces byte-identical bookkeeping. Rewriting 400KB of
+    // pretty JSON + tmp/rename on every unrelated sidecar start was ~a third
+    // of the warm-sync cost and ran under the global sidecar manager lock.
+    let next_state = TemplateSyncState {
+        template_id: manifest.template_id.clone(),
+        files,
+    };
+    if next_state != previous {
+        write_state(state_root, workspace, &next_state)?;
+    }
 
     if report.changed() {
         ulog_info!(
@@ -2016,5 +2021,37 @@ mod tests {
             sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
         assert_eq!(after_edit.updated, vec!["rules.md"]);
         assert_eq!(fs::read_to_string(&target).unwrap(), "template");
+    }
+
+    /// A no-op converge must not rewrite the state file. Sidecar creation calls
+    /// converge before spawn even when nothing changed; rewriting the ~400KB
+    /// state (tmp + rename) on every boot was pure lock-held overhead.
+    #[test]
+    fn unchanged_converge_keeps_state_file_untouched() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state_root = tmp.path().join("state");
+        let template_dir = tmp.path().join("template");
+        let workspace = tmp.path().join("workspace");
+        template(&template_dir, r#"{"templateId":"sino"}"#);
+        write(&template_dir.join("rules.md"), "template");
+        fs::create_dir_all(&workspace).unwrap();
+
+        let first =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(first.added, vec!["rules.md"]);
+
+        let path = state_path(&state_root, &workspace);
+        let pinned = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(pinned)
+            .unwrap();
+
+        let second =
+            sync_template_files_with_state_root(&workspace, &template_dir, &state_root).unwrap();
+        assert_eq!(second.unchanged, 1);
+        assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), pinned);
     }
 }
