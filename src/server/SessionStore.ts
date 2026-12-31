@@ -15,7 +15,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, appendFileSync, statSync, renameSync } from 'fs';
-import { readFile } from 'fs/promises';
+import { open } from 'fs/promises';
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -474,6 +474,29 @@ function yieldJsonlRead(): Promise<void> {
 }
 
 /**
+ * Read a whole file with a single sized read into one buffer. fs/promises
+ * readFile() reads in chunks and reallocates as it grows, which measured
+ * ~12ms slower on a 66MB session JSONL than one stat + one read.
+ */
+async function readWholeFileIntoBuffer(filePath: string): Promise<Buffer> {
+    const handle = await open(filePath, 'r');
+    try {
+        const { size } = await handle.stat();
+        if (size === 0) return Buffer.alloc(0);
+        const buf = Buffer.allocUnsafe(size);
+        let offset = 0;
+        while (offset < size) {
+            const { bytesRead } = await handle.read(buf, offset, size - offset, offset);
+            if (bytesRead <= 0) break;
+            offset += bytesRead;
+        }
+        return offset === size ? buf : buf.subarray(0, offset);
+    } finally {
+        await handle.close();
+    }
+}
+
+/**
  * Async, event-loop-friendly sibling of `readMessagesFromJsonl`. Parsing a
  * multi-MB JSONL session is CPU-bound (~100ms for 63MB) and used to block the
  * whole sidecar event loop during `GET /sessions/:id`; yield between lines
@@ -485,7 +508,7 @@ export async function readMessagesFromJsonlAsync(filePath: string): Promise<Sess
     }
 
     try {
-        const buf = await readFile(filePath);
+        const buf = await readWholeFileIntoBuffer(filePath);
         const messages: SessionMessage[] = [];
         let start = 0;
         let lineNumber = 0;
