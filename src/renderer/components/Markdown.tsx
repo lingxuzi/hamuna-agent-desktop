@@ -43,6 +43,7 @@ import { useFileAction, useFileLinkAction } from '@/context/FileActionContext';
 import { useWorkspaceFileService } from '@/hooks/useWorkspaceFileService';
 import { homeDir, join } from '@tauri-apps/api/path';
 import { preprocessMarkdownContent } from '@/utils/markdownPreprocess';
+import { splitStreamingMarkdownBlocks } from '@/utils/streamingMarkdownBlocks';
 import {
   MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS_DEFAULT,
@@ -788,6 +789,31 @@ const MarkdownImg: Components['img'] = ({ node: _node, src, alt, ...props }) => 
   );
 };
 
+// Frozen prefix of a streaming markdown message. `content` only changes when a
+// new block boundary is crossed, so memo keeps the whole remark/rehype parse
+// of finalized blocks from re-running on every typewriter frame.
+const StaticMarkdown = memo(function StaticMarkdown({
+  content,
+  remarkPlugins,
+  rehypePlugins,
+  components,
+}: {
+  content: string;
+  remarkPlugins: ComponentProps<typeof ReactMarkdown>['remarkPlugins'];
+  rehypePlugins: ComponentProps<typeof ReactMarkdown>['rehypePlugins'];
+  components: Components;
+}) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={remarkPlugins}
+      rehypePlugins={rehypePlugins}
+      components={components}
+    >
+      {content}
+    </ReactMarkdown>
+  );
+});
+
 const Markdown = memo(function Markdown({ children, compact = false, preserveNewlines = false, raw = false, basePath, workspacePath = null, streaming = false }: MarkdownProps) {
   // Skip preprocessing for raw mode (file preview) - preprocessing is for streaming chat messages.
   // In raw mode, convert YAML frontmatter to a fenced code block for proper rendering.
@@ -800,6 +826,13 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
   const processedContent = useMemo(
     () => raw ? convertFrontmatter(children) : preprocessMarkdownContent(children),
     [children, raw],
+  );
+
+  // During an active stream only the unfinished tail block is re-parsed; the
+  // blocks above the last safe blank line stay frozen in StaticMarkdown.
+  const streamingSplit = useMemo(
+    () => (streaming && !raw ? splitStreamingMarkdownBlocks(processedContent) : null),
+    [streaming, raw, processedContent],
   );
 
   // Phase D.5: image loading goes through Rust workspace_files. Renderer threads
@@ -860,13 +893,31 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
     <div
       className={`markdown-content min-w-0 max-w-full break-words ${compact ? 'markdown-content--compact text-sm' : 'text-base'}`}
     >
-      <ReactMarkdown
-        remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
-        rehypePlugins={streaming && !raw ? REHYPE_PLUGINS_STREAMING : MARKDOWN_REHYPE_PLUGINS}
-        components={components}
-      >
-        {processedContent}
-      </ReactMarkdown>
+      {streamingSplit && streamingSplit.stable ? (
+        <>
+          <StaticMarkdown
+            content={streamingSplit.stable}
+            remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
+            rehypePlugins={MARKDOWN_REHYPE_PLUGINS}
+            components={components}
+          />
+          <ReactMarkdown
+            remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
+            rehypePlugins={REHYPE_PLUGINS_STREAMING}
+            components={components}
+          >
+            {streamingSplit.tail}
+          </ReactMarkdown>
+        </>
+      ) : (
+        <ReactMarkdown
+          remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
+          rehypePlugins={streaming && !raw ? REHYPE_PLUGINS_STREAMING : MARKDOWN_REHYPE_PLUGINS}
+          components={components}
+        >
+          {processedContent}
+        </ReactMarkdown>
+      )}
     </div>
   );
 });
