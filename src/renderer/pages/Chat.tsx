@@ -67,6 +67,7 @@ import { getSessionCronTask, isTaskExecuting, createCronTask, startCronTask as s
 import { updateSession as patchSessionMetadata } from '@/api/sessionClient';
 import { sessionHasPersistentOwners } from '@/api/tauriClient';
 import { createAgentsSyncRunner } from '@/api/agentsSync';
+import { createSidecarConfigPushRunner } from '@/api/sidecarConfigPush';
 import { persistInputOptionChange, type BuiltinModelSelection, type BuiltinProviderEnvPolicy } from '@/api/persistInputOption';
 import { perfMark } from '@/utils/perfMark';
 import { materializePendingSessionConfig } from '@/api/sessionMaterialize';
@@ -642,33 +643,6 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   const taskLocale = isSupportedLocale(i18n.language) ? i18n.language : 'zh-CN';
   const tRef = useRef(t);
   tRef.current = t;
-
-  /**
-   * Tell the Sidecar this Tab is a Chat turn.
-   *
-   * The system prompt is BAKED at SDK spawn (buildSystemPromptAppend runs
-   * inside startStreamingSession), not per turn — so the scenario has to be
-   * known before the pre-warm spawns the SDK, or the Chat-only rules never
-   * reach the prompt. The MCP push is what arms that pre-warm, so this call
-   * has to precede it; the floating ball orders it the same way in
-   * syncFloatingSidecarConfig.
-   *
-   * `surface: 'chat'` is also what the browser-search hard gate keys on
-   * (server/utils/browser-search-gate.ts) — the same discriminator, so the
-   * prompt and the gate can never disagree about which turns must use the
-   * embedded browser.
-   */
-  const pushChatInteractionScenario = useCallback(async () => {
-    try {
-      await apiPost('/api/interaction-scenario/set', {
-        scenario: { type: 'desktop', surface: 'chat' },
-      });
-    } catch (err) {
-      // Non-fatal: the per-turn gate still applies (it reads the scenario the
-      // /chat/send path sets), so at worst the prompt hint is missing.
-      console.warn('[Chat] Failed to set interaction scenario:', err);
-    }
-  }, [apiPost]);
 
   // Workspace file service — Phase D coherence fix: SimpleChatInput already
   // sources its slash menu from `cmd_list_slash_commands`; the chat sidebar
@@ -1569,6 +1543,46 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   const configPending = sidecarConfigDisposition === 'pending';
   const isAdopt = sidecarConfigDisposition === 'adopt';
 
+  // Tab config pushes (scenario / MCP / official tools) fire from several
+  // effects in the same tick and again on every tab activation. Dedupe identical
+  // payloads per sidecar generation so the sidecar is not re-posted config it
+  // already holds; in-process sidecar config dies with the process, hence the
+  // reset on disconnect / non-push disposition.
+  const configPush = useMemo(() => createSidecarConfigPushRunner({
+    apiPost,
+    scope: () => sessionIdRef.current ?? '',
+  }), [apiPost]);
+  useEffect(() => {
+    if (!isConnected || sidecarConfigDisposition !== 'push') configPush.reset();
+  }, [configPush, isConnected, sidecarConfigDisposition]);
+
+  /**
+   * Tell the Sidecar this Tab is a Chat turn.
+   *
+   * The system prompt is BAKED at SDK spawn (buildSystemPromptAppend runs
+   * inside startStreamingSession), not per turn — so the scenario has to be
+   * known before the pre-warm spawns the SDK, or the Chat-only rules never
+   * reach the prompt. The MCP push is what arms that pre-warm, so this call
+   * has to precede it; the floating ball orders it the same way in
+   * syncFloatingSidecarConfig.
+   *
+   * `surface: 'chat'` is also what the browser-search hard gate keys on
+   * (server/utils/browser-search-gate.ts) — the same discriminator, so the
+   * prompt and the gate can never disagree about which turns must use the
+   * embedded browser.
+   */
+  const pushChatInteractionScenario = useCallback(async () => {
+    try {
+      await configPush.push('/api/interaction-scenario/set', {
+        scenario: { type: 'desktop', surface: 'chat' },
+      });
+    } catch (err) {
+      // Non-fatal: the per-turn gate still applies (it reads the scenario the
+      // /chat/send path sets), so at worst the prompt hint is missing.
+      console.warn('[Chat] Failed to set interaction scenario:', err);
+    }
+  }, [configPush]);
+
   // Sessions whose live sidecar config has been adopted (disposition 'adopt' flow).
   // Snapshot sync uses this as a sticky guard: even after the disposition resolves
   // from 'adopt' to 'push' (markSidecarConfigAdopted), persisted sessionMeta must not
@@ -2035,7 +2049,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
           // bakes the system prompt, and the prompt needs to know this is a
           // Chat turn. See pushChatInteractionScenario.
           await pushChatInteractionScenario();
-          await apiPost('/api/mcp/set', { servers: effective });
+          await configPush.push('/api/mcp/set', { servers: effective });
         }
         // Hand later config-change MCP pushes back to the mount effect now that
         // autoSend has applied the launcher's initial selection.
@@ -2054,7 +2068,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
         if (launchMessage.enabledOfficialToolIds !== undefined) {
           setWorkspaceOfficialToolEnabled(normalizeOfficialToolIds(launchMessage.enabledOfficialToolIds));
-          await apiPost('/api/official-tools/session-enable', {
+          await configPush.push('/api/official-tools/session-enable', {
             enabledIds: launchMessage.enabledOfficialToolIds,
           });
         }
@@ -2729,7 +2743,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
         // Always call /api/mcp/set, even with empty array
         // Empty array means "user explicitly disabled all MCP"
         // null (not calling) means "use file config fallback" - which we don't want
-        await apiPost('/api/mcp/set', { servers: effectiveServers });
+        await configPush.push('/api/mcp/set', { servers: effectiveServers });
         if (isDebugMode()) {
           console.log('[Chat] Initial MCP sync:', effectiveServers.map(s => s.id).join(', ') || 'none');
         }
@@ -2769,7 +2783,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
       if (!isConnected || isSessionLoading) return;
       if (launcherOwnsInitialOfficialToolsRef.current) return;
       try {
-        await apiPost('/api/official-tools/session-enable', {
+        await configPush.push('/api/official-tools/session-enable', {
           enabledIds: workspaceOfficialToolEnabled,
         });
       } catch (err) {
@@ -2778,7 +2792,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     };
     void syncOfficialTools();
   }, [
-    apiPost,
+    configPush,
     configPending,
     isConnected,
     isSessionLoading,
@@ -3014,7 +3028,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
         // 'adopt' the user's choice is persisted for future sessions. Post-resolution
         // (push OR adopt) a user toggle is explicit intent and DOES reach the sidecar.
         if (configDispositionRef.current === 'pending') return;
-        await apiPost('/api/mcp/set', { servers });
+        await configPush.push('/api/mcp/set', { servers });
       },
       getAllMcpServers,
       getGlobalMcpEnabled: getEnabledMcpServerIds,
@@ -3027,7 +3041,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
       },
       pushOfficialToolsToSidecar: async (enabledIds) => {
         if (configDispositionRef.current === 'pending') return;
-        await apiPost('/api/official-tools/session-enable', { enabledIds });
+        await configPush.push('/api/official-tools/session-enable', { enabledIds });
       },
       pushRuntimeConfigToSidecar: async (runtimeConfig) => {
         if (configDispositionRef.current === 'pending') return; // defer while unresolved; disk write still happens
@@ -3752,7 +3766,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
         const effectiveServers = servers.filter(s =>
           enabledIds.includes(s.id) && workspaceEnabled.includes(s.id)
         );
-        await apiPost('/api/mcp/set', { servers: effectiveServers });
+        await configPush.push('/api/mcp/set', { servers: effectiveServers });
 
         if (isDebugMode()) {
           console.log('[Chat] Config synced on tab activate:', {
@@ -3775,7 +3789,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     // 5. Refresh file tree
     setWorkspaceRefreshTrigger(prev => prev + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- providers.length is only used for debug logging
-  }, [isActive, refreshProviderData, workspaceMcpEnabled, isSessionLoading, apiPost]);
+  }, [isActive, refreshProviderData, workspaceMcpEnabled, isSessionLoading, configPush]);
 
   // Listen for skill copy events to refresh DirectoryPanel (file tree shows .claude/skills/)
   // Note: WorkspaceConfigPanel has its own event listener for internalRefreshKey
