@@ -7,13 +7,14 @@ use super::*;
 /// Note: For REUSING an existing sidecar, use check_sidecar_http_health() instead
 ///
 /// `alive_check`: optional closure that returns `true` if the sidecar process is still alive.
-/// Checked every 20 iterations (~10s) to detect early crashes (e.g., AVX2 0xC0000005 on Windows
-/// VMs where Windows Defender delays the crash by 20-30s, bypassing the 50ms early exit check).
+/// Checked every 20 iterations (~2s at the 100ms cap) to detect early crashes (e.g., AVX2
+/// 0xC0000005 on Windows VMs where Windows Defender delays the crash by 20-30s, bypassing the
+/// 50ms early exit check).
 pub(super) fn wait_for_health(
     port: u16,
     alive_check: Option<Box<dyn Fn() -> bool>>,
 ) -> Result<(), String> {
-    // Exponential backoff: 50, 100, 200, 400, 500, 500, 500, ... (cap).
+    // Exponential backoff: 50, 100, 100, 100, ... (cap).
     // See HEALTH_CHECK_DELAY_* constants for rationale.
     let delay_for = |attempt: u32| -> Duration {
         let ms = HEALTH_CHECK_DELAY_START_MS
