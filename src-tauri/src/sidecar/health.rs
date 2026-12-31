@@ -83,6 +83,11 @@ pub(super) fn wait_for_readiness(port: u16, timeout_secs: u64) -> Result<(), Str
         Err(e) => return Err(format!("readiness client build failed: {}", e)),
     };
 
+    // Poll fast (50ms) so `/health/ready` turning 200 is noticed within ~50ms.
+    // The old 250ms sleep added up to a quarter second to every sidecar boot
+    // after deferred init had already finished. TCP is live by this point, so
+    // each miss is a local 503 and costs ~1ms.
+    const POLL_INTERVAL_MS: u64 = 50;
     let deadline = std::time::Instant::now() + Duration::from_secs(timeout_secs);
     let mut last_phase: Option<String> = None;
     while std::time::Instant::now() < deadline {
@@ -113,7 +118,7 @@ pub(super) fn wait_for_readiness(port: u16, timeout_secs: u64) -> Result<(), Str
                 // Sidecar not yet listening, or transient error — try again.
             }
         }
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
     }
     let phase_part = last_phase
         .map(|p| format!(" (last phase: {})", p))
