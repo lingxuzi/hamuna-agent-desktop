@@ -1965,6 +1965,15 @@ function finalizeExternalLiveAssistantInMemory(): void {
   if (!existing) pushExternalSessionMessage(message);
 }
 
+function cloneExternalSnapshotMessage(message: SessionMessage): SessionMessage {
+  return {
+    ...message,
+    attachments: message.attachments?.map(attachment => ({ ...attachment })),
+    metadata: message.metadata ? structuredClone(message.metadata) : message.metadata,
+    usage: message.usage ? structuredClone(message.usage) : message.usage,
+  };
+}
+
 export function getExternalLiveSessionSnapshot(targetSessionId: string): {
   snapshotRevision: number;
   inMemoryMessages: SessionMessage[];
@@ -1980,13 +1989,18 @@ export function getExternalLiveSessionSnapshot(targetSessionId: string): {
   if (earlyBroadcastedUserMsg && !inMemoryMessages.some(message => message.id === earlyBroadcastedUserMsg?.id)) {
     inMemoryMessages.push(earlyBroadcastedUserMsg);
   }
-  return structuredClone({
+  const liveStreamingMessage = getExternalLiveAssistantMessage();
+  // Do not structuredClone the whole snapshot: multi-MB content strings are
+  // immutable and were being deep-copied on every REST open. Fresh message
+  // objects with cloned mutable fields keep the same isolation at a fraction
+  // of the cost.
+  return {
     snapshotRevision: getExternalLiveRevision(),
-    inMemoryMessages,
-    liveStreamingMessage: getExternalLiveAssistantMessage(),
+    inMemoryMessages: inMemoryMessages.map(cloneExternalSnapshotMessage),
+    liveStreamingMessage: liveStreamingMessage ? cloneExternalSnapshotMessage(liveStreamingMessage) : null,
     liveSessionState: getExternalLifecycleState(),
-    pendingInteractiveRequests: getExternalInteractiveRequestsSnapshot(),
-  });
+    pendingInteractiveRequests: structuredClone(getExternalInteractiveRequestsSnapshot()),
+  };
 }
 
 /**
