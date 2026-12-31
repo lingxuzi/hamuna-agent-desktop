@@ -66,6 +66,7 @@ import { resolveAdoptedBuiltinProviderId } from '@/utils/sessionConfigAdoption';
 import { getSessionCronTask, isTaskExecuting, createCronTask, startCronTask as startCronTaskIpc } from '@/api/cronTaskClient';
 import { updateSession as patchSessionMetadata } from '@/api/sessionClient';
 import { sessionHasPersistentOwners } from '@/api/tauriClient';
+import { createAgentsSyncRunner } from '@/api/agentsSync';
 import { persistInputOptionChange, type BuiltinModelSelection, type BuiltinProviderEnvPolicy } from '@/api/persistInputOption';
 import { perfMark } from '@/utils/perfMark';
 import { materializePendingSessionConfig } from '@/api/sessionMaterialize';
@@ -2786,34 +2787,41 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     config?.officialToolSettings,
   ]);
 
-  // Load enabled agents and sync to backend
-  const loadAndSyncAgents = useCallback(async () => {
-    try {
-      const response = await apiGet<{ success: boolean; agents: Record<string, { description: string; prompt: string; model?: string; scope?: 'user' | 'project'; folderName?: string }> }>('/api/agents/enabled');
-      if (response.success && response.agents) {
-        setEnabledAgents(response.agents);
-        // Skip push when joining existing sidecar to avoid overwriting session config
-        if (configDispositionRef.current !== 'push') {
-          if (isDebugMode()) {
-            console.log('[Chat] Skipping agents push (joined existing sidecar)');
-          }
-          return;
-        }
-        // Sync to backend for SDK injection
-        await apiPost('/api/agents/set', { agents: response.agents });
-        if (isDebugMode()) {
-          console.log('[Chat] Agents synced:', Object.keys(response.agents).join(', ') || 'none');
-        }
-      }
-    } catch (err) {
-      console.error('[Chat] Failed to load agents:', err);
+  // Agents sync fires from several effects in the same tick (mount, config
+  // disposition resolving, tab activation bumping workspaceRefreshTrigger) and
+  // again on every tab re-activation. Single-flight collapses the concurrent
+  // burst; the payload key skips the 47KB /api/agents/set round-trip when the
+  // scanned set is identical to what this sidecar already received. In-process
+  // agent state dies with the sidecar, so the key is cleared on disconnect /
+  // non-push disposition.
+  const agentsSync = useMemo(() => createAgentsSyncRunner({
+    apiGet,
+    apiPost,
+    setEnabledAgents,
+    shouldPush: () => configDispositionRef.current === 'push',
+    scope: () => sessionIdRef.current ?? '',
+    onSkipPush: () => {
+      if (isDebugMode()) console.log('[Chat] Skipping agents push (joined existing sidecar)');
+    },
+    onSynced: (agents) => {
+      if (isDebugMode()) console.log('[Chat] Agents synced:', Object.keys(agents).join(', ') || 'none');
+    },
+    onError: (err) => console.error('[Chat] Failed to load agents:', err),
+  }), [apiGet, apiPost]);
+
+  useEffect(() => {
+    if (!isConnected || sidecarConfigDisposition !== 'push') {
+      agentsSync.reset();
     }
-  // configPending is an INTENTIONAL re-trigger dep (not referenced in the body — the
-  // gate reads configDispositionRef.current): changing the callback identity when the
-  // disposition resolves makes the calling effect re-run loadAndSyncAgents, so a
-  // 'pending'→'push' history open pushes agents even if it skipped during pending.
+  }, [agentsSync, isConnected, sidecarConfigDisposition]);
+
+  // configPending is an INTENTIONAL re-trigger dep (not referenced in the body —
+  // the gate reads configDispositionRef.current): changing the callback identity
+  // when the disposition resolves makes the calling effect re-run
+  // loadAndSyncAgents, so a 'pending'→'push' history open pushes agents even if
+  // it skipped during pending.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiGet, apiPost, configPending]);
+  const loadAndSyncAgents = useCallback(() => agentsSync.sync(), [agentsSync, configPending]);
 
   // Load skills/commands for sidebar display.
   // Sources the same Rust scan that SimpleChatInput's slash menu uses so the
