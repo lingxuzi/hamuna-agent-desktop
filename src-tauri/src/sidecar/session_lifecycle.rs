@@ -688,7 +688,40 @@ fn create_new_session_sidecar<R: Runtime>(
     //
     // Fail-open: a workspace without a template, a template without a
     // manifest, or any IO error must never keep a session from starting.
+    //
+    // The converge walks the whole template (thousands of files) and takes its
+    // own per-workspace lock, so it must NOT run while holding the manager
+    // mutex — otherwise every other session's ensure/health/kill queues behind
+    // this disk walk (observed 300ms+ per spawn on a 51MB template). Drop the
+    // lock, converge, then re-acquire and repeat the double-creation guard
+    // below because another thread may have spawned the sidecar meanwhile.
+    // Mirrors start_tab_sidecar's pre-lock converge.
+    drop(manager_guard);
     crate::workspace_files::template_sync::sync_workspace_template(app_handle, workspace_path);
+    let mut manager_guard = manager.lock().map_err(|e| {
+        ulog_error!("[sidecar] Failed to re-acquire manager lock: {}", e);
+        e.to_string()
+    })?;
+    if let Some(existing) = manager_guard.sidecars.get_mut(session_id) {
+        if !existing.is_dead() {
+            ulog_info!(
+                "[sidecar] Session {} already has a {:?} sidecar on port {} (created while converging template), retrying ensure",
+                session_id, existing.state, existing.port
+            );
+            drop(manager_guard);
+            return ensure_session_sidecar_attempt(
+                app_handle,
+                manager,
+                session_id,
+                workspace_path,
+                owner,
+                runtime_override.map(str::to_string),
+                runtime_source_override.map(str::to_string),
+                attempt + 1,
+            );
+        }
+        manager_guard.remove_sidecar(session_id);
+    }
 
     // Need to start a new Sidecar
     // First, find executables
