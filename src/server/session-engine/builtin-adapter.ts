@@ -220,7 +220,18 @@ function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-async function buildBuiltinStreamReplaySnapshotAsync(): Promise<SessionEngineStreamReplaySnapshot> {
+async function buildBuiltinStreamReplaySnapshotAsync(
+  options?: { includeReplayMessages?: boolean },
+): Promise<SessionEngineStreamReplaySnapshot> {
+  const systemInitInfo = getSystemInitInfo();
+  if (options?.includeReplayMessages === false) {
+    return {
+      initState: getAgentState(),
+      replayMessages: [],
+      systemInitPayload: systemInitInfo ? { info: systemInitInfo } : undefined,
+      pendingInteractiveRequests: getPendingInteractiveRequests(),
+    };
+  }
   const streamingId = getStreamingAssistantId();
   const source = getMessages().filter(message => !(streamingId && message.id === streamingId));
   // Shrinking a large persisted turn is CPU-bound (~20ms for a multi-MB
@@ -244,7 +255,6 @@ async function buildBuiltinStreamReplaySnapshotAsync(): Promise<SessionEngineStr
       lastYieldAt = performance.now();
     }
   }
-  const systemInitInfo = getSystemInitInfo();
   return {
     initState: getAgentState(),
     replayMessages,

@@ -297,8 +297,13 @@ export interface SessionEngine {
   getLiveSessionState(): SessionEngineLiveState;
   getLatestAssistantResult(): SessionEngineLatestResult;
   getStreamReplaySnapshot(): SessionEngineStreamReplaySnapshot;
-  /** Event-loop-friendly snapshot for live SSE connects; same payload as the sync method. */
-  getStreamReplaySnapshotAsync(): Promise<SessionEngineStreamReplaySnapshot>;
+  /**
+   * Event-loop-friendly snapshot for live SSE connects; same payload as the sync
+   * method. Pass `includeReplayMessages: false` when the client restores history
+   * over REST (the renderer always does) so a large in-memory transcript is not
+   * serialized and streamed only to be discarded on the other end.
+   */
+  getStreamReplaySnapshotAsync(options?: { includeReplayMessages?: boolean }): Promise<SessionEngineStreamReplaySnapshot>;
   getSessionConfigSnapshot(): SessionEngineConfigSnapshot;
   getCurrentSessionContext(): SessionEngineCurrentContext;
   getSessionOrigin(sessionId: string): SessionOrigin | undefined;

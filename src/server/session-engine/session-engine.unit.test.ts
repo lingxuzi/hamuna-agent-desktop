@@ -667,6 +667,22 @@ describe('session-engine selector and adapters', () => {
     });
   });
 
+  it('skips replay message serialization when the client restores history over REST', async () => {
+    mocks.getSystemInitInfo.mockReturnValueOnce({ model: 'claude-sonnet' });
+    mocks.getPendingInteractiveRequests.mockReturnValueOnce([{ type: 'chat:permission-request', data: { requestId: 'p2' } }]);
+
+    const engine = getSessionEngine();
+    const snapshot = await engine.getStreamReplaySnapshotAsync({ includeReplayMessages: false });
+
+    expect(mocks.getMessages).not.toHaveBeenCalled();
+    expect(snapshot).toMatchObject({
+      initState: { sessionState: 'idle', agentDir: '/workspace' },
+      replayMessages: [],
+      systemInitPayload: { info: { model: 'claude-sonnet' } },
+      pendingInteractiveRequests: [{ type: 'chat:permission-request', data: { requestId: 'p2' } }],
+    });
+  });
+
   it('exposes external read, config, and restore surfaces behind the external adapter', () => {
     mocks.state.useExternal = true;
     mocks.getCurrentBoundSessionId.mockReturnValueOnce('bound-session');

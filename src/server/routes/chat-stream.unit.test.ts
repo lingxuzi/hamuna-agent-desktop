@@ -94,6 +94,44 @@ describe('handleChatStreamRoute', () => {
     expect(createSseClient).toHaveBeenCalledTimes(1);
   });
 
+  it('skips cold-history replay when the client passes coldHistory=0', async () => {
+    const sent: Array<{ event: string; data: unknown }> = [];
+    mocks.engine.getStreamReplaySnapshotAsync.mockImplementationOnce(async (options?: { includeReplayMessages?: boolean }) => ({
+      initState: { sessionState: 'idle' },
+      replayMessages: options?.includeReplayMessages === false
+        ? []
+        : [{ id: 'm1', role: 'user', content: 'hello', timestamp: '2026-01-01T00:00:00.000Z' }],
+      systemInitPayload: { info: { model: 'claude' } },
+      pendingInteractiveRequests: [
+        { type: 'chat:permission-request', data: { requestId: 'perm-1' } },
+      ],
+    }));
+
+    await handleChatStreamRoute(
+      '/chat/stream',
+      new Request('http://local/chat/stream?coldHistory=0'),
+      {
+        createSseClient: () => ({
+          client: {
+            send(event, data) {
+              sent.push({ event, data });
+            },
+          },
+          response: new Response('stream'),
+        }),
+        getLogLines: () => ['log-1'],
+      },
+    );
+
+    expect(mocks.engine.getStreamReplaySnapshotAsync).toHaveBeenCalledWith({ includeReplayMessages: false });
+    expect(sent.map(entry => entry.event)).toEqual([
+      'chat:init',
+      'chat:logs',
+      'chat:system-init',
+      'chat:permission-request',
+    ]);
+  });
+
   it('ignores non-stream paths', async () => {
     await expect(handleChatStreamRoute(
       '/chat/send',

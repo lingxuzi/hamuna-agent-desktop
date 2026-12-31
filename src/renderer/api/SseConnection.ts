@@ -277,7 +277,10 @@ export class SseConnection {
 
         // Use Tab-specific server URL (or fixed port if provided)
         const serverUrl = await this.getServerUrl();
-        const sseUrl = `${serverUrl}/chat/stream`;
+        // History always comes from REST `/sessions/:id`; asking the server to
+        // skip the cold-history replay avoids serializing + streaming the whole
+        // in-memory transcript only for the renderer to discard it.
+        const sseUrl = `${serverUrl}/chat/stream?coldHistory=0`;
 
         console.debug(`[SSE ${this.connectionId}] Connecting browser EventSource:`, sseUrl);
 
@@ -320,7 +323,8 @@ export class SseConnection {
         // concurrent caller's disconnect must be able to cancel an in-flight
         // connect, otherwise listeners registered below leak past disconnect().
         if (!this.shouldReconnect) return;
-        const sseUrl = `${serverUrl}/chat/stream`;
+        // See connectBrowser: history is REST-owned; skip the cold replay.
+        const sseUrl = `${serverUrl}/chat/stream?coldHistory=0`;
 
         console.debug(`[SSE ${this.connectionId}] Connecting Tauri SSE proxy:`, sseUrl);
         this.connectionGeneration += 1;
