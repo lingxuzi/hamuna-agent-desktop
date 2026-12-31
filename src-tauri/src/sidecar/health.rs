@@ -7,27 +7,25 @@ use super::*;
 /// Note: For REUSING an existing sidecar, use check_sidecar_http_health() instead
 ///
 /// `alive_check`: optional closure that returns `true` if the sidecar process is still alive.
-/// Checked every 20 iterations (~2s at the 100ms cap) to detect early crashes (e.g., AVX2
+/// Checked every 20 iterations (~1s at the constant 50ms poll) to detect early crashes (e.g., AVX2
 /// 0xC0000005 on Windows VMs where Windows Defender delays the crash by 20-30s, bypassing the
 /// 50ms early exit check).
 pub(super) fn wait_for_health(
     port: u16,
     alive_check: Option<Box<dyn Fn() -> bool>>,
 ) -> Result<(), String> {
-    // Exponential backoff: 50, 100, 100, 100, ... (cap).
-    // See HEALTH_CHECK_DELAY_* constants for rationale.
-    let delay_for = |attempt: u32| -> Duration {
-        let ms = HEALTH_CHECK_DELAY_START_MS
-            .saturating_mul(1u64 << attempt.saturating_sub(1).min(10))
-            .min(HEALTH_CHECK_DELAY_CAP_MS);
-        Duration::from_millis(ms)
-    };
+    // Constant short poll. The old exponential 50, 100, 100... schedule
+    // overshot a freshly divided sidecar: Node's HTTP listener came up ~1.1s
+    // after spawn while the next probe sat ~100ms in the future, so the UI
+    // waited for a probe slot instead of the process. Loopback connect is
+    // refused in microseconds, so a stray probe costs nothing; the overall
+    // ceiling still falls at a fixed number of attempts.
+    let delay = Duration::from_millis(HEALTH_CHECK_DELAY_START_MS);
 
     for attempt in 1..=HEALTH_CHECK_MAX_ATTEMPTS {
-        // Alive check: every 20 attempts in the slow-poll regime is ~10s. But
-        // the early fast regime compresses 20 attempts to ~1.6s, still safe.
-        // Catches crashes that happen after our initial try_wait (e.g. Windows
-        // Defender holds node.exe for 20-30s then lets a crash happen).
+        // Alive check: every 20 attempts at 50ms ≈ 1s. Catches crashes that
+        // happen after our initial try_wait (e.g. Windows Defender holds
+        // node.exe for 20-30s then lets a crash happen).
         if attempt % 20 == 0 {
             if let Some(ref check) = alive_check {
                 if !check() {
@@ -53,7 +51,7 @@ pub(super) fn wait_for_health(
             }
             Err(_) => {
                 if attempt < HEALTH_CHECK_MAX_ATTEMPTS {
-                    thread::sleep(delay_for(attempt));
+                    thread::sleep(delay);
                 }
             }
         }

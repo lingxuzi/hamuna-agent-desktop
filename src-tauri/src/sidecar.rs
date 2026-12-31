@@ -197,15 +197,13 @@ fn ensure_high_file_descriptor_limit() {
 
 // Configuration constants
 const BASE_PORT: u16 = 31415;
-// Health check: exponential backoff 50ms → 100ms, capped. Wall-clock ceiling ≈ 5 min.
-// Node cold start is ~1-2s (module load), so the first attempts at
-// 50/100/100/…ms arrive before listen — a refused localhost connect returns
-// instantly, so each miss is a cheap syscall. The cap used to be 500ms, which
-// made every sidecar (and every new chat tab) wait up to half a second after
-// the port actually opened; 100ms bounds that detection lag while even a
-// Windows Defender 20-30s first-run hold is at most ~10 cheap probes/sec.
+// Health check: constant 50ms poll. Wall-clock ceiling ≈ 2.5 min at 3000 attempts.
+// Node cold start is ~1-2s (module load), so the first attempts arrive before
+// listen — a refused localhost connect returns instantly, so each miss is a
+// cheap syscall. Polling every 50ms bounds detection lag after the port opens
+// to 50ms, and a Windows Defender 20-30s first-run hold is at most ~20 cheap
+// probes/sec.
 const HEALTH_CHECK_MAX_ATTEMPTS: u32 = 3000;
-const HEALTH_CHECK_DELAY_CAP_MS: u64 = 100;
 const HEALTH_CHECK_DELAY_START_MS: u64 = 50;
 const HEALTH_CHECK_TIMEOUT_MS: u64 = 100;
 // HTTP health check for existing sidecar.
