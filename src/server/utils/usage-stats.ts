@@ -310,8 +310,11 @@ function foldUsageStatsLine(
   }
   if (!prefix.includes('"role":"assistant"')) return;
 
-  const usageKeyIdx = buf.indexOf(USAGE_KEY, start);
-  if (usageKeyIdx < 0 || usageKeyIdx >= end) {
+  // Search backwards: our serializer writes timestamp/usage near the END of the
+  // row, after the (multi-MB) content blob. Forward indexOf scanned every byte
+  // of content twice per assistant row; lastIndexOf hits the tail immediately.
+  const usageKeyIdx = buf.lastIndexOf(USAGE_KEY, end - 1);
+  if (usageKeyIdx < start || usageKeyIdx >= end) {
     const row = parseJsonRow(buf, start, end);
     if (row && row.role === 'assistant' && row.usage) {
       acc.addAssistantUsage(row.usage, row.timestamp, providerId);
@@ -327,8 +330,8 @@ function foldUsageStatsLine(
     return;
   }
 
-  const tsIdx = buf.indexOf(TIMESTAMP_KEY, start);
-  if (tsIdx < 0 || tsIdx >= end || tsIdx > usageKeyIdx) {
+  const tsIdx = buf.lastIndexOf(TIMESTAMP_KEY, usageKeyIdx - 1);
+  if (tsIdx < start || tsIdx >= end || tsIdx > usageKeyIdx) {
     const row = parseJsonRow(buf, start, end);
     if (row && row.usage) acc.addAssistantUsage(row.usage, row.timestamp, providerId);
     return;
