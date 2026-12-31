@@ -1206,6 +1206,11 @@ export default function TabProvider({
     const revealLastRef = useRef(0);           // last commit timestamp (continuous across flushes)
     const revealRafRef = useRef<number | null>(null);
     const adoptedStreamRef = useRef(false);    // loadSession mid-turn adopt → reveal instantly (no pacing)
+    // TTFT anchor is armed once per assistant turn (reset in beginFreshStreamIfNeeded).
+    // Without it, every chunk re-marks `chat_first_token`, so the measured duration
+    // grew with stream length (≈ whole turn) and the performance timeline piled up
+    // one mark + one measure per delta.
+    const firstTokenMarkedRef = useRef(false);
 
     // ─── Pattern 3 §3.2.2 — RAF batching for tool-result deltas + tool-input deltas ───
     // Per-tool-id buffer. Each tool-result-delta event was previously its own
@@ -1561,7 +1566,19 @@ export default function TabProvider({
         revealAccRef.current = 0;
         revealLastRef.current = 0;
         adoptedStreamRef.current = false;
+        firstTokenMarkedRef.current = false;
     }, [moveStreamingToHistory]);
+
+    // TTFT end anchor — pairs with `chat_send` mark in Chat.tsx dispatchSend.
+    // Fires once per assistant turn (flag reset in beginFreshStreamIfNeeded): re-marking
+    // per chunk turned the measure into whole-turn duration and leaked a performance
+    // entry for every delta.
+    const markChatFirstToken = useCallback(() => {
+        if (firstTokenMarkedRef.current) return;
+        firstTokenMarkedRef.current = true;
+        perfMark('chat_first_token');
+        perfMeasure('chat_ttft', 'chat_send', 'chat_first_token');
+    }, []);
 
     const recoverStreamingUi = useCallback((status: 'stopped' | 'failed') => {
         moveStreamingToHistory(status);
@@ -1920,17 +1937,13 @@ export default function TabProvider({
                     console.log('[TabProvider] Skipping message-chunk (new session, stale event)');
                     break;
                 }
-                // TTFT end anchor — pairs with `chat_send` mark in Chat.tsx handleSendMessage.
-                // First chunk only: later chunks just flow through the normal append path.
-                perfMark('chat_first_token');
-                perfMeasure('chat_ttft', 'chat_send', 'chat_first_token');
-
                 const chunk = data as string;
 
                 // If no streaming message exists yet, this is a NEW stream's first chunk.
                 if (!isStreamingRef.current) {
                     // Finalize any residual (lost-complete) message + reset reveal state.
                     beginFreshStreamIfNeeded();
+                    markChatFirstToken();
                     pendingTextRef.current = chunk;          // reveal this chunk via the loop
                     revealAccRef.current = 0;
                     // Create the (empty) assistant message synchronously so finalize logic always
@@ -1955,6 +1968,10 @@ export default function TabProvider({
                     startRevealLoop();
                     break;
                 }
+
+                // Mid-stream first text chunk (e.g. a turn that opened with thinking/tool
+                // blocks): mark TTFT once for the turn; no-op for later chunks.
+                markChatFirstToken();
 
                 // Adopted (loadSession mid-turn) streams bypass pacing: reveal instantly so the
                 // REST-snapshot / live-SSE boundary race is not amplified by buffered text.
@@ -3500,7 +3517,7 @@ export default function TabProvider({
                 }
             }
         }
-    }, [appendLog, appendUnifiedLog, tabId, moveStreamingToHistory, beginFreshStreamIfNeeded, setStreamingMessage, postJson, clearInteractiveState, flushPendingTextNow, startRevealLoop, flushAllPendingToolDeltas, flushPendingToolInputDelta, flushPendingToolResultDelta, flushPendingSubagentToolInputDelta, flushPendingSubagentToolResultDelta, clearSessionActive, clearRuntimePlanTodos, resetPaginationState, trackTabEvent, trackSessionNewForBirth, shouldAcceptInteractiveEvent]);
+    }, [appendLog, appendUnifiedLog, tabId, moveStreamingToHistory, beginFreshStreamIfNeeded, markChatFirstToken, setStreamingMessage, postJson, clearInteractiveState, flushPendingTextNow, startRevealLoop, flushAllPendingToolDeltas, flushPendingToolInputDelta, flushPendingToolResultDelta, flushPendingSubagentToolInputDelta, flushPendingSubagentToolResultDelta, clearSessionActive, clearRuntimePlanTodos, resetPaginationState, trackTabEvent, trackSessionNewForBirth, shouldAcceptInteractiveEvent]);
 
     const handleSseEvent = useCallback((
         eventName: string,
