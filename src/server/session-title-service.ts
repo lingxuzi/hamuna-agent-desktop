@@ -24,7 +24,7 @@
 
 import type { RuntimeType } from '../shared/types/runtime';
 import type { ProviderEnv } from './agent-session';
-import { getSessionData, getSessionMetadata, updateSessionMetadata } from './SessionStore';
+import { getSessionDataAsync, getSessionMetadata, updateSessionMetadata } from './SessionStore';
 import { broadcast } from './sse';
 import { setPostTurnTitleHook } from './turn-hooks';
 import {
@@ -124,7 +124,7 @@ export async function maybeGenerateTitleAfterTurn(
     })) return;
 
     // Expensive step, now justified: read the transcript and reconstruct rounds.
-    const data = getSessionData(sessionId);
+    const data = await getSessionDataAsync(sessionId);
     if (!data) return;
     const rounds = buildTitleRoundsFromMessages(data.messages, {
       isUserTitleable: index => isHumanUserMessage(data.messages[index], meta.origin),

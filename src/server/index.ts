@@ -718,6 +718,7 @@ import {
   foldGlobalUsageStatsFromMetadata,
   getAllSessionMetadata,
   getSessionData,
+  getSessionDataAsync,
   getSessionMetadata,
   getSessionsByAgentDir,
   isHistoryVisibleSession,
@@ -735,7 +736,7 @@ import { buildSessionSnapshotPatchUpdates } from './utils/session-snapshot-patch
 import { resolveSessionConfig } from './utils/resolve-session-config';
 import {
   resolveLastVisibleTurnPreview,
-  shrinkSessionMessagesForClient,
+  shrinkSessionMessagesForClientAsync,
 } from './utils/session-message-preview';
 import type { AgentConfig } from '../shared/types/agent';
 import type { SessionMetadata } from './types/session';
@@ -4031,7 +4032,7 @@ async function main() {
         const sessionId = decodeURIComponent(match[1]);
         const lastMessageId = decodeURIComponent(match[2]);
 
-        const session = getSessionData(sessionId);
+        const session = await getSessionDataAsync(sessionId);
         if (!session) {
           return jsonResponse({ success: false, error: 'Session not found.' }, 404);
         }
@@ -4046,7 +4047,7 @@ async function main() {
           return jsonResponse({ success: true, fromIndex: -1, messages: [] });
         }
 
-        const tail = shrinkSessionMessagesForClient(session.messages.slice(idx + 1));
+        const tail = await shrinkSessionMessagesForClientAsync(session.messages.slice(idx + 1));
         // Same metadata-only shape as GET /sessions/:id (P0) — previews are
         // resolved via the hamuna:// custom protocol on the client.
         return jsonResponse({ success: true, fromIndex: idx, messages: tail });
@@ -4061,7 +4062,7 @@ async function main() {
           return jsonResponse({ success: false, error: 'Session ID required.' }, 400);
         }
 
-        const session = getSessionData(sessionId);
+        const session = await getSessionDataAsync(sessionId);
         if (!session) {
           return jsonResponse({ success: false, error: 'Session not found.' }, 404);
         }

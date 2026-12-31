@@ -118,7 +118,7 @@ import {
 import type { SystemInitInfo } from '../shared/types/system';
 import type { SlashCommand as UiSlashCommand } from '../shared/slashCommands';
 import type { OfficialToolId } from '../shared/official-tools';
-import { commitPreparedSessionForFirstUserTurn, deleteSession, saveSessionMetadata, updateSessionTitleFromMessage, updateSessionMetadata, getSessionMetadata, getSessionData } from './SessionStore';
+import { commitPreparedSessionForFirstUserTurn, deleteSession, saveSessionMetadata, updateSessionTitleFromMessage, updateSessionMetadata, getSessionMetadata, getSessionDataAsync } from './SessionStore';
 import { firePostTurnTitleHook, firePostTurnKnowledgeHook } from './turn-hooks';
 import { createSessionMetadata, type SessionMetadata, type SessionMessage, type MessageAttachment, type SessionSource, type TurnAnalyticsSource } from './types/session';
 import { originFromMaterializationScenario, originFromTurnAttribution } from '../shared/session-origin';
@@ -8252,7 +8252,7 @@ export async function initializeAgent(
   // every persisted message — so the seed would under-count and still collide.
   // Removed rather than fixed: the disk-first write order is the real guard.
   if (initialSessionId && initMeta) {
-	  const sessionData = getSessionData(initialSessionId);
+	  const sessionData = await getSessionDataAsync(initialSessionId);
 	  if (sessionData?.messages?.length) {
 	    loadTranscriptFromSessionMessages(sessionData.messages);
 	    console.log(`[agent] initializeAgent: loaded ${sessionData.messages.length} existing transcriptState.messages, transcriptState.messageSequence=${transcriptState.messageSequence}`);
@@ -8458,7 +8458,7 @@ export async function switchToSession(targetSessionId: string): Promise<boolean>
 
   // Load existing transcriptState.messages from storage into memory
   // This is critical for incremental save logic in saveSessionMessages
-	  const sessionData = getSessionData(targetSessionId);
+	  const sessionData = await getSessionDataAsync(targetSessionId);
 	  if (sessionData?.messages?.length) {
 	    loadTranscriptFromSessionMessages(sessionData.messages);
 	    console.log(`[agent] switchToSession: loaded ${sessionData.messages.length} existing transcriptState.messages`);
@@ -10704,7 +10704,7 @@ export async function forkSession(assistantMessageId: string): Promise<{
   if (targetIndex < 0) {
     // Fallback: load from persistent storage — covers race between clearMessageState
     // and loadMessagesFromStorage during session switch/pre-warm.
-	    const stored = getSessionData(sessionId);
+	    const stored = await getSessionDataAsync(sessionId);
 	    if (stored?.messages) {
 	      const storedIdx = stored.messages.findIndex(m => m.id === assistantMessageId && m.role === 'assistant');
 	      if (storedIdx >= 0) {
