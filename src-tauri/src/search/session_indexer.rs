@@ -463,17 +463,20 @@ impl SessionIndex {
         // which deleted and re-added every historical message doc — 7 MB writing
         // sessions took 16.5 minutes per title change (see `perf` traces with
         // reason="title_changed_full_reindex"). Cost was wrong: we only need the
-        // dedicated <sessionId>_title doc to reflect the new title (handled by
-        // update_session_title_only); historical message docs use the *current*
-        // title at re-index time, which is good enough for search-time boost.
-        // Watcher also calls update_session_title_only on sessions.json changes,
-        // so the old path was double-covered and just expensive.
+        // dedicated <sessionId>_title doc to reflect the new title; historical
+        // message docs use the *current* title at re-index time, which is good
+        // enough for search-time boost.
+        //
+        // 2026-12-31: this branch used to call update_session_title_only here and
+        // then fall through to the normal path, which deletes + re-adds the very
+        // same <sessionId>_title doc. That paid two writer commits (fsync),
+        // two reader reloads, and two sessions.json parses for one append. The
+        // fall-through already writes the title doc, so only emit the trace.
         if self
             .indexed_title_for_session(session_id)
             .as_deref()
             .is_some_and(|indexed_title| indexed_title != title)
         {
-            self.update_session_title_only(session_id, sessions_dir)?;
             emit_perf_trace(
                 PerfTrace::new(PerfTraceName::StorageIo, "search_reindex_incremental")
                     .duration_ms(elapsed_ms(trace_started))
