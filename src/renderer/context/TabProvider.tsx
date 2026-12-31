@@ -398,6 +398,11 @@ async function handleApiResponse<T>(response: Response): Promise<T> {
     return (await response.json()) as T;
 }
 
+/** Sidecar switch returns HTTP 404 "Session not found." for deleted/unknown ids. */
+function isSessionNotFoundError(message: string): boolean {
+    return /session not found/i.test(message);
+}
+
 /**
  * Get the base URL for a Tab's Sidecar
  * With Session-centric Sidecar (Owner model), we first try to get the port from sessionId,
@@ -4184,6 +4189,20 @@ export default function TabProvider({
                 setCurrentSessionId(rollbackSessionId);
             }
         };
+        let switchedToTarget = false;
+        const rollbackSidecarSwitchAfterFailedRestore = async () => {
+            if (!switchedToTarget) return;
+            switchedToTarget = false;
+            rollbackOnSwitchFailure();
+            if (rollbackSessionId && rollbackSessionId !== targetSessionId) {
+                try {
+                    await postJson<{ success: boolean }>('/sessions/switch', { sessionId: rollbackSessionId });
+                } catch {
+                    // Best-effort: refs are already rolled back; a dead sidecar
+                    // will be recreated on the next session switch anyway.
+                }
+            }
+        };
         try {
             console.log(`[TabProvider ${tabId}] Loading session: ${targetSessionId}`);
             isLoadingSessionRef.current = true;
@@ -4213,6 +4232,58 @@ export default function TabProvider({
                 }
             }
 
+            // Switch the sidecar runtime to target BEFORE fetching the REST page.
+            // The switch loads target's transcript into sidecar memory; a REST GET
+            // afterwards hits the live overlay (`memoryTranscriptAvailable`) instead
+            // of re-reading and re-shrinking the entire JSONL from disk a second
+            // time (measured ~75ms + 66MB transient buffer on a large session).
+            // Order matters for consistency: the visible history is still only
+            // replaced after both steps succeed; if the REST page fails after a
+            // successful switch, best-effort switch the sidecar back (see
+            // rollbackSidecarSwitchAfterFailedRestore).
+            if (!options?.skipSessionSwitch) {
+                let switchResult: { success: boolean; error?: string };
+                try {
+                    switchResult = await postJson<{ success: boolean; error?: string }>('/sessions/switch', { sessionId: targetSessionId });
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    if (isSessionNotFoundError(message)) {
+                        // Not necessarily an error - it may have been deleted or be
+                        // a newly created empty session. Log as info, not error.
+                        console.log(`[TabProvider ${tabId}] Session ${targetSessionId} not found on switch (may be deleted or empty)`);
+                        isLoadingSessionRef.current = false;
+                        setIsSessionLoading(false);
+                        cancelRestore();
+                        return false;
+                    }
+                    console.warn(`[TabProvider ${tabId}] Session switch failed for ${targetSessionId}: ${message}`);
+                    setAgentError(message);
+                    isLoadingSessionRef.current = false;
+                    setIsSessionLoading(false);
+                    rollbackOnSwitchFailure();
+                    cancelRestore();
+                    return false;
+                }
+                if (!switchResult.success) {
+                    const message = switchResult.error || 'Session switch failed.';
+                    if (isSessionNotFoundError(message)) {
+                        console.log(`[TabProvider ${tabId}] Session ${targetSessionId} not found on switch (may be deleted or empty)`);
+                        isLoadingSessionRef.current = false;
+                        setIsSessionLoading(false);
+                        cancelRestore();
+                        return false;
+                    }
+                    console.warn(`[TabProvider ${tabId}] Session switch rejected for ${targetSessionId}: ${message}`);
+                    setAgentError(message);
+                    isLoadingSessionRef.current = false;
+                    setIsSessionLoading(false);
+                    rollbackOnSwitchFailure();
+                    cancelRestore();
+                    return false;
+                }
+                switchedToTarget = true;
+            }
+
             // Load only the last INITIAL_PAGE_SIZE messages. MessageList's
             // startReached handler pulls older history lazily via `?before=<id>`
             // as the user scrolls up. Keeps first-paint JSON body tiny on 600+
@@ -4234,40 +4305,11 @@ export default function TabProvider({
                 // Session not found is not necessarily an error - it may have been deleted
                 // or be a newly created empty session. Log as info, not error.
                 console.log(`[TabProvider ${tabId}] Session ${targetSessionId} not found in storage (may be deleted or empty)`);
+                await rollbackSidecarSwitchAfterFailedRestore();
                 isLoadingSessionRef.current = false;
                 setIsSessionLoading(false);
                 cancelRestore();
                 return false;
-            }
-
-            // Confirm the sidecar runtime has switched before replacing the
-            // visible message history. Otherwise a failed /sessions/switch can
-            // leave the UI showing target history while subsequent send/SSE
-            // traffic still belongs to the previous session.
-            if (!options?.skipSessionSwitch) {
-                let switchResult: { success: boolean; error?: string };
-                try {
-                    switchResult = await postJson<{ success: boolean; error?: string }>('/sessions/switch', { sessionId: targetSessionId });
-                } catch (error) {
-                    const message = error instanceof Error ? error.message : String(error);
-                    console.warn(`[TabProvider ${tabId}] Session switch failed for ${targetSessionId}: ${message}`);
-                    setAgentError(message);
-                    isLoadingSessionRef.current = false;
-                    setIsSessionLoading(false);
-                    rollbackOnSwitchFailure();
-                    cancelRestore();
-                    return false;
-                }
-                if (!switchResult.success) {
-                    const message = switchResult.error || 'Session switch failed.';
-                    console.warn(`[TabProvider ${tabId}] Session switch rejected for ${targetSessionId}: ${message}`);
-                    setAgentError(message);
-                    isLoadingSessionRef.current = false;
-                    setIsSessionLoading(false);
-                    rollbackOnSwitchFailure();
-                    cancelRestore();
-                    return false;
-                }
             }
 
             const restoreCompletion = completeLiveRevisionRestore(
@@ -4512,6 +4554,7 @@ export default function TabProvider({
             console.log(`[TabProvider ${tabId}] Loaded ${loadedMessages.length} messages from session`);
             return true;
         } catch (error) {
+            await rollbackSidecarSwitchAfterFailedRestore();
             isLoadingSessionRef.current = false;
             setIsSessionLoading(false);
             cancelRestore();

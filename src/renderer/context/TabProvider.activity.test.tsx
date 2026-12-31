@@ -314,6 +314,75 @@ describe('TabProvider session activity ownership', () => {
     expect(tauriHarness.proxyFetch).toHaveBeenCalledTimes(3);
   });
 
+  it('switches the sidecar before fetching the REST page so the GET hits the live overlay', async () => {
+    const calls: string[] = [];
+    tauriHarness.proxyFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/sessions/switch') && init?.method === 'POST') {
+        calls.push('POST /sessions/switch');
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }
+      if (url.includes('/sessions/session-order?') && !init?.method) {
+        calls.push('GET /sessions/session-order');
+        return new Response(JSON.stringify({
+          success: true,
+          session: {
+            id: 'session-order',
+            agentDir: '/tmp/workspace',
+            title: 'Ordered session',
+            createdAt: '2026-07-15T00:00:00.000Z',
+            lastActiveAt: '2026-07-15T00:00:01.000Z',
+            runtime: 'builtin',
+            messages: [],
+            snapshotRevision: 0,
+            liveSessionState: 'idle',
+            liveStreamingMessage: null,
+            hasMoreBefore: false,
+          },
+        }), { status: 200 });
+      }
+      if (url.includes('/api/session/knowledge')) {
+        return new Response(JSON.stringify({ ok: true, graph: null }), { status: 200 });
+      }
+      throw new Error(`Unexpected proxyFetch call: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    render(
+      <TabProvider tabId="tab-order" agentDir="/tmp/workspace" sessionId="session-order">
+        <Probe />
+      </TabProvider>,
+    );
+
+    await waitFor(() => expect(calls).toEqual(['POST /sessions/switch', 'GET /sessions/session-order']));
+  });
+
+  it('treats a switch 404 as not-found without fetching REST or showing an error', async () => {
+    tauriHarness.proxyFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/sessions/switch') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ success: false, error: 'Session not found.' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected proxyFetch call: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    render(
+      <TabProvider tabId="tab-missing" agentDir="/tmp/workspace" sessionId="session-missing">
+        <Probe />
+      </TabProvider>,
+    );
+
+    await waitFor(() => {
+      expect(readActivity()).toMatchObject({
+        sessionId: 'session-missing',
+        isLoading: false,
+        sessionState: 'idle',
+        historyCount: 0,
+      });
+    });
+    expect(tauriHarness.proxyFetch).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['queue-stale-cancel', 'cancel stale', '/chat/queue/cancel'],
     ['queue-stale-force', 'force stale', '/chat/queue/force'],
