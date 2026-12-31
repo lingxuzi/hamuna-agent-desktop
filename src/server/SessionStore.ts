@@ -990,6 +990,51 @@ export function foldGlobalUsageStatsFromMetadata(
     scan.end();
 }
 
+/**
+ * Async sibling of `foldGlobalUsageStatsFromMetadata`: reads one session JSONL
+ * without blocking the event loop on a 66MB file (~50ms sync read + fold) and
+ * yields between lines once the budget is spent. Same scan output — `/api/global-stats`
+ * used to stall the whole sidecar for ~120-370ms while aggregating every session.
+ */
+export async function foldGlobalUsageStatsFromMetadataAsync(
+    scan: ReturnType<typeof createGlobalUsageSessionScan>,
+    metadata: SessionMetadata,
+): Promise<void> {
+    const sessionId = metadata.id;
+    const jsonlPath = getSessionFilePath(sessionId);
+    const legacyPath = getLegacySessionFilePath(sessionId);
+
+    scan.begin();
+    if (existsSync(jsonlPath)) {
+        try {
+            const buf = await readWholeFileIntoBuffer(jsonlPath);
+            let start = 0;
+            let lastYieldAt = performance.now();
+            while (start < buf.length) {
+                let end = buf.indexOf(0x0a, start);
+                if (end < 0) end = buf.length;
+                if (end > start && !isBlankSlice(buf, start, end)) {
+                    foldUsageStatsRow(scan, buf, start, end, metadata.origin, metadata.providerId);
+                }
+                if (end >= buf.length) break;
+                start = end + 1;
+                if (performance.now() - lastYieldAt >= JSONL_READ_YIELD_BUDGET_MS) {
+                    await yieldJsonlRead();
+                    lastYieldAt = performance.now();
+                }
+            }
+        } catch (error) {
+            console.error('[SessionStore] Failed to scan JSONL for global stats:', error);
+        }
+    } else if (existsSync(legacyPath)) {
+        for (const message of migrateToJsonl(sessionId)) {
+            const buf = Buffer.from(JSON.stringify(message), 'utf8');
+            foldUsageStatsRow(scan, buf, 0, buf.length, metadata.origin, metadata.providerId);
+        }
+    }
+    scan.end();
+}
+
 function isBlankSlice(buf: Buffer, start: number, end: number): boolean {
     for (let i = start; i < end; i++) {
         const c = buf[i];

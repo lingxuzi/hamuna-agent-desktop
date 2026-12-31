@@ -715,7 +715,7 @@ import { getBundledTopLevelResourcePath } from './utils/runtime';
 import {
   createSession,
   deleteSession,
-  foldGlobalUsageStatsFromMetadata,
+  foldGlobalUsageStatsFromMetadataAsync,
   getAllSessionMetadata,
   getSessionData,
   getSessionDataAsync,
@@ -3809,11 +3809,11 @@ async function main() {
           const cutoff = now - rangeDays * 86400_000;
           // Scan JSONL rows in place instead of materializing every message
           // (assistant rows hold multi-MB screenshots): see
-          // SessionStore#foldGlobalUsageStatsFromMetadata.
+          // SessionStore#foldGlobalUsageStatsFromMetadataAsync.
           const scan = createGlobalUsageSessionScan(cutoff);
           for (const session of allSessions) {
             if (!isHistoryVisibleSession(session)) continue;
-            foldGlobalUsageStatsFromMetadata(scan, session);
+            await foldGlobalUsageStatsFromMetadataAsync(scan, session);
           }
           const stats = scan.finish();
 
