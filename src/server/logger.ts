@@ -18,6 +18,7 @@ import type { createSseClient } from './sse';
 // already imported it from there.
 import { SSE_INSTANCE_ID } from './sse-instance';
 import { appendUnifiedLog } from './UnifiedLogger';
+import { isLevelEnabled } from './logLevel';
 import type { LogEntry, LogLevel } from '../renderer/types/log';
 import { localTimestamp } from '../shared/logTime';
 import { getLogContext } from './logger-context';
@@ -150,17 +151,27 @@ function createAndBroadcast(level: LogLevel, args: unknown[]): void {
         if (ctx.runtimeSource) entry.runtimeSource = ctx.runtimeSource;
     }
 
-    // Store in history buffer (Ring Buffer)
-    logHistory.push(entry);
-    if (logHistory.length > MAX_HISTORY) {
-        logHistory.shift();
+    // The unified-log file sink checks the level floor itself, but the ring
+    // it feeds (for crash dumps) must still see recent lines at any level.
+    // Live delivery (logHistory + SSE chat:log -> renderer log store) must
+    // NOT: in release (floor warn) every sidecar info line used to be
+    // serialized and shipped over IPC only for the renderer to retain it,
+    // contradicting the "release keeps warn+error" contract.
+    const deliverLive = isLevelEnabled(level);
+
+    if (deliverLive) {
+        // Store in history buffer (Ring Buffer)
+        logHistory.push(entry);
+        if (logHistory.length > MAX_HISTORY) {
+            logHistory.shift();
+        }
     }
 
     // Persist to unified log file
     appendUnifiedLog(entry);
 
     // Broadcast to connected clients
-    if (broadcastLog) {
+    if (deliverLive && broadcastLog) {
         try {
             broadcastLog(entry);
         } catch (e) {
@@ -191,6 +202,14 @@ export function initLogger(getSseClients: () => ReturnType<typeof createSseClien
 
     // Override console methods. PRD #132 — `safeOriginal` skips the write
     // when stdio is closed so we don't reseed the recursive EPIPE loop.
+    //
+    // Level floor: appendUnifiedLog used to be the only place that checked
+    // isLevelEnabled, AFTER the entry had already been formatted, pushed into
+    // logHistory, and broadcast as chat:log to every SSE client (which shipped
+    // it over IPC into the renderer log store). In release (floor warn) every
+    // sidecar info line still crossed the whole pipe just to be dropped when
+    // the file sink saw it. Gate at the entry so a filtered level costs nothing
+    // beyond the stdio write.
     console.log = (...args: unknown[]) => {
         safeOriginal('log', args);
         createAndBroadcast('info', args);
@@ -259,16 +278,20 @@ export function sendLog(level: LogLevel, message: string, meta?: Record<string, 
     // re-seed the EPIPE recursion that #132 was designed to prevent.
     safeOriginal(level === 'info' ? 'log' : level, [message]);
 
-    // Store in history
-    logHistory.push(entry);
-    if (logHistory.length > MAX_HISTORY) {
-        logHistory.shift();
+    const deliverLive = isLevelEnabled(level);
+
+    if (deliverLive) {
+        // Store in history
+        logHistory.push(entry);
+        if (logHistory.length > MAX_HISTORY) {
+            logHistory.shift();
+        }
     }
 
     // Persist to unified log file
     appendUnifiedLog(entry);
 
-    if (broadcastLog) {
+    if (deliverLive && broadcastLog) {
         try {
             broadcastLog(entry);
         } catch {
