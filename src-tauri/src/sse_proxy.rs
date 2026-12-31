@@ -607,6 +607,38 @@ fn is_binary_content_type(content_type: &str) -> bool {
         || ct.starts_with("application/pdf")
 }
 
+/// Process-wide reqwest client for loopback (Sidecar) HTTP proxy requests.
+/// reqwest::Client is an Arc internally so cloning it per request is cheap;
+/// sharing one instance keeps the keep-alive connection pool alive across
+/// requests instead of dropping it when the command returns. Built via
+/// `local_http::builder()` so the system proxy is bypassed (Clash/V2Ray would
+/// otherwise 502 loopback).
+static LOOPBACK_PROXY_CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+
+fn loopback_proxy_client(app: &AppHandle) -> Result<reqwest::Client, String> {
+    if let Some(client) = LOOPBACK_PROXY_CLIENT.get() {
+        return Ok(client.clone());
+    }
+    let built = crate::local_http::builder()
+        .tcp_nodelay(true)
+        .http1_only()
+        .pool_idle_timeout(std::time::Duration::from_secs(30))
+        .pool_max_idle_per_host(4)
+        .build()
+        .map_err(|e| {
+            let err = format!("[proxy] Failed to create client: {}", e);
+            crate::logger::error(app, &err);
+            err
+        })?;
+    // Racing first calls may both build; `set` fails for the loser and `get`
+    // returns the winner's instance, so both callers share one client.
+    let _ = LOOPBACK_PROXY_CLIENT.set(built);
+    Ok(LOOPBACK_PROXY_CLIENT
+        .get()
+        .expect("LOOPBACK_PROXY_CLIENT set above")
+        .clone())
+}
+
 /// Proxy an HTTP request through Rust - completely bypasses WebView CORS
 #[tauri::command]
 pub async fn proxy_http_request(
@@ -646,36 +678,36 @@ pub async fn proxy_http_request(
     // Build client with configurable timeout
     // Enable tcp_nodelay to disable Nagle's algorithm for faster response times
     // Force HTTP/1.1 for compatibility with Bun server (HTTP/2 may cause connection issues on Windows)
-    // Use short-lived connection pool to balance performance and stability
-    let timeout_secs = proxy_timeout_for(url_path);
-    // Shared tuning for both the loopback and external client. tcp_nodelay +
-    // http1_only mirror the SSE-compat settings; the short-lived pool balances
-    // perf and stability.
+    let timeout = std::time::Duration::from_secs(proxy_timeout_for(url_path));
     let tune = |b: reqwest::ClientBuilder| {
-        b.timeout(std::time::Duration::from_secs(timeout_secs))
-            .tcp_nodelay(true)
+        b.tcp_nodelay(true)
             .http1_only() // Force HTTP/1.1 for SSE compatibility
-            .pool_idle_timeout(std::time::Duration::from_secs(5))
-            .pool_max_idle_per_host(2)
+            .pool_idle_timeout(std::time::Duration::from_secs(30))
+            .pool_max_idle_per_host(4)
     };
     // Loopback (the Sidecar) MUST bypass the system proxy — Clash/V2Ray would
     // 502 it. External hosts (the analytics endpoint) MUST honor the user's
     // proxy config / system-proxy discovery — otherwise telemetry is silently
     // dropped for proxy-dependent users. See `request_target_is_loopback`.
-    let client = if request_target_is_loopback(&request.url) {
-        tune(crate::local_http::builder()).build().map_err(|e| {
-            let err = format!("[proxy] Failed to create client: {}", e);
-            logger::error(&app, &err);
-            err
-        })?
+    //
+    // Loopback uses ONE process-wide client: every renderer apiGet/apiPost
+    // funnels through this command, and building a fresh reqwest::Client per
+    // call (the previous shape) threw away the connection pool AND re-created
+    // the HTTP engine on every request, so each call also paid a new loopback
+    // TCP handshake. The timeout is applied per request below
+    // (RequestBuilder::timeout) instead of on the shared client so the 360s
+    // long-path budget cannot leak into ordinary calls.
+    let (client, per_request_timeout) = if request_target_is_loopback(&request.url) {
+        (loopback_proxy_client(&app)?, Some(timeout))
     } else {
         // External host — same proxy-aware path as the updater / LiteLLM cache.
         // The bare builder needs an explicit clippy allow per call site so the
         // localhost no_proxy trap stays banned everywhere else.
         #[allow(clippy::disallowed_methods)]
-        let external_builder = tune(reqwest::Client::builder());
-        crate::proxy_config::build_client_with_proxy(external_builder)
-            .inspect_err(|e| logger::error(&app, e))?
+        let external_builder = tune(reqwest::Client::builder()).timeout(timeout);
+        let client = crate::proxy_config::build_client_with_proxy(external_builder)
+            .inspect_err(|e| logger::error(&app, e))?;
+        (client, None)
     };
 
     let mut req_builder = match request.method.to_uppercase().as_str() {
@@ -690,6 +722,9 @@ pub async fn proxy_http_request(
             return Err(err);
         }
     };
+    if let Some(timeout) = per_request_timeout {
+        req_builder = req_builder.timeout(timeout);
+    }
 
     // Add headers
     if let Some(headers) = request.headers {
