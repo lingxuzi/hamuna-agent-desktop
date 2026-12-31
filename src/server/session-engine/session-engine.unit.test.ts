@@ -158,7 +158,7 @@ const mocks = vi.hoisted(() => {
     getActiveRuntimeType: vi.fn(() => 'codex'),
     getCurrentBoundSessionId: vi.fn<() => string | null>(() => null),
     getExternalLiveAssistantMessage: vi.fn<() => { id: string; role: 'user' | 'assistant'; content: string; timestamp: string } | null>(() => null),
-    getExternalLiveSessionSnapshot: vi.fn<() => Record<string, unknown> | null>(() => null),
+    getExternalLiveSessionSnapshot: vi.fn<(sessionId: string, page?: { limit?: number; before?: string }) => Record<string, unknown> | null>(() => null),
     getExternalCurrentTurnIdentity: vi.fn(() => state.externalTurnIdentity),
     getExternalQueueStatus: vi.fn(() => [{ id: 'xq1', messagePreview: 'hello' }]),
     getExternalPendingInteractiveRequests: vi.fn(() => []),
@@ -750,6 +750,25 @@ describe('session-engine selector and adapters', () => {
       liveStreamingMessage: { id: 'live', content: 'typing' },
       liveSessionState: 'idle',
     });
+    expect(mocks.getExternalLiveSessionSnapshot).toHaveBeenCalledWith('external-session', undefined);
+
+    mocks.getExternalLiveSessionSnapshot.mockReturnValueOnce({
+      snapshotRevision: 4,
+      inMemoryMessages: [],
+      liveStreamingMessage: null,
+      liveSessionState: 'idle',
+      pendingInteractiveRequests: [],
+      transcriptComplete: true,
+      totalCount: 42,
+      hasMoreBefore: true,
+    });
+    expect(engine.getLiveSessionOverlay('external-session', { page: { limit: 20, before: 'm22' } })).toMatchObject({
+      isActive: true,
+      transcriptComplete: true,
+      totalCount: 42,
+      hasMoreBefore: true,
+    });
+    expect(mocks.getExternalLiveSessionSnapshot).toHaveBeenCalledWith('external-session', { limit: 20, before: 'm22' });
 
     expect(engine.restoreInitialSession('sid-restored', '/workspace')).toBe(true);
     expect(mocks.restoreExternalSessionState).toHaveBeenCalledWith('sid-restored', '/workspace', { type: 'desktop' });

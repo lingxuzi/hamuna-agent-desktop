@@ -264,8 +264,8 @@ export function createExternalSessionEngine(): SessionEngine {
       };
     },
 
-    getLiveSessionOverlay(sessionId: string) {
-      const snapshot = getExternalLiveSessionSnapshot(sessionId);
+    getLiveSessionOverlay(sessionId, options) {
+      const snapshot = getExternalLiveSessionSnapshot(sessionId, options?.page);
       if (!snapshot) {
         return { isActive: false };
       }

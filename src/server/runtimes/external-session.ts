@@ -107,6 +107,7 @@ export {
   shouldDeferExternalConfigOperation,
 } from '../session-core/runtime-config-policy';
 import { elapsedMs, emitPerfTrace, nowMs } from '../utils/perf-trace';
+import { paginateMessageList } from '../utils/session-message-pagination';
 import { queryRuntimeModelsSingleFlight } from './runtime-model-singleflight';
 import {
   applyDesiredExternalRuntimeConfigPatch,
@@ -1974,32 +1975,49 @@ function cloneExternalSnapshotMessage(message: SessionMessage): SessionMessage {
   };
 }
 
-export function getExternalLiveSessionSnapshot(targetSessionId: string): {
+export function getExternalLiveSessionSnapshot(
+  targetSessionId: string,
+  page?: { limit?: number; before?: string },
+): {
   snapshotRevision: number;
   inMemoryMessages: SessionMessage[];
   liveStreamingMessage: SessionMessage | null;
   liveSessionState: ExternalSessionState;
   pendingInteractiveRequests: ExternalPendingInteractiveRequest[];
+  transcriptComplete: boolean;
+  totalCount?: number;
+  hasMoreBefore?: boolean;
 } | null {
   if (targetSessionId !== getCurrentExternalBoundSessionId()) return null;
   flushPendingLiveEvents();
-  const inMemoryMessages = getExternalTranscriptSessionId() === targetSessionId
+  const transcriptComplete = getExternalTranscriptSessionId() === targetSessionId;
+  const inMemoryMessages = transcriptComplete
     ? getExternalSessionMessagesSnapshot()
     : [];
   if (earlyBroadcastedUserMsg && !inMemoryMessages.some(message => message.id === earlyBroadcastedUserMsg?.id)) {
     inMemoryMessages.push(earlyBroadcastedUserMsg);
   }
   const liveStreamingMessage = getExternalLiveAssistantMessage();
+  // Like the builtin adapter, slice to the requested REST page before cloning
+  // and serializing: the in-memory transcript is the full persisted history, so
+  // cloning every message (and its metadata/usage) per page open was pure
+  // waste on long external-runtime sessions.
+  const paged = transcriptComplete && page?.limit
+    ? paginateMessageList(inMemoryMessages, page.limit, page.before)
+    : null;
+  const rawPage = paged ? paged.messages : inMemoryMessages;
   // Do not structuredClone the whole snapshot: multi-MB content strings are
   // immutable and were being deep-copied on every REST open. Fresh message
   // objects with cloned mutable fields keep the same isolation at a fraction
   // of the cost.
   return {
     snapshotRevision: getExternalLiveRevision(),
-    inMemoryMessages: inMemoryMessages.map(cloneExternalSnapshotMessage),
+    inMemoryMessages: rawPage.map(cloneExternalSnapshotMessage),
     liveStreamingMessage: liveStreamingMessage ? cloneExternalSnapshotMessage(liveStreamingMessage) : null,
     liveSessionState: getExternalLifecycleState(),
     pendingInteractiveRequests: structuredClone(getExternalInteractiveRequestsSnapshot()),
+    transcriptComplete,
+    ...(paged ? { totalCount: paged.totalCount, hasMoreBefore: paged.hasMoreBefore } : {}),
   };
 }
 
