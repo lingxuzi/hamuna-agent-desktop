@@ -182,6 +182,7 @@ function atomicWriteSessionsFile(content: string): void {
     const start = nowMs();
     writeFileSync(SESSIONS_TMP_FILE, content, 'utf-8');
     renameSync(SESSIONS_TMP_FILE, SESSIONS_FILE);
+    sessionsIndexReadCache = null;
     emitPerfTrace({
         trace: 'storage_io',
         phase: 'sessions_metadata_write',
@@ -331,18 +332,64 @@ function createCorruptBackupPath(): string {
     throw new Error('[SessionStore] Cannot allocate a unique sessions.json corrupt backup path.');
 }
 
-function readSessionsIndexStrict(): SessionMetadata[] {
-    if (!existsSync(SESSIONS_FILE)) {
-        return [];
+// Parsed sessions.json cache, validated by file identity (mtime/ctime/size/ino)
+// so writes from OTHER processes/sidecars are still observed. Every metadata
+// lookup used to read + JSON.parse the whole 156KB index (~0.4–0.8ms blocking
+// the sidecar event loop, 91 call sites); the stat check costs ~1µs and a
+// shallow copy of the matching entries keeps callers from mutating the cache.
+// In-process writes also clear it explicitly in atomicWriteSessionsFile.
+type SessionsIndexReadCache = {
+    mtimeMs: number;
+    ctimeMs: number;
+    size: number;
+    ino: number;
+    entries: SessionMetadata[];
+};
+let sessionsIndexReadCache: SessionsIndexReadCache | null = null;
+
+function readSessionsIndexEntriesCached(): SessionMetadata[] {
+    let stat: ReturnType<typeof statSync>;
+    try {
+        stat = statSync(SESSIONS_FILE);
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+            sessionsIndexReadCache = null;
+            return [];
+        }
+        throw error;
     }
 
-    return parseSessionsIndex(readFileSync(SESSIONS_FILE, 'utf-8'));
+    const cache = sessionsIndexReadCache;
+    if (
+        cache
+        && cache.mtimeMs === stat.mtimeMs
+        && cache.ctimeMs === stat.ctimeMs
+        && cache.size === stat.size
+        && cache.ino === stat.ino
+    ) {
+        return cache.entries;
+    }
+
+    const entries = parseSessionsIndex(readFileSync(SESSIONS_FILE, 'utf-8'));
+    sessionsIndexReadCache = {
+        mtimeMs: stat.mtimeMs,
+        ctimeMs: stat.ctimeMs,
+        size: stat.size,
+        ino: stat.ino,
+        entries,
+    };
+    return entries;
+}
+
+function readSessionsIndexStrict(): SessionMetadata[] {
+    return readSessionsIndexEntriesCached().map(entry => ({ ...entry }));
 }
 
 function backupCorruptSessionsIndex(error: CorruptSessionsIndexError): string {
     const backupPath = createCorruptBackupPath();
     try {
         renameSync(SESSIONS_FILE, backupPath);
+        sessionsIndexReadCache = null;
     } catch (renameError) {
         const detail = renameError instanceof Error ? renameError.message : String(renameError);
         throw new Error(`[SessionStore] Cannot recover corrupt sessions.json (${error.message}); failed to move it aside: ${detail}`);
@@ -688,11 +735,15 @@ function migrateToJsonl(sessionId: string): SessionMessage[] {
 /**
  * Read all session metadata
  */
-export function getAllSessionMetadata(): SessionMetadata[] {
+/**
+ * Cache entries are shared/read-only: callers must copy before mutating any
+ * field (including nested ones like forkFrom / origin).
+ */
+function readSessionsIndexResilientEntries(): SessionMetadata[] {
     ensureStorageDir();
 
     try {
-        return readSessionsIndexStrict();
+        return readSessionsIndexEntriesCached();
     } catch (error) {
         if (error instanceof CorruptSessionsIndexError) {
             const recovered = recoverSessionsIndexCandidates();
@@ -702,6 +753,10 @@ export function getAllSessionMetadata(): SessionMetadata[] {
         console.error('[SessionStore] Failed to read sessions.json:', error);
         return [];
     }
+}
+
+export function getAllSessionMetadata(): SessionMetadata[] {
+    return readSessionsIndexResilientEntries().map(entry => ({ ...entry }));
 }
 
 /**
@@ -722,8 +777,8 @@ export function getSessionsByAgentDir(agentDir: string): SessionMetadata[] {
  * Get session metadata by ID
  */
 export function getSessionMetadata(sessionId: string): SessionMetadata | null {
-    const all = getAllSessionMetadata();
-    return all.find(s => s.id === sessionId) ?? null;
+    const found = readSessionsIndexResilientEntries().find(s => s.id === sessionId);
+    return found ? { ...found } : null;
 }
 
 export function getPersistedSessionOrigin(sessionId: string): SessionOrigin | undefined {

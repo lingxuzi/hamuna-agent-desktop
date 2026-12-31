@@ -7228,8 +7228,9 @@ function probeForkPersistenceIfReady(resultMessage: BuiltinSdkResultMessage): vo
       const fresh = getSessionMetadata(sessionId);
       if (!fresh?.forkFrom) return;
       console.log(`[agent] fork session ${sessionId} persisted in SDK store — clearing forkFrom`);
-      delete fresh.forkFrom;
-      saveSessionMetadata(fresh).catch(e =>
+      const clearedForkMeta = { ...fresh };
+      delete clearedForkMeta.forkFrom;
+      saveSessionMetadata(clearedForkMeta).catch(e =>
         console.warn('[agent] forkFrom clear failed (non-fatal, will retry on next turn):', e),
       );
     })
@@ -7268,8 +7269,9 @@ function recoverInvalidResumeAnchorError(rawError: string): boolean {
   if (failedForkMeta?.forkFrom?.messageUuid && (!rejectedUuid || failedForkMeta.forkFrom.messageUuid === rejectedUuid)) {
     const rejectedForkUuid = failedForkMeta.forkFrom.messageUuid;
     console.warn(`[agent] SDK result rejected fork anchor ${rejectedForkUuid} — clearing persisted fork anchor`);
-    delete failedForkMeta.forkFrom.messageUuid;
-    saveSessionMetadata(failedForkMeta).catch(e =>
+    const clearedForkMeta = { ...failedForkMeta, forkFrom: { ...failedForkMeta.forkFrom } };
+    delete clearedForkMeta.forkFrom.messageUuid;
+    saveSessionMetadata(clearedForkMeta).catch(e =>
       console.warn('[agent] forkFrom.messageUuid clear failed after SDK result error:', e),
     );
     deleteCurrentSessionUuid(rejectedForkUuid);
@@ -11099,8 +11101,9 @@ async function startStreamingSession(preWarm = false): Promise<void> {
 
       if (alreadyPersisted) {
         console.log(`[agent] fork session ${sessionId} already persisted in SDK store — skipping fork mode, clearing forkFrom`);
-        delete forkMeta.forkFrom;
-        await saveSessionMetadata(forkMeta);
+        const clearedForkMeta = { ...forkMeta };
+        delete clearedForkMeta.forkFrom;
+        await saveSessionMetadata(clearedForkMeta);
         // Fall through: normal resume path picks up sdkSessionId via the
         // sessionRegistered branch above.
       } else {
@@ -13591,9 +13594,10 @@ async function startStreamingSession(preWarm = false): Promise<void> {
       if (failedForkMeta?.forkFrom?.messageUuid) {
         const rejectedForkUuid = failedForkMeta.forkFrom.messageUuid;
         console.warn(`[agent] forkSession anchor UUID ${rejectedForkUuid} rejected by SDK (source store no longer contains it) — clearing anchor; retry will fork at source tail`);
-        delete failedForkMeta.forkFrom.messageUuid;
+        const clearedForkMeta = { ...failedForkMeta, forkFrom: { ...failedForkMeta.forkFrom } };
+        delete clearedForkMeta.forkFrom.messageUuid;
         try {
-          await saveSessionMetadata(failedForkMeta);
+          await saveSessionMetadata(clearedForkMeta);
         } catch (saveErr) {
           // Persist failure → disk still has the stale UUID. The next retry reads
           // it back and SDK rejects again → this branch fires again → save retries.
