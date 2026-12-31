@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "HamunaAgent",
-  "version": "1.0.217",
+  "version": "1.0.218",
   "identifier": "com.hamuna.app",
   "build": {
     "frontendDist": "../dist",
@@ -42,6 +42,7 @@
     ],
     "resources": {
       "../src-tauri/resources/server-dist.js": "server-dist.js",
+      "../src-tauri/resources/server-chunks": "server-chunks",
       "../src-tauri/resources/plugin-bridge-dist.mjs": "plugin-bridge-dist.mjs",
       "../src-tauri/resources/worker-entry-file-explorer.js": "worker-entry-file-explorer.js",
       "../src-tauri/resources/worker-entry-git-graph.js": "worker-entry-git-graph.js",

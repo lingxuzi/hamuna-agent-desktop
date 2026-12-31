@@ -18,6 +18,7 @@
 // half-fixed bundle.
 
 import { build } from 'esbuild';
+import { existsSync } from 'node:fs';
 import { copyFile, readFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -50,10 +51,21 @@ const CLI_SHEBANG_BANNER = '#!/usr/bin/env node';
 
 const TARGETS = {
   server: {
-    entryPoints: ['src/server/index.ts'],
+    // Splitting keeps the initial parse small: only the statically reachable
+    // graph loads with the entry (~2MB instead of the full 13MB bundle), while
+    // the heavy lazy imports (pdfjs, xlsx, typegraph, SDK, undici) stay in
+    // content-hashed chunks loaded on demand. Every sidecar process used to
+    // parse and retain the entire 13MB source just to answer /health — measured
+    // 273ms / 136MB RSS before vs 146ms / 92MB RSS after per sidecar.
+    entryPoints: { 'server-dist': 'src/server/index.ts' },
     outfile: 'src-tauri/resources/server-dist.js',
+    outdir: 'src-tauri/resources',
+    splitting: true,
+    chunkNames: 'server-chunks/[name]-[hash]',
     format: 'esm',
-    sourcemap: true,
+    // Chunk maps would be packed with the directory resource mapping; the
+    // previous single-file map was never shipped either (not in tauri.conf).
+    sourcemap: false,
     banner: { js: ESM_INTEROP_BANNER },
     // NEVER inline these into the ESM bundle. Both are CJS and resolve native
     // files relative to `__dirname` (better-sqlite3 → prebuilds/*.node,
@@ -71,18 +83,27 @@ const TARGETS = {
      *  script — three near-identical copies before the consolidation).
      */
     postBuild: async (outfile) => {
-      const code = await readFile(outfile, 'utf8');
-      // Match Mac/Linux absolute (`/Users/...`, `/home/...`) and Windows
-      // (`C:\...` or forward-slash form `C:/...`, both upper- and lower-
-      // case drives) — esbuild has been observed to emit either slash
-      // style on Windows depending on path-normalize internals.
-      const m = code.match(/var __dirname = "((?:\/Users|\/home|[A-Za-z]:[\\/])[^"]+)"/);
-      if (m) {
-        console.error(
-          `✘ ${outfile}: hardcoded __dirname → ${m[1]}\n` +
-            `  Source must use import.meta.url / utils.getScriptDir(), not __dirname.`,
-        );
-        process.exit(1);
+      const chunkDir = join(dirname(outfile), 'server-chunks');
+      const filesToCheck = [outfile];
+      if (existsSync(chunkDir)) {
+        for (const name of await readdir(chunkDir)) {
+          if (name.endsWith('.js')) filesToCheck.push(join(chunkDir, name));
+        }
+      }
+      for (const file of filesToCheck) {
+        const code = await readFile(file, 'utf8');
+        // Match Mac/Linux absolute (`/Users/...`, `/home/...`) and Windows
+        // (`C:\...` or forward-slash form `C:/...`, both upper- and lower-
+        // case drives) — esbuild has been observed to emit either slash
+        // style on Windows depending on path-normalize internals.
+        const m = code.match(/var __dirname = "((?:\/Users|\/home|[A-Za-z]:[\\/])[^"]+)"/);
+        if (m) {
+          console.error(
+            `✘ ${file}: hardcoded __dirname → ${m[1]}\n` +
+              `  Source must use import.meta.url / utils.getScriptDir(), not __dirname.`,
+          );
+          process.exit(1);
+        }
       }
 
       // MiniApp worker-thread entries are **separate bundles**, not part of
@@ -196,6 +217,10 @@ if (!cfg) {
 // nuked target/), `src-tauri/resources/cli/` may not exist yet.
 await mkdir(dirname(cfg.outfile), { recursive: true });
 
+// Splitting outputs content-hashed chunks. Without wiping the directory first,
+// chunks from older builds linger and get packed into the app bundle forever.
+if (cfg.splitting) await rm(join(cfg.outdir, 'server-chunks'), { recursive: true, force: true });
+
 await build({
   bundle: true,
   platform: 'node',
@@ -207,7 +232,9 @@ await build({
     __HAMUNA_VERSION__: JSON.stringify(PKG_VERSION),
   },
   // `postBuild` is our own hook — strip it before handing config to esbuild.
-  ...(({ postBuild: _strip, ...rest }) => rest)(cfg),
+  // `outfile` is only our nominal entry path (logging / postBuild); esbuild
+  // rejects outfile + splitting, so drop it when outdir drives the output.
+  ...(({ postBuild: _strip, outfile: _outfile, ...rest }) => rest)(cfg),
 });
 
 if (cfg.postBuild) {

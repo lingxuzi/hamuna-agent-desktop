@@ -31,7 +31,7 @@
 // 这个独立入口，是为了想单独重跑时不用先重新打包。
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
@@ -130,7 +130,15 @@ const SERVER_DIST = path.join(RESOURCES, 'server-dist.js');
 if (!existsSync(SERVER_DIST)) {
   fail('server-dist.js is missing — run `npm run build:server` first');
 } else {
-  const dist = readFileSync(SERVER_DIST, 'utf8');
+  let dist = readFileSync(SERVER_DIST, 'utf8');
+  // server-dist.js is split into content-hashed chunks; lazy modules like the
+  // miniapp-worker kind defs land in one of them, so search the whole bundle.
+  const chunksDir = path.join(RESOURCES, 'server-chunks');
+  if (existsSync(chunksDir)) {
+    for (const name of readdirSync(chunksDir)) {
+      if (name.endsWith('.js')) dist += `\n${readFileSync(path.join(chunksDir, name), 'utf8')}`;
+    }
+  }
   for (const kind of ['git-graph', 'file-explorer']) {
     // Match `entryPath: path4.join(here, ...args)` however many args esbuild
     // emitted. Pinning the arg *count* would be the wrong constraint: the
