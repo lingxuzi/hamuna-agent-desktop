@@ -73,6 +73,14 @@ function utf8Size(value: string): number {
   return Buffer.byteLength(value, 'utf8');
 }
 
+// UTF-8 bytes >= UTF-16 code units, so `length > cap` proves over-cap without
+// scanning multi-MB content. Only strings short enough to possibly fit pay the
+// exact Buffer.byteLength scan (<=256KB).
+function isWithinInlineByteLimit(value: string): boolean {
+  return value.length <= CLIENT_MESSAGE_INLINE_MAX_BYTES
+    && utf8Size(value) <= CLIENT_MESSAGE_INLINE_MAX_BYTES;
+}
+
 function sliceUtf8(value: string, maxBytes: number, fromEnd = false): string {
   if (maxBytes <= 0 || value.length === 0) return '';
   // Single bounded walk from the cut edge. Binary-searching code-unit lengths
@@ -401,7 +409,7 @@ function shrinkStructuredBlocksForClient(blocks: Record<string, unknown>[]): str
     const shrunk = JSON.stringify(
       shrinkStructuredBlocksForHistory(blocks, STRUCTURED_SHRINK_PASSES[mid], parsedCache),
     );
-    if (utf8Size(shrunk) <= CLIENT_MESSAGE_INLINE_MAX_BYTES) {
+    if (isWithinInlineByteLimit(shrunk)) {
       best = shrunk;
       hi = mid - 1;
     } else {
@@ -434,7 +442,7 @@ function shrinkStructuredBlocksForClient(blocks: Record<string, unknown>[]): str
   });
 
   const minimalStr = JSON.stringify(minimalBlocks);
-  if (utf8Size(minimalStr) <= CLIENT_MESSAGE_INLINE_MAX_BYTES) return minimalStr;
+  if (isWithinInlineByteLimit(minimalStr)) return minimalStr;
 
   // Extreme block COUNT (e.g. a Codex sub-agent fan-out turn with 700+ tool
   // blocks): even minimal per-block content sums above the cap. Drop a middle
@@ -446,7 +454,7 @@ function shrinkStructuredBlocksForClient(blocks: Record<string, unknown>[]): str
   const cappedStr = JSON.stringify(capped);
   // Defensive: if even the capped window somehow exceeds the cap, return null so
   // the caller falls back to the plain head/tail preview (always under cap).
-  return utf8Size(cappedStr) <= CLIENT_MESSAGE_INLINE_MAX_BYTES ? cappedStr : null;
+  return isWithinInlineByteLimit(cappedStr) ? cappedStr : null;
 }
 
 /**
@@ -502,11 +510,11 @@ function shrinkPlainContentForClient(content: string, size: number): string {
 }
 
 export function shrinkSessionMessageForClient(message: SessionMessage): SessionMessage {
-  const size = utf8Size(message.content);
-  if (size <= CLIENT_MESSAGE_INLINE_MAX_BYTES) return message;
+  if (isWithinInlineByteLimit(message.content)) return message;
 
   const structuredContent = shrinkStructuredContentForClient(message.content);
-  const content = structuredContent ?? shrinkPlainContentForClient(message.content, size);
+  const content = structuredContent
+    ?? shrinkPlainContentForClient(message.content, utf8Size(message.content));
 
   return { ...message, content };
 }
@@ -559,7 +567,7 @@ export function shrinkReplayContentForClient(content: string | unknown[]): strin
   } catch {
     return content; // un-serializable (shouldn't happen for stored content) — leave as-is
   }
-  if (utf8Size(serialized) <= CLIENT_MESSAGE_INLINE_MAX_BYTES) return content;
+  if (isWithinInlineByteLimit(serialized)) return content;
 
   if (Array.isArray(content)) {
     // In-memory replay content is already a block array; shrink it directly
