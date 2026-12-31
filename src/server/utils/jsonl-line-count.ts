@@ -1,9 +1,17 @@
 import { closeSync, existsSync, openSync, readSync } from 'fs';
 
 const DEFAULT_BUFFER_SIZE = 64 * 1024;
+const NEWLINE = 0x0a;
 
 function isAsciiWhitespace(byte: number): boolean {
   return byte === 0x09 || byte === 0x0a || byte === 0x0d || byte === 0x20;
+}
+
+function hasNonWhitespace(buffer: Buffer, start: number, end: number): boolean {
+  for (let i = start; i < end; i++) {
+    if (!isAsciiWhitespace(buffer[i])) return true;
+  }
+  return false;
 }
 
 export function countNonEmptyJsonlLines(
@@ -23,14 +31,19 @@ export function countNonEmptyJsonlLines(
       const bytesRead = readSync(fd, buffer, 0, buffer.length, null);
       if (bytesRead === 0) break;
 
-      for (let i = 0; i < bytesRead; i++) {
-        const byte = buffer[i];
-        if (byte === 0x0a) {
-          if (lineHasContent) count++;
-          lineHasContent = false;
-        } else if (!isAsciiWhitespace(byte)) {
-          lineHasContent = true;
-        }
+      // Jump newline-to-newline with the native scan instead of testing every
+      // byte in JS: a 64MB session JSONL measured ~112ms with the per-byte
+      // loop (blocking the sidecar event loop on the first persist after a
+      // restart). Only the (usually tiny) blank-line segments need a JS walk.
+      let pos = 0;
+      while (pos < bytesRead) {
+        const newlineAt = buffer.indexOf(NEWLINE, pos);
+        const lineEnd = newlineAt < 0 || newlineAt >= bytesRead ? bytesRead : newlineAt;
+        if (!lineHasContent) lineHasContent = hasNonWhitespace(buffer, pos, lineEnd);
+        if (newlineAt < 0 || newlineAt >= bytesRead) break;
+        if (lineHasContent) count++;
+        lineHasContent = false;
+        pos = newlineAt + 1;
       }
     }
 

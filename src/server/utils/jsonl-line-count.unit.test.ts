@@ -41,6 +41,15 @@ describe('countNonEmptyJsonlLines', () => {
     expect(countNonEmptyJsonlLines(tempFile(content), 7)).toBe(20);
   });
 
+  it('ignores blank and whitespace-only lines', () => {
+    expect(countNonEmptyJsonlLines(tempFile('{"a":1}\n\n   \n\t\r\n{"a":2}\n'))).toBe(2);
+  });
+
+  it('handles blank lines split across buffer boundaries', () => {
+    const content = `${'x'.repeat(7)}\n   \n${'y'.repeat(6)}\ny`;
+    expect(countNonEmptyJsonlLines(tempFile(content), 4)).toBe(3);
+  });
+
   it('returns 0 for a missing file', () => {
     expect(countNonEmptyJsonlLines(join(tmpdir(), 'missing-hamuna-jsonl-count.jsonl'))).toBe(0);
   });

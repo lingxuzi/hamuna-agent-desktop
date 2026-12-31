@@ -434,7 +434,7 @@ function parseJsonlMessageLine(raw: Buffer, lineNumber: number): SessionMessage 
     }
 }
 
-function readMessagesFromJsonl(filePath: string): SessionMessage[] {
+function readMessagesFromJsonl(filePath: string, sessionId?: string): SessionMessage[] {
     if (!existsSync(filePath)) {
         return [];
     }
@@ -447,12 +447,14 @@ function readMessagesFromJsonl(filePath: string): SessionMessage[] {
         const messages: SessionMessage[] = [];
         let start = 0;
         let lineNumber = 0;
+        let nonEmptyLines = 0;
 
         while (start < buf.length) {
             let end = buf.indexOf(0x0a, start);
             if (end < 0) end = buf.length;
             lineNumber++;
             if (end > start && !isBlankSlice(buf, start, end)) {
+                nonEmptyLines++;
                 const message = parseJsonlMessageLine(buf.subarray(start, end), lineNumber);
                 if (message) messages.push(message);
             }
@@ -460,6 +462,9 @@ function readMessagesFromJsonl(filePath: string): SessionMessage[] {
             start = end + 1;
         }
 
+        // We just walked every line of the file; seeding the count spares the
+        // next persist a second full-file scan (getCachedLineCount).
+        if (sessionId !== undefined) lineCountCache.set(sessionId, nonEmptyLines);
         return messages;
     } catch (error) {
         console.error('[SessionStore] Failed to read JSONL file:', error);
@@ -502,7 +507,7 @@ async function readWholeFileIntoBuffer(filePath: string): Promise<Buffer> {
  * whole sidecar event loop during `GET /sessions/:id`; yield between lines
  * once the budget is spent so concurrent requests keep flowing.
  */
-export async function readMessagesFromJsonlAsync(filePath: string): Promise<SessionMessage[]> {
+export async function readMessagesFromJsonlAsync(filePath: string, sessionId?: string): Promise<SessionMessage[]> {
     if (!existsSync(filePath)) {
         return [];
     }
@@ -512,6 +517,7 @@ export async function readMessagesFromJsonlAsync(filePath: string): Promise<Sess
         const messages: SessionMessage[] = [];
         let start = 0;
         let lineNumber = 0;
+        let nonEmptyLines = 0;
         let lastYieldAt = performance.now();
 
         while (start < buf.length) {
@@ -519,6 +525,7 @@ export async function readMessagesFromJsonlAsync(filePath: string): Promise<Sess
             if (end < 0) end = buf.length;
             lineNumber++;
             if (end > start && !isBlankSlice(buf, start, end)) {
+                nonEmptyLines++;
                 const message = parseJsonlMessageLine(buf.subarray(start, end), lineNumber);
                 if (message) messages.push(message);
             }
@@ -530,6 +537,9 @@ export async function readMessagesFromJsonlAsync(filePath: string): Promise<Sess
             }
         }
 
+        // Same seeding as the sync reader: this read already counted the
+        // file's non-empty lines, so the next persist skips a full scan.
+        if (sessionId !== undefined) lineCountCache.set(sessionId, nonEmptyLines);
         return messages;
     } catch (error) {
         console.error('[SessionStore] Failed to read JSONL file:', error);
@@ -644,7 +654,7 @@ function migrateToJsonl(sessionId: string): SessionMessage[] {
         } catch (e) {
             console.warn('[SessionStore] Failed to cleanup legacy file:', e);
         }
-        return readMessagesFromJsonl(jsonlPath);
+        return readMessagesFromJsonl(jsonlPath, sessionId);
     }
 
     if (!existsSync(legacyPath)) {
@@ -897,7 +907,7 @@ export function getSessionDataFromMetadata(metadata: SessionMetadata): SessionDa
 
     // Check for JSONL file first
     if (existsSync(jsonlPath)) {
-        messages = readMessagesFromJsonl(jsonlPath);
+        messages = readMessagesFromJsonl(jsonlPath, sessionId);
     }
     // Check for legacy JSON file and migrate
     else if (existsSync(legacyPath)) {
@@ -927,7 +937,7 @@ export async function getSessionDataFromMetadataAsync(metadata: SessionMetadata)
 
     let messages: SessionMessage[] = [];
     if (existsSync(jsonlPath)) {
-        messages = await readMessagesFromJsonlAsync(jsonlPath);
+        messages = await readMessagesFromJsonlAsync(jsonlPath, sessionId);
     } else if (existsSync(legacyPath)) {
         messages = migrateToJsonl(sessionId);
     }
