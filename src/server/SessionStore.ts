@@ -15,7 +15,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync, statSync, renameSync, closeSync, fstatSync, openSync, readSync } from 'fs';
-import { appendFile, open, writeFile } from 'fs/promises';
+import { appendFile, open, rename, writeFile } from 'fs/promises';
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -176,13 +176,16 @@ async function withSessionFileLock<T>(sessionId: string, fn: () => Promise<T>): 
 
 /**
  * Atomic write: write to tmp file then rename.
- * Prevents data loss from partial writes (process crash / power loss during writeFileSync).
+ * Prevents data loss from partial writes (process crash / power loss).
  * rename() is atomic on POSIX (macOS/Linux) and near-atomic on Windows (NTFS MoveFileEx).
+ * Async: on Windows a 156KB write measured ~100ms (AV scan), and sync fs calls
+ * stalled the sidecar event loop (SSE chunks, other HTTP requests) for that long.
+ * Callers all hold the sessions lock, so the shared tmp path stays serialized.
  */
-function atomicWriteSessionsFile(content: string): void {
+async function atomicWriteSessionsFile(content: string): Promise<void> {
     const start = nowMs();
-    writeFileSync(SESSIONS_TMP_FILE, content, 'utf-8');
-    renameSync(SESSIONS_TMP_FILE, SESSIONS_FILE);
+    await writeFile(SESSIONS_TMP_FILE, content, 'utf-8');
+    await rename(SESSIONS_TMP_FILE, SESSIONS_FILE);
     sessionsIndexReadCache = null;
     emitPerfTrace({
         trace: 'storage_io',
@@ -399,14 +402,14 @@ function backupCorruptSessionsIndex(error: CorruptSessionsIndexError): string {
     return backupPath;
 }
 
-function readSessionsIndexForWrite(): SessionMetadata[] {
+async function readSessionsIndexForWrite(): Promise<SessionMetadata[]> {
     try {
         return readSessionsIndexStrict();
     } catch (error) {
         if (error instanceof CorruptSessionsIndexError) {
             const recovered = recoverSessionsIndexCandidates();
             const backupPath = backupCorruptSessionsIndex(error);
-            atomicWriteSessionsFile(JSON.stringify(recovered, null, 2));
+            await atomicWriteSessionsFile(JSON.stringify(recovered, null, 2));
             console.error(`[SessionStore] Recovered ${recovered.length} session metadata entries while repairing sessions.json. Backup: ${backupPath}`);
             return recovered;
         }
@@ -1280,7 +1283,7 @@ export async function ensureRegisteredAgentSessionOrigin(
 ): Promise<EnsureRegisteredAgentSessionOriginResult> {
     ensureStorageDir();
     return withSessionsLock(async () => {
-        const all = readSessionsIndexForWrite();
+        const all = await readSessionsIndexForWrite();
         const index = all.findIndex(session => session.id === sessionId);
         if (index < 0) {
             return { success: true, metadataExists: false };
@@ -1311,7 +1314,7 @@ export async function ensureRegisteredAgentSessionOrigin(
             && !Object.prototype.hasOwnProperty.call(raw, 'context');
         if (isLegacyContextFreeRegisteredOrigin) {
             all[index] = { ...current, origin: expected };
-            atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+            await atomicWriteSessionsFile(JSON.stringify(all, null, 2));
             return {
                 success: true,
                 metadataExists: true,
@@ -1333,7 +1336,7 @@ export async function saveSessionMetadata(session: SessionMetadata): Promise<voi
     ensureStorageDir();
 
     await withSessionsLock(async () => {
-        const all = readSessionsIndexForWrite();
+        const all = await readSessionsIndexForWrite();
 
         const index = all.findIndex(s => s.id === session.id);
 
@@ -1344,7 +1347,7 @@ export async function saveSessionMetadata(session: SessionMetadata): Promise<voi
         }
 
         try {
-            atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+            await atomicWriteSessionsFile(JSON.stringify(all, null, 2));
         } catch (error) {
             console.error('[SessionStore] Failed to write sessions.json:', error);
             throw error;
@@ -1371,7 +1374,7 @@ export async function deleteSession(
     // interleave with an append and leave either a half-deleted file or a
     // just-recreated one.
     return withSessionFileLock(sessionId, async () => withSessionsLock(async () => {
-        const all = readSessionsIndexForWrite();
+        const all = await readSessionsIndexForWrite();
         const index = all.findIndex(s => s.id === sessionId);
 
         if (index < 0) {
@@ -1402,7 +1405,7 @@ export async function deleteSession(
             // Clear line count cache
             clearLineCountCache(sessionId);
 
-            atomicWriteSessionsFile(JSON.stringify(filtered, null, 2));
+            await atomicWriteSessionsFile(JSON.stringify(filtered, null, 2));
 
             return true;
         } catch (error) {
@@ -1791,7 +1794,7 @@ export async function saveSessionMessages(
                 // Recalculate full stats after rewrite
                 const fullStats = calculateSessionStats(messages);
                 await withSessionsLock(async () => {
-                    const all = readSessionsIndexForWrite();
+                    const all = await readSessionsIndexForWrite();
                     const index = all.findIndex(s => s.id === sessionId);
                     if (index < 0) return;
                     const session = all[index];
@@ -1799,7 +1802,7 @@ export async function saveSessionMessages(
                         ? mergeSessionMetadataPatch(session, metadataPatch)
                         : session;
                     all[index] = { ...patched, stats: fullStats };
-                    atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+                    await atomicWriteSessionsFile(JSON.stringify(all, null, 2));
                 });
                 return { ok: true, action: 'rewritten', count: messages.length, totalCount: messages.length };
             }
@@ -1828,7 +1831,7 @@ export async function saveSessionMessages(
                 const incrementalStats = calculateSessionStats(newMessages);
                 await withSessionsLock(async () => {
                     // Read metadata inside the lock to prevent TOCTOU race
-                    const all = readSessionsIndexForWrite();
+                    const all = await readSessionsIndexForWrite();
                     const index = all.findIndex(s => s.id === sessionId);
                     if (index < 0) {
                         // Appended to an EXISTING file whose index entry is gone
@@ -1859,7 +1862,7 @@ export async function saveSessionMessages(
                             ? mergeSessionMetadataPatch(session, metadataPatch)
                             : session;
                         all[index] = { ...patched, stats: updatedStats };
-                        atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+                        await atomicWriteSessionsFile(JSON.stringify(all, null, 2));
                     }
                 });
                 return { ok: true, action: 'appended', count: newMessages.length, totalCount: messages.length };
@@ -1867,11 +1870,11 @@ export async function saveSessionMessages(
 
             if (metadataPatch) {
                 await withSessionsLock(async () => {
-                    const all = readSessionsIndexForWrite();
+                    const all = await readSessionsIndexForWrite();
                     const index = all.findIndex(s => s.id === sessionId);
                     if (index < 0) return;
                     all[index] = mergeSessionMetadataPatch(all[index], metadataPatch);
-                    atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+                    await atomicWriteSessionsFile(JSON.stringify(all, null, 2));
                 });
             }
             return { ok: true, action: 'noop', count: 0, totalCount: messages.length };
@@ -1941,7 +1944,7 @@ export async function updateSessionMetadata(
     ensureStorageDir();
     let result: SessionMetadata | null = null;
     await withSessionsLock(async () => {
-        const all = readSessionsIndexForWrite();
+        const all = await readSessionsIndexForWrite();
         const idx = all.findIndex(s => s.id === sessionId);
         if (idx < 0) {
             // session not found — leave result=null
@@ -1954,7 +1957,7 @@ export async function updateSessionMetadata(
         const updated = mergeSessionMetadataPatch(all[idx], updates);
         all[idx] = updated;
         try {
-            atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+            await atomicWriteSessionsFile(JSON.stringify(all, null, 2));
             result = updated;
         } catch (error) {
             console.error('[SessionStore] updateSessionMetadata write failed:', error);
@@ -1979,7 +1982,7 @@ export async function commitPreparedSessionForFirstUserTurn(
     let result: SessionMetadata | null = null;
 
     await withSessionsLock(async () => {
-        const all = readSessionsIndexForWrite();
+        const all = await readSessionsIndexForWrite();
         const idx = all.findIndex(s => s.id === sessionId);
         if (idx < 0) return;
 
@@ -2013,7 +2016,7 @@ export async function commitPreparedSessionForFirstUserTurn(
 
         const updated: SessionMetadata = { ...current, ...patch };
         all[idx] = updated;
-        atomicWriteSessionsFile(JSON.stringify(all, null, 2));
+        await atomicWriteSessionsFile(JSON.stringify(all, null, 2));
         result = updated;
     });
 
@@ -2024,7 +2027,7 @@ export async function removeMcpServerFromSessionSnapshots(serverId: string): Pro
     ensureStorageDir();
     let updatedCount = 0;
     await withSessionsLock(async () => {
-        const all = readSessionsIndexForWrite();
+        const all = await readSessionsIndexForWrite();
         const next = all.map(session => {
             if (!Array.isArray(session.mcpEnabledServers) || !session.mcpEnabledServers.includes(serverId)) {
                 return session;
@@ -2039,7 +2042,7 @@ export async function removeMcpServerFromSessionSnapshots(serverId: string): Pro
         if (updatedCount === 0) {
             return;
         }
-        atomicWriteSessionsFile(JSON.stringify(next, null, 2));
+        await atomicWriteSessionsFile(JSON.stringify(next, null, 2));
     });
     return updatedCount;
 }
