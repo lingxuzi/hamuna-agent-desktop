@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, useRef, memo, lazy, Suspense
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { emit as tauriEmit } from '@tauri-apps/api/event';
-import ChatBootOverlay from '@/components/ChatBootOverlay';
 import { arrayMove } from '@dnd-kit/sortable';
 
 import {
@@ -49,6 +48,9 @@ import TalentMarket from '@/pages/TalentMarket'; // eager: default first view â†
 // idle preload of every route.)
 import { loadWithNamespaces } from '@/i18n';
 
+// The boot overlay is the only entry-chunk consumer of the chat namespace; make
+// it share the lazy chunk contract so zh-CN chat.json stays out of the entry.
+const ChatBootOverlay = lazy(() => loadWithNamespaces(() => import('@/components/ChatBootOverlay'), ['chat']));
 const BugReportOverlay = lazy(() => loadWithNamespaces(() => import('@/components/BugReportOverlay'), ['settings']));
 const ForceUpdateModal = lazy(() => import('@/components/ForceUpdateModal/ForceUpdateModal'));
 const Chat = lazy(() => loadWithNamespaces(() => import('@/pages/Chat'), ['chat', 'settings', 'task']));
@@ -380,7 +382,7 @@ export const MemoizedTabContent = memo(function TabContent({
      onUnreadChange={(hasUnread) => onUpdateUnread(tab.id, hasUnread)}
      onSessionIdChange={(newSessionId, options) => onUpdateSessionId(tab.id, newSessionId, options)}
     >
-     <Suspense fallback={<ChatBootOverlay />}>
+     <Suspense fallback={<Suspense fallback={null}><ChatBootOverlay /></Suspense>}>
       <Chat
        onBack={onBack}
        onSwitchSession={(sessionId, historyEntrySource) => onSwitchSession(tab.id, sessionId, historyEntrySource)}

@@ -3,7 +3,6 @@ import { initReactI18next } from 'react-i18next';
 
 import { resolveEffectiveLocale, type SupportedLocale } from '../../shared/i18n';
 import appZh from './locales/zh-CN/app.json';
-import chatZh from './locales/zh-CN/chat.json';
 import commonZh from './locales/zh-CN/common.json';
 import launcherZh from './locales/zh-CN/launcher.json';
 
@@ -16,14 +15,13 @@ type NamespaceBundle = Record<string, Record<string, unknown>>;
 // awaited below (top-level await) so an English UI never paints raw keys while
 // the chunk loads.
 //
-// zh-CN settings + task are also deferred: they are ~110KB of JSON that is only
-// needed after the user opens Settings / Task Center / a cron dialog. Pages and
-// lazily-mounted dialogs await preloadNamespaces() with their component chunk
-// (loadWithNamespaces) so the namespace is registered before the first render —
+// zh-CN settings, task and chat are also deferred: settings/task are ~127KB and
+// chat ~93KB of JSON only needed once a conversation or settings surface mounts.
+// Pages and lazily-mounted dialogs await preloadNamespaces() with their component
+// chunk (loadWithNamespaces) so the namespace is registered before first render —
 // no raw-key flash.
 export const zhCNResources: NamespaceBundle = {
   app: appZh,
-  chat: chatZh,
   common: commonZh,
   launcher: launcherZh,
 };
@@ -38,6 +36,7 @@ const lazyLocaleLoaders: Partial<Record<SupportedLocale, () => Promise<Namespace
 
 const deferredNamespaceLoaders: Partial<Record<SupportedLocale, Record<string, () => Promise<Record<string, unknown>>>>> = {
   'zh-CN': {
+    chat: () => import('./locales/zh-CN/chat.json').then((mod) => mod.default),
     settings: () => import('./locales/zh-CN/settings.json').then((mod) => mod.default),
     task: () => import('./locales/zh-CN/task.json').then((mod) => mod.default),
   },
@@ -48,10 +47,12 @@ const namespaceLoadPromises = new Map<string, Promise<void>>();
 // Tests import i18next and call t() synchronously, so make the deferred namespaces
 // part of the initial bundle under Vitest. Production builds fold this branch away.
 if (import.meta.env.MODE === 'test') {
-  const [settings, task] = await Promise.all([
+  const [chat, settings, task] = await Promise.all([
+    import('./locales/zh-CN/chat.json'),
     import('./locales/zh-CN/settings.json'),
     import('./locales/zh-CN/task.json'),
   ]);
+  zhCNResources.chat = chat.default;
   zhCNResources.settings = settings.default;
   zhCNResources.task = task.default;
 }
