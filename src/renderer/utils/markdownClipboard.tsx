@@ -1,15 +1,18 @@
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 
 import {
-  MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
+  composeRehypePlugins,
   contentMayContainMath,
+  contentMayContainRawHtml,
   convertFrontmatter,
   getLoadedKatexPlugin,
+  getLoadedRehypeRawPlugin,
   loadKatexPlugin,
+  loadRehypeRawPlugin,
 } from '@/utils/markdownPipeline';
 
 type RichCopyResult = 'rich' | 'plain';
@@ -136,27 +139,27 @@ const clipboardComponents: Components = {
   hr: () => <hr style={{ border: 0, borderTop: '1px solid #dddddd', margin: '1.5em 0' }} />,
 };
 
-export function buildMarkdownClipboardHtml(markdown: string): string {
-  return buildMarkdownClipboardPayload(markdown, getLoadedKatexPlugin()).html;
+export async function buildMarkdownClipboardHtml(markdown: string): Promise<string> {
+  return (await buildMarkdownClipboardPayload(markdown)).html;
 }
 
-export function buildMarkdownClipboardPlainText(markdown: string): string {
-  return buildMarkdownClipboardPayload(markdown, getLoadedKatexPlugin()).plainText;
+export async function buildMarkdownClipboardPlainText(markdown: string): Promise<string> {
+  return (await buildMarkdownClipboardPayload(markdown)).plainText;
 }
 
-function buildMarkdownClipboardPayload(
-  markdown: string,
-  katexPlugin: NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>[number] | null,
-): MarkdownClipboardPayload {
+async function buildMarkdownClipboardPayload(markdown: string): Promise<MarkdownClipboardPayload> {
   const processedContent = convertFrontmatter(markdown);
-  const rehypePlugins = katexPlugin
-    ? [...(MARKDOWN_REHYPE_PLUGINS ?? []), katexPlugin]
-    : MARKDOWN_REHYPE_PLUGINS;
+  // Rich copy runs off the click handler (async), so it can await the same
+  // on-demand rehype-raw / KaTeX chunks the live Markdown view uses.
+  const [rawPlugin, katexPlugin] = await Promise.all([
+    contentMayContainRawHtml(markdown) ? loadRehypeRawPlugin() : getLoadedRehypeRawPlugin(),
+    contentMayContainMath(markdown) ? loadKatexPlugin() : getLoadedKatexPlugin(),
+  ]);
   const html = renderToStaticMarkup(
     <div style={bodyStyle}>
       <ReactMarkdown
         remarkPlugins={MARKDOWN_REMARK_PLUGINS_WITH_BREAKS}
-        rehypePlugins={rehypePlugins}
+        rehypePlugins={composeRehypePlugins({ raw: rawPlugin, katex: katexPlugin })}
         components={clipboardComponents}
       >
         {processedContent}
@@ -170,8 +173,7 @@ function buildMarkdownClipboardPayload(
 }
 
 export async function copyMarkdownAsRichText(markdown: string): Promise<RichCopyResult> {
-  const katexPlugin = contentMayContainMath(markdown) ? await loadKatexPlugin() : getLoadedKatexPlugin();
-  const { html, plainText } = buildMarkdownClipboardPayload(markdown, katexPlugin);
+  const { html, plainText } = await buildMarkdownClipboardPayload(markdown);
   if (await writeHtmlToClipboard(html, plainText)) {
     return 'rich';
   }

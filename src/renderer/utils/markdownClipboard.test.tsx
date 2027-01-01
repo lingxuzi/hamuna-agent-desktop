@@ -38,8 +38,8 @@ afterEach(() => {
 });
 
 describe('markdownClipboard', () => {
-  it('builds semantic rich-text html for markdown copy', () => {
-    const html = buildMarkdownClipboardHtml([
+  it('builds semantic rich-text html for markdown copy', async () => {
+    const html = await buildMarkdownClipboardHtml([
       '# Title',
       '',
       '**Bold** text',
@@ -61,8 +61,8 @@ describe('markdownClipboard', () => {
     expect(html).toContain('const answer = 42;');
   });
 
-  it('applies raw markdown frontmatter conversion and sanitizes unsafe html', () => {
-    const html = buildMarkdownClipboardHtml([
+  it('applies raw markdown frontmatter conversion and sanitizes unsafe html', async () => {
+    const html = await buildMarkdownClipboardHtml([
       '---',
       'title: Hidden',
       '---',
@@ -78,8 +78,8 @@ describe('markdownClipboard', () => {
     expect(html).toContain('<strong>safe</strong>');
   });
 
-  it('builds rendered plain text for markdown preview fallback payloads', () => {
-    const text = buildMarkdownClipboardPlainText('# Title\n\n**Bold** text');
+  it('builds rendered plain text for markdown preview fallback payloads', async () => {
+    const text = await buildMarkdownClipboardPlainText('# Title\n\n**Bold** text');
 
     expect(text).toContain('Title');
     expect(text).toContain('Bold text');

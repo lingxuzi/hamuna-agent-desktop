@@ -189,11 +189,16 @@ describe('Markdown media rendering', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
-  it('renders raw HTML <video> with controls (rehype-raw path)', () => {
+  it('renders raw HTML <video> with controls (rehype-raw path)', async () => {
     renderMarkdown('<video src="https://example.com/movie.webm" poster="https://example.com/p.jpg"></video>');
-    const video = document.querySelector('video');
-    expect(video).not.toBeNull();
-    expect(video!.getAttribute('src')).toBe('https://example.com/movie.webm');
-    expect(video!.hasAttribute('controls')).toBe(true);
+    // rehype-raw is loaded on demand (see markdownPipeline), so the raw tag only
+    // becomes a real <video> after the plugin chunk resolves and re-renders.
+    const video = await waitFor(() => {
+      const el = document.querySelector('video');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(video.getAttribute('src')).toBe('https://example.com/movie.webm');
+    expect(video.hasAttribute('controls')).toBe(true);
   });
 });

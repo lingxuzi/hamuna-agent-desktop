@@ -44,13 +44,16 @@ import { homeDir, join } from '@tauri-apps/api/path';
 import { preprocessMarkdownContent } from '@/utils/markdownPreprocess';
 import { splitStreamingMarkdownBlocks } from '@/utils/streamingMarkdownBlocks';
 import {
-  MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS_DEFAULT,
   MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
+  composeRehypePlugins,
   contentMayContainMath,
+  contentMayContainRawHtml,
   convertFrontmatter,
   getLoadedKatexPlugin,
+  getLoadedRehypeRawPlugin,
   loadKatexPlugin,
+  loadRehypeRawPlugin,
 } from '@/utils/markdownPipeline';
 
 // ── Streaming leading-edge fade ──
@@ -106,25 +109,25 @@ type RehypePlugins = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlu
 type RehypePlugin = RehypePlugins[number];
 const STREAM_TAIL_PLUGIN = rehypeStreamTail as unknown as RehypePlugin;
 
-// Streaming variant: same chain + the trailing-fade injector last (post-sanitize).
-const REHYPE_PLUGINS_STREAMING: RehypePlugins = [
-  ...(MARKDOWN_REHYPE_PLUGINS ?? []),
-  STREAM_TAIL_PLUGIN,
-];
-
-// KaTeX is loaded on demand (see markdownPipeline) because its bundle is only
-// needed for `$...$` math. When it resolves, this state flip re-renders the
-// message once with the plugin appended after sanitize.
-function useKatexPlugin(mayHaveMath: boolean): RehypePlugin | null {
-  const [plugin, setPlugin] = useState<RehypePlugin | null>(() => getLoadedKatexPlugin());
+// rehype-raw and KaTeX are loaded on demand (see markdownPipeline) because most
+// messages need neither. When one resolves, this state flip re-renders the
+// message once with the plugin in its ordered slot.
+function useLazyRehypePlugin(
+  needed: boolean,
+  load: () => Promise<RehypePlugin>,
+  getLoaded: () => RehypePlugin | null,
+): RehypePlugin | null {
+  const [plugin, setPlugin] = useState<RehypePlugin | null>(getLoaded);
   useEffect(() => {
-    if (plugin || !mayHaveMath) return;
+    if (plugin || !needed) return;
     let alive = true;
-    void loadKatexPlugin().then((loaded) => {
-      if (alive) setPlugin(loaded);
+    void load().then((loaded) => {
+      // Wrap in an updater thunk: a plugin IS a function, so passing it
+      // directly would make React call it as a state updater instead.
+      if (alive) setPlugin(() => loaded);
     });
     return () => { alive = false; };
-  }, [mayHaveMath, plugin]);
+  }, [needed, plugin, load, getLoaded]);
   return plugin;
 }
 
@@ -857,14 +860,23 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
     [streaming, raw, processedContent],
   );
 
-  const katexPlugin = useKatexPlugin(contentMayContainMath(processedContent));
+  const rawPlugin = useLazyRehypePlugin(
+    contentMayContainRawHtml(processedContent),
+    loadRehypeRawPlugin,
+    getLoadedRehypeRawPlugin,
+  );
+  const katexPlugin = useLazyRehypePlugin(
+    contentMayContainMath(processedContent),
+    loadKatexPlugin,
+    getLoadedKatexPlugin,
+  );
   const rehypePlugins = useMemo<RehypePlugins>(
-    () => (katexPlugin ? [...(MARKDOWN_REHYPE_PLUGINS ?? []), katexPlugin] : (MARKDOWN_REHYPE_PLUGINS ?? [])),
-    [katexPlugin],
+    () => composeRehypePlugins({ raw: rawPlugin, katex: katexPlugin }),
+    [rawPlugin, katexPlugin],
   );
   const rehypePluginsStreaming = useMemo<RehypePlugins>(
-    () => (katexPlugin ? [...rehypePlugins, STREAM_TAIL_PLUGIN] : REHYPE_PLUGINS_STREAMING),
-    [katexPlugin, rehypePlugins],
+    () => composeRehypePlugins({ raw: rawPlugin, katex: katexPlugin, tail: STREAM_TAIL_PLUGIN }),
+    [rawPlugin, katexPlugin],
   );
 
   // Phase D.5: image loading goes through Rust workspace_files. Renderer threads

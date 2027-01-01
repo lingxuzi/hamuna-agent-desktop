@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
 import type ReactMarkdown from 'react-markdown';
-import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
@@ -42,16 +41,62 @@ export const MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: ComponentProps<typeof ReactMar
   remarkBreaks,
 ];
 
-type RehypePlugin = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>[number];
+type RehypePlugins = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
+type RehypePlugin = RehypePlugins[number];
 
-// KaTeX + its CSS are ~300KB minified (plus fonts) and only matter for `$...$`
-// math, which most messages never contain, so they stay out of the Markdown
-// chunk and load on first math-bearing content. Sanitize still runs before
-// KaTeX because the loader appends it to the tail of this chain.
-export const MARKDOWN_REHYPE_PLUGINS: ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = [
-  rehypeRaw,
+// The only always-on rehype plugin is the sanitizer. rehype-raw (which drags in
+// parse5, ~115KB minified) and KaTeX (~265KB + CSS) are loaded on demand because
+// most messages contain neither raw HTML nor math — see composeRehypePlugins
+// for the ordered slots they drop into.
+export const MARKDOWN_REHYPE_PLUGINS: RehypePlugins = [
   [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
 ];
+
+let rawPluginPromise: Promise<RehypePlugin> | null = null;
+let loadedRawPlugin: RehypePlugin | null = null;
+
+export function loadRehypeRawPlugin(): Promise<RehypePlugin> {
+  rawPluginPromise ??= import('rehype-raw').then((mod) => {
+    loadedRawPlugin = mod.default as RehypePlugin;
+    return loadedRawPlugin;
+  });
+  return rawPluginPromise;
+}
+
+export function getLoadedRehypeRawPlugin(): RehypePlugin | null {
+  return loadedRawPlugin;
+}
+
+// A real HTML tag is `<` (or `</`) + letter, a tag name, then whitespace, `/` or
+// `>`. Autolinks such as `<https://example.com>` have `:` after the scheme and
+// do not match. A false positive only fetches a cached local chunk, and raw
+// tags inside fenced code blocks are already plain text for the markdown parser.
+const RAW_HTML_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*(\s|\/?>)/;
+
+export function contentMayContainRawHtml(content: string): boolean {
+  return RAW_HTML_TAG.test(content);
+}
+
+// Order matters: rehype-raw parses raw HTML first, sanitize strips unsafe tags
+// and attributes before any of it renders, KaTeX converts math nodes after
+// that (its generated classes survive sanitize), and the stream-tail injector
+// runs last so its span is not stripped.
+export function composeRehypePlugins({
+  raw,
+  katex,
+  tail,
+}: {
+  raw?: RehypePlugin | null;
+  katex?: RehypePlugin | null;
+  tail?: RehypePlugin | null;
+}): RehypePlugins {
+  const plugins: RehypePlugins = [];
+  if (raw) plugins.push(raw);
+  plugins.push([rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]);
+  if (katex) plugins.push(katex);
+  if (tail) plugins.push(tail);
+  return plugins;
+}
 
 let katexPluginPromise: Promise<RehypePlugin> | null = null;
 let loadedKatexPlugin: RehypePlugin | null = null;
