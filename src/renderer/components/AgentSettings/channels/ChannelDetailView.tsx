@@ -12,6 +12,7 @@ import dingtalkIcon from '../../ImSettings/assets/dingtalk.svg';
 import { track } from '@/analytics';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { isTauriEnvironment } from '@/utils/browserMock';
+import { startVisibleInterval } from '@/utils/visibleInterval';
 import { listenWithCleanup } from '@/utils/tauriListen';
 import { useToast } from '@/components/Toast';
 import { useConfig } from '@/hooks/useConfig';
@@ -364,9 +365,10 @@ export default function ChannelDetailView({
             }
         };
 
-        fetchStatus();
-        const interval = setInterval(fetchStatus, 5000);
-        return () => clearInterval(interval);
+        void fetchStatus();
+        // Hidden window: status is only rendered in this view, so skip the
+        // cmd_agent_channel_status IPC every 5s and catch up on visibility.
+        return startVisibleInterval(() => { void fetchStatus(); }, 5000);
     }, [channelId, agent.id]); // eslint-disable-line react-hooks/exhaustive-deps -- agent.channels excluded to prevent poll resets on every config change; channelRef tracks latest
 
     // Listen for user-bound events

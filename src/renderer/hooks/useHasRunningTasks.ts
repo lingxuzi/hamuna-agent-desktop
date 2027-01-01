@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 
 import { getBackgroundSessions } from '@/api/cronTaskClient';
 import { getUserSchedulerLifecycleSnapshot } from '@/api/tauriClient';
+import { startVisibleInterval } from '@/utils/visibleInterval';
 
 export const RUNNING_TASK_POLL_MS = 2000;
 
@@ -32,10 +33,12 @@ export function useHasRunningTasks(enabled: boolean): boolean {
     };
 
     void check();
-    const timer = setInterval(() => { void check(); }, RUNNING_TASK_POLL_MS);
+    // Hidden window: the result only feeds visible UI (force-update modal), so
+    // skip the two IPC reads per tick and catch up on visibility.
+    const stop = startVisibleInterval(() => { void check(); }, RUNNING_TASK_POLL_MS);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      stop();
     };
   }, [enabled]);
 
