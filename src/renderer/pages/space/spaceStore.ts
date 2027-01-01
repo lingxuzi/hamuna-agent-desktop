@@ -68,6 +68,7 @@ import {
   buildIssueQueryKey,
   compareRegisteredAgentAvailability,
 } from "./spaceHelpers";
+import { BoundedMap } from '../../../shared/boundedMap';
 import {
   nowForSpaceMetric,
   recordSpaceMetric,
@@ -413,7 +414,12 @@ let bootPromise: Promise<void> | null = null;
 let activeSpacePersistenceQueue: Promise<void> = Promise.resolve();
 let activeSpacePersistenceBinding: string | null = null;
 let seq = 0;
-const latestSeqByKey = new Map<string, number>();
+// Request-generation map. Keys include dynamic per-query / per-page entries
+// (`issues:<params>`, `issues-more:<params>:<cursor>`), so scrolling through
+// many lists or changing filters accumulates keys; only a space switch or
+// invalidatePendingRequests clears them. FIFO cap: the oldest keys belong to
+// finished requests whose generation check is no longer needed.
+const latestSeqByKey = new BoundedMap<string, number>(512);
 const inFlightRequests = new Map<string, Promise<void>>();
 
 function errMessage(error: unknown): string {
