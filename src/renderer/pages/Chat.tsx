@@ -10,7 +10,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
 import { useToast } from '@/components/Toast';
 import Tip from '@/components/Tip';
-import DirectoryPanel, { type DirectoryPanelHandle, type WorkspaceTreePersistedState } from '@/components/DirectoryPanel';
+import type { DirectoryPanelHandle, WorkspaceTreePersistedState } from '@/components/DirectoryPanel';
 import DropZoneOverlay from '@/components/DropZoneOverlay';
 import OverlayBackdrop from '@/components/OverlayBackdrop';
 import MessageList from '@/components/MessageList';
@@ -229,6 +229,7 @@ const LazySessionKnowledgePanel = lazy(() => import('@/components/SessionKnowled
 const LazyWorkspaceConfigPanel = lazy(() => import('@/components/WorkspaceConfigPanel'));
 const LazyCronTaskDetailPanel = lazy(() => import('@/components/CronTaskDetailPanel'));
 const LazyCronTaskSettingsModal = lazy(() => import('@/components/cron/CronTaskSettingsModal'));
+const LazyDirectoryPanel = lazy(() => import('@/components/DirectoryPanel'));
 
 /**
  * 本次 App 运行里已经自动弹过冷启动向导的工作区。
@@ -6037,7 +6038,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
             }
             style={shouldUseWorkspaceOverlay ? undefined : { minWidth: 'var(--sidebar-min-width)' }}
           >
-            <DirectoryPanel
+            <Suspense fallback={null}>
+            <LazyDirectoryPanel
               ref={directoryPanelRef}
               agentDir={agentDir}
               projectIcon={currentProject?.icon}
@@ -6068,6 +6070,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
               terminalAlive={terminalAlive}
               onOpenBrowser={isSplitViewEnabled && !isNarrowLayout ? handleOpenBrowser : undefined}
             />
+            </Suspense>
           </div>
         </>
       )}
