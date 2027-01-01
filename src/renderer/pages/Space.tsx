@@ -145,6 +145,15 @@ export function SpaceQuickActionDialog({
   const [slugEdited, setSlugEdited] = useState(false);
   const [avatarFilePath, setAvatarFilePath] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  // spaceSlugCandidate loads pinyin-pro on demand, so an older request can
+  // resolve after a newer one; only the latest request may set the slug.
+  const slugRequestRef = useRef(0);
+  const suggestSlug = (value: string) => {
+    const seq = ++slugRequestRef.current;
+    void spaceSlugCandidate(value).then((slug) => {
+      if (slugRequestRef.current === seq) setCreateSlug(slug);
+    });
+  };
   useCloseLayer(() => {
     if (busy) return false;
     onClose();
@@ -267,7 +276,7 @@ export function SpaceQuickActionDialog({
                       onClearError();
                       setName(nextName);
                       if (!slugEdited)
-                        setCreateSlug(spaceSlugCandidate(nextName));
+                        suggestSlug(nextName);
                     }}
                     onKeyDown={preventCreateOnEnter}
                     className="mt-1 h-10 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--accent-warm)]"
@@ -280,7 +289,7 @@ export function SpaceQuickActionDialog({
                     onChange={(event) => {
                       onClearError();
                       setSlugEdited(true);
-                      setCreateSlug(spaceSlugCandidate(event.target.value));
+                      suggestSlug(event.target.value);
                     }}
                     onKeyDown={preventCreateOnEnter}
                     aria-invalid={slugError ? true : undefined}
