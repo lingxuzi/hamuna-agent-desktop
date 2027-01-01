@@ -23,14 +23,12 @@ import AgentStatusPanel from '@/components/agent-status/AgentStatusPanel';
 import ContextUsageIndicator from '@/components/ContextUsageIndicator';
 import ChatBootOverlay from '@/components/ChatBootOverlay';
 import QueryNavigator from '@/components/chat/QueryNavigator';
-import ChatSearchPanel from '@/components/ChatSearchPanel';
-import SessionKnowledgePanel from '@/components/SessionKnowledgePanel';
 import { useChatSearch, isHighlightApiSupported } from '@/hooks/useChatSearch';
 import SelectionCommentMenu from '@/components/SelectionCommentMenu';
 import TerminalReasonBanner from '@/components/TerminalReasonBanner';
 import RuntimeDiagnosticsBanner from '@/components/RuntimeDiagnosticsBanner';
 import { TabUnifiedLogsPanel } from '@/components/UnifiedLogsPanel';
-import WorkspaceConfigPanel, { type Tab as WorkspaceTab } from '@/components/WorkspaceConfigPanel';
+import type { Tab as WorkspaceTab } from '@/components/WorkspaceConfigPanel';
 import CronTaskSettingsModal, {
   GOAL_SLASH_PRESET,
   type CronInitialConfig,
@@ -76,7 +74,6 @@ import type { SessionGoal } from '@/types/sessionGoal';
 import { isTerminalGoalStatus } from '@/types/sessionGoal';
 import { formatCronScheduleDescription } from '@/utils/cronTaskI18n';
 import CronTaskCard from '@/components/scheduled-tasks/CronTaskCard';
-import CronTaskDetailPanel from '@/components/CronTaskDetailPanel';
 import { projectTaskExecutionOverrides } from '@/utils/taskProviderProjection';
 import { isTauriEnvironment } from '@/utils/browserMock';
 import { listenWithCleanup } from '@/utils/tauriListen';
@@ -227,6 +224,14 @@ const FilePreviewModal = lazy(() => import('@/components/FilePreviewModal'));
 const LazyTerminalPanel = lazy(() => import('@/components/TerminalPanel').then(m => ({ default: m.TerminalPanel })));
 // Lazy load BrowserPanel for embedded browser
 const LazyOpsPanel = lazy(() => import('@/components/ops/OpsPanel'));
+// Rarely-opened panels: lazy-loading keeps their transitive deps (d3 for the
+// knowledge graph, the agent-settings/cron trees) out of the Chat chunk that
+// every startup parses and evaluates. All four are already mounted only while
+// open, so nothing changes until the user asks for them.
+const LazyChatSearchPanel = lazy(() => import('@/components/ChatSearchPanel'));
+const LazySessionKnowledgePanel = lazy(() => import('@/components/SessionKnowledgePanel'));
+const LazyWorkspaceConfigPanel = lazy(() => import('@/components/WorkspaceConfigPanel'));
+const LazyCronTaskDetailPanel = lazy(() => import('@/components/CronTaskDetailPanel'));
 
 /**
  * 本次 App 运行里已经自动弹过冷启动向导的工作区。
@@ -5654,11 +5659,15 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
         >
           {/* In-page text finder — Cmd/Ctrl+F */}
           {chatSearchOpen && (
-            <ChatSearchPanel controller={chatSearch} onClose={closeChatSearch} />
+            <Suspense fallback={null}>
+              <LazyChatSearchPanel controller={chatSearch} onClose={closeChatSearch} />
+            </Suspense>
           )}
           {/* Session knowledge dashboard — per-conversation concept graph */}
           {knowledgePanelOpen && (
-            <SessionKnowledgePanel onClose={closeKnowledgePanel} onLocateMessage={handleNavigateToQuery} />
+            <Suspense fallback={null}>
+              <LazySessionKnowledgePanel onClose={closeKnowledgePanel} onLocateMessage={handleNavigateToQuery} />
+            </Suspense>
           )}
           {/* Operations ledger — reads `ops/state.json` through Rust invoke.
               Floats over the chat (like the knowledge dashboard) instead of
@@ -6288,7 +6297,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
       {/* Workspace Config Panel */}
       {showWorkspaceConfig && (
-        <WorkspaceConfigPanel
+        <Suspense fallback={null}>
+          <LazyWorkspaceConfigPanel
           agentDir={agentDir}
           onClose={() => {
             setShowWorkspaceConfig(false);
@@ -6302,7 +6312,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
           initialTab={workspaceConfigInitialTab}
           initialSelect={workspaceConfigInitialSelect}
           onRequestInit={handleRequestInitFromSettings}
-        />
+          />
+        </Suspense>
       )}
 
       {/* Cross-Runtime Session Confirm Dialog */}
@@ -6513,7 +6524,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
       {/* Cron task detail panel */}
       {cronDetailTask && (
-        <CronTaskDetailPanel
+        <Suspense fallback={null}>
+          <LazyCronTaskDetailPanel
           task={cronDetailTask}
           onClose={() => setCronDetailTask(null)}
           onDelete={async (taskId) => {
@@ -6538,7 +6550,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
             toastRef.current?.success(t('shell.toasts.taskStopped'));
           }}
           onOpenSession={(id) => handleSelectSession(id, 'task_run_history')}
-        />
+          />
+        </Suspense>
       )}
     </div>
   );
