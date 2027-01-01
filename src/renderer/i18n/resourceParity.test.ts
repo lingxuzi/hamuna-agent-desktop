@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { VISIBLE_APP_SHORTCUTS } from '../utils/appShortcuts';
-import { resources } from './index';
+import { zhCNResources } from './index';
+import { enUSResources } from './locales/en-US';
+
+// Both bundles are compared here; in the app en-US is lazy-loaded (see
+// i18n/index.ts), so this test reaches into the chunk module directly.
+const resources = { 'zh-CN': zhCNResources, 'en-US': enUSResources } as const;
 
 function flattenResource(value: unknown, prefix = ''): Record<string, string> {
   if (typeof value === 'string') return { [prefix]: value };

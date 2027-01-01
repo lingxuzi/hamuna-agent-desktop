@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { resources } from '@/i18n';
+import { zhCNResources } from '@/i18n';
+import { enUSResources } from '@/i18n/locales/en-US';
 import {
   APP_SHORTCUTS,
   VISIBLE_APP_SHORTCUTS,
@@ -193,8 +194,8 @@ describe('dispatchAppShortcut', () => {
 
 describe('reference table metadata', () => {
   it('reload-block is hidden; all visible shortcuts have a key label on both platforms', () => {
-    const enItems = resources['en-US'].settings.shortcuts.app.items as Record<string, string>;
-    const zhItems = resources['zh-CN'].settings.shortcuts.app.items as Record<string, string>;
+    const enItems = enUSResources.settings.shortcuts.app.items as Record<string, string>;
+    const zhItems = zhCNResources.settings.shortcuts.app.items as Record<string, string>;
     expect(VISIBLE_APP_SHORTCUTS.some((s) => s.id === 'block-reload')).toBe(false);
     expect(VISIBLE_APP_SHORTCUTS.length).toBe(APP_SHORTCUTS.length - 1);
     for (const s of VISIBLE_APP_SHORTCUTS) {

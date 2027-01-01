@@ -4,7 +4,7 @@ import { useConfig } from '@/hooks/useConfig';
 import { isTauriEnvironment } from '@/utils/browserMock';
 import { listenWithCleanup } from '@/utils/tauriListen';
 import { isSupportedLocale, resolveEffectiveLocale, type SupportedLocale, type UiLanguage } from '../../shared/i18n';
-import { getBrowserSystemLocale, i18n } from './index';
+import { ensureLocaleResources, getBrowserSystemLocale, i18n } from './index';
 
 interface UiLanguageStatePayload {
   uiLanguage: UiLanguage;
@@ -56,9 +56,12 @@ export function I18nLanguageSync() {
 
   useEffect(() => {
     applyDocumentLocale(locale);
-    if (i18n.language !== locale) {
-      void i18n.changeLanguage(locale);
-    }
+    if (i18n.language === locale) return;
+    let cancelled = false;
+    void ensureLocaleResources(locale).then(() => {
+      if (!cancelled && i18n.language !== locale) void i18n.changeLanguage(locale);
+    });
+    return () => { cancelled = true; };
   }, [locale]);
 
   return null;

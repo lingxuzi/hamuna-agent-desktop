@@ -4,25 +4,25 @@ import { CONFIG_CHANGED_EVENT, loadAppConfig } from '@/config/services/appConfig
 import { isTauriEnvironment } from '@/utils/browserMock';
 import { listenWithCleanup } from '@/utils/tauriListen';
 import { isSupportedLocale, resolveEffectiveLocale, type SupportedLocale, type UiLanguage } from '../../shared/i18n';
-import { getBrowserSystemLocale, i18n } from './index';
+import { ensureLocaleResources, getBrowserSystemLocale, i18n } from './index';
 
 interface UiLanguageChangedPayload {
   uiLanguage: UiLanguage;
   locale: SupportedLocale;
 }
 
-function applyLocale(locale: SupportedLocale): void {
+async function applyLocale(locale: SupportedLocale): Promise<void> {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = locale;
   }
-  if (i18n.language !== locale) {
-    void i18n.changeLanguage(locale);
-  }
+  if (i18n.language === locale) return;
+  await ensureLocaleResources(locale);
+  if (i18n.language !== locale) await i18n.changeLanguage(locale);
 }
 
 async function refreshFromDisk(): Promise<void> {
   const config = await loadAppConfig();
-  applyLocale(resolveEffectiveLocale(config.uiLanguage, getBrowserSystemLocale()));
+  await applyLocale(resolveEffectiveLocale(config.uiLanguage, getBrowserSystemLocale()));
 }
 
 async function refreshFromNative(): Promise<void> {
@@ -33,7 +33,7 @@ async function refreshFromNative(): Promise<void> {
   const { invoke } = await import('@tauri-apps/api/core');
   const payload = await invoke<UiLanguageChangedPayload>('cmd_get_ui_language_state');
   if (isSupportedLocale(payload.locale)) {
-    applyLocale(payload.locale);
+    await applyLocale(payload.locale);
   }
 }
 
@@ -45,7 +45,7 @@ export function FloatingI18nBootstrap({ children }: { children: ReactNode }) {
     const ac = new AbortController();
 
     void listenWithCleanup<UiLanguageChangedPayload>('ui-language-changed', event => {
-      applyLocale(event.payload.locale);
+      void applyLocale(event.payload.locale);
     }, ac.signal);
 
     const handleConfigChanged = () => {
