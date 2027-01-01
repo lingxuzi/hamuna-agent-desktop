@@ -1,26 +1,38 @@
+import { Suspense, lazy, type ReactNode } from 'react';
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ToolUseSimple } from '@/types/chat';
 
-import BashOutputTool from './tools/BashOutputTool';
 import BashTool from './tools/BashTool';
 import { CollapsibleTool } from './tools/CollapsibleTool';
 import EditTool from './tools/EditTool';
-import EdgeTtsTool from './tools/EdgeTtsTool';
-import GeminiImageTool from './tools/GeminiImageTool';
 import GlobTool from './tools/GlobTool';
 import GrepTool from './tools/GrepTool';
-import KillShellTool from './tools/KillShellTool';
-import NotebookEditTool from './tools/NotebookEditTool';
 import ReadTool from './tools/ReadTool';
-import SkillTool from './tools/SkillTool';
-import TaskTool from './tools/TaskTool';
 import TodoWriteTool from './tools/TodoWriteTool';
 import TaskTodoTool from './tools/TaskTodoTool';
-import WebFetchTool from './tools/WebFetchTool';
-import WebSearchTool from './tools/WebSearchTool';
 import WriteTool from './tools/WriteTool';
-import CronTaskCard from './scheduled-tasks/CronTaskCard';
+
+// Common file/shell/todo tools stay in the Chat chunk because they render on
+// almost every turn. The rest — subagent traces, notebooks, skills, web
+// search, media generation, cron cards — appear rarely, yet their code was
+// shipped in the Chat chunk for every conversation. Lazy-load each behind a
+// null fallback so a rare tool costs one small chunk fetch the first time it
+// renders instead of permanent parse weight on chat open.
+const BashOutputTool = lazy(() => import('./tools/BashOutputTool'));
+const KillShellTool = lazy(() => import('./tools/KillShellTool'));
+const NotebookEditTool = lazy(() => import('./tools/NotebookEditTool'));
+const SkillTool = lazy(() => import('./tools/SkillTool'));
+const TaskTool = lazy(() => import('./tools/TaskTool'));
+const WebFetchTool = lazy(() => import('./tools/WebFetchTool'));
+const WebSearchTool = lazy(() => import('./tools/WebSearchTool'));
+const GeminiImageTool = lazy(() => import('./tools/GeminiImageTool'));
+const EdgeTtsTool = lazy(() => import('./tools/EdgeTtsTool'));
+const CronTaskCard = lazy(() => import('./scheduled-tasks/CronTaskCard'));
+
+function LazyTool({ children }: { children: ReactNode }) {
+  return <Suspense fallback={null}>{children}</Suspense>;
+}
 
 
 /** Parse cron tool result JSON, returning structured data for card rendering or null on failure */
@@ -87,9 +99,9 @@ function renderToolBody(tool: ToolUseSimple): React.JSX.Element {
     case 'Bash':
       return <BashTool tool={tool} />;
     case 'BashOutput':
-      return <BashOutputTool tool={tool} />;
+      return <LazyTool><BashOutputTool tool={tool} /></LazyTool>;
     case 'KillShell':
-      return <KillShellTool tool={tool} />;
+      return <LazyTool><KillShellTool tool={tool} /></LazyTool>;
     case 'Read':
       return <ReadTool tool={tool} />;
     case 'Write':
@@ -101,13 +113,13 @@ function renderToolBody(tool: ToolUseSimple): React.JSX.Element {
     case 'Grep':
       return <GrepTool tool={tool} />;
     case 'Skill':
-      return <SkillTool tool={tool} />;
+      return <LazyTool><SkillTool tool={tool} /></LazyTool>;
     // PRD 0.2.27 — Codex 'CollabAgent' spawn card renders as a sub-agent
     // container (same expandable nested-trace UI as builtin Task / Agent).
     case 'Task':
     case 'Agent':
     case 'CollabAgent':
-      return <TaskTool tool={tool} />;
+      return <LazyTool><TaskTool tool={tool} /></LazyTool>;
     case 'TodoWrite':
       return <TodoWriteTool tool={tool} />;
     // SDK 0.3.142+ incremental Task tools (replaced TodoWrite). NOTE: distinct from
@@ -118,19 +130,19 @@ function renderToolBody(tool: ToolUseSimple): React.JSX.Element {
     case 'TaskList':
       return <TaskTodoTool tool={tool} />;
     case 'WebFetch':
-      return <WebFetchTool tool={tool} />;
+      return <LazyTool><WebFetchTool tool={tool} /></LazyTool>;
     case 'WebSearch':
-      return <WebSearchTool tool={tool} />;
+      return <LazyTool><WebSearchTool tool={tool} /></LazyTool>;
     case 'NotebookEdit':
-      return <NotebookEditTool tool={tool} />;
+      return <LazyTool><NotebookEditTool tool={tool} /></LazyTool>;
     default: {
       // Route gemini-image MCP tools to custom component
       if (tool.name.startsWith('mcp__gemini-image__')) {
-        return <GeminiImageTool tool={tool} />;
+        return <LazyTool><GeminiImageTool tool={tool} /></LazyTool>;
       }
       // Route edge-tts MCP tools to custom component
       if (tool.name.startsWith('mcp__edge-tts__')) {
-        return <EdgeTtsTool tool={tool} />;
+        return <LazyTool><EdgeTtsTool tool={tool} /></LazyTool>;
       }
       // Route cron tool results to task card
       if (
@@ -140,12 +152,14 @@ function renderToolBody(tool: ToolUseSimple): React.JSX.Element {
         const cronResult = parseCronResult(tool.result);
         if (cronResult) {
           return (
-            <CronTaskCard
-              taskId={cronResult.taskId}
-              name={cronResult.name}
-              scheduleDesc={cronResult.scheduleDesc}
-              nextExecutionAt={cronResult.nextExecutionAt}
-            />
+            <LazyTool>
+              <CronTaskCard
+                taskId={cronResult.taskId}
+                name={cronResult.name}
+                scheduleDesc={cronResult.scheduleDesc}
+                nextExecutionAt={cronResult.nextExecutionAt}
+              />
+            </LazyTool>
           );
         }
       }
