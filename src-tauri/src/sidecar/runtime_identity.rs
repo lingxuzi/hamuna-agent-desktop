@@ -201,15 +201,26 @@ pub(super) fn resolve_session_runtime_identity_full_from_json(
 ///
 /// Returns false (drop the tab) on any miss: deleted session, moved/deleted
 /// workspace, or unreadable index.
+///
+/// Async + spawn_blocking: `validate_workspace_root` canonicalizes on disk and
+/// the index read parses the whole sessions.json (multi-MB with history). Both
+/// ran on the main thread before — a sync command here freezes the WKWebView
+/// for the whole read/parse on every restored-tab click.
 #[tauri::command]
 #[allow(non_snake_case)]
-pub fn cmd_can_restore_session(sessionId: String, agentDir: String) -> bool {
+pub async fn cmd_can_restore_session(sessionId: String, agentDir: String) -> bool {
+    tauri::async_runtime::spawn_blocking(move || can_restore_session(&sessionId, &agentDir))
+        .await
+        .unwrap_or(false)
+}
+
+fn can_restore_session(session_id: &str, agent_dir: &str) -> bool {
     // Validate the workspace through the project's canonical chokepoint
     // (system blacklist + must be an existing directory), same as every other
     // workspace command — NOT a bare `is_dir()`, which would accept relative /
     // credential / system paths. Catches moved/deleted workspaces that would
     // otherwise become a cold-start sidecar-spawn failure on click.
-    if crate::workspace_files::path_safety::validate_workspace_root(&agentDir).is_err() {
+    if crate::workspace_files::path_safety::validate_workspace_root(agent_dir).is_err() {
         return false;
     }
     let Some(sessions_path) = dirs::home_dir().map(|h| h.join(".hamuna").join("sessions.json"))
@@ -219,21 +230,25 @@ pub fn cmd_can_restore_session(sessionId: String, agentDir: String) -> bool {
     let Ok(content) = std::fs::read_to_string(&sessions_path) else {
         return false;
     };
-    let Ok(sessions) = serde_json::from_str::<serde_json::Value>(strip_bom(&content)) else {
+    session_belongs_to_workspace(session_id, agent_dir, &content)
+}
+
+/// The session must exist AND belong to this workspace. Cross-checking agentDir
+/// prevents a corrupted/stale localStorage entry from restoring session A under
+/// workspace B (which would apply the wrong workspace / MCP / model config to
+/// an existing conversation). Both agentDir values originate from the same
+/// launch path (persisted tab vs session metadata), so a raw string compare is
+/// correct.
+fn session_belongs_to_workspace(session_id: &str, agent_dir: &str, content: &str) -> bool {
+    let Ok(sessions) = serde_json::from_str::<serde_json::Value>(strip_bom(content)) else {
         return false;
     };
     let Some(arr) = sessions.as_array() else {
         return false;
     };
-    // The session must exist AND belong to this workspace. Cross-checking
-    // agentDir prevents a corrupted/stale localStorage entry from restoring
-    // session A under workspace B (which would apply the wrong workspace / MCP /
-    // model config to an existing conversation). Both agentDir values originate
-    // from the same launch path (persisted tab vs session metadata), so a raw
-    // string compare is correct.
     arr.iter().any(|s| {
-        s.get("id").and_then(|v| v.as_str()) == Some(&sessionId)
-            && s.get("agentDir").and_then(|v| v.as_str()) == Some(&agentDir)
+        s.get("id").and_then(|v| v.as_str()) == Some(session_id)
+            && s.get("agentDir").and_then(|v| v.as_str()) == Some(agent_dir)
     })
 }
 
@@ -381,5 +396,20 @@ mod tests {
             r"/tmp/a\b",
             std::path::Path::new("/tmp/a/b")
         ));
+    }
+
+    #[test]
+    fn restore_validation_requires_matching_session_and_workspace() {
+        let index = r#"[{"id":"s1","agentDir":"/ws/a"},{"id":"s2","agentDir":"/ws/b"}]"#;
+        assert!(session_belongs_to_workspace("s1", "/ws/a", index));
+        // Session exists but belongs to a different workspace → drop the tab.
+        assert!(!session_belongs_to_workspace("s1", "/ws/b", index));
+        assert!(!session_belongs_to_workspace("missing", "/ws/a", index));
+        // BOM-prefixed index is accepted like every other sessions.json reader.
+        let with_bom = format!("\u{feff}{index}");
+        assert!(session_belongs_to_workspace("s2", "/ws/b", &with_bom));
+        // Corrupt / non-array index fails closed.
+        assert!(!session_belongs_to_workspace("s1", "/ws/a", "{not json"));
+        assert!(!session_belongs_to_workspace("s1", "/ws/a", "{}"));
     }
 }
