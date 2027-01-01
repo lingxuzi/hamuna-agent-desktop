@@ -1948,9 +1948,14 @@ export default function TabProvider({
                 pendingTextRef.current += chunk;
                 // Re-arm the tail-fade if a prior text block was closed (text→tool→text):
                 // a real model delta just arrived, so the trailing text is streaming again.
-                // Only flips on the false→true edge (no churn mid-stream); never set in the
-                // reveal loop, so a post-stop drain won't re-activate it.
-                setStreamingMessage(prev => (prev && !prev.streamingTextActive ? { ...prev, streamingTextActive: true } : prev));
+                // Only flips on the false→true edge; never set in the reveal loop, so a
+                // post-stop drain won't re-activate it. The ref check is a real edge gate:
+                // without it every delta still enqueues a state update whose updater returns
+                // `prev`, which React handles by re-rendering TabProvider once before
+                // bailing out — ~50 wasted renders/s at model streaming cadence.
+                if (streamingMessageRef.current && !streamingMessageRef.current.streamingTextActive) {
+                    setStreamingMessage(prev => (prev && !prev.streamingTextActive ? { ...prev, streamingTextActive: true } : prev));
+                }
                 startRevealLoop();
                 break;
             }
