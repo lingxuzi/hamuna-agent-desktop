@@ -76,6 +76,22 @@ describe('unifiedLogStore', () => {
     expect(snapshotUnifiedLogs()[0].tabId).toBe('tab-a');
   });
 
+  it('同一轮事件循环里的多次追加只通知一次', async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeUnifiedLogs(listener);
+
+    appendUnifiedLog(entry('a'));
+    appendUnifiedLog(entry('b'));
+    appendUnifiedLog(entry('c'));
+
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(1);
+    // 通知合并了，但三条数据都在。
+    expect(snapshotUnifiedLogs().map((e) => e.message)).toEqual(['a', 'b', 'c']);
+
+    unsubscribe();
+  });
+
   it('退订后不再收到通知', async () => {
     const listener = vi.fn();
     subscribeUnifiedLogs(listener)();

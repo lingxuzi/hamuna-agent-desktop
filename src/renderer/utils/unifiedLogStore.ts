@@ -36,14 +36,23 @@ const listeners = new Set<UnifiedLogListener>();
  */
 export function appendUnifiedLog(entry: LogEntry, tabId?: string): void {
     const stamped: LogEntry = entry.tabId || !tabId ? entry : { ...entry, tabId };
-    entries = entries.length >= MAX_ENTRIES
-        ? [...entries.slice(-(MAX_ENTRIES - 1)), stamped]
-        : [...entries, stamped];
+    // 原地追加 + 超额时整批裁剪：每次 append 都整份拷贝数组在日志突发时是 O(n²)。
+    entries.push(stamped);
+    if (entries.length > MAX_ENTRIES) {
+        entries.splice(0, entries.length - MAX_ENTRIES);
+    }
     notifyAll();
 }
 
+let notifyScheduled = false;
+
+// 合并同一轮事件循环里的多次通知成一个微任务：一次 console 突发只让订阅者
+// 重渲染一次，而不是一条日志一次。
 function notifyAll(): void {
+    if (notifyScheduled) return;
+    notifyScheduled = true;
     queueMicrotask(() => {
+        notifyScheduled = false;
         for (const listener of listeners) {
             try {
                 listener();
