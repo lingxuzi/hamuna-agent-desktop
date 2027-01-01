@@ -8,7 +8,7 @@ import SessionStatsModal from '@/components/SessionStatsModal';
 import { useToast } from '@/components/Toast';
 import AddWorkspaceMenu from '@/components/launcher/AddWorkspaceMenu';
 import { LauncherHistoryRow } from '@/components/launcher/LauncherHistoryRow';
-import TemplateLibraryDialog from '@/components/launcher/TemplateLibraryDialog';
+const TemplateLibraryDialog = lazy(() => import('@/components/launcher/TemplateLibraryDialog'));
 import { sortLauncherProjects } from '@/components/launcher/workspaceSort';
 import type { SessionMetadata } from '@/api/sessionClient';
 import {
@@ -281,11 +281,13 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
       {pathDialogProps && <PathInputDialog {...pathDialogProps} />}
 
       {showTemplates && (
-        <TemplateLibraryDialog
-          onCreateWorkspace={createFromTemplate}
-          onClose={() => setShowTemplates(false)}
-          existingWorkspacePaths={projects.filter(p => !p.internal).map(p => p.path)}
-        />
+        <Suspense fallback={null}>
+          <TemplateLibraryDialog
+            onCreateWorkspace={createFromTemplate}
+            onClose={() => setShowTemplates(false)}
+            existingWorkspacePaths={projects.filter(p => !p.internal).map(p => p.path)}
+          />
+        </Suspense>
       )}
 
       {pendingRemove && (

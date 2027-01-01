@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { spaceGetCapability, type SpaceBuildCapability } from '@/api/spaceCloud';
+import type { SpaceBuildCapability } from '@/api/spaceCloud';
 import { isTauriEnvironment } from '@/utils/browserMock';
 
 export interface SpaceBuildCapabilityState extends SpaceBuildCapability {
@@ -39,7 +39,11 @@ export function useSpaceBuildCapability(spaceEnvironment?: string | null): Space
       };
     }
 
-    spaceGetCapability()
+    // Dynamic import keeps the 1,600-line Space API module out of the eager
+    // App chunk; only the capability probe runs at startup, the rest of the
+    // module is consumed by the lazy Space page.
+    import('@/api/spaceCloud')
+      .then(({ spaceGetCapability }) => spaceGetCapability())
       .then((next) => {
         if (!cancelled) {
           setCapability({

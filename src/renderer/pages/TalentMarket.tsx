@@ -18,14 +18,14 @@
  * - 「档案」= 本页抽屉（只读展示该 Agent 的配置与方向）
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Sparkles, X } from 'lucide-react';
 
 import { useConfig } from '@/hooks/useConfig';
 import { readOpsState } from '@/components/ops/useOpsState';
 import PathInputDialog from '@/components/PathInputDialog';
-import TemplateLibraryDialog from '@/components/launcher/TemplateLibraryDialog';
+const TemplateLibraryDialog = lazy(() => import('@/components/launcher/TemplateLibraryDialog'));
 import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
 import { useAddWorkspace } from '@/hooks/useAddWorkspace';
 import { getAllCronTasks, getCronRuns } from '@/api/cronTaskClient';
@@ -683,12 +683,14 @@ export default function TalentMarket({ onLaunchProject, isStarting, startError, 
             {/* 「新建成员」= 从内置模板建一个工作区 + Agent（侧栏的「+」用的是同一条路）。
                 原来这里跳设置页的 Agent 区块 —— 那是去改已有成员，不是新建。 */}
             {showTemplates && (
-                <TemplateLibraryDialog
-                    onCreateWorkspace={createFromTemplate}
-                    onClose={() => setShowTemplates(false)}
-                    initialTemplateId={initialTemplateId}
-                    existingWorkspacePaths={projects.filter(p => !p.internal).map(p => p.path)}
-                />
+                <Suspense fallback={null}>
+                    <TemplateLibraryDialog
+                        onCreateWorkspace={createFromTemplate}
+                        onClose={() => setShowTemplates(false)}
+                        initialTemplateId={initialTemplateId}
+                        existingWorkspacePaths={projects.filter(p => !p.internal).map(p => p.path)}
+                    />
+                </Suspense>
             )}
             {pathDialogProps && <PathInputDialog {...pathDialogProps} />}
         </div>
