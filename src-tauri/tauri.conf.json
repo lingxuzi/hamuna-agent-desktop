@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "HamunaAgent",
-  "version": "1.0.277",
+  "version": "1.0.278",
   "identifier": "com.hamuna.app",
   "build": {
     "frontendDist": "../dist",

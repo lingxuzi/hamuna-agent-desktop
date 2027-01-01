@@ -12889,23 +12889,21 @@ async function startStreamingSession(preWarm = false): Promise<void> {
               if (!streamEvent.delta.text) {
                 console.log('[agent] Skipping empty chunk');
               } else {
-                // Filter out decorative text from third-party APIs before broadcasting
-                const decorativeCheck = checkDecorativeToolText(streamEvent.delta.text);
-                if (!decorativeCheck.filtered) {
+                // appendTextChunk is the single authority for the decorative-text
+                // filter (it logs the reject reason). The caller used to run the
+                // same scan first only to decide whether to call it — two full
+                // marker scans per accepted delta, the hottest path in the turn.
+                // Handler first: appendTextChunk → ensureAssistantMessage() may flush
+                // queueState.pendingMidTurnQueue. Broadcast after so frontend splits before new content.
+                if (appendTextChunk(streamEvent.delta.text)) {
                   emitBuiltinFirstDeltaTrace(streamEvent.delta.text);
-                  // Handler first: appendTextChunk → ensureAssistantMessage() may flush
-                  // queueState.pendingMidTurnQueue. Broadcast after so frontend splits before new content.
-                  if (appendTextChunk(streamEvent.delta.text)) {
-                    broadcast('chat:message-chunk', streamEvent.delta.text);
-                    markCurrentTurnHasOutput();
-                    // IM stream: forward non-subagent text delta to event bus (Pattern B)
-                    emitImEvent('delta', streamEvent.delta.text);
-                    // PRD 0.2.14 — accumulate per-block text for desktop→IM mirror
-                    // (no-op when current turn isn't desktop-driven).
-                    maybeAccumulateMirrorChunk(streamEvent.index, streamEvent.delta.text);
-                  }
-                } else {
-                  console.log(`[agent] Filtered decorative text from stream (${decorativeCheck.reason})`);
+                  broadcast('chat:message-chunk', streamEvent.delta.text);
+                  markCurrentTurnHasOutput();
+                  // IM stream: forward non-subagent text delta to event bus (Pattern B)
+                  emitImEvent('delta', streamEvent.delta.text);
+                  // PRD 0.2.14 — accumulate per-block text for desktop→IM mirror
+                  // (no-op when current turn isn't desktop-driven).
+                  maybeAccumulateMirrorChunk(streamEvent.index, streamEvent.delta.text);
                 }
               }
             }
