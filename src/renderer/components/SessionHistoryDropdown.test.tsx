@@ -1,6 +1,7 @@
 import { createRef } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { VirtuosoMockContext } from 'react-virtuoso';
 
 import type { SessionMetadata } from '@/api/sessionClient';
 import { ToastProvider } from './Toast';
@@ -61,17 +62,21 @@ function renderDropdown(
     const prepareCurrentSessionForDelete = options.prepareCurrentSessionForDelete ?? vi.fn().mockResolvedValue(true);
     render(
         <ToastProvider>
-            <button ref={triggerRef}>历史</button>
-            <SessionHistoryDropdown
-                agentDir="/ws"
-                currentSessionId={options.currentSessionId ?? null}
-                onSelectSession={vi.fn()}
-                onOpenInNewTab={onOpenInNewTab}
-                prepareCurrentSessionForDelete={prepareCurrentSessionForDelete}
-                isOpen
-                onClose={onClose}
-                triggerRef={triggerRef}
-            />
+            {/* The list is virtualized with Virtuoso; jsdom has no layout, so
+                the mock context tells it a 400px viewport is available. */}
+            <VirtuosoMockContext.Provider value={{ viewportHeight: 400, itemHeight: 40 }}>
+                <button ref={triggerRef}>历史</button>
+                <SessionHistoryDropdown
+                    agentDir="/ws"
+                    currentSessionId={options.currentSessionId ?? null}
+                    onSelectSession={vi.fn()}
+                    onOpenInNewTab={onOpenInNewTab}
+                    prepareCurrentSessionForDelete={prepareCurrentSessionForDelete}
+                    isOpen
+                    onClose={onClose}
+                    triggerRef={triggerRef}
+                />
+            </VirtuosoMockContext.Provider>
         </ToastProvider>,
     );
     return { onClose, prepareCurrentSessionForDelete };

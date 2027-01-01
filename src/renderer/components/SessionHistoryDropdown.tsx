@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { BarChart2, Clock, Download, Eye, EyeOff, Loader2, MoreHorizontal, SquareArrowOutUpRight, Star, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Virtuoso } from 'react-virtuoso';
 
 import { deleteSession, getSessions, updateSession, type SessionMetadata } from '@/api/sessionClient';
 import { exportSessionAsMarkdown } from '@/utils/sessionExport';
@@ -57,6 +58,142 @@ type FetchState = SessionMetadata[] | null;
 type CronTaskFetchState = CronTask[] | null;
 const EMPTY_SESSION_NOTIFICATION_BADGE_COUNTS = new Map<string, number>();
 const SHOW_AUTOMATION_HISTORY_STORAGE_KEY = 'hamuna.chat.showAutomationHistorySessions';
+/** Stable identity for untagged rows so memoized rows keep shallow-equal props. */
+const EMPTY_SESSION_TAGS: SessionTag[] = [];
+
+interface SessionHistoryRowProps {
+    session: SessionMetadata;
+    isCurrent: boolean;
+    tags: SessionTag[];
+    menuOpen: boolean;
+    unreadNotificationCount: number;
+    /** Undefined when the host has no tab context — hides "open in new tab". */
+    onOpenInNewTab?: (session: SessionMetadata) => void;
+    onSelect: (session: SessionMetadata) => void;
+    onOpenMenu: (e: React.MouseEvent<HTMLButtonElement>, session: SessionMetadata) => void;
+}
+
+/**
+ * One row of the session history list. Memoized and fed payload-based
+ * callbacks so opening/closing a row menu or a favorite toggle does not
+ * re-render every sibling — the list can hold hundreds of sessions.
+ */
+const SessionHistoryRow = memo(function SessionHistoryRow({
+    session,
+    isCurrent,
+    tags,
+    menuOpen,
+    unreadNotificationCount,
+    onOpenInNewTab,
+    onSelect,
+    onOpenMenu,
+}: SessionHistoryRowProps) {
+    const { t } = useTranslation('chat');
+    const stats = session.stats;
+    const displayText = getSessionDisplayText(session);
+    const hasStats = stats && (stats.turnCount > 0 || stats.totalInputTokens > 0);
+    const totalTokens = (stats?.totalInputTokens ?? 0) + (stats?.totalOutputTokens ?? 0);
+
+    return (
+        <div
+            className={`group relative cursor-pointer transition-colors ${isCurrent
+                ? 'bg-[var(--accent)]/10'
+                : menuOpen
+                    ? 'bg-[var(--hover-bg)]'
+                    : 'hover:bg-[var(--hover-bg)]'
+                }`}
+            onClick={() => {
+                if (!isCurrent) onSelect(session);
+            }}
+        >
+            {/* Row body — content extends to right edge in default state.
+             *  Action buttons live in the absolute overlay below so they
+             *  don't reserve layout space when not hovered (用户反馈：
+             *  默认背景的 item 信息应该一致延伸到右边线). */}
+            <div className="flex items-start gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                        {isCurrent && (
+                            <span className="flex-shrink-0 rounded bg-[var(--accent)]/20 px-1.5 py-0.5 text-xs font-medium text-[var(--accent)]">
+                                {t('shell.history.current')}
+                            </span>
+                        )}
+                        {tags.map((tag) => (
+                            <SessionTagBadge
+                                key={tag.type === 'im' ? `im:${tag.platform}` : tag.type}
+                                tag={tag}
+                            />
+                        ))}
+                        <UnreadNotificationIndicator
+                            count={unreadNotificationCount}
+                            label={t('shell.history.unreadNotifications', { count: unreadNotificationCount })}
+                        />
+                        <span className={`truncate text-sm ${isCurrent ? 'font-medium text-[var(--accent)]' : 'text-[var(--ink)]'}`}>
+                            {displayText}
+                        </span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 text-xs text-[var(--ink-muted)]">
+                        <span className="flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {formatTime(session.lastActiveAt, new Date(), currentSupportedLocale())}
+                        </span>
+                        {hasStats && (
+                            <>
+                                <span>·</span>
+                                <span>{t('shell.history.turnCount', { count: stats.turnCount })}</span>
+                                <span>·</span>
+                                <span>{formatTokens(totalTokens)} tokens</span>
+                            </>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* Hover overlay — gradient mask + action toolbar. Only the
+             *  high-frequency "在新 tab 打开" action stays surfaced; the rest
+             *  (收藏 / 导出 / 统计 / 删除) collapse behind the "更多" menu so
+             *  the row toolbar stays calm. The overlay is force-revealed while
+             *  this row's menu is open so its anchor button doesn't vanish. */}
+            <div className={`absolute inset-y-0 right-0 flex items-center transition-opacity ${
+                menuOpen
+                    ? 'pointer-events-auto opacity-100'
+                    : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'
+            }`}>
+                <div className="h-full w-10 bg-gradient-to-r from-[var(--paper-inset-a0)] to-[var(--paper-inset)]" />
+                <div className="flex h-full items-center gap-1 bg-[var(--paper-inset)] pr-3">
+                    {onOpenInNewTab && (
+                        <Tip label={t('shell.history.openInNewTab')} position="bottom">
+                            <button
+                                type="button"
+                                aria-label={t('shell.history.openInNewTab')}
+                                className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+                                onClick={(e) => { e.stopPropagation(); onOpenInNewTab(session); }}
+                            >
+                                <SquareArrowOutUpRight className="h-3.5 w-3.5" />
+                            </button>
+                        </Tip>
+                    )}
+                    <Tip label={t('shell.history.more')} position="bottom" disabled={menuOpen}>
+                        <button
+                            type="button"
+                            aria-label={t('shell.history.moreActions')}
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--paper)] ${
+                                menuOpen
+                                    ? 'bg-[var(--paper)] text-[var(--ink)]'
+                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                            }`}
+                            onClick={(e) => { e.stopPropagation(); onOpenMenu(e, session); }}
+                        >
+                            <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                    </Tip>
+                </div>
+            </div>
+        </div>
+    );
+});
 
 export default function SessionHistoryDropdown({
     agentDir,
@@ -71,7 +208,6 @@ export default function SessionHistoryDropdown({
 }: SessionHistoryDropdownProps) {
     const { t } = useTranslation('chat');
     const toast = useToast();
-    const locale = currentSupportedLocale();
     const [sessions, setSessions] = useState<FetchState>(null);
     const [cronTasks, setCronTasks] = useState<CronTaskFetchState>(null);
     const [statsSession, setStatsSession] = useState<{ id: string; title: string } | null>(null);
@@ -313,11 +449,23 @@ export default function SessionHistoryDropdown({
     // opening in a new tab switches the active tab, and this dropdown lives in
     // the (now background) source tab — its body-portaled Popover would
     // otherwise linger on screen over the freshly-opened tab.
-    const handleOpenInNewTab = (e: React.MouseEvent, session: SessionMetadata) => {
-        e.stopPropagation();
+    // Payload-based callbacks so every memoized row receives stable props:
+    // the row hands its own session in instead of the parent closing over it.
+    const handleOpenInNewTab = useCallback((session: SessionMetadata) => {
         onOpenInNewTab?.(session.id, getSessionDisplayText(session));
         onClose();
-    };
+    }, [onOpenInNewTab, onClose]);
+
+    const handleSelectSession = useCallback((session: SessionMetadata) => {
+        if (session.id === currentSessionId) return;
+        onSelectSession(session.id);
+        onClose();
+    }, [currentSessionId, onSelectSession, onClose]);
+
+    const handleOpenRowMenu = useCallback((e: React.MouseEvent<HTMLButtonElement>, session: SessionMetadata) => {
+        menuAnchorRef.current = e.currentTarget;
+        setMenuSessionId((prev) => (prev === session.id ? null : session.id));
+    }, []);
 
     const handleDeleteClick = (session: SessionMetadata) => {
         setDeleteError(null); // Clear any previous error
@@ -479,8 +627,11 @@ export default function SessionHistoryDropdown({
                     </div>
                 )}
 
-                {/* Session list */}
-                <div className="h-80 overflow-y-auto">
+                {/* Session list — virtualized: history can hold hundreds of
+                 *  sessions and every row carries badges, stats and a hover
+                 *  toolbar. Fixed h-80 container keeps the popover height
+                 *  stable while Virtuoso owns scrolling. */}
+                <div className="h-80">
                     {isLoading ? (
                         <div className="flex h-full items-center justify-center px-4 text-center text-sm text-[var(--ink-muted)]">
                             {t('shell.history.loading')}
@@ -490,126 +641,24 @@ export default function SessionHistoryDropdown({
                             {t('shell.history.empty')}
                         </div>
                     ) : (
-                        sortedSessions.map((session) => {
-                            const isCurrent = session.id === currentSessionId;
-                            const tags = sessionTagsMap.get(session.id) ?? [];
-                            const stats = session.stats;
-                            const displayText = getSessionDisplayText(session);
-                            const hasStats = stats && (stats.turnCount > 0 || stats.totalInputTokens > 0);
-                            const totalTokens = (stats?.totalInputTokens ?? 0) + (stats?.totalOutputTokens ?? 0);
-                            const unreadNotificationCount = sessionNotificationBadgeCounts.get(session.id) ?? 0;
-
-                            // Keep this row's toolbar revealed + highlighted while its
-                            // "更多" menu is open, even after the pointer leaves the row.
-                            const menuOpen = menuSessionId === session.id;
-                            return (
-                                <div
-                                    key={session.id}
-                                    className={`group relative cursor-pointer transition-colors ${isCurrent
-                                        ? 'bg-[var(--accent)]/10'
-                                        : menuOpen
-                                            ? 'bg-[var(--hover-bg)]'
-                                            : 'hover:bg-[var(--hover-bg)]'
-                                        }`}
-                                    onClick={() => {
-                                        if (!isCurrent) {
-                                            onSelectSession(session.id);
-                                            onClose();
-                                        }
-                                    }}
-                                >
-                                    {/* Row body — content extends to right edge in default state.
-                                     *  Action buttons live in the absolute overlay below so they
-                                     *  don't reserve layout space when not hovered (用户反馈：
-                                     *  默认背景的 item 信息应该一致延伸到右边线). */}
-                                    <div className="flex items-start gap-3 px-4 py-3">
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex items-center gap-2">
-                                                {isCurrent && (
-                                                    <span className="flex-shrink-0 rounded bg-[var(--accent)]/20 px-1.5 py-0.5 text-xs font-medium text-[var(--accent)]">
-                                                        {t('shell.history.current')}
-                                                    </span>
-                                                )}
-                                                {tags.map((tag) => (
-                                                    <SessionTagBadge
-                                                        key={tag.type === 'im' ? `im:${tag.platform}` : tag.type}
-                                                        tag={tag}
-                                                    />
-                                                ))}
-                                                <UnreadNotificationIndicator
-                                                    count={unreadNotificationCount}
-                                                    label={t('shell.history.unreadNotifications', { count: unreadNotificationCount })}
-                                                />
-                                                <span className={`truncate text-sm ${isCurrent ? 'font-medium text-[var(--accent)]' : 'text-[var(--ink)]'}`}>
-                                                    {displayText}
-                                                </span>
-                                            </div>
-                                            <div className="mt-1 flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-                                                <span className="flex items-center gap-1">
-                                                    <Clock className="h-3 w-3" />
-                                                    {formatTime(session.lastActiveAt, new Date(), locale)}
-                                                </span>
-                                                {hasStats && (
-                                                    <>
-                                                        <span>·</span>
-                                                        <span>{t('shell.history.turnCount', { count: stats.turnCount })}</span>
-                                                        <span>·</span>
-                                                        <span>{formatTokens(totalTokens)} tokens</span>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Hover overlay — gradient mask + action toolbar. Only the
-                                     *  high-frequency "在新 tab 打开" action stays surfaced; the rest
-                                     *  (收藏 / 导出 / 统计 / 删除) collapse behind the "更多" menu so
-                                     *  the row toolbar stays calm. The overlay is force-revealed while
-                                     *  this row's menu is open so its anchor button doesn't vanish. */}
-                                    <div className={`absolute inset-y-0 right-0 flex items-center transition-opacity ${
-                                        menuOpen
-                                            ? 'pointer-events-auto opacity-100'
-                                            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'
-                                    }`}>
-                                        <div className="h-full w-10 bg-gradient-to-r from-[var(--paper-inset-a0)] to-[var(--paper-inset)]" />
-                                        <div className="flex h-full items-center gap-1 bg-[var(--paper-inset)] pr-3">
-                                            {onOpenInNewTab && (
-                                                <Tip label={t('shell.history.openInNewTab')} position="bottom">
-                                                    <button
-                                                        type="button"
-                                                        aria-label={t('shell.history.openInNewTab')}
-                                                        className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-[var(--paper)] hover:text-[var(--ink)]"
-                                                        onClick={(e) => handleOpenInNewTab(e, session)}
-                                                    >
-                                                        <SquareArrowOutUpRight className="h-3.5 w-3.5" />
-                                                    </button>
-                                                </Tip>
-                                            )}
-                                            <Tip label={t('shell.history.more')} position="bottom" disabled={menuOpen}>
-                                                <button
-                                                    type="button"
-                                                    aria-label={t('shell.history.moreActions')}
-                                                    aria-haspopup="menu"
-                                                    aria-expanded={menuOpen}
-                                                    className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--paper)] ${
-                                                        menuOpen
-                                                            ? 'bg-[var(--paper)] text-[var(--ink)]'
-                                                            : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                                                    }`}
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        menuAnchorRef.current = e.currentTarget;
-                                                        setMenuSessionId((prev) => (prev === session.id ? null : session.id));
-                                                    }}
-                                                >
-                                                    <MoreHorizontal className="h-4 w-4" />
-                                                </button>
-                                            </Tip>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })
+                        <Virtuoso
+                            style={{ height: '100%' }}
+                            data={sortedSessions}
+                            computeItemKey={(_, session) => session.id}
+                            increaseViewportBy={240}
+                            itemContent={(_, session) => (
+                                <SessionHistoryRow
+                                    session={session}
+                                    isCurrent={session.id === currentSessionId}
+                                    tags={sessionTagsMap.get(session.id) ?? EMPTY_SESSION_TAGS}
+                                    menuOpen={menuSessionId === session.id}
+                                    unreadNotificationCount={sessionNotificationBadgeCounts.get(session.id) ?? 0}
+                                    onOpenInNewTab={onOpenInNewTab ? handleOpenInNewTab : undefined}
+                                    onSelect={handleSelectSession}
+                                    onOpenMenu={handleOpenRowMenu}
+                                />
+                            )}
+                        />
                     )}
                 </div>
             </Popover>
