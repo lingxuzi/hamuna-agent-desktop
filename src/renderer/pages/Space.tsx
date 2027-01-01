@@ -933,6 +933,7 @@ export default function Space({ isActive }: { isActive: boolean }) {
   useEffect(() => {
     if (!isActive || spaceData.boot !== "ready") return;
     let cancelled = false;
+    let lastSyncAt = 0;
     const sync = async () => {
       try {
         const events = await actions.syncEvents({
@@ -944,13 +945,25 @@ export default function Space({ isActive }: { isActive: boolean }) {
         if (!cancelled) toast.error(spaceErrorMessage(error));
       }
     };
-    void sync();
-    const handle = window.setInterval(() => {
+    // Nobody can see the result while the window is hidden; skip the cloud
+    // round-trip and catch up once when the window becomes visible again.
+    const syncIfVisible = () => {
+      if (document.visibilityState === "hidden") return;
+      lastSyncAt = Date.now();
       void sync();
-    }, SPACE_EVENTS_SYNC_INTERVAL_MS);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastSyncAt < SPACE_EVENTS_SYNC_INTERVAL_MS) return;
+      syncIfVisible();
+    };
+    syncIfVisible();
+    const handle = window.setInterval(syncIfVisible, SPACE_EVENTS_SYNC_INTERVAL_MS);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       cancelled = true;
       window.clearInterval(handle);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [actions, isActive, revalidateForEvents, spaceData.boot, toast]);
 
