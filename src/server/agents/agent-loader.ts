@@ -214,17 +214,24 @@ const LAYOUT_PRIORITY: Record<AgentLayout, number> = {
 };
 
 /**
- * Build an AgentItem from a markdown file path, or return undefined if the
- * file is not a valid agent (read error, missing name/description frontmatter).
+ * Build an AgentItem and keep the raw markdown content it was derived from,
+ * or return undefined if the file is not a valid agent (read error, missing
+ * name/description frontmatter).
  *
- * Shared by scanAgents (full sweep) and findAgent (short-circuit lookup) so
- * the validation and meta-reading rules live in one place.
+ * Shared by scanAgents / loadEnabledAgents / findAgent so the validation and
+ * meta-reading rules live in one place — and loadEnabledAgents can reuse the
+ * content scan already read instead of reading + parsing every file again.
  */
-function buildAgentItem(
+interface ScannedAgentEntry {
+    item: AgentItem;
+    content: string;
+}
+
+function buildAgentEntry(
     baseDir: string,
     mdPath: string,
     scope: 'user' | 'project',
-): AgentItem | undefined {
+): ScannedAgentEntry | undefined {
     let content: string;
     try {
         content = readFileSync(mdPath, 'utf-8');
@@ -248,15 +255,48 @@ function buildAgentItem(
         : undefined;
 
     return {
-        name: meta?.displayName || name || folderName,
-        description,
-        scope,
-        path: mdPath,
-        folderName,
-        layout,
-        ...(meta ? { meta } : {}),
-        ...(meta?.author === 'claude-code-sync' ? { synced: true } : {}),
+        item: {
+            name: meta?.displayName || name || folderName,
+            description,
+            scope,
+            path: mdPath,
+            folderName,
+            layout,
+            ...(meta ? { meta } : {}),
+            ...(meta?.author === 'claude-code-sync' ? { synced: true } : {}),
+        },
+        content,
     };
+}
+
+function buildAgentItem(
+    baseDir: string,
+    mdPath: string,
+    scope: 'user' | 'project',
+): AgentItem | undefined {
+    return buildAgentEntry(baseDir, mdPath, scope)?.item;
+}
+
+function scanAgentEntries(dir: string, scope: 'user' | 'project'): ScannedAgentEntry[] {
+    if (!dir || !existsSync(dir)) return [];
+
+    // folderName → best entry seen so far (by LAYOUT_PRIORITY)
+    const byFolderName = new Map<string, ScannedAgentEntry>();
+
+    try {
+        for (const mdPath of walkMarkdown(dir)) {
+            const candidate = buildAgentEntry(dir, mdPath, scope);
+            if (!candidate) continue;
+            const existing = byFolderName.get(candidate.item.folderName);
+            if (!existing || LAYOUT_PRIORITY[candidate.item.layout] > LAYOUT_PRIORITY[existing.item.layout]) {
+                byFolderName.set(candidate.item.folderName, candidate);
+            }
+        }
+    } catch (error) {
+        console.warn(`[agent-loader] Error scanning ${scope} agents in ${dir}:`, error);
+    }
+
+    return Array.from(byFolderName.values());
 }
 
 /**
@@ -268,25 +308,7 @@ function buildAgentItem(
  * silently skipped (they're co-located docs, not broken agents).
  */
 export function scanAgents(dir: string, scope: 'user' | 'project'): AgentItem[] {
-    if (!dir || !existsSync(dir)) return [];
-
-    // folderName → best AgentItem seen so far (by LAYOUT_PRIORITY)
-    const byFolderName = new Map<string, AgentItem>();
-
-    try {
-        for (const mdPath of walkMarkdown(dir)) {
-            const candidate = buildAgentItem(dir, mdPath, scope);
-            if (!candidate) continue;
-            const existing = byFolderName.get(candidate.folderName);
-            if (!existing || LAYOUT_PRIORITY[candidate.layout] > LAYOUT_PRIORITY[existing.layout]) {
-                byFolderName.set(candidate.folderName, candidate);
-            }
-        }
-    } catch (error) {
-        console.warn(`[agent-loader] Error scanning ${scope} agents in ${dir}:`, error);
-    }
-
-    return Array.from(byFolderName.values());
+    return scanAgentEntries(dir, scope).map(entry => entry.item);
 }
 
 /**
@@ -348,11 +370,10 @@ export function loadEnabledAgents(
 
     // Scan local agents
     if (projectAgentsDir && existsSync(projectAgentsDir)) {
-        const localAgents = scanAgents(projectAgentsDir, 'project');
-        for (const agent of localAgents) {
+        const localAgents = scanAgentEntries(projectAgentsDir, 'project');
+        for (const { item: agent, content } of localAgents) {
             if (wsConfig.local[agent.folderName]?.enabled === false) continue;
 
-            const content = readFileSync(agent.path, 'utf-8');
             const { frontmatter, body } = parseFullAgentContent(content);
             const agentName = frontmatter.name || agent.folderName;
             result[agentName] = { ...toSdkAgentDefinition(frontmatter, body), scope: 'project', folderName: agent.folderName };
@@ -361,14 +382,13 @@ export function loadEnabledAgents(
 
     // Scan global agents (only add if not already present from local)
     if (userAgentsDir && existsSync(userAgentsDir)) {
-        const globalAgents = scanAgents(userAgentsDir, 'user');
-        for (const agent of globalAgents) {
+        const globalAgents = scanAgentEntries(userAgentsDir, 'user');
+        for (const { item: agent, content } of globalAgents) {
             if (wsConfig.global_refs[agent.folderName]?.enabled === false) continue;
 
             const agentName = agent.name;
             if (result[agentName]) continue;
 
-            const content = readFileSync(agent.path, 'utf-8');
             const { frontmatter, body } = parseFullAgentContent(content);
             const resolvedName = frontmatter.name || agent.folderName;
             if (result[resolvedName]) continue;
