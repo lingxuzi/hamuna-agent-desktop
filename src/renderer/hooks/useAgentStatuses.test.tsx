@@ -92,4 +92,32 @@ describe('useAgentStatuses', () => {
     await waitFor(() => expect(screen.getAllByTestId('name')).toHaveLength(3));
     expect(screen.getAllByTestId('name').every((el) => el.textContent === 'shared')).toBe(true);
   });
+
+  it('skips polls while the window is hidden and catches up when visible again', async () => {
+    let visibility: DocumentVisibilityState = 'visible';
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    });
+    vi.useFakeTimers();
+    try {
+      invokeMock.mockResolvedValue(status('fresh'));
+      render(<Probe />);
+      await vi.waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
+
+      visibility = 'hidden';
+      await vi.advanceTimersByTimeAsync(5000 * 3);
+      expect(invokeMock).toHaveBeenCalledTimes(1);
+
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      });
+    }
+  });
 });

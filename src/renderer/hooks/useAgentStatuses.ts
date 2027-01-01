@@ -59,6 +59,8 @@ let snapshot: AgentStatusSnapshot = { statuses: {}, loading: true };
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let statusListenerAbort: AbortController | null = null;
 let requestSeq = 0;
+let lastFetchAt = 0;
+let refreshDeferredWhileHidden = false;
 
 const listeners = new Set<() => void>();
 
@@ -78,15 +80,41 @@ async function fetchStatuses(): Promise<void> {
   }
 }
 
+function isDocumentHidden(): boolean {
+  return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+}
+
+// cmd_all_agents_status reads and parses ~/.hamuna/config.json from disk every
+// call. While the window is hidden nobody can see the result, so skip the work
+// and catch up once when the window becomes visible again.
+function requestRefresh(): void {
+  if (isDocumentHidden()) {
+    refreshDeferredWhileHidden = true;
+    return;
+  }
+  refreshDeferredWhileHidden = false;
+  lastFetchAt = Date.now();
+  void fetchStatuses();
+}
+
+function onVisibilityChange(): void {
+  if (document.visibilityState !== 'visible') return;
+  if (!refreshDeferredWhileHidden && Date.now() - lastFetchAt < POLL_INTERVAL_MS) return;
+  requestRefresh();
+}
+
 function startPolling(): void {
   if (!isTauriEnvironment()) {
     publish({ statuses: snapshot.statuses, loading: false });
     return;
   }
-  void fetchStatuses();
-  pollTimer = setInterval(() => { void fetchStatuses(); }, POLL_INTERVAL_MS);
+  requestRefresh();
+  pollTimer = setInterval(requestRefresh, POLL_INTERVAL_MS);
   statusListenerAbort = new AbortController();
-  void listenWithCleanup('agent:status-changed', () => { void fetchStatuses(); }, statusListenerAbort.signal);
+  void listenWithCleanup('agent:status-changed', requestRefresh, statusListenerAbort.signal);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
 }
 
 function stopPolling(): void {
@@ -96,6 +124,10 @@ function stopPolling(): void {
   }
   statusListenerAbort?.abort();
   statusListenerAbort = null;
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  }
+  refreshDeferredWhileHidden = false;
   // Invalidate any in-flight fetch: nobody is listening anymore.
   requestSeq++;
 }
@@ -119,7 +151,7 @@ function noopSubscribe(): () => void {
 
 export function useAgentStatuses(enabled = true) {
   const current = useSyncExternalStore(enabled ? subscribe : noopSubscribe, getSnapshot);
-  const refresh = useCallback(() => { void fetchStatuses(); }, []);
+  const refresh = useCallback(() => { requestRefresh(); }, []);
   return {
     statuses: current.statuses,
     loading: enabled ? current.loading : false,
