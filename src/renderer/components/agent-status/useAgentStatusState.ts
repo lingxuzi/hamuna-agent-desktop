@@ -8,6 +8,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
+import { BoundedMap } from '../../../shared/boundedMap';
+
 import type { AgentInput, AgentStatusTodoSnapshot, Message, ToolUseSimple } from '@/types/chat';
 import {
   isBackgroundSubagentTool,
@@ -265,7 +267,9 @@ export function useAgentStatusState(
 
 // 稳定 fallback startedAt：tool.taskStartTime 缺失时，记录首次见到此 toolId 的时间。
 // 之前直接用 `?? Date.now()` 每次 useMemo 重算都会刷新成"现在"，elapsed 始终 0（Codex W4）。
-const firstSeenAtByToolId = new Map<string, number>();
+// Bounded FIFO cache keyed by session + tool id so switching/creating many
+// sessions over a long app lifetime does not grow this module-level map forever.
+const firstSeenAtByToolId = new BoundedMap<string, number>(4096);
 
 function buildSubagentStatus(
   tool: Pick<ToolUseSimple, 'id' | 'name' | 'parsedInput' | 'taskStartTime' | 'taskStats' | 'subagentCalls'>,

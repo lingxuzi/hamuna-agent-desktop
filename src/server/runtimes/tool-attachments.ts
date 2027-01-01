@@ -23,6 +23,7 @@ import path from 'node:path';
 
 import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici';
 
+import { BoundedMap } from '../../shared/boundedMap';
 import { withAbortSignal } from '../utils/cancellation';
 import {
   validateExternalReadPathNode,
@@ -635,7 +636,10 @@ export async function awaitInFlightSaves(): Promise<void> {
 // the sidecar runs replay) before fetching. In practice external-session
 // re-registers during loadSessionForAttach, so the gap window is narrow.
 
-const externalPathRegistry = new Map<string, string>();
+// Bounded FIFO cache: attachment refs are re-registered on session resume, so
+// dropping the oldest entries after a long app lifetime is safe and keeps the
+// process-level registry from growing forever.
+const externalPathRegistry = new BoundedMap<string, string>(4096);
 
 function regKey(sessionId: string, turnId: string, filename: string): string {
   return `${sessionId}/${turnId}/${filename}`;
