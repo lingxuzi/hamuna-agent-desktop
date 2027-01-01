@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, lazy, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Copy, Check, Undo2, RotateCcw, GitBranch, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,8 +7,12 @@ import AttachmentPreviewList from '@/components/AttachmentPreviewList';
 import BlockGroup from '@/components/BlockGroup';
 import Markdown from '@/components/Markdown';
 import { useToastOptional } from '@/components/Toast';
-import WidgetRenderer from '@/components/tools/WidgetRenderer';
-import AnswerPageRenderer from '@/components/tools/AnswerPageRenderer';
+// WidgetRenderer drags in the sandbox HTML template, library source inliner and
+// local-image resolver (~50KB of sources); AnswerPageRenderer drags in the
+// fullscreen portal path. Neither is needed by ordinary chat messages, so both
+// stay out of the Chat chunk until a message actually contains that tag.
+const LazyWidgetRenderer = lazy(() => import('@/components/tools/WidgetRenderer'));
+const LazyAnswerPageRenderer = lazy(() => import('@/components/tools/AnswerPageRenderer'));
 import { parseMessageTags, hasMessageTags } from '@/components/tools/widgetTagParser';
 import { describeWidgetAction, parseWidgetAction, widgetIdFor } from '../../shared/widget-action';
 import Tip from '@/components/Tip';
@@ -296,22 +300,26 @@ function renderWidgetSegments(
     if (seg.type === 'answer-page') {
       return (
         <div key={`a-${si}`} className="w-full px-1">
-          <AnswerPageRenderer path={seg.src} title={seg.title} />
+          <Suspense fallback={null}>
+            <LazyAnswerPageRenderer path={seg.src} title={seg.title} />
+          </Suspense>
         </div>
       );
     }
 
     return (
       <div key={`w-${si}`} className="w-full px-1">
-        <WidgetRenderer
-          widgetCode={seg.code}
-          // Parser incompleteness means "more bytes may arrive" only while the turn is live.
-          isStreaming={isLoading && !seg.isComplete}
-          title={seg.title || 'widget'}
-          widgetId={widgetIdFor(messageId, si)}
-          interactive={interactive}
-          onWidgetAction={onWidgetAction}
-        />
+        <Suspense fallback={null}>
+          <LazyWidgetRenderer
+            widgetCode={seg.code}
+            // Parser incompleteness means "more bytes may arrive" only while the turn is live.
+            isStreaming={isLoading && !seg.isComplete}
+            title={seg.title || 'widget'}
+            widgetId={widgetIdFor(messageId, si)}
+            interactive={interactive}
+            onWidgetAction={onWidgetAction}
+          />
+        </Suspense>
       </div>
     );
   });

@@ -40,29 +40,30 @@ function msg(content: MessageType['content']): MessageType {
 }
 
 describe('Message widget rendering', () => {
-  it('parses widgets from string assistant content', () => {
+  it('parses widgets from string assistant content', async () => {
     render(<Message message={msg(CLOSED_WIDGET)} isLoading={false} />);
 
-    expect(screen.getByTestId('widget')).toHaveTextContent('<svg viewBox="0 0 10 10">');
-    expect(screen.getByTestId('widget')).toHaveAttribute('data-streaming', 'false');
+    const widget = await screen.findByTestId('widget');
+    expect(widget).toHaveTextContent('<svg viewBox="0 0 10 10">');
+    expect(widget).toHaveAttribute('data-streaming', 'false');
   });
 
-  it('finalizes an incomplete widget segment when the assistant turn is no longer loading', () => {
+  it('finalizes an incomplete widget segment when the assistant turn is no longer loading', async () => {
     render(<Message message={msg([{ type: 'text', text: UNCLOSED_WIDGET }])} isLoading={false} />);
 
-    expect(screen.getByTestId('widget')).toHaveAttribute('data-streaming', 'false');
+    expect(await screen.findByTestId('widget')).toHaveAttribute('data-streaming', 'false');
   });
 
-  it('finalizes an incomplete widget from string assistant content when the turn is no longer loading', () => {
+  it('finalizes an incomplete widget from string assistant content when the turn is no longer loading', async () => {
     render(<Message message={msg(UNCLOSED_WIDGET)} isLoading={false} />);
 
-    expect(screen.getByTestId('widget')).toHaveAttribute('data-streaming', 'false');
+    expect(await screen.findByTestId('widget')).toHaveAttribute('data-streaming', 'false');
   });
 
-  it('keeps an incomplete widget segment in preview mode while the assistant turn is loading', () => {
+  it('keeps an incomplete widget segment in preview mode while the assistant turn is loading', async () => {
     render(<Message message={msg([{ type: 'text', text: UNCLOSED_WIDGET }])} isLoading />);
 
-    expect(screen.getByTestId('widget')).toHaveAttribute('data-streaming', 'true');
+    expect(await screen.findByTestId('widget')).toHaveAttribute('data-streaming', 'true');
   });
 });
 
