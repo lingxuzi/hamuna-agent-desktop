@@ -11,6 +11,7 @@
 //     a single oversized draft from eating the whole panel.
 
 import {
+  memo,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -73,7 +74,7 @@ interface Props {
 const VIEW_CLAMP_LINES = 5;
 const EDIT_MAX_HEIGHT_PX = 224; // ~8.75 行 @ text-base 16px × leading-[1.6] = 25.6px/行
 
-export function ThoughtCard({
+function ThoughtCardComponent({
   thought,
   onChanged,
   onDispatch,
@@ -604,4 +605,29 @@ function renderWithTagHighlights(
   });
 }
 
+/**
+ * The panel maps the filtered list with three per-row inline binders
+ * (`onChanged`, `onToggleSelect`, `onEnterSelectMode`) whose identity is new
+ * on every parent render, so a shallow memo would never hit. Each binder only
+ * closes over the row's own thought id plus a stable panel callback
+ * (`handleCardChanged` also closes over `viewMode`, but flipping `viewMode`
+ * reloads the list — the panel renders its loading state, unmounting the rows,
+ * then hands every row a fresh `thought` object). So the comparator checks the
+ * data props and the handler props that are passed by stable reference.
+ * Effect: selecting one row, focusing/blurring the search box, or mutating a
+ * different row no longer re-renders (and re-parses `#tags` for) every card.
+ */
+function areThoughtCardPropsEqual(prev: Props, next: Props): boolean {
+  return (
+    prev.thought === next.thought &&
+    prev.searchQuery === next.searchQuery &&
+    prev.selectMode === next.selectMode &&
+    prev.selected === next.selected &&
+    prev.onDispatch === next.onDispatch &&
+    prev.onDiscuss === next.onDiscuss &&
+    prev.onTagClick === next.onTagClick
+  );
+}
+
+export const ThoughtCard = memo(ThoughtCardComponent, areThoughtCardPropsEqual);
 export default ThoughtCard;
