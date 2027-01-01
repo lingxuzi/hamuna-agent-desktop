@@ -19,7 +19,7 @@ import { Copy, Download, FileText } from 'lucide-react';
 import ContextMenu, { type ContextMenuItem } from '@/components/ContextMenu';
 import { useToastOptional } from '@/components/Toast';
 import { useNotifyRowLayoutChanged } from '@/context/ChatRowLayoutContext';
-import { useTabStateOptional } from '@/context/TabContext';
+import { useTabApiOptional } from '@/context/TabContext';
 import { isTauriEnvironment } from '@/utils/browserMock';
 import { useAttachmentUrl } from '@/utils/toolAttachment';
 import type { ToolAttachment } from '../../../shared/types/tool-attachment';
@@ -30,7 +30,9 @@ interface Props {
 
 export default function ToolImageAttachment({ attachment }: Props) {
   const { t } = useTranslation('chat');
-  const tab = useTabStateOptional();
+  // Only sessionId is needed; read it from the lightweight API context so stream
+  // ticks (which rebuild TabContext every ~33ms) don't re-render every image card.
+  const tab = useTabApiOptional();
   const toast = useToastOptional();
   const sessionId = tab?.sessionId ?? null;
   const urlState = useAttachmentUrl(attachment, sessionId);

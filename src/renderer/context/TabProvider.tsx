@@ -5191,16 +5191,18 @@ export default function TabProvider({
         apiGetJson, postJson, apiPutJson, apiDeleteJson, respondPermission, respondAskUserQuestion, respondExitPlanMode, cancelQueuedMessage, forceExecuteQueuedMessage
     ]);
 
-    // Lightweight API-only context value — deps are all stable (created once per tabId),
-    // so this never rebuilds during streaming, protecting 11+ consumer components.
+    // Lightweight API-only context value — deps are all stable (created once per tabId,
+    // sessionId only changes on session switch/creation), so this never rebuilds during
+    // streaming, protecting 11+ consumer components (and sessionId-only readers).
     const apiContextValue: TabApiContextValue = useMemo(() => ({
         tabId,
         agentDir,
+        sessionId: currentSessionId,
         apiGet: apiGetJson,
         apiPost: postJson,
         apiPut: apiPutJson,
         apiDelete: apiDeleteJson,
-    }), [tabId, agentDir, apiGetJson, postJson, apiPutJson, apiDeleteJson]);
+    }), [tabId, agentDir, currentSessionId, apiGetJson, postJson, apiPutJson, apiDeleteJson]);
 
     const isActiveValue = isActive ?? false;
 

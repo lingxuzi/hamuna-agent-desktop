@@ -7,7 +7,7 @@ import { isBackgroundSubagentTool, isSubagentCallRunning, isSubagentContainerRun
 import ToolAttachmentGallery from '@/components/tools/ToolAttachmentGallery';
 import FilePatchTool from '@/components/tools/FilePatchTool';
 import { ExpandableResult } from '@/components/tools/utils';
-import { useTabApiOptional, useTabStateOptional } from '@/context/TabContext';
+import { useTabApiOptional } from '@/context/TabContext';
 import { useBackgroundTaskPolling } from '@/hooks/useBackgroundTaskPolling';
 import { getBackgroundTaskStatus, isTerminalStatus, BACKGROUND_TASK_STATUS_EVENT, type BackgroundTaskTerminalStatus } from '@/utils/backgroundTaskStatus';
 import { CheckCircle, ChevronDown, ChevronRight, Clock, Coins, Loader2, Terminal, Wrench, XCircle } from 'lucide-react';
@@ -560,7 +560,9 @@ export default function TaskTool({ tool }: TaskToolProps) {
   // toolUseId via that mapping. This replaces the old regex-from-text approach which
   // was brittle (SDK text format changes) and fundamentally broken (agentId ≠ taskId).
   const bgToolUseId = isBackgroundTask ? tool.id : null;
-  const tabState = useTabStateOptional();
+  // Only sessionId is needed; read it from the lightweight API context so stream
+  // ticks don't re-render every Task card. (apiPost comes from the same context below.)
+  const tabState = useTabApiOptional();
   const backgroundTaskSessionId = tabState?.sessionId ?? null;
 
   // Terminal status: solely from SDK's task_notification (persisted in module-level Map).

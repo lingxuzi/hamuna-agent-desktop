@@ -340,6 +340,8 @@ export const TabContext = createContext<TabContextValue>(defaultContextValue);
 export interface TabApiContextValue {
     tabId: string;
     agentDir: string;
+    /** Current session id (changes only on session switch/creation, never per stream tick). */
+    sessionId: string | null;
     apiGet: <T>(path: string, opts?: { signal?: AbortSignal }) => Promise<T>;
     apiPost: <T>(path: string, body?: unknown, opts?: { signal?: AbortSignal }) => Promise<T>;
     apiPut: <T>(path: string, body?: unknown, opts?: { signal?: AbortSignal }) => Promise<T>;
@@ -349,6 +351,7 @@ export interface TabApiContextValue {
 const defaultApiContextValue: TabApiContextValue = {
     tabId: '',
     agentDir: '',
+    sessionId: null,
     apiGet: async () => { throw new Error('Not in TabProvider'); },
     apiPost: async () => { throw new Error('Not in TabProvider'); },
     apiPut: async () => { throw new Error('Not in TabProvider'); },

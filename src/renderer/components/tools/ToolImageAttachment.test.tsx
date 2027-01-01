@@ -6,7 +6,7 @@ import type { ToolAttachment } from '@/types/chat';
 import ToolImageAttachment from './ToolImageAttachment';
 
 vi.mock('@/context/TabContext', () => ({
-  useTabStateOptional: () => ({ sessionId: 'session-a' }),
+  useTabApiOptional: () => ({ sessionId: 'session-a' }),
 }));
 
 vi.mock('@/utils/toolAttachment', () => ({
