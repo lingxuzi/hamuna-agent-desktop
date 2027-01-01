@@ -108,6 +108,20 @@ function scanMessagesInto(scan: StatusScan, messages: readonly Message[], sessio
   }
 }
 
+/**
+ * Project a streaming message down to the only shapes useAgentStatusState
+ * actually consumes: tool_use content blocks and task-notification messages.
+ * Plain-text deltas (the common ~30 fps reveal case) collapse to a stable null
+ * so memoized consumers don't re-render or re-scan per tick.
+ */
+export function selectAgentStatusStreamingMessage(message: Message | null): Message | null {
+  if (!message) return null;
+  if (typeof message.content === 'string') {
+    return message.id.startsWith('task-notification-') ? message : null;
+  }
+  return message.content.some(block => block.type === 'tool_use') ? message : null;
+}
+
 export function useAgentStatusState(
   historyMessages: Message[],
   streamingMessage: Message | null = null,

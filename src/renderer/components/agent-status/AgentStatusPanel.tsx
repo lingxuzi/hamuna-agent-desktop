@@ -5,7 +5,7 @@
 // 保留原有可见性生命周期：首次淡入、内容归零延迟 1.5s 淡出（含 500ms linger）。
 
 import { ChevronDown, ChevronUp, ListTodo, Sparkles } from 'lucide-react';
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useTabStateOptional, useTabStreamingMessage } from '@/context/TabContext';
@@ -13,7 +13,7 @@ import type { Message } from '@/types/chat';
 
 import { SubagentChips, SubagentDetail } from './SubagentSection';
 import TodoSection from './TodoSection';
-import { useAgentStatusState } from './useAgentStatusState';
+import { selectAgentStatusStreamingMessage, useAgentStatusState } from './useAgentStatusState';
 
 // 全部 completed 时先驻留 500ms 让用户看到「全完成」瞬间，再开始 fade。
 // 总从「内容归零」到「DOM 卸载」≈ 500 (linger) + 200 (opacity transition) + 800 (extra delay before unmount)。
@@ -30,11 +30,18 @@ interface AgentStatusPanelProps {
 /** Stable empty fallback if ever rendered outside a TabProvider. */
 const EMPTY_MESSAGES: Message[] = [];
 
-const AgentStatusPanel = memo(function AgentStatusPanel({ containerRef: _containerRef, onJumpToTool }: AgentStatusPanelProps) {
+interface AgentStatusPanelInnerProps extends AgentStatusPanelProps {
+  streamingMessage: Message | null;
+}
+
+const AgentStatusPanelInner = memo(function AgentStatusPanelInner({
+  containerRef: _containerRef,
+  onJumpToTool,
+  streamingMessage,
+}: AgentStatusPanelInnerProps) {
   const { t } = useTranslation('app');
   const tab = useTabStateOptional();
   const historyMessages = tab?.historyMessages ?? EMPTY_MESSAGES;
-  const streamingMessage = useTabStreamingMessage();
   const isLoading = tab?.isLoading ?? false;
   const systemStatus = tab?.systemStatus ?? null;
   const state = useAgentStatusState(historyMessages, streamingMessage, tab?.agentPlanTodos ?? null, tab?.sessionId ?? null);
@@ -178,4 +185,17 @@ const AgentStatusPanel = memo(function AgentStatusPanel({ containerRef: _contain
   );
 });
 
-export default AgentStatusPanel;
+/**
+ * Thin projection boundary: the raw streaming context changes on every reveal
+ * tick (~30 fps), but useAgentStatusState only reads tool_use blocks and
+ * task-notification messages. Collapsing plain-text deltas to a stable null
+ * lets the heavy memoized inner panel skip those ticks entirely.
+ */
+export default function AgentStatusPanel(props: AgentStatusPanelProps) {
+  const streamingMessage = useTabStreamingMessage();
+  const statusStreamingMessage = useMemo(
+    () => selectAgentStatusStreamingMessage(streamingMessage),
+    [streamingMessage],
+  );
+  return <AgentStatusPanelInner {...props} streamingMessage={statusStreamingMessage} />;
+}

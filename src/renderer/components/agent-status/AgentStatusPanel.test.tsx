@@ -10,6 +10,7 @@ import type { ContentBlock, Message, ToolUseSimple } from '@/types/chat';
 
 import AgentStatusPanel from './AgentStatusPanel';
 import { deriveAgentIdentity } from './agentIdentity';
+import { selectAgentStatusStreamingMessage } from './useAgentStatusState';
 
 const mocks = vi.hoisted(() => ({
   state: {
@@ -102,5 +103,34 @@ describe('Agent Dock', () => {
 
     expect(screen.getByText('主 Agent')).toBeTruthy();
     expect(screen.queryByText('只读')).toBeNull();
+  });
+});
+
+describe('selectAgentStatusStreamingMessage', () => {
+  it('collapses plain-text streaming deltas to a stable null so memoized panel skips ticks', () => {
+    const delta: Message = { id: 'm-stream', role: 'assistant', content: 'hello', timestamp: new Date(0) };
+    expect(selectAgentStatusStreamingMessage(delta)).toBeNull();
+    expect(selectAgentStatusStreamingMessage(null)).toBeNull();
+  });
+
+  it('keeps task-notification messages and tool_use blocks', () => {
+    const notification: Message = {
+      id: 'task-notification-bg1',
+      role: 'user',
+      content: 'done',
+      timestamp: new Date(0),
+    };
+    expect(selectAgentStatusStreamingMessage(notification)).toBe(notification);
+
+    const withTool = taskMessage();
+    expect(selectAgentStatusStreamingMessage(withTool)).toBe(withTool);
+
+    const textOnly: Message = {
+      id: 'm-stream-2',
+      role: 'assistant',
+      content: [{ type: 'text', text: 'streaming' }],
+      timestamp: new Date(0),
+    };
+    expect(selectAgentStatusStreamingMessage(textOnly)).toBeNull();
   });
 });
