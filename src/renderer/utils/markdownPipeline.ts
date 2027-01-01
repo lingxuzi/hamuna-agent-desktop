@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
 import type ReactMarkdown from 'react-markdown';
-import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkBreaks from 'remark-breaks';
@@ -43,11 +42,41 @@ export const MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: ComponentProps<typeof ReactMar
   remarkBreaks,
 ];
 
+type RehypePlugin = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>[number];
+
+// KaTeX + its CSS are ~300KB minified (plus fonts) and only matter for `$...$`
+// math, which most messages never contain, so they stay out of the Markdown
+// chunk and load on first math-bearing content. Sanitize still runs before
+// KaTeX because the loader appends it to the tail of this chain.
 export const MARKDOWN_REHYPE_PLUGINS: ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = [
   rehypeRaw,
   [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
-  rehypeKatex,
 ];
+
+let katexPluginPromise: Promise<RehypePlugin> | null = null;
+let loadedKatexPlugin: RehypePlugin | null = null;
+
+export function loadKatexPlugin(): Promise<RehypePlugin> {
+  katexPluginPromise ??= Promise.all([
+    import('rehype-katex'),
+    import('katex/dist/katex.min.css'),
+  ]).then(([mod]) => {
+    loadedKatexPlugin = mod.default as RehypePlugin;
+    return loadedKatexPlugin;
+  });
+  return katexPluginPromise;
+}
+
+export function getLoadedKatexPlugin(): RehypePlugin | null {
+  return loadedKatexPlugin;
+}
+
+// remark-math only recognizes `$...$` / `$$...$$`, but a missing katex when
+// math is present would render the LaTeX as a code block, so treat any `$`
+// as a reason to load it: a false positive just fetches a cached local chunk.
+export function contentMayContainMath(content: string): boolean {
+  return content.includes('$');
+}
 
 /**
  * Convert YAML frontmatter (---\n...\n---) to a fenced yaml code block

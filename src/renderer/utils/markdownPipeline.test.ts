@@ -6,15 +6,19 @@ import { describe, expect, it } from 'vitest';
 import {
   MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS_DEFAULT,
+  loadKatexPlugin,
 } from './markdownPipeline';
 
-function renderMarkdown(markdown: string): string {
+function renderMarkdown(
+  markdown: string,
+  extraRehypePlugins: unknown[] = [],
+): string {
   return renderToStaticMarkup(
     React.createElement(
       ReactMarkdown,
       {
         remarkPlugins: MARKDOWN_REMARK_PLUGINS_DEFAULT,
-        rehypePlugins: MARKDOWN_REHYPE_PLUGINS,
+        rehypePlugins: [...(MARKDOWN_REHYPE_PLUGINS ?? []), ...extraRehypePlugins] as never,
       },
       markdown,
     ),
@@ -56,8 +60,15 @@ describe('markdownPipeline sanitization', () => {
     expect(html).not.toContain('<div class="fixed');
   });
 
-  it('keeps KaTeX-generated classes because math rendering runs after sanitize', () => {
+  it('keeps KaTeX out of the static plugin chain so its chunk loads on demand', () => {
     const html = renderMarkdown('$x$');
+
+    expect(html).not.toContain('class="katex"');
+  });
+
+  it('keeps KaTeX-generated classes because math rendering runs after sanitize', async () => {
+    const katexPlugin = await loadKatexPlugin();
+    const html = renderMarkdown('$x$', [katexPlugin]);
 
     expect(html).toContain('class="katex"');
     expect(html).toContain('class="katex-mathml"');

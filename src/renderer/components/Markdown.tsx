@@ -19,7 +19,6 @@
  * `localStorage['hamuna:perf']='1'` lets you diff them in unified log.
  */
 
-import 'katex/dist/katex.min.css';
 import './markdown/Markdown.css';
 
 import { Children, isValidElement, lazy, memo, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
@@ -48,7 +47,10 @@ import {
   MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS_DEFAULT,
   MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
+  contentMayContainMath,
   convertFrontmatter,
+  getLoadedKatexPlugin,
+  loadKatexPlugin,
 } from '@/utils/markdownPipeline';
 
 // ── Streaming leading-edge fade ──
@@ -100,11 +102,31 @@ function rehypeStreamTail() {
   };
 }
 
+type RehypePlugins = NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
+type RehypePlugin = RehypePlugins[number];
+const STREAM_TAIL_PLUGIN = rehypeStreamTail as unknown as RehypePlugin;
+
 // Streaming variant: same chain + the trailing-fade injector last (post-sanitize).
-const REHYPE_PLUGINS_STREAMING: ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = [
+const REHYPE_PLUGINS_STREAMING: RehypePlugins = [
   ...(MARKDOWN_REHYPE_PLUGINS ?? []),
-  rehypeStreamTail as unknown as NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>[number],
+  STREAM_TAIL_PLUGIN,
 ];
+
+// KaTeX is loaded on demand (see markdownPipeline) because its bundle is only
+// needed for `$...$` math. When it resolves, this state flip re-renders the
+// message once with the plugin appended after sanitize.
+function useKatexPlugin(mayHaveMath: boolean): RehypePlugin | null {
+  const [plugin, setPlugin] = useState<RehypePlugin | null>(() => getLoadedKatexPlugin());
+  useEffect(() => {
+    if (plugin || !mayHaveMath) return;
+    let alive = true;
+    void loadKatexPlugin().then((loaded) => {
+      if (alive) setPlugin(loaded);
+    });
+    return () => { alive = false; };
+  }, [mayHaveMath, plugin]);
+  return plugin;
+}
 
 // Custom link component that opens links in embedded browser panel (if available)
 // or falls back to system browser. Supports text selection for copying.
@@ -835,6 +857,16 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
     [streaming, raw, processedContent],
   );
 
+  const katexPlugin = useKatexPlugin(contentMayContainMath(processedContent));
+  const rehypePlugins = useMemo<RehypePlugins>(
+    () => (katexPlugin ? [...(MARKDOWN_REHYPE_PLUGINS ?? []), katexPlugin] : (MARKDOWN_REHYPE_PLUGINS ?? [])),
+    [katexPlugin],
+  );
+  const rehypePluginsStreaming = useMemo<RehypePlugins>(
+    () => (katexPlugin ? [...rehypePlugins, STREAM_TAIL_PLUGIN] : REHYPE_PLUGINS_STREAMING),
+    [katexPlugin, rehypePlugins],
+  );
+
   // Phase D.5: image loading goes through Rust workspace_files. Renderer threads
   // `workspacePath` (absolute) and `basePath` (workspace-relative dir of the
   // doc) separately — the hook needs the absolute path to call the Rust cmd,
@@ -898,12 +930,12 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
           <StaticMarkdown
             content={streamingSplit.stable}
             remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
-            rehypePlugins={MARKDOWN_REHYPE_PLUGINS}
+            rehypePlugins={rehypePlugins}
             components={components}
           />
           <ReactMarkdown
             remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
-            rehypePlugins={REHYPE_PLUGINS_STREAMING}
+            rehypePlugins={rehypePluginsStreaming}
             components={components}
           >
             {streamingSplit.tail}
@@ -912,7 +944,7 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
       ) : (
         <ReactMarkdown
           remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
-          rehypePlugins={streaming && !raw ? REHYPE_PLUGINS_STREAMING : MARKDOWN_REHYPE_PLUGINS}
+          rehypePlugins={streaming && !raw ? rehypePluginsStreaming : rehypePlugins}
           components={components}
         >
           {processedContent}

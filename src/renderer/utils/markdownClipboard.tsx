@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
@@ -6,7 +6,10 @@ import ReactMarkdown from 'react-markdown';
 import {
   MARKDOWN_REHYPE_PLUGINS,
   MARKDOWN_REMARK_PLUGINS_WITH_BREAKS,
+  contentMayContainMath,
   convertFrontmatter,
+  getLoadedKatexPlugin,
+  loadKatexPlugin,
 } from '@/utils/markdownPipeline';
 
 type RichCopyResult = 'rich' | 'plain';
@@ -134,20 +137,26 @@ const clipboardComponents: Components = {
 };
 
 export function buildMarkdownClipboardHtml(markdown: string): string {
-  return buildMarkdownClipboardPayload(markdown).html;
+  return buildMarkdownClipboardPayload(markdown, getLoadedKatexPlugin()).html;
 }
 
 export function buildMarkdownClipboardPlainText(markdown: string): string {
-  return buildMarkdownClipboardPayload(markdown).plainText;
+  return buildMarkdownClipboardPayload(markdown, getLoadedKatexPlugin()).plainText;
 }
 
-function buildMarkdownClipboardPayload(markdown: string): MarkdownClipboardPayload {
+function buildMarkdownClipboardPayload(
+  markdown: string,
+  katexPlugin: NonNullable<ComponentProps<typeof ReactMarkdown>['rehypePlugins']>[number] | null,
+): MarkdownClipboardPayload {
   const processedContent = convertFrontmatter(markdown);
+  const rehypePlugins = katexPlugin
+    ? [...(MARKDOWN_REHYPE_PLUGINS ?? []), katexPlugin]
+    : MARKDOWN_REHYPE_PLUGINS;
   const html = renderToStaticMarkup(
     <div style={bodyStyle}>
       <ReactMarkdown
         remarkPlugins={MARKDOWN_REMARK_PLUGINS_WITH_BREAKS}
-        rehypePlugins={MARKDOWN_REHYPE_PLUGINS}
+        rehypePlugins={rehypePlugins}
         components={clipboardComponents}
       >
         {processedContent}
@@ -161,7 +170,8 @@ function buildMarkdownClipboardPayload(markdown: string): MarkdownClipboardPaylo
 }
 
 export async function copyMarkdownAsRichText(markdown: string): Promise<RichCopyResult> {
-  const { html, plainText } = buildMarkdownClipboardPayload(markdown);
+  const katexPlugin = contentMayContainMath(markdown) ? await loadKatexPlugin() : getLoadedKatexPlugin();
+  const { html, plainText } = buildMarkdownClipboardPayload(markdown, katexPlugin);
   if (await writeHtmlToClipboard(html, plainText)) {
     return 'rich';
   }
