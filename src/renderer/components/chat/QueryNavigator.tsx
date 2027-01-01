@@ -2,13 +2,116 @@
 // Unified row design: dashes are always visible in the same position.
 // On hover, text labels slide in from the right — dashes stay anchored.
 
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { Message } from '../../types/chat';
 import { parseLeadingSystemReminder } from '../../../shared/systemReminder';
 import { describeWidgetAction, parseWidgetAction } from '../../../shared/widget-action';
 
 /** Minimum user queries to show the navigator */
 const MIN_QUERIES = 3;
+
+interface QueryItem {
+  id: string;
+  text: string;
+}
+
+interface QueryRowProps {
+  item: QueryItem;
+  isActive: boolean;
+  isExpanded: boolean;
+  onSelect: (queryId: string) => void;
+  buttonRef?: React.RefObject<HTMLButtonElement | null>;
+}
+
+/** One rail entry. Memoized so activeIndex moving during scroll only re-renders
+ *  the two rows whose highlight actually changed, not every query. */
+const QueryRow = memo(function QueryRow({
+  item,
+  isActive,
+  isExpanded,
+  onSelect,
+  buttonRef,
+}: QueryRowProps) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      tabIndex={isExpanded ? 0 : -1}
+      onClick={() => isExpanded && onSelect(item.id)}
+      className={`flex w-full items-center gap-1.5 py-[5px] text-left transition-colors ${
+        isExpanded
+          ? `px-3 cursor-pointer rounded-lg ${isActive ? 'bg-[var(--hover-bg)]' : 'hover:bg-[var(--hover-bg)]'}`
+          : 'px-0 cursor-default justify-end'
+      }`}
+    >
+      {/* Query text — only visible when expanded */}
+      <span
+        className={`flex-1 truncate text-sm leading-6 transition-opacity duration-200 ${
+          isExpanded ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'
+        } ${isActive ? 'text-[var(--accent)] font-medium' : 'text-[var(--ink-muted)]'}`}
+      >
+        {item.text}
+      </span>
+
+      {/* Dash — always visible, same position */}
+      <span
+        className={`flex-shrink-0 rounded-full transition-all duration-150 ${
+          isActive
+            ? 'w-[10px] h-[3px] bg-[var(--accent)]'
+            : isExpanded
+              ? 'w-[8px] h-[2px] bg-[var(--ink-faint)]'
+              : 'w-[8px] h-[2px] bg-[var(--ink-faint)] opacity-40'
+        } ${isExpanded ? 'mr-1' : 'mr-1.5'}`}
+      />
+    </button>
+  );
+});
+
+interface QueryListProps {
+  queries: QueryItem[];
+  /** Content keys of `queries`. Streaming yields a fresh `queries` array on
+   *  every chunk even when no user query changed; the comparator below skips
+   *  the whole rail when this stays equal. */
+  signature: string;
+  activeIndex: number;
+  isExpanded: boolean;
+  onSelect: (queryId: string) => void;
+  activeItemRef: React.RefObject<HTMLButtonElement | null>;
+}
+
+/** The full rail list. Memoized so streaming updates to assistant messages
+ *  (which change `messages` but not the user query list) skip it entirely. */
+const QueryList = memo(function QueryList({
+  queries,
+  activeIndex,
+  isExpanded,
+  onSelect,
+  activeItemRef,
+}: QueryListProps) {
+  return (
+    <>
+      {queries.map((q, i) => {
+        const isActive = i === activeIndex;
+        return (
+          <QueryRow
+            key={q.id}
+            item={q}
+            isActive={isActive}
+            isExpanded={isExpanded}
+            onSelect={onSelect}
+            buttonRef={isActive ? activeItemRef : undefined}
+          />
+        );
+      })}
+    </>
+  );
+}, (prev, next) => (
+  prev.signature === next.signature &&
+  prev.activeIndex === next.activeIndex &&
+  prev.isExpanded === next.isExpanded &&
+  prev.onSelect === next.onSelect &&
+  prev.activeItemRef === next.activeItemRef
+));
 
 interface QueryNavigatorProps {
   messages: readonly Message[];
@@ -62,16 +165,26 @@ export default function QueryNavigator({
   const listRef = useRef<HTMLDivElement>(null);
   const activeItemRef = useRef<HTMLButtonElement>(null);
 
-  // Extract real user queries (filter out system injections)
-  const queries = useMemo(() => {
-    return messages
-      .flatMap((msg) => {
-        if (msg.role !== 'user') return [];
-        const text = getVisibleQueryText(getQueryText(msg));
-        if (text.trim() === '' || isNonUserQueryMessage(text)) return [];
-        return [{ id: msg.id, text }];
-      });
+  // Extract real user queries (filter out system injections). Streaming keeps
+  // producing new `messages` arrays while only assistant content changes, so
+  // `queries` is a fresh array on every chunk even though the user query list
+  // did not change. `queriesSignature` names the content: the observer effect
+  // and the memoized rail compare on it instead of array identity, otherwise
+  // each streamed token rebuilt both observers and re-rendered every row.
+  const queries = useMemo<QueryItem[]>(() => {
+    const next: QueryItem[] = [];
+    for (const msg of messages) {
+      if (msg.role !== 'user') continue;
+      const text = getVisibleQueryText(getQueryText(msg));
+      if (text.trim() === '' || isNonUserQueryMessage(text)) continue;
+      next.push({ id: msg.id, text });
+    }
+    return next;
   }, [messages]);
+  const queriesSignature = useMemo(
+    () => queries.map((q) => `${q.id}\u0000${q.text}`).join('\u0001'),
+    [queries],
+  );
 
   // Clamp activeIndex to valid range (handles session switch, query list shrink)
   const activeIndex = activeIndexRaw >= 0 && activeIndexRaw < queries.length ? activeIndexRaw : -1;
@@ -152,7 +265,12 @@ export default function QueryNavigator({
       intersectionObserver.disconnect();
       mutationObserver.disconnect();
     };
-  }, [queries, scrollContainerRef]);
+    // Keyed by content signature: `queries` is a new array each streamed chunk
+    // with identical content, and re-running this effect on every chunk would
+    // rebuild both observers and rescan the DOM. Equal signature means equal
+    // queries content, so the captured `queries` is equivalent to the fresh one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- signature encodes the queries content
+  }, [queriesSignature, scrollContainerRef]);
 
   // Auto-scroll the panel to keep active item visible
   useEffect(() => {
@@ -223,43 +341,14 @@ export default function QueryNavigator({
           ref={listRef}
           className="overflow-y-auto max-h-[60vh] py-3"
         >
-          {queries.map((q, i) => {
-            const isActive = i === activeIndex;
-            return (
-              <button
-                key={q.id}
-                ref={isActive ? activeItemRef : undefined}
-                type="button"
-                tabIndex={isExpanded ? 0 : -1}
-                onClick={() => isExpanded && handleQueryClick(q.id)}
-                className={`flex w-full items-center gap-1.5 py-[5px] text-left transition-colors ${
-                  isExpanded
-                    ? `px-3 cursor-pointer rounded-lg ${isActive ? 'bg-[var(--hover-bg)]' : 'hover:bg-[var(--hover-bg)]'}`
-                    : 'px-0 cursor-default justify-end'
-                }`}
-              >
-                {/* Query text — only visible when expanded */}
-                <span
-                  className={`flex-1 truncate text-sm leading-6 transition-opacity duration-200 ${
-                    isExpanded ? 'opacity-100' : 'opacity-0 w-0 overflow-hidden'
-                  } ${isActive ? 'text-[var(--accent)] font-medium' : 'text-[var(--ink-muted)]'}`}
-                >
-                  {q.text}
-                </span>
-
-                {/* Dash — always visible, same position */}
-                <span
-                  className={`flex-shrink-0 rounded-full transition-all duration-150 ${
-                    isActive
-                      ? 'w-[10px] h-[3px] bg-[var(--accent)]'
-                      : isExpanded
-                        ? 'w-[8px] h-[2px] bg-[var(--ink-faint)]'
-                        : 'w-[8px] h-[2px] bg-[var(--ink-faint)] opacity-40'
-                  } ${isExpanded ? 'mr-1' : 'mr-1.5'}`}
-                />
-              </button>
-            );
-          })}
+          <QueryList
+            queries={queries}
+            signature={queriesSignature}
+            activeIndex={activeIndex}
+            isExpanded={isExpanded}
+            onSelect={handleQueryClick}
+            activeItemRef={activeItemRef}
+          />
         </div>
 
         {/* Bottom fade mask */}
