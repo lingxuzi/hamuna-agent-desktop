@@ -268,4 +268,34 @@ describe('SseConnection — listener cleanup invariants', () => {
         });
         await conn.disconnect();
     });
+
+    it('parses each typed JSON event once and skips JSON.parse for plain text chunks', async () => {
+        const conn = new SseConnection('test-tab');
+        const handler = vi.fn();
+        conn.setEventHandler(handler);
+        await conn.connect();
+        const internal = conn as unknown as { handleSseEvent(eventName: string, data: string): void };
+        const parseSpy = vi.spyOn(JSON, 'parse');
+        try {
+            internal.handleSseEvent('chat:tool-result-complete', JSON.stringify({ toolUseId: 't1', content: 'done' }));
+            expect(parseSpy).toHaveBeenCalledTimes(1);
+            expect(handler).toHaveBeenLastCalledWith(
+                'chat:tool-result-complete',
+                { toolUseId: 't1', content: 'done' },
+                { connectionGeneration: 1 },
+            );
+
+            parseSpy.mockClear();
+            internal.handleSseEvent('chat:message-chunk', 'plain streaming text');
+            expect(parseSpy).not.toHaveBeenCalled();
+            expect(handler).toHaveBeenLastCalledWith(
+                'chat:message-chunk',
+                'plain streaming text',
+                { connectionGeneration: 1 },
+            );
+        } finally {
+            parseSpy.mockRestore();
+            await conn.disconnect();
+        }
+    });
 });

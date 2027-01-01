@@ -203,18 +203,34 @@ export class SseConnection {
         const metadata: SseEventMetadata = {
             connectionGeneration: this.connectionGeneration,
         };
-        try {
-            const parsed = JSON.parse(data) as unknown;
-            if (isLiveRevisionEnvelope(parsed)) {
-                this.eventHandler(eventName, parsed.payload, {
-                    ...metadata,
-                    sessionId: parsed.sessionId,
-                    liveRevision: parsed.liveRevision,
-                });
-                return;
+
+        // Single parse per event: JSON-typed events always parse, and plain
+        // string events only attempt a parse when they could be a live-revision
+        // envelope (server JSON.stringify of an object always starts with `{`).
+        // Used to parse twice (envelope probe + typed handler), and every plain
+        // text chunk paid a thrown-exception JSON.parse failure on top.
+        const isJsonTyped =
+            JSON_EVENTS.has(eventName) ||
+            JSON_OR_STRING_EVENTS.has(eventName) ||
+            JSON_ANALYTICS_EVENTS.has(eventName);
+        let parsed: unknown;
+        let parseOk = false;
+        if (isJsonTyped || data.startsWith('{')) {
+            try {
+                parsed = JSON.parse(data) as unknown;
+                parseOk = true;
+            } catch {
+                // Handled per event kind below.
             }
-        } catch {
-            // Plain-string events continue through their existing parser below.
+        }
+
+        if (parseOk && isLiveRevisionEnvelope(parsed)) {
+            this.eventHandler(eventName, parsed.payload, {
+                ...metadata,
+                sessionId: parsed.sessionId,
+                liveRevision: parsed.liveRevision,
+            });
+            return;
         }
 
         // Handle null-payload events (message-stopped)
@@ -226,11 +242,10 @@ export class SseConnection {
 
         // Handle JSON analytics events (message-complete with usage data)
         if (JSON_ANALYTICS_EVENTS.has(eventName)) {
-            try {
-                const parsed = JSON.parse(data);
+            if (parseOk) {
                 this.eventHandler(eventName, parsed, metadata);
-            } catch (e) {
-                console.warn(`[SSE ${this.connectionId}] Failed to parse analytics JSON for ${eventName}:`, e);
+            } else {
+                console.warn(`[SSE ${this.connectionId}] Failed to parse analytics JSON for ${eventName}`);
                 // Still emit event with null so tracking can proceed with defaults
                 this.eventHandler(eventName, null, metadata);
             }
@@ -238,25 +253,18 @@ export class SseConnection {
         }
 
         if (JSON_EVENTS.has(eventName)) {
-            try {
-                const parsed = JSON.parse(data);
+            if (parseOk) {
                 this.eventHandler(eventName, parsed, metadata);
-            } catch (e) {
-                console.warn(`[SSE ${this.connectionId}] Failed to parse JSON for ${eventName}:`, e);
+            } else {
+                console.warn(`[SSE ${this.connectionId}] Failed to parse JSON for ${eventName}`);
                 this.eventHandler(eventName, null, metadata);
             }
             return;
         }
 
-        // JSON_OR_STRING_EVENTS: try JSON first, fallback to raw string
+        // JSON_OR_STRING_EVENTS: JSON when valid, fallback to raw string
         if (JSON_OR_STRING_EVENTS.has(eventName)) {
-            try {
-                const parsed = JSON.parse(data);
-                this.eventHandler(eventName, parsed, metadata);
-            } catch {
-                // Not valid JSON, pass as raw string (this is expected for legacy log format)
-                this.eventHandler(eventName, data, metadata);
-            }
+            this.eventHandler(eventName, parseOk ? parsed : data, metadata);
             return;
         }
 
