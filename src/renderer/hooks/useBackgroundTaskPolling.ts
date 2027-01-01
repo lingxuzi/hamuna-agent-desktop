@@ -114,10 +114,9 @@ export function useBackgroundTaskPolling({
     }
 
     // Initial poll
-    doPoll(outputFile);
+    void doPoll(outputFile);
 
-    // Set up interval
-    intervalRef.current = setInterval(() => {
+    const tick = () => {
       // Stop conditions
       if (isCompleteRef.current || errorCountRef.current >= MAX_CONSECUTIVE_ERRORS) {
         if (intervalRef.current) {
@@ -126,10 +125,21 @@ export function useBackgroundTaskPolling({
         }
         return;
       }
-      doPoll(outputFile);
-    }, POLL_INTERVAL_MS);
+      // Hidden window: no visible consumer; skip the /api/task/poll-background
+      // round trip and catch up on visibilitychange.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void doPoll(outputFile);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+
+    // Set up interval
+    intervalRef.current = setInterval(tick, POLL_INTERVAL_MS);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = undefined;
