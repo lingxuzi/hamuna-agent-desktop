@@ -12,23 +12,27 @@ import { useCloseLayer } from '@/hooks/useCloseLayer';
 import OverlayBackdrop from '@/components/OverlayBackdrop';
 import { apiFetch, apiGetJson, apiPostJson } from '@/api/apiFetch';
 import { useToast } from '@/components/Toast';
+import { Suspense, lazy } from 'react';
 import CustomSelect from '@/components/CustomSelect';
 import CustomRadio from '@/components/CustomRadio';
-import { UnifiedLogsPanel } from '@/components/UnifiedLogsPanel';
-import GlobalPluginsPanel from '@/components/GlobalPluginsPanel';
-import GlobalKbPanel from '@/components/GlobalKbPanel';
-import CronTaskDebugPanel from '@/components/dev/CronTaskDebugPanel';
-import { BotPlatformRegistry } from '@/components/ImSettings';
-import { WorkspaceSelectDialog } from '@/components/AgentSettings';
-import ProxyScopeDialog from '@/components/ProxyScopeDialog';
-import WorkspaceConfigPanel from '@/components/WorkspaceConfigPanel';
-import ModelManagementPanel from '@/components/ModelManagementPanel';
 import { MiniAppModelSetting } from './components/MiniAppModelSetting';
 import { GlobalDefaultModelSetting } from './components/GlobalDefaultModelSetting';
-import GrokSubscriptionProvider from '@/components/GrokSubscriptionProvider';
 import SubscriptionProviderCardContent from '@/components/SubscriptionProviderCardContent';
 import { discoverGrokModels } from '@/config/services/grokSubscriptionService';
-import UsageStatsPanel from '@/components/UsageStatsPanel';
+// Heavy secondary surfaces (providers, KB, plugins, models, pet, dev tools) are
+// split out of the Settings entry chunk: most sessions never open them, and the
+// Settings route otherwise pays ~150KB of parse cost before the first frame.
+const UnifiedLogsPanel = lazy(() => import('@/components/UnifiedLogsPanel').then((m) => ({ default: m.UnifiedLogsPanel })));
+const GlobalPluginsPanel = lazy(() => import('@/components/GlobalPluginsPanel'));
+const GlobalKbPanel = lazy(() => import('@/components/GlobalKbPanel'));
+const CronTaskDebugPanel = lazy(() => import('@/components/dev/CronTaskDebugPanel'));
+const BotPlatformRegistry = lazy(() => import('@/components/ImSettings').then((m) => ({ default: m.BotPlatformRegistry })));
+const WorkspaceSelectDialog = lazy(() => import('@/components/AgentSettings').then((m) => ({ default: m.WorkspaceSelectDialog })));
+const ProxyScopeDialog = lazy(() => import('@/components/ProxyScopeDialog'));
+const WorkspaceConfigPanel = lazy(() => import('@/components/WorkspaceConfigPanel'));
+const ModelManagementPanel = lazy(() => import('@/components/ModelManagementPanel'));
+const GrokSubscriptionProvider = lazy(() => import('@/components/GrokSubscriptionProvider'));
+const UsageStatsPanel = lazy(() => import('@/components/UsageStatsPanel'));
 import {
  getEffectiveModelAliases,
  CODEX_SUBSCRIPTION_PROVIDER_ID,
@@ -89,8 +93,8 @@ import { getPlatform } from '@/analytics/device';
 import { shortenPathForDisplay } from '@/utils/pathDetection';
 import type { LogEntry } from '@/types/log';
 import { clearUnifiedLogs, snapshotUnifiedLogs, subscribeUnifiedLogs } from '@/utils/unifiedLogStore';
-import BugReportOverlay from '@/components/BugReportOverlay';
 import ShortcutRecorder from '@/components/ShortcutRecorder';
+const BugReportOverlay = lazy(() => import('@/components/BugReportOverlay'));
 import { VISIBLE_APP_SHORTCUTS } from '@/utils/appShortcuts';
 import { shouldDebounceAutoVerify } from '@/utils/apiKeyAutoVerify';
 import { shouldUseCachedValidSubscriptionVerify } from '@/utils/subscriptionVerifyPolicy';
@@ -109,8 +113,8 @@ import { effectiveGeneralProxyScopeKey, normalizeProxyScope } from '../../../sha
 import { describeProxyScopeSummary } from './proxyScopePresentation';
 import { formatSubscriptionVerifyError } from '../../../shared/subscription';
 import type { UiLanguage } from '../../../shared/i18n';
-import ProviderEnableOrderDialog from '@/components/ProviderEnableOrderDialog';
-import FloatingBallPetSettings from '@/components/FloatingBallPetSettings';
+const ProviderEnableOrderDialog = lazy(() => import('@/components/ProviderEnableOrderDialog'));
+const FloatingBallPetSettings = lazy(() => import('@/components/FloatingBallPetSettings'));
 import {
  describeNativeFloatingBallError,
  setNativeFloatingBallEnabled,
@@ -141,11 +145,11 @@ import type {
 } from './types';
 import { useSettingsNavigation } from './hooks/useSettingsNavigation';
 import { SettingsSidebar } from './components/SettingsSidebar';
-import { SkillsAgentsSection } from './sections/SkillsAgentsSection';
+const SkillsAgentsSection = lazy(() => import('./sections/SkillsAgentsSection').then((m) => ({ default: m.SkillsAgentsSection })));
 import { PublishAuthorizationSection } from './sections/PublishAuthorizationSection';
 import { VideoCanvasSection } from './sections/VideoCanvasSection';
 import { VideoRuntimeSection } from './sections/VideoRuntimeSection';
-import { ToolboxSection } from './sections/ToolboxSection';
+const ToolboxSection = lazy(() => import('./sections/ToolboxSection').then((m) => ({ default: m.ToolboxSection })));
 
 // Memoized component for model tag list to avoid recreating presetModelIds on every render
 /** Default args for Playwright MCP: persistent profile mode (preserves login state, single-session) */
@@ -3885,12 +3889,16 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
  return (
   <div className="settings-root flex h-full bg-[var(--paper)]">
    {/* Logs Panel */}
-   <UnifiedLogsPanel
-    sseLogs={sseLogs}
-    isVisible={showLogs}
-    onClose={() => setShowLogs(false)}
-    onClearAll={clearLogs}
-   />
+   {showLogs && (
+    <Suspense fallback={null}>
+     <UnifiedLogsPanel
+      sseLogs={sseLogs}
+      isVisible={showLogs}
+      onClose={() => setShowLogs(false)}
+      onClearAll={clearLogs}
+     />
+    </Suspense>
+   )}
 
    <SettingsSidebar
     activeSection={activeSection}
@@ -3906,7 +3914,9 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
                  *  initialSelect is passed unfiltered — each panel's viewStateForSelect
                  *  is the single source of truth for which kinds it accepts. */}
     {(activeSection === 'skills' || activeSection === 'sub-agents') && (
-     <SkillsAgentsSection initialSelect={initialSelect} />
+     <Suspense fallback={null}>
+      <SkillsAgentsSection initialSelect={initialSelect} />
+     </Suspense>
     )}
 
     {/* Plugins section (PRD 0.2.17) — independent tab. Plugins are
@@ -3915,33 +3925,33 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
                   * via Options.plugins. */}
     {activeSection === 'plugins' && (
      <div className="mx-auto max-w-4xl px-8 py-8">
-      <GlobalPluginsPanel />
+      <Suspense fallback={null}><GlobalPluginsPanel /></Suspense>
      </div>
     )}
 
     {/* Knowledge base (资料库) — app-level KBs + workspace mounts. */}
     {activeSection === 'kb' && (
      <div className="mx-auto max-w-3xl px-8 py-8">
-      <GlobalKbPanel />
+      <Suspense fallback={null}><GlobalKbPanel /></Suspense>
      </div>
     )}
 
     {/* Bot Platform Registry (formerly Agent / IM Bot) */}
     {activeSection === 'agent' && (
      <div className="mx-auto max-w-4xl px-8 py-8">
-      <BotPlatformRegistry />
+      <Suspense fallback={null}><BotPlatformRegistry /></Suspense>
      </div>
     )}
 
     {/* Usage Stats section */}
     {activeSection === 'usage-stats' && (
      <div className="mx-auto max-w-4xl px-8 py-8">
-      <UsageStatsPanel />
+      <Suspense fallback={null}><UsageStatsPanel /></Suspense>
      </div>
     )}
 
     {activeSection === 'desktop-pet' && config.floatingBallDevGate !== false && (
-     <FloatingBallPetSettings />
+     <Suspense fallback={null}><FloatingBallPetSettings /></Suspense>
     )}
 
     {/* Providers section uses wider layout */}
@@ -4065,12 +4075,14 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
           {/* Subscription type - show status */}
           {provider.type === 'subscription' && (
            provider.id === XAI_SUBSCRIPTION_PROVIDER_ID
-            ? <GrokSubscriptionProvider
-             onAuthChanged={async () => {
-              await refreshConfig();
-              await refreshProviders();
-             }}
-            />
+            ? <Suspense fallback={null}>
+             <GrokSubscriptionProvider
+              onAuthChanged={async () => {
+               await refreshConfig();
+               await refreshProviders();
+              }}
+             />
+            </Suspense>
             : renderSubscriptionProviderContent()
           )}
 
@@ -4090,7 +4102,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
                     纵向两分区：MCP（现状内容）+ CLI 工具（注册表）。视觉以
                     specs/playgrounds/toolbox_settings_tab.html 定稿版为准。 */}
     {activeSection === 'mcp' && (
-     <ToolboxSection
+     <Suspense fallback={null}><ToolboxSection
       cliToolRegistryEnabled={config.cliToolRegistryEnabled}
       mcpServers={mcpServers}
       mcpEnabledIds={mcpEnabledIds}
@@ -4106,7 +4118,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
       onToggleMcp={handleMcpToggle}
       onEditOfficialTool={openOfficialToolSettings}
       onToggleOfficialTool={handleOfficialToolToggle}
-     />
+     /></Suspense>
     )}
 
     {/* 社媒账号 — 宽布局（内嵌浏览器需要横向空间）。登录态是全局的记忆层，
@@ -5350,10 +5362,14 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
        )}
 
        {/* Cron Task Debug Panel Modal */}
-       <CronTaskDebugPanel
-        isOpen={showCronDebugPanel}
-        onClose={() => setShowCronDebugPanel(false)}
-       />
+       {showCronDebugPanel && (
+       <Suspense fallback={null}>
+        <CronTaskDebugPanel
+         isOpen={showCronDebugPanel}
+         onClose={() => setShowCronDebugPanel(false)}
+        />
+       </Suspense>
+      )}
       </div>
      )}
 
@@ -7146,18 +7162,18 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
    {renderSubscriptionLoginDialog()}
 
    {showProxyScopeDialog && (
-    <ProxyScopeDialog
+    <Suspense fallback={null}><ProxyScopeDialog
      providers={allProviders}
      initialGeneralRequests={proxyScopeDialogInitialGeneralRequests}
      initialProviderIds={proxyScopeDialogInitialIds}
      onClose={() => setShowProxyScopeDialog(false)}
      onSave={saveProxyScope}
-    />
+    /></Suspense>
    )}
 
    {/* Provider Enablement / Ordering Modal */}
    {showProviderOrderDialog && (
-    <ProviderEnableOrderDialog
+    <Suspense fallback={null}><ProviderEnableOrderDialog
      providers={allProviders}
      providerOrderDraft={providerOrderDraft}
      disabledProviderDraft={disabledProviderDraft}
@@ -7165,7 +7181,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
      onDisabledProviderDraftChange={setDisabledProviderDraft}
      onClose={() => setShowProviderOrderDialog(false)}
      onSave={saveProviderOrderSettings}
-    />
+    /></Suspense>
    )}
 
    {/* Custom Provider Modal */}
@@ -7682,7 +7698,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
 
    {/* Model Management Panel */}
    {managingProvider && (
-    <ModelManagementPanel
+    <Suspense fallback={null}><ModelManagementPanel
      provider={managingProvider}
      apiKey={apiKeys[managingProvider.id]}
      config={config}
@@ -7706,7 +7722,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
       && providerVerifyStatus[XAI_SUBSCRIPTION_PROVIDER_ID]?.status !== 'valid'
       ? tSettings('providers.grok.loginToDiscover')
       : undefined}
-    />
+    /></Suspense>
    )}
 
    {/* Delete Confirmation Modal */}
@@ -7787,7 +7803,7 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
 
    {/* Bug Report Overlay */}
    {showBugReport && (
-    <BugReportOverlay
+    <Suspense fallback={null}><BugReportOverlay
      onClose={() => setShowBugReport(false)}
      onNavigateToProviders={() => { setShowBugReport(false); setActiveSection('providers'); }}
      appVersion={appVersion}
@@ -7798,25 +7814,29 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
      initialModel={helperAgentDefaults.initialModel}
      onModelChange={helperAgentDefaults.onModelChange}
      assistantEntry="settings"
-    />
+    /></Suspense>
    )}
 
    {/* Agent detail overlay */}
    {overlayAgent && (
-    <WorkspaceConfigPanel
-     agentDir={overlayAgent.workspacePath}
-     onClose={() => setOverlayAgent(null)}
-     initialTab="agent"
-    />
+    <Suspense fallback={null}>
+     <WorkspaceConfigPanel
+      agentDir={overlayAgent.workspacePath}
+      onClose={() => setOverlayAgent(null)}
+      initialTab="agent"
+     />
+    </Suspense>
    )}
 
    {/* Workspace select dialog for Agent upgrade */}
    {showWorkspaceSelect && (
-    <WorkspaceSelectDialog
-     projects={projects}
-     onSelect={handleWorkspaceSelected}
-     onClose={() => setShowWorkspaceSelect(false)}
-    />
+    <Suspense fallback={null}>
+     <WorkspaceSelectDialog
+      projects={projects}
+      onSelect={handleWorkspaceSelected}
+      onClose={() => setShowWorkspaceSelect(false)}
+     />
+    </Suspense>
    )}
   </div>
  );
