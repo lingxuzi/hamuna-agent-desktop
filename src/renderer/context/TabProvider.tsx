@@ -701,7 +701,6 @@ export default function TabProvider({
         analyticsMetaRef.current = { runtime, runtimeSource, agentHash };
     }, [appConfig, agentDir, sessionRuntime, sessionRuntimeSource]);
     const [sessionMeta, setSessionMeta] = useState<SessionMetadata | null>(null);
-    const [logs, setLogs] = useState<string[]>([]);
     const [systemInitInfo, setSystemInitInfo] = useState<SystemInitInfo | null>(null);
     const [sdkSlashCommands, setSdkSlashCommands] = useState<SlashCommand[]>([]);
     // Issue #194 — runtime diagnostics snapshot for external runtimes (Codex
@@ -960,7 +959,6 @@ export default function TabProvider({
         setLastTerminalReason(null);
         // 日志列表归 unifiedLogStore：这里只清本 tab 自己的条目，别 tab 的与全局日志留着。
         clearUnifiedLogsForTab(tabId);
-        setLogs([]);
         setSessionMeta(null);
         setSessionRuntimeSource(null);
         // Issue #194 (Codex review #6) — clear runtime diagnostics on reset so
@@ -1094,17 +1092,6 @@ export default function TabProvider({
             console.warn(`[TabProvider] Failed to persist origin for session ${newSessionId}:`, error);
         });
     }, [tabId]);
-
-    // Append log
-    const appendLog = useCallback((line: string) => {
-        setLogs(prev => {
-            const next = [...prev, line];
-            if (next.length > 2000) {
-                return next.slice(-2000);
-            }
-            return next;
-        });
-    }, []);
 
     // Append unified log entry.
     //
@@ -2795,14 +2782,6 @@ export default function TabProvider({
                 break;
             }
 
-            case 'chat:logs': {
-                const payload = data as { lines: string[] } | null;
-                if (payload?.lines) {
-                    setLogs(payload.lines);
-                }
-                break;
-            }
-
             case 'chat:runtime-diagnostics': {
                 // Issue #194 — external-runtime self-report (auth/features/MCP/apps/effective env).
                 // Replaces the meaningless hardcoded `systemInitInfo.tools: []` as the actual
@@ -2815,12 +2794,10 @@ export default function TabProvider({
             }
 
             case 'chat:log': {
-                // Handle both legacy string format and new LogEntry format
-                if (typeof data === 'string') {
-                    // Legacy format: plain string
-                    appendLog(data);
-                } else if (data && typeof data === 'object' && 'source' in data && 'message' in data) {
-                    // New unified logger format: LogEntry
+                // Pre-0.2.0 sidecars emitted bare strings into a per-tab log
+                // array that no UI reads anymore; only unified LogEntry
+                // objects reach the shared store.
+                if (data && typeof data === 'object' && 'source' in data && 'message' in data) {
                     appendUnifiedLog(data as LogEntry);
                 }
                 break;
@@ -3491,7 +3468,7 @@ export default function TabProvider({
                 }
             }
         }
-    }, [appendLog, appendUnifiedLog, tabId, moveStreamingToHistory, beginFreshStreamIfNeeded, markChatFirstToken, setStreamingMessage, postJson, clearInteractiveState, flushPendingTextNow, startRevealLoop, flushAllPendingToolDeltas, flushPendingToolInputDelta, flushPendingToolResultDelta, flushPendingSubagentToolInputDelta, flushPendingSubagentToolResultDelta, clearSessionActive, clearRuntimePlanTodos, resetPaginationState, trackTabEvent, trackSessionNewForBirth, shouldAcceptInteractiveEvent]);
+    }, [appendUnifiedLog, tabId, moveStreamingToHistory, beginFreshStreamIfNeeded, markChatFirstToken, setStreamingMessage, postJson, clearInteractiveState, flushPendingTextNow, startRevealLoop, flushAllPendingToolDeltas, flushPendingToolInputDelta, flushPendingToolResultDelta, flushPendingSubagentToolInputDelta, flushPendingSubagentToolResultDelta, clearSessionActive, clearRuntimePlanTodos, resetPaginationState, trackTabEvent, trackSessionNewForBirth, shouldAcceptInteractiveEvent]);
 
     const handleSseEvent = useCallback((
         eventName: string,
@@ -5113,7 +5090,6 @@ export default function TabProvider({
         sessionRuntime,
         sessionRuntimeSource,
         sessionMeta,
-        logs,
         systemInitInfo,
         sdkSlashCommands,
         runtimeDiagnostics,
@@ -5135,7 +5111,6 @@ export default function TabProvider({
         setMessages,
         setIsLoading,
         setSessionState,
-        appendLog,
         appendUnifiedLog,
         setSystemInitInfo,
         setAgentError,
@@ -5160,8 +5135,8 @@ export default function TabProvider({
         forceExecuteQueuedMessage,
     }), [
         tabId, agentDir, currentSessionId, messages, historyMessages, streamingMessage, firstItemIndex, hasMoreBefore, isLoading, isSessionLoading, sessionState, sessionRuntime, sessionRuntimeSource, sessionMeta,
-        logs, systemInitInfo, sdkSlashCommands, runtimeDiagnostics, agentError, systemStatus, systemNotice, contextUsage, agentPlanTodos, lastTerminalReason, pendingPermission, pendingAskUserQuestion, pendingExitPlanMode, pendingEnterPlanMode, toolCompleteCount, queuedMessages, isConnected, knowledgeGraph, knowledgeExtracting,
-        setMessages, appendLog, appendUnifiedLog, sendMessage, stopResponse, loadSession, loadOlderMessages, resetSession, adoptMigratedSession,
+        systemInitInfo, sdkSlashCommands, runtimeDiagnostics, agentError, systemStatus, systemNotice, contextUsage, agentPlanTodos, lastTerminalReason, pendingPermission, pendingAskUserQuestion, pendingExitPlanMode, pendingEnterPlanMode, toolCompleteCount, queuedMessages, isConnected, knowledgeGraph, knowledgeExtracting,
+        setMessages, appendUnifiedLog, sendMessage, stopResponse, loadSession, loadOlderMessages, resetSession, adoptMigratedSession,
         apiGetJson, postJson, apiPutJson, apiDeleteJson, respondPermission, respondAskUserQuestion, respondExitPlanMode, cancelQueuedMessage, forceExecuteQueuedMessage
     ]);
 

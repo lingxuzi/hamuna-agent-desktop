@@ -88,7 +88,6 @@ export interface TabState {
     sessionMeta: SessionMetadata | null;
 
     // Agent info
-    logs: string[];
     systemInitInfo: SystemInitInfo | null;
     /**
      * Slash commands reported by the active builtin SDK subprocess. This is
@@ -184,7 +183,6 @@ export interface TabContextValue extends TabState {
     setSessionState: Dispatch<SetStateAction<SessionState>>;
 
     // Logs
-    appendLog: (line: string) => void;
     appendUnifiedLog: (entry: LogEntry) => void;
 
     // System info
@@ -279,7 +277,6 @@ const defaultContextValue: TabContextValue = {
     sessionRuntime: null,
     sessionRuntimeSource: null,
     sessionMeta: null,
-    logs: [],
     systemInitInfo: null,
     sdkSlashCommands: [],
     runtimeDiagnostics: null,
@@ -301,7 +298,6 @@ const defaultContextValue: TabContextValue = {
     setMessages: () => { },
     setIsLoading: () => { },
     setSessionState: () => { },
-    appendLog: () => { },
     appendUnifiedLog: () => { },
     setSystemInitInfo: () => { },
     setAgentError: () => { },
