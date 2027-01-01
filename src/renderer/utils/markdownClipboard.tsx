@@ -1,5 +1,4 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 
@@ -155,6 +154,10 @@ async function buildMarkdownClipboardPayload(markdown: string): Promise<Markdown
     contentMayContainRawHtml(markdown) ? loadRehypeRawPlugin() : getLoadedRehypeRawPlugin(),
     contentMayContainMath(markdown) ? loadKatexPlugin() : getLoadedKatexPlugin(),
   ]);
+  // Static import would pull react-dom/server (~190KB of SSR code) into the
+  // eager vendor-react chunk parsed on every app start, for a helper used only
+  // on an explicit "copy as rich text" click.
+  const { renderToStaticMarkup } = await import('react-dom/server');
   const html = renderToStaticMarkup(
     <div style={bodyStyle}>
       <ReactMarkdown

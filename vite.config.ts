@@ -146,7 +146,13 @@ export default defineConfig({
       output: {
         // Stable vendor chunk for the React runtime so it caches across app
         // updates (app code changes every release; React rarely does).
+        // react-dom/server is NOT client runtime: it is imported dynamically
+        // by the rich-copy helper, so keep it out of this eagerly-loaded chunk
+        // (~190KB of SSR code otherwise parsed on every app start).
         manualChunks(id: string) {
+          if (id.includes('react-dom-server') || id.includes('react-dom/server')) {
+            return undefined;
+          }
           if (id.includes('node_modules/react-dom') ||
             id.includes('node_modules/react/') ||
             id.includes('node_modules/scheduler')) {

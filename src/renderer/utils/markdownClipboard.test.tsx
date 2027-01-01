@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -140,5 +142,13 @@ describe('markdownClipboard', () => {
 
     expect(execCommand).toHaveBeenCalledWith('copy');
     expect(document.body.textContent).not.toContain('Title');
+  });
+
+  it('imports react-dom/server dynamically so vendor-react stays client-only', () => {
+    // A static import pulls ~190KB of SSR code into the eager vendor-react
+    // chunk parsed on every app start. See vite.config.ts manualChunks.
+    const source = readFileSync(join(process.cwd(), 'src/renderer/utils/markdownClipboard.tsx'), 'utf8');
+    expect(source).not.toMatch(/^\s*import\s.*['"]react-dom\/server['"]/m);
+    expect(source).toMatch(/import\(\s*['"]react-dom\/server['"]\s*\)/);
   });
 });
