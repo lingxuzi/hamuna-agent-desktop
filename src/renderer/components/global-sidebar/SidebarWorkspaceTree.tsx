@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import ConfirmDialog from '@/components/ConfirmDialog';
 import PathInputDialog from '@/components/PathInputDialog';
-import SessionStatsModal from '@/components/SessionStatsModal';
+const SessionStatsModal = lazy(() => import('@/components/SessionStatsModal'));
 import { useToast } from '@/components/Toast';
 import AddWorkspaceMenu from '@/components/launcher/AddWorkspaceMenu';
 import { LauncherHistoryRow } from '@/components/launcher/LauncherHistoryRow';
@@ -318,11 +318,13 @@ export const SidebarWorkspaceTree = memo(function SidebarWorkspaceTree({
       )}
 
       {statsSession && (
-        <SessionStatsModal
-          sessionId={statsSession.id}
-          sessionTitle={statsSession.title}
-          onClose={() => setStatsSession(null)}
-        />
+        <Suspense fallback={null}>
+          <SessionStatsModal
+            sessionId={statsSession.id}
+            sessionTitle={statsSession.title}
+            onClose={() => setStatsSession(null)}
+          />
+        </Suspense>
       )}
 
       {agentOverlay && (

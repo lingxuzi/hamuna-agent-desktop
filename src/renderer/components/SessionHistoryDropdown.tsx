@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { BarChart2, Clock, Download, Eye, EyeOff, Loader2, MoreHorizontal, SquareArrowOutUpRight, Star, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -21,7 +21,7 @@ import { currentSupportedLocale } from '@/i18n/format';
 import { isAutomationHistoryOrigin, isSystemMaintenanceSession } from '../../shared/session-origin';
 
 import ConfirmDialog from './ConfirmDialog';
-import SessionStatsModal from './SessionStatsModal';
+const SessionStatsModal = lazy(() => import('./SessionStatsModal'));
 import SessionTagBadge from './SessionTagBadge';
 import Tip from './Tip';
 import { useToast } from './Toast';
@@ -685,11 +685,13 @@ export default function SessionHistoryDropdown({
 
             {/* Stats Modal — portal to document root to escape stacking context */}
             {statsSession && createPortal(
-                <SessionStatsModal
-                    sessionId={statsSession.id}
-                    sessionTitle={statsSession.title}
-                    onClose={() => setStatsSession(null)}
-                />,
+                <Suspense fallback={null}>
+                    <SessionStatsModal
+                        sessionId={statsSession.id}
+                        sessionTitle={statsSession.title}
+                        onClose={() => setStatsSession(null)}
+                    />
+                </Suspense>,
                 document.body,
             )}
         </>

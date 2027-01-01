@@ -20,8 +20,6 @@ import type { AssistantEntry, EntryIntent, HistoryEntrySource, PendingSessionBir
 import { stopTabSidecar, startGlobalSidecar, initGlobalSidecarReadyPromise, markGlobalSidecarReady, getGlobalServerUrl, getSessionActivation, updateSessionTab, ensureSessionSidecar, releaseTabSession, activateSession, upgradeSessionId, getSessionPort, hasSessionSidecar, getSessionGeneration, stopSseProxy, startBackgroundCompletion, cancelBackgroundCompletion, updateGlobalServerUrl, canRestoreSession, getUserSchedulerLifecycleSnapshot, sessionHasPersistentOwners, setAppActiveCorrelation } from '@/api/tauriClient';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import type { MiniAppAppearance, MiniAppDependency, MiniAppPermissions } from '../shared/miniapp/types';
-import BugReportOverlay from '@/components/BugReportOverlay';
-import ForceUpdateModal from '@/components/ForceUpdateModal/ForceUpdateModal';
 import CustomTitleBar from '@/components/CustomTitleBar';
 import LinkContextMenuProvider from '@/components/LinkContextMenuProvider';
 import TabBar from '@/components/TabBar';
@@ -49,6 +47,8 @@ import TalentMarket from '@/pages/TalentMarket'; // eager: default first view â†
 // Suspense fallback the deferred-mount placeholder already uses. (If first Chat
 // open ever feels slow, add a targeted preload on launch intent â€” not a blind
 // idle preload of every route.)
+const BugReportOverlay = lazy(() => import('@/components/BugReportOverlay'));
+const ForceUpdateModal = lazy(() => import('@/components/ForceUpdateModal/ForceUpdateModal'));
 const Chat = lazy(() => import('@/pages/Chat'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const TaskCenter = lazy(() => import('@/pages/TaskCenter'));
@@ -4213,29 +4213,33 @@ export default function App() {
           which lets the main run-loop's ExitRequested interceptor run its
           cleanup (vs. forcing exit(0) from this command). */}
     {forceUpdateActive && !updaterPopupBlocked && (
-     <ForceUpdateModal
-      updateVersion={updateVersion}
-      updateNotes={updateNotes}
-      updating={updateInstalling}
-      onUpdate={() => void handleRestartAndUpdate()}
-      onQuit={() => void tauriEmit('tray:confirm-exit')}
-     />
+     <Suspense fallback={null}>
+      <ForceUpdateModal
+       updateVersion={updateVersion}
+       updateNotes={updateNotes}
+       updating={updateInstalling}
+       onUpdate={() => void handleRestartAndUpdate()}
+       onQuit={() => void tauriEmit('tray:confirm-exit')}
+      />
+     </Suspense>
     )}
 
     {/* Bug report overlay triggered from titlebar feedback button */}
     {showBugReport && (
-     <BugReportOverlay
-      onClose={() => setShowBugReport(false)}
-      onNavigateToProviders={() => { setShowBugReport(false); handleOpenSettings('providers'); }}
-      appVersion={appVersion}
-      providers={appProviders}
-      apiKeys={appApiKeys}
-      providerVerifyStatus={appProviderVerifyStatus}
-      initialProviderId={helperAgentDefaults.initialProviderId}
-      initialModel={helperAgentDefaults.initialModel}
-      onModelChange={helperAgentDefaults.onModelChange}
-      assistantEntry="tab_top"
-     />
+     <Suspense fallback={null}>
+      <BugReportOverlay
+       onClose={() => setShowBugReport(false)}
+       onNavigateToProviders={() => { setShowBugReport(false); handleOpenSettings('providers'); }}
+       appVersion={appVersion}
+       providers={appProviders}
+       apiKeys={appApiKeys}
+       providerVerifyStatus={appProviderVerifyStatus}
+       initialProviderId={helperAgentDefaults.initialProviderId}
+       initialModel={helperAgentDefaults.initialModel}
+       onModelChange={helperAgentDefaults.onModelChange}
+       assistantEntry="tab_top"
+      />
+     </Suspense>
     )}
 
     </div>

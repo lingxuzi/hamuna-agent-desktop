@@ -18,7 +18,7 @@
  * tooltip wording as SessionHistoryDropdown).
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
     BarChart2,
@@ -41,7 +41,7 @@ import { exportSessionAsMarkdown } from '@/utils/sessionExport';
 import type { ChannelSurface } from '@/hooks/useSessionSurfaces';
 
 import ConfirmDialog from './ConfirmDialog';
-import SessionStatsModal from './SessionStatsModal';
+const SessionStatsModal = lazy(() => import('./SessionStatsModal'));
 import Tip from './Tip';
 import { useToast } from './Toast';
 import { MenuItem } from './ui/MenuItem';
@@ -493,11 +493,13 @@ export default function SessionMenuButton({
              *  fixed-position OverlayBackdrop. Same fix SessionHistoryDropdown
              *  applies for the same reason. */}
             {statsTarget && createPortal(
-                <SessionStatsModal
-                    sessionId={statsTarget.id}
-                    sessionTitle={statsTarget.title}
-                    onClose={() => setStatsTarget(null)}
-                />,
+                <Suspense fallback={null}>
+                    <SessionStatsModal
+                        sessionId={statsTarget.id}
+                        sessionTitle={statsTarget.title}
+                        onClose={() => setStatsTarget(null)}
+                    />
+                </Suspense>,
                 document.body,
             )}
 

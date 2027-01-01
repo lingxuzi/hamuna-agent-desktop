@@ -12,7 +12,7 @@
  * been updated in the same commit.
  */
 
-import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { lazy, Suspense, memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Search, Loader2, BarChart2, Clock, Star, Trash2, X } from 'lucide-react';
 
@@ -23,7 +23,7 @@ import { TASK_CENTER_FRESHNESS_TTL_MS, type TaskCenterData } from '@/hooks/useTa
 import WorkspaceIcon from '@/components/launcher/WorkspaceIcon';
 import SessionTagBadge from '@/components/SessionTagBadge';
 import Tip from '@/components/Tip';
-import SessionStatsModal from '@/components/SessionStatsModal';
+const SessionStatsModal = lazy(() => import('@/components/SessionStatsModal'));
 import ConfirmDialog from '@/components/ConfirmDialog';
 import CustomSelect from '@/components/CustomSelect';
 import { useToast } from '@/components/Toast';
@@ -537,11 +537,13 @@ export default memo(function TaskCenterOverlay({
                 />
             )}
             {statsSession && (
-                <SessionStatsModal
-                    sessionId={statsSession.id}
-                    sessionTitle={statsSession.title}
-                    onClose={() => setStatsSession(null)}
-                />
+                <Suspense fallback={null}>
+                    <SessionStatsModal
+                        sessionId={statsSession.id}
+                        sessionTitle={statsSession.title}
+                        onClose={() => setStatsSession(null)}
+                    />
+                </Suspense>
             )}
         </OverlayBackdrop>
     );
