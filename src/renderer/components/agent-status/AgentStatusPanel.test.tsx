@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/context/TabContext', () => ({
   useTabStateOptional: () => mocks.state,
+  useTabStreamingMessage: () => mocks.state.streamingMessage,
 }));
 
 function taskMessage(): Message {

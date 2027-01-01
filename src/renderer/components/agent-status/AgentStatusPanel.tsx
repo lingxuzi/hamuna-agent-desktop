@@ -8,7 +8,7 @@ import { ChevronDown, ChevronUp, ListTodo, Sparkles } from 'lucide-react';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useTabStateOptional } from '@/context/TabContext';
+import { useTabStateOptional, useTabStreamingMessage } from '@/context/TabContext';
 import type { Message } from '@/types/chat';
 
 import { SubagentChips, SubagentDetail } from './SubagentSection';
@@ -34,7 +34,7 @@ const AgentStatusPanel = memo(function AgentStatusPanel({ containerRef: _contain
   const { t } = useTranslation('app');
   const tab = useTabStateOptional();
   const historyMessages = tab?.historyMessages ?? EMPTY_MESSAGES;
-  const streamingMessage = tab?.streamingMessage ?? null;
+  const streamingMessage = useTabStreamingMessage();
   const isLoading = tab?.isLoading ?? false;
   const systemStatus = tab?.systemStatus ?? null;
   const state = useAgentStatusState(historyMessages, streamingMessage, tab?.agentPlanTodos ?? null, tab?.sessionId ?? null);

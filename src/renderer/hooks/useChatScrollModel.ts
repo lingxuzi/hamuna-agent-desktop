@@ -17,7 +17,7 @@ export interface ChatScrollModel {
 
 export interface UseChatScrollModelOptions {
   historyMessages: readonly MessageType[];
-  streamingMessage: MessageType | null;
+  streamingMessage?: MessageType | null;
   /**
    * Whether to include the streaming row in the projected `data` array. Default `true`
    * (legacy behaviour) keeps backwards compatibility for downstream consumers like
@@ -50,7 +50,7 @@ function getViewportHeight(): number {
 
 export function useChatScrollModel({
   historyMessages,
-  streamingMessage,
+  streamingMessage = null,
   includeStreamingInData = true,
   firstItemIndex,
   sessionId,

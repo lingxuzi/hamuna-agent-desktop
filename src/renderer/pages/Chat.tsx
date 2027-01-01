@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, Bot, History, Loader2, Plus, PanelRightOpen, LayoutDashboard, RotateCcw, TerminalSquare, Waypoints, X } from 'lucide-react';
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, lazy, memo, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
@@ -48,7 +48,7 @@ import { syncSinoCommentScanTask } from '@/components/ops/sinoCommentScanClient'
 import { syncSinoRuleCheckTask } from '@/components/ops/sinoRuleCheckClient';
 import { isProfileFilled, USER_PROFILE_PATH } from '@/components/ops/userProfile';
 import { readOpsSettings, readOpsState } from '@/components/ops/useOpsState';
-import { useTabState, useTabActive } from '@/context/TabContext';
+import { useTabState, useTabActive, useTabHasStreamingMessage, useTabStreamingMessage } from '@/context/TabContext';
 import { useChatScrollController } from '@/hooks/useChatScrollController';
 import { useChatScrollModel } from '@/hooks/useChatScrollModel';
 import { useAgentStatuses } from '@/hooks/useAgentStatuses';
@@ -583,15 +583,25 @@ function isCurrentSessionGoal(goal: SessionGoal | null | undefined): goal is Ses
   return Boolean(goal);
 }
 
+/**
+ * Thin bridge that subscribes to TabStreamingContext so Chat itself stays put
+ * during reveal ticks (~30 fps); only this wrapper and MessageList re-render
+ * when the streaming row changes.
+ */
+const StreamingMessageList = memo(function StreamingMessageList(
+  props: Omit<React.ComponentProps<typeof MessageList>, 'streamingMessage'>,
+) {
+  const streamingMessage = useTabStreamingMessage();
+  return <MessageList {...props} streamingMessage={streamingMessage} />;
+});
+
 export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSessionInNewTab, initialMessage, onInitialMessageConsumed, sidecarConfigDisposition, onSidecarConfigAdopted, sessionTitle, onRenameSession, onForkSession, pendingFilePreview, onFilePreviewIntentConsumed, pendingMiniAppClaim, onMiniAppClaimConsumed, sessionNotificationBadgeCounts }: ChatProps) {
   // Get state from TabContext (required - Chat must be inside TabProvider)
   const {
     tabId,
     agentDir,
     sessionId,
-    messages,
     historyMessages,
-    streamingMessage,
     firstItemIndex,
     hasMoreBefore: _hasMoreBefore,
     loadOlderMessages,
@@ -637,6 +647,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     knowledgeExtracting,
   } = useTabState();
   const isActive = useTabActive();
+  // Edge-only boolean: flips on stream start/end, not on every reveal tick.
+  const hasStreamingMessage = useTabHasStreamingMessage();
   const toast = useToast();
   const { t } = useTranslation('chat');
   const { t: tTask, i18n } = useTranslation('task');
@@ -1463,8 +1475,11 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // Fork state
   const [forkTarget, setForkTarget] = useState<string | null>(null); // assistant message ID
 
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
+  // Completed history only (reference-stable during streaming). Rewind / retry /
+  // rollback snapshots all operate on finished messages; the in-flight row lives
+  // in TabStreamingContext so Chat never re-renders per reveal tick.
+  const messagesRef = useRef(historyMessages);
+  messagesRef.current = historyMessages;
   const sessionIdRef = useRef(sessionId);
   sessionIdRef.current = sessionId;
 
@@ -2266,7 +2281,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // 'starting' is required because the overlay is z-30 and covers the input
   // (z-20); leaving it up during 'starting' would hide both the new Stop
   // button and the MessageList "AI 启动中…" hint, defeating the whole point
-  // of the new state. `streamingMessage` covers the case where status events
+  // of the new state. `hasStreamingMessage` covers the case where status events
   // were missed but content has arrived. `agentError` covers async send
   // failures: sendMessage is fire-and-forget so autoSend's try/catch can't
   // observe backend rejection / network errors — they land on agentError
@@ -2277,7 +2292,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     if (
       sessionState === 'running'
       || sessionState === 'starting'
-      || streamingMessage
+      || hasStreamingMessage
       || agentError
       // Workspace-card / no-auto-send entry: there is no turn to wait for, so the
       // chat is "ready" the moment the session connects (SSE up). The
@@ -2287,11 +2302,11 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
     ) {
       setShowStartupOverlay(false);
     }
-  }, [showStartupOverlay, sessionState, streamingMessage, agentError, isConnected]);
+  }, [showStartupOverlay, sessionState, hasStreamingMessage, agentError, isConnected]);
 
   // Safety timeout (30s) — covers prewarm failures / unresponsive backend.
   // Prevents the overlay from sticking forever if neither sessionState nor
-  // streamingMessage ever advances.
+  // hasStreamingMessage ever advances.
   useEffect(() => {
     if (!showStartupOverlay) return;
     const t = setTimeout(() => setShowStartupOverlay(false), 30000);
@@ -2593,7 +2608,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   // Track previous messages reference to detect when loadSession completes
   // Using reference comparison instead of length to handle edge case where
   // message count stays the same after loadSession
-  const prevMessagesRef = useRef(messages);
+  const prevMessagesRef = useRef(historyMessages);
 
   // Restore or clear cron task state when session changes
   // 方案 A: Rust 统一恢复 - Scheduler 由 Rust 层 initialize_cron_manager 自动恢复
@@ -2664,17 +2679,17 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   }, [sessionId, tabId, restoreCronTask, disableCronMode, cronState.task, setIsLoading, setCronExecutionState]);
 
   // Set loading state after TabProvider's loadSession completes (for cron task executing scenario)
-  // This effect watches for messages reference changes, which indicates loadSession has completed
-  // Using reference comparison (not length) to handle edge case where message count stays the same
+  // This effect watches historyMessages reference changes (loadSession replaces it);
+  // comparing by reference rather than length covers the same-count reload case.
   useEffect(() => {
-    // Only proceed if we have pending cron loading and messages array has changed
-    if (pendingCronLoadingRef.current && messages !== prevMessagesRef.current) {
+    // Only proceed if we have pending cron loading and history array has changed
+    if (pendingCronLoadingRef.current && historyMessages !== prevMessagesRef.current) {
       console.log('[Chat] loadSession completed, setting loading state for cron execution');
       setIsLoading(true);
       pendingCronLoadingRef.current = false;
     }
-    prevMessagesRef.current = messages;
-  }, [messages, setIsLoading]);
+    prevMessagesRef.current = historyMessages;
+  }, [historyMessages, setIsLoading]);
 
   // Load MCP config on mount and sync to backend
   useEffect(() => {
@@ -3597,8 +3612,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
 
   const chatScrollModel = useChatScrollModel({
     historyMessages,
-    streamingMessage,
-    // `MessageList` already receives `streamingMessage` as a separate prop below
+    // `MessageList` already receives `streamingMessage` from TabStreamingContext below
     // (it flows through `streamingMessageRef` inside `renderItem`). Merging the
     // streaming row into `data` here allocates a new array on every reveal tick
     // (~30 fps during streaming) and that fresh identity propagates to
@@ -5415,7 +5429,7 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
   const showIntroductionOverlay = shouldShowIntroductionOverlay({
     content: introductionContent,
     historyMessageCount: historyMessages.length,
-    hasStreamingMessage: !!streamingMessage,
+    hasStreamingMessage,
     isSessionLoading,
     isLoading,
     sessionState,
@@ -5838,9 +5852,8 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
             onQuoteSelection={handleQuoteFileSelection}
             onRevealInTree={handleRevealInTree}
           >
-            <MessageList
+            <StreamingMessageList
               messages={chatScrollModel.data}
-              streamingMessage={streamingMessage}
               firstItemIndex={chatScrollModel.firstItemIndex}
               heightEstimateSeed={chatScrollModel.heightEstimateSeed}
               layoutByMessageId={chatScrollModel.layoutByMessageId}

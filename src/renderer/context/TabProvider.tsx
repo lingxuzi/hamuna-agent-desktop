@@ -40,7 +40,7 @@ import type { PermissionRequest } from '@/components/PermissionPrompt';
 import type { AskUserQuestionRequest, AskUserQuestion } from '../../shared/types/askUserQuestion';
 import type { ExitPlanModeRequest, EnterPlanModeRequest, ExitPlanModeAllowedPrompt } from '../../shared/types/planMode';
 import { CUSTOM_EVENTS, isPendingSessionId } from '../../shared/constants';
-import { TabContext, TabApiContext, TabActiveContext, type AdoptMigratedSessionOptions, type LoadOlderMessagesOptions, type SessionState, type SystemNotice, type TabContextValue, type TabApiContextValue } from './TabContext';
+import { TabContext, TabApiContext, TabActiveContext, TabStreamingContext, TabHasStreamingMessageContext, type AdoptMigratedSessionOptions, type LoadOlderMessagesOptions, type SessionState, type SystemNotice, type TabContextValue, type TabApiContextValue } from './TabContext';
 import { upsertMessageById, updateMessageById, shouldAcceptLiveTurnEvent, shouldSkipHistoryReplay, shouldClearHistoryOnInit } from './sessionRestoreGuards';
 import {
     appendOrReplaceAuthoritativeUserMessage,
@@ -630,15 +630,10 @@ export default function TabProvider({
         });
     }, []);
 
-    // Mid-turn injection: user messages yielded to SDK during active streaming.
-    // Combined view for backward compat (used by Chat.tsx messagesRef, rewind, error handling)
-    // Mid-turn injected user messages are inserted into historyMessages via the mid-turn break
-    // mechanism (queue:started with midTurnBreak=true splits the streaming message).
-    const messages = useMemo<Message[]>(() => {
-        return streamingMessage
-            ? [...historyMessages, streamingMessage]
-            : historyMessages;
-    }, [historyMessages, streamingMessage]);
+    // There is no combined `messages` view anymore: consumers that need completed
+    // history read `historyMessages` (reference-stable during streaming), while the
+    // in-flight assistant row lives in TabStreamingContext so per-reveal-tick
+    // updates don't rebuild the main TabContext value.
 
     // Compat wrapper: setMessages operates on combined array, drains streaming into history.
     // Note: The functional-update path has side effects (clearing streamingMessage) inside
@@ -5084,9 +5079,7 @@ export default function TabProvider({
         tabId,
         agentDir,
         sessionId: currentSessionId,
-        messages,
         historyMessages,
-        streamingMessage,
         firstItemIndex,
         hasMoreBefore,
         isLoading,
@@ -5139,7 +5132,7 @@ export default function TabProvider({
         cancelQueuedMessage,
         forceExecuteQueuedMessage,
     }), [
-        tabId, agentDir, currentSessionId, messages, historyMessages, streamingMessage, firstItemIndex, hasMoreBefore, isLoading, isSessionLoading, sessionState, sessionRuntime, sessionRuntimeSource, sessionMeta,
+        tabId, agentDir, currentSessionId, historyMessages, firstItemIndex, hasMoreBefore, isLoading, isSessionLoading, sessionState, sessionRuntime, sessionRuntimeSource, sessionMeta,
         systemInitInfo, sdkSlashCommands, runtimeDiagnostics, agentError, systemStatus, systemNotice, contextUsage, agentPlanTodos, lastTerminalReason, pendingPermission, pendingAskUserQuestion, pendingExitPlanMode, pendingEnterPlanMode, toolCompleteCount, queuedMessages, isConnected, knowledgeGraph, knowledgeExtracting,
         setMessages, appendUnifiedLog, sendMessage, stopResponse, loadSession, loadOlderMessages, resetSession, adoptMigratedSession,
         apiGetJson, postJson, apiPutJson, apiDeleteJson, respondPermission, respondAskUserQuestion, respondExitPlanMode, cancelQueuedMessage, forceExecuteQueuedMessage
@@ -5163,9 +5156,13 @@ export default function TabProvider({
     return (
         <TabActiveContext.Provider value={isActiveValue}>
             <TabApiContext.Provider value={apiContextValue}>
-                <TabContext.Provider value={contextValue}>
-                    {children}
-                </TabContext.Provider>
+                <TabStreamingContext.Provider value={streamingMessage}>
+                    <TabHasStreamingMessageContext.Provider value={streamingMessage !== null}>
+                        <TabContext.Provider value={contextValue}>
+                            {children}
+                        </TabContext.Provider>
+                    </TabHasStreamingMessageContext.Provider>
+                </TabStreamingContext.Provider>
             </TabApiContext.Provider>
         </TabActiveContext.Provider>
     );

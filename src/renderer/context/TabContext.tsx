@@ -67,9 +67,7 @@ export interface TabState {
     sessionId: string | null;
 
     // Chat state
-    messages: Message[];           // Combined view (history + streaming) for backward compat
     historyMessages: Message[];    // Immutable during streaming — zero re-render for history
-    streamingMessage: Message | null;  // Only this updates during streaming
     // Pagination (session-load-time): initial load pulls the last N messages;
     // older pages load lazily as the user scrolls up.
     firstItemIndex: number;        // Absolute index of the first visible chat row in Virtuoso
@@ -266,9 +264,7 @@ const defaultContextValue: TabContextValue = {
     tabId: '',
     agentDir: '',
     sessionId: null,
-    messages: [],
     historyMessages: [],
-    streamingMessage: null,
     firstItemIndex: 0,
     hasMoreBefore: false,
     isLoading: false,
@@ -367,6 +363,26 @@ export const TabApiContext = createContext<TabApiContextValue>(defaultApiContext
  */
 export const TabActiveContext = createContext<boolean>(false);
 
+// ─── TabStreamingContext (isolated from main context to prevent re-render cascade) ───
+
+/**
+ * Separate context for the in-flight streaming assistant message. The value
+ * changes on every reveal tick (~30 fps during streaming). Keeping it out of
+ * the main TabContext (which is also why `messages` — history + streaming — is
+ * gone) means only subscribers that actually render the streaming row
+ * (MessageList wrapper, AgentStatusPanel) re-render per tick; Chat,
+ * ContextUsageIndicator and SessionKnowledgePanel stay still.
+ */
+export const TabStreamingContext = createContext<Message | null>(null);
+
+/**
+ * Boolean presence of the streaming message. Changes only on the
+ * null ↔ non-null edge, so consumers that only care "is something streaming"
+ * (Chat's startup/introduction overlay gates) re-render at stream start/end,
+ * never per tick.
+ */
+export const TabHasStreamingMessageContext = createContext<boolean>(false);
+
 // ─── Hooks ───
 
 /**
@@ -421,4 +437,14 @@ export function useTabApiOptional(): TabApiContextValue | null {
  */
 export function useTabActive(): boolean {
     return useContext(TabActiveContext);
+}
+
+/** Hook to access the streaming message (null when idle). Safe outside TabProvider. */
+export function useTabStreamingMessage(): Message | null {
+    return useContext(TabStreamingContext);
+}
+
+/** Hook to check whether a streaming message is present (edge-only updates). */
+export function useTabHasStreamingMessage(): boolean {
+    return useContext(TabHasStreamingMessageContext);
 }
