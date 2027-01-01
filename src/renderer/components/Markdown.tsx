@@ -230,7 +230,8 @@ const MarkdownLink = memo(function MarkdownLink({
 });
 
 // Custom code component - handles both inline and block code
-const CodeComponent: Components['code'] = ({ className, children, node: _node, ...props }) => {
+function createCodeComponent(deferHighlight: boolean): Components['code'] {
+  const RenderCode: Components['code'] = ({ className, children, node: _node, ...props }) => {
   const match = /language-(\w+)/.exec(className || '');
   const language = match ? match[1] : '';
 
@@ -276,7 +277,7 @@ const CodeComponent: Components['code'] = ({ className, children, node: _node, .
     }
 
     return (
-      <CodeBlock language={language} className={className}>
+      <CodeBlock language={language} className={className} deferHighlight={deferHighlight}>
         {codeString}
       </CodeBlock>
     );
@@ -284,7 +285,13 @@ const CodeComponent: Components['code'] = ({ className, children, node: _node, .
 
   // Inline code
   return <InlineCode {...props}>{children}</InlineCode>;
-};
+  };
+  return RenderCode;
+}
+
+const CodeComponent = createCodeComponent(false);
+// Streaming tail: defer Prism until the block settles (see CodeBlock deferHighlight).
+const DeferredCodeComponent = createCodeComponent(true);
 
 // Custom pre component - wrapper for code blocks
 const PreComponent: Components['pre'] = ({ children }) => {
@@ -902,6 +909,11 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
     };
   }, [basePath, workspacePath]);
 
+  const streamingComponents = useMemo(
+    () => ({ ...components, code: DeferredCodeComponent }),
+    [components],
+  );
+
   // Layout-effect + rAF pair: capture single-render time (commit → paint),
   // not cumulative across N chunks. Previous design used useEffect cleanup,
   // but cleanup only fires on the NEXT effect, so start/done marks ended up
@@ -948,7 +960,7 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
           <ReactMarkdown
             remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
             rehypePlugins={rehypePluginsStreaming}
-            components={components}
+            components={streamingComponents}
           >
             {streamingSplit.tail}
           </ReactMarkdown>
@@ -957,7 +969,7 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
         <ReactMarkdown
           remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
           rehypePlugins={streaming && !raw ? rehypePluginsStreaming : rehypePlugins}
-          components={components}
+          components={streaming && !raw ? streamingComponents : components}
         >
           {processedContent}
         </ReactMarkdown>
