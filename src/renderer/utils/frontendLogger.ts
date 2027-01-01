@@ -12,8 +12,9 @@
  * tabs.
  *
  * Bounded:
- *  - Global ring buffer: 5000 entries (drops oldest)
  *  - Persistence batch buffer: 50 entries (existing)
+ * Callers that want a readable history subscribe via subscribeFrontendLogs;
+ * the display store (unifiedLogStore) owns the single in-memory ring.
  */
 
 import type { LogEntry, LogLevel } from '@/types/log';
@@ -138,36 +139,25 @@ export function getActiveFrontendLogTabIdForTest(): string | undefined {
     return resolveActiveTabId();
 }
 
-// ── Pattern 6: global log store (bounded ring buffer + listeners) ─────
-const STORE_CAPACITY = 5000;
-
+// ── Pattern 6: global log listeners ─────
+// The in-memory log history lives in unifiedLogStore (main.tsx forwards every
+// entry here to it). Keeping a second 5000-entry copy in this module doubled
+// the retained strings for no reader — every consumer reads unifiedLogStore.
 type LogStoreListener = (entry: LogEntry) => void;
 
-interface FrontendLogStore {
-    entries: LogEntry[];
-    listeners: Set<LogStoreListener>;
-}
+const listeners = new Set<LogStoreListener>();
 
-const store: FrontendLogStore = {
-    entries: [],
-    listeners: new Set(),
-};
-
-function pushToStore(entry: LogEntry): void {
-    store.entries.push(entry);
-    if (store.entries.length > STORE_CAPACITY) {
-        store.entries.splice(0, store.entries.length - STORE_CAPACITY);
-    }
-    for (const l of store.listeners) {
+function notifyLogListeners(entry: LogEntry): void {
+    for (const l of listeners) {
         try { l(entry); } catch { /* ignore listener errors */ }
     }
 }
 
 /**
- * Subscribe to ALL log entries pushed to the global store. Returns the
- * unsubscribe function. Pass `tabFilter` to only receive entries whose
- * `tabId` matches (or entries with no tabId, which are global) — that's
- * how TabProvider replaces its old per-tab 3000-entry copy.
+ * Subscribe to ALL log entries captured by the console patch, before they go
+ * to the persistence buffer. Returns the unsubscribe function. Pass
+ * `tabFilter` to only receive entries whose `tabId` matches (or entries with
+ * no tabId, which are global).
  */
 export function subscribeFrontendLogs(
     listener: LogStoreListener,
@@ -176,25 +166,8 @@ export function subscribeFrontendLogs(
     const wrapped: LogStoreListener = tabFilter
         ? (e) => { if (!e.tabId || e.tabId === tabFilter) listener(e); }
         : listener;
-    store.listeners.add(wrapped);
-    return () => { store.listeners.delete(wrapped); };
-}
-
-/**
- * Snapshot of the current store contents, optionally filtered by tab. Used
- * when a tab mounts and wants to backfill recent history.
- */
-export function snapshotFrontendLogs(tabFilter?: string): LogEntry[] {
-    if (!tabFilter) return store.entries.slice();
-    return store.entries.filter(e => !e.tabId || e.tabId === tabFilter);
-}
-
-export function clearFrontendLogs(tabFilter?: string): void {
-    if (!tabFilter) {
-        store.entries.length = 0;
-        return;
-    }
-    store.entries = store.entries.filter(e => e.tabId && e.tabId !== tabFilter);
+    listeners.add(wrapped);
+    return () => { listeners.delete(wrapped); };
 }
 
 // Log buffer for batching
@@ -356,9 +329,8 @@ function createAndDispatch(level: LogLevel, args: unknown[]): void {
     tabId: resolveActiveTabId(),
   };
 
-  // Push to global store (bounded ring + listeners). Replaces the old
-  // "each TabProvider keeps its own 3000-entry copy" model.
-  pushToStore(entry);
+  // Notify display-store subscribers (main.tsx forwards to unifiedLogStore).
+  notifyLogListeners(entry);
 
 
   // Add to buffer for persistence (cap when circuit is broken to prevent memory leak)

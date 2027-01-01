@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Tab } from '@/types/tab';
 import {
-  clearFrontendLogs,
   getOriginalConsole,
   initFrontendLogger,
   restoreFrontendLogger,
@@ -162,7 +161,6 @@ describe('useTabSwipeGesture Phase 0 trace', () => {
     localStorage.removeItem('hamuna:tab-swipe-trace');
     cleanup();
     restoreFrontendLogger();
-    clearFrontendLogs();
     vi.restoreAllMocks();
   });
 
@@ -663,7 +661,6 @@ describe('useTabSwipeGesture Phase 0 trace', () => {
 
   it('routes trace lines through the frontend logger unified-log store', () => {
     vi.restoreAllMocks();
-    clearFrontendLogs();
     const messages: string[] = [];
     const unsubscribe = subscribeFrontendLogs((entry) => {
       messages.push(entry.message);
