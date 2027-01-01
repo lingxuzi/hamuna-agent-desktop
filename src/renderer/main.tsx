@@ -15,7 +15,11 @@ import {
   FloatingThemeRuntime,
   primeThemeRuntimeFromBootstrap,
 } from './theme';
-import { initFrontendLogger, setLogServerUrl, setRendererLogLabel } from './utils/frontendLogger';
+import { initFrontendLogger, setLogServerUrl, setRendererLogLabel, subscribeFrontendLogs } from './utils/frontendLogger';
+import { appendUnifiedLog } from './utils/unifiedLogStore';
+import { listenWithCleanup } from './utils/tauriListen';
+import { isTauriEnvironment } from './utils/browserMock';
+import type { LogEntry } from './types/log';
 import { recoverFromChunkLoadError } from './utils/chunkLoadRecovery';
 import { installMacFunctionKeyGuard } from './utils/macFunctionKeyGuard';
 import { installOverlayScrollbarActivity, isWindowsRendererPlatform } from './utils/overlayScrollbarActivity';
@@ -183,6 +187,17 @@ if (tauriWindowLabel === 'fb-ball') {
     </AppErrorBoundary>
   );
 } else {
+  // Unified log panel sources. Registered once for the window — previously
+  // each mounted TabProvider subscribed to the same global frontend log store
+  // and listened for log:rust, so a global entry (no tabId, e.g. every Rust
+  // log) was appended once per open tab, showing up N times in the panel.
+  subscribeFrontendLogs((entry) => { appendUnifiedLog(entry); });
+  if (isTauriEnvironment()) {
+    // Rust logs are display-only (never persisted back) to avoid a log loop.
+    void listenWithCleanup<LogEntry>('log:rust', (event) => {
+      appendUnifiedLog(event.payload);
+    }, new AbortController().signal);
+  }
   const App = React.lazy(() => import('./App'));
   // Note: React.StrictMode removed to prevent double-rendering of SSE effects in development
   // StrictMode causes useEffect to run twice, which duplicates SSE events and thinking blocks

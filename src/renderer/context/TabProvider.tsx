@@ -78,7 +78,7 @@ import { imagePayloadForSend, mergeAttachmentPreviews } from './userImageAttachm
 import { parsePartialJson } from '@/utils/parsePartialJson';
 import { enqueuePermissionRequest, peekPermissionRequest, removePermissionRequest } from '@/utils/permissionQueue';
 import { i18n } from '@/i18n';
-import { subscribeFrontendLogs, setCurrentTabId } from '@/utils/frontendLogger';
+import { setCurrentTabId } from '@/utils/frontendLogger';
 import { appendUnifiedLog as appendUnifiedLogEntry, clearUnifiedLogsForTab } from '@/utils/unifiedLogStore';
 import { getTabServerUrl, proxyFetch, isTauri, getSessionActivation, getSessionPort, ensureSessionSidecar, resetTabServerUrlCache, setActiveCorrelation } from '@/api/tauriClient';
 import { fetchJsonLargeValueRef } from '@/api/largeValueRef';
@@ -1120,17 +1120,6 @@ export default function TabProvider({
         appendUnifiedLogEntry(entry, tabId);
     }, [tabId]);
 
-    // Pattern 6: subscribe to the global FrontendLogStore with a tab-id
-    // filter. Replaces the legacy "every TabProvider keeps its own copy of
-    // every React log" model — entries with no tabId pass through (global)
-    // and entries stamped for THIS tab are surfaced to its UI panel.
-    useEffect(() => {
-        const unsubscribe = subscribeFrontendLogs((entry) => {
-            appendUnifiedLogEntry(entry);
-        }, tabId);
-        return () => { unsubscribe(); };
-    }, [tabId]);
-
     // Pattern 6 (FIXED): Chat tab registry for renderer correlation. App.tsx
     // owns the active tab across Launcher / Settings / TaskCenter / Chat; each
     // TabProvider only contributes mounted Chat tab context and the fallback
@@ -1169,21 +1158,6 @@ export default function TabProvider({
             setActiveCorrelation({ tabId, mounted: false });
         };
     }, [tabId]);
-
-    // Listen for Rust logs via Tauri events (unified with React/Node logs)
-    // Note: Rust logs are only displayed in UI, NOT persisted via frontend API
-    // This avoids a log loop: Rust log → API call → Rust proxy logs the call → new Rust log → ...
-    useEffect(() => {
-        if (!isTauri()) return;
-        const ac = new AbortController();
-        void listenWithCleanup<LogEntry>('log:rust', (event) => {
-            // Add to unified logs for UI display only
-            // Do NOT call queueLogsForPersistence - that would cause infinite loop
-            // Rust 日志没有 tab 归属：原样入 store，各 tab 的面板都能看到。
-            appendUnifiedLogEntry(event.payload);
-        }, ac.signal);
-        return () => ac.abort();
-    }, []);
 
     // ─── RAF batching for streaming chunks ───
     // Accumulates text chunks and flushes once per animation frame (~16ms),
