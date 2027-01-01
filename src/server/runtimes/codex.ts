@@ -19,6 +19,7 @@ import type {
 import type { McpServerDefinition } from '../../shared/config-types';
 import { CODEX_PERMISSION_MODES } from '../../shared/types/runtime';
 import { coerceFileChanges, formatFileChangeForResult } from '../../shared/fileChange';
+import { BoundedMap } from '../../shared/boundedMap';
 import type { AgentPlanTodo, AgentRuntime, RuntimeConfigCapabilities, RuntimeProcess, SessionStartOptions, UnifiedEvent, UnifiedEventCallback, ResolvedImagePayload, SubAgentScope } from './types';
 import { RuntimeSteerUnavailableError, StaleRuntimeSessionError } from './types';
 import type { InteractionScenario } from '../system-prompt';
@@ -1426,7 +1427,11 @@ function isSubAgentScopedEvent(
 
 // ─── Model cache ───
 
-const modelCache = new Map<string, { models: RuntimeModelInfo[]; timestamp: number }>();
+// Runtime sources accumulate (managed-provider adds per-version/per-command-path
+// keys); the process lives for the whole session, so cap it instead of letting
+// the Map grow without bound for days of uptime. The entry count is tiny in
+// practice — the cap only guards against a stale source list never being evicted.
+const modelCache = new BoundedMap<string, { models: RuntimeModelInfo[]; timestamp: number }>(16);
 const MODEL_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 export function codexModelCacheKey(runtimeSource: RuntimeSource, context: CodexCommandContext): string {
