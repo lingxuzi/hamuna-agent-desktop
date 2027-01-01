@@ -718,6 +718,7 @@ import {
   foldGlobalUsageStatsFromMetadataAsync,
   getAllSessionMetadata,
   getSessionDataAsync,
+  getSessionLastVisibleTurnPreviewAsync,
   getSessionMessagesSinceAsync,
   getSessionMetadata,
   getSessionsByAgentDir,
@@ -735,7 +736,6 @@ import {
 import { buildSessionSnapshotPatchUpdates } from './utils/session-snapshot-patch';
 import { resolveSessionConfig } from './utils/resolve-session-config';
 import {
-  resolveLastVisibleTurnPreview,
   shrinkSessionMessagesForClientAsync,
 } from './utils/session-message-preview';
 import type { AgentConfig } from '../shared/types/agent';
@@ -1964,10 +1964,7 @@ async function normalizeSessionListPreview(meta: SessionMetadata): Promise<Sessi
   if (!isGenericSessionTitle(meta.title)) return meta;
   if (!meta.runtime || meta.runtime === 'builtin') return meta;
 
-  const data = await getSessionDataAsync(meta.id);
-  const resolved = data
-    ? resolveLastVisibleTurnPreview(data.messages)
-    : { found: false as const };
+  const resolved = await getSessionLastVisibleTurnPreviewAsync(meta.id) ?? { found: false as const };
   if (resolved.found) {
     return { ...meta, lastMessagePreview: resolved.preview };
   }

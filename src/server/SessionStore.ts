@@ -38,6 +38,7 @@ import { normalizeSessionRuntimeIdentity } from './utils/session-runtime-identit
 import { createGlobalUsageSessionScan, foldUsageStatsRow } from './utils/usage-stats';
 import { stripLegacyInlineImageToolResults } from './utils/tool-result-attachments';
 import { normalizeSessionMessagePageLimit } from './utils/session-message-pagination';
+import { resolveLastVisibleTurnPreview } from './utils/session-message-preview';
 
 // Only rows big enough to carry an inline base64 image can be legacy-bloated;
 // keeps normal session reads on the zero-copy path.
@@ -630,6 +631,10 @@ export async function readMessagesFromJsonlAsync(filePath: string, sessionId?: s
 
 const JSONL_TAIL_CHUNK_BYTES = 64 * 1024;
 const JSONL_ID_PREFIX_BYTES = 512;
+// The JSONL writer emits `{"id":...,"role":...,"content":...}`, so role is
+// always in the first bytes. Only fall back to a full line parse when a legacy
+// row puts its keys in another order.
+const JSONL_ROLE_PREFIX_RE = /^\s*\{\s*"id"\s*:\s*"(?:[^"\\]|\\.)*"\s*,\s*"role"\s*:\s*"([^"\\]*)"/;
 
 type JsonlLineRange = { start: number; end: number };
 
@@ -832,6 +837,45 @@ export async function getSessionMessagesSinceAsync(
             if (parsed) messages.push(parsed);
         }
         return { metadata, baselineFound: true, messages };
+    } finally {
+        await handle.close();
+    }
+}
+
+/**
+ * Tail-only sibling of getSessionDataAsync for session-list preview resolution
+ * (index.ts normalizeSessionListPreview). The list row only needs the newest
+ * visible user turn, but the full reader parsed every line — and assistant /
+ * tool rows in long sessions are multi-MB (inline base64 screenshots), so a
+ * generic-titled external-runtime row cost a full-transcript read per list
+ * request. Walk backwards, classify role from the writer's id,role prefix so
+ * non-user lines are skipped without parsing, and parse only user lines until
+ * the first one that resolves to a preview.
+ */
+export async function getSessionLastVisibleTurnPreviewAsync(
+    sessionId: string,
+): Promise<{ found: boolean; preview?: string } | null> {
+    const metadata = getSessionMetadata(sessionId);
+    if (!metadata) return null;
+    const jsonlPath = getSessionFilePath(sessionId);
+    if (!existsSync(jsonlPath)) {
+        // Legacy JSON / not yet materialized: keep exact full-read semantics.
+        const session = await getSessionDataFromMetadataAsync(metadata);
+        return resolveLastVisibleTurnPreview(session.messages);
+    }
+    const handle = await open(jsonlPath, 'r');
+    try {
+        const { size } = await handle.stat();
+        for await (const range of iterateJsonlLinesBackward(handle, size)) {
+            const prefix = (await readRangeBytes(handle, range.start, range.end, JSONL_ID_PREFIX_BYTES)).toString('utf8');
+            const rolePrefix = JSONL_ROLE_PREFIX_RE.exec(prefix);
+            if (rolePrefix && rolePrefix[1] !== 'user') continue;
+            const message = parseJsonlMessageLine(await readRangeBytes(handle, range.start, range.end), 0);
+            if (!message || message.role !== 'user') continue;
+            const resolved = resolveLastVisibleTurnPreview([message]);
+            if (resolved.found) return resolved;
+        }
+        return { found: false };
     } finally {
         await handle.close();
     }

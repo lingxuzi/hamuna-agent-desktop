@@ -190,3 +190,57 @@ describe('getSessionMessagesSinceAsync tail scan', () => {
     await expect(store.getSessionMessagesSinceAsync('unknown-session-id', 'm0')).resolves.toBeNull();
   });
 });
+
+describe('getSessionLastVisibleTurnPreviewAsync tail scan', () => {
+  it('matches resolveLastVisibleTurnPreview over the full transcript', async () => {
+    const created = await store.createSession('/tmp/workspace-preview', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    const lines = [
+      JSON.stringify({ ...msg('u1'), role: 'user', content: 'first ask' }),
+      // Huge assistant row: the tail scan must skip it by role prefix, not parse it.
+      JSON.stringify({ ...msg('a1'), role: 'assistant', content: 'x'.repeat(2_500_000) }),
+      // Invisible user rows (local command output / session event) must not win.
+      JSON.stringify({
+        ...msg('u2'),
+        role: 'user',
+        content: '<system-reminder><LOCAL_COMMAND_OUTPUT>local</LOCAL_COMMAND_OUTPUT></system-reminder>',
+      }),
+      JSON.stringify({ ...msg('u3'), role: 'user', content: 'second ask' }),
+      JSON.stringify({ ...msg('u4'), role: 'user', content: '<system-reminder><hamuna-session-event>evt</hamuna-session-event></system-reminder>' }),
+    ];
+    writeFileSync(file, `${lines.join('\n')}\n`, 'utf8');
+
+    const full = await store.getSessionDataAsync(created.id);
+    const expected = await import('../utils/session-message-preview').then(m => m.resolveLastVisibleTurnPreview(full!.messages));
+
+    await expect(store.getSessionLastVisibleTurnPreviewAsync(created.id)).resolves.toEqual(expected);
+    await expect(store.getSessionLastVisibleTurnPreviewAsync(created.id)).resolves.toEqual({
+      found: true,
+      preview: 'second ask',
+    });
+  });
+
+  it('reports not found when only invisible user rows exist and falls back to legacy JSON', async () => {
+    const created = await store.createSession('/tmp/workspace-preview', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    writeFileSync(
+      file,
+      `${JSON.stringify({ ...msg('a1'), role: 'assistant', content: 'answer' })}\n`,
+      'utf8',
+    );
+    await expect(store.getSessionLastVisibleTurnPreviewAsync(created.id)).resolves.toEqual({ found: false });
+
+    const legacy = await store.createSession('/tmp/workspace-preview', undefined);
+    writeFileSync(
+      join(home, '.hamuna', 'sessions', `${legacy.id}.json`),
+      JSON.stringify({ messages: [{ ...msg('u1'), role: 'user', content: 'legacy ask' }] }),
+      'utf8',
+    );
+    await expect(store.getSessionLastVisibleTurnPreviewAsync(legacy.id)).resolves.toEqual({
+      found: true,
+      preview: 'legacy ask',
+    });
+
+    await expect(store.getSessionLastVisibleTurnPreviewAsync('unknown-session-id')).resolves.toBeNull();
+  });
+});
