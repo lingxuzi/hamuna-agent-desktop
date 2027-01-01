@@ -104,3 +104,31 @@ describe('async session detailed-stats fold parity', () => {
     ]);
   });
 });
+
+describe('streamed JSONL line assembly', () => {
+  it('keeps rows intact when a single line spans several 1MB read chunks', async () => {
+    const created = await store.createSession('/tmp/workspace-stats', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    const rows = [
+      { id: 'u1', role: 'user', content: `head ${'z'.repeat(1_800_000)}`, timestamp: '2026-07-10T00:00:00.000Z' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: 'y'.repeat(2_400_000),
+        timestamp: '2026-07-10T00:00:01.000Z',
+        usage: { inputTokens: 11, outputTokens: 7, model: 'model-a' },
+      },
+      { id: 'u2', role: 'user', content: 'tail question', timestamp: '2026-07-10T00:00:02.000Z' },
+    ];
+    writeFileSync(file, `${rows.map(r => JSON.stringify(r)).join('\n')}\n`, 'utf-8');
+
+    const full = await store.getSessionDataAsync(created.id);
+    const expected = usage.buildSessionDetailedUsageStats(full!);
+    const scan = usage.createSessionDetailedUsageScan(created.origin, created.providerId);
+    await store.foldSessionDetailedStatsFromMetadataAsync(scan, created);
+
+    expect(scan.finish()).toEqual(expected);
+    expect(expected.summary).toMatchObject({ turnCount: 2, totalInputTokens: 11, totalOutputTokens: 7 });
+    expect(expected.details[0].turnTrigger.startsWith('head zzz')).toBe(true);
+  });
+});

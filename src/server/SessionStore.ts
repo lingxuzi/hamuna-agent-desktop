@@ -524,29 +524,6 @@ function yieldJsonlRead(): Promise<void> {
 }
 
 /**
- * Read a whole file with a single sized read into one buffer. fs/promises
- * readFile() reads in chunks and reallocates as it grows, which measured
- * ~12ms slower on a 66MB session JSONL than one stat + one read.
- */
-async function readWholeFileIntoBuffer(filePath: string): Promise<Buffer> {
-    const handle = await open(filePath, 'r');
-    try {
-        const { size } = await handle.stat();
-        if (size === 0) return Buffer.alloc(0);
-        const buf = Buffer.allocUnsafe(size);
-        let offset = 0;
-        while (offset < size) {
-            const { bytesRead } = await handle.read(buf, offset, size - offset, offset);
-            if (bytesRead <= 0) break;
-            offset += bytesRead;
-        }
-        return offset === size ? buf : buf.subarray(0, offset);
-    } finally {
-        await handle.close();
-    }
-}
-
-/**
  * Async, event-loop-friendly sibling of `readMessagesFromJsonl`. Parsing a
  * multi-MB JSONL session is CPU-bound (~100ms for 63MB) and used to block the
  * whole sidecar event loop during `GET /sessions/:id`; yield between lines
@@ -1604,26 +1581,65 @@ export async function foldGlobalUsageStatsFromMetadataAsync(
 /**
  * Feed every non-blank JSONL row of `jsonlPath` to `onRow` while yielding to
  * the event loop once the read budget is spent, so a 66MB transcript never
- * blocks the sidecar. Whole file is read in one sized buffer (see
- * readWholeFileIntoBuffer).
+ * blocks the sidecar. Streams in chunks — see the body comment for memory.
  */
 async function forEachJsonlRowInFileAsync(
     jsonlPath: string,
     onRow: (buf: Buffer, start: number, end: number) => void,
 ): Promise<void> {
-    const buf = await readWholeFileIntoBuffer(jsonlPath);
-    let start = 0;
-    let lastYieldAt = performance.now();
-    while (start < buf.length) {
-        let end = buf.indexOf(0x0a, start);
-        if (end < 0) end = buf.length;
-        if (end > start && !isBlankSlice(buf, start, end)) onRow(buf, start, end);
-        if (end >= buf.length) break;
-        start = end + 1;
-        if (performance.now() - lastYieldAt >= JSONL_READ_YIELD_BUDGET_MS) {
-            await yieldJsonlRead();
-            lastYieldAt = performance.now();
+    // Stream in 1MB chunks instead of holding the whole file: a 66MB session
+    // JSONL otherwise spikes RSS by 66MB for every `/api/global-stats` or
+    // `/sessions/:id/stats` request just to fold ~20 tiny tail fields. Peak is
+    // now one chunk plus the current line. Handlers receive a line-local
+    // buffer (`start=0`) so their relative offsets still work.
+    const handle = await open(jsonlPath, 'r');
+    try {
+        const { size } = await handle.stat();
+        const chunk = Buffer.allocUnsafe(JSONL_STREAM_CHUNK_BYTES);
+        let pos = 0;
+        let carryParts: Buffer[] = [];
+        let lastYieldAt = performance.now();
+
+        const emitLine = (tail: Buffer): void => {
+            let lineBuf: Buffer;
+            if (carryParts.length === 0) {
+                lineBuf = tail;
+            } else {
+                if (tail.length > 0) carryParts.push(Buffer.from(tail));
+                lineBuf = Buffer.concat(carryParts);
+                carryParts = [];
+            }
+            if (lineBuf.length > 0 && !isBlankSlice(lineBuf, 0, lineBuf.length)) {
+                onRow(lineBuf, 0, lineBuf.length);
+            }
+        };
+
+        while (pos < size) {
+            const want = Math.min(JSONL_STREAM_CHUNK_BYTES, size - pos);
+            const { bytesRead } = await handle.read(chunk, 0, want, pos);
+            if (bytesRead <= 0) break;
+            pos += bytesRead;
+            const view = bytesRead === want ? chunk : chunk.subarray(0, bytesRead);
+            let start = 0;
+            while (true) {
+                const nl = view.indexOf(0x0a, start);
+                if (nl < 0) {
+                    // Copy: `chunk` is reused by the next read, so a view
+                    // would be overwritten under a multi-chunk line.
+                    if (start < view.length) carryParts.push(Buffer.from(view.subarray(start)));
+                    break;
+                }
+                emitLine(view.subarray(start, nl));
+                start = nl + 1;
+                if (performance.now() - lastYieldAt >= JSONL_READ_YIELD_BUDGET_MS) {
+                    await yieldJsonlRead();
+                    lastYieldAt = performance.now();
+                }
+            }
         }
+        if (carryParts.length > 0) emitLine(Buffer.alloc(0));
+    } finally {
+        await handle.close().catch(() => {});
     }
 }
 
