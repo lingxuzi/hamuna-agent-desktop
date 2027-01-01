@@ -33,6 +33,7 @@ import {
   resolveFileLinkTarget,
   type FileActionTarget,
 } from '@/utils/workspaceFileLinks';
+import { BoundedMap } from '../../shared/boundedMap';
 
 // Lazy load FilePreviewModal (heavy: includes SyntaxHighlighter + Monaco)
 const FilePreviewModal = lazy(() => import('@/components/FilePreviewModal'));
@@ -205,7 +206,12 @@ export function FileActionProvider({ children, workspacePath, onInsertReference,
   // briefly render a file link as bare <code> and then flip it back. Only a
   // WORKSPACE change discards them outright, because the old entries describe
   // a different tree and are not merely out of date.
-  const pathCacheRef = useRef<Map<string, CacheEntry>>(new Map());
+  //
+  // Bounded: the only other clear is the workspace switch, and a long chat /
+  // session can reference hundreds of distinct inline-code paths over its
+  // lifetime. Evicting the oldest entries (FIFO) is safe — a re-referenced path
+  // simply re-enters the batch validation path and refreshes its chip.
+  const pathCacheRef = useRef(new BoundedMap<string, CacheEntry>(1024));
   const pendingTargetsRef = useRef<Map<string, FileActionTarget>>(new Map());
   const batchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cacheVersion, setCacheVersion] = useState(0);
