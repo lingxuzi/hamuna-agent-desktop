@@ -855,25 +855,65 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
   // Virtuoso measurement. A view-layer typewriter inside this component animated item height
   // on its own rAF, decoupled from scroll/measurement → the streaming-phantom-thinking-rows
   // regressions. `streaming` here only swaps in the rehypeStreamTail plugin (leading-edge fade).
-  const processedContent = useMemo(
-    () => raw ? convertFrontmatter(children) : preprocessMarkdownContent(children),
-    [children, raw],
-  );
-
-  // During an active stream only the unfinished tail block is re-parsed; the
-  // blocks above the last safe blank line stay frozen in StaticMarkdown.
+  // Streaming: split the RAW document first, then preprocess the frozen prefix
+  // and the active tail separately. Both halves memoize on their own string
+  // value, so once a block crosses the split boundary its regex preprocessing
+  // runs once instead of re-scanning the whole growing document every tick.
+  // (Boundaries are top-level blank lines outside fences/tables/math, so every
+  // preprocessing rule applies block-locally and splitting first is equivalent.)
+  const streamingActive = streaming && !raw;
   const streamingSplit = useMemo(
-    () => (streaming && !raw ? splitStreamingMarkdownBlocks(processedContent) : null),
-    [streaming, raw, processedContent],
+    () => (streamingActive ? splitStreamingMarkdownBlocks(children) : null),
+    [streamingActive, children],
+  );
+  const streamingStableRaw = streamingSplit?.stable ?? '';
+  const streamingTailRaw = streamingSplit?.tail ?? '';
+
+  const processedContent = useMemo(
+    () => (streamingActive ? '' : raw ? convertFrontmatter(children) : preprocessMarkdownContent(children)),
+    [streamingActive, children, raw],
+  );
+  // Keyed on the raw string values: an unchanged frozen prefix keeps its
+  // preprocessed result across typewriter ticks instead of re-running every
+  // regex over the whole accumulated document.
+  const processedStreamingStable = useMemo(
+    () => (streamingActive && streamingStableRaw ? preprocessMarkdownContent(streamingStableRaw) : ''),
+    [streamingActive, streamingStableRaw],
+  );
+  const processedStreamingTail = useMemo(
+    () => (streamingActive && streamingTailRaw ? preprocessMarkdownContent(streamingTailRaw) : ''),
+    [streamingActive, streamingTailRaw],
+  );
+  const renderedContent = streamingActive ? processedStreamingTail : processedContent;
+
+  const stableHasRawHtml = useMemo(
+    () => (processedStreamingStable ? contentMayContainRawHtml(processedStreamingStable) : false),
+    [processedStreamingStable],
+  );
+  const tailHasRawHtml = useMemo(
+    () => (processedStreamingTail ? contentMayContainRawHtml(processedStreamingTail) : false),
+    [processedStreamingTail],
+  );
+  const stableHasMath = useMemo(
+    () => (processedStreamingStable ? contentMayContainMath(processedStreamingStable) : false),
+    [processedStreamingStable],
+  );
+  const tailHasMath = useMemo(
+    () => (processedStreamingTail ? contentMayContainMath(processedStreamingTail) : false),
+    [processedStreamingTail],
   );
 
   const rawPlugin = useLazyRehypePlugin(
-    contentMayContainRawHtml(processedContent),
+    streamingActive
+      ? stableHasRawHtml || tailHasRawHtml
+      : contentMayContainRawHtml(processedContent),
     loadRehypeRawPlugin,
     getLoadedRehypeRawPlugin,
   );
   const katexPlugin = useLazyRehypePlugin(
-    contentMayContainMath(processedContent),
+    streamingActive
+      ? stableHasMath || tailHasMath
+      : contentMayContainMath(processedContent),
     loadKatexPlugin,
     getLoadedKatexPlugin,
   );
@@ -949,10 +989,10 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
     <div
       className={`markdown-content min-w-0 max-w-full break-words ${compact ? 'markdown-content--compact text-sm' : 'text-base'}`}
     >
-      {streamingSplit && streamingSplit.stable ? (
+      {streamingActive && processedStreamingStable ? (
         <>
           <StaticMarkdown
-            content={streamingSplit.stable}
+            content={processedStreamingStable}
             remarkPlugins={preserveNewlines ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS : MARKDOWN_REMARK_PLUGINS_DEFAULT}
             rehypePlugins={rehypePlugins}
             components={components}
@@ -962,7 +1002,7 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
             rehypePlugins={rehypePluginsStreaming}
             components={streamingComponents}
           >
-            {streamingSplit.tail}
+            {processedStreamingTail}
           </ReactMarkdown>
         </>
       ) : (
@@ -971,7 +1011,7 @@ const Markdown = memo(function Markdown({ children, compact = false, preserveNew
           rehypePlugins={streaming && !raw ? rehypePluginsStreaming : rehypePlugins}
           components={streaming && !raw ? streamingComponents : components}
         >
-          {processedContent}
+          {renderedContent}
         </ReactMarkdown>
       )}
     </div>
