@@ -8,12 +8,16 @@ import { myAgentsDefaultTheme } from '@/theme/themes/hamuna-default';
 
 const syntaxCapture = vi.hoisted(() => ({ styles: [] as Array<Record<string, CSSProperties>> }));
 
-vi.mock('react-syntax-highlighter', () => ({
-  Prism: ({ style, children }: { style: Record<string, CSSProperties>; children: string }) => {
+vi.mock('react-syntax-highlighter', () => {
+  const MockHighlighter = ({ style, children }: { style: Record<string, CSSProperties>; children: string }) => {
     syntaxCapture.styles.push(style);
     return <pre data-testid="syntax">{children}</pre>;
-  },
-}));
+  };
+  return {
+    Prism: MockHighlighter,
+    PrismLight: Object.assign(MockHighlighter, { registerLanguage: () => {} }),
+  };
+});
 
 import CodeBlock from './CodeBlock';
 

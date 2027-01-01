@@ -2,7 +2,8 @@ import { ArrowRight, FileText, Info } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createElement as createSyntaxElement, Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { createElement as createSyntaxElement } from 'react-syntax-highlighter';
+import SyntaxHighlighter from '@/components/markdown/prismHighlighter';
 
 import { useNotifyRowLayoutChanged } from '@/context/ChatRowLayoutContext';
 import { useResolvedTheme } from '@/theme';

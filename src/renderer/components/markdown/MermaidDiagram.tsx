@@ -13,7 +13,7 @@ import { AlertCircle, Check, Code, Copy, Eye, RefreshCw } from 'lucide-react';
 import mermaid from 'mermaid';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import SyntaxHighlighter from './prismHighlighter';
 
 import { useResolvedTheme } from '@/theme';
 

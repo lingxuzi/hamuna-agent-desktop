@@ -6,7 +6,7 @@
 import { Check, Copy } from 'lucide-react';
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import SyntaxHighlighter from './prismHighlighter';
 import { useResolvedTheme } from '@/theme';
 
 interface CodeBlockProps {
