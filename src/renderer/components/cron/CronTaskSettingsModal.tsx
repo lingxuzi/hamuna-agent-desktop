@@ -5,12 +5,13 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCloseLayer } from '@/hooks/useCloseLayer';
-import type { CronEndConditions, CronRunMode, CronTaskConfig, CronSchedule, ScheduledTaskKind } from '@/types/cronTask';
+import type { CronEndConditions, CronRunMode, CronSchedule, ScheduledTaskKind } from '@/types/cronTask';
 import { MIN_CRON_INTERVAL } from '@/types/cronTask';
 import ScheduleTypeTabs from '@/components/scheduled-tasks/ScheduleTypeTabs';
 import CustomSelect from '@/components/CustomSelect';
 import { useDeliveryChannels } from '@/hooks/useDeliveryChannels';
 import { type EndMode, deriveInitialEndMode } from './cronEndMode';
+import type { CronInitialConfig, CronSettingsResult, ExecutionTarget } from './cronSettingsTypes';
 
 /** Toggle Switch */
 function ToggleSwitch({ enabled, onChange }: { enabled: boolean; onChange: (v: boolean) => void }) {
@@ -60,41 +61,12 @@ function PillButton({ selected, onClick, children }: { selected: boolean; onClic
   );
 }
 
-/** Execution target: current chat session or new standalone task */
-export type ExecutionTarget = 'current_session' | 'new_task';
-
-/** Extended config returned by onConfirm — includes executionTarget and schedule */
-export type CronSettingsResult = Omit<CronTaskConfig, 'workspacePath' | 'sessionId' | 'tabId'> & {
-  taskKind: ScheduledTaskKind;
-  executionTarget: ExecutionTarget;
-};
-
-/** Configuration that can be passed to restore previous settings or preset a
- *  fresh open (e.g. `/goal` opens the modal preset to Goal mode). */
-export type CronInitialConfig = {
-  taskKind: ScheduledTaskKind;
-  prompt: string;
-  intervalMinutes: number;
-  endConditions: CronEndConditions;
-  runMode: CronRunMode;
-  notifyEnabled: boolean;
-  schedule?: CronSchedule;
-  executionTarget?: ExecutionTarget;
-  delivery?: import('@/types/cronTask').CronDelivery;
-};
-
-/** Shared preset for the `/goal` client action in Chat and Launcher.
- *  The objective is entered in the composer after this modal is confirmed. */
-export const GOAL_SLASH_PRESET: CronInitialConfig = {
-  taskKind: 'goal',
-  prompt: '',
-  intervalMinutes: 30,
-  endConditions: { aiCanExit: true },
-  runMode: 'single_session',
-  notifyEnabled: true,
-  schedule: { kind: 'loop' },
-  executionTarget: 'current_session',
-};
+export type {
+  CronInitialConfig,
+  CronSettingsResult,
+  ExecutionTarget,
+} from './cronSettingsTypes';
+export { GOAL_SLASH_PRESET } from './cronSettingsTypes';
 
 interface CronTaskSettingsModalProps {
   isOpen: boolean;

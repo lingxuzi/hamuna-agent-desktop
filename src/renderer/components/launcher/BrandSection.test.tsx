@@ -26,16 +26,6 @@ vi.mock('@/components/SimpleChatInput', () => ({
 }));
 
 vi.mock('@/components/cron/CronTaskSettingsModal', () => ({
-  GOAL_SLASH_PRESET: {
-    taskKind: 'goal',
-    prompt: '',
-    intervalMinutes: 30,
-    endConditions: { aiCanExit: true },
-    runMode: 'single_session',
-    notifyEnabled: true,
-    schedule: { kind: 'loop' },
-    executionTarget: 'current_session',
-  },
   default: ({ isOpen, initialConfig }: { isOpen: boolean; initialConfig?: { taskKind?: string } }) => (
     isOpen ? <div data-testid="cron-settings" data-task-kind={initialConfig?.taskKind} /> : null
   ),
@@ -134,12 +124,12 @@ describe('BrandSection', () => {
     expect(onGoToSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the Goal preset from the launcher slash action', () => {
+  it('opens the Goal preset from the launcher slash action', async () => {
     renderBrandSection();
 
     fireEvent.click(screen.getByRole('button', { name: 'open goal' }));
 
-    expect(screen.getByTestId('cron-settings')).toHaveAttribute('data-task-kind', 'goal');
+    expect(await screen.findByTestId('cron-settings')).toHaveAttribute('data-task-kind', 'goal');
   });
 
   it('renders the no-provider CTA in English when the UI language is English', async () => {

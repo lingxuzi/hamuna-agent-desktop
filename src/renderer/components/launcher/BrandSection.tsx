@@ -9,15 +9,13 @@
  * Chat launch flow. Switching back to 「对话」 restores the default behavior.
  */
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import SimpleChatInput, { type ImageAttachment, type SimpleChatInputHandle } from '@/components/SimpleChatInput';
-import CronTaskSettingsModal, {
- GOAL_SLASH_PRESET,
- type CronInitialConfig,
- type CronSettingsResult,
-} from '@/components/cron/CronTaskSettingsModal';
+import { GOAL_SLASH_PRESET, type CronInitialConfig, type CronSettingsResult } from '@/components/cron/cronSettingsTypes';
+
+const LazyCronTaskSettingsModal = lazy(() => import('@/components/cron/CronTaskSettingsModal'));
 import LauncherInputContextRow from './LauncherInputContextRow';
 import type { RuntimeDetections } from '../../../shared/types/runtime';
 import ModeSegment, { type InputMode } from '@/components/task-center/ModeSegment';
@@ -694,14 +692,18 @@ export default memo(function BrandSection({
              *  after handoff. We pass `workspacePath` so the modal can
              *  populate workspace-relative defaults the same way it does in
              *  the chat tab. */}
-   <CronTaskSettingsModal
-    isOpen={showCronSettings}
+   {showCronSettings && (
+    <Suspense fallback={null}>
+     <LazyCronTaskSettingsModal
+      isOpen={showCronSettings}
     onClose={handleCloseCronSettings}
     initialPrompt=""
     initialConfig={cronOpenPreset ?? stagedCron ?? undefined}
     workspacePath={selectedProject?.path ?? ''}
     onConfirm={handleConfirmCronSettings}
-   />
+   /> 
+    </Suspense>
+   )}
   </section>
  );
 });

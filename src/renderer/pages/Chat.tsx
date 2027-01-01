@@ -29,11 +29,7 @@ import TerminalReasonBanner from '@/components/TerminalReasonBanner';
 import RuntimeDiagnosticsBanner from '@/components/RuntimeDiagnosticsBanner';
 import { TabUnifiedLogsPanel } from '@/components/UnifiedLogsPanel';
 import type { Tab as WorkspaceTab } from '@/components/WorkspaceConfigPanel';
-import CronTaskSettingsModal, {
-  GOAL_SLASH_PRESET,
-  type CronInitialConfig,
-  type CronSettingsResult,
-} from '@/components/cron/CronTaskSettingsModal';
+import { GOAL_SLASH_PRESET, type CronInitialConfig, type CronSettingsResult } from '@/components/cron/cronSettingsTypes';
 import { transitionChannelBoundSession } from '@/pages/chatChannelSession';
 // Type-only: the wizard ships inside the lazily-loaded OpsPanel chunk, so a
 // value import here would pull the whole wizard into the initial bundle.
@@ -232,6 +228,7 @@ const LazyChatSearchPanel = lazy(() => import('@/components/ChatSearchPanel'));
 const LazySessionKnowledgePanel = lazy(() => import('@/components/SessionKnowledgePanel'));
 const LazyWorkspaceConfigPanel = lazy(() => import('@/components/WorkspaceConfigPanel'));
 const LazyCronTaskDetailPanel = lazy(() => import('@/components/CronTaskDetailPanel'));
+const LazyCronTaskSettingsModal = lazy(() => import('@/components/cron/CronTaskSettingsModal'));
 
 /**
  * 本次 App 运行里已经自动弹过冷启动向导的工作区。
@@ -6453,7 +6450,9 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
       )}
 
       {/* Cron Task Settings Modal */}
-      <CronTaskSettingsModal
+      {showCronSettings && (
+      <Suspense fallback={null}>
+      <LazyCronTaskSettingsModal
         isOpen={showCronSettings}
         onClose={() => { setShowCronSettings(false); setCronOpenPreset(null); }}
         initialPrompt={cronPrompt}
@@ -6520,7 +6519,9 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
           setShowCronSettings(false);
           setCronOpenPreset(null);
         }}
-      />
+      /> 
+      </Suspense>
+      )}
 
       {/* Cron task detail panel */}
       {cronDetailTask && (
