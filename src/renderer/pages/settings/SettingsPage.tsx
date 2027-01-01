@@ -83,12 +83,12 @@ import {
  UNLOCK_CONFIG,
 } from '@/utils/developerMode';
 import { dispatchToggleWorkspaceHiddenFiles } from '@/components/workspace-tree/workspaceHiddenFiles';
-import { REACT_LOG_EVENT } from '@/utils/frontendLogger';
 import { dispatchHelperRequest } from '@/utils/dispatchHelperRequest';
 import { isTauriEnvironment } from '@/utils/browserMock';
 import { getPlatform } from '@/analytics/device';
 import { shortenPathForDisplay } from '@/utils/pathDetection';
 import type { LogEntry } from '@/types/log';
+import { clearUnifiedLogs, snapshotUnifiedLogs, subscribeUnifiedLogs } from '@/utils/unifiedLogStore';
 import BugReportOverlay from '@/components/BugReportOverlay';
 import ShortcutRecorder from '@/components/ShortcutRecorder';
 import { VISIBLE_APP_SHORTCUTS } from '@/utils/appShortcuts';
@@ -625,38 +625,18 @@ export default function Settings({ initialSection, initialMcpId, initialOfficial
  const helperAgentDefaults = useHelperAgentModelDefaults();
 
 
- // Collect React and Rust logs for Settings page (since we don't have TabProvider)
- // Limit to 3000 logs to prevent memory issues (matches UnifiedLogsPanel MAX_DISPLAY_LOGS)
- const MAX_LOGS = 3000;
+ // Logs come from unifiedLogStore (main.tsx feeds it from console + log:rust).
+ // Subscribe only while the panel is open: keeping a React state copy of every
+ // log on a 3900-line page re-rendered the whole settings tree on each entry.
  useEffect(() => {
-  const handleReactLog = (event: Event) => {
-   const customEvent = event as CustomEvent<LogEntry>;
-   setSseLogs(prev => {
-    const next = [...prev, customEvent.detail];
-    return next.length > MAX_LOGS ? next.slice(-MAX_LOGS) : next;
-   });
-  };
-  window.addEventListener(REACT_LOG_EVENT, handleReactLog);
-  return () => {
-   window.removeEventListener(REACT_LOG_EVENT, handleReactLog);
-  };
- }, []);
-
- // Listen for Rust logs (Tauri only)
- useEffect(() => {
-  if (!isTauriEnvironment()) return;
-  const ac = new AbortController();
-  void listenWithCleanup<LogEntry>('log:rust', (event) => {
-   setSseLogs(prev => {
-    const next = [...prev, event.payload];
-    return next.length > MAX_LOGS ? next.slice(-MAX_LOGS) : next;
-   });
-  }, ac.signal);
-  return () => ac.abort();
- }, []);
+  if (!showLogs) return;
+  const sync = () => { setSseLogs(snapshotUnifiedLogs()); };
+  sync();
+  return subscribeUnifiedLogs(sync);
+ }, [showLogs]);
 
  const clearLogs = useCallback(() => {
-  setSseLogs([]);
+  clearUnifiedLogs();
  }, []);
 
  // Developer section unlock state
