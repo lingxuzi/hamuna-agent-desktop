@@ -292,12 +292,25 @@ export function collectCompletedBackgroundToolIdsFromHistory(messages: Message[]
 }
 
 /**
+ * Message objects already rehydrated in this renderer lifetime. The hook calls
+ * hydrate on every `messages` identity change, and streaming ticks replace the
+ * array ~30 times a second. Without this memo, each tick re-applied every
+ * persisted notification: setBackgroundTaskStatus dispatches the change event,
+ * which bumps bgEpoch and triggers a second render pass every frame. Message
+ * objects are immutable once created, so hydrating one twice is always a no-op
+ * except for that redundant dispatch. WeakSet so replaced/evicted messages GC.
+ */
+let hydratedNotificationMessages = new WeakSet<Message>();
+
+/**
  * Rehydrate the process-local status store from persisted hidden notification
  * records. This keeps all UI surfaces on the same background task state after
  * Cmd+R, session restore, or lazy-loading older pages.
  */
 export function hydrateBackgroundTaskStatusesFromHistory(messages: Message[], sessionId?: string | null): void {
     for (const message of messages) {
+        if (hydratedNotificationMessages.has(message)) continue;
+        hydratedNotificationMessages.add(message);
         const record = parseBackgroundTaskNotificationMessage(message);
         if (!record) continue;
         if (record.description) {
@@ -375,6 +388,7 @@ export function clearAllBackgroundTaskStatuses(sessionId?: string | null): void 
         taskTypes.clear();
         terminalOrder.clear();
         orphanByTaskId.clear();
+        hydratedNotificationMessages = new WeakSet<Message>();
         return;
     }
     const prefix = keyPrefix(sessionId);

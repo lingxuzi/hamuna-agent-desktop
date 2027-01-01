@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { ContentBlock, Message, ToolUseSimple } from '@/types/chat';
 import {
+  BACKGROUND_TASK_STATUS_EVENT,
   clearAllBackgroundTaskStatuses,
   getBackgroundTaskStatus,
   hydrateBackgroundTaskStatusesFromHistory,
@@ -324,5 +325,57 @@ describe('useAgentStatusState — builtin background subagents', () => {
       description: 'Foreground audit',
       mode: 'sync',
     });
+  });
+});
+
+describe('useAgentStatusState — background task hydration', () => {
+  it('hydrates each persisted notification once across streaming message ticks', () => {
+    const history: Message[] = [
+      toolMsg('m1', { name: 'Task', parsedInput: {} }),
+      {
+        id: 'task-notification-t1',
+        role: 'user',
+        content: '<task-notification>{"taskId":"t1","status":"completed","toolUseId":"task-m1"}</task-notification>',
+        timestamp: new Date(0),
+      },
+    ];
+    const streaming = (text: string): Message => ({
+      id: 'stream-1',
+      role: 'assistant',
+      content: text,
+      timestamp: new Date(0),
+    });
+    let dispatches = 0;
+    const listener = () => { dispatches++; };
+    window.addEventListener(BACKGROUND_TASK_STATUS_EVENT, listener);
+    try {
+      const { rerender } = renderHook(
+        ({ messages }: { messages: Message[] }) => useAgentStatusState(messages),
+        { initialProps: { messages: [...history] } },
+      );
+      expect(getBackgroundTaskStatus('task-m1')).toBe('completed');
+      const afterMount = dispatches;
+      expect(afterMount).toBeGreaterThan(0);
+
+      // Streaming ticks replace the messages array ~30 times a second while
+      // the history message objects stay identical. Replaying hydration on
+      // every tick would fire the status event each frame and bump bgEpoch.
+      rerender({ messages: [...history, streaming('hello')] });
+      rerender({ messages: [...history, streaming('hello world')] });
+      expect(dispatches).toBe(afterMount);
+
+      // A newly arrived notification message still hydrates once.
+      const late: Message = {
+        id: 'task-notification-t2',
+        role: 'user',
+        content: '<task-notification>{"taskId":"t2","status":"completed","toolUseId":"task-m2"}</task-notification>',
+        timestamp: new Date(0),
+      };
+      rerender({ messages: [...history, late] });
+      expect(getBackgroundTaskStatus('task-m2')).toBe('completed');
+      expect(dispatches).toBe(afterMount + 1);
+    } finally {
+      window.removeEventListener(BACKGROUND_TASK_STATUS_EVENT, listener);
+    }
   });
 });
