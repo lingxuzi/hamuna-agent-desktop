@@ -13,7 +13,7 @@
 // chip as "目标模式 · 遗留" / "周期 · 遗留" etc., so the grid no longer
 // needs a separate "遗留" pill — see <TaskCategoryBadge legacy />.
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Folder, MessageCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -34,21 +34,39 @@ export interface TaskCardItemProps {
   legacy?: LegacyCronRow;
   highlighted?: boolean;
   busy?: boolean;
-  onOpen: () => void;
+  /** Row click. Receives the row's own payload so the parent can pass one
+   *  stable callback for every row instead of an inline closure per row. */
+  onOpen: (row: Task | LegacyCronRow) => void;
   /** Menu "编辑" action — opens the detail overlay in edit mode. */
-  onEdit?: () => void;
-  onRun?: () => void;
-  onStop?: () => void;
-  onRerun?: () => void;
-  onDelete?: () => void;
+  onEdit?: (task: Task) => void;
+  onRun?: (task: Task) => void;
+  onStop?: (task: Task) => void;
+  onRerun?: (task: Task) => void;
+  onDelete?: (task: Task) => void;
 }
 
-export function TaskCardItem(props: TaskCardItemProps) {
+/**
+ * Memoized: the panel renders every row from a map and re-renders on state
+ * that only touches one card (pendingIds while an action runs, the detail
+ * overlay opening, the search box narrowing the list). The handler props are
+ * stable parent callbacks taking the row payload, so the default shallow
+ * comparison hits and untouched cards skip re-rendering.
+ */
+function TaskCardItemComponent(props: TaskCardItemProps) {
   const { task, legacy, highlighted, busy, onOpen, onEdit, onRun, onStop, onRerun, onDelete } = props;
   const { t, i18n } = useTranslation('task');
   const locale = isSupportedLocale(i18n.language) ? i18n.language : 'zh-CN';
   const isLegacy = !!legacy && !task;
   const status = deriveTaskRowStatus(task ?? null);
+  const openRow = () => {
+    if (task) onOpen(task);
+    else if (legacy) onOpen(legacy);
+  };
+  const handleEdit = task && onEdit ? () => onEdit(task) : undefined;
+  const handleRun = task && onRun ? () => onRun(task) : undefined;
+  const handleStop = task && onStop ? () => onStop(task) : undefined;
+  const handleRerun = task && onRerun ? () => onRerun(task) : undefined;
+  const handleDelete = task && onDelete ? () => onDelete(task) : undefined;
   const name = task?.name ?? legacy?.name ?? '—';
   const updatedAt = task?.updatedAt ?? legacy?.updatedAt ?? 0;
   const category = task ? task.executionMode : inferLegacyCategory(legacy);
@@ -79,7 +97,7 @@ export function TaskCardItem(props: TaskCardItemProps) {
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={openRow}
       className={`group relative flex w-full flex-col gap-2.5 rounded-[var(--radius-lg)] bg-[var(--paper-elevated)] p-4 text-left transition-shadow hover:shadow-sm ${
         highlighted ? 'ring-1 ring-[var(--accent-warm)] shadow-xs' : ''
       }`}
@@ -100,12 +118,12 @@ export function TaskCardItem(props: TaskCardItemProps) {
             executionState={task?.executionState}
             canRerun={task?.dispatchOrigin !== 'attached-session'}
             busy={busy}
-            onRun={onRun}
-            onStop={onStop}
-            onRerun={onRerun}
-            onOpenDetail={onOpen}
-            onEdit={onEdit}
-            onDelete={onDelete}
+            onRun={handleRun}
+            onStop={handleStop}
+            onRerun={handleRerun}
+            onOpenDetail={openRow}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
           />
         </div>
       </div>
@@ -134,6 +152,8 @@ export function TaskCardItem(props: TaskCardItemProps) {
     </button>
   );
 }
+
+export const TaskCardItem = memo(TaskCardItemComponent);
 
 /**
  * Meta row — one `·`-separated line describing *how this task runs*.

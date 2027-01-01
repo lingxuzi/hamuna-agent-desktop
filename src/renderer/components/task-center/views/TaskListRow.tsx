@@ -7,6 +7,7 @@
 // exactly so switching between the two layouts doesn't rearrange the
 // visual vocabulary.
 
+import { memo } from 'react';
 import type { Task, TaskExecutionMode } from '@/../shared/types/task';
 import { useTranslation } from 'react-i18next';
 import { relativeTime } from '@/utils/taskCenterUtils';
@@ -22,20 +23,35 @@ export interface TaskListRowProps {
   legacy?: LegacyCronRow;
   highlighted?: boolean;
   busy?: boolean;
-  onOpen: () => void;
-  onEdit?: () => void;
-  onRun?: () => void;
-  onStop?: () => void;
-  onRerun?: () => void;
-  onDelete?: () => void;
+  onOpen: (row: Task | LegacyCronRow) => void;
+  onEdit?: (task: Task) => void;
+  onRun?: (task: Task) => void;
+  onStop?: (task: Task) => void;
+  onRerun?: (task: Task) => void;
+  onDelete?: (task: Task) => void;
 }
 
-export function TaskListRow(props: TaskListRowProps) {
+/**
+ * Memoized for the same reason as TaskCardItem: the panel maps every row and
+ * re-renders for single-row state (pendingIds, overlay open/close, search
+ * filter). Handlers take the row payload so their identities stay stable and
+ * the default shallow comparison lets untouched rows skip re-rendering.
+ */
+function TaskListRowComponent(props: TaskListRowProps) {
   const { task, legacy, highlighted, busy, onOpen, onEdit, onRun, onStop, onRerun, onDelete } = props;
   const { i18n } = useTranslation('task');
   const locale = isSupportedLocale(i18n.language) ? i18n.language : 'zh-CN';
   const isLegacy = !!legacy && !task;
   const status = deriveTaskRowStatus(task ?? null);
+  const openRow = () => {
+    if (task) onOpen(task);
+    else if (legacy) onOpen(legacy);
+  };
+  const handleEdit = task && onEdit ? () => onEdit(task) : undefined;
+  const handleRun = task && onRun ? () => onRun(task) : undefined;
+  const handleStop = task && onStop ? () => onStop(task) : undefined;
+  const handleRerun = task && onRerun ? () => onRerun(task) : undefined;
+  const handleDelete = task && onDelete ? () => onDelete(task) : undefined;
   const name = task?.name ?? legacy?.name ?? '—';
   const workspace = legacy?.workspacePath
     ? shortenPath(legacy.workspacePath)
@@ -48,7 +64,7 @@ export function TaskListRow(props: TaskListRowProps) {
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={openRow}
       className={`group flex w-full items-center gap-2 border-b border-[var(--line-subtle)] px-3 py-2 text-left transition-colors hover:bg-[var(--hover-bg)] ${
         highlighted ? 'bg-[var(--accent-warm-subtle)]' : ''
       }`}
@@ -79,16 +95,18 @@ export function TaskListRow(props: TaskListRowProps) {
         executionState={task?.executionState}
         canRerun={task?.dispatchOrigin !== 'attached-session'}
         busy={busy}
-        onRun={onRun}
-        onStop={onStop}
-        onRerun={onRerun}
-        onOpenDetail={onOpen}
-        onEdit={onEdit}
-        onDelete={onDelete}
+        onRun={handleRun}
+        onStop={handleStop}
+        onRerun={handleRerun}
+        onOpenDetail={openRow}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
       />
     </button>
   );
 }
+
+export const TaskListRow = memo(TaskListRowComponent);
 
 /** Best guess at the "kind" of a legacy cron from its schedule shape —
  *  same logic as TaskCardItem; kept local so the two files stay

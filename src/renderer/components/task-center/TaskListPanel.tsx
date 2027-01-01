@@ -413,14 +413,21 @@ export function TaskListPanel({ highlightTaskId, refreshKey, pendingIntent }: Pr
 
   const totalCount = tasks.length + legacy.length;
 
-  const openTaskDetail = (t: Task) => {
+  const openTaskDetail = useCallback((t: Task) => {
     setSelectedTaskStartEditing(false);
     setSelectedTask(t);
-  };
-  const openTaskForEdit = (t: Task) => {
+  }, []);
+  const openTaskForEdit = useCallback((t: Task) => {
     setSelectedTaskStartEditing(true);
     setSelectedTask(t);
-  };
+  }, []);
+  // One stable opener for every row (card and list): the row passes itself.
+  // Keeps handler identity constant so memoized rows skip re-rendering when a
+  // sibling changes (pendingIds, overlay open/close, search narrowing).
+  const openRow = useCallback((row: Task | LegacyCronRow) => {
+    if ('raw' in row) setSelectedLegacy(row);
+    else openTaskDetail(row);
+  }, [openTaskDetail]);
 
   const renderCard = (c: TaskCardLike) => {
     if (c.kind === 'task') {
@@ -431,12 +438,12 @@ export function TaskListPanel({ highlightTaskId, refreshKey, pendingIntent }: Pr
           task={t}
           highlighted={highlightTaskId === t.id}
           busy={pendingIds.has(t.id)}
-          onOpen={() => openTaskDetail(t)}
-          onEdit={t.executionState ? undefined : () => openTaskForEdit(t)}
-          onRun={() => handleRun(t)}
-          onStop={() => handleStop(t)}
-          onRerun={() => handleRerun(t)}
-          onDelete={() => handleDelete(t)}
+          onOpen={openRow}
+          onEdit={t.executionState ? undefined : openTaskForEdit}
+          onRun={handleRun}
+          onStop={handleStop}
+          onRerun={handleRerun}
+          onDelete={handleDelete}
         />
       );
     }
@@ -444,7 +451,7 @@ export function TaskListPanel({ highlightTaskId, refreshKey, pendingIntent }: Pr
       <TaskCardItem
         key={`l-${c.legacy.id}`}
         legacy={c.legacy}
-        onOpen={() => setSelectedLegacy(c.legacy)}
+        onOpen={openRow}
       />
     );
   };
@@ -458,12 +465,12 @@ export function TaskListPanel({ highlightTaskId, refreshKey, pendingIntent }: Pr
           task={t}
           highlighted={highlightTaskId === t.id}
           busy={pendingIds.has(t.id)}
-          onOpen={() => openTaskDetail(t)}
-          onEdit={t.executionState ? undefined : () => openTaskForEdit(t)}
-          onRun={() => handleRun(t)}
-          onStop={() => handleStop(t)}
-          onRerun={() => handleRerun(t)}
-          onDelete={() => handleDelete(t)}
+          onOpen={openRow}
+          onEdit={t.executionState ? undefined : openTaskForEdit}
+          onRun={handleRun}
+          onStop={handleStop}
+          onRerun={handleRerun}
+          onDelete={handleDelete}
         />
       );
     }
@@ -471,7 +478,7 @@ export function TaskListPanel({ highlightTaskId, refreshKey, pendingIntent }: Pr
       <TaskListRow
         key={`l-${c.legacy.id}`}
         legacy={c.legacy}
-        onOpen={() => setSelectedLegacy(c.legacy)}
+        onOpen={openRow}
       />
     );
   };
