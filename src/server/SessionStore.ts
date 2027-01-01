@@ -29,6 +29,7 @@ import {
     type SessionOrigin,
 } from '../shared/session-origin';
 import { stripBom } from '../shared/utils';
+import { BoundedMap } from '../shared/boundedMap';
 import { workspacePathsEqual } from '../shared/workspacePath';
 import { ensureDirSync } from './utils/fs-utils';
 import { withFileLock } from './utils/file-lock';
@@ -59,7 +60,11 @@ const LOCK_STALE_MS = 30000;
  * Avoids repeated file reads when appending messages
  * Cache is per-process (each Sidecar maintains its own cache)
  */
-const lineCountCache = new Map<string, number>();
+// One entry per session id the sidecar has touched. deleteSession is the only
+// explicit removal, so a long-lived sidecar (cron / background completions)
+// otherwise keeps every historical session id forever. The cap is well above
+// any real working set and only guards pathological accumulation.
+const lineCountCache = new BoundedMap<string, number>(2048);
 
 class CorruptSessionsIndexError extends Error {
     constructor(message: string) {
