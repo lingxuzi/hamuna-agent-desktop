@@ -9,7 +9,7 @@
  * - Its own logs and system info
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import type { ReactNode } from 'react';
 
@@ -547,6 +547,26 @@ function createApiDelete(tabId: string, sessionIdRef: React.MutableRefObject<str
     };
 }
 
+/**
+ * Subscribes to the streaming message store and publishes the two streaming
+ * contexts. Kept as a child component so a streaming update re-renders only
+ * this tiny wrapper (plus the contexts' consumers), never TabProvider itself.
+ */
+function TabStreamingSlice({ subscribe, getSnapshot, children }: {
+    subscribe: (listener: () => void) => () => void;
+    getSnapshot: () => Message | null;
+    children: ReactNode;
+}) {
+    const streamingMessage = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+    return (
+        <TabStreamingContext.Provider value={streamingMessage}>
+            <TabHasStreamingMessageContext.Provider value={streamingMessage !== null}>
+                {children}
+            </TabHasStreamingMessageContext.Provider>
+        </TabStreamingContext.Provider>
+    );
+}
+
 export default function TabProvider({
     children,
     tabId,
@@ -618,16 +638,29 @@ export default function TabProvider({
     // before this ref catches up (#0608).
     const historyMessagesRef = useRef<Message[]>(historyMessages);
     useEffect(() => { historyMessagesRef.current = historyMessages; }, [historyMessages]);
-    const [streamingMessage, rawSetStreamingMessage] = useState<Message | null>(null);
+    // The streaming message is kept in an external store instead of useState:
+    // TabProvider owns ~5000 lines of hooks/callbacks, and calling a setState
+    // here re-ran the whole provider on every reveal tick (~30 fps). Writes are
+    // synchronous and notify only TabStreamingSlice below, which feeds the
+    // streaming contexts; TabProvider itself and all main-context consumers
+    // stay untouched until the stream starts/ends or history changes.
     const streamingMessageRef = useRef<Message | null>(null);
-
-    // Wrapper setter that keeps ref in sync (functional updates read latest via ref)
+    const streamingListenersRef = useRef<Set<() => void>>(new Set());
+    const subscribeStreaming = useCallback((listener: () => void) => {
+        streamingListenersRef.current.add(listener);
+        return () => { streamingListenersRef.current.delete(listener); };
+    }, []);
+    const getStreamingSnapshot = useCallback(() => streamingMessageRef.current, []);
     const setStreamingMessage = useCallback((action: React.SetStateAction<Message | null>) => {
-        rawSetStreamingMessage(prev => {
-            const next = typeof action === 'function' ? action(prev) : action;
-            streamingMessageRef.current = next;
-            return next;
-        });
+        const prev = streamingMessageRef.current;
+        const next = typeof action === 'function'
+            ? (action as (prev: Message | null) => Message | null)(prev)
+            : action;
+        // No-op updates (e.g. the edge-gated tail-fade re-arm when already active)
+        // return the same reference and must not wake streaming subscribers.
+        if (Object.is(prev, next)) return;
+        streamingMessageRef.current = next;
+        for (const listener of streamingListenersRef.current) listener();
     }, []);
 
     // There is no combined `messages` view anymore: consumers that need completed
@@ -641,21 +674,22 @@ export default function TabProvider({
     // (2) callers (rewind, error) only invoke this when NOT streaming (streamingMessage is already null).
     const setMessages = useCallback((action: React.SetStateAction<Message[]>) => {
         if (typeof action === 'function') {
+            // Capture + clear streaming before scheduling the history update so the
+            // store notification fires in the caller's event handler, never inside
+            // another setState updater (which would notify subscribers mid-render).
+            const pendingStreaming = streamingMessageRef.current;
+            if (pendingStreaming) setStreamingMessage(null);
             setHistoryMessages(prevHistory => {
-                const combined = streamingMessageRef.current
-                    ? [...prevHistory, streamingMessageRef.current]
+                const combined = pendingStreaming
+                    ? [...prevHistory, pendingStreaming]
                     : prevHistory;
-                const next = action(combined);
-                streamingMessageRef.current = null;
-                rawSetStreamingMessage(null);
-                return next;
+                return action(combined);
             });
         } else {
-            streamingMessageRef.current = null;
-            rawSetStreamingMessage(null);
+            setStreamingMessage(null);
             setHistoryMessages(action);
         }
-    }, []);
+    }, [setStreamingMessage]);
 
     const [isLoading, setIsLoading] = useState(false);
     const [isSessionLoading, setIsSessionLoading] = useState(false);
@@ -1442,12 +1476,9 @@ export default function TabProvider({
         // begins (initSession path).
         flushAllPendingToolDeltas();
 
-        // CRITICAL: Use rawSetStreamingMessage updater to read the LATEST streaming message.
-        // Reading streamingMessageRef.current directly would race with pending setStreamingMessage
-        // updates (React 18 batching delays updater execution), causing the last few text chunks
-        // to be lost when chat:message-chunk and chat:message-complete arrive in the same batch.
-        // The updater's `prev` parameter is guaranteed by React to include all pending updates.
-        rawSetStreamingMessage(prev => {
+        // setStreamingMessage applies synchronously and passes the latest value as
+        // `prev`, so a chunk + complete arriving in the same tick cannot lose text.
+        setStreamingMessage(prev => {
             if (!prev) {
                 clearSessionActive();
                 streamingMessageRef.current = null;
@@ -1504,7 +1535,7 @@ export default function TabProvider({
             streamingMessageRef.current = null;
             return null;
         });
-    }, [flushPendingTextNow, flushAllPendingToolDeltas, clearSessionActive]);
+    }, [flushPendingTextNow, flushAllPendingToolDeltas, clearSessionActive, setStreamingMessage]);
 
     // Called at the START of every event that can begin a NEW assistant message
     // (message-chunk / thinking-start / tool-use-start / server-tool-use-start) when no
@@ -3350,7 +3381,7 @@ export default function TabProvider({
                                 // the full text — otherwise the un-revealed tail is lost or bleeds into the next
                                 // assistant segment.
                                 flushPendingTextNow();
-                                rawSetStreamingMessage(prev => {
+                                setStreamingMessage(prev => {
                                     if (prev) {
                                         setHistoryMessages(prevHistory => {
                                             const base = matchedLocalEcho
@@ -5156,13 +5187,11 @@ export default function TabProvider({
     return (
         <TabActiveContext.Provider value={isActiveValue}>
             <TabApiContext.Provider value={apiContextValue}>
-                <TabStreamingContext.Provider value={streamingMessage}>
-                    <TabHasStreamingMessageContext.Provider value={streamingMessage !== null}>
-                        <TabContext.Provider value={contextValue}>
-                            {children}
-                        </TabContext.Provider>
-                    </TabHasStreamingMessageContext.Provider>
-                </TabStreamingContext.Provider>
+                <TabStreamingSlice subscribe={subscribeStreaming} getSnapshot={getStreamingSnapshot}>
+                    <TabContext.Provider value={contextValue}>
+                        {children}
+                    </TabContext.Provider>
+                </TabStreamingSlice>
             </TabApiContext.Provider>
         </TabActiveContext.Provider>
     );
