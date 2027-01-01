@@ -329,43 +329,43 @@ export class SseConnection {
         console.debug(`[SSE ${this.connectionId}] Connecting Tauri SSE proxy:`, sseUrl);
         this.connectionGeneration += 1;
 
-        // Set up listeners for Tab-prefixed SSE event types.
-        // The whole listen-loop is wrapped in try/catch so that a rejection
-        // from any single listen() call (e.g. Tauri IPC dropped mid-loop)
-        // tears down the listeners we already registered. Without this,
-        // partial registration would leak the same way the original guard
-        // bug did — just driven by errors instead of races.
+        // Set up listeners for Tab-prefixed SSE event types. All ~60 are
+        // registered concurrently: each listen() is a separate Tauri IPC
+        // round trip, and awaiting them one by one made a fresh tab wait for
+        // dozens of serial IPC hops before start_sse_proxy even ran.
+        // allSettled (not all) so a rejection still lets us collect and
+        // unlisten the listeners that did resolve — partial registration
+        // must not leak, same invariant the serial try/catch held.
         try {
-            for (const eventName of ALL_EVENTS) {
-                const tauriEventName = `sse:${this.connectionId}:${eventName}`;
-                const unlisten = await listen<string>(tauriEventName, (event) => {
+            const registrations: Promise<UnlistenFn>[] = ALL_EVENTS.map((eventName) =>
+                listen<string>(`sse:${this.connectionId}:${eventName}`, (event) => {
                     this.handleSseEvent(eventName, event.payload);
-                });
-                // Cancellation checkpoint — listen() has resolved so the
-                // listener IS installed; if disconnect raced us, unlisten
-                // this one + the ones we already pushed, then bail.
-                if (!this.shouldReconnect) {
-                    try { unlisten(); } catch { /* best-effort */ }
-                    this.cleanupTauriListeners();
-                    return;
-                }
-                this.tauriUnlisteners.push(unlisten);
-            }
-
+                }));
             // Listen for Tab-specific SSE proxy errors
-            const errorUnlisten = await listen<string>(`sse:${this.connectionId}:error`, (event) => {
+            registrations.push(listen<string>(`sse:${this.connectionId}:error`, (event) => {
                 console.error(`[SSE ${this.connectionId}] Proxy error:`, event.payload);
                 // Trigger reconnection on Tauri SSE errors
                 if (this.shouldReconnect && !this.isReconnecting) {
                     this.scheduleTauriReconnect();
                 }
-            });
+            }));
+
+            const results = await Promise.allSettled(registrations);
+            let failure: unknown = null;
+            for (const result of results) {
+                if (result.status === 'fulfilled') {
+                    this.tauriUnlisteners.push(result.value);
+                } else {
+                    failure = failure ?? result.reason;
+                }
+            }
+            // Cancellation checkpoint — if disconnect raced us, unlisten
+            // everything that got installed, then bail.
             if (!this.shouldReconnect) {
-                try { errorUnlisten(); } catch { /* best-effort */ }
                 this.cleanupTauriListeners();
                 return;
             }
-            this.tauriUnlisteners.push(errorUnlisten);
+            if (failure !== null) throw failure;
         } catch (error) {
             console.error(`[SSE ${this.connectionId}] listen() registration failed:`, error);
             this.cleanupTauriListeners();
