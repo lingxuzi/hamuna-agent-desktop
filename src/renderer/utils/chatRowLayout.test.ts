@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildHeightEstimateSeed,
+  buildMessageLayoutFingerprint,
   estimateMessageRowHeight,
   type RowLayoutContract,
 } from './chatRowLayout';
@@ -78,6 +79,14 @@ describe('chatRowLayout', () => {
 
     expect(estimate.growthClass).toBe('can-grow');
     expect(estimate.estimatedHeight).toBeGreaterThan(160);
+  });
+
+  it('reuses a cached fingerprint for the same message and recomputes for a new object', () => {
+    const a = message({ id: 'a3', role: 'assistant', content: 'hello\n```js\nx()\n```' });
+    const fp1 = buildMessageLayoutFingerprint(a, 800);
+    expect(buildMessageLayoutFingerprint(a, 800)).toBe(fp1);
+    const b = { ...a, content: 'different content' };
+    expect(buildMessageLayoutFingerprint(b, 800)).not.toBe(fp1);
   });
 
   it('builds a seed with the same length as data', () => {

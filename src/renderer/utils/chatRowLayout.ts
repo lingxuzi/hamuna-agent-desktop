@@ -238,13 +238,28 @@ function blockFingerprint(block: ContentBlock): string {
   ].join(':');
 }
 
+interface LayoutFingerprintCacheEntry {
+  viewportBucket: number;
+  fingerprint: string;
+}
+
+// Message objects are immutable (updates replace the object), so a fingerprint
+// is valid for the lifetime of the message plus the current viewport bucket.
+// The scroll model calls this for every message on every data change (and
+// again inside the contract loop / estimate), and each call scans the full
+// text several times with regexes — caching turns that into a WeakMap hit.
+const layoutFingerprintCache = new WeakMap<MessageType, LayoutFingerprintCacheEntry>();
+
 export function buildMessageLayoutFingerprint(message: MessageType, viewportHeight: number): string {
   const viewportBucket = bucket(userCollapseThreshold(viewportHeight), 80);
+  const cached = layoutFingerprintCache.get(message);
+  if (cached && cached.viewportBucket === viewportBucket) return cached.fingerprint;
   const attachmentPart = `${message.attachments?.length ?? 0}:${message.attachments?.filter(a => a.isImage || a.mimeType.startsWith('image/')).length ?? 0}`;
-  if (typeof message.content === 'string') {
-    return `${message.id}|${message.role}|${viewportBucket}|${attachmentPart}|${textFingerprint(message.content)}|${message.streamingTextActive ? 1 : 0}`;
-  }
-  return `${message.id}|${message.role}|${viewportBucket}|${attachmentPart}|${message.content.map(blockFingerprint).join('|')}`;
+  const fingerprint = typeof message.content === 'string'
+    ? `${message.id}|${message.role}|${viewportBucket}|${attachmentPart}|${textFingerprint(message.content)}|${message.streamingTextActive ? 1 : 0}`
+    : `${message.id}|${message.role}|${viewportBucket}|${attachmentPart}|${message.content.map(blockFingerprint).join('|')}`;
+  layoutFingerprintCache.set(message, { viewportBucket, fingerprint });
+  return fingerprint;
 }
 
 export function buildHeightEstimateSeed(messages: readonly MessageType[], layoutByMessageId: ReadonlyMap<string, RowLayoutContract>): number[] {
