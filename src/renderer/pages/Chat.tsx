@@ -14,7 +14,6 @@ import type { DirectoryPanelHandle, WorkspaceTreePersistedState } from '@/compon
 import DropZoneOverlay from '@/components/DropZoneOverlay';
 import OverlayBackdrop from '@/components/OverlayBackdrop';
 import MessageList from '@/components/MessageList';
-import SessionHistoryDropdown from '@/components/SessionHistoryDropdown';
 import SessionSurfaceTags from '@/components/SessionSurfaceTags';
 import SessionMenuButton, { type BotChannelCandidate } from '@/components/SessionMenuButton';
 import { FileActionProvider } from '@/context/FileActionContext';
@@ -230,6 +229,7 @@ const LazyWorkspaceConfigPanel = lazy(() => import('@/components/WorkspaceConfig
 const LazyCronTaskDetailPanel = lazy(() => import('@/components/CronTaskDetailPanel'));
 const LazyCronTaskSettingsModal = lazy(() => import('@/components/cron/CronTaskSettingsModal'));
 const LazyDirectoryPanel = lazy(() => import('@/components/DirectoryPanel'));
+const LazySessionHistoryDropdown = lazy(() => import('@/components/SessionHistoryDropdown'));
 
 /**
  * 本次 App 运行里已经自动弹过冷启动向导的工作区。
@@ -5571,17 +5571,19 @@ export default function Chat({ onBack, onNewSession, onSwitchSession, onOpenSess
               <History className="h-3.5 w-3.5 flex-shrink-0" />
               {!splitFile && <span>{t('shell.header.history')}</span>}
             </button>
-            <SessionHistoryDropdown
-              agentDir={agentDir}
-              currentSessionId={sessionId}
-              onSelectSession={(id) => handleSelectSession(id, 'chat_dropdown')}
-              onOpenInNewTab={onOpenSessionInNewTab}
-              prepareCurrentSessionForDelete={prepareCurrentSessionForDelete}
-              isOpen={showHistory}
-              onClose={() => setShowHistory(false)}
-              triggerRef={historyBtnRef}
-              sessionNotificationBadgeCounts={sessionNotificationBadgeCounts}
-            />
+            <Suspense fallback={null}>
+              <LazySessionHistoryDropdown
+                agentDir={agentDir}
+                currentSessionId={sessionId}
+                onSelectSession={(id) => handleSelectSession(id, 'chat_dropdown')}
+                onOpenInNewTab={onOpenSessionInNewTab}
+                prepareCurrentSessionForDelete={prepareCurrentSessionForDelete}
+                isOpen={showHistory}
+                onClose={() => setShowHistory(false)}
+                triggerRef={historyBtnRef}
+                sessionNotificationBadgeCounts={sessionNotificationBadgeCounts}
+              />
+            </Suspense>
             {/* Dev-only buttons - controlled by config.showDevTools */}
             {config.showDevTools && (
               <>
