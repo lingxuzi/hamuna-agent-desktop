@@ -64,7 +64,21 @@ let refreshDeferredWhileHidden = false;
 
 const listeners = new Set<() => void>();
 
+// uptimeSeconds ticks on every poll, so compare it at the minute granularity
+// the UI actually renders (<1m / Nm / Nh). Otherwise every 5s poll would hand
+// subscribers a new snapshot and re-render every mounted Chat tab.
+function statusSignature(statuses: AgentStatusMap): string {
+  return JSON.stringify(statuses, (key, value) =>
+    key === 'uptimeSeconds' && typeof value === 'number' ? Math.floor(value / 60) : value);
+}
+
 function publish(next: AgentStatusSnapshot): void {
+  if (
+    next.loading === snapshot.loading &&
+    statusSignature(next.statuses) === statusSignature(snapshot.statuses)
+  ) {
+    return;
+  }
   snapshot = next;
   for (const listener of listeners) listener();
 }

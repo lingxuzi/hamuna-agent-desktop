@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useAgentStatuses, type AgentStatusMap } from './useAgentStatuses';
@@ -118,6 +119,29 @@ describe('useAgentStatuses', () => {
         configurable: true,
         get: () => 'visible',
       });
+    }
+  });
+
+  it('does not re-render subscribers when a poll returns identical statuses', async () => {
+    invokeMock.mockResolvedValue(status('stable'));
+    let renders = 0;
+    function CountingProbe() {
+      useAgentStatuses(true);
+      useEffect(() => { renders += 1; });
+      return null;
+    }
+    vi.useFakeTimers();
+    try {
+      render(<CountingProbe />);
+      await vi.waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(0);
+      const afterFirst = renders;
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(invokeMock).toHaveBeenCalledTimes(2);
+      expect(renders).toBe(afterFirst);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });
