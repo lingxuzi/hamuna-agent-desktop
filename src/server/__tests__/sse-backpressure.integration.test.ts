@@ -97,6 +97,51 @@ describe('SSE backpressure — coalescible events', () => {
     expect(revision).toBe(1);
   });
 
+  it('coalesces consecutive thinking chunks and flushes in order on kind change', async () => {
+    const { client, response } = createSseClient(() => { /* noop */ });
+    const reader = response.body!.getReader();
+    let revision = 0;
+    const scope = {
+      sessionId: 'session-thinking',
+      nextRevision: () => ++revision,
+    };
+
+    broadcastLive('chat:thinking-chunk', { index: 0, delta: 'thin' }, scope);
+    broadcastLive('chat:thinking-chunk', { index: 0, delta: 'king' }, scope);
+    // Text chunk must flush the pending thinking entry first (revision 1),
+    // then start its own buffer.
+    broadcastLive('chat:message-chunk', 'answer', scope);
+    // A different thinking block flushes the text chunk (revision 2) before
+    // buffering the new block.
+    broadcastLive('chat:thinking-chunk', { index: 1, delta: 'next' }, scope);
+    flushPendingLiveEvents();
+    client.close();
+
+    const raw = await drain(reader);
+    expect(countEvent(raw, 'chat:thinking-chunk')).toBe(2);
+    expect(countEvent(raw, 'chat:message-chunk')).toBe(1);
+    expect(revision).toBe(3);
+
+    const first = raw.indexOf(JSON.stringify({
+      sessionId: 'session-thinking',
+      liveRevision: 1,
+      payload: { index: 0, delta: 'thinking' },
+    }));
+    const second = raw.indexOf(JSON.stringify({
+      sessionId: 'session-thinking',
+      liveRevision: 2,
+      payload: 'answer',
+    }));
+    const third = raw.indexOf(JSON.stringify({
+      sessionId: 'session-thinking',
+      liveRevision: 3,
+      payload: { index: 1, delta: 'next' },
+    }));
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(second).toBeGreaterThan(first);
+    expect(third).toBeGreaterThan(second);
+  });
+
   it('coalescible delta events do not pile up unboundedly under pressure', async () => {
     // The exact "replace tail" behavior only kicks in once the queue reaches
     // the COALESCE_HIGH_WATER (256). We send 2000 coalescible chunks without

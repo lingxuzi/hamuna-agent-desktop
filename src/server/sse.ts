@@ -479,25 +479,28 @@ const SILENT_EVENTS = new Set([
 
 // Time-window coalescing for high-frequency streaming deltas.
 //
-// Background: each SDK token emits a `chat:message-chunk` (string delta) at
-// ~60Hz. With N concurrent sidecars (one per Tab) all streaming at once, the
-// Rust sse_proxy fires N × 60 = 300+ Tauri `emit()` calls per second — every
-// one of them round-trips JSON through the single WebKit IPC channel. On macOS
-// that thread is the same one running the React renderer, so the backlog
-// materializes as UI jank in every tab simultaneously.
+// Background: each SDK token emits a `chat:message-chunk` (string delta) or a
+// `chat:thinking-chunk` ({index, delta}) at ~60Hz. With N concurrent sidecars
+// (one per Tab) all streaming at once, the Rust sse_proxy fires N × 60 = 300+
+// Tauri `emit()` calls per second — every one of them round-trips JSON through
+// the single WebKit IPC channel. On macOS that thread is the same one running
+// the React renderer, so the backlog materializes as UI jank in every tab
+// simultaneously. Reasoning models stream thinking deltas at the same cadence
+// as answer text, so both kinds need the same coalescing.
 //
-// Solution: buffer consecutive `chat:message-chunk` string deltas in a 40ms
-// window per process, then flush as a single concatenated chunk. 40ms ≈ 25fps,
-// far above the ~15fps threshold below which streaming text feels choppy, and
-// it cuts IPC traffic by ~58% in the steady state. Any non-chunk event
-// (tool-use-start, message-complete, permission prompts, …) flushes the
-// pending buffer first to keep strict event ordering.
+// Solution: buffer consecutive same-kind deltas in a 40ms window per process,
+// then flush as a single merged delta. 40ms ≈ 25fps, far above the ~15fps
+// threshold below which streaming text feels choppy, and it cuts IPC traffic
+// by ~58% in the steady state. Any non-chunk event (tool-use-start,
+// message-complete, permission prompts, …) flushes the pending buffer first to
+// keep strict event ordering. Only one buffer entry is kept at a time: when the
+// next delta is a different kind (text vs thinking, or a different thinking
+// index) the pending entry is flushed before buffering the new one, so the
+// renderer still observes deltas in emission order.
 //
-// Only `chat:message-chunk` is coalesced. `chat:thinking-chunk` carries
-// `{index, delta}` payloads where different index values can't legally merge,
-// and its frequency is lower to begin with; tool-input-delta is also low
-// frequency and flows through already. Keeping the rule narrow avoids
-// semantic surprises.
+// tool-input-delta / tool-result-delta are lower frequency and are batched on
+// the renderer side already; keeping server coalescing to the two token streams
+// avoids semantic surprises.
 const CHUNK_COALESCE_MS = 40;
 type LiveRevisionScope = {
   sessionId: string;
@@ -505,6 +508,9 @@ type LiveRevisionScope = {
 };
 
 type ChunkBuffer = {
+  event: string;
+  /** Thinking chunk block index; absent for plain string message chunks. */
+  index?: number;
   merged: string;
   timer: ReturnType<typeof setTimeout>;
   liveScope?: LiveRevisionScope;
@@ -520,27 +526,48 @@ const chunkBuffers = new Map<string, ChunkBuffer>();
 // flush so the consumer's strict ordering invariants hold.
 const NON_FLUSHING_EVENTS = new Set<string>(['chat:log']);
 
-// Coalesce buffer scope: module-level Map. Each Sidecar is one Node process
-// serving a single session under the project's Tab-scoped Sidecar isolation
-// (see specs/ARCHITECTURE.md § "Tab-scoped 隔离"), so cross-session
-// mixing cannot happen here. If that invariant ever changes, key the buffer
-// by client id instead.
+type CoalescedChunkSpec = {
+  key: string;
+  event: string;
+  index?: number;
+  text: string;
+};
 
-function flushCoalescedChunk(event: string): void {
-  const entry = chunkBuffers.get(event);
+function resolveCoalescedChunk(event: string, data: unknown): CoalescedChunkSpec | null {
+  if (event === 'chat:message-chunk' && typeof data === 'string') {
+    return { key: event, event, text: data };
+  }
+  if (event === 'chat:thinking-chunk' && data && typeof data === 'object') {
+    const payload = data as { index?: unknown; delta?: unknown };
+    if (typeof payload.index !== 'number' || typeof payload.delta !== 'string') return null;
+    return {
+      key: `chat:thinking-chunk:${payload.index}`,
+      event,
+      index: payload.index,
+      text: payload.delta,
+    };
+  }
+  return null;
+}
+
+function flushCoalescedChunk(key: string): void {
+  const entry = chunkBuffers.get(key);
   if (!entry) return;
-  chunkBuffers.delete(event);
+  chunkBuffers.delete(key);
   clearTimeout(entry.timer);
+  const payload = entry.index === undefined
+    ? entry.merged
+    : { index: entry.index, delta: entry.merged };
   if (entry.liveScope) {
-    const envelope: LiveRevisionEnvelope<string> = {
+    const envelope: LiveRevisionEnvelope = {
       sessionId: entry.liveScope.sessionId,
       liveRevision: entry.liveScope.nextRevision(),
-      payload: entry.merged,
+      payload,
     };
-    broadcastImmediate(event, envelope);
+    broadcastImmediate(entry.event, envelope);
     return;
   }
-  broadcastImmediate(event, entry.merged);
+  broadcastImmediate(entry.event, payload);
 }
 
 function flushAllCoalesced(): void {
@@ -548,6 +575,42 @@ function flushAllCoalesced(): void {
   // Copy keys — flushCoalescedChunk deletes entries as it runs.
   const keys = Array.from(chunkBuffers.keys());
   for (const k of keys) flushCoalescedChunk(k);
+}
+
+/**
+ * Buffer a coalescible delta if `event` is one. Returns true when buffered,
+ * false when the event must flow through `broadcastImmediate` directly.
+ */
+function enqueueCoalescedChunk(
+  event: string,
+  data: unknown,
+  liveScope?: LiveRevisionScope,
+): boolean {
+  const spec = resolveCoalescedChunk(event, data);
+  if (!spec) return false;
+  let entry = chunkBuffers.get(spec.key);
+  // Different session or chunk kind (text vs thinking, different thinking
+  // index) while something is pending → flush first so emission order and
+  // liveRevision sequencing stay intact.
+  if (entry && entry.liveScope?.sessionId !== liveScope?.sessionId) {
+    flushAllCoalesced();
+    entry = undefined;
+  } else if (!entry && chunkBuffers.size > 0) {
+    flushAllCoalesced();
+  }
+  if (!entry) {
+    entry = {
+      event,
+      index: spec.index,
+      merged: spec.text,
+      liveScope,
+      timer: setTimeout(() => flushCoalescedChunk(spec.key), CHUNK_COALESCE_MS),
+    };
+    chunkBuffers.set(spec.key, entry);
+  } else {
+    entry.merged += spec.text;
+  }
+  return true;
 }
 
 function broadcastImmediate(event: string, data: unknown): void {
@@ -576,19 +639,7 @@ function broadcastImmediate(event: string, data: unknown): void {
 }
 
 export function broadcast(event: string, data: unknown): void {
-  if (event === 'chat:message-chunk' && typeof data === 'string') {
-    let entry = chunkBuffers.get(event);
-    if (!entry) {
-      entry = {
-        merged: data,
-        timer: setTimeout(() => flushCoalescedChunk(event), CHUNK_COALESCE_MS),
-      };
-      chunkBuffers.set(event, entry);
-    } else {
-      entry.merged += data;
-    }
-    return;
-  }
+  if (enqueueCoalescedChunk(event, data)) return;
   // Every non-coalesced event flushes pending chunk buffers first so that
   // a tool-use-start or message-complete never lands before the text delta
   // that preceded it — except for events declared non-ordering above, which
@@ -604,24 +655,7 @@ export function broadcastLive(
   data: unknown,
   scope: LiveRevisionScope,
 ): void {
-  if (event === 'chat:message-chunk' && typeof data === 'string') {
-    let entry = chunkBuffers.get(event);
-    if (entry && entry.liveScope?.sessionId !== scope.sessionId) {
-      flushCoalescedChunk(event);
-      entry = undefined;
-    }
-    if (!entry) {
-      entry = {
-        merged: data,
-        liveScope: scope,
-        timer: setTimeout(() => flushCoalescedChunk(event), CHUNK_COALESCE_MS),
-      };
-      chunkBuffers.set(event, entry);
-    } else {
-      entry.merged += data;
-    }
-    return;
-  }
+  if (enqueueCoalescedChunk(event, data, scope)) return;
 
   if (chunkBuffers.size > 0 && !NON_FLUSHING_EVENTS.has(event)) {
     flushAllCoalesced();
