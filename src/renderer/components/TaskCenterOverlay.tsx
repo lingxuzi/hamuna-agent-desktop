@@ -13,6 +13,7 @@
  */
 
 import { lazy, Suspense, memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { Virtuoso } from 'react-virtuoso';
 import { useTranslation } from 'react-i18next';
 import { Search, Loader2, BarChart2, Clock, Star, Trash2, X } from 'lucide-react';
 
@@ -52,6 +53,126 @@ const FILTER_OPTIONS: { key: StatusFilter; labelKey: string }[] = [
     { key: 'desktop', labelKey: 'historyOverlay.filters.desktop' },
     { key: 'bot', labelKey: 'historyOverlay.filters.bot' },
 ];
+
+type SessionTagList = NonNullable<ReturnType<TaskCenterData['sessionTagsMap']['get']>>;
+
+const EMPTY_SESSION_TAGS: SessionTagList = [];
+
+interface SessionHistoryRowProps {
+    session: SessionMetadata;
+    project: Project;
+    tags: SessionTagList;
+    isCronProtected: boolean;
+    onOpen: (session: SessionMetadata, project: Project) => void;
+    onToggleFavorite: (e: React.MouseEvent, session: SessionMetadata) => void;
+    onShowStats: (e: React.MouseEvent, session: SessionMetadata) => void;
+    onDeleteClick: (e: React.MouseEvent, session: SessionMetadata) => void;
+}
+
+/**
+ * One session row of the history list. Memoized so an overlay-level state
+ * change (stats modal open, delete confirm open, search mode toggle) does not
+ * re-render every visible row; Virtualized by the parent (Virtuoso) so an
+ * account with thousands of sessions mounts only the rows on screen instead
+ * of the whole history DOM at once.
+ */
+const SessionHistoryRow = memo(function SessionHistoryRow({
+    session,
+    project,
+    tags,
+    isCronProtected,
+    onOpen,
+    onToggleFavorite,
+    onShowStats,
+    onDeleteClick,
+}: SessionHistoryRowProps) {
+    const { t } = useTranslation('app');
+    const displayText = getSessionDisplayText(session);
+    const turnCount = formatTurnCount(session);
+
+    return (
+        <div
+            role="button"
+            onClick={() => onOpen(session, project)}
+            className="group relative mb-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-all hover:bg-[var(--hover-bg)]"
+        >
+            <div className="flex w-16 shrink-0 items-center gap-1 text-xs text-[var(--ink-muted)]/50">
+                <Clock className="h-2.5 w-2.5" />
+                <span>{formatTime(session.lastActiveAt)}</span>
+            </div>
+            {tags.map((tag) => (
+                <SessionTagBadge
+                    key={tag.type === 'im' ? `im:${tag.platform}` : tag.type}
+                    tag={tag}
+                />
+            ))}
+            <span className="min-w-0 flex-1 truncate text-sm text-[var(--ink-secondary)] transition-colors group-hover:text-[var(--ink)]">
+                {displayText}
+                {turnCount && (
+                    <span className="ml-1.5 text-xs text-[var(--ink-muted)]/40">
+                        {turnCount}
+                    </span>
+                )}
+            </span>
+            <div className="flex shrink-0 items-center gap-1.5 text-xs text-[var(--ink-muted)]/45">
+                <WorkspaceIcon icon={project.icon} size={14} />
+                <span className="max-w-[80px] truncate">
+                    {getFolderName(project.path)}
+                </span>
+            </div>
+
+            {/* Hover actions overlay */}
+            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
+                <div className="h-full w-10 bg-gradient-to-r from-[var(--paper-inset-a0)] to-[var(--paper-inset)]" />
+                <div className="flex h-full items-center gap-1 bg-[var(--paper-inset)] pr-3">
+                    <Tip label={session.favorite ? t('historyOverlay.unfavorite') : t('historyOverlay.favorite')} position="bottom">
+                        <button
+                            onClick={e => onToggleFavorite(e, session)}
+                            aria-label={session.favorite ? t('historyOverlay.unfavorite') : t('historyOverlay.favorite')}
+                            className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--paper)] ${
+                                session.favorite
+                                    ? 'text-[var(--accent)]'
+                                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
+                            }`}
+                        >
+                            <Star className="h-3.5 w-3.5" fill={session.favorite ? 'currentColor' : 'none'} />
+                        </button>
+                    </Tip>
+                    <Tip label={t('historyOverlay.viewStats')} position="bottom">
+                        <button
+                            onClick={e => onShowStats(e, session)}
+                            aria-label={t('historyOverlay.viewStats')}
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-[var(--paper)] hover:text-[var(--ink)]"
+                        >
+                            <BarChart2 className="h-3.5 w-3.5" />
+                        </button>
+                    </Tip>
+                    {isCronProtected ? (
+                        <Tip label={t('historyOverlay.deleteBlocked')} position="bottom">
+                            <button
+                                disabled
+                                aria-label={t('historyOverlay.deleteBlockedAria')}
+                                className="flex h-7 w-7 cursor-not-allowed items-center justify-center rounded-md text-[var(--ink-muted)] opacity-40"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                        </Tip>
+                    ) : (
+                        <Tip label={t('historyOverlay.delete')} position="bottom">
+                            <button
+                                onClick={e => onDeleteClick(e, session)}
+                                aria-label={t('historyOverlay.delete')}
+                                className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error)]"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                        </Tip>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+});
 
 export default memo(function TaskCenterOverlay({
     projects,
@@ -248,6 +369,32 @@ export default memo(function TaskCenterOverlay({
         }
     }, [actions, t, toast]);
 
+    const handleOpenSession = useCallback(
+        (session: SessionMetadata, project: Project) => onOpenTask(session, project),
+        [onOpenTask],
+    );
+
+    // Resolve the workspace once per visible row source instead of inside the
+    // JSX map; rows whose workspace no longer exists are dropped up front so
+    // Virtuoso never measures an empty item.
+    const sessionRows = useMemo(() => {
+        const rows: Array<{
+            session: SessionMetadata;
+            project: Project;
+            tags: SessionTagList;
+        }> = [];
+        for (const session of filteredSessions) {
+            const project = getProjectForSession(session);
+            if (!project) continue;
+            rows.push({
+                session,
+                project,
+                tags: sessionTagsMap.get(session.id) ?? EMPTY_SESSION_TAGS,
+            });
+        }
+        return rows;
+    }, [filteredSessions, getProjectForSession, sessionTagsMap]);
+
     return (
         <OverlayBackdrop onClose={onClose} className="z-40" style={{ animation: 'overlayFadeIn 200ms ease-out' }}>
             <div
@@ -359,7 +506,7 @@ export default memo(function TaskCenterOverlay({
                         </div>
 
                         {/* Session list */}
-                        <div className="flex-1 overflow-y-auto overscroll-contain" style={{ scrollbarGutter: 'stable' }}>
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ scrollbarGutter: 'stable' }}>
                             {isSearchMode && directSessionMatch ? (
                                 /* Paste-to-jump (#260): query is a session id — show the
                                    resolved session as one clickable row (Enter also opens it),
@@ -398,127 +545,53 @@ export default memo(function TaskCenterOverlay({
                                 <div className="py-8 text-center text-sm text-[var(--ink-muted)]/60">
                                     {t('historyOverlay.empty')}
                                 </div>
-                            ) : (
+                            ) : isSearchMode && searchQuery.trim() !== '' ? (
                                 <div className="space-y-0.5">
-                                    {isSearchMode && searchQuery.trim() !== '' ? (
-                                        searchResults.length === 0 && !isSearching ? (
-                                            <div className="py-8 text-center text-sm text-[var(--ink-muted)]/60">
-                                                {t('historyOverlay.noResults')}
-                                            </div>
-                                        ) : (
-                                            searchResults.map(hit => {
-                                                const session = sessions.find(s => s.id === hit.sessionId);
-                                                const project = projects.find(p => workspacePathsEqual(p.path, hit.agentDir));
-                                                if (!session || !project) return null;
-                                                const isCronProtected = cronProtectedSessionIds.has(session.id);
-                                                return (
-                                                    <SessionSearchItem
-                                                        key={`${hit.sessionId}-${hit.matchType}`}
-                                                        hit={hit}
-                                                        session={session}
-                                                        project={project}
-                                                        isCronProtected={isCronProtected}
-                                                        onClick={() => onOpenTask(session, project)}
-                                                        onShowStats={(e) => handleShowStats(e, session)}
-                                                        onDelete={(e) => handleDeleteClick(e, session)}
-                                                    />
-                                                );
-                                            })
-                                        )
+                                    {searchResults.length === 0 && !isSearching ? (
+                                        <div className="py-8 text-center text-sm text-[var(--ink-muted)]/60">
+                                            {t('historyOverlay.noResults')}
+                                        </div>
                                     ) : (
-                                        filteredSessions.map(session => {
-                                            const project = getProjectForSession(session);
-                                            if (!project) return null;
-                                            const tags = sessionTagsMap.get(session.id) ?? [];
-                                            const displayText = getSessionDisplayText(session);
-                                            const turnCount = formatTurnCount(session);
-
+                                        searchResults.map(hit => {
+                                            const session = sessions.find(s => s.id === hit.sessionId);
+                                            const project = projects.find(p => workspacePathsEqual(p.path, hit.agentDir));
+                                            if (!session || !project) return null;
                                             const isCronProtected = cronProtectedSessionIds.has(session.id);
                                             return (
-                                                <div
-                                                    key={session.id}
-                                                    role="button"
+                                                <SessionSearchItem
+                                                    key={`${hit.sessionId}-${hit.matchType}`}
+                                                    hit={hit}
+                                                    session={session}
+                                                    project={project}
+                                                    isCronProtected={isCronProtected}
                                                     onClick={() => onOpenTask(session, project)}
-                                                    className="group relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-all hover:bg-[var(--hover-bg)]"
-                                                >
-                                                    <div className="flex w-16 shrink-0 items-center gap-1 text-xs text-[var(--ink-muted)]/50">
-                                                        <Clock className="h-2.5 w-2.5" />
-                                                        <span>{formatTime(session.lastActiveAt)}</span>
-                                                    </div>
-                                                    {tags.map((tag) => (
-                                                        <SessionTagBadge
-                                                            key={tag.type === 'im' ? `im:${tag.platform}` : tag.type}
-                                                            tag={tag}
-                                                        />
-                                                    ))}
-                                                    <span className="min-w-0 flex-1 truncate text-sm text-[var(--ink-secondary)] transition-colors group-hover:text-[var(--ink)]">
-                                                        {displayText}
-                                                        {turnCount && (
-                                                            <span className="ml-1.5 text-xs text-[var(--ink-muted)]/40">
-                                                                {turnCount}
-                                                            </span>
-                                                        )}
-                                                    </span>
-                                                    <div className="flex shrink-0 items-center gap-1.5 text-xs text-[var(--ink-muted)]/45">
-                                                        <WorkspaceIcon icon={project.icon} size={14} />
-                                                        <span className="max-w-[80px] truncate">
-                                                            {getFolderName(project.path)}
-                                                        </span>
-                                                    </div>
-
-                                                    {/* Hover actions overlay */}
-                                                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
-                                                        <div className="h-full w-10 bg-gradient-to-r from-[var(--paper-inset-a0)] to-[var(--paper-inset)]" />
-                                                        <div className="flex h-full items-center gap-1 bg-[var(--paper-inset)] pr-3">
-                                                            <Tip label={session.favorite ? t('historyOverlay.unfavorite') : t('historyOverlay.favorite')} position="bottom">
-                                                                <button
-                                                                    onClick={e => handleToggleFavorite(e, session)}
-                                                                    aria-label={session.favorite ? t('historyOverlay.unfavorite') : t('historyOverlay.favorite')}
-                                                                    className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--paper)] ${
-                                                                        session.favorite
-                                                                            ? 'text-[var(--accent)]'
-                                                                            : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
-                                                                    }`}
-                                                                >
-                                                                    <Star className="h-3.5 w-3.5" fill={session.favorite ? 'currentColor' : 'none'} />
-                                                                </button>
-                                                            </Tip>
-                                                            <Tip label={t('historyOverlay.viewStats')} position="bottom">
-                                                                <button
-                                                                    onClick={e => handleShowStats(e, session)}
-                                                                    aria-label={t('historyOverlay.viewStats')}
-                                                                    className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-[var(--paper)] hover:text-[var(--ink)]"
-                                                                >
-                                                                    <BarChart2 className="h-3.5 w-3.5" />
-                                                                </button>
-                                                            </Tip>
-                                                            {isCronProtected ? (
-                                                                <Tip label={t('historyOverlay.deleteBlocked')} position="bottom">
-                                                                    <button
-                                                                        disabled
-                                                                        aria-label={t('historyOverlay.deleteBlockedAria')}
-                                                                        className="flex h-7 w-7 cursor-not-allowed items-center justify-center rounded-md text-[var(--ink-muted)] opacity-40"
-                                                                    >
-                                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                                    </button>
-                                                                </Tip>
-                                                            ) : (
-                                                                <Tip label={t('historyOverlay.delete')} position="bottom">
-                                                                    <button
-                                                                        onClick={e => handleDeleteClick(e, session)}
-                                                                        aria-label={t('historyOverlay.delete')}
-                                                                        className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors hover:bg-[var(--error-bg)] hover:text-[var(--error)]"
-                                                                    >
-                                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                                    </button>
-                                                                </Tip>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                    onShowStats={(e) => handleShowStats(e, session)}
+                                                    onDelete={(e) => handleDeleteClick(e, session)}
+                                                />
                                             );
                                         })
                                     )}
+                                </div>
+                            ) : (
+                                <div className="h-full">
+                                    <Virtuoso
+                                        style={{ height: '100%' }}
+                                        data={sessionRows}
+                                        computeItemKey={(_, row) => row.session.id}
+                                        increaseViewportBy={320}
+                                        itemContent={(_, row) => (
+                                            <SessionHistoryRow
+                                                session={row.session}
+                                                project={row.project}
+                                                tags={row.tags}
+                                                isCronProtected={cronProtectedSessionIds.has(row.session.id)}
+                                                onOpen={handleOpenSession}
+                                                onToggleFavorite={handleToggleFavorite}
+                                                onShowStats={handleShowStats}
+                                                onDeleteClick={handleDeleteClick}
+                                            />
+                                        )}
+                                    />
                                 </div>
                             )}
                         </div>
