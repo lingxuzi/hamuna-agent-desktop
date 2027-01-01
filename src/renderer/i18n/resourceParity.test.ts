@@ -3,12 +3,20 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { VISIBLE_APP_SHORTCUTS } from '../utils/appShortcuts';
-import { zhCNResources } from './index';
+import appZh from './locales/zh-CN/app.json';
+import chatZh from './locales/zh-CN/chat.json';
+import commonZh from './locales/zh-CN/common.json';
+import launcherZh from './locales/zh-CN/launcher.json';
+import settingsZh from './locales/zh-CN/settings.json';
+import taskZh from './locales/zh-CN/task.json';
 import { enUSResources } from './locales/en-US';
 
 // Both bundles are compared here; in the app en-US is lazy-loaded (see
 // i18n/index.ts), so this test reaches into the chunk module directly.
-const resources = { 'zh-CN': zhCNResources, 'en-US': enUSResources } as const;
+const resources = {
+  'zh-CN': { app: appZh, chat: chatZh, common: commonZh, launcher: launcherZh, settings: settingsZh, task: taskZh },
+  'en-US': enUSResources,
+} as const;
 
 function flattenResource(value: unknown, prefix = ''): Record<string, string> {
   if (typeof value === 'string') return { [prefix]: value };

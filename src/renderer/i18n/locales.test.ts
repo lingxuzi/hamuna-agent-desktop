@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { ensureLocaleResources, i18n, zhCNResources } from './index';
+import { ensureLocaleResources, i18n } from './index';
+import commonZh from './locales/zh-CN/common.json';
 
 describe('lazy locale resources', () => {
   it('ships zh-CN eagerly and loads en-US on demand', async () => {
     // zh-CN is the eager default; no import needed for it.
-    expect(zhCNResources.common.actions.cancel).toBe('取消');
+    expect(commonZh.actions.cancel).toBe('取消');
 
     await ensureLocaleResources('en-US');
     await i18n.changeLanguage('en-US');

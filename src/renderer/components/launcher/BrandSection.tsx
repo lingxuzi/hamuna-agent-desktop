@@ -15,7 +15,9 @@ import { useTranslation } from 'react-i18next';
 import SimpleChatInput, { type ImageAttachment, type SimpleChatInputHandle } from '@/components/SimpleChatInput';
 import { GOAL_SLASH_PRESET, type CronInitialConfig, type CronSettingsResult } from '@/components/cron/cronSettingsTypes';
 
-const LazyCronTaskSettingsModal = lazy(() => import('@/components/cron/CronTaskSettingsModal'));
+import { loadWithNamespaces } from '@/i18n';
+
+const LazyCronTaskSettingsModal = lazy(() => loadWithNamespaces(() => import('@/components/cron/CronTaskSettingsModal'), ['task', 'settings']));
 import LauncherInputContextRow from './LauncherInputContextRow';
 import type { RuntimeDetections } from '../../../shared/types/runtime';
 import ModeSegment, { type InputMode } from '@/components/task-center/ModeSegment';

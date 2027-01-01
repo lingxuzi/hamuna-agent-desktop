@@ -47,11 +47,13 @@ import TalentMarket from '@/pages/TalentMarket'; // eager: default first view â†
 // Suspense fallback the deferred-mount placeholder already uses. (If first Chat
 // open ever feels slow, add a targeted preload on launch intent â€” not a blind
 // idle preload of every route.)
-const BugReportOverlay = lazy(() => import('@/components/BugReportOverlay'));
+import { loadWithNamespaces } from '@/i18n';
+
+const BugReportOverlay = lazy(() => loadWithNamespaces(() => import('@/components/BugReportOverlay'), ['settings']));
 const ForceUpdateModal = lazy(() => import('@/components/ForceUpdateModal/ForceUpdateModal'));
-const Chat = lazy(() => import('@/pages/Chat'));
-const Settings = lazy(() => import('@/pages/Settings'));
-const TaskCenter = lazy(() => import('@/pages/TaskCenter'));
+const Chat = lazy(() => loadWithNamespaces(() => import('@/pages/Chat'), ['chat', 'settings', 'task']));
+const Settings = lazy(() => loadWithNamespaces(() => import('@/pages/Settings'), ['settings', 'task']));
+const TaskCenter = lazy(() => loadWithNamespaces(() => import('@/pages/TaskCenter'), ['task', 'settings']));
 const Space = lazy(() => import('@/pages/Space'));
 const Marketplace = lazy(() => import('@/pages/Marketplace'));
 const MiniAppCenter = lazy(() => import('@/pages/MiniAppCenter'));

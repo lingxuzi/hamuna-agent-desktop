@@ -27,7 +27,9 @@ import { CUSTOM_EVENTS } from '../../../shared/constants';
 import { SidebarWorkspaceRow } from './SidebarWorkspaceRow';
 import { groupSessionsByProject, SIDEBAR_HISTORY_LIMIT } from './sidebarWorkspaceGrouping';
 
-const WorkspaceConfigPanel = lazy(() => import('@/components/WorkspaceConfigPanel'));
+import { loadWithNamespaces } from '@/i18n';
+
+const WorkspaceConfigPanel = lazy(() => loadWithNamespaces(() => import('@/components/WorkspaceConfigPanel'), ['settings', 'task']));
 
 const EMPTY_SESSION_TAGS: SessionTag[] = [];
 const EMPTY_SESSIONS: SessionMetadata[] = [];
