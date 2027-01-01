@@ -60,7 +60,7 @@ describe('useAgentStatusState — TodoWrite ↔ Task selection', () => {
       }),
     ];
 
-    const { result } = renderHook(() => useAgentStatusState(messages, [
+    const { result } = renderHook(() => useAgentStatusState(messages, null, [
       { key: 'codex-plan-0', content: 'Read Codex schema', activeForm: 'Read Codex schema', status: 'completed' },
       { key: 'codex-plan-1', content: 'Wire status panel', activeForm: 'Wire status panel', status: 'in_progress' },
     ]));
@@ -81,7 +81,7 @@ describe('useAgentStatusState — TodoWrite ↔ Task selection', () => {
       }),
     ];
 
-    const { result } = renderHook(() => useAgentStatusState(messages, []));
+    const { result } = renderHook(() => useAgentStatusState(messages, null, []));
 
     expect(result.current.todos).toEqual([]);
     expect(result.current.summary.todoTotal).toBe(0);
@@ -189,7 +189,7 @@ describe('useAgentStatusState — builtin background subagents', () => {
   });
 
   it('reacts to a live task-started event when the panel is already mounted', async () => {
-    const { result } = renderHook(() => useAgentStatusState([], null, 'session-a'));
+    const { result } = renderHook(() => useAgentStatusState([], null, null, 'session-a'));
 
     expect(result.current.summary.subagentRunning).toBe(0);
 
@@ -212,8 +212,8 @@ describe('useAgentStatusState — builtin background subagents', () => {
   });
 
   it('does not show live background tasks from another session', async () => {
-    const { result: sessionA } = renderHook(() => useAgentStatusState([], null, 'session-a'));
-    const { result: sessionB } = renderHook(() => useAgentStatusState([], null, 'session-b'));
+    const { result: sessionA } = renderHook(() => useAgentStatusState([], null, null, 'session-a'));
+    const { result: sessionB } = renderHook(() => useAgentStatusState([], null, null, 'session-b'));
 
     act(() => {
       registerBackgroundTask('bg-task-1', 'Task-m1', {
@@ -244,7 +244,7 @@ describe('useAgentStatusState — builtin background subagents', () => {
     expect(isBackgroundTaskRegistered('Task-m1', 'session-a')).toBe(false);
     expect(isBackgroundTaskRegistered('Task-m2', 'session-b')).toBe(true);
 
-    const { result } = renderHook(() => useAgentStatusState([], null, 'session-b'));
+    const { result } = renderHook(() => useAgentStatusState([], null, null, 'session-b'));
     expect(result.current.summary.subagentRunning).toBe(1);
     expect(result.current.subagents[0]).toMatchObject({
       id: 'Task-m2',
@@ -350,18 +350,19 @@ describe('useAgentStatusState — background task hydration', () => {
     window.addEventListener(BACKGROUND_TASK_STATUS_EVENT, listener);
     try {
       const { rerender } = renderHook(
-        ({ messages }: { messages: Message[] }) => useAgentStatusState(messages),
-        { initialProps: { messages: [...history] } },
+        ({ historyMessages, streamingMessage }: { historyMessages: Message[]; streamingMessage: Message | null }) =>
+          useAgentStatusState(historyMessages, streamingMessage),
+        { initialProps: { historyMessages: [...history], streamingMessage: null as Message | null } },
       );
       expect(getBackgroundTaskStatus('task-m1')).toBe('completed');
       const afterMount = dispatches;
       expect(afterMount).toBeGreaterThan(0);
 
-      // Streaming ticks replace the messages array ~30 times a second while
-      // the history message objects stay identical. Replaying hydration on
-      // every tick would fire the status event each frame and bump bgEpoch.
-      rerender({ messages: [...history, streaming('hello')] });
-      rerender({ messages: [...history, streaming('hello world')] });
+      // Streaming ticks only replace streamingMessage; the history messages stay
+      // identical. Replaying hydration on every tick would fire the status event
+      // each frame and bump bgEpoch.
+      rerender({ historyMessages: history, streamingMessage: streaming('hello') });
+      rerender({ historyMessages: history, streamingMessage: streaming('hello world') });
       expect(dispatches).toBe(afterMount);
 
       // A newly arrived notification message still hydrates once.
@@ -371,11 +372,54 @@ describe('useAgentStatusState — background task hydration', () => {
         content: '<task-notification>{"taskId":"t2","status":"completed","toolUseId":"task-m2"}</task-notification>',
         timestamp: new Date(0),
       };
-      rerender({ messages: [...history, late] });
+      rerender({ historyMessages: [...history, late], streamingMessage: null });
       expect(getBackgroundTaskStatus('task-m2')).toBe('completed');
       expect(dispatches).toBe(afterMount + 1);
     } finally {
       window.removeEventListener(BACKGROUND_TASK_STATUS_EVENT, listener);
     }
+  });
+
+  it('does not rescan history messages on streaming ticks', () => {
+    let resultReads = 0;
+    const historyTool = { id: 'TodoWrite-m1', name: 'TodoWrite', input: {}, streamIndex: 0, isLoading: false } as ToolUseSimple;
+    const historyMsg: Message = {
+      id: 'm1',
+      role: 'assistant',
+      content: [{ type: 'tool_use', tool: { ...historyTool, get result() { resultReads++; return undefined; } } as ToolUseSimple }],
+      timestamp: new Date(0),
+    };
+    const history: Message[] = [historyMsg];
+    const { rerender, result } = renderHook(
+      ({ streamingMessage }: { streamingMessage: Message | null }) => useAgentStatusState(history, streamingMessage),
+      { initialProps: { streamingMessage: null as Message | null } },
+    );
+    expect(result.current.todos).toEqual([]);
+    const readsAfterMount = resultReads;
+    expect(readsAfterMount).toBeGreaterThan(0);
+
+    rerender({ streamingMessage: { id: 'stream-1', role: 'assistant', content: 'hello', timestamp: new Date(0) } });
+    rerender({ streamingMessage: { id: 'stream-1', role: 'assistant', content: 'hello world', timestamp: new Date(0) } });
+    expect(resultReads).toBe(readsAfterMount);
+
+    // A streaming TodoWrite still overrides the history snapshot.
+    const streamingTodo: Message = {
+      id: 'stream-1',
+      role: 'assistant',
+      content: [{
+        type: 'tool_use',
+        tool: {
+          id: 'TodoWrite-m2',
+          name: 'TodoWrite',
+          input: {},
+          streamIndex: 0,
+          isLoading: false,
+          result: JSON.stringify({ newTodos: [{ content: 'streamed', status: 'in_progress', activeForm: 'streamed' }] }),
+        } as ToolUseSimple,
+      }],
+      timestamp: new Date(0),
+    };
+    rerender({ streamingMessage: streamingTodo });
+    expect(result.current.todos.map(t => t.content)).toEqual(['streamed']);
   });
 });

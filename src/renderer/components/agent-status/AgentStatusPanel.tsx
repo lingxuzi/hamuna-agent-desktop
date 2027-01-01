@@ -33,10 +33,11 @@ const EMPTY_MESSAGES: Message[] = [];
 const AgentStatusPanel = memo(function AgentStatusPanel({ containerRef: _containerRef, onJumpToTool }: AgentStatusPanelProps) {
   const { t } = useTranslation('app');
   const tab = useTabStateOptional();
-  const messages = tab?.messages ?? EMPTY_MESSAGES;
+  const historyMessages = tab?.historyMessages ?? EMPTY_MESSAGES;
+  const streamingMessage = tab?.streamingMessage ?? null;
   const isLoading = tab?.isLoading ?? false;
   const systemStatus = tab?.systemStatus ?? null;
-  const state = useAgentStatusState(messages, tab?.agentPlanTodos ?? null, tab?.sessionId ?? null);
+  const state = useAgentStatusState(historyMessages, streamingMessage, tab?.agentPlanTodos ?? null, tab?.sessionId ?? null);
 
   const todosActive = state.todos.length > 0 && state.todos.some(item => item.status !== 'completed');
   // 常驻：已有会话就显示（空闲时只有主 Agent「待命」，即空状态）；新对话尚未

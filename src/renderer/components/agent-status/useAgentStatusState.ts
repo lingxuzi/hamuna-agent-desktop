@@ -32,7 +32,8 @@ import type { AgentStatusState, SubagentCallStep, SubagentStatus, TodoItem } fro
 /**
  * 从 messages 派生当前面板状态。
  *
- * @param messages — 当前 Tab 的完整消息列表（historyMessages + streamingMessage 合并后）
+ * @param historyMessages — 已定稿的历史消息（流式期间引用稳定）
+ * @param streamingMessage — 正在流式生成的单条消息（无流式时为 null）
  *
  * 派生规则：
  * - todos：反向扫描，取最近一个 TodoWrite 工具的 result.newTodos（优先）或
@@ -43,8 +44,73 @@ import type { AgentStatusState, SubagentCallStep, SubagentStatus, TodoItem } fro
  *   （run_in_background 省略或 true；显式 false 才同步），
  *   其 backgroundTaskStatus 状态未到 terminal 的视为仍在运行。
  */
+interface StatusScan {
+  todos: TodoItem[];
+  taskCalls: TaskToolCall[];
+  subagents: SubagentStatus[];
+  seenSubagentToolIds: Set<string>;
+  completedBgFromHistory: Set<string>;
+}
+
+/** 单次正序遍历：collect 所有候选 + 同步活跃 subagents + 后台 subagent 候选。 */
+function scanMessagesInto(scan: StatusScan, messages: readonly Message[], sessionId: string | null): void {
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (typeof msg.content === 'string') continue;
+
+    for (let j = 0; j < msg.content.length; j++) {
+      const block = msg.content[j];
+      if (block.type !== 'tool_use' || !block.tool) continue;
+      const tool = block.tool;
+
+      if (tool.name === 'TodoWrite') {
+        // result 优先，input 作为 streaming-period fallback。
+        const source = getEffectiveTodoWriteTodos(tool);
+        if (source && Array.isArray(source)) {
+          scan.todos = source.map((t, idx) => ({
+            content: t.content,
+            status: t.status,
+            activeForm: t.activeForm,
+            key: `${tool.id}-${idx}`,
+          }));
+        }
+        continue;
+      }
+
+      if (isTaskTodoTool(tool.name)) {
+        scan.taskCalls.push({ name: tool.name, parsedInput: tool.parsedInput, result: tool.result });
+        continue;
+      }
+
+      if (isSubagentContainerTool(tool.name)) {
+        const input = tool.parsedInput as AgentInput | undefined;
+        scan.seenSubagentToolIds.add(tool.id);
+        const isBackground = isBackgroundSubagentTool(tool);
+
+        if (isBackground) {
+          // 后台任务过滤条件，三道防线（任一命中 → 视为已完成 → 跳过）：
+          //   1. 历史里有对应 task-notification 消息（最可靠，扛 Cmd+R / LRU 驱逐）
+          //   2. backgroundTaskStatus 模块里 status 是 terminal（运行期间正常完成路径）
+          //   3. 模块里根本没注册过（要么没启动要么已被 LRU 驱逐 → 不应复活僵尸）
+          if (scan.completedBgFromHistory.has(tool.id)) continue;
+          if (!isBackgroundTaskRegistered(tool.id, sessionId)) continue;
+          const status = getBackgroundTaskStatus(tool.id, sessionId);
+          if (isTerminalStatus(status)) continue;
+          scan.subagents.push(buildSubagentStatus(tool, input, 'background', sessionId));
+        } else {
+          // 同步任务：父工具还在跑，或 Codex spawn 已完成但 nested trace 仍在跑。
+          const isActive = isSubagentContainerRunning(tool);
+          if (!isActive) continue;
+          scan.subagents.push(buildSubagentStatus(tool, input, 'sync', sessionId));
+        }
+      }
+    }
+  }
+}
+
 export function useAgentStatusState(
-  messages: Message[],
+  historyMessages: Message[],
+  streamingMessage: Message | null = null,
   runtimePlanTodos: readonly AgentStatusTodoSnapshot[] | null = null,
   sessionId: string | null = null,
 ): AgentStatusState {
@@ -61,75 +127,51 @@ export function useAgentStatusState(
   }, [sessionId]);
 
   useEffect(() => {
-    hydrateBackgroundTaskStatusesFromHistory(messages, sessionId);
-  }, [messages, sessionId]);
+    hydrateBackgroundTaskStatusesFromHistory(historyMessages, sessionId);
+  }, [historyMessages, sessionId]);
+
+  // 历史消息在流式期间引用稳定（streaming tick 只替换 streamingMessage）。
+  // 把历史推导单独 memo，streaming tick 就只需扫描单条流式消息而不是整个
+  // 会话历史——长会话下这是每 ~33ms 一次的 O(N) 遍历。bgEpoch 只在后台任务
+  // 状态事件时变化（低频），把它放进 deps 保证 running 过滤结果不过期。
+  const historyScan = useMemo<StatusScan>(() => {
+    void bgEpoch;
+    const scan: StatusScan = {
+      todos: [],
+      taskCalls: [],
+      subagents: [],
+      seenSubagentToolIds: new Set<string>(),
+      // B1 兜底：历史里所有 task-notification 消息里的 toolUseId 都视为已完成。
+      completedBgFromHistory: collectCompletedBackgroundToolIdsFromHistory(historyMessages),
+    };
+    scanMessagesInto(scan, historyMessages, sessionId);
+    return scan;
+    // bgEpoch 在 deps 里仅为触发重算；其引用本身在闭包外不使用。
+  }, [historyMessages, sessionId, bgEpoch]);
 
   return useMemo<AgentStatusState>(() => {
-    void bgEpoch;
-    let todos: TodoItem[] = [];
-    const subagents: SubagentStatus[] = [];
-    const seenSubagentToolIds = new Set<string>();
-    // SDK 0.3.142+ Task tools (TaskCreate/Update/Get/List), collected in order for
-    // the task-id accumulator. Used in preference to the legacy TodoWrite snapshot
-    // when present (a session uses one or the other, never both).
-    const taskCalls: TaskToolCall[] = [];
+    let todos = historyScan.todos;
+    let taskCalls = historyScan.taskCalls;
+    let completedBgFromHistory = historyScan.completedBgFromHistory;
+    const seenSubagentToolIds = new Set(historyScan.seenSubagentToolIds);
+    const subagents = historyScan.subagents.slice();
 
-    // B1 兜底：历史里所有 task-notification 消息里的 toolUseId 都视为已完成。
-    const completedBgFromHistory = collectCompletedBackgroundToolIdsFromHistory(messages);
-
-    // 单次正序遍历：collect 所有候选 + 同步活跃 subagents + 后台 subagent 候选。
-    // todos 取最后一个有效 TodoWrite。
-    for (let i = 0; i < messages.length; i++) {
-      const msg = messages[i];
-      if (typeof msg.content === 'string') continue;
-
-      for (let j = 0; j < msg.content.length; j++) {
-        const block = msg.content[j];
-        if (block.type !== 'tool_use' || !block.tool) continue;
-        const tool = block.tool;
-
-        if (tool.name === 'TodoWrite') {
-          // result 优先，input 作为 streaming-period fallback。
-          const source = getEffectiveTodoWriteTodos(tool);
-          if (source && Array.isArray(source)) {
-            todos = source.map((t, idx) => ({
-              content: t.content,
-              status: t.status,
-              activeForm: t.activeForm,
-              key: `${tool.id}-${idx}`,
-            }));
-          }
-          continue;
-        }
-
-        if (isTaskTodoTool(tool.name)) {
-          taskCalls.push({ name: tool.name, parsedInput: tool.parsedInput, result: tool.result });
-          continue;
-        }
-
-        if (isSubagentContainerTool(tool.name)) {
-          seenSubagentToolIds.add(tool.id);
-          const input = tool.parsedInput as AgentInput | undefined;
-          const isBackground = isBackgroundSubagentTool(tool);
-
-          if (isBackground) {
-            // 后台任务过滤条件，三道防线（任一命中 → 视为已完成 → 跳过）：
-            //   1. 历史里有对应 task-notification 消息（最可靠，扛 Cmd+R / LRU 驱逐）
-            //   2. backgroundTaskStatus 模块里 status 是 terminal（运行期间正常完成路径）
-            //   3. 模块里根本没注册过（要么没启动要么已被 LRU 驱逐 → 不应复活僵尸）
-            if (completedBgFromHistory.has(tool.id)) continue;
-            if (!isBackgroundTaskRegistered(tool.id, sessionId)) continue;
-            const status = getBackgroundTaskStatus(tool.id, sessionId);
-            if (isTerminalStatus(status)) continue;
-            subagents.push(buildSubagentStatus(tool, input, 'background', sessionId));
-          } else {
-            // 同步任务：父工具还在跑，或 Codex spawn 已完成但 nested trace 仍在跑。
-            const isActive = isSubagentContainerRunning(tool);
-            if (!isActive) continue;
-            subagents.push(buildSubagentStatus(tool, input, 'sync', sessionId));
-          }
-        }
+    if (streamingMessage) {
+      const streamingCompleted = collectCompletedBackgroundToolIdsFromHistory([streamingMessage]);
+      if (streamingCompleted.size > 0) {
+        completedBgFromHistory = new Set([...completedBgFromHistory, ...streamingCompleted]);
       }
+      const suffix: StatusScan = {
+        todos: [],
+        taskCalls: [],
+        subagents: [],
+        seenSubagentToolIds,
+        completedBgFromHistory,
+      };
+      scanMessagesInto(suffix, [streamingMessage], sessionId);
+      if (suffix.todos.length > 0) todos = suffix.todos;
+      if (suffix.taskCalls.length > 0) taskCalls = [...taskCalls, ...suffix.taskCalls];
+      if (suffix.subagents.length > 0) subagents.push(...suffix.subagents);
     }
 
     for (const task of getActiveBackgroundTasks(sessionId)) {
@@ -204,8 +246,7 @@ export function useAgentStatusState(
         longestSubagentStartedAt: longestStartedAt,
       },
     };
-    // bgEpoch 在 deps 里仅为触发重算；其引用本身在闭包外不使用。
-  }, [messages, runtimePlanTodos, bgEpoch, sessionId]);
+  }, [historyScan, streamingMessage, runtimePlanTodos, sessionId]);
 }
 
 // 稳定 fallback startedAt：tool.taskStartTime 缺失时，记录首次见到此 toolId 的时间。

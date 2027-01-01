@@ -13,7 +13,8 @@ import { deriveAgentIdentity } from './agentIdentity';
 
 const mocks = vi.hoisted(() => ({
   state: {
-    messages: [] as Message[],
+    historyMessages: [] as Message[],
+    streamingMessage: null as Message | null,
     agentPlanTodos: null,
     sessionId: 'session-a',
     isLoading: false,
@@ -50,7 +51,8 @@ function taskMessage(): Message {
 }
 
 beforeEach(async () => {
-  mocks.state.messages = [];
+  mocks.state.historyMessages = [];
+  mocks.state.streamingMessage = null;
   mocks.state.isLoading = false;
   mocks.state.systemStatus = null;
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
@@ -67,7 +69,7 @@ afterEach(() => {
 
 describe('Agent Dock', () => {
   it('shows main agent + named subagent chip and opens a read-only activity detail', () => {
-    mocks.state.messages = [taskMessage()];
+    mocks.state.historyMessages = [taskMessage()];
     mocks.state.isLoading = true;
 
     render(<AgentStatusPanel containerRef={{ current: null }} onJumpToTool={vi.fn()} />);
