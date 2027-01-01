@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { apiPostJson } from '@/api/apiFetch';
+import { startVisibleInterval } from '@/utils/visibleInterval';
 import type {
   VideoCanvasActivity,
   VideoCanvasAsset,
@@ -109,21 +110,9 @@ export function useVideoCanvasMedia(enabled: boolean): UseVideoCanvasMediaResult
       return;
     }
     void refresh();
-    const onVisibilityChange = () => {
-      if (document.visibilityState !== 'visible') return;
-      void refresh();
-    };
-    const timer = window.setInterval(() => {
-      // Hidden window (minimized / behind other apps): nobody can see the
-      // media page, so skip the 4-endpoint poll and catch up on visibility.
-      if (document.visibilityState === 'hidden') return;
-      void refresh();
-    }, TASK_POLL_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+    // Hidden window (minimized / behind other apps): nobody can see the
+    // media page, so skip the 4-endpoint poll and catch up on visibility.
+    return startVisibleInterval(() => { void refresh(); }, TASK_POLL_MS);
   }, [enabled, refresh]);
 
   return { tasks, assets, stats, activity, loading, error, refresh };

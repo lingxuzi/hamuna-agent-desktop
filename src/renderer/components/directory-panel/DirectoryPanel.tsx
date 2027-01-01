@@ -74,6 +74,7 @@ import { isDebugMode } from "@/utils/debug";
 import { useWorkspaceChangeSignal } from "@/hooks/useWorkspaceChangeSignal";
 import { shortenPathForDisplay } from "@/utils/pathDetection";
 import { isMarkdownFile } from "@/utils/languageUtils";
+import { startVisibleInterval } from "@/utils/visibleInterval";
 
 import ConfirmDialog from "../ConfirmDialog";
 import ContextMenu, { type ContextMenuItem } from "../ContextMenu";
@@ -632,10 +633,7 @@ const DirectoryPanel = memo(
 
     // Safety-net polling: catch anything the file watcher might miss.
     // With the watcher active, this is a fallback — 120s is sufficient.
-    useEffect(() => {
-      const interval = setInterval(() => refreshRef.current(), 120_000);
-      return () => clearInterval(interval);
-    }, []);
+    useEffect(() => startVisibleInterval(() => refreshRef.current(), 120_000), []);
 
     // Vertical divider drag handler (tree ↔ capabilities)
     const handleCapDividerMouseDown = useCallback((e: React.MouseEvent) => {

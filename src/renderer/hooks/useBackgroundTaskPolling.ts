@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { startVisibleInterval } from '@/utils/visibleInterval';
 import type { BackgroundTaskStats } from '@/types/chat';
 
 interface PollResponse {
@@ -41,7 +42,6 @@ export function useBackgroundTaskPolling({
   const offsetRef = useRef(0);
   const errorCountRef = useRef(0);
   const startTimeRef = useRef(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const isCompleteRef = useRef(false);
   // Accumulate stats across polls
   const accStatsRef = useRef<BackgroundTaskStats>({
@@ -98,12 +98,6 @@ export function useBackgroundTaskPolling({
   }, []);
 
   useEffect(() => {
-    // Clear previous interval (规则 4)
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = undefined;
-    }
-
     if (!outputFile || !isActive || isCompleteRef.current) {
       return;
     }
@@ -116,35 +110,17 @@ export function useBackgroundTaskPolling({
     // Initial poll
     void doPoll(outputFile);
 
-    const tick = () => {
+    // Hidden window: no visible consumer; skip the /api/task/poll-background
+    // round trip and catch up on visibilitychange.
+    const stop = startVisibleInterval(() => {
       // Stop conditions
       if (isCompleteRef.current || errorCountRef.current >= MAX_CONSECUTIVE_ERRORS) {
-        if (intervalRef.current) {
-          clearInterval(intervalRef.current);
-          intervalRef.current = undefined;
-        }
+        stop();
         return;
       }
-      // Hidden window: no visible consumer; skip the /api/task/poll-background
-      // round trip and catch up on visibilitychange.
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void doPoll(outputFile);
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') tick();
-    };
-
-    // Set up interval
-    intervalRef.current = setInterval(tick, POLL_INTERVAL_MS);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = undefined;
-      }
-    };
+    }, POLL_INTERVAL_MS);
+    return stop;
   }, [outputFile, isActive, doPoll]);
 
   return { stats, isComplete };

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getKbGraphData, type KbEntity, type KbGraph } from '@/api/kbClient';
+import { startVisibleInterval } from '@/utils/visibleInterval';
 
 // Keep the layout sane for very large graphs.
 const MAX_NODES = 400;
@@ -786,7 +787,7 @@ export default function KbGraphView({ kbId }: { kbId: string }) {
     const host = () => (isFullscreen ? fullscreenRef.current : inlineRef.current);
     const pending = graph?.pendingCount ?? 0;
     if (pending === 0) return; // extraction done — no polling needed
-    const timer = setInterval(async () => {
+    const poll = async () => {
       try {
         const data = await getKbGraphData(kbId);
         graphRef.current = data;
@@ -802,8 +803,8 @@ export default function KbGraphView({ kbId }: { kbId: string }) {
       } catch (e) {
         console.warn('[KbGraphView] live refresh failed:', e);
       }
-    }, 6000);
-    return () => clearInterval(timer);
+    };
+    return startVisibleInterval(() => { void poll(); }, 6000);
   }, [graph?.pendingCount, kbId, isFullscreen]);
 
   // Render the graph into whichever host is mounted (inline vs fullscreen).
