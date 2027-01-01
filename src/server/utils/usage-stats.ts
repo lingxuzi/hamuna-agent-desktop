@@ -282,15 +282,58 @@ export function foldUsageStatsRow(
 }
 
 /**
+ * Decode the tail of one serializer-shaped assistant row (id, role, content,
+ * timestamp, usage, toolCount, durationMs) WITHOUT touching the multi-MB
+ * content blob: parse the top-level "usage" key through the row's closing
+ * brace as one small object. Returns null when the row does not match our
+ * serializer layout; callers then fall back to a full JSON.parse so
+ * exotic/legacy rows still count.
+ */
+type AssistantRowTail = {
+  usage: MessageUsage;
+  timestamp: string;
+  toolCount?: number;
+  durationMs?: number;
+};
+
+function parseAssistantRowTail(buf: Buffer, start: number, end: number): AssistantRowTail | null {
+  // "usage" sits in the first 48 bytes — impossible for our own serializer
+  // (it writes id, role, content, timestamp first). Let the full parser
+  // decide rather than guessing.
+  const prefix = buf.toString('utf8', start, Math.min(end, start + 48));
+  if (prefix.includes('"usage"')) return null;
+  // Search backwards: our serializer writes timestamp/usage near the END of the
+  // row, after the (multi-MB) content blob. lastIndexOf hits the tail immediately.
+  const usageKeyIdx = buf.lastIndexOf(USAGE_KEY, end - 1);
+  if (usageKeyIdx < start || usageKeyIdx >= end) return null;
+  const tsIdx = buf.lastIndexOf(TIMESTAMP_KEY, usageKeyIdx - 1);
+  if (tsIdx < start || tsIdx >= end || tsIdx > usageKeyIdx) return null;
+  const tsValueEnd = buf.indexOf(QUOTE, tsIdx + TIMESTAMP_KEY.length);
+  if (tsValueEnd < 0 || tsValueEnd >= usageKeyIdx) return null;
+
+  let tail: Record<string, unknown>;
+  try {
+    tail = JSON.parse(`{${buf.toString('utf8', usageKeyIdx, end)}`) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const usage = tail.usage;
+  if (!usage || typeof usage !== 'object') return null;
+  return {
+    usage: usage as MessageUsage,
+    timestamp: buf.toString('utf8', tsIdx + TIMESTAMP_KEY.length, tsValueEnd),
+    toolCount: typeof tail.toolCount === 'number' ? tail.toolCount : undefined,
+    durationMs: typeof tail.durationMs === 'number' ? tail.durationMs : undefined,
+  };
+}
+
+/**
  * Fold one raw JSONL line into the accumulator WITHOUT decoding the whole
  * line. Assistant rows in real sessions embed multi-MB base64 screenshots in
- * `content`; JSON.parse of the whole row is what makes /api/global-stats take
- * ~700ms on a 160MB sessions dir. Here we byte-search for the top-level
- * `"usage"` key (always emitted after `content` by the JSON serializer) and
- * decode only the tiny tail from `"timestamp"` through the end of the usage
- * object. A line that does not look like our own serializer output (no
- * `"usage"` key, or role/usage keys after the big content blob in some other
- * order) falls back to a full JSON.parse so exotic/legacy rows still count.
+ * content; JSON.parse of the whole row is what makes /api/global-stats take
+ * ~700ms on a 160MB sessions dir. Assistant rows go through
+ * parseAssistantRowTail so only the tiny tail is decoded; user rows are parsed
+ * in full in both folds.
  */
 function foldUsageStatsLine(
   acc: GlobalUsageAccumulator,
@@ -310,55 +353,16 @@ function foldUsageStatsLine(
   }
   if (!prefix.includes('"role":"assistant"')) return;
 
-  // Search backwards: our serializer writes timestamp/usage near the END of the
-  // row, after the (multi-MB) content blob. Forward indexOf scanned every byte
-  // of content twice per assistant row; lastIndexOf hits the tail immediately.
-  const usageKeyIdx = buf.lastIndexOf(USAGE_KEY, end - 1);
-  if (usageKeyIdx < start || usageKeyIdx >= end) {
-    const row = parseJsonRow(buf, start, end);
-    if (row && row.role === 'assistant' && row.usage) {
-      acc.addAssistantUsage(row.usage, row.timestamp, providerId);
-    }
+  const tail = parseAssistantRowTail(buf, start, end);
+  if (tail) {
+    acc.addAssistantUsage(tail.usage, tail.timestamp, providerId);
     return;
   }
-  if (prefix.includes('"usage"')) {
-    // `"usage"` sits in the first 48 bytes — impossible for our own serializer
-    // (it writes id, role, content, timestamp first). Let the full parser
-    // decide rather than guessing.
-    const row = parseJsonRow(buf, start, end);
-    if (row && row.usage) acc.addAssistantUsage(row.usage, row.timestamp, providerId);
-    return;
-  }
-
-  const tsIdx = buf.lastIndexOf(TIMESTAMP_KEY, usageKeyIdx - 1);
-  if (tsIdx < start || tsIdx >= end || tsIdx > usageKeyIdx) {
-    const row = parseJsonRow(buf, start, end);
-    if (row && row.usage) acc.addAssistantUsage(row.usage, row.timestamp, providerId);
-    return;
-  }
-
-  let cursor = buf.indexOf(COLON, usageKeyIdx + 1);
-  if (cursor < 0 || cursor >= end) return;
-  cursor++;
-  while (cursor < end && buf[cursor] === SPACE) cursor++;
-  if (buf[cursor] !== OPEN_BRACE) return;
-
-  const usageEnd = findJsonObjectEnd(buf, cursor, end);
-  if (usageEnd < 0) return;
-
-  let usage: MessageUsage;
-  let timestamp: string;
-  try {
-    usage = JSON.parse(buf.toString('utf8', cursor, usageEnd + 1)) as MessageUsage;
-    timestamp = buf.toString('utf8', tsIdx + TIMESTAMP_KEY.length, buf.indexOf(QUOTE, tsIdx + TIMESTAMP_KEY.length));
-  } catch {
-    return;
-  }
-  if (!usage || typeof usage !== 'object') return;
-  acc.addAssistantUsage(usage, timestamp, providerId);
+  const row = parseJsonRow(buf, start, end);
+  if (row && row.usage) acc.addAssistantUsage(row.usage, row.timestamp, providerId);
 }
 
-type UsageStatsRow = Pick<SessionMessage, 'role' | 'content' | 'attachments' | 'usage' | 'timestamp'>;
+type UsageStatsRow = Pick<SessionMessage, 'role' | 'content' | 'attachments' | 'usage' | 'timestamp' | 'toolCount' | 'durationMs'>;
 
 function parseJsonRow(buf: Buffer, start: number, end: number): UsageStatsRow | null {
   try {
@@ -368,75 +372,120 @@ function parseJsonRow(buf: Buffer, start: number, end: number): UsageStatsRow | 
   }
 }
 
-function findJsonObjectEnd(buf: Buffer, openIdx: number, end: number): number {
-  let depth = 0;
-  for (let i = openIdx; i < end; i++) {
-    const c = buf[i];
-    if (c === OPEN_BRACE) { depth++; continue; }
-    if (c === CLOSE_BRACE) {
-      depth--;
-      if (depth === 0) return i;
-      continue;
-    }
-    if (c === QUOTE) {
-      i++;
-      while (i < end) {
-        const d = buf[i];
-        if (d === BACKSLASH) { i += 2; continue; }
-        if (d === QUOTE) break;
-        i++;
-      }
-    }
-  }
-  return -1;
-}
-
 const USAGE_KEY = Buffer.from('"usage"');
 const TIMESTAMP_KEY = Buffer.from('"timestamp":"');
-const COLON = Buffer.from(':');
-const SPACE = 32;
-const OPEN_BRACE = 123;
-const CLOSE_BRACE = 125;
 const QUOTE = 34;
-const BACKSLASH = 92;
 
-function attachmentTurnTrigger(message: SessionMessage): string {
+function attachmentTurnTrigger(message: Pick<SessionMessage, 'attachments'>): string {
   const names = message.attachments?.map(attachment => attachment.name).filter(Boolean) ?? [];
   return names.length > 0 ? `📎 ${names.join(', ')}`.slice(0, 100) : '';
 }
 
-export function buildSessionDetailedUsageStats(session: SessionData): SessionDetailedUsageStats {
-  const summary = emptySummary();
-  const byModel: UsageByModel = {};
-  const details: SessionDetailedUsageStats['details'] = [];
-  let turnTrigger = '';
+class SessionDetailedUsageAccumulator {
+  readonly summary = emptySummary();
+  readonly byModel: UsageByModel = {};
+  readonly details: SessionDetailedUsageStats['details'] = [];
+  private turnTrigger = '';
 
-  for (const message of session.messages) {
+  constructor(
+    private readonly origin: SessionData['origin'],
+    private readonly defaultProviderId: string | undefined,
+  ) {}
+
+  addMessage(message: UsageStatsRow): void {
     if (message.role === 'user') {
-      summary.turnCount++;
-      if (isHumanUserMessage(message, session.origin)) summary.humanQueryCount++;
-      turnTrigger = resolveVisibleUserTurnText(message.content)?.trim().slice(0, 100)
+      this.summary.turnCount++;
+      if (isHumanUserMessage(message, this.origin)) this.summary.humanQueryCount++;
+      this.turnTrigger = resolveVisibleUserTurnText(message.content)?.trim().slice(0, 100)
         || attachmentTurnTrigger(message);
-      continue;
+      return;
     }
+    if (!message.usage) return;
+    this.addAssistantUsage(message.usage, message.toolCount, message.durationMs);
+  }
 
-    if (!message.usage) continue;
-    summary.totalInputTokens += message.usage.inputTokens ?? 0;
-    summary.totalOutputTokens += message.usage.outputTokens ?? 0;
-    summary.totalCacheReadTokens += message.usage.cacheReadTokens ?? 0;
-    summary.totalCacheCreationTokens += message.usage.cacheCreationTokens ?? 0;
-    addMessageUsageToByModel(byModel, message, session.providerId);
-    details.push({
-      turnTrigger,
-      model: message.usage.model,
-      inputTokens: message.usage.inputTokens ?? 0,
-      outputTokens: message.usage.outputTokens ?? 0,
-      cacheReadTokens: message.usage.cacheReadTokens,
-      cacheCreationTokens: message.usage.cacheCreationTokens,
-      toolCount: message.toolCount,
-      durationMs: message.durationMs,
+  addAssistantUsage(usage: MessageUsage, toolCount?: number, durationMs?: number): void {
+    this.summary.totalInputTokens += usage.inputTokens ?? 0;
+    this.summary.totalOutputTokens += usage.outputTokens ?? 0;
+    this.summary.totalCacheReadTokens += usage.cacheReadTokens ?? 0;
+    this.summary.totalCacheCreationTokens += usage.cacheCreationTokens ?? 0;
+    addMessageUsageToByModel(this.byModel, { usage }, this.defaultProviderId);
+    this.details.push({
+      turnTrigger: this.turnTrigger,
+      model: usage.model,
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+      cacheReadTokens: usage.cacheReadTokens,
+      cacheCreationTokens: usage.cacheCreationTokens,
+      toolCount,
+      durationMs,
     });
   }
 
-  return { summary, byModel, details };
+  finish(): SessionDetailedUsageStats {
+    return { summary: this.summary, byModel: this.byModel, details: this.details };
+  }
+}
+
+/**
+ * Scan-only sibling of buildSessionDetailedUsageStats for
+ * GET /sessions/:id/stats. The full reader parsed every line of a multi-MB
+ * transcript just to sum token usage and per-turn details; assistant rows go
+ * through the serializer-tail shortcut (content blob never decoded), user rows
+ * are parsed in full because the turn trigger is their content.
+ */
+export type SessionDetailedUsageScan = {
+  addRow(buf: Buffer, start: number, end: number): void;
+  finish(): SessionDetailedUsageStats;
+};
+
+export function createSessionDetailedUsageScan(
+  origin: SessionData['origin'],
+  defaultProviderId: string | undefined,
+): SessionDetailedUsageScan {
+  const acc = new SessionDetailedUsageAccumulator(origin, defaultProviderId);
+  return {
+    addRow: (buf, start, end) => foldSessionDetailedStatsLine(acc, buf, start, end),
+    finish: () => acc.finish(),
+  };
+}
+
+export function foldSessionDetailedStatsRow(
+  scan: SessionDetailedUsageScan,
+  buf: Buffer,
+  start: number,
+  end: number,
+): void {
+  scan.addRow(buf, start, end);
+}
+
+function foldSessionDetailedStatsLine(
+  acc: SessionDetailedUsageAccumulator,
+  buf: Buffer,
+  start: number,
+  end: number,
+): void {
+  const prefix = buf.toString('utf8', start, Math.min(end, start + 48));
+  if (prefix.includes('"role":"user"')) {
+    const row = parseJsonRow(buf, start, end);
+    if (row && row.role === 'user') acc.addMessage(row);
+    return;
+  }
+  if (prefix.includes('"role":"assistant"')) {
+    const tail = parseAssistantRowTail(buf, start, end);
+    if (tail) {
+      acc.addAssistantUsage(tail.usage, tail.toolCount, tail.durationMs);
+      return;
+    }
+  }
+  // Non-user rows that don't match the serializer layout (or other roles):
+  // full parse so the result stays identical to buildSessionDetailedUsageStats.
+  const row = parseJsonRow(buf, start, end);
+  if (row && row.role !== 'user' && row.usage) acc.addMessage(row);
+}
+
+export function buildSessionDetailedUsageStats(session: SessionData): SessionDetailedUsageStats {
+  const acc = new SessionDetailedUsageAccumulator(session.origin, session.providerId);
+  for (const message of session.messages) acc.addMessage(message);
+  return acc.finish();
 }

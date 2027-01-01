@@ -64,3 +64,43 @@ describe('async global-usage fold parity', () => {
     expect(syncStats.summary.totalOutputTokens).toBe(21);
   });
 });
+
+describe('async session detailed-stats fold parity', () => {
+  it('matches buildSessionDetailedUsageStats over a JSONL session with large assistant rows', async () => {
+    const created = await store.createSession('/tmp/workspace-stats', undefined);
+    const file = join(home, '.hamuna', 'sessions', `${created.id}.jsonl`);
+    const rows = [
+      { id: 'u1', role: 'user', content: 'hello', timestamp: '2026-07-10T00:00:00.000Z' },
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: `x${'a'.repeat(70_000)}`,
+        timestamp: '2026-07-10T00:00:01.000Z',
+        usage: { inputTokens: 100, outputTokens: 20, model: 'model-a' },
+        toolCount: 4,
+        durationMs: 900,
+      },
+      {
+        id: 'a2',
+        role: 'assistant',
+        content: 'short',
+        timestamp: '2026-07-10T00:00:02.000Z',
+        usage: { inputTokens: 5, outputTokens: 1, model: 'model-b' },
+        toolCount: 0,
+        durationMs: 12,
+      },
+    ];
+    writeFileSync(file, `${rows.map(r => JSON.stringify(r)).join('\n')}\n`, 'utf-8');
+
+    const full = await store.getSessionDataAsync(created.id);
+    const expected = usage.buildSessionDetailedUsageStats(full!);
+    const scan = usage.createSessionDetailedUsageScan(created.origin, created.providerId);
+    await store.foldSessionDetailedStatsFromMetadataAsync(scan, created);
+
+    expect(scan.finish()).toEqual(expected);
+    expect(expected.details.map(d => [d.model, d.toolCount, d.durationMs])).toEqual([
+      ['model-a', 4, 900],
+      ['model-b', 0, 12],
+    ]);
+  });
+});

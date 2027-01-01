@@ -72,7 +72,7 @@ import { startOAuthMaintenanceForSidecarRole } from './mcp-oauth';
 import { parseSidecarRole, type SidecarRole } from './sidecar-role';
 import {
   createGlobalUsageSessionScan,
-  buildSessionDetailedUsageStats,
+  createSessionDetailedUsageScan,
 } from './utils/usage-stats';
 import { toClientSessionMetadata } from './utils/session-metadata-wire';
 // adm-zip lazy-loaded at its one call site below (/api/skill/upload with zip
@@ -717,7 +717,7 @@ import {
   deleteSession,
   foldGlobalUsageStatsFromMetadataAsync,
   getAllSessionMetadata,
-  getSessionDataAsync,
+  foldSessionDetailedStatsFromMetadataAsync,
   getSessionLastVisibleTurnPreviewAsync,
   getSessionMessagesSinceAsync,
   getSessionMetadata,
@@ -4059,18 +4059,16 @@ async function main() {
           return jsonResponse({ success: false, error: 'Session ID required.' }, 400);
         }
 
-        const session = await getSessionDataAsync(sessionId);
-        if (!session) {
-          return jsonResponse({ success: false, error: 'Session not found.' }, 404);
-        }
-        if (!isHistoryVisibleSession(session)) {
+        const metadata = getSessionMetadata(sessionId);
+        if (!metadata || !isHistoryVisibleSession(metadata)) {
           return jsonResponse({ success: false, error: 'Session not found.' }, 404);
         }
 
-        return jsonResponse({
-          success: true,
-          stats: buildSessionDetailedUsageStats(session),
-        });
+        // Tail-fold each JSONL row instead of parsing the whole transcript:
+        // assistant rows embed multi-MB content that stats never read.
+        const scan = createSessionDetailedUsageScan(metadata.origin, metadata.providerId);
+        await foldSessionDetailedStatsFromMetadataAsync(scan, metadata);
+        return jsonResponse({ success: true, stats: scan.finish() });
       }
 
       // DELETE /sessions/:id - Delete a session

@@ -35,7 +35,7 @@ import { withFileLock } from './utils/file-lock';
 import { countNonEmptyJsonlLinesAsync } from './utils/jsonl-line-count';
 import { elapsedMs, emitPerfTrace, nowMs } from './utils/perf-trace';
 import { normalizeSessionRuntimeIdentity } from './utils/session-runtime-identity';
-import { createGlobalUsageSessionScan, foldUsageStatsRow } from './utils/usage-stats';
+import { createGlobalUsageSessionScan, createSessionDetailedUsageScan, foldSessionDetailedStatsRow, foldUsageStatsRow } from './utils/usage-stats';
 import { stripLegacyInlineImageToolResults } from './utils/tool-result-attachments';
 import { normalizeSessionMessagePageLimit } from './utils/session-message-pagination';
 import { resolveLastVisibleTurnPreview } from './utils/session-message-preview';
@@ -1586,22 +1586,9 @@ export async function foldGlobalUsageStatsFromMetadataAsync(
     scan.begin();
     if (existsSync(jsonlPath)) {
         try {
-            const buf = await readWholeFileIntoBuffer(jsonlPath);
-            let start = 0;
-            let lastYieldAt = performance.now();
-            while (start < buf.length) {
-                let end = buf.indexOf(0x0a, start);
-                if (end < 0) end = buf.length;
-                if (end > start && !isBlankSlice(buf, start, end)) {
-                    foldUsageStatsRow(scan, buf, start, end, metadata.origin, metadata.providerId);
-                }
-                if (end >= buf.length) break;
-                start = end + 1;
-                if (performance.now() - lastYieldAt >= JSONL_READ_YIELD_BUDGET_MS) {
-                    await yieldJsonlRead();
-                    lastYieldAt = performance.now();
-                }
-            }
+            await forEachJsonlRowInFileAsync(jsonlPath, (buf, start, end) => {
+                foldUsageStatsRow(scan, buf, start, end, metadata.origin, metadata.providerId);
+            });
         } catch (error) {
             console.error('[SessionStore] Failed to scan JSONL for global stats:', error);
         }
@@ -1612,6 +1599,62 @@ export async function foldGlobalUsageStatsFromMetadataAsync(
         }
     }
     scan.end();
+}
+
+/**
+ * Feed every non-blank JSONL row of `jsonlPath` to `onRow` while yielding to
+ * the event loop once the read budget is spent, so a 66MB transcript never
+ * blocks the sidecar. Whole file is read in one sized buffer (see
+ * readWholeFileIntoBuffer).
+ */
+async function forEachJsonlRowInFileAsync(
+    jsonlPath: string,
+    onRow: (buf: Buffer, start: number, end: number) => void,
+): Promise<void> {
+    const buf = await readWholeFileIntoBuffer(jsonlPath);
+    let start = 0;
+    let lastYieldAt = performance.now();
+    while (start < buf.length) {
+        let end = buf.indexOf(0x0a, start);
+        if (end < 0) end = buf.length;
+        if (end > start && !isBlankSlice(buf, start, end)) onRow(buf, start, end);
+        if (end >= buf.length) break;
+        start = end + 1;
+        if (performance.now() - lastYieldAt >= JSONL_READ_YIELD_BUDGET_MS) {
+            await yieldJsonlRead();
+            lastYieldAt = performance.now();
+        }
+    }
+}
+
+/**
+ * Scan sibling of getSessionDataAsync for GET /sessions/:id/stats: folds the
+ * session's JSONL rows into a detailed-usage scan without decoding multi-MB
+ * assistant content (see usage-stats#foldSessionDetailedStatsRow). Same output
+ * as buildSessionDetailedUsageStats(getSessionData).
+ */
+export async function foldSessionDetailedStatsFromMetadataAsync(
+    scan: ReturnType<typeof createSessionDetailedUsageScan>,
+    metadata: SessionMetadata,
+): Promise<void> {
+    const sessionId = metadata.id;
+    const jsonlPath = getSessionFilePath(sessionId);
+    const legacyPath = getLegacySessionFilePath(sessionId);
+
+    if (existsSync(jsonlPath)) {
+        try {
+            await forEachJsonlRowInFileAsync(jsonlPath, (buf, start, end) => {
+                foldSessionDetailedStatsRow(scan, buf, start, end);
+            });
+        } catch (error) {
+            console.error('[SessionStore] Failed to scan JSONL for session stats:', error);
+        }
+    } else if (existsSync(legacyPath)) {
+        for (const message of migrateToJsonl(sessionId)) {
+            const buf = Buffer.from(JSON.stringify(message), 'utf8');
+            foldSessionDetailedStatsRow(scan, buf, 0, buf.length);
+        }
+    }
 }
 
 function isBlankSlice(buf: Buffer, start: number, end: number): boolean {

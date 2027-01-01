@@ -6,6 +6,8 @@ import {
   aggregateGlobalUsageStats,
   buildSessionDetailedUsageStats,
   createGlobalUsageSessionScan,
+  createSessionDetailedUsageScan,
+  foldSessionDetailedStatsRow,
   foldUsageStatsRow,
   type UsageByModel,
 } from './usage-stats';
@@ -248,5 +250,52 @@ describe('buildSessionDetailedUsageStats', () => {
     ]);
     expect(JSON.stringify(stats)).not.toContain('secret issue instructions');
     expect(JSON.stringify(stats)).not.toContain('more secrets');
+  });
+});
+
+describe('createSessionDetailedUsageScan (JSONL byte scan)', () => {
+  it('equals buildSessionDetailedUsageStats for serializer-ordered rows, huge content, and fallback rows', () => {
+    const huge = 'x'.repeat(200_000);
+    const messages = [
+      message('u1', 'user', 'first question', '2026-07-11T00:00:00.000Z'),
+      message('a1', 'assistant', huge, '2026-07-11T00:00:01.000Z', {
+        usage: { inputTokens: 100, outputTokens: 20, model: 'model-a', providerId: 'p1' },
+        toolCount: 3,
+        durationMs: 1200,
+      }),
+      message('a2', 'assistant', 'mentions "usage" and {"usage":{"inputTokens":999}} in text', '2026-07-11T00:00:02.000Z', {
+        usage: { inputTokens: 10, outputTokens: 2, model: 'model-a' },
+        toolCount: 1,
+        durationMs: 42,
+      }),
+      message('u2', 'user', '', '2026-07-11T00:00:03.000Z', {
+        attachments: [{ id: 'a1', name: 'diagram.png', mimeType: 'image/png', path: 'diagram.png' }],
+      }),
+      // Non-serializer key order (usage before content) — exercises the full-parse fallback.
+      { role: 'assistant', usage: { inputTokens: 7, outputTokens: 3, model: 'model-b' }, content: 'reordered', id: 'a3', timestamp: '2026-07-11T00:00:04.000Z' } as SessionMessage,
+    ];
+    const origin: SessionData['origin'] = { kind: 'desktop', surface: 'launcher_input' };
+    const expected = buildSessionDetailedUsageStats(session('s1', messages, { origin, providerId: 'session-provider' }));
+
+    const rawLines = messages.map((msg) => {
+      const { id, role, content, timestamp, ...rest } = msg;
+      if (msg.id === 'a3') return JSON.stringify(msg);
+      return JSON.stringify({ id, role, content, timestamp, ...rest });
+    });
+    const buf = Buffer.from(rawLines.join('\n') + '\n', 'utf8');
+    const scan = createSessionDetailedUsageScan(origin, 'session-provider');
+    let start = 0;
+    for (const line of rawLines) {
+      const end = start + Buffer.byteLength(line);
+      foldSessionDetailedStatsRow(scan, buf, start, end);
+      start = end + 1;
+    }
+
+    expect(scan.finish()).toEqual(expected);
+    expect(expected.details.map(d => [d.turnTrigger, d.model, d.toolCount, d.durationMs])).toEqual([
+      ['first question', 'model-a', 3, 1200],
+      ['first question', 'model-a', 1, 42],
+      ['📎 diagram.png', 'model-b', undefined, undefined],
+    ]);
   });
 });
